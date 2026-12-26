@@ -357,6 +357,29 @@ export function carriesDownPayments(snapshot: DownPaymentSnapshot): boolean {
   return !!snapshot.down_payment || !!snapshot.down_payments?.length;
 }
 
+/** A down payment this invoice deducts that was cancelled since, or is no longer fully paid. */
+export async function hasCancelledDownPayment(
+  db: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  const cancelled = await db.invoiceDownPayment.findFirst({
+    where: {
+      tenant_id: tenantId,
+      settled_invoice_id: invoiceId,
+      invoice: {
+        OR: [
+          { status: { not: InvoiceStatus.PAID } },
+          { fully_credited_at: { not: null } },
+          { credit_notes: { some: { status: 'FINALIZED' } } },
+        ],
+      },
+    },
+    select: { id: true },
+  });
+  return cancelled !== null;
+}
+
 /** Restoring a credited invoice must not deduct a down payment that another invoice took over meanwhile. */
 export async function restoreCreditedDownPaymentInvoice(
   tx: Prisma.TransactionClient,
@@ -366,14 +389,30 @@ export async function restoreCreditedDownPaymentInvoice(
 ): Promise<void> {
   const deducted = new Set(snapshot.down_payments?.map((line) => line.number));
   if (deducted.size > 0) {
-    const held = await tx.invoiceDownPayment.count({
+    const held = await tx.invoiceDownPayment.findMany({
       where: { tenant_id: tenantId, settled_invoice_id: invoiceId },
+      select: { invoice_id: true },
     });
-    if (held < deducted.size) {
+    if (held.length < deducted.size) {
       throw new ConflictException({
         code: DOWN_PAYMENT_DEDUCTED_ELSEWHERE,
         message:
           'A down payment of this invoice is deducted on a newer invoice. The credit note cannot be reversed.',
+      });
+    }
+    // A credit note locks the invoice it corrects: take the same row locks, then check.
+    await tx.invoice.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: held.map((row) => row.invoice_id) },
+      },
+      data: { updatedAt: new Date() },
+    });
+    if (await hasCancelledDownPayment(tx, tenantId, invoiceId)) {
+      throw new ConflictException({
+        code: 'CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED',
+        message:
+          'A down payment of this invoice is cancelled or unpaid. Reverse its credit note and pay it first.',
       });
     }
   }

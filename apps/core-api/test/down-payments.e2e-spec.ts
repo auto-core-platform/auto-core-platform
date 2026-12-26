@@ -425,6 +425,49 @@ describe('Down payments (e2e)', () => {
     expect(final.snapshot).toMatchObject({ margin: { margin_tax: '100.00' } });
   });
 
+  it('a cancelled down payment must be restored before the final invoice can count again', async () => {
+    const { orderId, invoiceId } = await paidDownPayment();
+    const draft = await post(`/sales-orders/${orderId}/create-invoice`).expect(
+      201,
+    );
+    await api()
+      .put(`/api/sales/invoices/${draft.body.id}/finalize`)
+      .set('Authorization', owner)
+      .expect(200);
+    const credit = async (id: string) => {
+      const created = await post(`/invoices/${id}/credit-notes`, {
+        date: viennaToday(),
+        reason: 'Order cancelled',
+        mode: 'FULL',
+      }).expect(201);
+      const finalized = await post(
+        `/credit-notes/${created.body.id}/finalize`,
+        { expectedVersion: 1, idempotencyKey: `aut3338-${created.body.id}` },
+      ).expect(201);
+      return finalized.body as { id: string; version: number };
+    };
+    const finalCredit = await credit(draft.body.id as string);
+    const downPaymentCredit = await credit(invoiceId);
+    const reverse = ({ id, version }: { id: string; version: number }) =>
+      post(`/credit-notes/${id}/reversal`, { expectedVersion: version });
+
+    const state = await api()
+      .get(`/api/credit-notes/${finalCredit.id}/reversal`)
+      .set('Authorization', owner)
+      .expect(200);
+    expect(state.body.blockedCode).toBe(
+      'CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED',
+    );
+    const refused = await reverse(finalCredit).expect(409);
+    expect(refused.body.code).toBe(
+      'CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED',
+    );
+
+    // Nothing was paid back, so the restored down payment is paid again.
+    await reverse(downPaymentCredit).expect(201);
+    await reverse(finalCredit).expect(201);
+  });
+
   it('takes the reservation deposit over into a paid down payment invoice', async () => {
     const vehicleId = await stockVehicle('WVWAUT33380000002');
     await api()

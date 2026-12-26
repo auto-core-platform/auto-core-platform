@@ -9,6 +9,7 @@ import {
   type CreditNote,
   type Invoice,
 } from '@prisma/client';
+import { hasCancelledDownPayment } from '../invoices/down-payment-settlement.js';
 import {
   billedInvoiceSelect,
   isCreditedInvoiceRebilled,
@@ -29,6 +30,8 @@ export const CREDIT_NOTE_REVERSAL_BLOCK_MESSAGES = {
     'The workshop order is not completed.',
   CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED:
     'The order has had its final invoice without this down payment.',
+  CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED:
+    'A down payment of this invoice is cancelled or unpaid. Reverse its credit note and pay it first.',
 } as const;
 
 export type CreditNoteReversalBlockCode =
@@ -154,6 +157,13 @@ export async function findCreditNoteReversalBlock(
   }
   if (await isDownPaymentOrderInvoiced(db, invoice)) {
     return 'CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED';
+  }
+  // Only a fully credited final invoice counts again through the reversal.
+  if (
+    invoice.fully_credited_at &&
+    (await hasCancelledDownPayment(db, invoice.tenant_id, invoice.id))
+  ) {
+    return 'CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED';
   }
   if (await isOrderRebilled(db, invoice)) {
     return 'CREDIT_NOTE_REVERSAL_ORDER_REBILLED';

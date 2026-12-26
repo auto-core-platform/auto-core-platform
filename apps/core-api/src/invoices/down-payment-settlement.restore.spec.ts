@@ -4,9 +4,16 @@ import {
   restoreCreditedDownPaymentInvoice,
 } from './down-payment-settlement.js';
 
-const fakeTx = (held: number) => ({
-  invoiceDownPayment: { count: jest.fn<(args: unknown) => Promise<number>>(async () => held) },
-  invoice: { updateMany: jest.fn<(args: unknown) => Promise<{ count: number }>>(async () => ({ count: 1 })) },
+type Query = (args: unknown) => Promise<unknown>;
+
+const fakeTx = (held: number, cancelled = false) => ({
+  invoiceDownPayment: {
+    findMany: jest.fn<Query>(async () =>
+      Array.from({ length: held }, () => ({ invoice_id: 'dp-1' })),
+    ),
+    findFirst: jest.fn<Query>(async () => (cancelled ? { id: 'l-1' } : null)),
+  },
+  invoice: { updateMany: jest.fn<Query>(async () => ({ count: 1 })) },
 });
 
 // Two tax-rate lines of the same down payment count as one.
@@ -37,16 +44,23 @@ describe('restoreCreditedDownPaymentInvoice', () => {
     });
   });
 
+  it('refuses when the down payment was cancelled after the final invoice was credited', async () => {
+    const tx = fakeTx(1, true);
+
+    await expect(
+      restoreCreditedDownPaymentInvoice(tx as never, 't1', 'i1', finalInvoice),
+    ).rejects.toMatchObject({
+      response: { code: 'CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED' },
+    });
+    // Only the down payment invoice was locked; the final invoice stays credited.
+    expect(tx.invoice.updateMany).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses when a newer invoice deducted the down payment meanwhile', async () => {
     const tx = fakeTx(0);
 
     await expect(
-      restoreCreditedDownPaymentInvoice(
-        tx as never,
-        't1',
-        'i1',
-        finalInvoice,
-      ),
+      restoreCreditedDownPaymentInvoice(tx as never, 't1', 'i1', finalInvoice),
     ).rejects.toMatchObject({
       response: { code: 'DOWN_PAYMENT_DEDUCTED_ELSEWHERE' },
     });
