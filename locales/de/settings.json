@@ -4070,6 +4070,38 @@
     "decommissionText": "Die Kasse erstellt den Schlussbeleg und den Datenexport. Das lässt sich nicht rückgängig machen.",
     "decommissioned": "Kasse außer Betrieb",
     "decommissionFailed": "Kasse konnte nicht außer Betrieb genommen werden",
+    "export": {
+      "open": "Export",
+      "title": "Export · {{name}}",
+      "hintLabel": "Info zum Export",
+      "info": "Für die Prüfung beide Dateien übergeben: Das Datenerfassungsprotokoll (DEP) enthält keine Positionstexte, die stehen in den Belegdaten.",
+      "from": "Von",
+      "to": "Bis",
+      "log": "Protokoll (DEP) laden",
+      "receipts": "Belegdaten laden",
+      "missing": "Von und Bis angeben.",
+      "order": "„Von“ liegt nach „Bis“.",
+      "failed": "Export fehlgeschlagen"
+    },
+    "duties": {
+      "annual": {
+        "MISSING": "Jahresbeleg {{year}} fehlt. Frist: 15. Februar.",
+        "PENDING": "Jahresbeleg {{year}}: Prüfung offen. Frist: 15. Februar.",
+        "FAILED": "Jahresbeleg {{year}}: Prüfung fehlgeschlagen. Frist: 15. Februar.",
+        "OK": "Jahresbeleg {{year}} geprüft."
+      },
+      "missingMonths": "Monatsbeleg fehlt: {{months}}",
+      "receiptFailed": "Periodenbeleg nicht erstellt: {{reason}} (seit {{date}})",
+      "exportFailed": "Monatsarchiv fehlgeschlagen: {{reason}} (seit {{date}})",
+      "reason": {
+        "PROVIDER": "Anbieter nicht erreichbar",
+        "REJECTED": "Anbieter hat abgelehnt",
+        "OUTAGE": "Kasse im Ausfall",
+        "WAITING": "Belege warten auf Signatur",
+        "NO_CLOSE": "Anbieter hat keinen Beleg erstellt",
+        "MISMATCH": "Protokoll und Belege weichen ab"
+      }
+    },
     "finanzOnline": {
       "enter": "Benutzer eingeben",
       "title": "FinanzOnline-Benutzer",

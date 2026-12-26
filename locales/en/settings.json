@@ -4070,6 +4070,38 @@
     "decommissionText": "The register creates the final receipt and the data export. This cannot be undone.",
     "decommissioned": "Register out of use",
     "decommissionFailed": "The register could not be taken out of use",
+    "export": {
+      "open": "Export",
+      "title": "Export · {{name}}",
+      "hintLabel": "About the export",
+      "info": "Give the auditor both files: the data log (DEP) has no line texts, the receipt data has them.",
+      "from": "From",
+      "to": "To",
+      "log": "Download log (DEP)",
+      "receipts": "Download receipt data",
+      "missing": "Enter From and To.",
+      "order": "“From” is after “To”.",
+      "failed": "Export failed"
+    },
+    "duties": {
+      "annual": {
+        "MISSING": "Annual receipt {{year}} is missing. Due: 15 February.",
+        "PENDING": "Annual receipt {{year}}: check pending. Due: 15 February.",
+        "FAILED": "Annual receipt {{year}}: check failed. Due: 15 February.",
+        "OK": "Annual receipt {{year}} checked."
+      },
+      "missingMonths": "Monthly receipt missing: {{months}}",
+      "receiptFailed": "Period receipt not created: {{reason}} (since {{date}})",
+      "exportFailed": "Monthly archive failed: {{reason}} (since {{date}})",
+      "reason": {
+        "PROVIDER": "provider not reachable",
+        "REJECTED": "provider refused",
+        "OUTAGE": "register has an outage",
+        "WAITING": "receipts wait for signing",
+        "NO_CLOSE": "provider created no receipt",
+        "MISMATCH": "log and receipts differ"
+      }
+    },
     "finanzOnline": {
       "enter": "Enter user",
       "title": "FinanzOnline user",

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 
 import { type CashRegisterRecord, useSiteCashRegisters } from '@/api/cash-registers'
 import { useAdminSites } from '@/api/site-admin'
+import { useMySites } from '@/api/sites'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { CashLimitsCard } from '@/components/settings/cash-limits'
@@ -41,7 +42,7 @@ function RegisterRow({ siteId, register, canManage, children }: { siteId: string
 }
 
 /** Austria: the provider needs the FinanzOnline register user before a register can be set up. */
-function FinanzOnlineStatus({ siteId, verifiedAt }: { siteId: string; verifiedAt: string | null }) {
+function FinanzOnlineStatus({ siteId, verifiedAt, canManage }: { siteId: string; verifiedAt: string | null; canManage: boolean }) {
   const { t } = useTranslation('settings')
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-4">
@@ -50,22 +51,24 @@ function FinanzOnlineStatus({ siteId, verifiedAt }: { siteId: string; verifiedAt
           ? t('cashRegisters.finanzOnline.verified', { date: formatDateTime(verifiedAt) })
           : t('cashRegisters.finanzOnline.missing')}
       </p>
-      <FinanzOnlineUserDialog siteId={siteId} />
+      {canManage ? <FinanzOnlineUserDialog siteId={siteId} /> : null}
     </div>
   )
 }
 
 /** Why no register can be added for this site. */
-function BlockerHint({ blocker, austrian }: { blocker: 'COUNTRY' | 'MODE' | null; austrian: boolean }) {
+function BlockerHint({ blocker, austrian, canManage }: { blocker: 'COUNTRY' | 'MODE' | null; austrian: boolean; canManage: boolean }) {
   const { t } = useTranslation('settings')
   if (blocker === null) return null
   if (blocker === 'COUNTRY') return <p className="text-sm text-muted-foreground">{t('cashRegisters.blockedCountry')}</p>
   return (
     <p className="text-sm text-muted-foreground">
       {t(austrian ? 'cashRegisters.blockedModeAustria' : 'cashRegisters.blockedMode')}{' '}
-      <Link to="/settings/legal-entities" className="inline-flex min-h-11 items-center underline">
-        {t('cashRegisters.openLegalEntities')}
-      </Link>
+      {canManage ? (
+        <Link to="/settings/legal-entities" className="inline-flex min-h-11 items-center underline">
+          {t('cashRegisters.openLegalEntities')}
+        </Link>
+      ) : null}
     </p>
   )
 }
@@ -89,11 +92,11 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
           <h2 className="font-medium">{t('cashRegisters.title')}</h2>
           <InfoHint label={t('cashRegisters.hintLabel')}>{t(austrian ? 'cashRegisters.infoAustria' : 'cashRegisters.info')}</InfoHint>
         </div>
-        {data.blocker === null ? <CreateCashRegisterDialog siteId={siteId} siteName={siteName} /> : null}
+        {canManage && data.blocker === null ? <CreateCashRegisterDialog siteId={siteId} siteName={siteName} /> : null}
       </div>
-      <BlockerHint blocker={data.blocker} austrian={austrian} />
+      <BlockerHint blocker={data.blocker} austrian={austrian} canManage={canManage} />
       {austrian && data.blocker === null ? (
-        <FinanzOnlineStatus siteId={siteId} verifiedAt={data.finanzOnlineVerifiedAt} />
+        <FinanzOnlineStatus siteId={siteId} verifiedAt={data.finanzOnlineVerifiedAt} canManage={canManage} />
       ) : null}
       {data.registers.length > 0 ? (
         <ul className="space-y-2">
@@ -119,10 +122,20 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
   )
 }
 
+type SiteChoice = { id: string; name: string; legal_entity?: { country_iso?: string | null } | null }
+
+/** Every site for those who may list them all; accounting picks among the sites it belongs to. */
+function useRegisterSites(): { sites: SiteChoice[] | undefined; isLoading: boolean } {
+  const listsAll = can(useAccess(), 'site.read')
+  const all = useAdminSites(false, { enabled: listsAll })
+  const own = useMySites(!listsAll)
+  return listsAll ? { sites: all.data, isLoading: all.isLoading } : { sites: own.data, isLoading: own.isPending }
+}
+
 /** Cash registers of one site (AUT-4488, Austria: AUT-4498). German sites come first. */
 export function CashRegistersSettingsTab() {
   const { t } = useTranslation('settings')
-  const { data: sites, isLoading } = useAdminSites(false)
+  const { sites, isLoading } = useRegisterSites()
   const [selectedId, setSelectedId] = React.useState<string>()
 
   if (isLoading) return <SettingsTabLoadingState className="min-h-[200px]" />

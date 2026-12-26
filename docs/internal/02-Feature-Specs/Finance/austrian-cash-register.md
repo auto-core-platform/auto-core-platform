@@ -29,7 +29,7 @@ Checked in the code on 2026-12-25:
 | Register setup | Ids are typed by hand, register must exist at the provider | Setup in ACP |
 | Provider not reachable | Invoice stays open, no receipt | Payment counts, receipt with note, signed later |
 | Receipt | QR code data on the screen | Printed and electronic receipt |
-| Annual receipt, data export | Not covered | Checked, printed, archived |
+| Annual receipt, data export | Built (AUT-4500), not run against the provider | Checked, printed, archived |
 | Cash book, count, closing | Not covered | Same as in Germany |
 
 ## Rules Read on 2026-12-25
@@ -107,12 +107,39 @@ Allowed changes: `PENDING` to `SIGNED` or `UNSIGNED_REPLAY_PENDING`, and `UNSIGN
 
 ## Slice AT 3: Annual Receipt, Data Export
 
-- The provider creates monthly and annual receipts when the first receipt of the next period is signed. ACP does not wait for that: on 1 January (Austrian time) it first sends all waiting receipts and then signs a receipt with 0.00 for every register that was in use last year and has no annual receipt for that year. If the provider is not reachable, ACP repeats this and documents the reason.
-- ACP stores the annual receipt and the result of the FinanzOnline check, offers the print, and warns the owner from 15 January until the result is positive. Last day is 15 February.
-- The complete data log is exported every month and stored in the archive with a checksum. The law asks for every three months.
-- The log does not contain the line texts. For the same period ACP also exports every receipt with provider number, ACP number, original time, lines, invoice numbers, payment kinds and references, and the cash book with its unsigned movements. Both exports are archived together and stay available for the whole retention period.
-- An owner, admin or accountant can download the log for a period. An auditor may ask for it within two working days.
-- Retention: at least 7 years, longer when a tax case is open (AUT-4346).
+Built with AUT-4500.
+
+### Time of the Annual Receipt
+
+The decree asks for the annual receipt at the end of the year, in principle by 31 December. **Checked on 2026-12-26 in the provider's published API ([SIGN AT 1.2.8](https://workspace.fiskaly.com/specs/spec-sign-at.json)): ACP cannot ask for it on 31 December.** A caller can only sign `NORMAL`, `CANCELLATION` and `TRAINING` receipts. `YEARLY_CLOSE` and `MONTHLY_CLOSE` are created and checked by the provider itself, "whenever required (e.g. at the beginning of a new year)". The provider's test environment was **not** run for this check, because no provider account exists yet (AUT-4494).
+
+So ACP triggers it at the beginning of January. This limit stays open for the tax adviser (AUT-4493, row 2i).
+
+### The Job
+
+- It runs every hour and looks at every Austrian register in use. When nothing closed since the current month began (Austrian time), it signs a `NORMAL` receipt with 0.00 ("Nullbeleg"). The provider then creates the close of the period before. In January that is the annual receipt. The job waits until the new month has begun in Austrian time **and** in UTC, because the provider's period boundary is not documented (AUT-4494): the first run that signs is at 01:17 on 1 January (02:17 in summer time on the first of a month).
+- The receipt id comes from register and day, so running the job again on that day, or repeating after a lost answer, never makes a second receipt. When the provider signed the receipt but created no close, the job signs a new one on the next day, at most one a day, until the close exists.
+- While movements of the register wait for signing, the job signs nothing, so that they stay in their period. Sending them is part of slice AT 2, which must send them before this job signs.
+- A register in `OUTAGE`, an unreachable or refusing provider, or a provider that creates no close is shown on the register with its reason and first time. The job checks again every hour.
+- ACP stores the annual receipt and the result of the FinanzOnline check, offers the print under the register's receipts, and warns on the register from 15 January until the result is positive. Last day is 15 February.
+
+### Months Without Use
+
+The provider's documentation does not say what happens to monthly receipts when a register was not used for several months, and the test environment was not run (AUT-4494). ACP therefore does both:
+
+- It closes the gap going forward: the job signs the 0.00 receipt in every month in which nothing closed yet, so an idle register still gets a monthly receipt.
+- It warns: a past month (other than December) without its own monthly receipt, counting one later receipt for one month only, is listed on the register.
+
+### Archive and Download
+
+- After each month ACP stores the complete data log and the receipt contents, each with a SHA-256 checksum. The stored rows cannot be changed or deleted (database trigger). A failed export is shown on the register and repeated. The archive is taken after the receipts of the same run; when the annual receipt failed there, the December archive does not hold it and a later log does. The law asks for every three months.
+- The log has no line texts. The receipt contents list every receipt of the log with its amounts, the line texts the provider signed, ACP number, time, invoice numbers and payment kinds, and the cash book with its unsigned movements. A log entry that no provider receipt explains makes the monthly export fail.
+- Taking a register out of use stores a last copy of both.
+- An owner, admin or accountant downloads log and receipt contents for a period in Settings, Cash registers, Export. An auditor may ask for them within two working days.
+- The dealership keeps a copy outside ACP (external medium, 3.2.1.4) with the same download.
+- Retention: at least 7 years, longer when a tax case is open (AUT-4346). ACP deletes no archived export.
+
+Not yet done, because it needs the provider's test environment: an exported log was **not** checked with the public tool `a-sit-plus/at-registrierkassen-mustercode`.
 
 ## Acceptance Cases
 
@@ -145,7 +172,7 @@ Allowed changes: `PENDING` to `SIGNED` or `UNSIGNED_REPLAY_PENDING`, and `UNSIGN
 - Invoice and cash payment in one go at the counter: is the reference with the 0 % field also right there?
 - Deposits without an invoice: they need the VAT rate of the later sale. Built with AUT-4444.
 - Negative `NORMAL` receipt for a payout on a credit note.
-- Annual receipt created on 1 January instead of 31 December, and December receipts that are signed only in January.
+- Annual receipt created on 1 January instead of 31 December (the provider offers no other way, see [Time of the Annual Receipt](#time-of-the-annual-receipt)), and December receipts that are signed only in January.
 - Companies taxed on payments received: ACP does not refuse them in Austria, because the 0 % field only refers to the invoice and does not decide when the VAT is due. Is that right?
 
 ## Before the First Real Site
@@ -156,6 +183,7 @@ Before the live environment is switched on:
 - [ ] FinanzOnline register web service user exists.
 - [ ] Outage with later signing, negative receipt and export were tested in the test environment.
 - [ ] The export was accepted by the public check tool.
+- [ ] Annual and monthly receipts, also after several unused months, were tested in the test environment.
 - [ ] Tax adviser reviewed the open points, or the dealership and the Product Owner record in writing that they start without it.
 
 After an owner switched it on, before the first payment:

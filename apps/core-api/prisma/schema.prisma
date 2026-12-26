@@ -1358,6 +1358,12 @@ model CashRegister {
   secret_ref           String?
   in_use_from          DateTime?
   in_use_until         DateTime?
+  /// AUT-4500: why the last attempt at a period receipt failed; cleared once it worked.
+  receipt_failure      String?
+  receipt_failed_at    DateTime?
+  /// AUT-4500: the same for the monthly archive of the data log.
+  export_failure       String?
+  export_failed_at     DateTime?
   /// AUT-4575: who may use the register. No row means: every user of the site with the right role.
   users                CashRegisterUser[]
   approvals            CashApproval[]
@@ -1615,7 +1621,8 @@ model RegisterReceipt {
   @@map("register_receipts")
 }
 
-/// AUT-4498: the data log (DEP) exported when a register was taken out of use.
+/// AUT-4498, AUT-4500: the archived data log (DEP), monthly and when a register is taken out of use.
+/// A database trigger keeps every row unchanged.
 model RegisterExport {
   id          String       @id @default(uuid())
   tenant_id   String
@@ -1623,12 +1630,17 @@ model RegisterExport {
   site_id     String
   register_id String
   register    CashRegister @relation(fields: [tenant_id, site_id, register_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  /// The month "YYYY-MM" (Vienna) after which the export was made, or "FINAL".
+  period      String       @default("FINAL")
   content     String
   sha256      String
+  /// Receipt contents with line texts and the cash book; the data log has neither.
+  receipts_content String?
+  receipts_sha256  String?
   createdAt   DateTime     @default(now())
 
   @@unique([tenant_id, id])
-  @@unique([tenant_id, register_id])
+  @@unique([tenant_id, register_id, period])
   @@map("register_exports")
 }
 

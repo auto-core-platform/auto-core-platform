@@ -75,11 +75,27 @@ export interface AustrianSetupProvider {
     credentials: AtAccountCredentials,
     registerId: string,
   ): Promise<Partial<AtRegisterInfo> | null>;
-  /** The data log (DEP) of the register as JSON text. */
+  /** The data log (DEP) of the register as JSON text; without a period the complete log. */
   exportDataLog(
     credentials: AtAccountCredentials,
     registerId: string,
+    period?: { from: Date; to: Date },
   ): Promise<string>;
+  /** Every receipt of the register as the provider stores it, with its line texts. */
+  listAllReceipts(
+    credentials: AtAccountCredentials,
+    registerId: string,
+  ): Promise<Record<string, unknown>[]>;
+  /**
+   * Signs a receipt with 0.00, which makes the provider create the closes of earlier periods.
+   * The same id and month never make a second receipt.
+   */
+  signZeroReceipt(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    receiptId: string,
+    month: string,
+  ): Promise<void>;
 }
 
 /**

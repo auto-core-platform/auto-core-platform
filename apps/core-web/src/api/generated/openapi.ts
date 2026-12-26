@@ -13691,6 +13691,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers/{registerId}/data-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Austria: data log or receipt contents of a period, for an auditor (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CashRegisterController_downloadRegisterExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites/{siteId}/cash-registers/{registerId}/receipts/{receiptId}/printed": {
         parameters: {
             query?: never;
@@ -33416,6 +33433,35 @@ export interface components {
             /** Format: uuid */
             idempotencyKey: string;
         };
+        AnnualReceiptDto: {
+            /** @example 2026 */
+            year: number;
+            /**
+             * @description The receipt and its FinanzOnline check.
+             * @enum {string}
+             */
+            check: "MISSING" | "PENDING" | "FAILED" | "OK";
+            /** @description From 15 January until the check is positive. */
+            overdue: boolean;
+        };
+        RegisterDutiesDto: {
+            annualReceipt: components["schemas"]["AnnualReceiptDto"] | null;
+            /**
+             * @description Past months without a monthly receipt.
+             * @example [
+             *       "2026-03"
+             *     ]
+             */
+            missingMonths: string[];
+            /** @enum {string|null} */
+            receiptFailure: "PROVIDER" | "REJECTED" | "OUTAGE" | "WAITING" | "NO_CLOSE" | "MISMATCH" | null;
+            /** Format: date-time */
+            receiptFailedAt: string | null;
+            /** @enum {string|null} */
+            exportFailure: "PROVIDER" | "REJECTED" | "OUTAGE" | "WAITING" | "NO_CLOSE" | "MISMATCH" | null;
+            /** Format: date-time */
+            exportFailedAt: string | null;
+        };
         CashRegisterDto: {
             id: string;
             name: string;
@@ -33431,6 +33477,8 @@ export interface components {
              * @enum {string|null}
              */
             startCheck: "PENDING" | "OK" | "FAILED" | null;
+            /** @description Austria: period receipts and archive of a register in use. */
+            duties?: components["schemas"]["RegisterDutiesDto"];
         };
         CashLimitsDto: {
             /** @example 100 */
@@ -60201,6 +60249,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegisterReceiptDto"][];
+                };
+            };
+        };
+    };
+    CashRegisterController_downloadRegisterExport: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description The data log (DEP), or the receipt contents with line texts. */
+                part: "log" | "receipts";
+                to: string;
+            };
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };
