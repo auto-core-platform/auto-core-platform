@@ -6,16 +6,28 @@ import { fetchWithAuth } from '../client'
 import { workshopKeys } from './keys'
 import { WORKSHOP_API } from './request'
 
-export const useCreateInvoiceFromWorkshopOrder = () => {
+/**
+ * AUT-4590: asks before recall work is billed to the customer. The caller passes it in, because this
+ * module is part of the startup bundle and the dialog is not.
+ */
+type ConfirmingSend = (send: (confirmed: boolean) => Promise<Response>) => Promise<Response>
+
+export const useCreateInvoiceFromWorkshopOrder = (confirming: ConfirmingSend) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (orderId: string) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/create-invoice`, {
-        method: 'POST',
+      const response = await confirming(async (confirmed) => {
+        const attempt = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/create-invoice`, {
+          method: 'POST',
+          ...(confirmed
+            ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ recallBillingConfirmed: true }) }
+            : {}),
+        })
+        if (!attempt.ok) {
+          await throwHttpError(attempt, i18n.t('common:apiErrors.workshop.createInvoiceFailed'))
+        }
+        return attempt
       })
-      if (!response.ok) {
-        await throwHttpError(response, i18n.t('common:apiErrors.workshop.createInvoiceFailed'))
-      }
       return response.json()
     },
     onSuccess: (_invoice, orderId) => {

@@ -161,6 +161,7 @@ VALUES
   ('scanner_request_logs'),
   ('scanner_writes'),
   ('site_memberships'),
+  ('staff_tasks'),
   ('storage_locations'),
   ('tenant_inspection_catalogue_activations'),
   ('tyre_storage_media'),
@@ -917,6 +918,10 @@ VALUES
   ('site_memberships', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sites', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('sites', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('staff_tasks', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('staff_tasks', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('staff_tasks', 'tenant_members', 'tenant_id,assignee_member_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('staff_tasks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('standard_fee_dismissals', 'standard_fees', 'tenant_id,standard_fee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('standard_fee_dismissals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('standard_fee_dismissals', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -1682,6 +1687,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_inspection_catalogue_activations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."storage_locations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."staff_tasks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."site_memberships"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

@@ -4526,6 +4526,12 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
+    },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": [
@@ -4792,6 +4798,10 @@
     },
     "READY_EMAIL_NO_CUSTOMER": {
       "public": false,
+      "params": []
+    },
+    "RECALL_BILLING_CONFIRMATION_REQUIRED": {
+      "public": true,
       "params": []
     },
     "RECEIPT_GENERAL_BIN_CONFLICT": {
@@ -5346,6 +5356,10 @@
       "params": []
     },
     "SPLIT_INVOICING_USE_APP": {
+      "public": true,
+      "params": []
+    },
+    "STAFF_TASK_ALREADY_TAKEN": {
       "public": true,
       "params": []
     },

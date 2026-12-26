@@ -38,6 +38,7 @@ export async function createWorkshopDraftInvoice(
   deps: InvoicesServiceDeps,
   orderId: string,
   estimateOverrideReason?: string,
+  recallBillingConfirmed?: boolean,
 ) {
   assertRequiredStringId(orderId, 'Workshop order ID');
   const { tenantId, siteId } = await resolveWorkshopInvoiceDraftScope(deps);
@@ -46,7 +47,11 @@ export async function createWorkshopDraftInvoice(
     deps.prisma,
     tenantId,
     siteId,
-    { workshopOrderId: orderId, estimateOverrideReason },
+    {
+      workshopOrderId: orderId,
+      estimateOverrideReason,
+      recallBillingConfirmed,
+    },
     { userId: authUser?.userId, email: authUser?.email, role: authUser?.role },
   );
 }
@@ -90,6 +95,7 @@ export async function issueTenantInvoice(
 export async function regenerateTenantInvoiceDraft(
   deps: InvoicesServiceDeps,
   targetInvoiceId: string,
+  recallBillingConfirmed?: boolean,
 ) {
   assertRequiredStringId(targetInvoiceId, 'Invoice ID');
   return runInvoiceTenantTransaction(
@@ -99,6 +105,7 @@ export async function regenerateTenantInvoiceDraft(
       executeRegenerateDraftInvoice(transactionClient, {
         tenantId: scopedTenantId,
         invoiceId: targetInvoiceId,
+        recallBillingConfirmed,
       }),
   );
 }
@@ -156,11 +163,16 @@ export class InvoicesService {
     private readonly eInvoiceIssuance: EInvoiceIssuanceService,
   ) {}
 
-  createDraftInvoice(orderId: string, estimateOverrideReason?: string) {
+  createDraftInvoice(
+    orderId: string,
+    estimateOverrideReason?: string,
+    recallBillingConfirmed?: boolean,
+  ) {
     return createWorkshopDraftInvoice(
       this.deps(),
       orderId,
       estimateOverrideReason,
+      recallBillingConfirmed,
     );
   }
 
@@ -168,8 +180,12 @@ export class InvoicesService {
     return issueTenantInvoice(this.deps(), targetInvoiceId, override);
   }
 
-  regenerateDraft(targetInvoiceId: string) {
-    return regenerateTenantInvoiceDraft(this.deps(), targetInvoiceId);
+  regenerateDraft(targetInvoiceId: string, recallBillingConfirmed?: boolean) {
+    return regenerateTenantInvoiceDraft(
+      this.deps(),
+      targetInvoiceId,
+      recallBillingConfirmed,
+    );
   }
 
   discardDraft(targetInvoiceId: string) {

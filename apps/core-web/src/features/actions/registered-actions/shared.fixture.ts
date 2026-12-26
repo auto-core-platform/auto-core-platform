@@ -13,12 +13,16 @@ import {
   createSaveCurrentViewAction,
 } from '../page-control-actions'
 import { createPdfPreviewActions } from '../pdf-preview-actions'
+import { createStaffTaskPageActions, createStaffTaskRowActions } from '../staff-task-actions'
 import { createSavedViewActions } from '../saved-view-actions'
 
 const tCommon = ((key: string) => key) as TFunction<'common'>
 const tWorkshop = ((key: string) => key) as TFunction<'workshop'>
+const tTasks = ((key: string) => key) as TFunction<'tasks'>
 
 export const registeredSharedActions = () => [
+  ...Object.values(createStaffTaskPageActions(tTasks)),
+  ...Object.values(createStaffTaskRowActions(tTasks)),
   createAddCurrentListToDashboardAction(tCommon),
   ...(['customer', 'vehicle', 'invoice', 'workshop_order'] as const).map((record) => createAuditHistoryAction(record, 'History')),
   createDashboardAddWidgetAction(tWorkshop),

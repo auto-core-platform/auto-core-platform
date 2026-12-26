@@ -370,7 +370,12 @@ describe('PurchaseInvoiceLifecycleService', () => {
     it.each([
       ['stored entity locked, primary open, no order lines', 'le-b', [], false],
       ['stored entity open, primary locked', 'le-1', [], true],
-      ['stored entity open, site entity locked: the stored one wins', 'le-site', ['le-site'], true],
+      [
+        'stored entity open, site entity locked: the stored one wins, then the line is refused (AUT-4592)',
+        'le-site',
+        ['le-site'],
+        'PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY',
+      ],
       ['stored entity locked, site entity open: the stored one wins', 'le-b', ['le-open'], false],
     ])('post uses the legal entity stored on the bill: %s', async (_label, lockedEntity, lineEntities, allowed) => {
       const stored = lockedEntity === 'le-1' ? 'le-open' : lockedEntity === 'le-site' ? 'le-b' : lockedEntity;
@@ -394,11 +399,11 @@ describe('PurchaseInvoiceLifecycleService', () => {
       mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
 
-      if (allowed) {
+      if (allowed === true) {
         await expect(service.post('t-1', 'inv-1')).resolves.toEqual({ success: true });
       } else {
         await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
-          response: { code: 'FISCAL_PERIOD_LOCKED' },
+          response: { code: allowed || 'FISCAL_PERIOD_LOCKED' },
         });
       }
       const checked = mockPrisma.legalEntityFinanceSettings.findFirst.mock.calls.map(
@@ -406,6 +411,30 @@ describe('PurchaseInvoiceLifecycleService', () => {
       );
       expect(checked).toEqual([{ tenant_id: 't-1', legal_entity_id: stored }]);
       expect(mockPrisma.legalEntity.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('post refuses a line of another company and keeps the draft (AUT-4592)', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'inv-1',
+        status: PurchaseInvoiceStatus.DRAFT,
+        legal_entity_id: 'le-a',
+        invoice_date: new Date('2026-11-14T00:00:00.000Z'),
+        total_amount: new Prisma.Decimal('12.00'),
+      });
+      mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
+      mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([
+        {
+          purchase_order_item: {
+            catalog_item: { name: 'Oil filter' },
+            purchase_order: { order_number: 'PO-9', site: { legal_entity_id: 'le-b' } },
+          },
+        },
+      ]);
+
+      await expect(service.post('t-1', 'inv-1')).rejects.toMatchObject({
+        response: { code: 'PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY', lines: 'Oil filter (PO-9)' },
+      });
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
     });
 
     it('cancel uses the legal entity stored on the bill', async () => {
