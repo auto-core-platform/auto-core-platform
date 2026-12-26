@@ -539,6 +539,10 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     await expect.poll(() => posts).toHaveLength(1)
     const card = page.getByTestId('approval-card')
     await expect(card).toContainText(A.status.ASKED)
+    await testInfo.attach('aut-4582-approval-section-de-375', {
+      body: await card.screenshot(),
+      contentType: 'image/png',
+    })
     await card.getByRole('button', { name: A.action.answer }).click()
 
     const answer = page.getByRole('dialog', { name: A.answer.title })
