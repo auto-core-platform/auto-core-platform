@@ -31,6 +31,7 @@ import { canCreateInvoiceCreditNote, canRequestCreditNote, invoicePdfConfig } fr
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { CreditNoteRequestsCard } from './CreditNoteRequestsCard'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
+import { DunningRecordSection } from '@/components/finance/dunning/record-section'
 import { InvoiceOtherSiteNotice } from './InvoiceOtherSiteNotice'
 import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
@@ -288,6 +289,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           <InvoiceLineItemsCard invoice={invoice} remainingLines={creditNotes.context?.remainingLines} />
         </div>
       </div>
+
+      {invoice.status === 'DRAFT' ? null : <DunningRecordSection kind="invoice" id={invoice.id} />}
 
       <RecordTasksCard type="invoice" id={invoice.id} />
     </div>

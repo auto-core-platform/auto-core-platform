@@ -1,0 +1,98 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { useAccess } from '@/access/use-access'
+import { useDunningBlock, useSaveDunningBlock, type DunningBlock, type DunningSubject } from '@/api/dunning'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createDunningActions } from '@/features/actions/dunning-actions'
+import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { getErrorMessage } from '@/lib/error-utils'
+import { formatIsoDateOnly } from '@/lib/format'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { BlockDialog } from './block-dialog'
+import { DunningNoticeList } from './notice-list'
+import { useDunningVisible } from './use-dunning-visible'
+
+function BlockState({ block }: { block: DunningBlock }) {
+  const { t } = useTranslation('finance')
+  if (!block.blocked) return <p className='text-sm text-muted-foreground'>{t('dunning.block.none')}</p>
+  return (
+    <div className='flex flex-wrap items-center gap-2 text-sm'>
+      <Badge variant='destructive'>{t('dunning.block.active')}</Badge>
+      {block.reason ? <span>{t(`dunning.block.reasons.${block.reason}`)}</span> : null}
+      {block.blockUntil ? (
+        <span className='text-muted-foreground'>
+          {t('dunning.block.untilDate', { date: formatIsoDateOnly(block.blockUntil) })}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+function DunningCard({ subject }: { subject: DunningSubject }) {
+  const { t } = useTranslation('finance')
+  useEffect(() => {
+    void ensureNamespaceLoaded('finance')
+  }, [])
+  const access = useAccess()
+  const block = useDunningBlock(subject, true)
+  const save = useSaveDunningBlock(subject)
+  const [editing, setEditing] = useState(false)
+  const actions = useMemo(() => createDunningActions(t), [t])
+  const blocked = block.data?.blocked === true
+  const definitions = useMemo(() => [blocked ? actions.clearBlock : actions.setBlock], [actions, blocked])
+
+  const clear = async () => {
+    try {
+      await save.mutateAsync(null)
+      toast.success(t('dunning.block.cleared'))
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('dunning.block.saveFailed')))
+    }
+  }
+  const context = { openBlock: () => setEditing(true), clearBlock: () => void clear() }
+  const record = useMemo(() => ({}), [])
+  usePublishPageActions(definitions, record, context, access)
+
+  return (
+    <Card data-testid='dunning-card'>
+      <CardHeader>
+        <CardTitle>{t('dunning.history')}</CardTitle>
+      </CardHeader>
+      <CardContent className='space-y-4'>
+        {block.isPending ? <Skeleton className='h-5 w-40' /> : null}
+        {block.isError ? (
+          <p role='alert' className='text-sm'>
+            {getErrorMessage(block.error, t('dunning.block.loadFailed'))}
+          </p>
+        ) : null}
+        {block.data ? (
+          <div className='flex flex-wrap items-center justify-between gap-2'>
+            <BlockState block={block.data} />
+            <RegistryActionButton
+              className='min-h-11'
+              variant='outline'
+              action={blocked ? actions.clearBlock : actions.setBlock}
+              record={record}
+              runContext={context}
+              access={access}
+              loading={save.isPending}
+            />
+          </div>
+        ) : null}
+        <DunningNoticeList subject={subject} />
+      </CardContent>
+      {editing ? <BlockDialog subject={subject} onClose={() => setEditing(false)} /> : null}
+    </Card>
+  )
+}
+
+/** Block and dunning history of an invoice or customer; nothing while dunning is off for the tenant. */
+export function DunningRecordSection({ kind, id }: DunningSubject) {
+  const visible = useDunningVisible()
+  if (!visible) return null
+  return <DunningCard subject={{ kind, id }} />
+}

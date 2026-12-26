@@ -22330,12 +22330,12 @@ export interface components {
             blocked: boolean;
             reason: components["schemas"]["DunningBlockReason"] | null;
             /** @description YYYY-MM-DD */
-            blockUntil: Record<string, never> | null;
+            blockUntil: string | null;
         };
         SetDunningBlockDto: {
             reason?: components["schemas"]["DunningBlockReason"];
             /** @description Block ends after this calendar day (YYYY-MM-DD). */
-            blockUntil?: Record<string, never> | null;
+            blockUntil?: string | null;
         };
         CreateBrandDto: {
             name: string;

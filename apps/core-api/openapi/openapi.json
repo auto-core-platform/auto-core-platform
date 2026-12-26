@@ -70190,7 +70190,7 @@
             ]
           },
           "blockUntil": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "YYYY-MM-DD"
           }
@@ -70212,7 +70212,7 @@
             ]
           },
           "blockUntil": {
-            "type": "object",
+            "type": "string",
             "description": "Block ends after this calendar day (YYYY-MM-DD).",
             "nullable": true
           }
