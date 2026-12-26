@@ -53,6 +53,8 @@ interface BookingContext extends Scope {
 interface ExistingReceipt {
   orderId: string;
   items: { itemId: string; quantity: number }[];
+  /** Lines the job can take over: unreserved, and this receipt brings their whole open rest. */
+  forJob: JobPart[];
 }
 
 interface SplitLines {
@@ -186,6 +188,7 @@ export class DirectReceiptService {
     const split = await this.splitLines(tx, context);
     const orders: DirectReceiptResponseDto['orders'] = [];
     for (const receipt of split.existing) {
+      await this.reserve(tx, context, receipt.forJob);
       orders.push(await this.receive(tx, context, receipt));
     }
     if (split.fresh.length > 0) {
@@ -243,11 +246,15 @@ export class DirectReceiptService {
             catalog_item_id: true,
             quantity: true,
             quantity_received: true,
+            unit_cost: true,
+            sales_order_item_id: true,
+            parts_reservation: { select: { id: true } },
+            catalog_item: { select: { sku: true, name: true } },
           },
         })
       : [];
     const chosenById = new Map(chosen.map((item) => [item.id, item]));
-    const byOrder = new Map<string, ExistingReceipt['items']>();
+    const byOrder = new Map<string, Omit<ExistingReceipt, 'orderId'>>();
     const fresh: DirectReceiptLineDto[] = [];
     for (const line of dto.lines) {
       if (!line.purchaseOrderItemId) {
@@ -264,9 +271,27 @@ export class DirectReceiptService {
         throw orderLineInvalid();
       }
       const taken = Prisma.Decimal.min(open, line.quantity);
-      const items = byOrder.get(item.purchase_order_id) ?? [];
-      items.push({ itemId: item.id, quantity: taken.toNumber() });
-      byOrder.set(item.purchase_order_id, items);
+      const receipt = byOrder.get(item.purchase_order_id) ?? {
+        items: [],
+        forJob: [],
+      };
+      receipt.items.push({ itemId: item.id, quantity: taken.toNumber() });
+      // A reservation on only a part of the rest would take later deliveries of the line into the job too.
+      if (
+        !item.parts_reservation &&
+        !item.sales_order_item_id &&
+        taken.eq(open)
+      ) {
+        receipt.forJob.push({
+          purchaseOrderItemId: item.id,
+          catalogItemId: item.catalog_item_id,
+          sku: item.catalog_item.sku,
+          name: item.catalog_item.name,
+          quantity: taken,
+          unitCost: item.unit_cost,
+        });
+      }
+      byOrder.set(item.purchase_order_id, receipt);
       const rest = new Prisma.Decimal(line.quantity).sub(taken);
       if (rest.gt(0)) {
         fresh.push({ ...line, quantity: rest.toNumber() });
@@ -275,14 +300,14 @@ export class DirectReceiptService {
     // Sorted, so two receipts over the same orders lock them in one order.
     const existing = [...byOrder]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([orderId, items]) => ({ orderId, items }));
+      .map(([orderId, receipt]) => ({ orderId, ...receipt }));
     return { existing, fresh };
   }
 
   private async receive(
     tx: Prisma.TransactionClient,
     context: BookingContext,
-    { orderId, items }: ExistingReceipt,
+    { orderId, items }: Pick<ExistingReceipt, 'orderId' | 'items'>,
   ): Promise<DirectReceiptResponseDto['orders'][number]> {
     const { order, pushRowIds } = await this.receipts.receiveItemsInTransaction(
       tx,
@@ -305,17 +330,7 @@ export class DirectReceiptService {
     lines: DirectReceiptLineDto[],
   ): Promise<DirectReceiptResponseDto['orders'][number]> {
     const { order, parts } = await this.createOrder(tx, context, lines);
-    if (context.dto.workshopOrderId) {
-      await reserveForJob(
-        tx,
-        {
-          tenantId: context.tenantId,
-          siteId: context.siteId,
-          workshopOrderId: context.dto.workshopOrderId,
-        },
-        parts,
-      );
-    }
+    await this.reserve(tx, context, parts);
     return this.receive(tx, context, {
       orderId: order.id,
       items: order.items.map((item) => ({
@@ -323,6 +338,19 @@ export class DirectReceiptService {
         quantity: item.quantity.toNumber(),
       })),
     });
+  }
+
+  private async reserve(
+    tx: Prisma.TransactionClient,
+    { tenantId, siteId, dto }: BookingContext,
+    parts: JobPart[],
+  ): Promise<void> {
+    if (!dto.workshopOrderId || parts.length === 0) return;
+    await reserveForJob(
+      tx,
+      { tenantId, siteId, workshopOrderId: dto.workshopOrderId },
+      parts,
+    );
   }
 
   private async createOrder(

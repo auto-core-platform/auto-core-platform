@@ -169,7 +169,9 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
     const reservation = await prisma.partsReservation.findFirstOrThrow({
       where: {
         tenant_id: tenantId,
-        workshop_task_line_item: { workshop_task: { workshop_order_id: jobId } },
+        workshop_task_line_item: {
+          workshop_task: { workshop_order_id: jobId },
+        },
         status: { not: 'CANCELLED' },
       },
       include: { workshop_task_line_item: true },
@@ -259,6 +261,54 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
       await prisma.purchaseOrder.count({ where: { tenant_id: tenantId } }),
     ).toBe(before);
     expect(Number((await itemOf(existing.body.id)).quantity_received)).toBe(2);
+  });
+
+  it('WHEN an open order line is chosen for a job THEN its part is reserved for the job, a part delivery is not', async () => {
+    const whole = await createPart();
+    const partly = await createPart();
+    const jobId = await createJob();
+    const existing = await api()
+      .post('/api/purchase-orders')
+      .set('Authorization', authorization)
+      .send({
+        vendorId,
+        items: [
+          { catalogItemId: whole.id, quantity: 1, unitCost: 7 },
+          { catalogItemId: partly.id, quantity: 3, unitCost: 7 },
+        ],
+      })
+      .expect(201);
+    const found = await check({
+      catalogItemIds: [whole.id, partly.id],
+    }).expect(200);
+    const openLineOf = (catalogItemId: string) =>
+      (
+        found.body.openLines as Array<{
+          catalogItemId: string;
+          purchaseOrderItemId: string;
+        }>
+      ).find((line) => line.catalogItemId === catalogItemId)!
+        .purchaseOrderItemId;
+
+    await receipt({
+      deliveryNoteNumber: 'LS-1006',
+      workshopOrderId: jobId,
+      lines: [whole, partly].map((part) => ({
+        catalogItemId: part.id,
+        quantity: 1,
+        purchaseOrderItemId: openLineOf(part.id),
+      })),
+    }).expect(201);
+
+    const reservations = await prisma.partsReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        purchase_order_item: { purchase_order_id: existing.body.id },
+      },
+    });
+    expect(reservations.map((r) => r.purchase_order_item_id)).toEqual([
+      openLineOf(whole.id),
+    ]);
   });
 
   it('WHEN the delivery note number was booked before THEN the check warns, and a repeated request books once', async () => {
