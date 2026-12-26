@@ -6,6 +6,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { NumberField } from '@/components/vehicle-stock/NumberField'
+import { TradeInActualValueField } from './TradeInActualValueField'
 import {
   useRemoveVehicleSaleTradeIn,
   useUpsertVehicleSaleTradeIn,
@@ -65,6 +66,8 @@ type VehicleSaleTradeInSectionProps = {
   editable: boolean
   /** AUT-4601: the loan on the trade-in car, which goes to the bank and not off the price. */
   bankAmount?: string | null
+  /** AUT-4240: AT margin draft, ask for the actual value of the trade-in. */
+  actualValueApplies?: boolean
   /** The buyer: their vehicles in the Fahrzeugakte are offered for the trade-in. */
   customer: Customer | null
   /** Reports the trade-in the form currently holds (null when empty or incomplete), saved or not. */
@@ -101,6 +104,7 @@ export function VehicleSaleTradeInSection({
   editable,
   customer,
   bankAmount,
+  actualValueApplies = false,
   onCurrentChange,
   ref,
 }: VehicleSaleTradeInSectionProps) {
@@ -132,11 +136,13 @@ export function VehicleSaleTradeInSection({
     setDraft(hydrated)
     savedDraft.current = JSON.stringify(hydrated)
     // A stored trade-in is already saved: seeding the last-saved value stops autosave from rewriting it on open.
-    const stored = buildTradeInInput(hydrated, salePrice)
+    const stored = buildTradeInInput(hydrated, salePrice, undefined, actualValueApplies)
     lastSavedSerialized.current = stored.status === 'valid' ? JSON.stringify(stored.input) : null
-  }, [purchase, salePrice])
+  }, [purchase, salePrice, actualValueApplies])
 
-  const result = buildTradeInInput(draft, salePrice)
+  const result = buildTradeInInput(draft, salePrice, undefined, actualValueApplies)
+  // Read-only once invoiced: show what the sale was taxed with.
+  const showActualValue = editable ? actualValueApplies : purchase?.trade_in_actual_value != null
   const canEdit = editable && saleId !== '' && !isRemoving
   useReportCurrentTradeIn(result, onCurrentChange)
 
@@ -300,6 +306,14 @@ export function VehicleSaleTradeInSection({
             onValueChange={handleNumberChange('allowance')}
           />
         </label>
+        {showActualValue ? (
+          <TradeInActualValueField
+            disabled={!canEdit}
+            {...fieldErrorProps('actualValue')}
+            value={draft.actualValue ?? draft.allowance}
+            onValueChange={handleNumberChange('actualValue')}
+          />
+        ) : null}
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('sale.tradeIn.vin')}</span>
           <Input maxLength={17} disabled={!canEdit} {...fieldErrorProps('vin')} value={draft.vin} onChange={handleFieldChange('vin')} />

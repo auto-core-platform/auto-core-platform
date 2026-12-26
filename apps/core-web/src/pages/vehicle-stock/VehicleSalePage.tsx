@@ -395,6 +395,7 @@ function VehicleSaleView({
             editable={!locked}
             customer={person}
             bankAmount={tradeInBankAmount(existing)}
+            actualValueApplies={existing?.trade_in_actual_value_applies}
             onCurrentChange={setCurrentTradeIn}
           />
           <PurchaseLoanSection purchase={tradeInPurchase} />

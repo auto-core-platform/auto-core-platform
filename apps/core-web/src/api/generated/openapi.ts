@@ -25890,6 +25890,8 @@ export interface components {
             vehicleLabel: string;
             /** @enum {string|null} */
             returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            /** @description Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240) */
+            correctByHand: boolean;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
             bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
         };
@@ -25914,6 +25916,8 @@ export interface components {
         UpsertVehicleSaleTradeInDto: {
             /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
             allowance: number;
+            /** @description AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE. */
+            actual_value?: number;
             /** @description VIN of the trade-in vehicle (17 characters). */
             vin: string;
             make: string;
@@ -25989,7 +25993,7 @@ export interface components {
             /** @enum {string} */
             sale_status: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
             /** @enum {string|null} */
-            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | null;
+            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT" | null;
             invoice_number: string | null;
             /** @description Still open on the invoice; null for a draft. */
             open_amount: string | null;

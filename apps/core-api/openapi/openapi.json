@@ -82241,6 +82241,10 @@
             ],
             "nullable": true
           },
+          "correctByHand": {
+            "type": "boolean",
+            "description": "Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240)"
+          },
           "bankPayment": {
             "description": "Only when the bank was paid: that payment (AUT-4601)",
             "allOf": [
@@ -82252,7 +82256,8 @@
         },
         "required": [
           "vehicleLabel",
-          "returnBlockedCode"
+          "returnBlockedCode",
+          "correctByHand"
         ]
       },
       "VehicleSaleReversalStatusDto": {
@@ -82327,6 +82332,11 @@
           "allowance": {
             "type": "number",
             "description": "Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price.",
+            "minimum": 0.01
+          },
+          "actual_value": {
+            "type": "number",
+            "description": "AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE.",
             "minimum": 0.01
           },
           "vin": {
@@ -82594,7 +82604,8 @@
             "nullable": true,
             "enum": [
               "VEHICLE_TRADE_IN_CAR_SOLD",
-              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE"
+              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE",
+              "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT"
             ]
           },
           "invoice_number": {

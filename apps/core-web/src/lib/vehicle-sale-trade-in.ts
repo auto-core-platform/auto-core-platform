@@ -1,10 +1,13 @@
 import type { VehicleSaleTradeInInput, VehicleSaleTradeInPurchase } from '@/api/vehicle-stock'
+import { i18n } from '@/lib/i18n'
 
 /** ISO 3779 VIN: 17 characters, no I, O or Q. Matches the backend DTO. */
 export const TRADE_IN_VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/
 
 export type TradeInDraft = {
   allowance: string
+  /** AUT-4240: AT only. Absent until edited: the field then shows the allowance. */
+  actualValue?: string
   vin: string
   make: string
   model: string
@@ -35,6 +38,7 @@ export function tradeInDraftFromPurchase(purchase: VehicleSaleTradeInPurchase | 
   if (!purchase) return EMPTY_TRADE_IN_DRAFT
   return {
     allowance: String(purchase.purchase_price),
+    ...(purchase.trade_in_actual_value != null ? { actualValue: String(purchase.trade_in_actual_value) } : {}),
     vin: purchase.vin ?? '',
     make: purchase.make,
     model: purchase.model,
@@ -68,7 +72,13 @@ function contractFacts(draft: TradeInDraft) {
  * Validates the trade-in form the same way the backend does, so the autosave only sends
  * payloads the server accepts. The backend stays the authority on every rule.
  */
-export function buildTradeInInput(draft: TradeInDraft, salePrice: number, today: Date = new Date()): TradeInDraftResult {
+export function buildTradeInInput(
+  draft: TradeInDraft,
+  salePrice: number,
+  today: Date = new Date(),
+  /** The field is shown; a hidden value never blocks the save. */
+  actualValueApplies = false,
+): TradeInDraftResult {
   const hasAnyValue = Object.values(draft).some((value) => value.trim() !== '')
   if (!hasAnyValue) return { status: 'empty' }
 
@@ -82,6 +92,14 @@ export function buildTradeInInput(draft: TradeInDraft, salePrice: number, today:
   }
   if (Number.isFinite(salePrice) && salePrice > 0 && allowance > salePrice) {
     return { status: 'invalid', field: 'allowance', message: 'The allowance cannot exceed the sale price.' }
+  }
+
+  if (actualValueApplies && !isActualValueValid(draft.actualValue, allowance)) {
+    return {
+      status: 'invalid',
+      field: 'actualValue',
+      message: i18n.t('sale.tradeIn.actualValueInvalid', { ns: 'vehicleStock' }),
+    }
   }
 
   const vin = draft.vin.trim().toUpperCase()
@@ -119,6 +137,7 @@ export function buildTradeInInput(draft: TradeInDraft, salePrice: number, today:
     status: 'valid',
     input: {
       allowance,
+      ...actualValueInput(draft, allowance),
       vin,
       make,
       model,
@@ -130,6 +149,19 @@ export function buildTradeInInput(draft: TradeInDraft, salePrice: number, today:
       ...contractFacts(draft),
     },
   }
+}
+
+/** AUT-4240: the actual value to send; only one below the allowance says anything. */
+function actualValueInput(draft: TradeInDraft, allowance: number) {
+  const value = Number(draft.actualValue?.trim() || allowance)
+  return value < allowance ? { actual_value: value } : {}
+}
+
+/** AUT-4240: whether the edited actual value can be saved; an untouched field is the allowance. */
+function isActualValueValid(text: string | undefined, allowance: number): boolean {
+  if (text === undefined) return true
+  const value = Number(text)
+  return /^\d+(\.\d{1,2})?$/.test(text.trim()) && value > 0 && value <= allowance
 }
 
 /** AUT-4601: with a loan only the buyer's part of the trade-in value comes off the price. */

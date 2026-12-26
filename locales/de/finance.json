@@ -414,6 +414,7 @@
           "keep": "Behalten",
           "return": "Zurückgeben",
           "hintLabel": "Folgen der Rücknahme",
+          "correctByHand": "Schon verkauft: den Einkaufspreis des Gebrauchten in der Buchhaltung von Hand korrigieren.",
           "consequences": "Der Verkauf gilt als rückabgewickelt, die Gewährleistung endet. Behalten: Der Ankauf bleibt, sein Wert ist Guthaben des Kunden. Zurückgeben: Der Ankauf wird storniert und das Fahrzeug gehört wieder dem Kunden.",
           "blocked": {
             "sold": "Bereits verkauft oder nicht mehr im Bestand.",

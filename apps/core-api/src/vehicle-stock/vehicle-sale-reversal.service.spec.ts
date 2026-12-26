@@ -80,6 +80,7 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
   const afterCommit = jest.fn<AnyFn>().mockResolvedValue(undefined);
   const tradeInReturn = {
     describe: jest.fn<AnyFn>().mockResolvedValue(null),
+    keepCarTx: jest.fn<AnyFn>().mockResolvedValue(null),
     returnCarTx: jest.fn<AnyFn>().mockResolvedValue(afterCommit),
   };
   const service = new VehicleSaleReversalService(

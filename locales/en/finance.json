@@ -414,6 +414,7 @@
           "keep": "Keep",
           "return": "Return",
           "hintLabel": "What the take-back does",
+          "correctByHand": "Already sold: correct the purchase price of the used car in your accounts by hand.",
           "consequences": "The sale is treated as unwound and the warranty ends. Keep: the purchase stays and its value is customer credit. Return: the purchase is cancelled and the car belongs to the customer again.",
           "blocked": {
             "sold": "Already sold or no longer in stock.",
