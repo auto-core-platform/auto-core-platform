@@ -13362,6 +13362,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/gross-profit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GrossProfitController_getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/canonical-migration/validate": {
         parameters: {
             query?: never;
@@ -31108,6 +31124,63 @@ export interface components {
         LandingDemoAccessOkDto: {
             /** @example true */
             ok: boolean;
+        };
+        GrossProfitPeriodDto: {
+            from: string;
+            to: string;
+        };
+        GrossProfitFiguresDto: {
+            /** @description Net revenue (same rules as revenue report). */
+            revenue: string;
+            cost: string | null;
+            gross_profit: string;
+            /** @description Of the revenue with a known cost. */
+            percent: string | null;
+            /** @description Revenue whose cost is unknown. */
+            revenue_without_cost: string;
+            sold_hours: string | null;
+        };
+        GrossProfitRowDto: {
+            /** @enum {string} */
+            row: "labour" | "parts_workshop" | "parts_counter" | "external" | "cars" | "other";
+            current: components["schemas"]["GrossProfitFiguresDto"];
+            previous: components["schemas"]["GrossProfitFiguresDto"];
+        };
+        GrossProfitTotalDto: {
+            current: components["schemas"]["GrossProfitFiguresDto"];
+            previous: components["schemas"]["GrossProfitFiguresDto"];
+        };
+        GrossProfitImportedDto: {
+            /** @description Invoices and credit memos of the previous system; they carry no cost and are not in any figure. */
+            current: number;
+            previous: number;
+        };
+        GrossProfitDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "invoice" | "credit_note" | "credit_note_reversal";
+            number: string;
+            /** @description Document day (YYYY-MM-DD). */
+            date: string;
+            customer_name: string;
+            revenue: string;
+            cost: string | null;
+            gross_profit: string;
+            revenue_without_cost: string;
+        };
+        GrossProfitReportDto: {
+            month: string;
+            /** @enum {string} */
+            range: "month" | "ytd";
+            /** @description null: all sites */
+            site_id: string | null;
+            period: components["schemas"]["GrossProfitPeriodDto"];
+            previous_period: components["schemas"]["GrossProfitPeriodDto"];
+            rows: components["schemas"]["GrossProfitRowDto"][];
+            total: components["schemas"]["GrossProfitTotalDto"];
+            imported: components["schemas"]["GrossProfitImportedDto"];
+            /** @description Documents of the current period behind `row`. */
+            documents?: components["schemas"]["GrossProfitDocumentDto"][];
         };
         CanonicalMigrationValidationIssueDto: {
             code: string;
@@ -55700,6 +55773,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GrossProfitController_getReport: {
+        parameters: {
+            query?: {
+                /** @description Month (YYYY-MM); default: the current month at the site. */
+                month?: string;
+                range?: "month" | "ytd";
+                /** @description Also return the documents behind this row. */
+                row?: "labour" | "parts_workshop" | "parts_counter" | "external" | "cars" | "other";
+                /** @description A site of the signed-in user, or ALL (default: active site). */
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrossProfitReportDto"];
+                };
             };
         };
     };

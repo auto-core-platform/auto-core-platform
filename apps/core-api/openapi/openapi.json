@@ -41611,6 +41611,75 @@
         ]
       }
     },
+    "/api/finance/gross-profit": {
+      "get": {
+        "operationId": "GrossProfitController_getReport",
+        "parameters": [
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "description": "Month (YYYY-MM); default: the current month at the site.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "range",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "month",
+                "ytd"
+              ]
+            }
+          },
+          {
+            "name": "row",
+            "required": false,
+            "in": "query",
+            "description": "Also return the documents behind this row.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "labour",
+                "parts_workshop",
+                "parts_counter",
+                "external",
+                "cars",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "site_id",
+            "required": false,
+            "in": "query",
+            "description": "A site of the signed-in user, or ALL (default: active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrossProfitReportDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "GrossProfit"
+        ]
+      }
+    },
     "/api/imports/canonical-migration/validate": {
       "post": {
         "operationId": "CanonicalMigrationImportController_validateCanonicalMigration",
@@ -99662,6 +99731,221 @@
         },
         "required": [
           "ok"
+        ]
+      },
+      "GrossProfitPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "GrossProfitFiguresDto": {
+        "type": "object",
+        "properties": {
+          "revenue": {
+            "type": "string",
+            "description": "Net revenue (same rules as revenue report)."
+          },
+          "cost": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross_profit": {
+            "type": "string"
+          },
+          "percent": {
+            "type": "string",
+            "nullable": true,
+            "description": "Of the revenue with a known cost."
+          },
+          "revenue_without_cost": {
+            "type": "string",
+            "description": "Revenue whose cost is unknown."
+          },
+          "sold_hours": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "revenue",
+          "cost",
+          "gross_profit",
+          "percent",
+          "revenue_without_cost",
+          "sold_hours"
+        ]
+      },
+      "GrossProfitRowDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "string",
+            "enum": [
+              "labour",
+              "parts_workshop",
+              "parts_counter",
+              "external",
+              "cars",
+              "other"
+            ]
+          },
+          "current": {
+            "$ref": "#/components/schemas/GrossProfitFiguresDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/GrossProfitFiguresDto"
+          }
+        },
+        "required": [
+          "row",
+          "current",
+          "previous"
+        ]
+      },
+      "GrossProfitTotalDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "$ref": "#/components/schemas/GrossProfitFiguresDto"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/GrossProfitFiguresDto"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ]
+      },
+      "GrossProfitImportedDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": "number",
+            "description": "Invoices and credit memos of the previous system; they carry no cost and are not in any figure."
+          },
+          "previous": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ]
+      },
+      "GrossProfitDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "credit_note",
+              "credit_note_reversal"
+            ]
+          },
+          "number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Document day (YYYY-MM-DD)."
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "revenue": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross_profit": {
+            "type": "string"
+          },
+          "revenue_without_cost": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "number",
+          "date",
+          "customer_name",
+          "revenue",
+          "cost",
+          "gross_profit",
+          "revenue_without_cost"
+        ]
+      },
+      "GrossProfitReportDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "range": {
+            "type": "string",
+            "enum": [
+              "month",
+              "ytd"
+            ]
+          },
+          "site_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "null: all sites"
+          },
+          "period": {
+            "$ref": "#/components/schemas/GrossProfitPeriodDto"
+          },
+          "previous_period": {
+            "$ref": "#/components/schemas/GrossProfitPeriodDto"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrossProfitRowDto"
+            }
+          },
+          "total": {
+            "$ref": "#/components/schemas/GrossProfitTotalDto"
+          },
+          "imported": {
+            "$ref": "#/components/schemas/GrossProfitImportedDto"
+          },
+          "documents": {
+            "description": "Documents of the current period behind `row`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrossProfitDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "range",
+          "site_id",
+          "period",
+          "previous_period",
+          "rows",
+          "total",
+          "imported"
         ]
       },
       "CanonicalMigrationValidationIssueDto": {

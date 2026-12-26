@@ -403,6 +403,13 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  // AUT-4519: cost and margin of the business; the sites must be the user's sites.
+  'GrossProfitController.getReport': op(
+    'finance.gross_profit.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'FinanceController.updateSettings': op(
     'finance.settings.update',
     ADMINS,

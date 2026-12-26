@@ -234,6 +234,7 @@ export const ENTITY_ACTION_IDS = {
   legacyOpenItemsClose: 'legacyOpenItems.close',
   receivablesExportCsv: 'receivables.exportCsv',
   revenueExportCsv: 'revenue.exportCsv',
+  grossProfitExportCsv: 'grossProfit.exportCsv',
   paymentJournalExportCsv: 'paymentJournal.exportCsv',
   vehicleDepositPayBack: 'vehicleDeposit.payBack',
   workshopKpiExportWorkCsv: 'workshopKpi.exportWorkCsv',
