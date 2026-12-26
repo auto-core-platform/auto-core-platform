@@ -285,6 +285,16 @@
     "public": true,
     "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
   },
+  "LEAVE_SICK_NO_VACATION": {
+    "en": "There is no booked vacation in this period. Book the sick leave directly.",
+    "de": "In diesem Zeitraum ist kein Urlaub gebucht. Krankenstand direkt buchen.",
+    "public": true
+  },
+  "LEAVE_SICK_UNDO_NOT_POSSIBLE": {
+    "en": "The bookings were changed in the meantime. Please check the calendar.",
+    "de": "Die Buchungen wurden inzwischen geändert. Bitte Kalender prüfen.",
+    "public": true
+  },
   "LEAVE_SPANS_TWO_YEARS": {
     "en": "Spans two years – please split it.",
     "de": "Zeitraum über Jahreswechsel – bitte aufteilen.",

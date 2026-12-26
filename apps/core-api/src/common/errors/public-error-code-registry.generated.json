@@ -3505,6 +3505,14 @@
       "public": true,
       "params": []
     },
+    "LEAVE_SICK_NO_VACATION": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_SICK_UNDO_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_SPANS_TWO_YEARS": {
       "public": true,
       "params": []

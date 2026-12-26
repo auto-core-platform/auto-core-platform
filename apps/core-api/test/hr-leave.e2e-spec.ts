@@ -1095,6 +1095,197 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
     });
   });
 
+  describe('Sick during booked vacation (AUT-3088)', () => {
+    // Monday to Thursday of a week that nothing else in this suite books.
+    const monday = addDays(bookingStart, 70);
+    const day = (offset: number) => addDays(monday, offset);
+
+    async function seedVacationer(name: string, annualLeaveMinutes?: number) {
+      const employee = await runWithTenantContext(tenantId, () =>
+        seedTestEmployee(basePrisma, {
+          tenantId,
+          name,
+          role: 'MECHANIC',
+          annualLeaveMinutes,
+          hiredOn: new Date('2026-01-01T00:00:00.000Z'),
+        }),
+      );
+      const vacation = await book(employee.id, day(0), day(3)).expect(201);
+      return { employeeId: employee.id, vacation: vacation.body };
+    }
+
+    function book(
+      employeeId: string,
+      startOn: string,
+      endOn: string,
+      leaveType = 'VACATION',
+    ) {
+      return request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({ employeeId, startOn, endOn, leaveType });
+    }
+
+    function interrupt(body: object, token = ownerAuthToken) {
+      return request(app.getHttpServer())
+        .post('/api/hr/leave/sick-interruption')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    }
+
+    function undo(body: object, token = ownerAuthToken) {
+      return request(app.getHttpServer())
+        .post('/api/hr/leave/sick-interruption/undo')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    }
+
+    async function activeLeave(employeeId: string) {
+      const rows = await runWithTenantContext(tenantId, () =>
+        basePrisma.leaveRequest.findMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: employeeId,
+            status: 'BOOKED',
+          },
+          orderBy: [{ start_on: 'asc' }, { leave_type: 'asc' }],
+        }),
+      );
+      return rows.map((row) => ({
+        type: row.leave_type,
+        startOn: row.start_on.toISOString().slice(0, 10),
+        endOn: row.end_on.toISOString().slice(0, 10),
+        minutes: row.minutes_charged,
+      }));
+    }
+
+    it('splits the vacation, books the sick leave and gives the sick days back', async () => {
+      const { employeeId, vacation } = await seedVacationer('Sick Credited');
+      const perDay = vacation.minutesCharged / 4;
+
+      const res = await interrupt({
+        employeeId,
+        startOn: day(1),
+        endOn: day(2),
+        creditVacation: true,
+      }).expect(201);
+
+      expect(res.body.creditedMinutes).toBe(2 * perDay);
+      expect(await activeLeave(employeeId)).toEqual([
+        { type: 'VACATION', startOn: day(0), endOn: day(0), minutes: perDay },
+        { type: 'SICK', startOn: day(1), endOn: day(2), minutes: 2 * perDay },
+        { type: 'VACATION', startOn: day(3), endOn: day(3), minutes: perDay },
+      ]);
+    });
+
+    it('keeps the vacation charged when the credit is declined, and both stay editable', async () => {
+      const { employeeId, vacation } = await seedVacationer('Sick Declined');
+
+      const res = await interrupt({
+        employeeId,
+        startOn: day(1),
+        endOn: day(2),
+        creditVacation: false,
+      }).expect(201);
+
+      expect(res.body.creditedMinutes).toBe(0);
+      expect((await activeLeave(employeeId)).map((row) => row.type)).toEqual([
+        'VACATION',
+        'SICK',
+      ]);
+      for (const id of [vacation.id, res.body.sickLeave.id]) {
+        await request(app.getHttpServer())
+          .patch(`/api/hr/leave/${id}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .send({ note: 'checked' })
+          .expect(200);
+      }
+    });
+
+    it('undo restores the booking as it was', async () => {
+      const { employeeId } = await seedVacationer('Sick Undone');
+      const before = await activeLeave(employeeId);
+      const res = await interrupt({
+        employeeId,
+        startOn: day(1),
+        endOn: day(2),
+        creditVacation: true,
+      }).expect(201);
+
+      await undo(res.body.undo).expect(204);
+
+      expect(await activeLeave(employeeId)).toEqual(before);
+      const repeated = await undo(res.body.undo).expect(409);
+      expect(repeated.body.code).toBe('LEAVE_SICK_UNDO_NOT_POSSIBLE');
+    });
+
+    it('changes nothing when a part fails', async () => {
+      // Allowance for exactly the four vacation days.
+      const week = HR_TEST_WEEK_LEAVE_MINUTES;
+      const { employeeId } = await seedVacationer('Sick Rollback', week);
+      const res = await interrupt({
+        employeeId,
+        startOn: day(1),
+        endOn: day(2),
+        creditVacation: true,
+      }).expect(201);
+      // The credited days are used elsewhere: restoring the vacation no longer fits.
+      await book(employeeId, day(7), day(9)).expect(201);
+      const before = await activeLeave(employeeId);
+
+      const failed = await undo(res.body.undo).expect(409);
+
+      expect(failed.body.code).toBe('LEAVE_INSUFFICIENT_BALANCE');
+      expect(await activeLeave(employeeId)).toEqual(before);
+    });
+
+    it('rejects a period without vacation and another absence, writing nothing', async () => {
+      const { employeeId } = await seedVacationer('Sick Rejected');
+      await book(employeeId, day(4), day(4), 'SPECIAL').expect(201);
+      const before = await activeLeave(employeeId);
+
+      const none = await interrupt({
+        employeeId,
+        startOn: day(14),
+        endOn: day(15),
+        creditVacation: true,
+      }).expect(409);
+      expect(none.body.code).toBe('LEAVE_SICK_NO_VACATION');
+
+      const other = await interrupt({
+        employeeId,
+        startOn: day(3),
+        endOn: day(4),
+        creditVacation: true,
+      }).expect(409);
+      expect(other.body.code).toBe('LEAVE_OVERLAP');
+      expect(await activeLeave(employeeId)).toEqual(before);
+    });
+
+    it('is forbidden for SALES and TECH (403) and unknown for a foreign employee (404)', async () => {
+      const body = {
+        employeeId: deskEmployeeId,
+        startOn: day(1),
+        endOn: day(2),
+        creditVacation: true,
+      };
+      const undoBody = {
+        sickLeaveIds: [deskEmployeeId],
+        replacedLeaveIds: [],
+        createdLeaveIds: [],
+      };
+      for (const token of [salesAuthToken, techAuthToken]) {
+        await interrupt(body, token).expect(403);
+        await undo(undoBody, token).expect(403);
+      }
+      await interrupt({
+        ...body,
+        employeeId: '00000000-0000-4000-8000-000000000000',
+      }).expect(404);
+      await undo(undoBody).expect(404);
+    });
+  });
+
   describe('Concurrent leave bookings (/api/hr/me/leave)', () => {
     async function seedSelfServiceEmployee(
       label: string,

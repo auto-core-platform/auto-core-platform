@@ -40,6 +40,8 @@ import {
   effectiveDayPart,
 } from '@/components/hr/leave-day-part'
 import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
+import { SickInterruptionOffer } from '@/components/hr/SickInterruptionOffer'
+import { type SickInterruptionState, useSickInterruption } from './useSickInterruption'
 import { LeavePlannedOrdersHint } from '@/components/hr/LeavePlannedOrdersHint'
 import { useLeavePlannedOrders } from './useLeavePlannedOrders'
 import { useLeaveBookedToast } from './useLeaveBookedToast'
@@ -386,20 +388,26 @@ function useLeaveSubmit({
   formState,
   isManager,
   blocked,
+  interruption,
+  employeeName,
   onBooked,
+  onInterrupted,
   setErrorMessage,
   t,
 }: {
   formState: LeaveFormState
   isManager: boolean
   blocked: boolean
+  interruption: SickInterruptionState
+  employeeName: string
   onBooked: (booking: LeaveRequest) => void
+  onInterrupted: () => void
   setErrorMessage: (message: string | null) => void
   t: TFunction<'hr'>
 }) {
   const createLeave = useCreateLeave()
   const createEmployeeLeave = useCreateEmployeeLeave()
-  const isPending = createLeave.isPending || createEmployeeLeave.isPending
+  const isPending = createLeave.isPending || createEmployeeLeave.isPending || interruption.isPending
 
   const book = async (): Promise<LeaveRequest> => {
     const range = {
@@ -421,7 +429,12 @@ function useLeaveSubmit({
     setErrorMessage(null)
     if (blocked) return
     try {
-      onBooked(await book())
+      if (interruption.applies) {
+        await interruption.book(employeeName)
+        onInterrupted()
+      } else {
+        onBooked(await book())
+      }
     } catch (error) {
       setErrorMessage(getErrorMessage(error, t('leave.bookingSheet.createFailed'), leaveErrorInterpolation(error)))
     }
@@ -439,6 +452,7 @@ function LeaveBookingForm({
   endBeforeStart,
   previewState,
   conflicts,
+  interruption,
   errorMessage,
   onSubmit: handleSubmit,
   t,
@@ -451,6 +465,7 @@ function LeaveBookingForm({
   endBeforeStart: boolean
   previewState: ReturnType<typeof useLeaveBookingPreview>
   conflicts: ReturnType<typeof useLeavePlannedOrders>['conflicts']
+  interruption: SickInterruptionState
   errorMessage: string | null
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
   t: TFunction<'hr'>
@@ -505,6 +520,7 @@ function LeaveBookingForm({
       ) : null}
 
       <LeaveBookingPreview state={previewState} />
+      <SickInterruptionOffer state={interruption} />
 
       <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
       <MissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
@@ -578,10 +594,20 @@ export function LeaveBookingSheet({
     averageWorkdayMinutes: previewOwner?.averageWorkdayMinutes,
   })
   const notifyBooked = useLeaveBookedToast([employee, ...employees], onShowMonth)
+  const interruption = useSickInterruption(formState, {
+    active: open && !booking && isManager,
+    averageWorkdayMinutes: previewOwner?.averageWorkdayMinutes,
+  })
   const { isPending, handleSubmit } = useLeaveSubmit({
     formState,
     isManager,
     blocked: endBeforeStart,
+    interruption,
+    employeeName: previewOwner?.name ?? t('leave.bookingSheet.employeeFallback'),
+    onInterrupted: () => {
+      onOpenChange(false)
+      planned.notify()
+    },
     onBooked: (booked) => {
       onOpenChange(false)
       notifyBooked(booked)
@@ -627,6 +653,7 @@ export function LeaveBookingSheet({
             endBeforeStart={endBeforeStart}
             previewState={previewState}
             conflicts={planned.conflicts}
+            interruption={interruption}
             errorMessage={errorMessage}
             onSubmit={handleSubmit}
             t={t}

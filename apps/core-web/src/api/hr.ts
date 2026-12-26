@@ -39,6 +39,8 @@ export type LeavePreview = components['schemas']['LeavePreviewResponseDto']
 export type LeavePreviewParams = { employeeId?: string; startOn: string; endOn: string; dayPart?: LeaveRequest['dayPart'] }
 export type LeaveRequest = components['schemas']['LeaveRequestResponseDto']
 export type LeaveNotice = components['schemas']['LeaveNoticeResponseDto']
+export type SickInterruptionPayload = components['schemas']['SickInterruptionDto']
+export type SickInterruption = components['schemas']['SickInterruptionResponseDto']
 export type UpdateLeavePayload = components['schemas']['UpdateLeaveRequestDto']
 export type PatchLeaveBalancePayload = components['schemas']['PatchLeaveBalanceDto']
 export type LeaveBalanceResponse = components['schemas']['LeaveBalanceResponseDto']
@@ -288,8 +290,8 @@ export function useMyLeave(year: number) {
 }
 
 /** Team leave needs `hr.leave.read` (AUT-2748): without it no request is sent. */
-export function useTeamLeave(from = '', to = '', employeeId?: string) {
-  const enabled = can(useAccess(), 'hr.leave.read')
+export function useTeamLeave(from = '', to = '', employeeId?: string, active = true) {
+  const enabled = can(useAccess(), 'hr.leave.read') && active
   const normalizedEmployeeId = normalizeOptionalEmployeeId(employeeId)
 
   return useQuery<LeaveRequest[], HrApiError>({
@@ -551,6 +553,42 @@ export function useCreateEmployeeLeave() {
         body: JSON.stringify(payload),
       })
       return parseHrResponse<LeaveRequest>(response)
+    },
+    onSuccess: () => invalidateLeaveQueries(queryClient),
+  })
+}
+
+/** AUT-3088: sick leave over booked vacation, booked in one step. */
+export function useCreateSickInterruption() {
+  const queryClient = useQueryClient()
+
+  return useMutation<SickInterruption, HrApiError, SickInterruptionPayload>({
+    mutationKey: ['hr', 'leave', 'sick-interruption'],
+    mutationFn: async (payload) => {
+      const response = await fetchWithAuth(`${HR_API}/leave/sick-interruption`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      return parseHrResponse<SickInterruption>(response)
+    },
+    onSuccess: () => invalidateLeaveQueries(queryClient),
+  })
+}
+
+export function useUndoSickInterruption() {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, HrApiError, SickInterruption['undo']>({
+    mutationKey: ['hr', 'leave', 'sick-interruption', 'undo'],
+    mutationFn: async (payload) => {
+      const response = await fetchWithAuth(`${HR_API}/leave/sick-interruption/undo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      // 204 has no body.
+      if (!response.ok) await parseHrResponse(response)
     },
     onSuccess: () => invalidateLeaveQueries(queryClient),
   })

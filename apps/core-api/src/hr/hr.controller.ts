@@ -61,6 +61,11 @@ import {
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
 import {
+  SickInterruptionDto,
+  SickInterruptionResponseDto,
+  SickInterruptionUndoDto,
+} from './dto/hr-leave-sick.dto.js';
+import {
   CreateEmployeeWorkScheduleDto,
   EmployeeWorkScheduleResponseDto,
   EmployeeWorkScheduleVersionResponseDto,
@@ -78,6 +83,7 @@ import { HrAttendanceCorrectionService } from './hr-attendance-correction.servic
 import { HrAttendanceRequestService } from './hr-attendance-request.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
+import { HrLeaveSickService } from './hr-leave-sick.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
@@ -91,6 +97,7 @@ export class HrController {
     private readonly attendanceCorrection: HrAttendanceCorrectionService,
     private readonly attendanceShift: HrAttendanceShiftService,
     private readonly leave: HrLeaveService,
+    private readonly leaveSick: HrLeaveSickService,
     private readonly workSchedule: HrWorkScheduleService,
     private readonly attendanceCalendar: HrAttendanceCalendarService,
     private readonly attendanceRequest: HrAttendanceRequestService,
@@ -407,6 +414,28 @@ export class HrController {
     @Body() dto: CreateEmployeeLeaveDto,
   ): Promise<LeaveRequestResponseDto> {
     return this.leave.createEmployeeLeave(dto);
+  }
+
+  @Post('leave/sick-interruption')
+  @ApiOperation({
+    summary:
+      'Book sick leave during booked vacation in one step (OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 201, type: SickInterruptionResponseDto })
+  async createSickInterruption(
+    @Body() dto: SickInterruptionDto,
+  ): Promise<SickInterruptionResponseDto> {
+    return this.leaveSick.interrupt(dto);
+  }
+
+  @Post('leave/sick-interruption/undo')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Undo a sick interruption (OWNER/ADMIN only)' })
+  @ApiResponse({ status: 204 })
+  async undoSickInterruption(
+    @Body() dto: SickInterruptionUndoDto,
+  ): Promise<void> {
+    return this.leaveSick.undo(dto);
   }
 
   @Get('leave/settings')

@@ -39,10 +39,15 @@ export function getInitialWeekIndex(weeks: Array<Array<string | null>>, today: s
 }
 
 /** One bar per period; a single-day booking or one with a single day in the shown week keeps the labelled cell. */
-function multiDayBar(booking: TeamLeaveCellProps['booking'], days: string[], date: string): TeamLeaveCellProps['bar'] {
+function multiDayBar(
+  booking: TeamLeaveCellProps['booking'],
+  days: string[],
+  date: string,
+  bookingOn: (day: string) => TeamLeaveCellProps['booking'],
+): TeamLeaveCellProps['bar'] {
   if (!booking) return undefined
   const visibleDays = days.filter((day) => day >= booking.startOn && day <= booking.endOn).length
-  return visibleDays >= 2 ? getBarForDay(booking, days, date) : undefined
+  return visibleDays >= 2 ? getBarForDay(booking, days, date, bookingOn) : undefined
 }
 
 export function TeamLeaveWeekView({ month, today, days, employees, getBooking, ...cellHandlers }: TeamLeaveWeekViewProps) {
@@ -133,7 +138,7 @@ export function TeamLeaveWeekView({ month, today, days, employees, getBooking, .
                     day={day}
                     today={today}
                     booking={booking}
-                    bar={multiDayBar(booking, inMonth, day.date)}
+                    bar={multiDayBar(booking, inMonth, day.date, (other) => getBooking(employee.id, other))}
                     touch
                     {...cellHandlers}
                   />

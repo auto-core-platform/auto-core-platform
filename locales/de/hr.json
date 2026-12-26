@@ -758,6 +758,18 @@
       "VOCATIONAL_SCHOOL": "BS",
       "OTHER": "Sonst.",
       "ABSENT": "Abw."
+    },
+    "sick": {
+      "title": "Urlaub unterbrechen",
+      "ruleHintLabel": "Zur Drei-Tage-Regel",
+      "ruleHint": "In Österreich unterbricht eine Krankheit den Urlaub in der Regel erst ab mehr als 3 Kalendertagen. Die Vorbelegung folgt dieser Regel und lässt sich ändern.",
+      "credit": "Urlaubstage gutschreiben",
+      "creditDays_one": "{{count}} Urlaubstag gutschreiben",
+      "creditDays_other": "{{count}} Urlaubstage gutschreiben",
+      "notCredited": "Urlaub bleibt voll verrechnet.",
+      "toast": "Krankenstand gebucht: {{name}}, {{range}}",
+      "toastCredited_one": "Krankenstand gebucht: {{name}}, {{range}} ({{days}} Urlaubstag gutgeschrieben)",
+      "toastCredited_other": "Krankenstand gebucht: {{name}}, {{range}} ({{days}} Urlaubstage gutgeschrieben)"
     }
   },
   "mechanicAway": {

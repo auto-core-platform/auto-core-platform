@@ -11013,6 +11013,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/leave/sick-interruption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book sick leave during booked vacation in one step (OWNER/ADMIN only) */
+        post: operations["HrController_createSickInterruption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hr/leave/sick-interruption/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a sick interruption (OWNER/ADMIN only) */
+        post: operations["HrController_undoSickInterruption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/leave/settings": {
         parameters: {
             query?: never;
@@ -30184,6 +30218,39 @@ export interface components {
              * @enum {string}
              */
             leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
+        };
+        SickInterruptionDto: {
+            /** Format: uuid */
+            employeeId: string;
+            /**
+             * Format: date
+             * @example 2026-12-29
+             */
+            startOn: string;
+            /**
+             * Format: date
+             * @example 2026-12-30
+             */
+            endOn: string;
+            /** @description True: the sick days are given back and the vacation is split around them. False: the vacation stays charged. */
+            creditVacation: boolean;
+            note?: string;
+        };
+        SickInterruptionUndoDto: {
+            sickLeaveIds: string[];
+            /** @description Vacations that were split */
+            replacedLeaveIds: string[];
+            /** @description Remaining vacation parts */
+            createdLeaveIds: string[];
+        };
+        SickInterruptionResponseDto: {
+            sickLeave: components["schemas"]["LeaveRequestResponseDto"];
+            /**
+             * @description Vacation minutes given back
+             * @example 1020
+             */
+            creditedMinutes: number;
+            undo: components["schemas"]["SickInterruptionUndoDto"];
         };
         LeaveSettingsDto: {
             /** @description Self-booked leave needs OWNER/ADMIN approval */
@@ -55516,6 +55583,50 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LeaveRequestResponseDto"];
                 };
+            };
+        };
+    };
+    HrController_createSickInterruption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SickInterruptionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SickInterruptionResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_undoSickInterruption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SickInterruptionUndoDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
