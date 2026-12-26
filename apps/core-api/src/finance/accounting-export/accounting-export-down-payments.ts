@@ -7,8 +7,8 @@ import type { AccountingExportBookingRow } from './accounting-export.types.js';
 
 /**
  * AUT-3338: VAT on a down payment is due when the money arrives, not when the down payment invoice is written.
- * The invoice is therefore booked with the money received in the period, on the day of the latest receipt; an unpaid
- * one is not booked at all. A reversed receipt books the counter amount on its own day.
+ * What is booked at any time is the money received, but never more than the invoice still asks for after its credit
+ * notes. Every change of that figure is booked on the day of the receipt, reversal or credit note that caused it.
  */
 
 /**
@@ -18,50 +18,213 @@ import type { AccountingExportBookingRow } from './accounting-export.types.js';
 const isReceipt = (entry: { kind: string; amount: Prisma.Decimal }) =>
   entry.kind === 'PAYMENT' ? entry.amount.gt(0) : entry.amount.lt(0);
 
-export type ReceivedDownPayment = {
-  day: string;
-  amount: Prisma.Decimal;
+export type DownPaymentReceipt = { day: string; amount: Prisma.Decimal };
+
+export type DownPaymentCredit = {
+  id: string;
+  total_gross: Prisma.Decimal;
+  date: Date;
+  credit_number: string | null;
+  reversal_date: Date | null;
 };
 
-/** Money received per down payment invoice in the period; receipts and reversals that cancel out are dropped. */
-export async function loadReceivedDownPayments(
+/** The booked part of a credit note: what it took back, and what its reversal books again. */
+export type CreditShare = { taken: Prisma.Decimal; restored: Prisma.Decimal };
+
+type Change =
+  | { day: string; order: 0; receipt: Prisma.Decimal }
+  | { day: string; order: 1 | 2; credit: DownPaymentCredit };
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
+/** Receipts first, then credit notes, then their reversals; a day at a time. */
+function inBookingOrder(
+  receipts: DownPaymentReceipt[],
+  credits: DownPaymentCredit[],
+): Change[] {
+  const changes: Change[] = [
+    ...receipts.map(({ day, amount }) => ({
+      day,
+      order: 0 as const,
+      receipt: amount,
+    })),
+    ...credits.map((credit) => ({
+      day: isoDay(credit.date),
+      order: 1 as const,
+      credit,
+    })),
+    ...credits.flatMap((credit) =>
+      credit.reversal_date
+        ? [{ day: isoDay(credit.reversal_date), order: 2 as const, credit }]
+        : [],
+    ),
+  ];
+  const numberOf = (change: Change) =>
+    'credit' in change ? (change.credit.credit_number ?? '') : '';
+  return changes.sort(
+    (a, b) =>
+      a.day.localeCompare(b.day) ||
+      a.order - b.order ||
+      numberOf(a).localeCompare(numberOf(b)),
+  );
+}
+
+/**
+ * Splits the life of one down payment invoice into what each event books. 500 received of 1,500 and all of it credited
+ * takes back 500; a credit of the unpaid 1,000 takes back nothing; a transfer reversed after a full credit books
+ * nothing, because the credit note took that VAT back already.
+ */
+export function bookDownPayment(
+  invoiceGross: Prisma.Decimal,
+  receipts: DownPaymentReceipt[],
+  credits: DownPaymentCredit[],
+): {
+  receipts: DownPaymentReceipt[];
+  credits: Map<string, CreditShare>;
+} {
+  const zero = new Prisma.Decimal(0);
+  let received = zero;
+  let credited = zero;
+  let booked = zero;
+  const fromReceipts: DownPaymentReceipt[] = [];
+  const shares = new Map<string, CreditShare>(
+    credits.map((credit) => [credit.id, { taken: zero, restored: zero }]),
+  );
+  for (const change of inBookingOrder(receipts, credits)) {
+    if (change.order === 0) received = received.add(change.receipt);
+    else if (change.order === 1) {
+      credited = credited.add(change.credit.total_gross);
+    } else credited = credited.sub(change.credit.total_gross);
+    const target = Prisma.Decimal.max(
+      zero,
+      Prisma.Decimal.min(received, invoiceGross.sub(credited)),
+    );
+    const delta = target.sub(booked);
+    booked = target;
+    if (change.order === 0) {
+      if (!delta.isZero()) {
+        fromReceipts.push({ day: change.day, amount: delta });
+      }
+      continue;
+    }
+    const share = shares.get(change.credit.id)!;
+    if (change.order === 1) share.taken = delta.neg();
+    else share.restored = delta;
+  }
+  return { receipts: fromReceipts, credits: shares };
+}
+
+export type DownPaymentBookings = {
+  /** One entry per invoice and day on which receipts or reversals changed the booked amount. */
+  receipts: (DownPaymentReceipt & { invoiceId: string })[];
+  /** By credit note; a credit note of an invoice that never received money has none. */
+  credits: Map<string, CreditShare>;
+};
+
+/** Money received less reversals, per down payment invoice and booking day, over all time. */
+async function loadReceipts(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
-  dateFrom: Date,
-  dateTo: Date,
-): Promise<Map<string, ReceivedDownPayment>> {
+  invoiceIds: string[],
+): Promise<Map<string, DownPaymentReceipt[]>> {
+  const events = await loadPaymentEvents(
+    prisma,
+    tenantId,
+    legalEntityId,
+    new Date('2000-01-01T00:00:00.000Z'),
+    new Date('9999-12-30T00:00:00.000Z'),
+    { includes: () => true, alwaysWritten: true, invoiceIds },
+  );
+  const byInvoice = new Map<string, Map<string, Prisma.Decimal>>();
+  for (const { entry, payment, day } of events) {
+    if (!isReceipt(entry)) continue;
+    const days =
+      byInvoice.get(payment.invoice.id) ?? new Map<string, Prisma.Decimal>();
+    days.set(day, entry.amount.add(days.get(day) ?? 0));
+    byInvoice.set(payment.invoice.id, days);
+  }
+  return new Map(
+    [...byInvoice].map(([id, days]) => [
+      id,
+      [...days].map(([day, amount]) => ({ day, amount })),
+    ]),
+  );
+}
+
+export async function loadDownPaymentBookings(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+): Promise<DownPaymentBookings> {
+  const bookings: DownPaymentBookings = { receipts: [], credits: new Map() };
   const downPayments = await prisma.invoiceDownPayment.findMany({
     where: {
       tenant_id: tenantId,
       invoice: { legal_entity_id: legalEntityId, payments: { some: {} } },
     },
-    select: { invoice_id: true },
+    select: {
+      invoice_id: true,
+      invoice: { select: { total_gross: true } },
+    },
   });
-  const received = new Map<string, ReceivedDownPayment>();
-  if (downPayments.length === 0) return received;
-  const invoiceIds = new Set(downPayments.map((row) => row.invoice_id));
-  const events = await loadPaymentEvents(
+  if (downPayments.length === 0) return bookings;
+  const invoiceIds = downPayments.map((row) => row.invoice_id);
+  const [received, credits] = await Promise.all([
+    loadReceipts(prisma, tenantId, legalEntityId, invoiceIds),
+    prisma.creditNote.findMany({
+      where: {
+        tenant_id: tenantId,
+        original_invoice_id: { in: invoiceIds },
+        status: { in: ['FINALIZED', 'REVERSED'] },
+      },
+      select: {
+        id: true,
+        original_invoice_id: true,
+        total_gross: true,
+        date: true,
+        credit_number: true,
+        reversal_date: true,
+      },
+    }),
+  ]);
+  for (const { invoice_id: invoiceId, invoice } of downPayments) {
+    const booked = bookDownPayment(
+      invoice.total_gross,
+      received.get(invoiceId) ?? [],
+      credits.filter((credit) => credit.original_invoice_id === invoiceId),
+    );
+    bookings.receipts.push(
+      ...booked.receipts.map((receipt) => ({ ...receipt, invoiceId })),
+    );
+    for (const [id, share] of booked.credits) bookings.credits.set(id, share);
+  }
+  return bookings;
+}
+
+/** Sites whose down payments were received in the period, whatever the method (export scope check). */
+export async function listDownPaymentSiteIds(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+): Promise<string[]> {
+  const [from, to] = [dateFrom, dateTo].map(isoDay);
+  const { receipts } = await loadDownPaymentBookings(
     prisma,
     tenantId,
     legalEntityId,
-    dateFrom,
-    dateTo,
-    { includes: () => true, alwaysWritten: true },
   );
-  for (const { entry, payment, day } of events) {
-    const id = payment.invoice.id;
-    if (!invoiceIds.has(id) || !isReceipt(entry)) continue;
-    const before = received.get(id);
-    received.set(id, {
-      day: before && before.day > day ? before.day : day,
-      amount: entry.amount.add(before?.amount ?? 0),
-    });
-  }
-  for (const [id, value] of received) {
-    if (value.amount.isZero()) received.delete(id);
-  }
-  return received;
+  const ids = receipts
+    .filter((receipt) => receipt.day >= from && receipt.day <= to)
+    .map((receipt) => receipt.invoiceId);
+  if (ids.length === 0) return [];
+  const invoices = await prisma.invoice.findMany({
+    where: { tenant_id: tenantId, id: { in: ids } },
+    select: { site_id: true },
+  });
+  return invoices.flatMap((invoice) => invoice.site_id ?? []);
 }
 
 export async function loadDownPaymentInvoices(
@@ -107,101 +270,4 @@ export function rowsForReceipt(
     };
   });
   return scaled.filter((row) => row.gross !== '0.00');
-}
-
-export type DownPaymentCredit = {
-  id: string;
-  original_invoice_id: string;
-  total_gross: Prisma.Decimal;
-  date: Date;
-  credit_number: string | null;
-  reversal_date: Date | null;
-};
-
-/**
- * How much of each credit note takes back money that was booked. Only what was received was booked, and a credit
- * first cancels the part that is still unpaid: 500 received of 1,500 and all of it credited takes back 500, a credit
- * of the unpaid 1,000 takes back nothing.
- */
-export function takenBackByCredit(
-  invoiceGross: Prisma.Decimal,
-  received: Prisma.Decimal,
-  credits: DownPaymentCredit[],
-): Map<string, Prisma.Decimal> {
-  const zero = new Prisma.Decimal(0);
-  const booked = Prisma.Decimal.max(
-    zero,
-    Prisma.Decimal.min(received, invoiceGross),
-  );
-  /** Booked money above what the invoice still asks for after `credited`. */
-  const excess = (credited: Prisma.Decimal) =>
-    Prisma.Decimal.max(zero, booked.sub(invoiceGross.sub(credited)));
-  const inOrder = [...credits].sort(
-    (a, b) =>
-      a.date.getTime() - b.date.getTime() ||
-      (a.credit_number ?? '').localeCompare(b.credit_number ?? ''),
-  );
-  return new Map(
-    inOrder.map((credit, index) => {
-      const before = inOrder
-        .slice(0, index)
-        .filter(
-          (other) => !other.reversal_date || other.reversal_date > credit.date,
-        )
-        .reduce((sum, other) => sum.add(other.total_gross), zero);
-      return [
-        credit.id,
-        excess(before.add(credit.total_gross)).sub(excess(before)),
-      ];
-    }),
-  );
-}
-
-/** For the credit notes of down payment invoices: the part of each that is booked. */
-export async function loadDownPaymentCreditShares(
-  prisma: PrismaService,
-  tenantId: string,
-  legalEntityId: string,
-  invoiceIds: string[],
-): Promise<Map<string, Prisma.Decimal>> {
-  const shares = new Map<string, Prisma.Decimal>();
-  if (invoiceIds.length === 0) return shares;
-  const [invoices, credits, received] = await Promise.all([
-    prisma.invoice.findMany({
-      where: { tenant_id: tenantId, id: { in: invoiceIds } },
-      select: { id: true, total_gross: true },
-    }),
-    prisma.creditNote.findMany({
-      where: {
-        tenant_id: tenantId,
-        original_invoice_id: { in: invoiceIds },
-        status: { in: ['FINALIZED', 'REVERSED'] },
-      },
-      select: {
-        id: true,
-        original_invoice_id: true,
-        total_gross: true,
-        date: true,
-        credit_number: true,
-        reversal_date: true,
-      },
-    }),
-    // Everything received so far: a receipt that was taken back again was never taxed.
-    loadReceivedDownPayments(
-      prisma,
-      tenantId,
-      legalEntityId,
-      new Date('2000-01-01T00:00:00.000Z'),
-      new Date('9999-12-30T00:00:00.000Z'),
-    ),
-  ]);
-  for (const invoice of invoices) {
-    const taken = takenBackByCredit(
-      invoice.total_gross,
-      received.get(invoice.id)?.amount ?? new Prisma.Decimal(0),
-      credits.filter((credit) => credit.original_invoice_id === invoice.id),
-    );
-    for (const [id, amount] of taken) shares.set(id, amount);
-  }
-  return shares;
 }

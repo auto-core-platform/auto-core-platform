@@ -1,7 +1,8 @@
 import {
-  loadDownPaymentCreditShares,
+  loadDownPaymentBookings,
   loadDownPaymentInvoices,
-  loadReceivedDownPayments,
+  type CreditShare,
+  type DownPaymentBookings,
   rowsForReceipt,
 } from './accounting-export-down-payments.js';
 import { orderItemsBySnapshot } from '../../sales/helpers/invoice-item-snapshot-order.js';
@@ -780,6 +781,11 @@ type ExportCreditNote = {
   original_invoice?: { snapshot?: unknown } | null;
 };
 
+const NOTHING_BOOKED: CreditShare = {
+  taken: new Prisma.Decimal(0),
+  restored: new Prisma.Decimal(0),
+};
+
 function buildCreditCandidate(
   creditNote: ExportCreditNote,
   rules: AccountingExportAllocationRules,
@@ -821,27 +827,38 @@ function buildCreditNoteCandidates(
   dateFrom: Date,
   dateTo: Date,
   rules: AccountingExportAllocationRules,
-  /** AUT-3338: by credit note, the part of a down payment credit that takes back booked money. */
-  downPaymentShares: Map<string, Prisma.Decimal> = new Map(),
+  /** AUT-3338: by credit note of a down payment, the part that is booked. */
+  downPaymentShares: Map<string, CreditShare> = new Map(),
 ): AccountingExportCandidate[] {
   const { gte, lt } = buildExportDocumentDateFilter(dateFrom, dateTo);
   const inPeriod = (date: Date) => date >= gte && date < lt;
   return creditNotes.flatMap((creditNote) => {
-    const taken = downPaymentShares.get(creditNote.id);
-    // Nothing of it was ever booked.
-    if (taken?.isZero()) return [];
+    const share = downPaymentShares.get(creditNote.id);
     const full = buildCreditCandidate(creditNote, rules);
-    const candidate = taken
-      ? {
-          ...full,
-          rows: rowsForReceipt(full.rows, creditNote.total_gross, taken),
-        }
-      : full;
+    const booked = (amount: Prisma.Decimal | undefined, sign: 1 | -1) =>
+      amount
+        ? {
+            ...full,
+            grossTotal: amount.mul(sign).toFixed(2),
+            bookedGross: amount.mul(sign).toFixed(2),
+            rows: rowsForReceipt(full.rows, creditNote.total_gross, amount),
+          }
+        : full;
     const { reversal_date: reversalDate } = creditNote;
     return [
-      ...(inPeriod(creditNote.date) ? [candidate] : []),
-      ...(reversalDate && inPeriod(reversalDate)
-        ? [toReversalCandidate(candidate, creditNote, reversalDate)]
+      // A down payment credit that books nothing is left out of the file.
+      ...(inPeriod(creditNote.date) && !share?.taken.isZero()
+        ? [booked(share?.taken, -1)]
+        : []),
+      ...(reversalDate && inPeriod(reversalDate) && !share?.restored.isZero()
+        ? [
+            toReversalCandidate(
+              booked(share?.restored, -1),
+              creditNote,
+              reversalDate,
+              share?.restored,
+            ),
+          ]
         : []),
     ];
   });
@@ -851,6 +868,7 @@ function toReversalCandidate(
   credit: AccountingExportCandidate,
   creditNote: ExportCreditNote,
   reversalDate: Date,
+  restored?: Prisma.Decimal,
 ): AccountingExportCandidate {
   const id = `${creditNote.id}${REVERSAL_SUFFIX}`;
   const number = creditNote.reversal_number!;
@@ -865,6 +883,9 @@ function toReversalCandidate(
     snapshotHash: computeSnapshotHash(creditNote.reversal_snapshot),
     // The credit note counts negative, so its counter document shows the same amount positive.
     ...documentFacts(creditNote.snapshot, 1),
+    ...(restored
+      ? { grossTotal: restored.toFixed(2), bookedGross: restored.toFixed(2) }
+      : {}),
     rows: credit.rows.map((row) => ({
       ...row,
       documentId: id,
@@ -1044,31 +1065,52 @@ export async function loadAccountingExportCandidates(
     );
   };
 
-  const receipts = await loadReceivedDownPayments(
+  /** AUT-3338: one entry per invoice and receipt day, so each month gets its own money. */
+  const buildDownPaymentCandidates = async (
+    receipts: DownPaymentBookings['receipts'],
+  ): Promise<AccountingExportCandidate[]> => {
+    const [from, to] = [dateFrom, dateTo].map((day) =>
+      day.toISOString().slice(0, 10),
+    );
+    const inPeriod = receipts.filter(
+      (receipt) => receipt.day >= from && receipt.day <= to,
+    );
+    const loaded = await loadDownPaymentInvoices(prisma, tenantId, [
+      ...new Set(inPeriod.map((receipt) => receipt.invoiceId)),
+    ]);
+    const byId = new Map(loaded.map((invoice) => [invoice.id, invoice]));
+    return inPeriod.flatMap(({ invoiceId, day, amount }) => {
+      const invoice = byId.get(invoiceId);
+      if (!invoice) return [];
+      const full = withDocumentRounding(
+        toCandidate(invoice, day, day),
+        invoice.snapshot,
+        rules,
+      );
+      return [
+        {
+          ...full,
+          part: day,
+          snapshotHash: computeSnapshotHash({
+            invoice: full.snapshotHash,
+            received: amount.toFixed(2),
+          }),
+          grossTotal: amount.toFixed(2),
+          bookedGross: amount.toFixed(2),
+          rows: rowsForReceipt(full.rows, invoiceGross(invoice), amount),
+        },
+      ];
+    });
+  };
+
+  const bookings = await loadDownPaymentBookings(
     prisma,
     tenantId,
     legalEntityId,
-    dateFrom,
-    dateTo,
   );
-  const downPaymentCandidates = (
-    await loadDownPaymentInvoices(prisma, tenantId, [...receipts.keys()])
-  ).map((invoice) => {
-    const receipt = receipts.get(invoice.id)!;
-    const candidate = withDocumentRounding(
-      toCandidate(invoice, receipt.day, receipt.day),
-      invoice.snapshot,
-      rules,
-    );
-    return {
-      ...candidate,
-      rows: rowsForReceipt(
-        candidate.rows,
-        invoiceGross(invoice),
-        receipt.amount,
-      ),
-    };
-  });
+  const downPaymentCandidates = await buildDownPaymentCandidates(
+    bookings.receipts,
+  );
 
   const invoiceCandidates = invoices
     .map(orderItemsBySnapshot)
@@ -1080,17 +1122,13 @@ export async function loadAccountingExportCandidates(
       ),
     );
 
-  const creditShares = await loadDownPaymentCreditShares(
-    prisma,
-    tenantId,
-    legalEntityId,
-    [
-      ...new Set(
-        creditNotes
-          .filter((note) => note.original_invoice?.down_payment)
-          .map((note) => note.original_invoice_id),
-      ),
-    ],
+  const creditShares = new Map(
+    creditNotes
+      .filter((note) => note.original_invoice?.down_payment)
+      .map((note) => [
+        note.id,
+        bookings.credits.get(note.id) ?? NOTHING_BOOKED,
+      ]),
   );
   const creditCandidates = buildCreditNoteCandidates(
     creditNotes,
@@ -1223,6 +1261,8 @@ export function buildManifestDocuments(
     date: candidate.date,
     siteId: candidate.siteId,
     snapshotHash: candidate.snapshotHash,
+    ...(candidate.part ? { part: candidate.part } : {}),
+    ...(candidate.bookedGross ? { bookedGross: candidate.bookedGross } : {}),
     // A margin line books two rows, so its line id appears once in the manifest.
     lineIds: [...new Set(candidate.rows.map((row) => row.lineId))],
   }));

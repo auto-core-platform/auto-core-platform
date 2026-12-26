@@ -99,6 +99,7 @@ import {
 } from './credit-note-snapshot.js';
 import {
   assertCreditRefundsMoney,
+  isFullyPrepaid,
   assertCreditWithinInvoiceTotals,
   assertCreditLeavesWriteOff,
 } from './credit-note-limits.js';
@@ -1545,10 +1546,13 @@ export class CreditNotesService {
       isFullCredit: input.isFullCredit,
       priorCreditTaxBuckets: input.priorCreditTaxBuckets,
     });
-    assertCreditRefundsMoney({
-      net: summary.totalNet,
-      gross: summary.totalGross,
-    });
+    // AUT-3338: cancelling a fully prepaid invoice moves no money, but frees its down payments.
+    if (!(input.isFullCredit && isFullyPrepaid(input.originalSnapshot))) {
+      assertCreditRefundsMoney({
+        net: summary.totalNet,
+        gross: summary.totalGross,
+      });
+    }
     assertCreditWithinInvoiceTotals({
       originalSnapshot: input.originalSnapshot,
       taxBreakdown: summary.taxBreakdown,

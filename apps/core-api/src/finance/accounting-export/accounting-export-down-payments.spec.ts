@@ -3,10 +3,15 @@ import { PaymentMethod, PaymentStatus, Prisma } from '@prisma/client';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { buildCreditRows } from './accounting-export-booking-rows.js';
 import {
+  buildManifestDocuments,
   collectBlockersForCreditNote,
   loadAccountingExportCandidates,
 } from './accounting-export-candidates.js';
-import { takenBackByCredit } from './accounting-export-down-payments.js';
+import { diffExportManifest } from './accounting-export-changes.js';
+import {
+  bookDownPayment,
+  listDownPaymentSiteIds,
+} from './accounting-export-down-payments.js';
 
 const money = (value: string) => new Prisma.Decimal(value);
 const at = (day: string) => new Date(`${day}T10:00:00.000Z`);
@@ -122,9 +127,7 @@ function world(receipts: Receipt[], credit?: { gross: string; on: string }) {
   const payments = receipts.map((receipt, index) => ({
     id: `pay-${index}`,
     site_id: 'site-1',
-    status: receipt.reversedOn
-      ? PaymentStatus.REVERSED
-      : PaymentStatus.SETTLED,
+    status: receipt.reversedOn ? PaymentStatus.REVERSED : PaymentStatus.SETTLED,
     method: PaymentMethod.BANK_TRANSFER,
     amount: money(receipt.amount),
     currency: 'EUR',
@@ -164,7 +167,14 @@ function world(receipts: Receipt[], credit?: { gross: string; on: string }) {
   const tables: Record<string, (args: any) => unknown[]> = {
     site: () => [{ id: 'site-1' }],
     payment: () => payments,
-    invoiceDownPayment: () => [{ invoice_id: 'inv-1' }],
+    invoiceDownPayment: () => [
+      { invoice_id: 'inv-1', invoice: { total_gross: money('1500.00') } },
+    ],
+    // Answers like the database: the filter leaves out write-offs of down payment invoices.
+    invoiceWriteOff: (args) =>
+      args.where.invoice?.down_payment
+        ? []
+        : [{ id: 'wo-1', booked_on: at('2027-02-10') }],
     invoice: (args) => (args.where.id ? [invoice] : []),
     creditNote: () => (note ? [note] : []),
   };
@@ -178,17 +188,23 @@ function world(receipts: Receipt[], credit?: { gross: string; on: string }) {
   );
 }
 
-async function exported(prisma: object, month: 1 | 2 | 3) {
-  const candidates = await loadAccountingExportCandidates(
+type Month = 1 | 2 | 3;
+
+function candidatesOf(prisma: object, from: Month, to: Month) {
+  return loadAccountingExportCandidates(
     prisma as never,
     'tenant-1',
     'le-1',
-    new Date(Date.UTC(2027, month - 1, 1)),
-    new Date(Date.UTC(2027, month, 0)),
+    new Date(Date.UTC(2027, from - 1, 1)),
+    new Date(Date.UTC(2027, to, 0)),
     allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
       rzl: { steuercodes: { vat20: '20' } },
     }),
   );
+}
+
+async function exported(prisma: object, from: Month, to: Month = from) {
+  const candidates = await candidatesOf(prisma, from, to);
   return candidates
     .filter((c) => c.kind === 'INVOICE' || c.kind === 'CREDIT_NOTE')
     .map((c) => ({
@@ -258,26 +274,135 @@ describe('export of down payments (AUT-3338)', () => {
     expect(await exported(prisma, 3)).toEqual([]);
   });
 
+  it('books both months of a single export with their own days', async () => {
+    const prisma = world([
+      { amount: '500.00', on: '2027-02-10' },
+      { amount: '1000.00', on: '2027-03-05' },
+    ]);
+
+    const quarter = await exported(prisma, 1, 3);
+
+    expect(quarter.map((c) => [c.date, c.rows])).toEqual([
+      ['2027-02-10', [['S', '500.00', '83.33', '2027-02-10']]],
+      ['2027-03-05', [['S', '1000.00', '166.67', '2027-03-05']]],
+    ]);
+  });
+
+  it('lists each month with the money it booked in the run documents', async () => {
+    const prisma = world([
+      { amount: '500.00', on: '2027-02-10' },
+      { amount: '1000.00', on: '2027-03-05' },
+    ]);
+    const manifest = buildManifestDocuments(await candidatesOf(prisma, 2, 3));
+
+    expect(
+      manifest
+        .filter((entry) => entry.kind === 'INVOICE')
+        .map((entry) => [entry.date, entry.bookedGross]),
+    ).toEqual([
+      ['2027-02-10', '500.00'],
+      ['2027-03-05', '1000.00'],
+    ]);
+  });
+
+  it('finds each month again when runs are compared over a longer span', async () => {
+    const prisma = world([
+      { amount: '500.00', on: '2027-02-10' },
+      { amount: '1000.00', on: '2027-03-05' },
+    ]);
+    const load = (from: 1 | 2 | 3, to: 1 | 2 | 3) =>
+      candidatesOf(prisma, from, to);
+    const manifest = buildManifestDocuments(await load(2, 2));
+
+    const span = (await load(1, 3)).filter((c) => c.date < '2027-03-01');
+
+    expect(diffExportManifest(manifest, span, new Set(['site-1']))).toEqual({
+      added: [],
+      changed: [],
+      cancelled: [],
+    });
+  });
+
+  it('takes the VAT back once when the transfer is reversed after the credit note', async () => {
+    const prisma = world(
+      [{ amount: '1500.00', on: '2027-02-10', reversedOn: '2027-03-20' }],
+      { gross: '1500.00', on: '2027-02-20' },
+    );
+
+    expect((await exported(prisma, 2)).map((c) => [c.kind, c.rows])).toEqual([
+      ['INVOICE', [['S', '1500.00', '250.00', '2027-02-10']]],
+      ['CREDIT_NOTE', [['H', '1500.00', '250.00', '2027-02-20']]],
+    ]);
+    expect(await exported(prisma, 3)).toEqual([]);
+  });
+
+  it('books no Skonto write-off of a down payment, whose unpaid part was never booked', async () => {
+    const prisma = world([{ amount: '1455.00', on: '2027-02-10' }]);
+
+    const all = await candidatesOf(prisma, 2, 2);
+
+    expect(
+      all
+        .filter((c) => c.kind === 'INVOICE' || c.kind === 'WRITE_OFF')
+        .map((c) => [c.kind, c.grossTotal]),
+    ).toEqual([['INVOICE', '1455.00']]);
+  });
+
+  it('names the site that received a down payment on an older invoice', async () => {
+    const prisma = world([{ amount: '500.00', on: '2027-02-10' }]);
+    const sites = (month: 1 | 2) =>
+      listDownPaymentSiteIds(
+        prisma as never,
+        'tenant-1',
+        'le-1',
+        new Date(Date.UTC(2027, month - 1, 1)),
+        new Date(Date.UTC(2027, month, 0)),
+      );
+
+    expect(await sites(2)).toEqual(['site-1']);
+    expect(await sites(1)).toEqual([]);
+  });
+
   it.each([
-    ['nothing paid', '0', ['1500'], ['0']],
-    ['fully paid', '1500', ['1500'], ['1500']],
-    ['the unpaid part is credited first', '500', ['1000', '500'], ['0', '500']],
-    ['overpaid', '1600', ['1500'], ['1500']],
-  ])('%s', (_name, received, credits, taken) => {
-    const shares = takenBackByCredit(
+    ['nothing paid', [], [['1500', 1]], [], ['0/0']],
+    ['fully paid', ['1500'], [['1500', 1]], ['1500'], ['1500/0']],
+    [
+      'the unpaid part is credited first',
+      ['500'],
+      [
+        ['1000', 1],
+        ['500', 2],
+      ],
+      ['500'],
+      ['0/0', '500/0'],
+    ],
+    ['overpaid', ['1600'], [['1500', 1]], ['1500'], ['1500/0']],
+    [
+      'the credit is reversed again',
+      ['1500'],
+      [['1500', 1, 2]],
+      ['1500'],
+      ['1500/1500'],
+    ],
+  ] as const)('%s', (_name, paid, credits, booked, shares) => {
+    const result = bookDownPayment(
       money('1500'),
-      money(received),
-      credits.map((gross, index) => ({
+      paid.map((amount) => ({ day: '2027-03-01', amount: money(amount) })),
+      credits.map(([gross, day, reversed], index) => ({
         id: `cn-${index}`,
-        original_invoice_id: 'inv-1',
         total_gross: money(gross),
-        date: at(`2027-03-0${index + 1}`),
+        date: at(`2027-03-0${day}`),
         credit_number: `GS-${index}`,
-        reversal_date: null,
+        reversal_date: reversed ? at(`2027-03-0${reversed}`) : null,
       })),
     );
 
-    expect([...shares.values()].map(String)).toEqual(taken);
+    expect(result.receipts.map((r) => String(r.amount))).toEqual(booked);
+    expect(
+      [...result.credits.values()].map(
+        (s) => `${String(s.taken)}/${String(s.restored)}`,
+      ),
+    ).toEqual(shares);
   });
 });
 

@@ -324,6 +324,36 @@ describe('Down payments (e2e)', () => {
     expect(refused.body.code).toBe('DOWN_PAYMENT_ALREADY_DEDUCTED');
   });
 
+  it('a fully prepaid order can still be cancelled: final invoice first, then the down payment', async () => {
+    const orderId = await engineOrder();
+    const asked = await post('/down-payments', {
+      salesOrderId: orderId,
+      percent: 100,
+    }).expect(201);
+    const downPaymentId = asked.body.invoiceId as string;
+    await pay(downPaymentId, asked.body.gross);
+    const draft = await post(`/sales-orders/${orderId}/create-invoice`).expect(
+      201,
+    );
+    await api()
+      .put(`/api/sales/invoices/${draft.body.id}/finalize`)
+      .set('Authorization', owner)
+      .expect(200);
+    expect(await invoiceRow(draft.body.id)).toMatchObject({ status: 'PAID' });
+
+    for (const invoiceId of [draft.body.id as string, downPaymentId]) {
+      const credit = await post(`/invoices/${invoiceId}/credit-notes`, {
+        date: viennaToday(),
+        reason: 'Order cancelled',
+        mode: 'FULL',
+      }).expect(201);
+      await post(`/credit-notes/${credit.body.id}/finalize`, {
+        expectedVersion: 1,
+        idempotencyKey: `aut3338-${credit.body.id}`,
+      }).expect(201);
+    }
+  });
+
   it('refuses more than the order is worth, an empty request and a tech', async () => {
     const orderId = await engineOrder();
     const tooMuch = await post('/down-payments', {

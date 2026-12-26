@@ -350,12 +350,12 @@
   },
   "DOWN_PAYMENT_ALREADY_DEDUCTED": {
     "en": "This down payment is deducted on a final invoice. Cancel the final invoice first.",
-    "de": "Diese Anzahlung ist auf einer Schlussrechnung abgezogen. Storniere zuerst die Schlussrechnung.",
+    "de": "Diese Anzahlung ist auf einer Schlussrechnung abgezogen. Stornieren Sie zuerst die Schlussrechnung.",
     "public": true
   },
   "DOWN_PAYMENT_MISMATCH": {
     "en": "The down payment no longer fits the sale. Cancel the down payment invoice first.",
-    "de": "Die Anzahlung passt nicht mehr zum Verkauf. Storniere zuerst die Anzahlungsrechnung.",
+    "de": "Die Anzahlung passt nicht mehr zum Verkauf. Stornieren Sie zuerst die Anzahlungsrechnung.",
     "public": true
   },
   "DOWN_PAYMENT_EXCEEDS_TOTAL": {

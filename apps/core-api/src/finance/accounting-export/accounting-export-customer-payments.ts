@@ -159,6 +159,7 @@ export async function loadPaymentEvents(
     includes: (method: PaymentMethod) => boolean;
     /** The caller writes these days in every run, so a late recording moves to its own day. */
     alwaysWritten?: boolean;
+    invoiceIds?: string[];
   } = { includes: (method) => !!KIND_BY_METHOD[method] },
 ): Promise<PaymentEvent[]> {
   const sites = await prisma.site.findMany({
@@ -169,7 +170,12 @@ export async function loadPaymentEvents(
   // The query also returns what was recorded in the period with an earlier value day.
   const sources = await loadJournalSources(
     prisma,
-    { tenantId, legalEntityId, siteIds: sites.map((site) => site.id) },
+    {
+      tenantId,
+      legalEntityId,
+      siteIds: sites.map((site) => site.id),
+      invoiceIds: scope.invoiceIds,
+    },
     { from, to, dateBasis: 'value' },
   );
   const entries = journalEntries(sources, {
