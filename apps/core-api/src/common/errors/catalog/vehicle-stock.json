@@ -370,6 +370,21 @@
     "de": "Die Zahlung ist bereits storniert.",
     "public": true
   },
+  "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
+    "en": "The deposit cannot be received in the future.",
+    "de": "Die Anzahlung kann nicht in der Zukunft eingegangen sein.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_METHOD_REQUIRED": {
+    "en": "Record how the deposit was paid.",
+    "de": "Bitte die Zahlungsart der Anzahlung erfassen.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
+    "en": "Say whether the deposit is paid back or kept as credit.",
+    "de": "Bitte angeben, ob die Anzahlung zurückgezahlt wird oder als Guthaben bleibt.",
+    "public": true
+  },
   "VEHICLE_NOVA_DATE_IN_FUTURE": {
     "en": "The payment day must not be in the future.",
     "de": "Der Zahltag darf nicht in der Zukunft liegen.",

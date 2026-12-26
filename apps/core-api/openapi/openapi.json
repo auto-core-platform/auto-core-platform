@@ -9783,6 +9783,50 @@
         ]
       }
     },
+    "/api/finance/receivables/deposits": {
+      "get": {
+        "operationId": "ReceivablesController_deposits",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenVehicleDepositsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/deposits/{id}/pay-back": {
+      "post": {
+        "operationId": "ReceivablesController_payBackDeposit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/receivables/export.csv": {
       "get": {
         "operationId": "ReceivablesController_exportCsv",
@@ -10433,7 +10477,9 @@
                 "VENDOR_CREDIT_NOTE",
                 "WRITE_OFF",
                 "VEHICLE_PURCHASE",
-                "VEHICLE_PURCHASE_OFFSET"
+                "VEHICLE_PURCHASE_OFFSET",
+                "VEHICLE_PREPARATION_COST",
+                "VEHICLE_COST_OF_SALE"
               ]
             }
           },
@@ -10503,6 +10549,9 @@
                 "TRADE_IN_ACCOUNT_MISSING",
                 "VEHICLE_STOCK_ACCOUNT_MISSING",
                 "VEHICLE_SELLER_ACCOUNT_MISSING",
+                "VEHICLE_WORK_ACCOUNT_MISSING",
+                "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
+                "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
                 "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
@@ -10645,8 +10694,6 @@
                 "CUSTOMER_CREDIT",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
-                "VEHICLE_PREPARATION_COST",
-                "VEHICLE_COST_OF_SALE",
                 "SALES_DOCUMENT_UNSUPPORTED",
                 "SUPPLIER_DOCUMENT_UNSUPPORTED"
               ]
@@ -10730,8 +10777,6 @@
                 "CUSTOMER_CREDIT",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
-                "VEHICLE_PREPARATION_COST",
-                "VEHICLE_COST_OF_SALE",
                 "SALES_DOCUMENT_UNSUPPORTED",
                 "SUPPLIER_DOCUMENT_UNSUPPORTED"
               ]
@@ -13115,6 +13160,187 @@
         },
         "tags": [
           "SalesOrder"
+        ]
+      }
+    },
+    "/api/counter-parts/demand": {
+      "get": {
+        "operationId": "CounterPartsController_demand",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CounterDemandLineDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/supplier-orders": {
+      "post": {
+        "operationId": "CounterPartsController_order",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCounterSupplierOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterSupplierOrderResultDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/pickups": {
+      "get": {
+        "operationId": "CounterPartsController_pickups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CounterPickupDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/orders/{id}": {
+      "get": {
+        "operationId": "CounterPartsController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterOrderStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/orders/{id}/pickup-email": {
+      "post": {
+        "operationId": "CounterPartsController_sendPickupEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterOrderStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "counter-parts"
+        ]
+      }
+    },
+    "/api/counter-parts/cancellations/{id}": {
+      "post": {
+        "operationId": "CounterPartsController_decide",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideCounterCancellationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "counter-parts"
         ]
       }
     },
@@ -43350,6 +43576,41 @@
           "toteCode"
         ]
       },
+      "PurchaseOrderSalesLinkDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "salesOrderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "lineCancelled": {
+            "type": "boolean",
+            "description": "The customer line or order was cancelled."
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "CANCEL_ORDER",
+              "KEEP_STOCK",
+              "RETURN_TO_VENDOR"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "salesOrderId",
+          "salesOrderNumber",
+          "customerName",
+          "lineCancelled",
+          "decision"
+        ]
+      },
       "PurchaseOrderItemResponseDto": {
         "type": "object",
         "properties": {
@@ -43389,6 +43650,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/PurchaseOrderJobReservationDto"
+              }
+            ]
+          },
+          "sales_link": {
+            "nullable": true,
+            "description": "Counter order this line was ordered for.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseOrderSalesLinkDto"
               }
             ]
           }
@@ -45953,6 +46224,21 @@
             "nullable": true,
             "description": "Creditor account of private vehicle sellers (AUT-4417). 1 to 9 digits, no default."
           },
+          "vehicleWorkAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Contra account of own preparation work on a stock vehicle (AUT-4528). 1 to 9 digits, no default."
+          },
+          "vehicleExternalCostAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Contra account of external cost on a stock vehicle (AUT-4528). 1 to 9 digits, no default."
+          },
+          "vehicleCostOfSaleAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default."
+          },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
           },
@@ -46580,6 +46866,12 @@
           },
           "isActive": {
             "type": "boolean"
+          },
+          "partsPickupReminderDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Counter parts not collected after this many days are listed (AUT-4512)."
           },
           "fiscalRegister": {
             "$ref": "#/components/schemas/UpdateSiteFiscalRegisterDto"
@@ -54823,6 +55115,85 @@
           "buckets"
         ]
       },
+      "OpenVehicleDepositDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "vehicleLabel": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER",
+              "CREDIT_REFUND",
+              "CREDIT_OFFSET",
+              "TRADE_IN_OFFSET",
+              "PURCHASE_OFFSET"
+            ],
+            "nullable": true
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "receivedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "HELD",
+              "APPLIED",
+              "PAID_BACK",
+              "CUSTOMER_CREDIT"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "vehicleLabel",
+          "customerId",
+          "customerName",
+          "amount",
+          "method",
+          "receivedOn",
+          "receivedByName",
+          "status"
+        ]
+      },
+      "OpenVehicleDepositsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenVehicleDepositDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "DashboardRevenuePeriodDto": {
         "type": "object",
         "properties": {
@@ -55128,7 +55499,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "number": {
@@ -55253,7 +55626,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "documentNumber": {
@@ -55286,7 +55661,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "number": {
@@ -55640,7 +56017,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "number": {
@@ -55868,7 +56247,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "documentCount": {
@@ -55914,6 +56295,9 @@
               "TRADE_IN_ACCOUNT_MISSING",
               "VEHICLE_STOCK_ACCOUNT_MISSING",
               "VEHICLE_SELLER_ACCOUNT_MISSING",
+              "VEHICLE_WORK_ACCOUNT_MISSING",
+              "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
+              "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -56018,6 +56402,9 @@
               "TRADE_IN_ACCOUNT_MISSING",
               "VEHICLE_STOCK_ACCOUNT_MISSING",
               "VEHICLE_SELLER_ACCOUNT_MISSING",
+              "VEHICLE_WORK_ACCOUNT_MISSING",
+              "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
+              "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -56054,7 +56441,9 @@
               "VENDOR_CREDIT_NOTE",
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
-              "VEHICLE_PURCHASE_OFFSET"
+              "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_PREPARATION_COST",
+              "VEHICLE_COST_OF_SALE"
             ]
           },
           "number": {
@@ -56254,8 +56643,6 @@
               "CUSTOMER_CREDIT",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
-              "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE",
               "SALES_DOCUMENT_UNSUPPORTED",
               "SUPPLIER_DOCUMENT_UNSUPPORTED"
             ]
@@ -56353,8 +56740,6 @@
               "CUSTOMER_CREDIT",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
-              "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE",
               "SALES_DOCUMENT_UNSUPPORTED",
               "SUPPLIER_DOCUMENT_UNSUPPORTED"
             ]
@@ -59004,6 +59389,289 @@
         },
         "required": [
           "released_quantity"
+        ]
+      },
+      "CounterDemandLineDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderItemId": {
+            "type": "string"
+          },
+          "salesOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
+          "shortageQuantity": {
+            "type": "string"
+          },
+          "suggestedUnitCost": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "salesOrderItemId",
+          "salesOrderId",
+          "orderNumber",
+          "customerName",
+          "catalogItemId",
+          "sku",
+          "name",
+          "unit",
+          "brandId",
+          "shortageQuantity",
+          "suggestedUnitCost"
+        ]
+      },
+      "CounterOrderLineDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderItemId": {
+            "type": "string"
+          },
+          "unitCost": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "salesOrderItemId"
+        ]
+      },
+      "CreateCounterSupplierOrderDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterOrderLineDto"
+            }
+          }
+        },
+        "required": [
+          "vendorId",
+          "lines"
+        ]
+      },
+      "CounterSupplierOrderResultDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseOrderId",
+          "orderNumber"
+        ]
+      },
+      "CounterPickupDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "storagePlace": {
+            "type": "string",
+            "nullable": true
+          },
+          "daysWaiting": {
+            "type": "number"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "emailSentAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "emailFailed": {
+            "type": "boolean",
+            "description": "The pickup e-mail did not go out."
+          }
+        },
+        "required": [
+          "salesOrderId",
+          "orderNumber",
+          "customerName",
+          "phone",
+          "storagePlace",
+          "daysWaiting",
+          "overdue",
+          "emailSentAt",
+          "emailFailed"
+        ]
+      },
+      "CounterStatusLineDto": {
+        "type": "object",
+        "properties": {
+          "salesOrderItemId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "ORDERED",
+              "READY",
+              "COLLECTED"
+            ]
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "readyQuantity": {
+            "type": "string"
+          },
+          "missingQuantity": {
+            "type": "string"
+          },
+          "storagePlace": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "salesOrderItemId",
+          "description",
+          "state",
+          "quantity",
+          "readyQuantity",
+          "missingQuantity",
+          "storagePlace"
+        ]
+      },
+      "CounterCancellationDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemId": {
+            "type": "string"
+          },
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "purchaseOrderNumber": {
+            "type": "string"
+          },
+          "partName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "receivedQuantity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseOrderItemId",
+          "purchaseOrderId",
+          "purchaseOrderNumber",
+          "partName",
+          "quantity",
+          "receivedQuantity"
+        ]
+      },
+      "CounterOrderStatusDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterStatusLineDto"
+            }
+          },
+          "cancellations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterCancellationDto"
+            }
+          },
+          "everythingThere": {
+            "type": "boolean"
+          },
+          "canEmail": {
+            "type": "boolean",
+            "description": "False without a usable e-mail address."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailSentAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "emailFailed": {
+            "type": "boolean",
+            "description": "The pickup e-mail did not go out."
+          }
+        },
+        "required": [
+          "lines",
+          "cancellations",
+          "everythingThere",
+          "canEmail",
+          "phone",
+          "emailSentAt",
+          "emailFailed"
+        ]
+      },
+      "DecideCounterCancellationDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "CANCEL_ORDER",
+              "KEEP_STOCK",
+              "RETURN_TO_VENDOR"
+            ]
+          }
+        },
+        "required": [
+          "decision"
         ]
       },
       "PublicEstimateDecision": {
@@ -71716,6 +72384,31 @@
             "type": "object",
             "nullable": true
           },
+          "reservation_deposit_method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER"
+            ],
+            "nullable": true
+          },
+          "reservation_deposit_received_on": {
+            "type": "object",
+            "format": "date",
+            "nullable": true
+          },
+          "reservation_deposit_receipt_number": {
+            "type": "object",
+            "nullable": true
+          },
+          "reservation_deposit_resolution": {
+            "type": "string",
+            "enum": [
+              "PAID_BACK",
+              "CUSTOMER_CREDIT"
+            ]
+          },
           "mileage": {
             "type": "number"
           },
@@ -77594,6 +78287,11 @@
             "format": "date",
             "nullable": true
           },
+          "contractDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Date of the binding written contract. Before 1 December with delivery before 1 April, the previous year tariff is also calculated (not for importMode)."
+          },
           "vehicleClass": {
             "type": "string",
             "enum": [
@@ -77680,6 +78378,55 @@
           "valueBasis"
         ]
       },
+      "NovaTariffOptionDto": {
+        "type": "object",
+        "properties": {
+          "tariffVersionId": {
+            "type": "string"
+          },
+          "tariffYear": {
+            "type": "number"
+          },
+          "novaAmountEuro": {
+            "type": "number"
+          },
+          "ratePercentApplied": {
+            "type": "number"
+          },
+          "appliedRuleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "tariffVersionId",
+          "tariffYear",
+          "novaAmountEuro",
+          "ratePercentApplied",
+          "appliedRuleIds"
+        ]
+      },
+      "NovaTransitionRuleDto": {
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string"
+          },
+          "options": {
+            "description": "Both results; the first one is the proposed (lower) one.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NovaTariffOptionDto"
+            }
+          }
+        },
+        "required": [
+          "ruleId",
+          "options"
+        ]
+      },
       "NovaCalculateResponseDto": {
         "type": "object",
         "properties": {
@@ -77725,6 +78472,9 @@
           },
           "intermediates": {
             "$ref": "#/components/schemas/NovaCalculationIntermediatesDto"
+          },
+          "transitionRule": {
+            "$ref": "#/components/schemas/NovaTransitionRuleDto"
           }
         },
         "required": [
@@ -91514,6 +92264,10 @@
           "manual": {
             "type": "boolean",
             "description": "True for a transfer recorded by hand without a statement."
+          },
+          "deposit": {
+            "type": "boolean",
+            "description": "True for a reservation deposit credited at invoice issue."
           },
           "reversalReason": {
             "type": "string",

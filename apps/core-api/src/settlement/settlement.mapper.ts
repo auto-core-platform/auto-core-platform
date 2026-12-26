@@ -168,6 +168,7 @@ type PaymentHistoryRow = Pick<
     BankTransaction,
     'booking_date' | 'bank_ref' | 'status'
   > | null;
+  vehicle_deposits?: { id: string }[];
   write_off?:
     | (Pick<
         InvoiceWriteOff,
@@ -268,6 +269,7 @@ export function mapPaymentHistoryItem(
     amount: row.amount.toFixed(2),
     currency: row.currency,
     manual,
+    ...(row.vehicle_deposits?.length ? { deposit: true } : {}),
     bookingDate: historyDate(row),
     reference: historyReference(row),
     bankTransactionId: row.bank_transaction_id,

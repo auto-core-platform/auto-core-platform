@@ -158,6 +158,21 @@ export function SiteFormDialog({
             </Select>
           </div>
 
+          {isEdit ? (
+            <div className="grid gap-2">
+              <Label htmlFor="site-pickup-days">{t('sites.dialog.pickupReminderDays')}</Label>
+              <Input
+                id="site-pickup-days"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                value={form.partsPickupReminderDays}
+                onChange={(event) => set('partsPickupReminderDays', event.target.value)}
+              />
+            </div>
+          ) : null}
+
           <Collapsible className="grid gap-4">
             <CollapsibleTrigger asChild>
               <Button type="button" variant="ghost" className="justify-start px-0">

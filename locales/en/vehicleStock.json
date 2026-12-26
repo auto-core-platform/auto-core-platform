@@ -312,7 +312,7 @@
     "viewStock": "View stock",
     "deposit": {
       "rest": "Remaining {{amount}}",
-      "notOnInvoice": "Not on the invoice: collect only the remainder."
+      "creditedOnInvoice": "Credited on the invoice."
     },
     "buyerBlocked": "Customer blocked",
     "buyerBlockedReason": "Customer blocked: {{reason}}",
@@ -809,6 +809,30 @@
         "question": "Vehicle becomes free. Logged.",
         "action": "Release"
       }
+    },
+    "method": "Payment type",
+    "methods": {
+      "CASH": "Cash",
+      "CARD": "Card",
+      "BANK_TRANSFER": "Bank transfer"
+    },
+    "receivedOn": "Received on",
+    "receiptNumber": "Receipt number (register)",
+    "receivedAs": "{{method}} on {{date}}",
+    "methodMissing": "Payment type missing",
+    "resolution": "Deposit {{amount}}: what happens with the money?",
+    "resolutions": {
+      "PAID_BACK": "Paid back",
+      "CUSTOMER_CREDIT": "Kept as customer credit"
+    },
+    "resolved": {
+      "PAID_BACK": "paid back",
+      "CUSTOMER_CREDIT": "kept as credit"
+    },
+    "blocked": {
+      "customer": "Choose a customer.",
+      "method": "Choose how the deposit was paid.",
+      "resolution": "Choose what happens with the deposit."
     }
   },
   "vehiclePhotos": {

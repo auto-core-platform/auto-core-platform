@@ -121,6 +121,39 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  // AUT-4512: parts ordered for a counter customer.
+  'CounterPartsController.demand': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
+  'CounterPartsController.order': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
+  'CounterPartsController.decide': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'CounterPartsController.pickups': op(
+    'sales.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'CounterPartsController.status': op(
+    'sales.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'CounterPartsController.sendPickupEmail': op(
+    'sales.order.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'SalesOrderController.create': op('sales.order.create', BACK_OFFICE, 'site'),
   'SalesOrderController.findAll': op(
     'sales.order.read',
@@ -462,6 +495,18 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
     ['site_membership'],
+  ),
+  'ReceivablesController.deposits': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'ReceivablesController.payBackDeposit': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
   ),
   'ReceivablesController.exportCsv': op(
     'finance.receivables.read',

@@ -61,6 +61,7 @@ import {
   ReceiveDocumentFields,
   useReceiveDocument,
 } from "./ReceiveDocumentFields";
+import { PickupLabels } from "@/features/counter-parts/PickupLabels";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { ReceiveLines } from "./ReceiveGoodsLines";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
@@ -311,6 +312,7 @@ export default function PurchaseOrderDetail() {
           />
         </div>
         <div className="max-lg:order-5 lg:col-span-3">
+          <PickupLabels order={po} />
           <PurchaseOrderReceipts po={po} />
         </div>
       </div>

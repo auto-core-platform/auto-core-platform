@@ -315,8 +315,13 @@ export type VehicleReservationEntry = {
   deposit?: string | null
   /** Deposit the reservation held before this step. */
   previous_deposit?: string | null
+  /** What happened to a deposit that left the reservation in this step. */
+  deposit_resolution?: DepositResolution | null
   note: string | null
 }
+
+export type DepositMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER'
+export type DepositResolution = 'PAID_BACK' | 'CUSTOMER_CREDIT'
 
 export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto']['category']
 export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
@@ -344,6 +349,10 @@ export type VehicleStockDetail = VehicleStockRow & {
   emission_class?: string | null
   reserved_for_customer_id: string | null
   reservation_deposit?: string | number | null
+  /** How and when the held deposit came in; method is null for one taken before this was recorded. */
+  reservation_deposit_method?: DepositMethod | null
+  reservation_deposit_received_on?: string | null
+  reservation_deposit_receipt_number?: string | null
   reserved_at?: string | null
   reservation_history?: VehicleReservationEntry[]
   location_id: string | null
@@ -541,6 +550,11 @@ export type PatchVehicleStockInput = {
   reserved_until?: string | null
   reservation_note?: string | null
   reservation_deposit?: number | null
+  reservation_deposit_method?: DepositMethod | null
+  reservation_deposit_received_on?: string | null
+  reservation_deposit_receipt_number?: string | null
+  /** Required when a held deposit leaves the reservation. */
+  reservation_deposit_resolution?: DepositResolution
   mileage?: number
   color?: string
   key_number?: string

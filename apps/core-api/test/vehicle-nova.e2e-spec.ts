@@ -29,7 +29,9 @@ describe('Vehicle NoVA calculation (e2e)', () => {
   let tenantB: Awaited<ReturnType<typeof createTestTenant>>;
 
   beforeAll(async () => {
-    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
     app = module.createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(createGlobalValidationPipe());
@@ -42,7 +44,10 @@ describe('Vehicle NoVA calculation (e2e)', () => {
     tenantAPrisma = createTenantAwarePrisma(basePrisma, tenantA.tenantId);
     const tenantBPrisma = createTenantAwarePrisma(basePrisma, tenantB.tenantId);
     authHeaderA = `Bearer ${createTestAuthToken(authService, tenantA)}`;
-    const mainSiteId = await resolveTestMainSiteId(basePrisma, tenantA.tenantId);
+    const mainSiteId = await resolveTestMainSiteId(
+      basePrisma,
+      tenantA.tenantId,
+    );
 
     const vehicleA = await tenantAPrisma.vehicle.create({
       data: {
@@ -119,7 +124,10 @@ describe('Vehicle NoVA calculation (e2e)', () => {
       taxableEventDate: '2025-03-01',
       vehicleClass: 'passenger_z3' as const,
     };
-    const tariff = resolveTariffVersion(input.vehicleClass, input.taxableEventDate)!;
+    const tariff = resolveTariffVersion(
+      input.vehicleClass,
+      input.taxableEventDate,
+    )!;
 
     const response = await request(app.getHttpServer())
       .post('/api/vehicles/nova/calculate')
@@ -134,6 +142,35 @@ describe('Vehicle NoVA calculation (e2e)', () => {
     });
   });
 
+  it('proposes the previous year tariff for an early contract date', async () => {
+    // Request data only, so the scenario does not depend on today.
+    const contractYear = 2026;
+    const response = await request(app.getHttpServer())
+      .post('/api/vehicles/nova/calculate')
+      .set('Authorization', authHeaderA)
+      .send({
+        co2GramsPerKm: 121,
+        emissionCycle: 'WLTP',
+        netPriceEuro: 30_000,
+        driveType: 'ICE',
+        taxableEventDate: `${contractYear + 1}-03-31`,
+        contractDate: `${contractYear}-11-30`,
+      })
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      novaAmountEuro: 1450,
+      tariffVersionId: 'at-m1-2026',
+      transitionRule: {
+        ruleId: 'tariff.previous_year_contract_before_december',
+        options: [
+          { tariffYear: 2026 },
+          { tariffYear: 2027, novaAmountEuro: 1750 },
+        ],
+      },
+    });
+  });
+
   it('exposes scope limitations for used-car preview inputs', async () => {
     const input = {
       co2GramsPerKm: 120,
@@ -144,7 +181,10 @@ describe('Vehicle NoVA calculation (e2e)', () => {
       firstRegistrationDate: '2020-01-01',
       vehicleClass: 'passenger_z3' as const,
     };
-    const tariff = resolveTariffVersion(input.vehicleClass, input.taxableEventDate)!;
+    const tariff = resolveTariffVersion(
+      input.vehicleClass,
+      input.taxableEventDate,
+    )!;
 
     const response = await request(app.getHttpServer())
       .post('/api/vehicles/nova/calculate')

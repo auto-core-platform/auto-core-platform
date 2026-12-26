@@ -11,6 +11,8 @@ export type SiteFormState = {
   timezone: string
   holidayCountryIso: HolidayCountry
   holidaySubdivisionCode: string
+  /** Text of the number field; empty keeps the stored value. */
+  partsPickupReminderDays: string
 }
 
 export const SITE_TIMEZONES = ['Europe/Vienna', 'Europe/Berlin'] as const
@@ -26,6 +28,7 @@ export function emptySiteForm(legalEntityId = '', country: HolidayCountry = 'AT'
     timezone: country === 'DE' ? 'Europe/Berlin' : 'Europe/Vienna',
     holidayCountryIso: country,
     holidaySubdivisionCode: '',
+    partsPickupReminderDays: '14',
   }
 }
 
@@ -40,6 +43,7 @@ export function siteToForm(site: AdminSiteRecord): SiteFormState {
     timezone: site.timezone ?? 'Europe/Vienna',
     holidayCountryIso: site.holiday_country_iso === 'DE' ? 'DE' : 'AT',
     holidaySubdivisionCode: site.holiday_subdivision_code ?? '',
+    partsPickupReminderDays: String(site.parts_pickup_reminder_days ?? 14),
   }
 }
 
@@ -73,6 +77,12 @@ export function toCreatePayload(form: SiteFormState): CreateSitePayload {
   }
 }
 
+/** Whole days from 1 to 365; anything else keeps the stored value. */
+function reminderDays(value: string): number | undefined {
+  const days = Number(value)
+  return Number.isInteger(days) && days >= 1 && days <= 365 ? days : undefined
+}
+
 /** Empty address fields and an empty region are sent as '' so the server clears them. */
 export function toUpdatePayload(id: string, form: SiteFormState): UpdateSitePayload {
   return {
@@ -84,5 +94,6 @@ export function toUpdatePayload(id: string, form: SiteFormState): UpdateSitePayl
     timezone: form.timezone,
     holidayCountryIso: form.holidayCountryIso,
     holidaySubdivisionCode: form.holidaySubdivisionCode,
+    partsPickupReminderDays: reminderDays(form.partsPickupReminderDays),
   }
 }
