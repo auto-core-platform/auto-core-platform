@@ -58,6 +58,12 @@ import {
   ApiWorkshopDeleteTaskResponses,
   ApiWorkshopOrderOkResponse,
 } from './workshop-orders.openapi-decorators.js';
+import { WorkshopCoreLineService } from './workshop-core-line.service.js';
+import {
+  AddWorkshopCoreLineDto,
+  SetWorkshopCoreValueDto,
+  WorkshopCoreLineResponseDto,
+} from './dto/workshop-core-line.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
@@ -75,6 +81,7 @@ export class WorkshopOrderTasksController {
     private readonly partRequests: WorkshopPartRequestsService,
     private readonly partLineActions: WorkshopPartLineActionsService,
     private readonly laborEntries: WorkshopLaborEntryService,
+    private readonly coreLines: WorkshopCoreLineService,
   ) {}
 
   private logAction(action: string) {
@@ -158,6 +165,56 @@ export class WorkshopOrderTasksController {
     this.logAction('cancelPartRequest');
     await this.partLineActions.cancelRequest(lineItemId);
     return { id: lineItemId };
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/core-lines')
+  @ApiOperation({
+    operationId: 'WorkshopController_addCoreLine',
+    summary: 'Add a core charge, battery deposit or core value line to a part',
+  })
+  @ApiCreatedResponse({ type: WorkshopCoreLineResponseDto })
+  addCoreLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: AddWorkshopCoreLineDto,
+  ) {
+    this.logAction('addCoreLine');
+    return this.coreLines.addCoreLine(orderId, taskId, lineId, dto);
+  }
+
+  @Delete(
+    'orders/:orderId/tasks/:taskId/line-items/:lineId/core-lines/:coreLineId',
+  )
+  @ApiOperation({
+    operationId: 'WorkshopController_removeCoreLine',
+    summary: 'Remove a deposit line, e.g. when the old part is handed over',
+  })
+  @ApiOkResponse({ type: WorkshopCoreLineResponseDto })
+  removeCoreLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Param('coreLineId') coreLineId: string,
+  ) {
+    this.logAction('removeCoreLine');
+    return this.coreLines.removeCoreLine(orderId, taskId, lineId, coreLineId);
+  }
+
+  @Patch('orders/:orderId/tasks/:taskId/line-items/:lineId/core-value')
+  @ApiOperation({
+    operationId: 'WorkshopController_setCoreValue',
+    summary: 'DE: actual core value of an exchange part line',
+  })
+  @ApiOkResponse({ type: WorkshopCoreLineResponseDto })
+  setCoreValue(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: SetWorkshopCoreValueDto,
+  ) {
+    this.logAction('setCoreValue');
+    return this.coreLines.setCoreValue(orderId, taskId, lineId, dto);
   }
 
   @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/issue')

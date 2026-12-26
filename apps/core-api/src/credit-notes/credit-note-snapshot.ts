@@ -1,4 +1,5 @@
-import { InvoiceTaxMode, Prisma } from '@prisma/client';
+import { InvoiceLineKind, InvoiceTaxMode, Prisma } from '@prisma/client';
+import { DEPOSIT_LINE_KINDS } from '../invoices/core-lines.js';
 import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
 import {
   halfUpTax,
@@ -19,9 +20,13 @@ import {
   DEFAULT_INVOICE_TIME_ZONE,
 } from '../sales/helpers/invoice-number.helpers.js';
 
+/** AUT-644: a correction that only gives back deposits. Never "Gutschrift". */
+export const ALTTEIL_RETURN_TITLE = 'Rechnungskorrektur – Altteilrückgabe';
+
 export type CreditNoteSnapshotV2 = Omit<InvoiceSnapshotV2, 'document_kind'> & {
   document_kind: 'CREDIT_NOTE';
-  credit_title: 'Stornorechnung' | 'Rechnungskorrektur';
+  credit_title:
+    'Stornorechnung' | 'Rechnungskorrektur' | typeof ALTTEIL_RETURN_TITLE;
   original_document: {
     id: string;
     number: string;
@@ -44,6 +49,9 @@ export type CreditNoteLineSnapshot = {
   tax_rate: string;
   revenue_group_name: string | null;
   accounting_allocation: unknown;
+  /** AUT-644: CORE_REFUND for a credited deposit; else the kind of the original line. */
+  line_kind?: InvoiceLineKind;
+  core_value_net?: string;
   /** Set on amount-only credit lines (price reduction); absent on quantity credits. */
   credit_amount_net?: string;
 };
@@ -111,8 +119,25 @@ export function extractOriginalLineSnapshots(
 
 type CreditTaxLine = Pick<
   CreditNoteLineSnapshot,
-  'tax_rate' | 'net' | 'tax' | 'gross'
+  'tax_rate' | 'net' | 'tax' | 'gross' | 'line_kind'
 >;
+
+/** AUT-644: VAT of credited Altteil lines per rate; it is not VAT on the net. */
+function altteilTaxByRate(
+  lines: readonly CreditTaxLine[],
+): Map<string, Prisma.Decimal> {
+  const byRate = new Map<string, Prisma.Decimal>();
+  for (const line of lines) {
+    if (line.line_kind !== InvoiceLineKind.ALTTEIL_VAT) continue;
+    const rate = moneyString(new Prisma.Decimal(line.tax_rate));
+    byRate.set(rate, (byRate.get(rate) ?? new Prisma.Decimal(0)).add(line.tax));
+  }
+  return byRate;
+}
+
+/** A bucket's VAT on its net, without the Altteil VAT it also holds. */
+const regularBucketTax = (bucket: InvoiceSnapshotV2TaxBucket) =>
+  new Prisma.Decimal(bucket.tax).sub(bucket.core_tax ?? 0);
 
 type CreditTaxSummary = {
   totalNet: Prisma.Decimal;
@@ -204,7 +229,7 @@ export function computeCreditNoteTaxSummary(input: {
     priorTaxByRate.set(
       rate,
       (priorTaxByRate.get(rate) ?? new Prisma.Decimal(0)).add(
-        new Prisma.Decimal(bucket.tax),
+        regularBucketTax(bucket),
       ),
     );
     priorNetByRate.set(
@@ -220,7 +245,7 @@ export function computeCreditNoteTaxSummary(input: {
   for (const bucket of input.originalSnapshot.tax_breakdown) {
     const rate = moneyString(new Prisma.Decimal(bucket.rate));
     originalNetByRate.set(rate, new Prisma.Decimal(bucket.net));
-    const bucketTax = new Prisma.Decimal(bucket.tax);
+    const bucketTax = regularBucketTax(bucket);
     const remaining = bucketTax.sub(
       priorTaxByRate.get(rate) ?? new Prisma.Decimal(0),
     );
@@ -244,6 +269,7 @@ export function computeCreditNoteTaxSummary(input: {
     );
   }
 
+  const altteilTax = altteilTaxByRate(input.lineSnapshots);
   const taxBreakdown: InvoiceSnapshotV2TaxBucket[] = [...netByRate.entries()]
     .sort(([left], [right]) =>
       new Prisma.Decimal(left).comparedTo(new Prisma.Decimal(right)),
@@ -264,11 +290,14 @@ export function computeCreditNoteTaxSummary(input: {
                 remainingTax,
               )
             : halfUpTax(net, new Prisma.Decimal(rate));
+      const coreTax = altteilTax.get(rate);
+      const total = tax.add(coreTax ?? 0);
       return {
         rate,
         net: moneyString(net),
-        tax: moneyString(tax),
-        gross: moneyString(net.add(tax)),
+        tax: moneyString(total),
+        gross: moneyString(net.add(total)),
+        ...(coreTax ? { core_tax: moneyString(coreTax) } : {}),
       };
     });
 
@@ -289,6 +318,36 @@ export function computeCreditNoteTaxSummary(input: {
         input.isFullCredit ? (input.originalSnapshot.rounding_amount ?? 0) : 0,
       ),
     taxBreakdown,
+  };
+}
+
+function creditTitle(input: {
+  isFullCredit: boolean;
+  lineSnapshots: readonly CreditNoteLineSnapshot[];
+}): CreditNoteSnapshotV2['credit_title'] {
+  const onlyRefunds =
+    input.lineSnapshots.length > 0 &&
+    input.lineSnapshots.every(
+      (line) => line.line_kind === InvoiceLineKind.CORE_REFUND,
+    );
+  if (onlyRefunds) return ALTTEIL_RETURN_TITLE;
+  return input.isFullCredit ? 'Stornorechnung' : 'Rechnungskorrektur';
+}
+
+/** AUT-644: a credited deposit is a CORE_REFUND, booked to the refund account frozen with the invoice. */
+function creditedCoreFields(item: InvoiceSnapshotV2['items'][number]) {
+  const refund =
+    item.line_kind !== undefined && DEPOSIT_LINE_KINDS.has(item.line_kind);
+  return {
+    accounting_allocation:
+      (refund ? item.refund_allocation : undefined) ??
+      item.accounting_allocation,
+    ...(item.line_kind
+      ? {
+          line_kind: refund ? InvoiceLineKind.CORE_REFUND : item.line_kind,
+        }
+      : {}),
+    ...(item.core_value_net ? { core_value_net: item.core_value_net } : {}),
   };
 }
 
@@ -328,7 +387,7 @@ export function buildCreditNoteSnapshot(input: {
     ...inheritedLocale,
     schema_version: INVOICE_SNAPSHOT_SCHEMA_VERSION,
     document_kind: 'CREDIT_NOTE',
-    credit_title: input.isFullCredit ? 'Stornorechnung' : 'Rechnungskorrektur',
+    credit_title: creditTitle(input),
     template_version: INVOICE_SNAPSHOT_TEMPLATE_VERSION,
     country_profile_version: INVOICE_SNAPSHOT_COUNTRY_PROFILE_VERSION,
     site_id: input.originalSnapshot.site_id,
@@ -355,6 +414,8 @@ export function buildCreditNoteSnapshot(input: {
       gross: line.gross,
       revenue_group_name: line.revenue_group_name,
       accounting_allocation: line.accounting_allocation as never,
+      ...(line.line_kind ? { line_kind: line.line_kind } : {}),
+      ...(line.core_value_net ? { core_value_net: line.core_value_net } : {}),
     })),
     // Margin-scheme documents carry no VAT buckets, mirroring the original snapshot (ADR-0023).
     tax_breakdown: taxBreakdown,
@@ -403,7 +464,7 @@ export function buildCreditNoteLineSnapshot(input: {
       gross: moneyString(input.gross),
       tax_rate: input.originalSnapshotItem.tax_rate,
       revenue_group_name: input.originalSnapshotItem.revenue_group_name,
-      accounting_allocation: input.originalSnapshotItem.accounting_allocation,
+      ...creditedCoreFields(input.originalSnapshotItem),
       credit_amount_net: moneyString(input.net),
     };
   }
@@ -419,7 +480,7 @@ export function buildCreditNoteLineSnapshot(input: {
     gross: moneyString(input.gross),
     tax_rate: input.originalSnapshotItem.tax_rate,
     revenue_group_name: input.originalSnapshotItem.revenue_group_name,
-    accounting_allocation: input.originalSnapshotItem.accounting_allocation,
+    ...creditedCoreFields(input.originalSnapshotItem),
   };
 }
 

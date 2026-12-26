@@ -16326,6 +16326,175 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines": {
+      "post": {
+        "operationId": "WorkshopController_addCoreLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkshopCoreLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCoreLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a core charge, battery deposit or core value line to a part",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines/{coreLineId}": {
+      "delete": {
+        "operationId": "WorkshopController_removeCoreLine",
+        "parameters": [
+          {
+            "name": "coreLineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCoreLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove a deposit line, e.g. when the old part is handed over",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-value": {
+      "patch": {
+        "operationId": "WorkshopController_setCoreValue",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopCoreValueDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCoreLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "DE: actual core value of an exchange part line",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/issue": {
       "post": {
         "operationId": "WorkshopController_issuePartLine",
@@ -46306,6 +46475,16 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean"
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -46334,6 +46513,18 @@
           },
           "retail_price": {
             "type": "number"
+          },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "Exchange part (Austauschteil): a core charge line is proposed."
+          },
+          "core_charge_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Net core charge (Pfand) per unit; null clears it."
+          },
+          "is_starter_battery": {
+            "type": "boolean"
           },
           "unit": {
             "type": "string",
@@ -47167,6 +47358,16 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean"
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -47348,6 +47549,18 @@
       "CreateInventoryItemDto": {
         "type": "object",
         "properties": {
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "Exchange part (Austauschteil): a core charge line is proposed."
+          },
+          "core_charge_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Net core charge (Pfand) per unit; null clears it."
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "unit": {
             "type": "string",
             "enum": [
@@ -51792,6 +52005,9 @@
             "type": "string",
             "nullable": true
           },
+          "at_core_value_taxation": {
+            "type": "boolean"
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -51844,6 +52060,7 @@
           "country_iso",
           "is_active",
           "payment_terms_days",
+          "at_core_value_taxation",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -52481,6 +52698,10 @@
             "minimum": 12,
             "maximum": 36,
             "description": "Months loaner driver data is kept after the return; null = country default (AT 13, DE 12)."
+          },
+          "atCoreValueTaxation": {
+            "type": "boolean",
+            "description": "AT only: allow the manual taxable \"Wert Altteil (Tausch)\" line. Default off."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",
@@ -54565,6 +54786,9 @@
             "nullable": true
           },
           "show_parts_discount": {
+            "type": "boolean"
+          },
+          "vat_flat_rate_farmer": {
             "type": "boolean"
           },
           "requires_order_number": {
@@ -57516,6 +57740,10 @@
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean",
+            "description": "DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser)."
+          },
           "requires_order_number": {
             "type": "boolean",
             "description": "As payer, this customer wants an order number (AUT-4588)."
@@ -58171,6 +58399,9 @@
           "show_parts_discount": {
             "type": "boolean"
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -58335,6 +58566,10 @@
           "show_parts_discount": {
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
+          },
+          "vat_flat_rate_farmer": {
+            "type": "boolean",
+            "description": "DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser)."
           },
           "requires_order_number": {
             "type": "boolean",
@@ -68793,6 +69028,9 @@
           "show_parts_discount": {
             "type": "boolean"
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -69918,6 +70156,28 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "line_kind": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "PART_EXCHANGE",
+              "CORE_CHARGE",
+              "CORE_REFUND",
+              "BATTERY_DEPOSIT",
+              "ALTTEIL_VAT",
+              "CORE_VALUE_AT"
+            ],
+            "nullable": true,
+            "description": "AUT-644: core, deposit and exchange-part lines."
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "core_value_net": {
+            "type": "string",
+            "nullable": true
           },
           "type": {
             "type": "string",
@@ -71621,6 +71881,50 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "AddWorkshopCoreLineDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CORE_CHARGE",
+              "BATTERY_DEPOSIT",
+              "CORE_VALUE_AT"
+            ]
+          },
+          "amountNet": {
+            "type": "number",
+            "description": "Net amount per unit. Never prefilled for CORE_VALUE_AT; optional where a default exists."
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "WorkshopCoreLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "SetWorkshopCoreValueDto": {
+        "type": "object",
+        "properties": {
+          "coreValueNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "DE: actual net core value of the line; null goes back to 10 % of the net list price."
+          }
+        },
+        "required": [
+          "coreValueNet"
         ]
       },
       "UndoIssuePartLineDto": {

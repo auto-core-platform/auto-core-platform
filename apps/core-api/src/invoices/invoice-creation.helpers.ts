@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { withAltteilVatLines, type AltteilContext } from './core-lines.js';
+import { withoutLinesOfCancelledParts } from '../workshop/workshop-core-lines.js';
 import { discountedLineNet } from './line-net.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import {
@@ -8,6 +11,7 @@ import {
 import {
   CostBearer,
   DiscountType,
+  InvoiceLineKind,
   PriceSource,
   InvoiceStatus,
   Prisma,
@@ -102,6 +106,11 @@ export interface DraftInvoiceLineItemInput {
   price_rule_name?: string | null;
   priced_at?: Date | null;
   package_group_id?: string | null;
+  /** AUT-644 */
+  line_kind?: InvoiceLineKind | null;
+  linked_line_id?: string | null;
+  core_value_net?: Prisma.Decimal | number | string | null;
+  catalog_item?: { retail_price: Prisma.Decimal } | null;
   createdAt?: Date;
   tenant_id?: string;
 }
@@ -244,6 +253,42 @@ function overriddenDiscount(item: DraftInvoiceLineItemInput) {
     : {};
 }
 
+/** AUT-644: only core lines carry these columns. */
+function coreColumns(item: DraftInvoiceLineItemInput) {
+  return {
+    ...(item.line_kind ? { line_kind: item.line_kind } : {}),
+    ...(item.core_value_net != null
+      ? { core_value_net: item.core_value_net }
+      : {}),
+  };
+}
+
+/** Draft invoice items of the lines, core lines pointing at the invoice item of their part. */
+export function buildDraftInvoiceItems(
+  lines: readonly DraftInvoiceLineItemInput[],
+  tenantId: string,
+  defaults?: DefaultRevenueGroups,
+): Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput[] {
+  const linked = new Set(lines.map((line) => line.linked_line_id));
+  const itemIds = new Map(
+    lines.flatMap((line) =>
+      line.id && linked.has(line.id) ? [[line.id, randomUUID()] as const] : [],
+    ),
+  );
+  return lines.map((line, index) => {
+    const item = buildDraftInvoiceLineItem(line, index, tenantId, defaults);
+    const ownId = line.id ? itemIds.get(line.id) : undefined;
+    const linkedId = line.linked_line_id
+      ? itemIds.get(line.linked_line_id)
+      : undefined;
+    return {
+      ...item,
+      ...(ownId ? { id: ownId } : {}),
+      ...(linkedId ? { linked_line_id: linkedId } : {}),
+    };
+  });
+}
+
 export function buildDraftInvoiceLineItem(
   item: DraftInvoiceLineItemInput,
   lineIndex?: number,
@@ -285,6 +330,7 @@ export function buildDraftInvoiceLineItem(
     ...priceReason(item),
     ...overriddenDiscount(item),
     line_total: net,
+    ...coreColumns(item),
     ...(explicitName
       ? namedGroupColumns(explicitName, defaults)
       : revenueGroupColumns(group)),
@@ -303,6 +349,7 @@ export function calculateInvoiceTotals(
     gross_unit_price?: Prisma.Decimal | number | string | null;
     line_discount_type?: DiscountType | null;
     line_discount_value?: Prisma.Decimal | number | string | null;
+    core_value_net?: Prisma.Decimal | number | string | null;
   }>,
   globalDiscountType: DiscountType | null = null,
   globalDiscountValue: Prisma.Decimal | null = null,
@@ -319,6 +366,9 @@ export function calculateInvoiceTotals(
     lineDiscountType: item.line_discount_type ?? null,
     lineDiscountValue: isPresent(item.line_discount_value)
       ? new Prisma.Decimal(item.line_discount_value)
+      : null,
+    coreValueNet: isPresent(item.core_value_net)
+      ? new Prisma.Decimal(item.core_value_net)
       : null,
   }));
   const totals = computeStandardInvoiceTotals(
@@ -352,6 +402,7 @@ export async function findWorkshopOrderForDraftInvoice(
           line_items: {
             orderBy: WORKSHOP_LINE_ITEM_ORDER,
             include: {
+              catalog_item: { select: { retail_price: true } },
               parts_reservations: {
                 select: {
                   status: true,
@@ -561,7 +612,7 @@ export function sortedBillableLinesOfTask<
   L extends DraftInvoiceLineItemInput & { id: string },
 >(task: { line_items?: L[] }): L[] {
   return groupPackageLines(
-    [...(task.line_items ?? [])]
+    withoutLinesOfCancelledParts(task.line_items ?? [])
       .filter(
         (line) =>
           line.part_execution_status !==
@@ -601,8 +652,25 @@ export function draftLineInputsFromOrder(
   return withShopSupplies(taskLines, shopSupplies);
 }
 
+/** The invoice recipient decides the § 24 flag; the legal entity of the site decides the country. */
+export function altteilContext(
+  order: {
+    customer?: { vat_flat_rate_farmer?: boolean } | null;
+    bill_to_customer?: { vat_flat_rate_farmer?: boolean } | null;
+  },
+  tax: LineTaxContext,
+): AltteilContext {
+  return {
+    country: tax.country,
+    flatRateFarmer:
+      (order.bill_to_customer ?? order.customer)?.vat_flat_rate_farmer === true,
+  };
+}
+
 export function buildDraftInvoiceLinesFromOrder(
   order: BillingOrder & {
+    customer?: { vat_flat_rate_farmer?: boolean } | null;
+    bill_to_customer?: { vat_flat_rate_farmer?: boolean } | null;
     tasks?: Array<{
       id: string;
       createdAt?: Date;
@@ -614,14 +682,15 @@ export function buildDraftInvoiceLinesFromOrder(
   tax: LineTaxContext,
   excludeInvoiceId?: string,
 ): DraftInvoiceLinesResult {
-  const lineItems: DraftInvoiceLineItemInput[] = withLineTaxRates(
-    draftLineInputsFromOrder(order, shopSupplies, excludeInvoiceId),
-    tax,
+  const lineItems: DraftInvoiceLineItemInput[] = withAltteilVatLines(
+    withLineTaxRates(
+      draftLineInputsFromOrder(order, shopSupplies, excludeInvoiceId),
+      tax,
+    ),
+    altteilContext(order, tax),
   );
 
-  const itemsData = lineItems.map((line, index) =>
-    buildDraftInvoiceLineItem(line, index, tenantId, tax.defaults),
-  );
+  const itemsData = buildDraftInvoiceItems(lineItems, tenantId, tax.defaults);
   const totals = calculateInvoiceTotals(lineItems);
   // Above the Decimal(10,2) total columns the insert would end in P2020 (AUT-2495): answer 422 with an own code instead.
   assertDocumentTotalsWithinCap({

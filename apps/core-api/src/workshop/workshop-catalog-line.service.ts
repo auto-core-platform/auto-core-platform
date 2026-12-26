@@ -17,6 +17,7 @@ import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+import { proposeCoreLines } from './workshop-core-lines.js';
 import {
   ConflictException,
   Injectable,
@@ -213,6 +214,11 @@ export class WorkshopCatalogLineService {
               siteId,
               [line],
             );
+            await proposeCoreLines(tx, {
+              tenantId,
+              siteId,
+              lineIds: line.catalog_item_id ? [line.id] : [],
+            });
             const versionUpdate = await tx.workshopTask.updateMany({
               where: { id: taskId, tenant_id: tenantId },
               data: { line_items_version: { increment: 1 } },

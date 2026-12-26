@@ -859,6 +859,8 @@ model LegalEntity {
   tenant_id                        String
   tenant                           Tenant                                @relation(fields: [tenant_id], references: [id])
   name                             String
+  /// AUT-644: AT only; allows a manual taxable "Wert Altteil (Tausch)" line.
+  at_core_value_taxation           Boolean                               @default(false)
   country_iso                      LegalEntityCountry
   is_active                        Boolean                               @default(true)
   address_street                   String?
@@ -2423,6 +2425,11 @@ model CatalogItem {
   vendorArticles           VendorArticle[]
   catalogPriceHistories    CatalogPriceHistory[]
   inventoryValuations      InventoryValuation[]
+  /// AUT-644: exchange part (Austauschteil); a core charge is proposed with it.
+  is_exchange_part         Boolean                      @default(false)
+  /// AUT-644: net core charge (Pfand) per unit.
+  core_charge_net          Decimal?                     @db.Decimal(10, 2)
+  is_starter_battery       Boolean                      @default(false)
   revision                 BigInt                       @default(0)
   vehicle_sale_lines  VehicleSaleLine[]
   createdAt                DateTime                     @default(now())
@@ -3873,6 +3880,8 @@ model Customer {
   parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
   show_parts_discount  Boolean          @default(true)
 
+  /// AUT-644: DE § 24 UStG; no automatic Altteil VAT.
+  vat_flat_rate_farmer Boolean @default(false)
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
   @@index([tenant_id])
@@ -6157,6 +6166,12 @@ model InvoiceItem {
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
   position            Int           @default(0)
 
+  /// AUT-644: null means STANDARD.
+  line_kind           InvoiceLineKind?
+  /// AUT-644: the invoice line this core/deposit/Altteil line belongs to (no FK: drafts recreate lines).
+  linked_line_id      String?
+  /// AUT-644: taxable core value of an ALTTEIL_VAT line; its tax is charged, the value is not.
+  core_value_net      Decimal?      @db.Decimal(10, 2)
   credit_note_items CreditNoteItem[]
 
   createdAt DateTime @default(now())
@@ -8194,6 +8209,17 @@ enum LaborPauseReason {
   ATTENDANCE_PUNCH
 }
 
+/// AUT-644: what a workshop or invoice line is.
+enum InvoiceLineKind {
+  STANDARD
+  PART_EXCHANGE
+  CORE_CHARGE
+  CORE_REFUND
+  BATTERY_DEPOSIT
+  ALTTEIL_VAT
+  CORE_VALUE_AT
+}
+
 enum WorkshopLineItemType {
   LABOR
   PART
@@ -8351,6 +8377,14 @@ model WorkshopTaskLineItem {
   standard_fee_auto         Boolean                          @default(false)
   /// AUT-4070: revenue group snapshot of a standard fee line, for the invoice.
   revenue_group_name        String?
+  /// AUT-644: null means STANDARD.
+  line_kind           InvoiceLineKind?
+  /// AUT-644: the exchange part or battery line a core/deposit line belongs to.
+  linked_line_id      String?
+  linked_line         WorkshopTaskLineItem?  @relation("LinkedCoreLine", fields: [tenant_id, linked_line_id], references: [tenant_id, id], onDelete: Cascade)
+  core_lines          WorkshopTaskLineItem[] @relation("LinkedCoreLine")
+  /// AUT-644: actual core value entered for the line (DE); overrides 10 % of the list price.
+  core_value_net      Decimal?               @db.Decimal(10, 2)
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
@@ -8372,6 +8406,7 @@ model WorkshopTaskLineItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([tenant_id, linked_line_id])
   @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
   @@index([labor_operation_id])
   @@index([catalog_item_id])

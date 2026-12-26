@@ -31,6 +31,13 @@ const SCHEMA_ONE_WORDING: Record<string, string> = {
   'invoice.vatIdLabel': 'VAT ID',
 };
 
+function creditTitleKey(snapshot: InvoiceSnapshot): string {
+  if (snapshot.reversed_credit_note) return 'invoice.creditReversalTitle';
+  return snapshot.credit_title === 'Rechnungskorrektur – Altteilrückgabe'
+    ? 'invoice.creditAltteilReturnTitle'
+    : 'invoice.creditTitle';
+}
+
 function localizedCopy(
   snapshot: InvoiceSnapshot,
   locale: DisplayLanguage,
@@ -43,11 +50,7 @@ function localizedCopy(
     locale,
     t,
     title: isCreditNoteSnapshot(snapshot)
-      ? t(
-          snapshot.reversed_credit_note
-            ? 'invoice.creditReversalTitle'
-            : 'invoice.creditTitle',
-        )
+      ? t(creditTitleKey(snapshot))
       : t('invoice.title'),
     vatIdLabel: t(vatKey),
     legalNotice: locale === 'de' ? null : t('legal.authoritativeGermanNotice'),

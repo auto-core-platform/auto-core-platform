@@ -52,6 +52,9 @@ export function toCatalogItemResponseDto(
     unit: item.unit,
     brand_id: item.brand_id,
     revenue_group_id: item.revenue_group_id,
+    is_exchange_part: item.is_exchange_part,
+    core_charge_net: item.core_charge_net?.toString() ?? null,
+    is_starter_battery: item.is_starter_battery,
     revision: catalogItemRevisionToJsonInteger(item.revision),
   };
 }

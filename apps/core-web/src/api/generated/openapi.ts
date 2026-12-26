@@ -5085,6 +5085,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a core charge, battery deposit or core value line to a part */
+        post: operations["WorkshopController_addCoreLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines/{coreLineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a deposit line, e.g. when the old part is handed over */
+        delete: operations["WorkshopController_removeCoreLine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** DE: actual core value of an exchange part line */
+        patch: operations["WorkshopController_setCoreValue"];
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/issue": {
         parameters: {
             query?: never;
@@ -14977,6 +15028,9 @@ export interface components {
             unit: string;
             brand_id?: number | null;
             revenue_group_id?: number | null;
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            is_starter_battery?: boolean;
             /** Format: int64 */
             revision: number;
         };
@@ -14985,6 +15039,11 @@ export interface components {
             name: string;
             cost_price: number;
             retail_price: number;
+            /** @description Exchange part (Austauschteil): a core charge line is proposed. */
+            is_exchange_part?: boolean;
+            /** @description Net core charge (Pfand) per unit; null clears it. */
+            core_charge_net?: number | null;
+            is_starter_battery?: boolean;
             /**
              * @description Unit of measure; omitted keeps the current unit.
              * @enum {string}
@@ -15208,6 +15267,9 @@ export interface components {
             unit: string;
             brand_id?: number | null;
             revenue_group_id?: number | null;
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            is_starter_battery?: boolean;
             /** Format: int64 */
             revision: number;
         };
@@ -15256,6 +15318,11 @@ export interface components {
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: {
+            /** @description Exchange part (Austauschteil): a core charge line is proposed. */
+            is_exchange_part?: boolean;
+            /** @description Net core charge (Pfand) per unit; null clears it. */
+            core_charge_net?: number | null;
+            is_starter_battery?: boolean;
             /**
              * @description Unit of measure; defaults to pcs.
              * @default pcs
@@ -16677,6 +16744,7 @@ export interface components {
             representatives?: string | null;
             payment_terms_days: number;
             payment_terms_text?: string | null;
+            at_core_value_taxation: boolean;
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -16871,6 +16939,8 @@ export interface components {
             paymentTermsText?: string;
             /** @description Months loaner driver data is kept after the return; null = country default (AT 13, DE 12). */
             loanerDriverRetentionMonths?: number | null;
+            /** @description AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off. */
+            atCoreValueTaxation?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;
@@ -17473,6 +17543,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             address_street?: string | null;
@@ -18425,6 +18496,8 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
+            vat_flat_rate_farmer?: boolean;
             /** @description As payer, this customer wants an order number (AUT-4588). */
             requires_order_number?: boolean;
             /** @description As payer, this customer wants an approval (AUT-4588). */
@@ -18587,6 +18660,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             custom_fields?: {
@@ -18636,6 +18710,8 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
+            vat_flat_rate_farmer?: boolean;
             /** @description As payer, this customer wants an order number (AUT-4588). */
             requires_order_number?: boolean;
             /** @description As payer, this customer wants an approval (AUT-4588). */
@@ -21748,6 +21824,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             address_street?: string | null;
@@ -22089,6 +22166,13 @@ export interface components {
         };
         WorkshopTaskLineItemResponseDto: {
             id: string;
+            /**
+             * @description AUT-644: core, deposit and exchange-part lines.
+             * @enum {string|null}
+             */
+            line_kind?: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT" | null;
+            linked_line_id?: string | null;
+            core_value_net?: string | null;
             /** @enum {string} */
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
@@ -22601,6 +22685,19 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        AddWorkshopCoreLineDto: {
+            /** @enum {string} */
+            kind: "CORE_CHARGE" | "BATTERY_DEPOSIT" | "CORE_VALUE_AT";
+            /** @description Net amount per unit. Never prefilled for CORE_VALUE_AT; optional where a default exists. */
+            amountNet?: number;
+        };
+        WorkshopCoreLineResponseDto: {
+            id: string;
+        };
+        SetWorkshopCoreValueDto: {
+            /** @description DE: actual net core value of the line; null goes back to 10 % of the net list price. */
+            coreValueNet: number | null;
         };
         UndoIssuePartLineDto: {
             /**
@@ -43069,6 +43166,84 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_addCoreLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWorkshopCoreLineDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCoreLineResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_removeCoreLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                coreLineId: string;
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCoreLineResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_setCoreValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopCoreValueDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCoreLineResponseDto"];
+                };
             };
         };
     };

@@ -212,6 +212,9 @@ export class CustomerDetailResponseDto {
   show_parts_discount?: boolean;
 
   @ApiProperty({ required: false })
+  vat_flat_rate_farmer?: boolean;
+
+  @ApiProperty({ required: false })
   requires_order_number?: boolean;
 
   @ApiProperty({ required: false })

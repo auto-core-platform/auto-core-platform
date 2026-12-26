@@ -142,6 +142,13 @@ export function assertTaxCase({
       'A deposit already received cannot be written yet.',
     );
   }
+  // AUT-644: how Altteil VAT is written (two lines) is not confirmed by a tax adviser yet.
+  if (snapshot.items.some((item) => item.core_value_net !== undefined)) {
+    throw new EInvoiceMappingError(
+      'UNSUPPORTED_TAX_CASE',
+      'Invoices with VAT on an old part cannot be issued as e-invoices yet.',
+    );
+  }
   if (
     snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME ||
     snapshot.margin !== undefined

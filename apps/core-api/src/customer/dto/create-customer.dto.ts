@@ -285,6 +285,14 @@ export class CreateCustomerDto {
   show_parts_discount?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser).',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  vat_flat_rate_farmer?: boolean;
+
+  @ApiPropertyOptional({
     description: 'As payer, this customer wants an order number (AUT-4588).',
   })
   @ValidateIf((_, value) => value !== undefined)

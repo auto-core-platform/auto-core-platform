@@ -68,6 +68,7 @@ describe('buildInvoiceSnapshotV2', () => {
     loaner_driver_retention_months: null,
     rksv_mode: RksvMode.OFF,
     vat_taxation: null,
+    at_core_value_taxation: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -211,6 +212,9 @@ describe('buildInvoiceSnapshotV2', () => {
             revenue_group_name: 'Sales',
             revenue_group_id: null,
             accounting_snapshot: null,
+            line_kind: null,
+            linked_line_id: null,
+            core_value_net: null,
             createdAt: new Date(),
             updatedAt: new Date(),
           },

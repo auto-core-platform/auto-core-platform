@@ -3,15 +3,13 @@ import { buildLegalEntityProfileUpdateData } from './legal-entity-profile-update
 type Args = Parameters<typeof buildLegalEntityProfileUpdateData>;
 
 const build = (dto: Record<string, unknown>) =>
-  buildLegalEntityProfileUpdateData(
-    {} as Args[0],
-    dto,
-    {},
-  );
+  buildLegalEntityProfileUpdateData({} as Args[0], dto, {});
 
 describe('buildLegalEntityProfileUpdateData shop supplies', () => {
   it('maps only the shop supplies fields that were sent', () => {
-    expect(build({ shopSuppliesEnabled: true, shopSuppliesPercent: 5 })).toMatchObject({
+    expect(
+      build({ shopSuppliesEnabled: true, shopSuppliesPercent: 5 }),
+    ).toMatchObject({
       shop_supplies_enabled: true,
       shop_supplies_percent: 5,
     });
@@ -32,5 +30,23 @@ describe('buildLegalEntityProfileUpdateData shop supplies', () => {
       shop_supplies_cap_net: null,
       shop_supplies_revenue_group: null,
     });
+  });
+});
+
+describe('buildLegalEntityProfileUpdateData core value taxation', () => {
+  const update = (country_iso: 'AT' | 'DE', atCoreValueTaxation?: boolean) =>
+    buildLegalEntityProfileUpdateData(
+      { country_iso } as Args[0],
+      { atCoreValueTaxation },
+      {},
+    );
+
+  it('stores the switch for an Austrian entity only when sent', () => {
+    expect(update('AT', true)).toMatchObject({ at_core_value_taxation: true });
+    expect(update('AT')).not.toHaveProperty('at_core_value_taxation');
+  });
+
+  it('refuses to switch it on for a German entity', () => {
+    expect(() => update('DE', true)).toThrow('Austrian setting');
   });
 });

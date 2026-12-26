@@ -329,5 +329,10 @@
     "en": "This customer pays immediately.",
     "de": "Dieser Kunde zahlt sofort.",
     "public": true
+  },
+  "MARGIN_SCHEME_CORE_LINE": {
+    "en": "A margin-scheme invoice cannot carry core charge or deposit lines.",
+    "de": "Eine differenzbesteuerte Rechnung darf keine Pfand- oder Altteilpositionen enthalten.",
+    "public": true
   }
 }

@@ -5,6 +5,7 @@ import type { LineTaxContext } from './line-tax-rate.js';
 /** An Austrian legal entity without revenue groups. */
 export const AT_LINE_TAX: LineTaxContext = {
   countryRate: new Prisma.Decimal(20),
+  country: 'AT',
   defaults: {},
 };
 

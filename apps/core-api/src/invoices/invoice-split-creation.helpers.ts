@@ -8,7 +8,8 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import {
   assertOrderInvoiceable,
-  buildDraftInvoiceLineItem,
+  altteilContext,
+  buildDraftInvoiceItems,
   buildDraftInvoiceLinesFromOrder,
   calculateInvoiceTotals,
   type DraftInvoiceLineItemInput,
@@ -34,6 +35,7 @@ import {
   withLineTaxRates,
   type LineTaxContext,
 } from './line-tax-rate.js';
+import { withAltteilVatLines } from './core-lines.js';
 import {
   loadShopSuppliesSettings,
   withShopSupplies,
@@ -174,7 +176,15 @@ async function groupLinesAndPayer(
     group.costBearer === CostBearer.GOODWILL
       ? billable
       : applyPayerLaborRate(billable, payer.laborHourlyRate);
-  return { payer, lines: withLineTaxRates(lines, params.tax) };
+  // AUT-644: only the order's own payer can be a § 24 farmer.
+  const altteil = altteilContext(
+    group.costBearer === CostBearer.CUSTOMER ? order : {},
+    params.tax,
+  );
+  return {
+    payer,
+    lines: withAltteilVatLines(withLineTaxRates(lines, params.tax), altteil),
+  };
 }
 
 async function createDraftForGroup(
@@ -192,9 +202,7 @@ async function createDraftForGroup(
   );
   return persistDraftInvoice(tx, {
     order,
-    itemsData: lines.map((line, index) =>
-      buildDraftInvoiceLineItem(line, index, tenantId, params.tax.defaults),
-    ),
+    itemsData: buildDraftInvoiceItems(lines, tenantId, params.tax.defaults),
     totals: calculateInvoiceTotals(lines),
     tenantId,
     orderSiteId,

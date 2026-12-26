@@ -34,6 +34,7 @@ export type RevenueInvoiceRow = {
     line_total: Prisma.Decimal | null;
     line_discount_type: DiscountType | null;
     line_discount_value: Prisma.Decimal | null;
+    core_value_net?: Prisma.Decimal | null;
     tax_rate: Prisma.Decimal;
   }>;
 };
@@ -139,6 +140,7 @@ function standardInvoiceBilledLines(
       taxRate: item.tax_rate,
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
+      coreValueNet: item.core_value_net,
     })),
     invoice.global_discount_type,
     invoice.global_discount_value,

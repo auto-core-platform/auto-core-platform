@@ -136,6 +136,10 @@
       "public": true,
       "params": []
     },
+    "ALTTEIL_VAT_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "ANNAHME_CHECK": {
       "public": false,
       "params": []
@@ -904,6 +908,22 @@
       "params": []
     },
     "CONTRACT_VERSION_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "CORE_AMOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CORE_LINE_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "CORE_LINE_NOT_EXCHANGE_PART": {
+      "public": true,
+      "params": []
+    },
+    "CORE_VALUE_AT_NOT_ENABLED": {
       "public": true,
       "params": []
     },
@@ -3762,6 +3782,10 @@
       "params": []
     },
     "MARGIN_RULE_PRIORITY_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
+    "MARGIN_SCHEME_CORE_LINE": {
       "public": true,
       "params": []
     },

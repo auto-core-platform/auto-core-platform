@@ -900,5 +900,30 @@
     "en": "Only owner or admin can issue without these numbers.",
     "de": "Ohne diese Nummern dürfen nur Inhaber oder Admin ausstellen.",
     "public": true
+  },
+  "CORE_AMOUNT_REQUIRED": {
+    "en": "Enter a net amount.",
+    "de": "Bitte einen Nettobetrag eingeben.",
+    "public": true
+  },
+  "CORE_VALUE_AT_NOT_ENABLED": {
+    "en": "The core value line is not enabled.",
+    "de": "Die Position „Wert Altteil“ ist nicht aktiviert.",
+    "public": true
+  },
+  "CORE_LINE_EXISTS": {
+    "en": "This part already has such a line.",
+    "de": "Zu diesem Teil gibt es diese Position bereits.",
+    "public": true
+  },
+  "CORE_LINE_NOT_EXCHANGE_PART": {
+    "en": "The line is not an exchange part.",
+    "de": "Die Position ist kein Austauschteil.",
+    "public": true
+  },
+  "ALTTEIL_VAT_NOT_APPLICABLE": {
+    "en": "VAT on the old part applies in Germany only.",
+    "de": "Umsatzsteuer auf das Altteil gibt es nur in Deutschland.",
+    "public": true
   }
 }

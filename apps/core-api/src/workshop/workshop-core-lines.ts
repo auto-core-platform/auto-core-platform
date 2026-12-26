@@ -1,0 +1,199 @@
+import {
+  CostBearer,
+  InvoiceLineKind,
+  LegalEntityCountry,
+  Prisma,
+  WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
+import {
+  ALTTEIL_TAX_RATE_DE,
+  BATTERY_DEPOSIT_DESCRIPTION,
+  BATTERY_DEPOSIT_NET_DE,
+  CORE_CHARGE_DESCRIPTION,
+  DEPOSIT_LINE_KINDS,
+} from '../invoices/core-lines.js';
+import { resolveInvoiceTaxCountry } from '../sales/helpers/invoice-item-validation.helpers.js';
+
+/** The part line a core line hangs on, as far as the new line copies it. */
+export type CoreParentLine = {
+  id: string;
+  workshop_task_id: string;
+  item_no: string;
+  quantity: Prisma.Decimal;
+  tax_rate: Prisma.Decimal | null;
+  tax_reason: string | null;
+  cost_bearer: CostBearer | null;
+};
+
+/** A linked line always takes the VAT rate and code of its part line, never a VAT-free one of its own. */
+export function linkedLineData(
+  tenantId: string,
+  parent: CoreParentLine,
+  line: {
+    kind: InvoiceLineKind;
+    description: string;
+    quantity: Prisma.Decimal;
+    unitPrice: Prisma.Decimal;
+    taxRate?: Prisma.Decimal;
+  },
+): Prisma.WorkshopTaskLineItemUncheckedCreateInput {
+  return {
+    tenant_id: tenantId,
+    workshop_task_id: parent.workshop_task_id,
+    type: WorkshopLineItemType.FEE,
+    line_kind: line.kind,
+    linked_line_id: parent.id,
+    item_no: parent.item_no,
+    description: line.description,
+    quantity: line.quantity,
+    unit_price: line.unitPrice,
+    tax_rate: line.taxRate ?? parent.tax_rate,
+    tax_reason: line.taxRate ? null : parent.tax_reason,
+    cost_bearer: parent.cost_bearer,
+  };
+}
+
+export type CorePartMaster = {
+  is_exchange_part: boolean;
+  core_charge_net: Prisma.Decimal | null;
+  is_starter_battery: boolean;
+};
+
+/**
+ * What is proposed for a new part line: the core charge of an exchange part (all countries), else the EUR 7.50
+ * gross battery deposit (DE). Austria has no statutory battery deposit, so nothing is proposed there.
+ */
+export function proposedCoreLine(
+  country: LegalEntityCountry,
+  parent: CoreParentLine,
+  part: CorePartMaster,
+) {
+  if (part.is_exchange_part && part.core_charge_net?.gt(0)) {
+    return {
+      kind: InvoiceLineKind.CORE_CHARGE,
+      description: CORE_CHARGE_DESCRIPTION[country],
+      quantity: parent.quantity,
+      unitPrice: part.core_charge_net,
+    };
+  }
+  if (part.is_starter_battery && country === LegalEntityCountry.DE) {
+    return {
+      kind: InvoiceLineKind.BATTERY_DEPOSIT,
+      description: BATTERY_DEPOSIT_DESCRIPTION,
+      quantity: parent.quantity,
+      unitPrice: BATTERY_DEPOSIT_NET_DE,
+      taxRate: ALTTEIL_TAX_RATE_DE,
+    };
+  }
+  return null;
+}
+
+/**
+ * Marks newly added exchange parts and adds their linked deposit line. The user removes it when the old part is
+ * handed over at once.
+ */
+export async function proposeCoreLines(
+  tx: Prisma.TransactionClient,
+  params: { tenantId: string; siteId: string; lineIds: readonly string[] },
+): Promise<void> {
+  const { tenantId, siteId, lineIds } = params;
+  if (lineIds.length === 0) return;
+  const lines = await tx.workshopTaskLineItem.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: [...lineIds] },
+      type: WorkshopLineItemType.PART,
+      catalog_item: {
+        OR: [{ is_exchange_part: true }, { is_starter_battery: true }],
+      },
+    },
+    include: {
+      catalog_item: {
+        select: {
+          is_exchange_part: true,
+          core_charge_net: true,
+          is_starter_battery: true,
+        },
+      },
+    },
+  });
+  if (!lines || lines.length === 0) return;
+  const country =
+    (await resolveInvoiceTaxCountry(tx, tenantId, { site_id: siteId })) ??
+    LegalEntityCountry.AT;
+  for (const line of lines) {
+    const part = line.catalog_item!;
+    if (part.is_exchange_part) {
+      await tx.workshopTaskLineItem.updateMany({
+        where: { id: line.id, tenant_id: tenantId },
+        data: { line_kind: InvoiceLineKind.PART_EXCHANGE },
+      });
+    }
+    const proposal = proposedCoreLine(country, line, part);
+    if (proposal) {
+      await tx.workshopTaskLineItem.create({
+        data: linkedLineData(tenantId, line, proposal),
+      });
+    }
+  }
+}
+
+/** Keeps linked lines on the quantity, VAT and payer of their part after an edit. */
+export async function syncLinkedCoreLines(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  taskId: string,
+): Promise<void> {
+  const linked = await tx.workshopTaskLineItem.findMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      linked_line_id: { not: null },
+    },
+    include: { linked_line: true },
+  });
+  for (const line of linked) {
+    const parent = line.linked_line;
+    if (!parent) continue;
+    const mirrorsQuantity =
+      line.line_kind !== null && DEPOSIT_LINE_KINDS.has(line.line_kind);
+    // The DE battery deposit is 19 % by rule; the other linked lines follow the part.
+    const followsTax = !(
+      line.line_kind === InvoiceLineKind.BATTERY_DEPOSIT &&
+      line.tax_rate?.equals(ALTTEIL_TAX_RATE_DE)
+    );
+    await tx.workshopTaskLineItem.updateMany({
+      where: { id: line.id, tenant_id: tenantId },
+      data: {
+        cost_bearer: parent.cost_bearer,
+        ...(mirrorsQuantity ? { quantity: parent.quantity } : {}),
+        ...(followsTax
+          ? { tax_rate: parent.tax_rate, tax_reason: parent.tax_reason }
+          : {}),
+      },
+    });
+  }
+}
+
+/** A cancelled part takes its core lines with it: they are not billed. */
+export function withoutLinesOfCancelledParts<
+  L extends {
+    id: string;
+    linked_line_id?: string | null;
+    part_execution_status?: WorkshopPartLineExecutionStatus | null;
+  },
+>(lines: readonly L[]): L[] {
+  const cancelled = new Set(
+    lines
+      .filter(
+        (line) =>
+          line.part_execution_status ===
+          WorkshopPartLineExecutionStatus.CANCELLED,
+      )
+      .map((line) => line.id),
+  );
+  return lines.filter(
+    (line) => !line.linked_line_id || !cancelled.has(line.linked_line_id),
+  );
+}

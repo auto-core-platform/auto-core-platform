@@ -1,3 +1,4 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import type { LegalEntity } from '@prisma/client';
 import type { UpdateLegalEntityDto } from './dto/site.dto.js';
 import type { buildLegalEntitySellerUpdateData } from './legal-entity-seller.validation.js';
@@ -50,11 +51,29 @@ export function buildLegalEntityProfileUpdateData(
     data.rksv_mode = dto.rksvMode;
   }
 
+  applyCoreValueTaxation(data, existing, dto);
+
   if (dto.vatTaxation !== undefined) {
     data.vat_taxation = dto.vatTaxation;
   }
 
   return data;
+}
+
+/** AUT-644: the AT "Wert Altteil" line; a German entity can never switch it on. */
+function applyCoreValueTaxation(
+  data: Record<string, unknown>,
+  existing: { country_iso: string },
+  dto: UpdateLegalEntityDto,
+): void {
+  if (dto.atCoreValueTaxation === undefined) return;
+  if (dto.atCoreValueTaxation && existing.country_iso !== 'AT') {
+    throw new UnprocessableEntityException({
+      code: 'CORE_VALUE_AT_NOT_ENABLED',
+      message: 'Core value taxation is an Austrian setting.',
+    });
+  }
+  data.at_core_value_taxation = dto.atCoreValueTaxation;
 }
 
 function applyShopSuppliesUpdate(

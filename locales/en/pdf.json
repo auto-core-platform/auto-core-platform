@@ -41,6 +41,7 @@
   "invoice": {
     "title": "Invoice",
     "creditTitle": "Credit note",
+    "creditAltteilReturnTitle": "Invoice correction – old part return",
     "creditReversalTitle": "Credit note reversal",
     "reversedCreditNoteLabel": "Reversed credit note",
     "creditAgainst": "for invoice {{number}}",

@@ -566,6 +566,9 @@ export class InventoryItemMutationsService {
               ? {}
               : { revenue_group_id: dto.revenue_group_id }),
             ...(unit === undefined ? {} : { unit }),
+            is_exchange_part: dto.is_exchange_part,
+            core_charge_net: dto.core_charge_net,
+            is_starter_battery: dto.is_starter_battery,
           },
         });
 

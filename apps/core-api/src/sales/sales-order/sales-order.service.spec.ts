@@ -60,6 +60,7 @@ function foundSalesOrder(
       address_country: null,
       contact_email_ok: false,
       preferred_language: null,
+      vat_flat_rate_farmer: false,
       legacy_restricted_at: null,
       legacy_restricted_reason: null,
       block_level: 'NONE',

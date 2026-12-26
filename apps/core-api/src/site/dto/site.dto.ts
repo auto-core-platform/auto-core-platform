@@ -177,6 +177,14 @@ export class UpdateLegalEntityDto {
   loanerDriverRetentionMonths?: number | null;
 
   @ApiPropertyOptional({
+    description:
+      'AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  atCoreValueTaxation?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Automatic shop supplies surcharge on drafts.',
   })
   @IsOptional()
@@ -304,6 +312,9 @@ export class LegalEntityResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   payment_terms_text!: string | null;
+
+  @ApiProperty()
+  at_core_value_taxation!: boolean;
 
   @ApiProperty()
   shop_supplies_enabled!: boolean;

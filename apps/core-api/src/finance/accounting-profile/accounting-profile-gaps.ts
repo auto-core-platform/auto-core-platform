@@ -3,6 +3,7 @@ import { isAccountingExportReleased } from './accounting-export-release.js';
 import { computeExportGapFields } from './accounting-profile-export-gaps.js';
 import {
   buildRequiredSourceCategories,
+  type CoreCategoryNeeds,
   computeAccountingProfileReadiness,
 } from './accounting-profile-readiness.js';
 import { parseAccountingProfileSerializerParams } from './accounting-profile.serializer-params.js';
@@ -55,6 +56,7 @@ export function computeAccountingProfileGaps(
     tax_rate: { toString(): string };
     account_number: string;
   }[],
+  core?: CoreCategoryNeeds,
 ): AccountingProfileGap[] {
   if (!profile) {
     return [{ code: 'profileMissing' }];
@@ -78,7 +80,10 @@ export function computeAccountingProfileGaps(
     accountLength: profile.account_length,
     defaultDebtorAccount: profile.default_debtor_account,
     mappingRules,
-    requiredSourceCategories: buildRequiredSourceCategories(revenueGroups),
+    requiredSourceCategories: buildRequiredSourceCategories(
+      revenueGroups,
+      core,
+    ),
   });
   const exportFields = computeExportGapFields({
     profileCode: profile.profile_code,

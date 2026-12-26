@@ -52,6 +52,7 @@ async function packagePartPrice(
     ? orderPartPriceColumns(tx, scope, line.catalog_item_id)
     : {};
 }
+import { proposeCoreLines } from './workshop-core-lines.js';
 
 @Injectable()
 export class WorkshopPackageLineService {
@@ -209,6 +210,13 @@ export class WorkshopPackageLineService {
         }),
       );
     }
+    await proposeCoreLines(tx, {
+      tenantId,
+      siteId,
+      lineIds: created
+        .filter((line) => line.catalog_item_id)
+        .map((line) => line.id),
+    });
     await reserveNewPartLines(
       tx,
       this.atp,

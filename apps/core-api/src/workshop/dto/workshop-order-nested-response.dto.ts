@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CostBearer,
   CustomerBlockLevel,
   CustomerType,
+  InvoiceLineKind,
   InvoiceStatus,
   LaborStandardTimeSource,
   PriceSource,
@@ -128,6 +129,19 @@ export class WorkshopInvoiceSummaryDto {
 export class WorkshopTaskLineItemResponseDto {
   @ApiProperty()
   id!: string;
+
+  @ApiPropertyOptional({
+    enum: InvoiceLineKind,
+    nullable: true,
+    description: 'AUT-644: core, deposit and exchange-part lines.',
+  })
+  line_kind?: InvoiceLineKind | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  linked_line_id?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  core_value_net?: string | null;
 
   @ApiProperty({ enum: WorkshopLineItemType })
   type!: WorkshopLineItemType;

@@ -34,6 +34,7 @@ type DraftLineInput = {
   tax_rate: Prisma.Decimal | number | string;
   line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | number | string | null;
+  core_value_net?: Prisma.Decimal | number | string | null;
 };
 
 type InvoiceResponseWithPrivateFields = {
@@ -105,6 +106,10 @@ function toBilledLines(
       item.line_discount_value == null
         ? null
         : new Prisma.Decimal(item.line_discount_value),
+    coreValueNet:
+      item.core_value_net == null
+        ? null
+        : new Prisma.Decimal(item.core_value_net),
   }));
 }
 

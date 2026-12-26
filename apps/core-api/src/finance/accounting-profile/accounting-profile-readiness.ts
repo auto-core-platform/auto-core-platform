@@ -1,4 +1,4 @@
-import type { LegalEntityCountry } from '@prisma/client';
+import type { LegalEntityCountry, Prisma } from '@prisma/client';
 import { SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY } from '../../sales/helpers/sales-order-update.helpers.js';
 import { isDatevProfileCode } from './accounting-profile.codes.js';
 import {
@@ -86,6 +86,7 @@ export function buildRequiredSourceCategories(
     tax_rate: { toString(): string };
     account_number: string;
   }[],
+  core?: CoreCategoryNeeds,
 ): SourceCategoryDefinition[] {
   const revenueCategories = revenueGroups.map((group) => ({
     key: `revenue_group:${group.id}`,
@@ -123,7 +124,65 @@ export function buildRequiredSourceCategories(
     },
   ];
 
-  return [...revenueCategories, ...fixedCategories];
+  return [
+    ...revenueCategories,
+    ...fixedCategories,
+    ...coreSourceCategories(core),
+  ];
+}
+
+export async function loadCoreCategoryNeeds(
+  db: {
+    catalogItem: {
+      findFirst(args: Prisma.CatalogItemFindFirstArgs): PromiseLike<unknown>;
+    };
+  },
+  tenantId: string,
+  countryIso: LegalEntityCountry,
+): Promise<CoreCategoryNeeds> {
+  const part = await db.catalogItem.findFirst({
+    where: {
+      tenant_id: tenantId,
+      OR: [{ is_exchange_part: true }, { is_starter_battery: true }],
+    },
+    select: { id: true },
+  });
+  return { countryIso, hasCoreParts: Boolean(part) };
+}
+
+/** AUT-644: required only once the tenant has exchange parts or starter batteries. */
+export type CoreCategoryNeeds = {
+  countryIso: LegalEntityCountry;
+  hasCoreParts: boolean;
+};
+
+function coreSourceCategories(
+  needs: CoreCategoryNeeds | undefined,
+): SourceCategoryDefinition[] {
+  if (!needs?.hasCoreParts) return [];
+  const isDe = needs.countryIso === 'DE';
+  const category = (key: string, label: string): SourceCategoryDefinition => ({
+    key,
+    label,
+    taxMode: 'STANDARD',
+    taxRate: isDe ? '19.00' : '20.00',
+    suggestedRevenueAccount: null,
+  });
+  return [
+    category(FIXED_SOURCE_CATEGORY_KEYS.CORE_CHARGE, 'Altteilpfand'),
+    category(
+      FIXED_SOURCE_CATEGORY_KEYS.CORE_REFUND,
+      'Altteilpfand Rückzahlung',
+    ),
+    ...(isDe
+      ? [
+          category(
+            FIXED_SOURCE_CATEGORY_KEYS.ALTTEIL_VAT,
+            'Umsatzsteuer auf Altteile',
+          ),
+        ]
+      : []),
+  ];
 }
 
 /**

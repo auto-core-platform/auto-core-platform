@@ -37,6 +37,7 @@ type ResolvedDiscount = {
 type ResolvedLineState = InvoiceBilledLineInput & {
   lineTotal: Prisma.Decimal;
   changed: boolean;
+  coreValueNet?: Prisma.Decimal | null;
 };
 
 function isPresent<T>(value: T | null | undefined): value is T {
@@ -131,6 +132,7 @@ function resolveLineStates(
     tax_rate: Prisma.Decimal;
     line_discount_type: DiscountType | null;
     line_discount_value: Prisma.Decimal | null;
+    core_value_net?: Prisma.Decimal | null;
   }>,
   lineUpdates: UpdateInvoiceDiscountLineDto[],
 ): ResolvedLineState[] {
@@ -195,6 +197,10 @@ function resolveLineStates(
       taxRate,
       lineDiscountType: resolved.type,
       lineDiscountValue: resolved.value,
+      coreValueNet:
+        item.core_value_net == null
+          ? null
+          : new Prisma.Decimal(item.core_value_net),
       lineTotal,
       changed: resolved.changed,
     };

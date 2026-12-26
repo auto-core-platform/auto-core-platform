@@ -1,4 +1,5 @@
 import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
+import { DEPOSIT_LINE_KINDS } from './core-lines.js';
 import {
   BadRequestException,
   ConflictException,
@@ -9,6 +10,7 @@ import {
   CustomerType,
   type CustomerSalutation,
   DiscountType,
+  InvoiceLineKind,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -778,6 +780,51 @@ type LineCategoryParams = {
   workshopLineType?: string | null;
 };
 
+/** AUT-644: deposits and Altteil VAT have their own accounts, whatever revenue group the part has. */
+const CORE_LINE_CATEGORIES: Partial<
+  Record<
+    InvoiceLineKind,
+    { sourceCategoryKey: string; sourceCategoryLabel: string }
+  >
+> = {
+  CORE_CHARGE: {
+    sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.CORE_CHARGE,
+    sourceCategoryLabel: 'Altteilpfand',
+  },
+  BATTERY_DEPOSIT: {
+    sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.CORE_CHARGE,
+    sourceCategoryLabel: 'Altteilpfand',
+  },
+  ALTTEIL_VAT: {
+    sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.ALTTEIL_VAT,
+    sourceCategoryLabel: 'Umsatzsteuer auf Altteile',
+  },
+};
+
+function coreLineCategory(kind: InvoiceLineKind | null | undefined) {
+  return kind ? CORE_LINE_CATEGORIES[kind] : undefined;
+}
+
+/** The account a later refund of a deposit line is booked to, frozen with the invoice. */
+export function resolveRefundAllocation(
+  params: LineCategoryParams & {
+    profile: LegalEntityAccountingProfile;
+    seller: LegalEntity;
+  },
+): ResolvedAccountingAllocation | null | undefined {
+  const { line_kind: kind } = params.item;
+  if (!kind || !DEPOSIT_LINE_KINDS.has(kind)) return undefined;
+  return resolveAccountingAllocation(
+    params.profile,
+    params.seller.country_iso,
+    {
+      ...resolveLineCategory(params),
+      sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.CORE_REFUND,
+      sourceCategoryLabel: 'Altteilpfand Rückzahlung',
+    },
+  );
+}
+
 /** Source category, tax mode and rate of an invoice line: what a mapping rule is looked up by. */
 export function resolveLineCategory(
   params: LineCategoryParams,
@@ -795,6 +842,11 @@ export function resolveLineCategory(
       taxMode,
       taxRate: '0.00',
     };
+  }
+
+  const coreCategory = coreLineCategory(params.item.line_kind);
+  if (coreCategory) {
+    return { ...coreCategory, taxMode, taxRate };
   }
 
   if (params.catalogItem?.revenue_group) {
@@ -918,19 +970,25 @@ export async function resolveInvoiceLineAllocations(
     lineDiscountGross: Prisma.Decimal | null;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
+    lineKind?: InvoiceLineKind | null;
+    linkedLineId?: string | null;
+    coreValueNet?: Prisma.Decimal | null;
+    refundAllocation?: ResolvedAccountingAllocation;
   }>
 > {
   const sourcesOf = await loadLineCategorySources(tx, tenantId, invoice.items);
 
   return invoice.items.map((item, index) => {
-    const allocation = resolveLineAllocation({
+    const categoryParams = {
       invoice,
       item,
       profile,
       seller,
       ...sourcesOf(item),
-    });
-    if (!allocation) {
+    };
+    const allocation = resolveLineAllocation(categoryParams);
+    const refundAllocation = resolveRefundAllocation(categoryParams);
+    if (!allocation || refundAllocation === null) {
       const taxRate = item.tax_rate.toFixed(2);
       throw new UnprocessableEntityException({
         code: 'ACCOUNTING_MAPPING_INCOMPLETE',
@@ -955,6 +1013,10 @@ export async function resolveInvoiceLineAllocations(
       lineDiscountGross: item.line_discount_gross,
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
+      lineKind: item.line_kind,
+      linkedLineId: item.linked_line_id,
+      coreValueNet: item.core_value_net,
+      ...(refundAllocation ? { refundAllocation } : {}),
     };
   });
 }
