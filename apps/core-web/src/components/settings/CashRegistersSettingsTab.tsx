@@ -4,6 +4,10 @@ import { Link } from 'react-router-dom'
 
 import { type CashRegisterRecord, useSiteCashRegisters } from '@/api/cash-registers'
 import { useAdminSites } from '@/api/site-admin'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import { CashLimitsCard } from '@/components/settings/cash-limits'
+import { CashRegisterUsersDialog } from '@/components/settings/cash-register-users-dialog'
 import { CreateCashRegisterDialog } from '@/components/settings/create-cash-register-dialog'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Badge } from '@/components/ui/badge'
@@ -13,7 +17,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { getErrorMessage } from '@/lib/error-utils'
 
-function RegisterRow({ register }: { register: CashRegisterRecord }) {
+function RegisterRow({ siteId, register, canManage }: { siteId: string; register: CashRegisterRecord; canManage: boolean }) {
   const { t } = useTranslation('settings')
   return (
     <li className="space-y-2 rounded-lg border bg-card p-4">
@@ -25,6 +29,7 @@ function RegisterRow({ register }: { register: CashRegisterRecord }) {
       <p className="text-xs text-muted-foreground">
         {t('cashRegisters.serial')} <span className="break-all font-mono">{register.serialNumber}</span>
       </p>
+      {canManage ? <CashRegisterUsersDialog siteId={siteId} registerId={register.id} registerName={register.name} /> : null}
     </li>
   )
 }
@@ -32,6 +37,7 @@ function RegisterRow({ register }: { register: CashRegisterRecord }) {
 function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string }) {
   const { t } = useTranslation('settings')
   const { data, isLoading, error } = useSiteCashRegisters(siteId)
+  const canManage = can(useAccess(), 'cash_register.manage')
 
   if (isLoading) return <SettingsTabLoadingState className="min-h-[120px]" />
   if (!data) {
@@ -61,7 +67,7 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
       {data.registers.length > 0 ? (
         <ul className="space-y-2">
           {data.registers.map((register) => (
-            <RegisterRow key={register.id} register={register} />
+            <RegisterRow key={register.id} siteId={siteId} register={register} canManage={canManage} />
           ))}
         </ul>
       ) : (
@@ -69,6 +75,7 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
           <EmptyDescription>{t('cashRegisters.empty')}</EmptyDescription>
         </Empty>
       )}
+      <CashLimitsCard siteId={siteId} limits={data.limits} canManage={canManage} />
     </div>
   )
 }

@@ -666,6 +666,12 @@
       "serverConfirmedReason": "Sale patches change price, discounts, tax treatment and warranty terms, which the server recalculates."
     },
     {
+      "operationId": "vehicle-stock.sale.line",
+      "owningHook": "useChangeVehicleSaleLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A sale position changes the price, VAT and discounts, which the server recalculates and checks."
+    },
+    {
       "operationId": "vehicle-stock.sale.margin-waiver",
       "owningHook": "useSetVehicleSaleMarginWaiver",
       "classification": "server-confirmed",
@@ -1433,6 +1439,20 @@
       "sourceFile": "api/platform-tenants.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
+    },
+    {
+      "operationId": "settings.cashRegister.setLimits",
+      "owningHook": "useSetCashLimits",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The limits decide who needs a second person, so the dialog stays open until the server has stored them."
+    },
+    {
+      "operationId": "settings.cashRegister.setUsers",
+      "owningHook": "useSetCashRegisterUsers",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The user list controls who may use the register, so the dialog stays open until the server has checked and stored it."
     },
     {
       "operationId": "settings.cashRegister.create",

@@ -87,6 +87,13 @@ export function buildEInvoiceCandidate(
         grossUnitPrices: snapshot.items.map(
           (item) => facts.grossUnitPrices[item.id] ?? null,
         ),
+        ...(facts.lineDiscountGross
+          ? {
+              lineDiscountGross: snapshot.items.map(
+                (item) => facts.lineDiscountGross?.[item.id] ?? null,
+              ),
+            }
+          : {}),
       },
       number,
       xmlSha256: sha256Hex(xml),

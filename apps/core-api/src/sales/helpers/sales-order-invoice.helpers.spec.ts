@@ -56,6 +56,11 @@ function fakeTx(order: Record<string, unknown> | null) {
   return { tx, calls, client: tx as unknown as Prisma.TransactionClient };
 }
 
+/** The call parameters with a credit limit check that lets everything through. */
+function withCreditCheck(assertCreditLimit = jest.fn(async () => {})) {
+  return { ...params, assertCreditLimit };
+}
+
 describe('sales order invoice helpers (AUT-3357)', () => {
   it('locks the site, then the order row within the tenant, before it reads the lines', async () => {
     const { tx, calls, client } = fakeTx({
@@ -66,7 +71,7 @@ describe('sales order invoice helpers (AUT-3357)', () => {
       items: [storedLine(500)],
     });
 
-    await createDraftInvoiceFromOrder(client, params);
+    await createDraftInvoiceFromOrder(client, withCreditCheck());
 
     expect(calls.slice(0, 3)).toEqual(['lock site', 'lock order', 'read']);
     expect(tx.$queryRaw.mock.calls[1]).toEqual(
@@ -94,7 +99,7 @@ describe('sales order invoice helpers (AUT-3357)', () => {
         items: [{ ...storedLine(net), quantity: new Prisma.Decimal(days) }],
       });
 
-      await createDraftInvoiceFromOrder(client, params);
+      await createDraftInvoiceFromOrder(client, withCreditCheck());
 
       const { data } = tx.invoice.create.mock.calls[0][0];
       expect(Number(data.total_gross)).toBe(gross);
@@ -114,7 +119,7 @@ describe('sales order invoice helpers (AUT-3357)', () => {
       items: [storedLine(50)],
     });
 
-    await createDraftInvoiceFromOrder(client, params);
+    await createDraftInvoiceFromOrder(client, withCreditCheck());
 
     expect(Number(tx.invoice.create.mock.calls[0][0].data.total_gross)).toBe(
       60,
@@ -136,10 +141,36 @@ describe('sales order invoice helpers (AUT-3357)', () => {
     const { tx, client } = fakeTx(order);
 
     await expect(
-      createDraftInvoiceFromOrder(client, params),
+      createDraftInvoiceFromOrder(client, withCreditCheck()),
     ).rejects.toMatchObject({ response });
     expect(tx.invoice.create).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [SalesOrderStatus.CONFIRMED, 1],
+    [SalesOrderStatus.IN_PROGRESS, 1],
+    [SalesOrderStatus.COMPLETED, 0],
+  ])(
+    'checks the credit limit of a %s order %i time(s) (AUT-4520)',
+    async (status, times) => {
+      const { client } = fakeTx({
+        id: 'so-1',
+        customer_id: 'c-1',
+        vehicle_id: null,
+        invoice: null,
+        status,
+        items: [storedLine(1)],
+      });
+      const assertCreditLimit = jest.fn(async () => {});
+
+      await createDraftInvoiceFromOrder(
+        client,
+        withCreditCheck(assertCreditLimit),
+      );
+
+      expect(assertCreditLimit).toHaveBeenCalledTimes(times);
+    },
+  );
 
   it('reports a missing order when the row cannot be locked', async () => {
     const { tx, client } = fakeTx(null);

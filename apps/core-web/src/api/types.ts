@@ -33,6 +33,7 @@ export type VendorOpenOrder = OpenApiSchemas['VendorOpenOrderResponseDto']
 export type VendorBankChange = OpenApiSchemas['VendorBankChangeResponseDto']
 export type Brand = OpenApiSchemas['BrandResponseDto']
 export type Customer = OpenApiSchemas['CustomerResponseDto']
+export type CustomerPaymentMode = OpenApiSchemas['CustomerPaymentMode']
 export type Vehicle = OpenApiSchemas['VehicleResponseDto']
 
 export type SalesOrder = OpenApiSchemas['SalesOrderResponseDto']

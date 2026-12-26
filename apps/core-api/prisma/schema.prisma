@@ -65,6 +65,8 @@ model Tenant {
   leave_requires_approval   Boolean                      @default(false)
   /// AUT-3010 per-tenant working time hint limits (adult and youth profile); null = country default.
   attendance_rules          Json?
+  /// AUT-4520: payment mode of new customers. "sofort" for new companies; companies from before got ON_ACCOUNT.
+  default_customer_payment_mode CustomerPaymentMode    @default(IMMEDIATE)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -310,6 +312,9 @@ model Tenant {
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
+  cash_register_users              CashRegisterUser[]
+  cash_approvals                   CashApproval[]
+  cash_limits                      CashLimits[]
   cash_movements                   CashMovement[]
   cash_movement_lines              CashMovementLine[]
   cash_movement_tenders            CashMovementTender[]
@@ -322,6 +327,7 @@ model Tenant {
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
   eInvoiceArtifacts EInvoiceArtifact[]
+  vehicle_sale_lines               VehicleSaleLine[]
   dunningApprovals DunningApproval[]
   dunningNotices DunningNotice[]
   dunningNoticePositions DunningNoticePosition[]
@@ -447,6 +453,7 @@ model User {
   last_site_by_tenant               Json?
   /// AUT-576 self UI language; null follows the active tenant default.
   locale                            DisplayLanguage?
+  cashRegisters                     CashRegisterUser[]
   memberships                       TenantMember[]
   accountingManualBookings          AccountingManualBooking[]    @relation("AccountingManualBookingMarkedBy")
   siteMemberships                   SiteMembership[]
@@ -703,6 +710,11 @@ enum VatTaxation {
   RECEIVED
 }
 
+enum CashApprovalAction {
+  EXPENSE
+  CLOSING
+}
+
 enum CashRegisterState {
   PENDING_SETUP
   ACTIVE
@@ -839,6 +851,7 @@ model LegalEntity {
   shop_supplies_revenue_group      String?
   rksv_mode                        RksvMode                              @default(OFF)
   vat_taxation                     VatTaxation?
+  cash_limits                      CashLimits?
   cash_registers                   CashRegister[]
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
@@ -1280,6 +1293,9 @@ model CashRegister {
   secret_ref           String?
   in_use_from          DateTime?
   in_use_until         DateTime?
+  /// AUT-4575: who may use the register. No row means: every user of the site with the right role.
+  users                CashRegisterUser[]
+  approvals            CashApproval[]
   movements            CashMovement[]
   closings             CashClosing[]
   outages              RegisterOutage[]
@@ -1291,6 +1307,56 @@ model CashRegister {
   @@unique([tenant_id, site_id, id, country])
   @@index([tenant_id, site_id])
   @@map("cash_registers")
+}
+
+/// AUT-4575: cash limits of one company; above them a second person confirms. No row: the defaults.
+model CashLimits {
+  legal_entity_id  String      @id
+  tenant_id        String
+  tenant           Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity     LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  small_expense    Decimal     @db.Decimal(12, 2)
+  count_difference Decimal     @db.Decimal(12, 2)
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([tenant_id, legal_entity_id])
+  @@map("cash_limits")
+}
+
+model CashRegisterUser {
+  tenant_id   String
+  tenant      Tenant       @relation(fields: [tenant_id], references: [id])
+  register_id String
+  register    CashRegister @relation(fields: [tenant_id, register_id], references: [tenant_id, id], onDelete: Cascade)
+  user_id     String
+  user        User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+
+  @@id([register_id, user_id])
+  @@index([tenant_id, register_id])
+  @@map("cash_register_users")
+}
+
+/// AUT-4575: an amount above a limit that waits for, or got, a second person. Both names are kept.
+model CashApproval {
+  id                   String             @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant             @relation(fields: [tenant_id], references: [id])
+  register_id          String
+  register             CashRegister       @relation(fields: [tenant_id, register_id], references: [tenant_id, id], onDelete: Cascade)
+  action               CashApprovalAction
+  /// Expense: the amount. Closing: the signed count difference.
+  amount               Decimal            @db.Decimal(12, 2)
+  requested_by_user_id String
+  requested_by_name    String?
+  requested_at         DateTime           @default(now())
+  confirmed_by_user_id String?
+  confirmed_by_name    String?
+  confirmed_at         DateTime?
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, register_id, confirmed_at])
+  @@map("cash_approvals")
 }
 
 /// AUT-4488: one register entry. Database triggers freeze it once it leaves DRAFT.
@@ -1772,6 +1838,7 @@ model Site {
   invoice_write_offs             InvoiceWriteOff[]
   cash_registers CashRegister[]
   eInvoiceDocuments EInvoiceDocument[]
+  vehicle_sale_lines             VehicleSaleLine[]
   vehicle_deposits VehicleDeposit[]
 
   @@unique([tenant_id, id])
@@ -1869,6 +1936,10 @@ model FinanceSettings {
   default_revenue_group_labor_id          Int?
   default_revenue_group_fee_id            Int?
   default_revenue_group_vehicle_margin_id Int?
+  /// AUT-4545: default groups for the lines of a standard-VAT vehicle sale.
+  default_revenue_group_vehicle_standard_id Int?
+  default_revenue_group_accessory_id        Int?
+  default_revenue_group_transfer_id         Int?
   default_revenue_group_manual_id         Int?
 
   updatedAt DateTime @updatedAt
@@ -3343,6 +3414,12 @@ enum CustomerSalutation {
   COMPANY
 }
 
+/// AUT-4520: pays immediately or on account.
+enum CustomerPaymentMode {
+  IMMEDIATE
+  ON_ACCOUNT
+}
+
 model Customer {
   id           String       @id @default(uuid())
   tenant_id    String
@@ -3383,6 +3460,11 @@ model Customer {
   letter_salutation              String?
   payment_terms_days             Int?
   payment_terms_text             String?
+  /// AUT-4520: "sofort" or "auf Rechnung". NULL (customers from before) behaves as ON_ACCOUNT; a DB trigger
+  /// fills it on insert from the tenant setting (ON_ACCOUNT when the row brings own payment days).
+  payment_mode                   CustomerPaymentMode?
+  /// AUT-4520: optional credit limit, gross; NULL = no limit.
+  credit_limit                   Decimal?            @db.Decimal(12, 2)
   default_bill_to_customer_id    String?
   // Composite FK ON DELETE SET NULL uses column list in migration SQL (Prisma onDelete: SetNull).
   default_bill_to_customer       Customer?           @relation("CustomerDefaultBillTo", fields: [tenant_id, default_bill_to_customer_id], references: [tenant_id, id], onDelete: SetNull)
@@ -4229,6 +4311,51 @@ model VehiclePurchasePayment {
   @@map("vehicle_purchase_payments")
 }
 
+enum VehicleSaleLineType {
+  VEHICLE
+  ACCESSORY
+  FITTING
+  TRANSFER
+  OTHER
+  DISCOUNT
+}
+
+enum VehicleSaleLineTaxRule {
+  STANDARD
+}
+
+/// AUT-4545: one position of a vehicle sale. A discount is stored positive and counts as minus.
+model VehicleSaleLine {
+  id                      String                 @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant                 @relation(fields: [tenant_id], references: [id])
+  site_id                 String
+  site                    Site                   @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  vehicle_sale_id         String
+  vehicle_sale            VehicleSale            @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
+  line_type               VehicleSaleLineType
+  position                Int
+  description             String
+  quantity                Decimal                @db.Decimal(10, 3)
+  unit_price_gross        Decimal                @db.Decimal(12, 2)
+  total_gross             Decimal                @db.Decimal(12, 2)
+  tax_rule                VehicleSaleLineTaxRule @default(STANDARD)
+  tax_rate                Decimal                @db.Decimal(5, 2)
+  /// Discount only: the line the discount belongs to.
+  discount_target_line_id String?
+  discount_target_line    VehicleSaleLine?       @relation("VehicleSaleLineDiscount", fields: [tenant_id, discount_target_line_id], references: [tenant_id, id], onDelete: Cascade)
+  discounts               VehicleSaleLine[]      @relation("VehicleSaleLineDiscount")
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, site_id])
+  @@index([tenant_id, vehicle_sale_id])
+  @@index([tenant_id, discount_target_line_id])
+  @@map("vehicle_sale_lines")
+}
+
 model VehicleSale {
   id                                   String                @id @default(uuid())
   tenant_id                            String
@@ -4279,6 +4406,9 @@ model VehicleSale {
   trade_in_purchase                    VehiclePurchase?      @relation("VehicleSaleTradeIn", fields: [tenant_id, trade_in_purchase_id], references: [tenant_id, id], onDelete: Restrict)
   invoice                              Invoice?
   ledger_entries                       VehicleLedgerEntry[]
+  /// AUT-4545: sum of all lines of the sale; null for sales without lines (read as `sale_price`).
+  total_gross                          Decimal?              @db.Decimal(12, 2)
+  lines                                VehicleSaleLine[]
   createdAt                            DateTime              @default(now())
   updatedAt                            DateTime              @updatedAt
 
@@ -5508,6 +5638,8 @@ model InvoiceItem {
   tax_reason          String?
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
+  /// AUT-4545: the agreed gross discount of a vehicle sale line; the rounding uses it instead of the net one.
+  line_discount_gross Decimal?      @db.Decimal(10, 2)
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
   /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").

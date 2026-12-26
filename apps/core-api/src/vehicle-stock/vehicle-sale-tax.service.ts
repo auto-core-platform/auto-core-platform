@@ -11,7 +11,9 @@ import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { SALE_STATE_CHANGED_MESSAGE } from './vehicle-sale.guards.js';
-import { assertWaiverApplicable } from './vehicle-sale-tax.js';
+import { assertNoExtraLines } from './lines/vehicle-sale-line.guards.js';
+import { findSaleLines } from './lines/vehicle-sale-line.store.js';
+import { assertWaiverApplicable, isStandardSale } from './vehicle-sale-tax.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 
 /** AUT-3579: waiving the margin scheme for one draft sale, so the whole price is taxed; audited. */
@@ -69,6 +71,11 @@ export class VehicleSaleTaxService {
       });
       if (updated.count === 0) {
         throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+      }
+      // AUT-4545: back on the margin scheme a sale cannot keep lines with their own VAT. Checked under the row
+      // lock of the update, so no line can be added meanwhile; the refusal rolls the update back.
+      if (!waived && !isStandardSale(sale.vehicle, false)) {
+        assertNoExtraLines(await findSaleLines(tx, tenantId, id));
       }
       await this.auditService.recordTenantMutation(
         {

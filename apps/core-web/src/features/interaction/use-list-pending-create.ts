@@ -36,6 +36,8 @@ type Options<TPayload, TRow extends { id: string }> = {
   onCreated?: (created: { id: string }, payload: TPayload) => void
   /** Called once per refused create, after the row got its failure message. */
   onFailed?: (error: unknown) => void
+  /** True when something else takes the refused create over (a dialog): the row goes without a message. */
+  takeOverFailure?: (error: unknown, payload: TPayload) => boolean
 }
 
 /**
@@ -55,6 +57,7 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
   resetKey,
   onCreated,
   onFailed,
+  takeOverFailure,
 }: Options<TPayload, TRow>) {
   const [entries, setEntries] = useState<Entry<TRow, TPayload>[]>([])
 
@@ -79,12 +82,16 @@ export function useListPendingCreate<TPayload, TRow extends { id: string }>({
           )
         },
         (error: unknown) => {
+          if (takeOverFailure?.(error, payload)) {
+            setEntries((current) => current.filter((entry) => entry.row.id !== localId))
+            return
+          }
           patch(localId, (entry) => ({ ...entry, row: { ...entry.row, pendingFailure: describeError(error), pendingError: error } }))
           onFailed?.(error)
         },
       )
     },
-    [buildRow, create, describeError, loadCreated, onCreated, onFailed, patch],
+    [buildRow, create, describeError, loadCreated, onCreated, onFailed, takeOverFailure, patch],
   )
 
   const oldestSettledAt = entries.reduce<number | undefined>(

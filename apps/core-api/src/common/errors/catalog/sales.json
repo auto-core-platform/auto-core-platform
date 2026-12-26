@@ -155,5 +155,17 @@
       "requested",
       "available"
     ]
+  },
+  "CUSTOMER_CREDIT_LIMIT_EXCEEDED": {
+    "en": "Credit limit exceeded. Enter a reason to go on.",
+    "de": "Kreditlimit überschritten. Mit Begründung geht es weiter.",
+    "public": true,
+    "params": [
+      "limit",
+      "used",
+      "documentAmount",
+      "currency"
+    ],
+    "note": "Warning, not a block: repeat the step with creditLimitReason."
   }
 }

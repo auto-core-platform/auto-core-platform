@@ -1,3 +1,4 @@
+import { CustomerPaymentMode } from '@prisma/client';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class FinanceLegalEntityOptionDto {
@@ -109,6 +110,12 @@ export class FinanceSettingsResponseDto {
   @ApiProperty()
   inventory_count_four_eyes!: boolean;
 
+  @ApiProperty({
+    enum: CustomerPaymentMode,
+    enumName: 'CustomerPaymentMode',
+  })
+  default_customer_payment_mode!: CustomerPaymentMode;
+
   @ApiProperty({ type: Number, nullable: true })
   default_revenue_group_labor_id!: number | null;
 
@@ -117,6 +124,15 @@ export class FinanceSettingsResponseDto {
 
   @ApiProperty({ type: Number, nullable: true })
   default_revenue_group_vehicle_margin_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_vehicle_standard_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_accessory_id!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  default_revenue_group_transfer_id!: number | null;
 
   @ApiProperty({ type: Number, nullable: true })
   default_revenue_group_manual_id!: number | null;
