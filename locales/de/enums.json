@@ -420,7 +420,6 @@
   },
   "documentBrandPreviewWarning": {
     "HEADER_TEXT_MAY_BE_CLIPPED": "Der Kopftext kann im Dokument abgeschnitten werden.",
-    "FOOTER_TEXT_MAY_BE_CLIPPED": "Der Fußtext kann im Dokument abgeschnitten werden.",
     "generic": "Die Darstellung kann im gedruckten Dokument abweichen."
   },
   "letterheadSource": {
