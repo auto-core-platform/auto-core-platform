@@ -32,8 +32,7 @@ async function mockEmployees(page: Page, calls: string[], patchStatus = 200) {
   // AUT-3050: the handover dialog lists the other mechanics and the open orders.
   const successor = { ...employee, id: 'e2', name: 'Mia Huber' }
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
-    const mechanicsOnly = new URL(route.request().url()).searchParams.get('role') === 'MECHANIC'
-    const data = mechanicsOnly ? [current, successor] : [current]
+    const data = [current, successor]
     return route.fulfill(json({ data, meta: { total: data.length, page: 1, limit: 100, totalPages: 1 } }))
   })
   await page.route(/\/api\/employees\/e1\/open-orders$/, (route) =>
