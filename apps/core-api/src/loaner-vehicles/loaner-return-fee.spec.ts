@@ -36,11 +36,20 @@ function bookingRow(orderId: string | null) {
   };
 }
 
+const customerTask = {
+  id: 'task-1',
+  title: 'Service',
+  sequence: 1,
+  cost_bearer: CostBearer.CUSTOMER,
+  line_items: [],
+};
+
 function setup(options: {
   orderId: string | null;
   orderStatus?: string;
   assertWriteAccess?: jest.Mock;
   split?: boolean;
+  tasks?: unknown[];
 }) {
   const lineCreate = jest.fn().mockResolvedValue({ id: 'line-1' });
   const updateMany = jest.fn().mockResolvedValue({ count: 1 });
@@ -70,8 +79,9 @@ function setup(options: {
       }),
     },
     workshopTask: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
-      create: jest.fn(),
+      findMany: jest.fn().mockResolvedValue(options.tasks ?? [customerTask]),
+      create: jest.fn().mockResolvedValue({ id: 'task-new' }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     invoice: {
       findMany: jest.fn().mockResolvedValue([] as unknown[]),
@@ -79,7 +89,9 @@ function setup(options: {
     workshopTaskLineItem: { create: lineCreate },
     // The fee line's VAT rate: the site's country (AUT-4343).
     site: {
-      findFirst: jest.fn().mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
     revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     loanerVehicleDamage: {
@@ -135,6 +147,36 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     expect(Number(data.quantity)).toBe(3);
     expect(Number(data.unit_price)).toBe(32.5);
     expect(Number(data.gross_unit_price)).toBe(39);
+  });
+
+  it('raises the line version of the task before it adds the fee line (AUT-4693)', async () => {
+    const { service, lineCreate, tx } = setup({ orderId: 'o-1' });
+    await service.returnBooking('b-1', dto);
+    expect(tx.workshopTask.updateMany).toHaveBeenCalledWith({
+      where: { id: 'task-1', tenant_id: 't-1' },
+      data: { line_items_version: { increment: 1 } },
+    });
+    expect(tx.workshopTask.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      lineCreate.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('takes the wheel-change task, else the first customer task, else its own (AUT-4693)', async () => {
+    const warranty = {
+      ...customerTask,
+      id: 'task-w',
+      cost_bearer: CostBearer.WARRANTY,
+    };
+    const wheels = { ...customerTask, id: 'task-r', title: 'Räderwechsel' };
+    const taskOf = async (tasks: unknown[]) => {
+      const { service, lineCreate } = setup({ orderId: 'o-1', tasks });
+      await service.returnBooking('b-1', dto);
+      return lineCreate.mock.calls[0][0].data.workshop_task_id;
+    };
+    await expect(taskOf([customerTask, wheels])).resolves.toBe('task-r');
+    await expect(taskOf([warranty, customerTask])).resolves.toBe('task-1');
+    await expect(taskOf([warranty])).resolves.toBe('task-new');
+    await expect(taskOf([])).resolves.toBe('task-new');
   });
 
   it('puts the vehicle into PREPARATION on return when the vehicle asks for it (AUT-2018)', async () => {

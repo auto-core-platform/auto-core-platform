@@ -48,6 +48,7 @@ import {
   resolveLoanerActualTime,
 } from './loaner-actual-time.helpers.js';
 import { getLoanerNow } from './loaner-clock.js';
+import { findOrCreateStorageFeeTask } from '../tyre-storage/tyre-storage-fee.helpers.js';
 import { fleetListHolderFilter } from './loaner-fleet-holder.js';
 import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
@@ -1486,28 +1487,6 @@ export class LoanerVehiclesService {
     return vehicle?.daily_rate_cents ?? null;
   }
 
-  private async findOrCreateFeeTaskId(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    orderId: string,
-  ): Promise<string> {
-    const task =
-      (await tx.workshopTask.findFirst({
-        where: { tenant_id: tenantId, workshop_order_id: orderId },
-        orderBy: { createdAt: 'asc' },
-        select: { id: true },
-      })) ??
-      (await tx.workshopTask.create({
-        data: {
-          tenant_id: tenantId,
-          workshop_order_id: orderId,
-          title: 'General Service',
-        },
-        select: { id: true },
-      }));
-    return task.id;
-  }
-
   /** Hangs the loaner cost on the linked order as a FEE line (not on an invoiced order). */
   private async attachReturnFeeLine(
     tx: Prisma.TransactionClient,
@@ -1540,7 +1519,17 @@ export class LoanerVehiclesService {
     });
     if (billed) return { feeOutcome: 'ORDER_INVOICED' };
 
-    const taskId = await this.findOrCreateFeeTaskId(tx, tenantId, orderId);
+    const { id: taskId } = await findOrCreateStorageFeeTask(
+      tx,
+      tenantId,
+      orderId,
+      LOANER_FEE_DESCRIPTION,
+    );
+    // An editor still holding the old version must get the conflict, not drop the fee line.
+    await tx.workshopTask.updateMany({
+      where: { id: taskId, tenant_id: tenantId },
+      data: { line_items_version: { increment: 1 } },
+    });
     const line = buildLoanerFeeLineItemData({
       tenantId,
       workshopTaskId: taskId,
