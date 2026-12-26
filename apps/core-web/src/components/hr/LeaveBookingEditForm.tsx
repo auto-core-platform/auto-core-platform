@@ -133,16 +133,63 @@ function editBlockReason(endBeforeStart: boolean, rangeBlocked: boolean, t: TFun
   return rangeBlocked ? t('leave.bookingSheet.blocked.range') : null
 }
 
-/** Edit type, range, day part and note of a leave: same fields, preview and hints as the booking dialog. */
-export function LeaveBookingEditForm({ booking, employeeName, averageWorkdayMinutes, timezone, t, onCancel, onSaved }: LeaveBookingEditFormProps) {
-  const { save, isPending, canSplit } = useLeaveEditSave(booking)
+/** The edited fields, starting from the booking; the end follows a start set behind it. */
+function useLeaveEditDraft(booking: LeaveRequest) {
   const [startOn, setStartOn] = useState(booking.startOn)
   const [endOn, setEndOn] = useState(booking.endOn)
   const [note, setNote] = useState(booking.note ?? '')
   // A masked (ABSENT) booking has no type to change.
   const [leaveType, setLeaveType] = useState(booking.leaveType === 'ABSENT' ? undefined : booking.leaveType)
   const [dayPart, setDayPart] = useState<LeaveDayPart>(booking.dayPart)
+
+  const handleStartChange = (value: string) => {
+    setStartOn(value)
+    if (value && endOn && endOn < value) setEndOn(value)
+  }
+
+  return { startOn, endOn, note, leaveType, dayPart, setEndOn, setNote, setLeaveType, setDayPart, handleStartChange }
+}
+
+/** Saves the edit; a failure stays in the form, a success is confirmed with person and new range. */
+function useLeaveEditSubmit({
+  save,
+  blocked,
+  input,
+  employeeName,
+  onSaved,
+  t,
+}: {
+  save: ReturnType<typeof useLeaveEditSave>['save']
+  blocked: boolean
+  input: Parameters<ReturnType<typeof useLeaveEditSave>['save']>[0]
+  employeeName: string
+  onSaved: () => void
+  t: TFunction<'hr'>
+}) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setErrorMessage(null)
+    if (blocked) return
+    const result = await save({ ...input, note: input.note.trim() })
+    if (!result.ok) {
+      setErrorMessage(saveFailureMessage(result, t))
+      return
+    }
+    const range = `${formatIsoDateOnly(input.startOn)}–${formatIsoDateOnly(input.endOn)}`
+    toast.success(t('leave.bookingSheet.updated', { name: employeeName, range }))
+    onSaved()
+  }
+
+  return { errorMessage, handleSubmit }
+}
+
+/** Edit type, range, day part and note of a leave: same fields, preview and hints as the booking dialog. */
+export function LeaveBookingEditForm({ booking, employeeName, averageWorkdayMinutes, timezone, t, onCancel, onSaved }: LeaveBookingEditFormProps) {
+  const { save, isPending, canSplit } = useLeaveEditSave(booking)
+  const { startOn, endOn, note, leaveType, dayPart, setEndOn, setNote, setLeaveType, setDayPart, handleStartChange } =
+    useLeaveEditDraft(booking)
 
   const endBeforeStart = Boolean(startOn && endOn && endOn < startOn)
   const splits = canSplit && splitLeaveRangeByYear(startOn, endOn).length > 1
@@ -154,24 +201,14 @@ export function LeaveBookingEditForm({ booking, employeeName, averageWorkdayMinu
   )
   const blockReason = editBlockReason(endBeforeStart, previewState.blocked, t)
 
-  const handleStartChange = (value: string) => {
-    setStartOn(value)
-    if (value && endOn && endOn < value) setEndOn(value)
-  }
-
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setErrorMessage(null)
-    if (blockReason) return
-    const result = await save({ startOn, endOn, note: note.trim(), leaveType, dayPart })
-    if (!result.ok) {
-      setErrorMessage(saveFailureMessage(result, t))
-      return
-    }
-    const range = `${formatIsoDateOnly(startOn)}–${formatIsoDateOnly(endOn)}`
-    toast.success(t('leave.bookingSheet.updated', { name: employeeName, range }))
-    onSaved()
-  }
+  const { errorMessage, handleSubmit } = useLeaveEditSubmit({
+    save,
+    blocked: blockReason !== null,
+    input: { startOn, endOn, note, leaveType, dayPart },
+    employeeName,
+    onSaved,
+    t,
+  })
 
   return (
     <form onSubmit={handleSubmit} className='space-y-5' data-testid='leave-booking-edit-form'>
