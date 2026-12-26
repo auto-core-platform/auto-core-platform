@@ -24,6 +24,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { PurchaseLeaveDialog } from '@/pages/vehicle-stock/use-purchase-leave-guard'
+import { isSigned, VehicleOrderCustomer } from './VehicleOrderCustomer'
 import { VehicleOrderDates } from './VehicleOrderDates'
 import { VehicleOrderCarFields, VehicleOrderSupplierFields } from './VehicleOrderFields'
 import { VehicleOrderOptions } from './VehicleOrderOptions'
@@ -103,8 +104,8 @@ function useOrderActions(order: VehicleOrder | undefined, form: VehicleOrderForm
   const actions = useMemo(() => createVehicleOrderActions(t), [t])
   const id = order?.id ?? ''
   const record = useMemo(
-    () => ({ id, status: order?.status ?? '', hasVendor: Boolean(form.vendorId) }),
-    [id, order?.status, form.vendorId],
+    () => ({ id, status: order?.status ?? '', hasVendor: Boolean(form.vendorId), depositNote: order?.deposit_note }),
+    [id, order?.status, order?.deposit_note, form.vendorId],
   )
   const context = useMemo(
     () => ({
@@ -128,10 +129,10 @@ function useOrderActions(order: VehicleOrder | undefined, form: VehicleOrderForm
           toast.error(getErrorMessage(error, t('orders.saveFailed')))
         }
       },
-      cancel: async (reason: string) => {
+      cancel: async (reason: string, depositChecked: boolean) => {
         if (!(await flushRef.current())) return
         try {
-          await cancelOrder({ id, reason })
+          await cancelOrder({ id, reason, depositChecked })
         } catch (error) {
           toast.error(getErrorMessage(error, t('orders.saveFailed')))
         }
@@ -234,6 +235,7 @@ function OrderEditor({ orderId, editorKey }: { orderId: string; editorKey: strin
   if (!loaded) return <PageLoader />
 
   const disabled = !editable
+  const locked = isSigned(order)
   return (
     <div className="space-y-4">
       <OrderHeader order={order} state={state} saveStatus={editor.saveStatus} />
@@ -246,10 +248,15 @@ function OrderEditor({ orderId, editorKey }: { orderId: string; editorKey: strin
       <CancelReason order={order} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">
-          <VehicleOrderCarFields form={form} onChange={change} disabled={disabled} />
-          <VehicleOrderOptions options={form.options} onChange={(options) => change({ options })} disabled={disabled} />
+          <VehicleOrderCarFields form={form} onChange={change} disabled={disabled} locked={locked} />
+          <VehicleOrderOptions
+            options={form.options}
+            onChange={(options) => change({ options })}
+            disabled={disabled || locked}
+          />
         </div>
         <div className="space-y-4">
+          <VehicleOrderCustomer order={order} flush={autosave.flush} />
           <VehicleOrderSupplierFields
             form={form}
             onChange={change}

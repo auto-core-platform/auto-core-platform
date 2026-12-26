@@ -1,11 +1,9 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
-  AuditLogAction,
   BankTransactionStatus,
   Prisma,
   PurchaseInvoiceStatus,
@@ -20,9 +18,12 @@ import {
   resolvePaymentInput,
   settledAmount,
   skontoViolatesTerms,
-  maxSkonto,
   resolveCancellation,
 } from './purchase-invoice-payment.helpers.js';
+import {
+  assertSkontoOverride,
+  auditSkontoOverride,
+} from './purchase-invoice-skonto-override.js';
 import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
 import { assertBillPeriodOpen } from './purchase-invoice-period.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
@@ -74,7 +75,7 @@ export class PurchaseInvoicePaymentService {
         discount,
         paidAt,
       );
-      if (deviates) this.assertSkontoOverride(canOverrideSkonto, note);
+      if (deviates) assertSkontoOverride(canOverrideSkonto, note);
 
       await tx.purchaseInvoicePayment.create({
         data: {
@@ -88,7 +89,8 @@ export class PurchaseInvoicePaymentService {
         },
       });
       if (deviates) {
-        await this.auditSkontoOverride(
+        await auditSkontoOverride(
+          this.audit,
           tx,
           invoice,
           earlierDiscount,
@@ -104,57 +106,6 @@ export class PurchaseInvoicePaymentService {
         await this.markPaid(tx, tenantId, invoiceId);
       }
     });
-  }
-
-  private async auditSkontoOverride(
-    tx: Prisma.TransactionClient,
-    invoice: {
-      id: string;
-      total_amount: Prisma.Decimal.Value;
-      skonto_percent: Prisma.Decimal.Value | null;
-    },
-    earlierDiscount: Prisma.Decimal,
-    discount: Prisma.Decimal,
-    note: string | null,
-  ): Promise<void> {
-    const allowed = maxSkonto(
-      invoice.total_amount,
-      invoice.skonto_percent,
-    ).toFixed(2);
-    await this.audit.recordTenantMutation(
-      {
-        entityType: 'PurchaseInvoice',
-        entityId: invoice.id,
-        action: AuditLogAction.UPDATE,
-        source: 'purchase-invoice-payment-skonto-override',
-        before: { skonto_allowed: allowed },
-        after: { skonto_applied: discount.toFixed(2), note },
-        diff: {
-          skonto: {
-            before: allowed,
-            after: earlierDiscount.plus(discount).toFixed(2),
-          },
-          note: { before: null, after: note },
-        },
-      },
-      tx,
-    );
-  }
-
-  /** Skonto beyond rate or deadline needs the override permission and a note (AUT-2573). */
-  private assertSkontoOverride(
-    canOverride: boolean,
-    note: string | null,
-  ): void {
-    if (!canOverride) {
-      throw new ConflictException({
-        code: CODES.SKONTO_NOT_ALLOWED,
-        message: 'The Skonto exceeds the rate or the deadline of the bill.',
-      });
-    }
-    if (!note) {
-      fail(CODES.SKONTO_NOTE_REQUIRED, 'A deviating Skonto needs a note.');
-    }
   }
 
   private async markPaid(
@@ -234,6 +185,14 @@ export class PurchaseInvoicePaymentService {
         fail(CODES.ALREADY_CANCELLED, 'The payment is already cancelled.');
       }
 
+      if (payment.bank_transaction_id) {
+        await this.assertNotCollective(
+          tx,
+          tenantId,
+          payment.bank_transaction_id,
+        );
+      }
+
       // AUT-4614: the cancellation has its own day, so a payment of a locked month can still be corrected.
       const cancellation = resolveCancellation(
         cancelledOn,
@@ -277,6 +236,27 @@ export class PurchaseInvoicePaymentService {
         await this.reopenBankDebit(tx, tenantId, payment.bank_transaction_id);
       }
     });
+  }
+
+  /** AUT-4617: a debit over several bills or credits is taken back as a whole, in the bank reconciliation. */
+  private async assertNotCollective(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    transactionId: string,
+  ): Promise<void> {
+    const rows = await tx.purchaseInvoicePayment.count({
+      where: {
+        tenant_id: tenantId,
+        bank_transaction_id: transactionId,
+        cancelled_at: null,
+      },
+    });
+    if (rows > 1) {
+      fail(
+        CODES.COLLECTIVE_DEBIT,
+        'The payment is part of a debit for several bills. Undo the whole debit in the bank reconciliation.',
+      );
+    }
   }
 
   /** AUT-2914: a debit whose payment was cancelled here goes back to the open list instead of staying matched. */

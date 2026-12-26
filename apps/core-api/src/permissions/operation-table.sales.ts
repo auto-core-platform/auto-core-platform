@@ -1025,6 +1025,17 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['business_state'],
   ),
+  'BankReconciliationController.collectiveOptions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.confirmCollective': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
   'BankReconciliationController.linkPayment': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,

@@ -5,6 +5,8 @@ import {
   fetchCustomerEmails,
   fetchImportRecords,
 } from './art15-entity-records.js';
+import { fetchArt15VehicleOrders } from './art15-vehicle-orders.js';
+import type { PdfStorage } from '../common/pdf/pdf-storage.js';
 import type { RequesterCustomer } from '../online-booking/online-booking-requester.js';
 
 /**
@@ -14,6 +16,7 @@ import type { RequesterCustomer } from '../online-booking/online-booking-request
  */
 type Scope = {
   prisma: PrismaService;
+  storage: Pick<PdfStorage, 'getPdfStream'>;
   tenantId: string;
   customerId: string;
   /** Every site of the tenant: the export is not limited to the active site. */
@@ -633,6 +636,7 @@ export async function fetchArt15LinkedRecords(
     leasingDrives,
     vehicleReservations,
     vehicleDeposits,
+    vehicleOrders,
     estimates,
     loanerBookings,
     ordersBilledTo,
@@ -653,6 +657,7 @@ export async function fetchArt15LinkedRecords(
     fetchLeasingDrives(scope),
     fetchVehicleReservations(scope),
     fetchVehicleDeposits(scope),
+    fetchArt15VehicleOrders(scope),
     fetchEstimates(scope),
     fetchLoanerBookings(scope),
     fetchLinkedOrders(scope, { bill_to_customer_id: scope.customerId }),
@@ -684,6 +689,7 @@ export async function fetchArt15LinkedRecords(
     vehicle_sales: [...vehicleSales, ...leasingDrives],
     vehicle_reservations: vehicleReservations,
     vehicle_deposits: vehicleDeposits,
+    vehicle_orders: vehicleOrders,
     estimates,
     loaner_bookings: loanerBookings,
     workshop_orders_billed_to: ordersBilledTo,
