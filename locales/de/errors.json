@@ -1726,7 +1726,7 @@
     "WORKSHOP_BOARD_MECHANIC_INACTIVE": "Auftrag {{orderNumber}}: Mechaniker ist inaktiv. Board aktualisiert.",
     "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": "Dieser Mechaniker arbeitet an einem anderen Standort.",
     "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": "Auftrag {{orderNumber}}: Mechaniker nicht gefunden. Board aktualisiert.",
-    "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": "Auftrag {{orderNumber}}: Mitarbeiter ist kein Mechaniker. Board aktualisiert.",
+    "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": "Auftrag {{orderNumber}}: Mitarbeiter ist nicht planbar. Board aktualisiert.",
     "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": "Auftrag {{orderNumber}} ist bereits abgeschlossen. Board aktualisiert.",
     "WORKSHOP_BOARD_ORDER_NOT_FOUND": "Auftrag {{orderNumber}} existiert nicht mehr. Board aktualisiert.",
     "WORKSHOP_BREAK_OUTSIDE_HOURS": "Die Pause muss innerhalb der Öffnungszeiten liegen.",

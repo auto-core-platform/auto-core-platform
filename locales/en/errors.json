@@ -1726,7 +1726,7 @@
     "WORKSHOP_BOARD_MECHANIC_INACTIVE": "Order {{orderNumber}}: mechanic is inactive. Board refreshed.",
     "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": "This mechanic works at a different site.",
     "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": "Order {{orderNumber}}: mechanic not found. Board refreshed.",
-    "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": "Order {{orderNumber}}: employee is not a mechanic. Board refreshed.",
+    "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": "Order {{orderNumber}}: employee is not plannable. Board refreshed.",
     "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": "Order {{orderNumber}} is already closed. Board refreshed.",
     "WORKSHOP_BOARD_ORDER_NOT_FOUND": "Order {{orderNumber}} no longer exists. Board refreshed.",
     "WORKSHOP_BREAK_OUTSIDE_HOURS": "The break must be inside the opening hours.",

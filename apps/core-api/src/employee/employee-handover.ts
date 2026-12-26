@@ -2,13 +2,14 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { EmployeeRole, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   currentScheduleSelect,
   resolveSiteToday,
   worksAtSite,
 } from '../workshop/workshop-board-assign.helpers.js';
+import { PLANNABLE_WHERE } from './employee-plannable.js';
 import type { EmployeeSiteHandoverDto } from './dto/employee.dto.js';
 
 export const HANDOVER_MECHANIC_NOT_AT_SITE_CODE =
@@ -36,7 +37,7 @@ export function openOrdersWhere(
   };
 }
 
-/** Active mechanics who work at the site today: the rule of the workshop board (AUT-1858). */
+/** Active plannable employees who work at the site today: the rule of the workshop board (AUT-1858). */
 async function mechanicIdsAtSite(
   db: HandoverDb,
   tenantId: string,
@@ -47,7 +48,7 @@ async function mechanicIdsAtSite(
     where: {
       tenant_id: tenantId,
       is_active: true,
-      role: EmployeeRole.MECHANIC,
+      ...PLANNABLE_WHERE,
     },
     select: { id: true, workSchedules: currentScheduleSelect(today) },
   });

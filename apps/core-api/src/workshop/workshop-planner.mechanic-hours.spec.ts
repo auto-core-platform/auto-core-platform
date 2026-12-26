@@ -84,6 +84,7 @@ function build(rows: {
   return {
     domainEvent: { findMany: findMany(rows.events) },
     employee: { findMany: findMany(rows.employees) },
+    employeeProductivity: { findMany: findMany([]) },
     leaveRequest: { findMany: findMany(rows.leaves) },
     workshopOrder: { findMany: findMany(rows.orders) },
     workshopBookingRequest: { findMany: findMany(rows.holds) },
