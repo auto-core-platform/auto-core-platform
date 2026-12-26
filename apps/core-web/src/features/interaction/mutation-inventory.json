@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "workshop.order.line.core",
+      "owningHook": "useCoreLineMutation",
+      "sourceFile": "api/workshop-core-lines.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server applies the country and setting rules, picks the default amount and creates the linked line."
+    },
+    {
       "operationId": "customer.erasure.request",
       "owningHook": "useRequestCustomerErasure",
       "sourceFile": "api/customer-gdpr.ts",

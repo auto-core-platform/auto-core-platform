@@ -1463,5 +1463,15 @@
     "notWhole": "Nur ganze Stück",
     "aboveRequested": "Höchstens {{max}}",
     "tooManyDecimals": "Höchstens 3 Nachkommastellen"
+  },
+  "coreParts": {
+    "title": "Altteil / Pfand",
+    "exchange": "Austauschteil",
+    "charge": "Altteilpfand netto (EUR)",
+    "battery": "Starterbatterie",
+    "yes": "Ja",
+    "no": "Nein",
+    "hintLabel": "Hinweis zu Altteil und Pfand",
+    "hint": "Im Werkstattauftrag wird bei Austauschteilen eine Pfandzeile vorgeschlagen; in Deutschland bei Starterbatterien ein Pfand von EUR 7,50 brutto."
   }
 }

@@ -197,3 +197,46 @@ export function withoutLinesOfCancelledParts<
     (line) => !line.linked_line_id || !cancelled.has(line.linked_line_id),
   );
 }
+
+/** Core line fields of an order line response; absent on ordinary lines. */
+export function coreLineResponseFields(line: {
+  line_kind?: InvoiceLineKind | null;
+  linked_line_id?: string | null;
+  core_value_net?: Prisma.Decimal | null;
+}) {
+  return {
+    ...(line.line_kind ? { lineKind: line.line_kind } : {}),
+    ...(line.linked_line_id ? { linkedLineId: line.linked_line_id } : {}),
+    ...(line.core_value_net != null
+      ? { coreValueNet: Number(line.core_value_net) }
+      : {}),
+  };
+}
+
+type CoreSettingsSource = {
+  site?: {
+    legal_entity: {
+      country_iso: LegalEntityCountry;
+      at_core_value_taxation?: boolean;
+    } | null;
+  } | null;
+  customer?: { vat_flat_rate_farmer?: boolean } | null;
+  bill_to_customer?: { vat_flat_rate_farmer?: boolean } | null;
+};
+
+/** What the line editor may offer: by the legal entity of the order's site and the payer. */
+export function orderCoreLineFields({
+  site,
+  customer,
+  bill_to_customer: billTo,
+}: CoreSettingsSource) {
+  const entity = site?.legal_entity;
+  if (!entity) return {};
+  return {
+    coreLineSettings: {
+      country: entity.country_iso,
+      coreValueAt: entity.at_core_value_taxation === true,
+      flatRateFarmer: (billTo ?? customer)?.vat_flat_rate_farmer === true,
+    },
+  };
+}

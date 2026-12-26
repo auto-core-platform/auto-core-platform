@@ -103,20 +103,20 @@ describe('AUT-644 WorkshopCoreLineService access', () => {
     );
     return { service, findTask };
   };
-  const remove = (service: WorkshopCoreLineService) =>
-    service.removeCoreLine('order-1', 'task-1', 'part-1', 'core-1');
+  const add = (service: WorkshopCoreLineService) =>
+    service.addCoreLine('order-1', 'task-1', 'part-1', { kind: 'CORE_CHARGE' });
 
   it('refuses a technician', async () => {
     const { service, findTask } = build('TECH', null);
 
-    await expect(remove(service)).rejects.toThrow(ForbiddenException);
+    await expect(add(service)).rejects.toThrow(ForbiddenException);
     expect(findTask).not.toHaveBeenCalled();
   });
 
   it('looks the task up by tenant, order and site and hides a foreign one', async () => {
     const { service, findTask } = build('ADMIN', null);
 
-    await expect(remove(service)).rejects.toThrow(NotFoundException);
+    await expect(add(service)).rejects.toThrow(NotFoundException);
     expect(findTask).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -134,7 +134,7 @@ describe('AUT-644 WorkshopCoreLineService access', () => {
       workshop_order: { status: WorkshopOrderStatus.INVOICED },
     });
 
-    await expect(remove(service)).rejects.toThrow(
+    await expect(add(service)).rejects.toThrow(
       'Workshop order cannot be edited',
     );
   });

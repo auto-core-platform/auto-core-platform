@@ -2524,6 +2524,13 @@
         "price": "Price is missing or invalid",
         "sitePrice": "A site price is invalid"
       }
+    },
+    "coreValue": {
+      "enabled": "Tax the value of the old part",
+      "infoLabel": "About the old part value",
+      "info": "Adds the manual taxable line \"Old part value (exchange)\" to work orders. The value is always typed in. Ask your tax adviser whether this taxation applies to your business.",
+      "saved": "Setting saved",
+      "saveFailed": "Could not save"
     }
   },
   "accountingExport": {

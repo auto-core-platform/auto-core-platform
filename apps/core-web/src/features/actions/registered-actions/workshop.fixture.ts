@@ -6,6 +6,7 @@ import { createMechanicFindingAdoptAction } from '../mechanic-finding-actions'
 import { createWorkOrderCreateAction } from '../page-control-actions'
 import { createPayerApprovalActions } from '../payer-approval-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
+import { createCoreLinesAction } from '../core-line-actions'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
@@ -30,6 +31,7 @@ export const registeredWorkshopActions = () => [
   createOrderBillToAction(tWorkshop),
   ...createPayerApprovalActions(tWorkshop),
   ...createPlannerNavActions(tWorkshop),
+  createCoreLinesAction('Core / deposit'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
   ...createWarrantyApprovalActions(tWorkshop),

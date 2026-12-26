@@ -183,24 +183,6 @@ export class WorkshopOrderTasksController {
     return this.coreLines.addCoreLine(orderId, taskId, lineId, dto);
   }
 
-  @Delete(
-    'orders/:orderId/tasks/:taskId/line-items/:lineId/core-lines/:coreLineId',
-  )
-  @ApiOperation({
-    operationId: 'WorkshopController_removeCoreLine',
-    summary: 'Remove a deposit line, e.g. when the old part is handed over',
-  })
-  @ApiOkResponse({ type: WorkshopCoreLineResponseDto })
-  removeCoreLine(
-    @Param('orderId') orderId: string,
-    @Param('taskId') taskId: string,
-    @Param('lineId') lineId: string,
-    @Param('coreLineId') coreLineId: string,
-  ) {
-    this.logAction('removeCoreLine');
-    return this.coreLines.removeCoreLine(orderId, taskId, lineId, coreLineId);
-  }
-
   @Patch('orders/:orderId/tasks/:taskId/line-items/:lineId/core-value')
   @ApiOperation({
     operationId: 'WorkshopController_setCoreValue',

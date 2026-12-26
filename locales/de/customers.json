@@ -412,7 +412,10 @@
       "automatic": "Standardgruppe",
       "none": "Keine",
       "showDiscount": "Teilerabatt auf Belegen zeigen"
-    }
+    },
+    "flatRateFarmer": "Pauschalierender Landwirt (§ 24 UStG)",
+    "flatRateFarmerInfoAria": "Hinweis zur Pauschalierung",
+    "flatRateFarmerInfo": "Für diesen Kunden wird keine Umsatzsteuer auf Altteile automatisch berechnet. Bitte manuell mit der Steuerberatung klären."
   },
   "activity": {
     "loading": "Verlauf wird geladen…",

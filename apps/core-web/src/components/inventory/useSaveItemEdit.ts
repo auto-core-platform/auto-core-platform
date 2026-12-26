@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { useReloadInventoryItem, useUpdateInventoryItem } from '@/api/inventory'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { trimInventoryTextFields } from './blank-field-errors'
+import { readCoreCharge } from './CorePartFields'
 import type { useEditItemForm } from './useEditItemForm'
 
 /** Saves the edit against its revision; a refused one reloads the item into the form (AUT-4435). */
@@ -57,6 +58,9 @@ export function useSaveItemEdit(
         retail_price: prices.retail,
         brandId: values.brandId,
         revision,
+        ...(values.exchangePart === base.exchangePart ? {} : { is_exchange_part: values.exchangePart }),
+        ...(values.coreCharge === base.coreCharge ? {} : { core_charge_net: readCoreCharge(values.coreCharge) }),
+        ...(values.starterBattery === base.starterBattery ? {} : { is_starter_battery: values.starterBattery }),
         // Only a changed unit is sent: a stored unit outside the list must not be rewritten by an unrelated edit.
         ...(values.unit === base.unit ? {} : { unit: values.unit }),
         ...(values.revenueGroupId === base.revenueGroupId ? {} : { revenue_group_id: values.revenueGroupId }),

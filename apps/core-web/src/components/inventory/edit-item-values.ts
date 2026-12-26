@@ -9,6 +9,10 @@ export type EditItemValues = {
   cost: string
   retail: string
   revenueGroupId: number | null
+  /** AUT-644: exchange part with its net core charge as typed, and starter battery. */
+  exchangePart: boolean
+  coreCharge: string
+  starterBattery: boolean
 }
 
 export type EditItemField = keyof EditItemValues
@@ -22,6 +26,9 @@ export function editItemValues(item: InventoryItemDetail): EditItemValues {
     cost: String(item.cost_price),
     retail: String(item.price),
     revenueGroupId: item.revenue_group_id ?? null,
+    exchangePart: item.is_exchange_part === true,
+    coreCharge: item.core_charge_net == null ? '' : String(item.core_charge_net),
+    starterBattery: item.is_starter_battery === true,
   }
 }
 

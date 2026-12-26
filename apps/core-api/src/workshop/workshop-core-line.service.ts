@@ -141,30 +141,6 @@ export class WorkshopCoreLineService {
     });
   }
 
-  /** The old part was handed over at once: the deposit line goes. */
-  removeCoreLine(
-    orderId: string,
-    taskId: string,
-    lineId: string,
-    coreLineId: string,
-  ) {
-    return this.write(orderId, taskId, async (tx, scope) => {
-      await assertLinesNotBilled(tx, scope.tenantId, [coreLineId]);
-      const removed = await tx.workshopTaskLineItem.deleteMany({
-        where: {
-          id: coreLineId,
-          tenant_id: scope.tenantId,
-          workshop_task_id: taskId,
-          linked_line_id: lineId,
-        },
-      });
-      if (removed.count !== 1) {
-        throw new NotFoundException('Core line not found');
-      }
-      return { id: coreLineId };
-    });
-  }
-
   setCoreValue(
     orderId: string,
     taskId: string,

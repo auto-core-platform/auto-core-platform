@@ -55,7 +55,8 @@ export function useLineItemUpdates({
 
   function removeLineItem(lineItemId: string) {
     if (readOnly) return
-    onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
+    // AUT-644: the core and deposit lines of a removed part go with it.
+    onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId && lineItem.linkedLineId !== lineItemId))
   }
 
   return { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemDiscount, updateLineItemVat, updateLaborActualHours, removeLineItem }

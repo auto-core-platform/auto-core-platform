@@ -4503,5 +4503,29 @@
     "overrideReason": "Reason to issue anyway",
     "ownerAdminOnly": "Only owner or admin can skip it",
     "issueDisabled": "Payer number is missing"
+  },
+  "coreLines": {
+    "toggle": "Core / deposit",
+    "toggleAria": "Core / deposit: {{name}}",
+    "paletteLabel": "Core / deposit: {{name}}",
+    "kind": "Type",
+    "kinds": {
+      "CORE_CHARGE": "Core charge",
+      "BATTERY_DEPOSIT": "Battery deposit",
+      "CORE_VALUE_AT": "Old part value (exchange)"
+    },
+    "amount": "Net amount (EUR)",
+    "add": "Add line",
+    "amountInvalid": "Enter an amount of 0 or more",
+    "amountMissing": "Enter an amount",
+    "coreValue": "Net old part value (EUR)",
+    "coreValueDefault": "10% of list",
+    "saveValue": "Save value",
+    "unchanged": "Nothing changed",
+    "farmer": "§ 24: clarify manually with tax adviser",
+    "farmerHintLabel": "About flat-rate farmers",
+    "farmerHint": "For flat-rate farmers (§ 24 UStG) no VAT on the old part is calculated automatically.",
+    "returnedAtOnce": "Old part handed over at once? Delete this line.",
+    "failed": "Could not save"
   }
 }

@@ -102,6 +102,17 @@ export class WorkshopApprovalLimitCheckDto {
   missing_gross!: string;
 }
 
+export class WorkshopCoreLineSettingsDto {
+  @ApiProperty({ enum: ['AT', 'DE'] })
+  country!: 'AT' | 'DE';
+
+  @ApiProperty()
+  coreValueAt!: boolean;
+
+  @ApiProperty()
+  flatRateFarmer!: boolean;
+}
+
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   id!: string;
@@ -318,6 +329,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'VAT rates a line of this order may carry, by the country of its site (order detail).',
   })
   allowedTaxRates?: number[];
+
+  @ApiProperty({
+    required: false,
+    type: () => WorkshopCoreLineSettingsDto,
+    description: 'AUT-644: which core and Altteil lines the order may offer.',
+  })
+  coreLineSettings?: WorkshopCoreLineSettingsDto;
 
   @ApiProperty({ required: false, type: () => WorkshopInvoiceSummaryDto })
   invoice?: WorkshopInvoiceSummaryDto | null;

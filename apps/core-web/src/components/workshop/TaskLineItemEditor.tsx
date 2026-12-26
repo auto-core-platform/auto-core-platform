@@ -46,6 +46,7 @@ import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
 import { LinePriceHint } from './LinePriceHint'
+import { CoreLineControls } from './CoreLineControls'
 import { QuickEntryPrice } from './QuickEntryPrice'
 import { useFreeTextPrice } from './useFreeTextPrice'
 import { StagedLaborHint } from './StagedLaborHint'
@@ -139,6 +140,10 @@ export interface TaskLineItem {
   priceSource?: PriceSource
   priceGroupCode?: string | null
   priceRuleName?: string
+  /** AUT-644: core, deposit and exchange-part lines. */
+  lineKind?: string | null
+  linkedLineId?: string | null
+  coreValueNet?: number | null
 }
 
 export interface TaskLineItemEditorProps {
@@ -406,6 +411,7 @@ interface TaskLineItemRowProps {
   lineError: ReturnType<typeof useLineItemFieldError>
   tw: TFunction<'workshop'>
   removeLineItem: (id: string) => void
+  lineItems: readonly TaskLineItem[]
   updateLaborActualHours: (id: string, hours: number | null) => void
   updateLineItemQuantity: (id: string, qty: number) => void
   updateLineItemUnitPrice: (id: string, price: number) => void
@@ -558,6 +564,7 @@ const LINE_CELL_PRICE = `${LINE_CELL} ${LINE_CELL_LABELED} @max-[30rem]/lineedit
 
 function TaskLineItemRow({
   item,
+  lineItems,
   highlightedRowId,
   poppedQtyRowId,
   readOnly,
@@ -607,6 +614,7 @@ function TaskLineItemRow({
             readOnly={readOnly}
             onChange={(vat) => updateLineItemVat(item.id, vat)}
           />
+          <CoreLineControls item={item} lineItems={lineItems} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           {item.type === 'LABOR' && (
             <LaborLineDetails
@@ -1072,6 +1080,7 @@ export function TaskLineItemEditor({
                 <TaskLineItemRow
                   key={item.id}
                   item={item}
+                  lineItems={visibleLineItems}
                   highlightedRowId={highlightedRowId}
                   poppedQtyRowId={poppedQtyRowId}
                   readOnly={readOnly}

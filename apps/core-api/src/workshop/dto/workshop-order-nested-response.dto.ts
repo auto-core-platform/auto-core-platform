@@ -365,6 +365,17 @@ export class WorkshopTaskLineItemResponseDto {
   })
   standardFeeAuto?: boolean;
 
+  @ApiPropertyOptional({ enum: InvoiceLineKind, enumName: 'InvoiceLineKind' })
+  lineKind?: InvoiceLineKind;
+
+  @ApiPropertyOptional()
+  linkedLineId?: string;
+
+  @ApiPropertyOptional({
+    description: 'AUT-644: actual core value entered for the line (DE).',
+  })
+  coreValueNet?: number;
+
   @ApiProperty({
     required: false,
     description: 'Standard fee behind a fee line.',

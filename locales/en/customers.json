@@ -412,7 +412,10 @@
       "automatic": "Default group",
       "none": "None",
       "showDiscount": "Show parts discount on documents"
-    }
+    },
+    "flatRateFarmer": "Flat-rate farmer (§ 24 UStG)",
+    "flatRateFarmerInfoAria": "About flat-rate farmers",
+    "flatRateFarmerInfo": "No VAT on old parts is calculated automatically for this customer. Clarify manually with your tax adviser."
   },
   "activity": {
     "loading": "Loading activity…",

@@ -2524,6 +2524,13 @@
         "price": "Preis fehlt oder ist ungültig",
         "sitePrice": "Standortpreis ist ungültig"
       }
+    },
+    "coreValue": {
+      "enabled": "Wert des Altteils besteuern",
+      "infoLabel": "Hinweis zum Wert des Altteils",
+      "info": "Ermöglicht in Werkstattaufträgen die manuelle steuerpflichtige Zeile „Wert Altteil (Tausch)“. Der Wert wird immer selbst eingegeben. Ob diese Besteuerung für Ihren Betrieb richtig ist, klärt Ihre Steuerberatung.",
+      "saved": "Einstellung gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
     }
   },
   "accountingExport": {

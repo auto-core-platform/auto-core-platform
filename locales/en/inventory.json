@@ -1463,5 +1463,15 @@
     "notWhole": "Whole pieces only",
     "aboveRequested": "At most {{max}}",
     "tooManyDecimals": "At most 3 decimal places"
+  },
+  "coreParts": {
+    "title": "Core / deposit",
+    "exchange": "Exchange part",
+    "charge": "Net core charge (EUR)",
+    "battery": "Starter battery",
+    "yes": "Yes",
+    "no": "No",
+    "hintLabel": "About core and deposit",
+    "hint": "Work orders propose a core charge line for exchange parts, and in Germany a EUR 7.50 gross deposit for starter batteries."
   }
 }

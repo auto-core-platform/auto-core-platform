@@ -5102,23 +5102,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines/{coreLineId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove a deposit line, e.g. when the old part is handed over */
-        delete: operations["WorkshopController_removeCoreLine"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-value": {
         parameters: {
             query?: never;
@@ -15187,6 +15170,11 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             revenue_group_id?: number | null;
+            /** @description AUT-644: set only if true. */
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            /** @description AUT-644: set only if true. */
+            is_starter_battery?: boolean;
             /** @description Vendors supplying the brand; only set when notVendorId is used. */
             brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
@@ -15290,6 +15278,11 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             revenue_group_id?: number | null;
+            /** @description AUT-644: set only if true. */
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            /** @description AUT-644: set only if true. */
+            is_starter_battery?: boolean;
             /** @description Vendors supplying the brand; only set when notVendorId is used. */
             brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
@@ -22164,6 +22157,8 @@ export interface components {
             vin?: string | null;
             plate?: string | null;
         };
+        /** @enum {string} */
+        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         WorkshopTaskLineItemResponseDto: {
             id: string;
             /**
@@ -22237,6 +22232,10 @@ export interface components {
             packageGroupId?: string | null;
             /** @description ACP added this standard fee line and nobody changed it since. */
             standardFeeAuto?: boolean;
+            lineKind?: components["schemas"]["InvoiceLineKind"];
+            linkedLineId?: string;
+            /** @description AUT-644: actual core value entered for the line (DE). */
+            coreValueNet?: number;
             /** @description Standard fee behind a fee line. */
             standardFeeId?: string;
         };
@@ -22275,6 +22274,12 @@ export interface components {
             vehicleLabel: string | null;
             /** @description AUT-3778: name and number of the request when either differs from the order customer. */
             requester: components["schemas"]["WorkshopOrderBookingRequesterDto"] | null;
+        };
+        WorkshopCoreLineSettingsDto: {
+            /** @enum {string} */
+            country: "AT" | "DE";
+            coreValueAt: boolean;
+            flatRateFarmer: boolean;
         };
         WorkshopInvoiceCreditNoteDto: {
             id: string;
@@ -22424,6 +22429,8 @@ export interface components {
             onlineBookingRequest?: components["schemas"]["WorkshopOrderOnlineBookingRequestDto"] | null;
             /** @description VAT rates a line of this order may carry, by the country of its site (order detail). */
             allowedTaxRates?: number[];
+            /** @description AUT-644: which core and Altteil lines the order may offer. */
+            coreLineSettings?: components["schemas"]["WorkshopCoreLineSettingsDto"];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
@@ -43187,30 +43194,6 @@ export interface operations {
         };
         responses: {
             201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkshopCoreLineResponseDto"];
-                };
-            };
-        };
-    };
-    WorkshopController_removeCoreLine: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                coreLineId: string;
-                lineId: string;
-                orderId: string;
-                taskId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
                 headers: {
                     [name: string]: unknown;
                 };

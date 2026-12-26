@@ -137,11 +137,18 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
   contact_email_ok: true,
   requires_order_number: true,
   requires_approval: true,
+  vat_flat_rate_farmer: true,
 } as const;
 
 export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
-  site: { select: { legal_entity: { select: { country_iso: true } } } },
+  site: {
+    select: {
+      legal_entity: {
+        select: { country_iso: true, at_core_value_taxation: true },
+      },
+    },
+  },
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   approver_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,

@@ -76,6 +76,36 @@ describe('InventoryItemForm', () => {
     })
   })
 
+  it('sends a changed exchange part with its core charge (AUT-644)', async () => {
+    render(
+      <EditInventoryItemDialog
+        open
+        onOpenChange={vi.fn()}
+        item={{
+          id: 'item-1',
+          sku: 'SKU-1',
+          name: 'Lichtmaschine',
+          brand: 'OEM',
+          price: 500,
+          cost_price: 300,
+          status: 'IN_STOCK',
+          quantity_available: 1,
+          unit: 'pcs',
+          warehouse_location: 'Bin A',
+          revision: 42,
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('checkbox', { name: deInventory.coreParts.exchange }))
+    fireEvent.change(screen.getByLabelText(deInventory.coreParts.charge), { target: { value: '50,00' } })
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ is_exchange_part: true, core_charge_net: 50 })
+    expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('is_starter_battery')
+  })
+
   it('keeps a stored unit outside the list when only the price changes (AUT-1466)', async () => {
     render(
       <EditInventoryItemDialog

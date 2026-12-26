@@ -22,7 +22,7 @@ export function useStagedLineRemove(
     const targetId = linePendingReturnRemove.id
     setLinePendingReturnRemove(null)
     onLineItemsChange(
-      lineItems.filter((candidate) => candidate.id !== targetId),
+      lineItems.filter((candidate) => candidate.id !== targetId && candidate.linkedLineId !== targetId),
       { returnLocationId },
     )
   }

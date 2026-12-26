@@ -96,6 +96,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderTaskLaborCorrect: 'workOrder.taskLaborCorrect',
   workshopPartRequestAssign: 'workshopPartRequest.assign',
   workshopPartRequestCancel: 'workshopPartRequest.cancel',
+  workOrderCoreLines: 'workOrder.coreLines',
   workshopPartLineIssue: 'workshopPartLine.issue',
   workshopPartLineReturnStaged: 'workshopPartLine.returnStaged',
   workshopPartLineUndoIssue: 'workshopPartLine.undoIssue',

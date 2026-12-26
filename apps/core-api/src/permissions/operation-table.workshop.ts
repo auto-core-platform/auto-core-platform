@@ -343,12 +343,6 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
-  'WorkshopOrderTasksController.removeCoreLine': op(
-    'workshop.task.lines.edit',
-    BACK_OFFICE,
-    'site',
-    ['document_site'],
-  ),
   'WorkshopOrderTasksController.setCoreValue': op(
     'workshop.task.lines.edit',
     BACK_OFFICE_DEMO,

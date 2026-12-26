@@ -16383,61 +16383,6 @@
         ]
       }
     },
-    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines/{coreLineId}": {
-      "delete": {
-        "operationId": "WorkshopController_removeCoreLine",
-        "parameters": [
-          {
-            "name": "coreLineId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "lineId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "orderId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "taskId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkshopCoreLineResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Remove a deposit line, e.g. when the old part is handed over",
-        "tags": [
-          "Workshop"
-        ]
-      }
-    },
     "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-value": {
       "patch": {
         "operationId": "WorkshopController_setCoreValue",
@@ -47068,6 +47013,18 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
             "type": "array",
@@ -47445,6 +47402,18 @@
           "revenue_group_id": {
             "type": "number",
             "nullable": true
+          },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
           },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
@@ -70151,6 +70120,18 @@
           "year"
         ]
       },
+      "InvoiceLineKind": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PART_EXCHANGE",
+          "CORE_CHARGE",
+          "CORE_REFUND",
+          "BATTERY_DEPOSIT",
+          "ALTTEIL_VAT",
+          "CORE_VALUE_AT"
+        ]
+      },
       "WorkshopTaskLineItemResponseDto": {
         "type": "object",
         "properties": {
@@ -70358,6 +70339,20 @@
             "type": "boolean",
             "description": "ACP added this standard fee line and nobody changed it since."
           },
+          "lineKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linkedLineId": {
+            "type": "string"
+          },
+          "coreValueNet": {
+            "type": "number",
+            "description": "AUT-644: actual core value entered for the line (DE)."
+          },
           "standardFeeId": {
             "type": "string",
             "description": "Standard fee behind a fee line."
@@ -70510,6 +70505,29 @@
           "message",
           "vehicleLabel",
           "requester"
+        ]
+      },
+      "WorkshopCoreLineSettingsDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "coreValueAt": {
+            "type": "boolean"
+          },
+          "flatRateFarmer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "country",
+          "coreValueAt",
+          "flatRateFarmer"
         ]
       },
       "WorkshopInvoiceCreditNoteDto": {
@@ -71034,6 +71052,14 @@
             "items": {
               "type": "number"
             }
+          },
+          "coreLineSettings": {
+            "description": "AUT-644: which core and Altteil lines the order may offer.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCoreLineSettingsDto"
+              }
+            ]
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
