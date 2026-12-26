@@ -1,4 +1,5 @@
 import type { ImportEntityType } from '@prisma/client';
+import request from 'supertest';
 import { getImportTemplate } from '../src/import/import-entity-type.registry.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
@@ -190,5 +191,52 @@ describe('German export files (AUT-3481, e2e)', () => {
       dot_codes: ['1024'],
       stored_since: new Date(`${storedSince}T00:00:00.000Z`),
     });
+  });
+
+  it('refuses a file with an unclosed quote and names the line', async () => {
+    const response = await request(suite.app.getHttpServer())
+      .post('/api/imports')
+      .set('Authorization', `Bearer ${suite.token}`)
+      .field('entityType', 'CUSTOMER')
+      .field('sourceSystem', SOURCE)
+      .field('mapping', JSON.stringify(germanColumns('CUSTOMER').mapping))
+      .attach(
+        'file',
+        Buffer.from('Kunden-Nr;Vorname;Nachname\nK-1;"Jörg;Groß\nK-2;A;B\n'),
+        'synthetic-import.csv',
+      )
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      code: 'IMPORT_CSV_UNCLOSED_QUOTE',
+      line: 2,
+    });
+    expect(
+      await suite.prisma.importJob.count({
+        where: { tenant_id: suite.tenant.tenantId },
+      }),
+    ).toBe(0);
+  });
+
+  it('warns on each row with too few or too many columns', async () => {
+    const job = await customers.dryRun(
+      Buffer.from(
+        'Kunden-Nr;Vorname;Nachname\nK-1;Max;Muster\nK-2;Max\nK-3;"Max\nMoritz";Muster;extra\n',
+      ),
+    );
+
+    expect(job.totals).toMatchObject({ rows: 3 });
+    const rows = await customers.rowsOf(job.id);
+    expect(
+      rows.map((row) =>
+        row.warnings
+          .filter((issue) => issue.code === 'IMPORT_CSV_COLUMN_COUNT')
+          .map((issue) => issue.params),
+      ),
+    ).toEqual([
+      [],
+      [{ actual: '2', expected: '3' }],
+      [{ actual: '4', expected: '3' }],
+    ]);
   });
 });

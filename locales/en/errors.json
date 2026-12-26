@@ -507,6 +507,8 @@
     "IMPORT_COLUMN_NOT_IMPORTED": "Not imported: {{columns}}",
     "IMPORT_CONSENT_COLUMN_IGNORED": "Consent and marketing columns are not imported.",
     "IMPORT_CORE_PART_PENDING_TAX_REVIEW": "Core and deposit amounts are stored as an attribute only. Tax handling follows after review.",
+    "IMPORT_CSV_COLUMN_COUNT": "Wrong number of columns: {{actual}} instead of {{expected}}",
+    "IMPORT_CSV_UNCLOSED_QUOTE": "Quote in line {{line}} is not closed. Check the file.",
     "IMPORT_CUSTOMER_ANONYMIZED": "Customer is anonymized and was skipped.",
     "IMPORT_CUSTOMER_BLOCK_KEPT": "The existing customer block is kept. An import never lowers it.",
     "IMPORT_CUSTOMER_GDPR_INACTIVE": "Customer was skipped due to inactivity without open matters.",

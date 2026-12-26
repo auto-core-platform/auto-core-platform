@@ -507,6 +507,8 @@
     "IMPORT_COLUMN_NOT_IMPORTED": "Nicht importiert: {{columns}}",
     "IMPORT_CONSENT_COLUMN_IGNORED": "Einwilligungs- und Werbespalten werden nicht importiert.",
     "IMPORT_CORE_PART_PENDING_TAX_REVIEW": "Pfand- und Altteilbeträge werden nur als Merkmal gespeichert. Die steuerliche Behandlung folgt nach Prüfung.",
+    "IMPORT_CSV_COLUMN_COUNT": "Spaltenzahl weicht ab: {{actual}} statt {{expected}}",
+    "IMPORT_CSV_UNCLOSED_QUOTE": "Anführungszeichen in Zeile {{line}} nicht geschlossen. Bitte prüfen Sie die Datei.",
     "IMPORT_CUSTOMER_ANONYMIZED": "Der Kunde ist anonymisiert und wurde übersprungen.",
     "IMPORT_CUSTOMER_BLOCK_KEPT": "Die bestehende Kundensperre bleibt. Ein Import senkt sie nie.",
     "IMPORT_CUSTOMER_GDPR_INACTIVE": "Der Kunde wurde wegen Inaktivität ohne offene Vorgänge übersprungen.",
