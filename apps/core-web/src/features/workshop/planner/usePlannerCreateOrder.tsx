@@ -7,11 +7,12 @@ import {
   plannerConfirmationContact,
   sendPlannerConfirmation,
 } from '@/features/workshop/planner/planner-confirmation'
+import { useOrderPayerChoice } from '@/features/workshop/use-order-payer-choice'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 
 /**
- * The create mutation of the sheet together with its confirmation option (AUT-2079), so the sheet carries one hook
- * for both. The option is on by default when the picked customer has a confirmed address, until the advisor chooses
+ * The create mutation of the sheet together with its confirmation option (AUT-2079) and payer (AUT-4623), so the
+ * sheet carries one hook for all three. The option is on by default when the picked customer has a confirmed address, until the advisor chooses
  * otherwise. `notifyAfterCreate` sends it for the new order and reports the outcome as a toast.
  */
 export function usePlannerCreateOrder(
@@ -22,6 +23,8 @@ export function usePlannerCreateOrder(
 ) {
   const { t } = useTranslation('workshop')
   const createOrder = useCreateWorkshopOrder()
+  // Only a new appointment gets a payer; scheduling an existing order keeps its own.
+  const payer = useOrderPayerChoice(scheduledOrderId ? null : vehicle)
   const [choice, setChoice] = useState<boolean | null>(null)
   const contact = plannerConfirmationContact(vehicle)
   const checked = contact.eligible && (choice ?? true)
@@ -48,5 +51,5 @@ export function usePlannerCreateOrder(
     />
   )
 
-  return { createOrder, option, notifyAfterCreate }
+  return { createOrder, payer, option, notifyAfterCreate }
 }

@@ -58,6 +58,13 @@
       "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
     },
     {
+      "operationId": "vehiclePayable.enterBill",
+      "owningHook": "useEnterVehicleBill",
+      "sourceFile": "api/vehicle-purchase-bills.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A supplier bill books cost and debt, dated by the fiscal lock; only the server can decide that."
+    },
+    {
       "operationId": "vehicleNovaStatus.record",
       "owningHook": "useRecordVehicleNovaStatus",
       "sourceFile": "api/vehicle-nova-status.ts",
@@ -380,6 +387,34 @@
       "serverConfirmedReason": "The decision can cancel or delete a supplier order and the server refuses it for goods that arrived."
     },
     {
+      "operationId": "part-cancellation.wish",
+      "owningHook": "useSendCancellationWish",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks which lines are still open before it records the wish for the parts department."
+    },
+    {
+      "operationId": "part-cancellation.request",
+      "owningHook": "useRequestCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The request may e-mail the supplier and changes a never-sent draft at once. Neither can be undone by the client."
+    },
+    {
+      "operationId": "part-cancellation.answer",
+      "owningHook": "useAnswerCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A confirmation removes the open quantity from the supplier order and may cancel the whole order."
+    },
+    {
+      "operationId": "part-cancellation.decide",
+      "owningHook": "useDecidePartCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks arrival, waiting jobs and reservations before it accepts the decision."
+    },
+    {
       "operationId": "purchase-order.item.add",
       "owningHook": "useAddPOItems",
       "sourceFile": "api/purchase-orders.ts",
@@ -553,6 +588,12 @@
       "owningHook": "useAddVehicleParty",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Adding a party can change the main contact and the customer's vehicle list; the server validates the period and role."
+    },
+    {
+      "operationId": "vehicle.party.payer",
+      "owningHook": "useSetVehiclePayer",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server ends the running payer party and starts the new one under a lock on the vehicle."
     },
     {
       "operationId": "vehicle.party.end",
@@ -803,6 +844,13 @@
       "sourceFile": "api/invoices.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server assigns the draft identity and prices from the workshop order. There is no deduplication contract."
+    },
+    {
+      "operationId": "workshop.order.payer-approval",
+      "owningHook": "useRecordPayerApproval",
+      "sourceFile": "api/workshop/payer-approval.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The approval is a document of the payer with an uploaded PDF; the server checks the order status and the file."
     },
     {
       "operationId": "workshop.order.supplementary-billing",
@@ -2046,6 +2094,34 @@
       "sourceFile": "api/order-files.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Saving, deleting and previewing formats and ordering settings are validated by the server."
+    },
+    {
+      "operationId": "workshop.warranty-approval.create",
+      "owningHook": "useCreateWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the planned lines against the order and assigns the request; the list shows it only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-approval.answer",
+      "owningHook": "useAnswerWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses an answer once a claim was made and recalculates the shares; they show only after it answers."
+    },
+    {
+      "operationId": "workshop.warranty-approval.apply",
+      "owningHook": "useApplyWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Changes who pays order lines; the server alone computes the shares and refuses billed lines."
+    },
+    {
+      "operationId": "workshop.warranty-approval.create-claim",
+      "owningHook": "useCreateClaimFromApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides which lines were done and computes the claimed amount before the claim exists."
     }
   ]
 }

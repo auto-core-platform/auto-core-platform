@@ -9,7 +9,15 @@ export async function mockJson(page: Page, path: string, body: unknown) {
   })
 }
 
+/** AUT-4623: order dialogs ask for the payer of the picked vehicle; here none is stored on the car. */
+export async function mockEmptyPayerProposal(page: Page) {
+  await mockJson(page, '/api/workshop/payer-proposal', {
+    proposed_customer_id: null, source: 'CUSTOMER', vehicle_payer: null, customer_default: null, expired: null,
+  })
+}
+
 export async function mockEmptyLastOdometer(page: Page) {
+  await mockEmptyPayerProposal(page)
   await mockJson(page, '/api/workshop/orders/last-odometer', {
     odometer: null, recordedAt: null, orderNumber: null, source: null,
   })

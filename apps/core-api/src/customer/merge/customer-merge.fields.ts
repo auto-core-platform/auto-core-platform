@@ -155,6 +155,9 @@ export function buildMergedCustomerData(
     parts_price_group_id:
       target.parts_price_group_id ?? source.parts_price_group_id,
     default_bill_to_customer_id: defaultBillTo(source, target),
+    requires_order_number:
+      target.requires_order_number || source.requires_order_number,
+    requires_approval: target.requires_approval || source.requires_approval,
     custom_fields: mergeCustomFields(source, target),
   };
 }

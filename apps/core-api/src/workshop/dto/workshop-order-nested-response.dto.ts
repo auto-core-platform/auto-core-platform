@@ -40,6 +40,12 @@ export class WorkshopCustomerSummaryDto {
       'AUT-2624: true when the email address is confirmed for order communication (the ready email needs it).',
   })
   contact_email_ok?: boolean;
+
+  @ApiProperty({ required: false })
+  requires_order_number?: boolean;
+
+  @ApiProperty({ required: false })
+  requires_approval?: boolean;
 }
 
 export class WorkshopBillToCustomerDto extends WorkshopCustomerSummaryDto {

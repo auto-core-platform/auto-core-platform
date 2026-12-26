@@ -12,6 +12,8 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
+import { OnOrderParts } from '@/features/part-cancellations/OnOrderParts'
+import { useOnOrderWish } from '@/features/part-cancellations/use-on-order-wish'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { getErrorCode } from '@/lib/error-utils'
 import { flushOrderEdits } from './sales-order-edit-flush'
@@ -25,12 +27,15 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
   const reasonHintId = useId()
   const [reason, setReason] = useState('')
   const cancel = useCancelSalesOrder()
+  const onOrder = useOnOrderWish({ salesOrderId: order.id }, true)
   const [submitting, setSubmitting] = useState(false)
   const [linesUnsaved, setLinesUnsaved] = useState(false)
   const missingReason = reason.trim() === '' ? t('orders.detail.cancel.reasonRequired') : null
 
   const sendCancel = async () => {
     try {
+      // Before the cancellation, so the parts department sees the wish with the entry.
+      await onOrder.send(onOrder.parts)
       await cancel.mutateAsync({ orderId: order.id, reason: reason.trim() })
       toast.success(t('orders.detail.cancel.done'))
       onClose()
@@ -53,7 +58,7 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
   }
 
   return (
-    <DialogContent data-testid="sales-order-cancel-dialog">
+    <DialogContent className="max-h-[90dvh] overflow-y-auto" data-testid="sales-order-cancel-dialog">
       <DialogHeader>
         <div className="flex items-center gap-2">
           <DialogTitle>{t('orders.detail.cancel.title', { orderNumber: order.order_number })}</DialogTitle>
@@ -80,6 +85,7 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
           </p>
         )}
       </div>
+      <OnOrderParts parts={onOrder.parts} wish={onOrder.wish} onWishChange={onOrder.setWish} />
       <DialogFooter className="gap-2 max-sm:flex-col">
         <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={onClose}>
           {t('orders.detail.cancel.back')}

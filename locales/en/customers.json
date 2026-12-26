@@ -821,5 +821,13 @@
     "paymentTermsKept": "The target keeps its values.",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"
+  },
+  "payerRequirements": {
+    "title": "Invoices to this customer",
+    "orderNumber": "Order number required",
+    "approval": "Approval required",
+    "save": "Save",
+    "saved": "Saved",
+    "saveFailed": "Could not save"
   }
 }

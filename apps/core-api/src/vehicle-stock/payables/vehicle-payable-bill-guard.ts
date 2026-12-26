@@ -29,16 +29,25 @@ export async function assertNotSettledVehiclePurchase(
       acquisition_kind: VehicleAcquisitionKind.DIRECT,
       payable_due_date: { not: null },
       payable_cancelled_at: null,
-      seller_invoice_number: { not: null },
+      OR: [
+        { seller_invoice_number: { not: null } },
+        { supplier_bill: { isNot: null } },
+      ],
     },
-    select: { id: true, seller_invoice_number: true },
+    select: {
+      id: true,
+      seller_invoice_number: true,
+      supplier_bill: { select: { invoice_number: true } },
+    },
   });
   if (purchases.length === 0) return;
   const wanted = billKey(bill.vendor_id, bill.vendor_invoice_number);
   const ids = purchases
-    .filter(
-      (purchase) =>
-        billKey(bill.vendor_id, purchase.seller_invoice_number!) === wanted,
+    .filter((purchase) =>
+      [
+        purchase.seller_invoice_number,
+        purchase.supplier_bill?.invoice_number,
+      ].some((number) => number && billKey(bill.vendor_id, number) === wanted),
     )
     .map((purchase) => purchase.id);
   if (ids.length === 0) return;
@@ -53,6 +62,8 @@ export async function assertNotSettledVehiclePurchase(
       site_id: { in: siteIds },
       OR: [
         { export_booked_at: { not: null } },
+        // AUT-4605: an entered bill owes and books its difference with the purchase.
+        { supplier_bill: { isNot: null } },
         { payments: { some: { cancelled_at: null } } },
       ],
     },
@@ -61,7 +72,7 @@ export async function assertNotSettledVehiclePurchase(
   if (settled) {
     throw new ConflictException({
       code: VEHICLE_PURCHASE_SETTLED_CODE,
-      message: `This seller invoice is vehicle purchase ${settled.purchase_number}, which is already paid or exported.`,
+      message: `This seller invoice is vehicle purchase ${settled.purchase_number}, which is already paid, exported or has its bill entered.`,
       purchaseNumber: settled.purchase_number,
     });
   }

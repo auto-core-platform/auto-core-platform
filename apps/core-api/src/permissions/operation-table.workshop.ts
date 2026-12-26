@@ -153,6 +153,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopPayerApprovalController.record': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopPayerApprovalController.document': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.undoOrderNotes': op(
     'workshop.order.notes.undo',
     BACK_OFFICE_DEMO,
@@ -844,6 +855,36 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  'WarrantyApprovalController.list': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WarrantyApprovalController.create': op(
+    'warranty_claim.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyApprovalController.answer': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyApprovalController.apply': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyApprovalController.createClaim': op(
+    'warranty_claim.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
   ),
   'WarrantyFieldsController.listSettings': op(
     'finance.settings.read',

@@ -46,7 +46,7 @@ export function useWorkshopOrders(
 /** AUT-4623: the payer a new order for this vehicle and customer would get. */
 export function usePayerProposal(vehicleId: string, customerId: string) {
   return useQuery({
-    queryKey: [...workshopKeys.all, 'payer-proposal', vehicleId, customerId],
+    queryKey: workshopKeys.payerProposal(vehicleId, customerId),
     enabled: Boolean(vehicleId && customerId),
     // The payer of a car changes on other screens too.
     staleTime: 0,

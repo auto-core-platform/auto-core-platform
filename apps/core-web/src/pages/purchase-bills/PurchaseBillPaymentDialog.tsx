@@ -21,6 +21,7 @@ import {
     type PaymentFormValues,
     type PaymentTerms,
 } from './purchase-payment-form'
+import { lockedPaymentPeriod } from './purchase-payment-lock'
 import { PurchaseBillPaymentFields } from './PurchaseBillPaymentFields'
 import { PurchaseBillPaymentSkonto } from './PurchaseBillPaymentSkonto'
 import { usePaymentGate } from './usePaymentGate'
@@ -77,7 +78,12 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
             announceRecorded()
             onOpenChange(false)
         } catch (err) {
-            setError(getErrorMessage(err, t('purchaseBills.payment.recordFailed')))
+            const locked = lockedPaymentPeriod(err, values.paidAt)
+            setError(
+                locked
+                    ? t('purchaseBills.payment.errors.periodLocked', locked)
+                    : getErrorMessage(err, t('purchaseBills.payment.recordFailed')),
+            )
         }
     }
 

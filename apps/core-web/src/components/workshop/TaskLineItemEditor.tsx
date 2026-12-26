@@ -63,6 +63,8 @@ import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { PartBlockerList } from '@/features/workshop/components/PartBlockerList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
+import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
+import { useOnOrderPartLineRemoval } from './useOnOrderPartLineRemoval'
 import { partBlockerLabel } from '@/features/workshop/part-blockers'
 import { runUndoIssue } from '@/features/workshop/run-part-line-action'
 import { UndoIssueBinDialog } from '@/features/workshop/components/UndoIssueBinDialog'
@@ -955,6 +957,7 @@ export function TaskLineItemEditor({
     useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
   const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } =
     useStagedLineRemove(lineItems, removeLineItem, onLineItemsChange)
+  const onOrderRemoval = useOnOrderPartLineRemoval(lineItems, !readOnly)
 
   const normalizedSearchQuery = searchQuery.trim()
   const showSuggestions = !stagedLineItem && normalizedSearchQuery.length >= 2
@@ -1076,7 +1079,7 @@ export function TaskLineItemEditor({
                   taskId={taskId}
                   lineError={lineError}
                   tw={tw}
-                  removeLineItem={handleRemoveLineItem}
+                  removeLineItem={(id) => onOrderRemoval.remove(id, () => handleRemoveLineItem(id))}
                   updateLaborActualHours={updateLaborActualHours}
                   updateLineItemQuantity={updateLineItemQuantity}
                   updateLineItemUnitPrice={updateLineItemUnitPrice}
@@ -1122,6 +1125,7 @@ export function TaskLineItemEditor({
       </div>
 
       <StagedLineRemoveDialog line={linePendingReturnRemove} onClose={closeReturnRemove} onConfirm={confirmReturnRemove} />
+      <OnOrderRemoveDialog {...onOrderRemoval.dialog} />
     </div>
   )
 }

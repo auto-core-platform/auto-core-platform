@@ -45,6 +45,12 @@ import { nextClaimFields } from './warranty-claim.update.js';
 const WARRANTY_CLAIM_ENTITY_TYPE = 'WarrantyClaim';
 const WARRANTY_CLAIM_AUDIT_SOURCE = 'API';
 
+/** AUT-4582: where a claim that was copied from an approval request comes from. */
+export interface WarrantyClaimOrigin {
+  approvalRequestId: string;
+  externalReference: string | null;
+}
+
 /** Database access for reads and the audit lookup. Both the base client and a transaction satisfy it. */
 type WarrantyClaimDb = Pick<
   Prisma.TransactionClient,
@@ -128,6 +134,7 @@ export class WarrantyClaimService {
   async create(
     orderId: string,
     dto: CreateWarrantyClaimDto,
+    origin?: WarrantyClaimOrigin,
   ): Promise<WarrantyClaimResponse> {
     const { tenantId, siteId } = await this.resolveScope();
     const order = await this.findOrderInSite(tenantId, siteId, orderId);
@@ -152,6 +159,12 @@ export class WarrantyClaimService {
             dto.causeCorrection ?? null,
           ),
           claimed_amount_net: toDecimalOrNull(dto.claimedAmountNet ?? null),
+          ...(origin
+            ? {
+                approval_request_id: origin.approvalRequestId,
+                external_reference: origin.externalReference,
+              }
+            : {}),
         },
         select: { id: true },
       });

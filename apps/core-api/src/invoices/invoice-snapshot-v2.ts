@@ -12,6 +12,10 @@ import {
   type LegalEntity,
   type Vehicle,
 } from '@prisma/client';
+import {
+  payerReferenceSnapshot,
+  type InvoicePayerReference,
+} from './invoice-payer-reference.helpers.js';
 import type { ResolvedAccountingAllocation } from '../finance/accounting-profile/accounting-profile.types.js';
 import { assertMarginSchemeSellerCountrySupported } from './margin-scheme-legal-notes.js';
 import type { DocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
@@ -208,6 +212,8 @@ export type InvoiceSnapshotV2 = {
   };
   /** Order customer (Auftraggeber), set only when the invoice is issued to a different bill-to customer. */
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
+  /** AUT-4588: order number and approval of the payer; absent without any. */
+  payer_reference?: InvoicePayerReference;
   date: string;
   due_date: string;
   supply_date_from: string;
@@ -256,6 +262,7 @@ type LineAllocationInput = InvoiceBilledLineInput & {
 };
 
 type BuildInvoiceSnapshotV2Input = {
+  payerReference?: InvoicePayerReference | null;
   invoice: Invoice & {
     items: InvoiceItem[];
     customer: Customer;
@@ -817,6 +824,7 @@ export function buildInvoiceSnapshotV2(
         }
       : null,
     ...buildOrderingCustomerSnapshot(input.orderingCustomer),
+    ...payerReferenceSnapshot(input.payerReference),
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),
     supply_date_from: calendarDateInTimeZone(supplyFrom, timeZone),
