@@ -413,6 +413,11 @@
     "public": true,
     "note": "Labor operation import validation and conflict gates. AUT-2261: was public only by a prefix rule and never allowlisted, so clients saw HTTP_<status>."
   },
+  "IMPORT_LEGACY_NEGATIVE_TOTAL": {
+    "en": "Negative total (net, VAT or gross): unusual for this document type. It is imported as stated.",
+    "de": "Negative Summe (Netto, USt. oder Brutto): für diese Belegart ungewöhnlich. Sie wird unverändert importiert.",
+    "public": true
+  },
   "IMPORT_LEGACY_PDF_PENDING": {
     "en": "The original PDF is not part of this file and is not stored.",
     "de": "Das Original-PDF ist nicht in dieser Datei enthalten und wird nicht gespeichert.",

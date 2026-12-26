@@ -199,12 +199,10 @@ function parseMoneyField(
   raw: string,
   field: string,
   issues: ImportRowIssue[],
-  options: { signed: boolean },
 ): string {
-  const cents = moneyCents(raw);
   if (exceedsMoneyColumn(raw)) {
     issues.push(amountOutOfRangeIssue(field));
-  } else if (cents === null || (!options.signed && cents < 0n)) {
+  } else if (moneyCents(raw) === null) {
     issues.push(invalidIssue(field, `${field} must be an exact money amount`));
   }
   return raw;
@@ -379,16 +377,11 @@ export function normalizeLegacyDocumentRow(
   if (hold === null) {
     issues.push(invalidIssue('legal_hold', 'legal_hold must be true or false'));
   }
+  const money = (field: string) => parseMoneyField(text(field), field, issues);
   const totals = {
-    net_total: parseMoneyField(text('net_total'), 'net_total', issues, {
-      signed: false,
-    }),
-    vat_total: parseMoneyField(text('vat_total'), 'vat_total', issues, {
-      signed: false,
-    }),
-    gross_total: parseMoneyField(text('gross_total'), 'gross_total', issues, {
-      signed: false,
-    }),
+    net_total: money('net_total'),
+    vat_total: money('vat_total'),
+    gross_total: money('gross_total'),
   };
   const breakdown = parseBreakdown(text('vat_breakdown'), issues);
   checkTotals(totals, breakdown, docType, issues);
@@ -531,8 +524,7 @@ export function normalizeLegacyLineRow(
 ): Normalized<NormalizedLegacyLine> {
   const issues: ImportRowIssue[] = [];
   const { text, required } = cellReader(record, mapping, issues);
-  const money = (field: string) =>
-    parseMoneyField(text(field), field, issues, { signed: true });
+  const money = (field: string) => parseMoneyField(text(field), field, issues);
   const source = sourceRow(record);
   const label = optional(record, mapping, 'cost_bearer_label');
   const row: NormalizedLegacyLine = {
