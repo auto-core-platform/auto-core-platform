@@ -157,6 +157,27 @@ describe('import mapping suggest', () => {
   })
 })
 
+describe('AUT-3718: supplier template with the whole record', () => {
+  const german = [
+    'Lieferanten-Nr', 'Name', 'Kontonummer', 'E-Mail', 'Straße', 'PLZ', 'Ort', 'Land', 'Unterstützte Marken',
+    'Telefon', 'Ansprechpartner', 'Ansprechpartner Funktion', 'Ansprechpartner Telefon', 'Ansprechpartner E-Mail',
+    'UID', 'IBAN', 'BIC', 'Unsere Kundennummer', 'Zahlungsziel Tage', 'Skonto Tage', 'Skonto Prozent',
+  ]
+  const keys = VENDOR_IMPORT_FIELDS.map((field) => field.key)
+
+  it('maps every column of the German and the canonical file', () => {
+    for (const headers of [german, keys]) {
+      const mapping = suggestColumnMapping(headers, 'VENDOR', VENDOR_IMPORT_FIELDS)
+      expect(keys.map((key) => mapping[key])).toEqual(headers)
+    }
+  })
+
+  it('requires only the name', () => {
+    expect(validateRequiredMappings({ name: 'Name' }, VENDOR_IMPORT_FIELDS)).toEqual([])
+    expect(validateRequiredMappings({}, VENDOR_IMPORT_FIELDS)).not.toEqual([])
+  })
+})
+
 describe('AUT-3481: German template headers and old English ones', () => {
   const cases = [
     [

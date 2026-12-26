@@ -86,7 +86,8 @@ describe('enum locale resources', () => {
       const deFields = deEnums.importField[segment] as Record<string, string>
       const enFields = enEnums.importField[segment] as Record<string, string>
       for (const field of getImportFieldsForEntity(entityType)) {
-        if (field.key === 'ean') continue
+        // International abbreviations read the same in both languages.
+        if (['ean', 'iban', 'bic'].includes(field.key)) continue
         expect(enFields[field.key]).not.toBe(deFields[field.key])
       }
     }

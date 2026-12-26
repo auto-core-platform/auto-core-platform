@@ -359,7 +359,19 @@
       "address_zip": "PLZ",
       "address_city": "Ort",
       "address_country": "Land",
-      "supported_brands": "Unterstützte Marken"
+      "supported_brands": "Unterstützte Marken",
+      "phone": "Telefon",
+      "contact_name": "Ansprechpartner",
+      "contact_role": "Ansprechpartner Funktion",
+      "contact_phone": "Ansprechpartner Telefon",
+      "contact_email": "Ansprechpartner E-Mail",
+      "vat_id": "UID",
+      "iban": "IBAN",
+      "bic": "BIC",
+      "own_customer_number": "Unsere Kundennummer",
+      "payment_term_days": "Zahlungsziel Tage",
+      "skonto_days": "Skonto Tage",
+      "skonto_percent": "Skonto Prozent"
     },
     "part": {
       "external_id": "Teile-Nr",

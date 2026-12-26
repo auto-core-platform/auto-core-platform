@@ -822,6 +822,11 @@
     "de": "Die Kontonummer des Lieferanten fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
     "public": true
   },
+  "IMPORT_VENDOR_BANK_NOT_CHANGED": {
+    "en": "The stored IBAN stays. Change it in the supplier record.",
+    "de": "Die gespeicherte IBAN bleibt. Ändern Sie sie in der Lieferantenakte.",
+    "public": true
+  },
   "IMPORT_VENDOR_NAME_REQUIRED": {
     "en": "The supplier name is missing. Enter a name for this row.",
     "de": "Der Name des Lieferanten fehlt. Bitte ergänzen Sie ihn in dieser Zeile.",
@@ -830,6 +835,43 @@
   "IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR": {
     "en": "The supplier item number needs a supplier. Enter the supplier or remove the number.",
     "de": "Die Lieferanten-Artikelnummer braucht einen Lieferanten. Bitte ergänzen Sie den Lieferanten oder entfernen Sie die Nummer.",
+    "public": true
+  },
+  "IMPORT_VENDOR_SAME_IBAN": {
+    "en": "Same IBAN as \"{{name}}\". Check for a duplicate.",
+    "de": "Gleiche IBAN wie „{{name}}“. Bitte auf Doppel prüfen.",
+    "public": true,
+    "params": [
+      "name"
+    ],
+    "note": "AUT-3718: name of the supplier that shares the value."
+  },
+  "IMPORT_VENDOR_SAME_NAME": {
+    "en": "Similar name as \"{{name}}\". Check for a duplicate.",
+    "de": "Ähnlicher Name wie „{{name}}“. Bitte auf Doppel prüfen.",
+    "public": true,
+    "params": [
+      "name"
+    ],
+    "note": "AUT-3718: name of the supplier that shares the value."
+  },
+  "IMPORT_VENDOR_SAME_VAT_ID": {
+    "en": "Same VAT ID as \"{{name}}\". Check for a duplicate.",
+    "de": "Gleiche UID wie „{{name}}“. Bitte auf Doppel prüfen.",
+    "public": true,
+    "params": [
+      "name"
+    ],
+    "note": "AUT-3718: name of the supplier that shares the value."
+  },
+  "IMPORT_VENDOR_SKONTO_INCOMPLETE": {
+    "en": "Skonto needs days and percent. Enter both.",
+    "de": "Skonto braucht Tage und Prozent. Bitte beide angeben.",
+    "public": true
+  },
+  "IMPORT_VENDOR_SKONTO_WINDOW_TOO_LONG": {
+    "en": "The Skonto days must be shorter than the payment term.",
+    "de": "Die Skontotage müssen kürzer als das Zahlungsziel sein.",
     "public": true
   },
   "IMPORT_VIN_CHECK_DIGIT": {

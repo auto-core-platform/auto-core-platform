@@ -75,6 +75,10 @@ import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import { forbiddenPermission } from '../permissions/forbidden-permission.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import {
+  paymentTermsProblem,
+  type VendorPaymentTerms,
+} from './vendor-payment-terms.js';
 
 const DUPLICATE_CANDIDATE_LIMIT = 5;
 const HOLDER_LOOKUP_PAGE_SIZE = 100;
@@ -114,26 +118,14 @@ export type VendorDuplicateCandidate = {
   matchedOn: VendorMatchReason[];
 };
 
-/** Skonto needs days and percent together, and its window ends before the net due date. */
-function assertValidPaymentTerms(terms: {
-  paymentTermDays?: number | null;
-  skontoDays?: number | null;
-  skontoPercent?: number | null;
-}) {
-  const hasDays = terms.skontoDays != null;
-  const hasPercent = terms.skontoPercent != null;
-  if (hasDays !== hasPercent) {
-    throw new BadRequestException(
-      'Skonto days and Skonto percent must be set together',
-    );
-  }
-  // No net days means the 30-day default.
-  const netDays = terms.paymentTermDays ?? 30;
-  if (hasDays && terms.skontoDays! >= netDays) {
-    throw new BadRequestException(
-      'Skonto days must be shorter than the payment term',
-    );
-  }
+function assertValidPaymentTerms(terms: VendorPaymentTerms) {
+  const problem = paymentTermsProblem(terms);
+  if (!problem) return;
+  throw new BadRequestException(
+    problem === 'INCOMPLETE'
+      ? 'Skonto days and Skonto percent must be set together'
+      : 'Skonto days must be shorter than the payment term',
+  );
 }
 
 /** The terms as they will be stored: sent values win, the others stay. */

@@ -31,6 +31,7 @@ function emptyVendorContext(
     brandByName,
     externalIdSeenInFile: new Map(),
     accountNumberSeenInFile: new Map(),
+    twins: new Map(),
   };
 }
 
@@ -469,7 +470,10 @@ describe('vendor-import.logic shared e-mail (AUT-3705)', () => {
     expect(first.action).toBe(ImportRowAction.UPDATE);
     expect(second.action).toBe(ImportRowAction.CREATE);
     expect(second.entity_id).toBeNull();
-    expect(second.warnings.map((w) => w.code)).toEqual(['VENDOR_EMAIL_IN_USE']);
+    expect(second.warnings.map((w) => w.code)).toEqual([
+      'VENDOR_EMAIL_IN_USE',
+      'IMPORT_VENDOR_SAME_NAME',
+    ]);
     expect(second.normalized).toMatchObject({
       email_match: { vendor_id: 'vendor-1', selectable: true },
     });

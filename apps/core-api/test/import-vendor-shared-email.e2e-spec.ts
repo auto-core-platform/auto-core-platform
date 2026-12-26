@@ -3,9 +3,9 @@ process.env.API_KEY_PEPPER = Buffer.alloc(32, 1).toString('base64');
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
-import { serializeCsv } from '../src/import/csv-parse.util.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { uploadVendorDryRun } from './helpers/vendor-import-upload.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import {
   cleanupTestTenantGraph,
@@ -53,17 +53,10 @@ describe('Vendor import with a shared e-mail (e2e)', () => {
   }
 
   async function dryRun(row: string[]) {
-    const csv = serializeCsv(headers, [row], ';');
-    const response = await request(app.getHttpServer())
-      .post('/api/imports')
-      .set('Authorization', adminHeader)
-      .field('entityType', 'VENDOR')
-      .field('sourceSystem', 'legacy-dms')
-      .field('mapping', JSON.stringify(mapping))
-      .field('options', JSON.stringify({ update_existing: true }))
-      .attach('file', Buffer.from(csv, 'utf8'), 'vendors.csv')
-      .expect(201);
-    return response.body as { id: string };
+    const id = await uploadVendorDryRun(app, adminHeader, mapping, headers, [
+      row,
+    ]);
+    return { id };
   }
 
   async function apply(jobId: string, body: object = {}) {
@@ -178,7 +171,9 @@ describe('Vendor import with a shared e-mail (e2e)', () => {
 
     expect(rows.body.data[0]).toMatchObject({
       action: 'ERROR',
-      errors: [expect.objectContaining({ code: 'IMPORT_NATURAL_KEY_CONFLICT' })],
+      errors: [
+        expect.objectContaining({ code: 'IMPORT_NATURAL_KEY_CONFLICT' }),
+      ],
     });
     expect((await holder()).name).toBe('Teile Müller GmbH');
   });

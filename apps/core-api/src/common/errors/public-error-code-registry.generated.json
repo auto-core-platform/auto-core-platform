@@ -2935,11 +2935,41 @@
       "public": true,
       "params": []
     },
+    "IMPORT_VENDOR_BANK_NOT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_VENDOR_NAME_REQUIRED": {
       "public": true,
       "params": []
     },
     "IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VENDOR_SAME_IBAN": {
+      "public": true,
+      "params": [
+        "name"
+      ]
+    },
+    "IMPORT_VENDOR_SAME_NAME": {
+      "public": true,
+      "params": [
+        "name"
+      ]
+    },
+    "IMPORT_VENDOR_SAME_VAT_ID": {
+      "public": true,
+      "params": [
+        "name"
+      ]
+    },
+    "IMPORT_VENDOR_SKONTO_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VENDOR_SKONTO_WINDOW_TOO_LONG": {
       "public": true,
       "params": []
     },
