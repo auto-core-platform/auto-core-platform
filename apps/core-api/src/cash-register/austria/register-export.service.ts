@@ -140,7 +140,9 @@ export class RegisterExportService {
       dataLog,
       providerReceipts,
       movements,
-      inPeriod: (time) => !period || (time >= period.from && time <= period.to),
+      inPeriod: (time) =>
+        !period ||
+        (time >= period.from && time.getTime() < period.to.getTime() + 1000),
     });
     const company = await this.prisma.legalEntity.findFirstOrThrow({
       where: { id: register.legal_entity_id, tenant_id: register.tenant_id },

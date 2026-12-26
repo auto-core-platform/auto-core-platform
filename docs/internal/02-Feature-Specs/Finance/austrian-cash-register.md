@@ -117,10 +117,10 @@ So ACP triggers it at the beginning of January. This limit stays open for the ta
 
 ### The Job
 
-- It runs every hour and looks at every Austrian register in use. When nothing closed since the current month began (Austrian time), it signs a `NORMAL` receipt with 0.00 ("Nullbeleg"). The provider then creates the close of the period before. In January that is the annual receipt, on 1 January shortly after midnight.
-- The receipt id comes from register and month, so running the job again, or repeating after a lost answer, never makes a second receipt.
+- It runs every hour and looks at every Austrian register in use. When nothing closed since the current month began (Austrian time), it signs a `NORMAL` receipt with 0.00 ("Nullbeleg"). The provider then creates the close of the period before. In January that is the annual receipt. The job waits until the new month has begun in Austrian time **and** in UTC, because the provider's period boundary is not documented (AUT-4494): the first run that signs is at 01:17 on 1 January (02:17 in summer time on the first of a month).
+- The receipt id comes from register and day, so running the job again on that day, or repeating after a lost answer, never makes a second receipt. When the provider signed the receipt but created no close, the job signs a new one on the next day, at most one a day, until the close exists.
 - While movements of the register wait for signing, the job signs nothing, so that they stay in their period. Sending them is part of slice AT 2, which must send them before this job signs.
-- A register in `OUTAGE`, an unreachable or refusing provider, or a provider that creates no close is shown on the register with its reason and first time, and tried again every hour.
+- A register in `OUTAGE`, an unreachable or refusing provider, or a provider that creates no close is shown on the register with its reason and first time. The job checks again every hour.
 - ACP stores the annual receipt and the result of the FinanzOnline check, offers the print under the register's receipts, and warns on the register from 15 January until the result is positive. Last day is 15 February.
 
 ### Months Without Use
@@ -132,7 +132,7 @@ The provider's documentation does not say what happens to monthly receipts when 
 
 ### Archive and Download
 
-- After each month ACP stores the complete data log and the receipt contents, each with a SHA-256 checksum. The stored rows cannot be changed or deleted (database trigger). A failed export is shown on the register and repeated. The law asks for every three months.
+- After each month ACP stores the complete data log and the receipt contents, each with a SHA-256 checksum. The stored rows cannot be changed or deleted (database trigger). A failed export is shown on the register and repeated. The archive is taken after the receipts of the same run; when the annual receipt failed there, the December archive does not hold it and a later log does. The law asks for every three months.
 - The log has no line texts. The receipt contents list every receipt of the log with its amounts, the line texts the provider signed, ACP number, time, invoice numbers and payment kinds, and the cash book with its unsigned movements. A log entry that no provider receipt explains makes the monthly export fail.
 - Taking a register out of use stores a last copy of both.
 - An owner, admin or accountant downloads log and receipt contents for a period in Settings, Cash registers, Export. An auditor may ask for them within two working days.

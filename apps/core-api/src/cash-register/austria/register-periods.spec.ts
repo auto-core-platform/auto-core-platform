@@ -31,14 +31,14 @@ describe('register periods (AUT-4500)', () => {
     );
   });
 
-  it('opens January for the annual receipt from midnight in Austria', () => {
+  it('opens January for the annual receipt once the month has begun in Austria and in UTC', () => {
     const lastYear = [close('MONTHLY_CLOSE', '2026-12-02T08:00:00Z')];
-    expect(monthToOpen(inUse, lastYear, new Date('2026-12-31T22:30:00Z'))).toBe(
-      null,
-    );
-    expect(monthToOpen(inUse, lastYear, new Date('2026-12-31T23:30:00Z'))).toBe(
-      '2027-01',
-    );
+    const monthAt = (instant: string) =>
+      monthToOpen(inUse, lastYear, new Date(instant));
+    expect(monthAt('2026-12-31T22:30:00Z')).toBeNull();
+    // 00:30 on 1 January in Vienna, still December in UTC.
+    expect(monthAt('2026-12-31T23:30:00Z')).toBeNull();
+    expect(monthAt('2027-01-01T00:17:00Z')).toBe('2027-01');
   });
 
   it('opens nothing once the month has its close, or in the first month of use', () => {
@@ -90,9 +90,9 @@ describe('register periods (AUT-4500)', () => {
   });
 
   it('gives one version 4 id per register and month', () => {
-    const id = periodReceiptId('register-1', '2027-01');
-    expect(id).toBe(periodReceiptId('register-1', '2027-01'));
-    expect(id).not.toBe(periodReceiptId('register-1', '2027-02'));
+    const id = periodReceiptId('register-1', '2027-01-01');
+    expect(id).toBe(periodReceiptId('register-1', '2027-01-01'));
+    expect(id).not.toBe(periodReceiptId('register-1', '2027-01-02'));
     expect(id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/,
     );

@@ -25,6 +25,8 @@ export function createFakeFiskalyAt() {
     fonCheck: 'SUCCESS' as 'SUCCESS' | 'ERROR' | null,
     /** Switched off: the provider signs but closes no period. */
     createsCloses: true,
+    /** The provider starts a new period this much later than UTC does. */
+    periodLagMs: 0,
     /** Every SIGN AT call fails, like a provider that cannot be reached. */
     unreachable: false,
     /** Refuses the FinanzOnline user with a message that repeats what was sent. */
@@ -63,8 +65,10 @@ export function createFakeFiskalyAt() {
     if (found) return [200, found];
     const last = list.at(-1);
     if (last && state.createsCloses) {
-      const before = new Date(Number(last.time_signature) * 1000);
-      const now = new Date();
+      const before = new Date(
+        Number(last.time_signature) * 1000 - state.periodLagMs,
+      );
+      const now = new Date(Date.now() - state.periodLagMs);
       if (now.getUTCFullYear() > before.getUTCFullYear()) {
         addReceipt(registerId, 'YEARLY_CLOSE');
       } else if (now.getUTCMonth() > before.getUTCMonth()) {

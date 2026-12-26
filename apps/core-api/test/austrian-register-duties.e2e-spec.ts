@@ -246,6 +246,44 @@ describe('Austrian register duties (AUT-4500, e2e, fake provider)', () => {
     expect((await stored(id)).receipt_failure).toBe('NO_CLOSE');
   });
 
+  it('A11: the run at 00:17 Vienna on 1 January waits until the month has begun in UTC too, later runs sign once', async () => {
+    const id = await registerInUse(december);
+    const firstRun = new Date(
+      viennaDayStart(`${year + 1}-01-01`).getTime() + 17 * 60_000,
+    );
+    const oneHourLater = new Date(firstRun.getTime() + 3_600_000);
+
+    await runJob(firstRun);
+
+    expect(providerReceipts()).toHaveLength(1);
+    expect(await exportsOf(id)).toEqual([]);
+    expect(await stored(id)).toMatchObject({ receipt_failure: null });
+
+    await runJob(oneHourLater);
+    await runJob(new Date(oneHourLater.getTime() + 3_600_000));
+
+    expect(await receiptsOfType(id, 'YEARLY_CLOSE')).toHaveLength(1);
+    expect(providerReceipts()).toHaveLength(3);
+    expect(await exportsOf(id)).toHaveLength(1);
+  });
+
+  it('WHEN the provider had not begun the new year THEN a run on the next day signs again and gets the close', async () => {
+    const id = await registerInUse(december);
+    fake.state.periodLagMs = 8 * 3_600_000;
+    const newYear = at(`${year + 1}-01-01`);
+
+    await runJob(newYear);
+    await runJob(newYear);
+
+    expect((await stored(id)).receipt_failure).toBe('NO_CLOSE');
+    expect(providerReceipts()).toHaveLength(2);
+
+    await runJob(january);
+
+    expect(await receiptsOfType(id, 'YEARLY_CLOSE')).toHaveLength(1);
+    expect((await stored(id)).receipt_failure).toBeNull();
+  });
+
   it('WHEN a month is archived THEN both files have a checksum and can not be changed', async () => {
     const id = await registerInUse(december);
     await runJob(january);

@@ -47,6 +47,14 @@ function nextMonth(month: string): string {
   return addCalendarDays(`${month}-28`, 4).slice(0, 7);
 }
 
+/**
+ * A new month begins in Vienna before it does in UTC, and the provider does not say which clock its periods
+ * follow (AUT-4494). Nothing is signed or archived for a new month until both clocks have reached it.
+ */
+export function monthHasBegun(now: Date): boolean {
+  return now.toISOString().slice(0, 7) === viennaDay(now).slice(0, 7);
+}
+
 /** The annual receipt of last year, or null for a register that was not in use then. */
 export function annualReceiptState(
   inUseFrom: Date,
@@ -79,7 +87,7 @@ export function monthToOpen(
 ): string | null {
   const month = monthOf(now);
   const start = viennaDayStart(`${month}-01`);
-  if (inUseFrom >= start) return null;
+  if (inUseFrom >= start || !monthHasBegun(now)) return null;
   const closed = receipts.some(
     (r) =>
       (r.receipt_type === 'MONTHLY_CLOSE' ||
@@ -117,11 +125,12 @@ export function missingMonthlyReceipts(
   return missing;
 }
 
-/** One id per register and month, so a repeated job sends the same receipt and never a second one. */
-export function periodReceiptId(registerId: string, month: string): string {
-  const hex = createHash('sha256')
-    .update(`${registerId}:${month}`)
-    .digest('hex');
+/**
+ * One id per register and day: a run repeated on the same day sends the same receipt, and a day after the
+ * provider closed nothing a new one can be signed.
+ */
+export function periodReceiptId(registerId: string, day: string): string {
+  const hex = createHash('sha256').update(`${registerId}:${day}`).digest('hex');
   // The provider takes UUIDs of version 4 only.
   return [
     hex.slice(0, 8),

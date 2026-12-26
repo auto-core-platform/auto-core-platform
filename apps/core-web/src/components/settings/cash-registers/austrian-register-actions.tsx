@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useDecommissionCashRegister, useSetUpCashRegister, type CashRegisterRecord } from '@/api/cash-registers'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -95,6 +97,7 @@ export function AustrianRegisterActions(props: Props) {
   const { t } = useTranslation('settings')
   const { siteId, register } = props
   const pending = register.state === 'PENDING_SETUP'
+  const canManage = can(useAccess(), 'cash_register.manage')
   return (
     <div className="space-y-2">
       {register.duties ? <RegisterDutyWarnings duties={register.duties} /> : null}
@@ -104,14 +107,14 @@ export function AustrianRegisterActions(props: Props) {
         </p>
       ) : null}
       <div className="flex flex-wrap items-start gap-2 max-sm:flex-col max-sm:items-stretch">
-        {pending ? <SetUpButton {...props} /> : null}
+        {canManage && pending ? <SetUpButton {...props} /> : null}
         {register.startCheck ? (
           <RegisterReceiptsDialog siteId={siteId} registerId={register.id} registerName={register.name} />
         ) : null}
         {register.serialNumber ? (
           <RegisterExportDialog siteId={siteId} registerId={register.id} registerName={register.name} />
         ) : null}
-        {register.state !== 'DECOMMISSIONED' ? <DecommissionButton {...props} /> : null}
+        {canManage && register.state !== 'DECOMMISSIONED' ? <DecommissionButton {...props} /> : null}
       </div>
     </div>
   )

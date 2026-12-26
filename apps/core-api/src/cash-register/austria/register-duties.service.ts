@@ -19,6 +19,7 @@ import { FiscalProviderAccountService } from './fiscal-provider-account.service.
 import { RegisterExportService, sha256 } from './register-export.service.js';
 import {
   annualReceiptState,
+  monthHasBegun,
   monthToOpen,
   periodReceiptId,
   previousMonth,
@@ -152,7 +153,7 @@ export class RegisterDutiesService {
     await this.provider.signZeroReceipt(
       credentials,
       register.provider_register_id!,
-      periodReceiptId(register.id, month),
+      periodReceiptId(register.id, viennaDay(now)),
       month,
     );
     receipts = await this.refresh(register, credentials);
@@ -179,6 +180,8 @@ export class RegisterDutiesService {
 
   private async monthlyArchive(register: CashRegister, now: Date) {
     const month = viennaDay(now).slice(0, 7);
+    // At the same time as the receipts, so that the December archive is taken after the annual receipt.
+    if (!monthHasBegun(now)) return;
     if (register.in_use_from! >= viennaDayStart(`${month}-01`)) return;
     const period = previousMonth(month);
     const stored = await this.prisma.registerExport.findFirst({

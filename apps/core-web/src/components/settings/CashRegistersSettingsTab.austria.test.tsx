@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   setUp: vi.fn(),
   decommission: vi.fn(),
   markPrinted: vi.fn(),
+  role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING',
   download: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
@@ -23,6 +24,9 @@ const state = vi.hoisted(() => ({
 vi.mock('@/api/site-admin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/site-admin')>()),
   useAdminSites: () => ({ data: [{ id: 'site-1', name: 'Wien', legal_entity: { country_iso: 'AT' } }], isLoading: false }),
+}))
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: [{ id: 'site-1', name: 'Wien' }], isPending: false }),
 }))
 vi.mock('@/api/cash-registers', () => ({
   useSiteCashRegisters: () => state.query,
@@ -39,7 +43,7 @@ vi.mock('@/api/cash-registers', () => ({
 }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
-  return { useAccess: () => accessForRole('ADMIN') }
+  return { useAccess: () => accessForRole(state.role) }
 })
 vi.mock('@/components/finance/SettlementReceiptQr', () => ({
   SettlementReceiptQr: ({ data }: { data: string }) => <span data-testid="qr">{data}</span>,
@@ -95,6 +99,7 @@ const button = (name: string) => screen.queryByRole<HTMLButtonElement>('button',
 
 describe('CashRegistersSettingsTab, Austria (AUT-4498)', () => {
   beforeEach(() => {
+    state.role = 'ADMIN'
     answer()
     state.receipts = { data: [RECEIPT], isLoading: false }
     for (const mock of [state.saveUser, state.setUp, state.decommission, state.markPrinted, state.download, state.toastError, state.toastSuccess]) {
@@ -312,6 +317,33 @@ describe('CashRegistersSettingsTab, Austria (AUT-4498)', () => {
     fireEvent.click(button(t.export.log)!)
 
     expect(state.toastError).toHaveBeenCalledWith(t.export.failed)
+  })
+
+  it.each([
+    ['PENDING_SETUP', null],
+    ['ACTIVE', VERIFIED],
+  ])('WHEN accounting opens a register in state %s THEN it exports and sees no manage action', (stateName, verifiedAt) => {
+    state.role = 'ACCOUNTING'
+    answer({ state: stateName, startCheck: 'OK', serialNumber: 'FAKE-1' as never }, verifiedAt)
+    show()
+
+    expect(button(t.export.open)).toBeTruthy()
+    expect(button(t.receipt.open)).toBeTruthy()
+    for (const name of [t.createButton, t.finanzOnline.enter, t.setUp, t.checkAgain, t.decommission]) {
+      expect(button(name)).toBeNull()
+    }
+  })
+
+  it('WHEN accounting prints a receipt THEN it prints without recording the print', () => {
+    state.role = 'ACCOUNTING'
+    answer({ state: 'ACTIVE', startCheck: 'OK' })
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    show()
+    fireEvent.click(button(t.receipt.open)!)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.receipt.print }))
+
+    expect(print).toHaveBeenCalledTimes(1)
+    expect(state.markPrinted).not.toHaveBeenCalled()
   })
 
   it('has every Austrian text in German and English', () => {
