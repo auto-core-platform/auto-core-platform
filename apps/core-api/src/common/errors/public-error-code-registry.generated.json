@@ -2384,6 +2384,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LEGACY_NEGATIVE_TOTAL": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_LEGACY_PDF_PENDING": {
       "public": true,
       "params": []

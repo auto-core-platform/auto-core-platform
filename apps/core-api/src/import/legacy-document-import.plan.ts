@@ -105,6 +105,22 @@ function resolveSite(
   };
 }
 
+/** Totals are positive magnitudes for every document type, so a minus sign is worth a second look. */
+function negativeTotalWarning(
+  row: NormalizedLegacyDocument,
+): ImportRowIssue | null {
+  const fields = (['net_total', 'vat_total', 'gross_total'] as const).filter(
+    (field) => row[field].startsWith('-'),
+  );
+  return fields.length === 0
+    ? null
+    : {
+        code: 'IMPORT_LEGACY_NEGATIVE_TOTAL',
+        message: `Negative ${fields.join(', ')} is unusual for ${row.doc_type}; imported as stated`,
+        field: fields[0],
+      };
+}
+
 function planExistingDocument(
   rowNo: number,
   row: NormalizedLegacyDocument,
@@ -187,6 +203,10 @@ export function planLegacyDocumentRow(
     ),
     ...resolveSite(row, ctx, warnings),
   };
+  const negative = negativeTotalWarning(row);
+  if (negative) {
+    warnings.push(negative);
+  }
   if (row.pdf_asset_name) {
     warnings.push({
       code: 'IMPORT_LEGACY_PDF_PENDING',

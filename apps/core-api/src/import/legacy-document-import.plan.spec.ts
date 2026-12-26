@@ -34,6 +34,63 @@ const planDoc = (o: Record<string, string>, ctx: LegacyPlanContext) =>
 const planLine = (o: Record<string, string>, ctx: LegacyPlanContext) =>
   planLegacyLineRow(2, legacyLineRecord(o), LEGACY_LINE_MAPPING, ctx);
 
+describe('planLegacyDocumentRow negative totals (AUT-4310)', () => {
+  const negative = {
+    net_total: '-100.00',
+    vat_total: '-20.00',
+    gross_total: '-120.00',
+    vat_breakdown:
+      '[{"tax_code":"VAT20","vat_rate":"20.00","vat_note":null,"net":"-100.00","vat":"-20.00","gross":"-120.00"}]',
+  };
+
+  it.each([
+    [ImportEntityType.LEGACY_INVOICE, 'INVOICE'],
+    [ImportEntityType.LEGACY_INVOICE, 'CREDIT_MEMO'],
+    [ImportEntityType.LEGACY_SERVICE_ORDER, 'SERVICE_ORDER'],
+    [ImportEntityType.LEGACY_SERVICE_ORDER, 'QUOTE'],
+    [ImportEntityType.LEGACY_SERVICE_ORDER, 'WARRANTY_CLAIM'],
+    [ImportEntityType.LEGACY_SERVICE_ORDER, 'SERVICE_CONTRACT'],
+    [ImportEntityType.LEGACY_SERVICE_ORDER, 'TYRE_ORDER'],
+  ] as const)(
+    '%s warns, not errors, for a negative %s',
+    (entityType, doc_type) => {
+      const result = planDoc(
+        { doc_type, ...negative },
+        context({ entityType }),
+      );
+      expect(result.action).toBe(ImportRowAction.CREATE);
+      expect(result.errors).toEqual([]);
+      expect(result.warnings).toEqual([
+        {
+          code: 'IMPORT_LEGACY_NEGATIVE_TOTAL',
+          message: `Negative net_total, vat_total, gross_total is unusual for ${doc_type}; imported as stated`,
+          field: 'net_total',
+        },
+      ]);
+      expect(result.normalized).toMatchObject({ gross_total: '-120.00' });
+    },
+  );
+
+  it('names only the negative column', () => {
+    const result = planDoc(
+      {
+        net_total: '100.00',
+        vat_total: '-20.00',
+        gross_total: '80.00',
+        vat_breakdown:
+          '[{"tax_code":"VAT20","vat_rate":"20.00","vat_note":null,"net":"100.00","vat":"-20.00","gross":"80.00"}]',
+      },
+      context(),
+    );
+    expect(result.warnings.map((w) => [w.field, w.message])).toEqual([
+      [
+        'vat_total',
+        'Negative vat_total is unusual for INVOICE; imported as stated',
+      ],
+    ]);
+  });
+});
+
 describe('planLegacyDocumentRow', () => {
   it('creates a linked document', () => {
     const result = planDoc({}, context());

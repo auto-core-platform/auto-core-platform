@@ -468,13 +468,13 @@ New-file scalar exceptions (signed historical amounts, strict JSON cells and dom
                 "maximum": 2147483647
               },
               "net": {
-                "$ref": "#/$defs/amount"
+                "$ref": "#/$defs/signedAmount"
               },
               "vat": {
-                "$ref": "#/$defs/amount"
+                "$ref": "#/$defs/signedAmount"
               },
               "gross": {
-                "$ref": "#/$defs/amount"
+                "$ref": "#/$defs/signedAmount"
               }
             }
           }

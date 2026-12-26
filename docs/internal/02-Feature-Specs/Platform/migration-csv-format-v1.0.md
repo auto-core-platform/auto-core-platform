@@ -335,9 +335,9 @@ The owners must add exact columns, enum sets, signs, reference resolution, raw-b
               "year_month": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
               "doc_type": { "enum": ["INVOICE", "CREDIT_MEMO"] },
               "row_count": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
-              "net": { "$ref": "#/$defs/amount" },
-              "vat": { "$ref": "#/$defs/amount" },
-              "gross": { "$ref": "#/$defs/amount" }
+              "net": { "$ref": "#/$defs/signedAmount" },
+              "vat": { "$ref": "#/$defs/signedAmount" },
+              "gross": { "$ref": "#/$defs/signedAmount" }
             }
           }
         }
