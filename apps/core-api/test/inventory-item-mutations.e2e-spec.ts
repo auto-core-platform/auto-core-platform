@@ -214,7 +214,10 @@ describe('Inventory item mutations (e2e)', () => {
     const onHand = async () =>
       Number(
         (
-          await createTenantAwarePrisma(prisma, tenantId).inventoryStock.findFirstOrThrow({
+          await createTenantAwarePrisma(
+            prisma,
+            tenantId,
+          ).inventoryStock.findFirstOrThrow({
             where: {
               catalog_item_id: catalogItemId,
               location_id: binLocationId,
@@ -225,10 +228,12 @@ describe('Inventory item mutations (e2e)', () => {
 
     beforeEach(async () => {
       await receive(1).expect(204);
-      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany({
-        where: { catalog_item_id: catalogItemId, location_id: binLocationId },
-        data: { quantity_on_hand: FULL_BIN },
-      });
+      await createTenantAwarePrisma(prisma, tenantId).inventoryStock.updateMany(
+        {
+          where: { catalog_item_id: catalogItemId, location_id: binLocationId },
+          data: { quantity_on_hand: FULL_BIN },
+        },
+      );
     });
 
     it.each([
@@ -361,7 +366,10 @@ describe('Inventory item mutations (e2e)', () => {
 
     it('never returns bookings of another item or another tenant', async () => {
       await seedLedger(catalogItemId);
-      const foreign = await createTestTenant(prisma, 'inventory-history-foreign');
+      const foreign = await createTestTenant(
+        prisma,
+        'inventory-history-foreign',
+      );
       try {
         const foreignToken = createTestAuthToken(app.get(AuthService), foreign);
         const response = await request(app.getHttpServer())
@@ -381,17 +389,27 @@ describe('Inventory item mutations (e2e)', () => {
       { role: 'SALES', status: 200 },
       { role: 'ACCOUNTING', status: 403 },
       { role: 'TECH', status: 403 },
-    ])('answers GET /inventory/:id/history with $status for role $role', async ({ role, status }) => {
-      await runWithTenantContext(tenantId, async () => {
-        await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
-      });
-      const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+    ])(
+      'answers GET /inventory/:id/history with $status for role $role',
+      async ({ role, status }) => {
+        await runWithTenantContext(tenantId, async () => {
+          await prisma.tenantMember.updateMany({
+            where: { tenant_id: tenantId },
+            data: { role },
+          });
+        });
+        const token = createTestAuthToken(
+          app.get(AuthService),
+          { ...testTenant, role },
+          { role },
+        );
 
-      await request(app.getHttpServer())
-        .get(`/api/inventory/${catalogItemId}/history`)
-        .set('Authorization', `Bearer ${token}`)
-        .expect(status);
-    });
+        await request(app.getHttpServer())
+          .get(`/api/inventory/${catalogItemId}/history`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(status);
+      },
+    );
   });
 
   it('rejects adjustments that would drive stock negative', async () => {
@@ -463,51 +481,74 @@ describe('Inventory item mutations (e2e)', () => {
     { role: 'SALES', status: 403 },
     { role: 'ADMIN', status: 204 },
     { role: 'OWNER', status: 204 },
-  ])('answers count-mode POST /inventory/:id/adjust with $status for role $role', async ({ role, status }) => {
-    await runWithTenantContext(tenantId, async () => {
-      await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
-    });
-    const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+  ])(
+    'answers count-mode POST /inventory/:id/adjust with $status for role $role',
+    async ({ role, status }) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId },
+          data: { role },
+        });
+      });
+      const token = createTestAuthToken(
+        app.get(AuthService),
+        { ...testTenant, role },
+        { role },
+      );
 
-    await request(app.getHttpServer())
-      .post(`/api/inventory/${catalogItemId}/adjust`)
-      .set('Authorization', `Bearer ${token}`)
-      .send({
-        locationId: binLocationId,
-        countedQuantity: 4,
-        expectedQuantity: 0,
-        reason: StockAdjustmentReason.INVENTORY_COUNT,
-        unitCost: 4.5,
-        overrideReason: 'count',
-      })
-      .expect(status);
+      await request(app.getHttpServer())
+        .post(`/api/inventory/${catalogItemId}/adjust`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          locationId: binLocationId,
+          countedQuantity: 4,
+          expectedQuantity: 0,
+          reason: StockAdjustmentReason.INVENTORY_COUNT,
+          unitCost: 4.5,
+          overrideReason: 'count',
+        })
+        .expect(status);
 
-    const stock = await createTenantAwarePrisma(prisma, tenantId).inventoryStock.findFirst({
-      where: { catalog_item_id: catalogItemId, location_id: binLocationId },
-    });
-    expect(Number(stock?.quantity_on_hand ?? 0)).toBe(status === 204 ? 4 : 0);
-  });
+      const stock = await createTenantAwarePrisma(
+        prisma,
+        tenantId,
+      ).inventoryStock.findFirst({
+        where: { catalog_item_id: catalogItemId, location_id: binLocationId },
+      });
+      expect(Number(stock?.quantity_on_hand ?? 0)).toBe(status === 204 ? 4 : 0);
+    },
+  );
 
   it.each<{ role: TenantMemberRole; status: number }>([
     { role: 'TECH', status: 403 },
     { role: 'SALES', status: 403 },
     { role: 'ADMIN', status: 200 },
     { role: 'OWNER', status: 200 },
-  ])('answers GET /inventory/:id/adjustment-valuation with $status for role $role', async ({ role, status }) => {
-    await runWithTenantContext(tenantId, async () => {
-      await prisma.tenantMember.updateMany({ where: { tenant_id: tenantId }, data: { role } });
-    });
-    const token = createTestAuthToken(app.get(AuthService), { ...testTenant, role }, { role });
+  ])(
+    'answers GET /inventory/:id/adjustment-valuation with $status for role $role',
+    async ({ role, status }) => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId },
+          data: { role },
+        });
+      });
+      const token = createTestAuthToken(
+        app.get(AuthService),
+        { ...testTenant, role },
+        { role },
+      );
 
-    const res = await request(app.getHttpServer())
-      .get(`/api/inventory/${catalogItemId}/adjustment-valuation`)
-      .query({ locationId: binLocationId })
-      .set('Authorization', `Bearer ${token}`)
-      .expect(status);
+      const res = await request(app.getHttpServer())
+        .get(`/api/inventory/${catalogItemId}/adjustment-valuation`)
+        .query({ locationId: binLocationId })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(status);
 
-    if (status === 200) expect(res.body.quantityOnHand).toBe('0');
-    else expect(res.body).not.toHaveProperty('quantityOnHand');
-  });
+      if (status === 200) expect(res.body.quantityOnHand).toBe('0');
+      else expect(res.body).not.toHaveProperty('quantityOnHand');
+    },
+  );
 
   // AUT-886: the bulk price change on the parts list sends one PATCH per selected part and relies on this per-record 403.
   it.each<{ role: TenantMemberRole; status: number }>([
@@ -581,7 +622,12 @@ describe('Inventory item mutations (e2e)', () => {
         await request(app.getHttpServer())
           .post('/api/inventory')
           .set('Authorization', `Bearer ${token}`)
-          .send({ sku: SKU, name: 'Tresenartikel', cost_price: 1, retail_price: 2 })
+          .send({
+            sku: SKU,
+            name: 'Tresenartikel',
+            cost_price: 1,
+            retail_price: 2,
+          })
           .expect(status);
 
         const stored = await createTenantAwarePrisma(
@@ -790,7 +836,10 @@ describe('Inventory item mutations (e2e)', () => {
 
       await adjustStock({ quantity: 3, reason: StockAdjustmentReason.FOUND });
 
-      await adjustStock({ quantity: -2, reason: StockAdjustmentReason.BREAKAGE });
+      await adjustStock({
+        quantity: -2,
+        reason: StockAdjustmentReason.BREAKAGE,
+      });
 
       const history = await readLedger();
 
@@ -850,7 +899,10 @@ describe('Inventory item mutations (e2e)', () => {
         },
       });
 
-      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.INVENTORY_COUNT });
+      await adjustStock({
+        quantity: 2,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+      });
 
       const history = await readLedger();
 
@@ -934,7 +986,10 @@ describe('Inventory item mutations (e2e)', () => {
         data: { cost_price: null },
       });
 
-      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT }, 400);
+      await adjustStock(
+        { quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT },
+        400,
+      );
 
       await adjustStock({ quantity: 1, reason: 'Free text reason' }, 400);
 
@@ -951,7 +1006,12 @@ describe('Inventory item mutations (e2e)', () => {
         data: { cost_price: null },
       });
 
-      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.FOUND, unitCost: 11.25, overrideReason: 'Initial inventory valuation' });
+      await adjustStock({
+        quantity: 2,
+        reason: StockAdjustmentReason.FOUND,
+        unitCost: 11.25,
+        overrideReason: 'Initial inventory valuation',
+      });
 
       const history = await readLedger();
 
@@ -972,16 +1032,34 @@ describe('Inventory item mutations (e2e)', () => {
       });
 
       try {
-        await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 99.0, overrideReason: 'Unauthorized override' }, 403);
+        await adjustStock(
+          {
+            quantity: 1,
+            reason: StockAdjustmentReason.INVENTORY_COUNT,
+            unitCost: 99.0,
+            overrideReason: 'Unauthorized override',
+          },
+          403,
+        );
 
-        await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT });
+        await adjustStock({
+          quantity: 1,
+          reason: StockAdjustmentReason.INVENTORY_COUNT,
+        });
       } finally {
         spy.mockRestore();
       }
     });
 
     it('Scenario 8: returns 400 when overriding automatic value without overrideReason', async () => {
-      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 9.99 }, 400);
+      await adjustStock(
+        {
+          quantity: 1,
+          reason: StockAdjustmentReason.INVENTORY_COUNT,
+          unitCost: 9.99,
+        },
+        400,
+      );
 
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
       const count = await tenantPrisma.inventoryTransaction.count({
@@ -991,9 +1069,15 @@ describe('Inventory item mutations (e2e)', () => {
     });
 
     it('Scenario 9: requires note when reason is OTHER, optional for other reasons', async () => {
-      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.OTHER, note: '   ' }, 400);
+      await adjustStock(
+        { quantity: 1, reason: StockAdjustmentReason.OTHER, note: '   ' },
+        400,
+      );
 
-      await adjustStock({ quantity: 1, reason: StockAdjustmentReason.SHRINKAGE });
+      await adjustStock({
+        quantity: 1,
+        reason: StockAdjustmentReason.SHRINKAGE,
+      });
     });
 
     it('Scenario 10, 11 & Anti-criterion 4: reverses an adjustment once via Gegenbuchung, restoring stock and valuation without mutating original', async () => {
@@ -1007,7 +1091,11 @@ describe('Inventory item mutations (e2e)', () => {
         .send({ locationId: binLocationId, quantity: 4 })
         .expect(204);
 
-      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.FOUND, note: 'Found on shelf B' });
+      await adjustStock({
+        quantity: 2,
+        reason: StockAdjustmentReason.FOUND,
+        note: 'Found on shelf B',
+      });
 
       const historyBefore = await readLedger();
       const originalTx = historyBefore.body.data.find(
@@ -1068,7 +1156,12 @@ describe('Inventory item mutations (e2e)', () => {
 
       // Reversing an override whose unit cost differs from the prior average
       // also restores both average_unit_cost and valued_quantity (4 @ 4.5 -> +2 @ 10.5 -> 6 @ 6.5 -> reverse -> 4 @ 4.5).
-      await adjustStock({ quantity: 2, reason: StockAdjustmentReason.INVENTORY_COUNT, unitCost: 10.5, overrideReason: 'Special batch cost' });
+      await adjustStock({
+        quantity: 2,
+        reason: StockAdjustmentReason.INVENTORY_COUNT,
+        unitCost: 10.5,
+        overrideReason: 'Special batch cost',
+      });
 
       const valuationAfterOverride =
         await tenantPrisma.inventoryValuation.findFirstOrThrow({
@@ -1138,6 +1231,135 @@ describe('Inventory item mutations (e2e)', () => {
           where: { id: txRow.id },
         }),
       ).rejects.toThrow(/immutable/i);
+    });
+  });
+  describe('EAN, OEM numbers and successor (AUT-3132)', () => {
+    const EAN = '4006381333931';
+    const auth = () => ({ Authorization: `Bearer ${authTokenAdmin}` });
+    const create = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/inventory')
+        .set(auth())
+        .send({ cost_price: 1, retail_price: 2, name: 'Part', ...body });
+    const patch = (id: string, body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .patch(`/api/inventory/${id}`)
+        .set(auth())
+        .send({
+          sku: 'DEMO-PART-001',
+          name: 'Demo filter',
+          cost_price: 4.5,
+          retail_price: 9.99,
+          ...body,
+        });
+    const detail = async (id: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/inventory/${id}`)
+          .set(auth())
+          .expect(200)
+      ).body as Record<string, unknown>;
+
+    it('stores them on create, finds the article by EAN and shows them in the detail', async () => {
+      const created = await create({
+        sku: 'NEW-EAN',
+        ean: ` ${EAN} `,
+        oem_numbers: ['04E 115 561 H'],
+        superseded_by_id: catalogItemId,
+      }).expect(201);
+      const id = (created.body as { id: string }).id;
+
+      await expect(detail(id)).resolves.toMatchObject({
+        ean: EAN,
+        oem_numbers: ['04E 115 561 H'],
+        superseded_by: { id: catalogItemId, sku: 'DEMO-PART-001' },
+      });
+      const found = await request(app.getHttpServer())
+        .get('/api/inventory')
+        .query({ search: '04e115561h' })
+        .set(auth())
+        .expect(200);
+      expect((found.body as { data: { id: string }[] }).data[0]?.id).toBe(id);
+    });
+
+    it('edits and clears them; an omitted field stays', async () => {
+      await patch(catalogItemId, {
+        ean: EAN,
+        oem_numbers: ['A 1', 'B 2'],
+      }).expect(200);
+      await patch(catalogItemId, {}).expect(200);
+      await expect(detail(catalogItemId)).resolves.toMatchObject({
+        ean: EAN,
+        oem_numbers: ['A 1', 'B 2'],
+      });
+
+      await patch(catalogItemId, { ean: null, oem_numbers: [] }).expect(200);
+      await expect(detail(catalogItemId)).resolves.toMatchObject({
+        ean: null,
+        oem_numbers: [],
+      });
+    });
+
+    it('refuses a second article with the same EAN in the tenant, not in another one', async () => {
+      await patch(catalogItemId, { ean: EAN }).expect(200);
+      const refused = await create({ sku: 'DUP-EAN', ean: EAN }).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'INVENTORY_ITEM_EAN_EXISTS',
+        sku: 'DEMO-PART-001',
+        itemId: catalogItemId,
+      });
+
+      const other = await createTestTenant(prisma, 'inventory-mutations-other');
+      try {
+        await request(app.getHttpServer())
+          .post('/api/inventory')
+          .set({
+            Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), other)}`,
+          })
+          .send({
+            sku: 'DUP-EAN',
+            name: 'Part',
+            cost_price: 1,
+            retail_price: 2,
+            ean: EAN,
+          })
+          .expect(201);
+        await create({
+          sku: 'FOREIGN',
+          superseded_by_id: (
+            await createTenantAwarePrisma(
+              prisma,
+              other.tenantId,
+            ).catalogItem.findFirstOrThrow({
+              where: { tenant_id: other.tenantId },
+            })
+          ).id,
+        })
+          .expect(400)
+          .expect((response) =>
+            expect(response.body).toMatchObject({
+              code: 'INVENTORY_ITEM_SUCCESSOR_NOT_FOUND',
+            }),
+          );
+      } finally {
+        await cleanupTestTenantGraph(prisma, other.tenantId);
+      }
+    });
+
+    it('refuses a successor that leads back (A -> B -> A)', async () => {
+      const created = await create({
+        sku: 'B-PART',
+        superseded_by_id: catalogItemId,
+      }).expect(201);
+      const refused = await patch(catalogItemId, {
+        superseded_by_id: (created.body as { id: string }).id,
+      }).expect(400);
+      expect(refused.body).toMatchObject({
+        code: 'INVENTORY_ITEM_SUCCESSOR_CYCLE',
+      });
+      await expect(detail(catalogItemId)).resolves.toMatchObject({
+        superseded_by: null,
+      });
     });
   });
 });

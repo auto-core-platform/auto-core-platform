@@ -1,6 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsInt,
+  IsUUID,
+  MaxLength,
   IsOptional,
   IsString,
   Max,
@@ -17,6 +21,11 @@ import {
 
 import { INVENTORY_UNITS } from '../inventory-unit.js';
 import { InventoryPrice } from './inventory-price.js';
+import {
+  CATALOG_ITEM_EAN_MAX_LENGTH,
+  CATALOG_ITEM_OEM_NUMBER_MAX_LENGTH,
+  CATALOG_ITEM_OEM_NUMBERS_MAX,
+} from '../catalog-item-numbers.js';
 
 export class UpdateInventoryItemDto {
   @ApiProperty()
@@ -64,6 +73,37 @@ export class UpdateInventoryItemDto {
   @Min(1)
   @IsOptional()
   revenue_group_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Barcode (EAN/GTIN), unique within the tenant. Omitted keeps the value, null clears it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_ITEM_EAN_MAX_LENGTH)
+  ean?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'OEM numbers. Omitted keeps the list, an empty one clears it.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(CATALOG_ITEM_OEM_NUMBERS_MAX)
+  @IsString({ each: true })
+  @MaxLength(CATALOG_ITEM_OEM_NUMBER_MAX_LENGTH, { each: true })
+  oem_numbers?: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Successor article that replaces this one. Omitted keeps the value, null clears it.',
+  })
+  @IsOptional()
+  @IsUUID()
+  superseded_by_id?: string | null;
 
   @ApiPropertyOptional({
     type: 'integer',

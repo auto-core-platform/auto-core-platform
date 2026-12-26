@@ -10,6 +10,7 @@ import { PriceMarginHint } from '@/components/inventory/PriceMarginHint'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
 import { RevenueGroupSelect } from '@/components/inventory/RevenueGroupSelect'
+import { ItemNumbersFields } from './ItemNumbersFields'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
@@ -107,7 +108,7 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
 
   const prices = checkPrices(values.cost, values.retail)
   const priceReason = prices.cost === null || prices.retail === null ? t('dialogs.editItem.priceInvalid') : null
-  const { errors, pending, handleSubmit } = useSaveItemEdit(item.id, form, prices, onSaved)
+  const { errors, eanConflict, pending, handleSubmit } = useSaveItemEdit(item.id, form, prices, onSaved)
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
@@ -156,6 +157,7 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
           currentRetail={parseEuroInput(values.retail)}
           onApply={(price) => set('retail', String(price))}
         />
+        <ItemNumbersFields idPrefix="edit" value={values} onChange={form.patch} eanConflict={eanConflict} onOpenConflict={onSaved} itemId={item.id} />
       </div>
       <DialogFooter>
         <div className="flex flex-col gap-1 sm:items-end">

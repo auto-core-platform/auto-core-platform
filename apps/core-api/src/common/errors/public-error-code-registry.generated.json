@@ -3233,6 +3233,14 @@
         "uncountedCount"
       ]
     },
+    "INVENTORY_ITEM_EAN_EXISTS": {
+      "public": true,
+      "params": [
+        "ean",
+        "sku",
+        "itemId"
+      ]
+    },
     "INVENTORY_ITEM_SKU_EXISTS": {
       "public": true,
       "params": [
@@ -3242,6 +3250,14 @@
       "nullableParams": [
         "itemId"
       ]
+    },
+    "INVENTORY_ITEM_SUCCESSOR_CYCLE": {
+      "public": true,
+      "params": []
+    },
+    "INVENTORY_ITEM_SUCCESSOR_NOT_FOUND": {
+      "public": true,
+      "params": []
     },
     "INVENTORY_MUTATION_FORBIDDEN": {
       "public": true,

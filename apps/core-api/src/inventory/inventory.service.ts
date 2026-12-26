@@ -48,6 +48,13 @@ import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { findStockAtSite } from './inventory-site-stock.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import {
+  assertItemNumbersAllowed,
+  itemNumbersData,
+  needsItemNumberChecks,
+  normalizeItemNumbers,
+  type ItemNumbersInput,
+} from './catalog-item-numbers.js';
 
 function buildCatalogItemInclude(
   tenantId: string,
@@ -691,7 +698,7 @@ export class InventoryService {
   }
 
   async createItem(
-    data: {
+    data: ItemNumbersInput & {
       sku: string;
       name: string;
       cost_price: number;
@@ -701,7 +708,14 @@ export class InventoryService {
       revenue_group_id?: number;
     },
     tx?: Prisma.TransactionClient,
-  ) {
+  ): Promise<ReturnType<typeof toCatalogItemResponseDto>> {
+    const numbers = normalizeItemNumbers(data);
+    // The EAN and successor checks hold a lock until the row is written.
+    if (!tx && needsItemNumberChecks(numbers)) {
+      return await this.prisma.$transaction((client) =>
+        this.createItem(data, client),
+      );
+    }
     const unit = assertInventoryUnit(data.unit ?? 'pcs');
     const db = tx ?? this.prisma;
     const tenantId = await this.tenantContext.getTenantId();
@@ -738,6 +752,7 @@ export class InventoryService {
     );
     const sku = data.sku.trim();
     await this.assertSkuFree(db, tenantId, sku);
+    if (tx) await assertItemNumbersAllowed(tx, tenantId, null, numbers);
 
     try {
       const catalogItem = await db.catalogItem.create({
@@ -750,6 +765,7 @@ export class InventoryService {
           unit,
           brand_id: data.brandId,
           revenue_group_id: revenueGroupId,
+          ...itemNumbersData(numbers),
         },
       });
       return toCatalogItemResponseDto(catalogItem);

@@ -34,6 +34,10 @@ export function EditItemConflictNotice({
         ? (groups?.find((group) => group.id === current.revenue_group_id)?.name ?? '–')
         : t('revenueGroup.none'),
     ],
+    ean: [t('itemNumbers.ean'), current.ean ?? '–'],
+    oemNumbers: [t('itemNumbers.oem'), current.oem_numbers?.join(', ') || '–'],
+    oemDraft: [t('itemNumbers.oem'), current.oem_numbers?.join(', ') || '–'],
+    successor: [t('itemNumbers.successor'), current.superseded_by?.sku ?? '–'],
   }
   return (
     <div ref={ref} role="alert" className="rounded-md border border-destructive/50 p-2 text-sm text-destructive">

@@ -21,6 +21,13 @@ import {
   skuTakenError,
 } from './catalog-item-sku.js';
 import {
+  assertItemNumbersAllowed,
+  itemNumbersData,
+  normalizeItemNumbers,
+  toOemNumberList,
+  type ItemNumbers,
+} from './catalog-item-numbers.js';
+import {
   AuditLogAction,
   PartsReservationKind,
   PartsReservationStatus,
@@ -71,6 +78,31 @@ import type {
 import Decimal = Prisma.Decimal;
 
 const MANUAL_RECEIPT_REFERENCE = 'manual-receipt';
+
+/** Unchanged values are not checked again, so an old duplicate or circle does not block other edits. */
+function changedItemNumbers(
+  existing: { ean: string | null; superseded_by_id: string | null },
+  numbers: ItemNumbers,
+): ItemNumbers {
+  return {
+    ...(numbers.ean === existing.ean ? {} : { ean: numbers.ean }),
+    ...(numbers.superseded_by_id === existing.superseded_by_id
+      ? {}
+      : { superseded_by_id: numbers.superseded_by_id }),
+  };
+}
+
+function auditItemNumbers(item: {
+  ean: string | null;
+  oem_numbers: Prisma.JsonValue;
+  superseded_by_id: string | null;
+}) {
+  return {
+    ean: item.ean,
+    oem_numbers: toOemNumberList(item.oem_numbers),
+    superseded_by_id: item.superseded_by_id,
+  };
+}
 
 @Injectable()
 export class InventoryItemMutationsService {
@@ -539,7 +571,9 @@ export class InventoryItemMutationsService {
       brand_id: existing.brand_id,
       revenue_group_id: existing.revenue_group_id,
       unit: existing.unit,
+      ...auditItemNumbers(existing),
     };
+    const numbers = normalizeItemNumbers(dto);
 
     return await this.prisma
       .$transaction(async (tx) => {
@@ -549,6 +583,12 @@ export class InventoryItemMutationsService {
           itemId,
           existing.unit,
           unit,
+        );
+        await assertItemNumbersAllowed(
+          tx,
+          tenantId,
+          itemId,
+          changedItemNumbers(existing, numbers),
         );
         const updated = await tx.catalogItem.update({
           where: {
@@ -566,6 +606,7 @@ export class InventoryItemMutationsService {
               ? {}
               : { revenue_group_id: dto.revenue_group_id }),
             ...(unit === undefined ? {} : { unit }),
+            ...itemNumbersData(numbers),
           },
         });
 
@@ -584,6 +625,7 @@ export class InventoryItemMutationsService {
               brand_id: updated.brand_id,
               revenue_group_id: updated.revenue_group_id,
               unit: updated.unit,
+              ...auditItemNumbers(updated),
             },
           },
           tx,

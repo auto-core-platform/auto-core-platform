@@ -9,6 +9,9 @@ import {
   IsInt,
   IsUUID,
   ValidateNested,
+  ArrayMaxSize,
+  IsArray,
+  MaxLength,
 } from 'class-validator';
 import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../stock-quantity-limit.js';
 import { INVENTORY_UNITS } from '../inventory-unit.js';
@@ -20,6 +23,11 @@ import {
   CATALOG_ITEM_SKU_MAX_LENGTH,
 } from './inventory-item-text.js';
 import { InventoryPrice } from './inventory-price.js';
+import {
+  CATALOG_ITEM_EAN_MAX_LENGTH,
+  CATALOG_ITEM_OEM_NUMBER_MAX_LENGTH,
+  CATALOG_ITEM_OEM_NUMBERS_MAX,
+} from '../catalog-item-numbers.js';
 
 export class InitialStockDto {
   @IsUUID()
@@ -67,6 +75,37 @@ export class CreateInventoryItemDto {
   @Min(1)
   @IsOptional()
   revenue_group_id?: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Barcode (EAN/GTIN), unique within the tenant.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CATALOG_ITEM_EAN_MAX_LENGTH)
+  ean?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'OEM numbers.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(CATALOG_ITEM_OEM_NUMBERS_MAX)
+  @IsString({ each: true })
+  @MaxLength(CATALOG_ITEM_OEM_NUMBER_MAX_LENGTH, { each: true })
+  oem_numbers?: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Successor article that replaces this one.',
+  })
+  @IsOptional()
+  @IsUUID()
+  superseded_by_id?: string | null;
 
   /** Optional opening stock, booked in the same transaction as the create (same ledger path as "receive"). */
   @IsOptional()

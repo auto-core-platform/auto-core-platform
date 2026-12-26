@@ -1,6 +1,7 @@
 import type { CreateInventoryItemInput } from '@/api/inventory'
 import { getBadRequestFields } from '@/api/api-error'
 import { getErrorStatus } from '@/lib/error-utils'
+import { eanConflictOf, type EanConflict } from '@/components/inventory/item-numbers'
 
 export type AddItemField = 'sku' | 'name' | 'cost_price' | 'retail_price'
 /** Error kinds shown at a field; the dialog maps them to its copy. */
@@ -8,7 +9,7 @@ export type AddItemFieldError = 'required' | 'priceMin' | 'skuTaken' | 'invalid'
 export type AddItemFieldErrors = Partial<Record<AddItemField, AddItemFieldError>>
 
 /** A refused create handed back to the dialog: what was entered and what the server objected to. */
-export type AddItemDraft = { payload: CreateInventoryItemInput; errors: AddItemFieldErrors }
+export type AddItemDraft = { payload: CreateInventoryItemInput; errors: AddItemFieldErrors; eanConflict?: EanConflict | null }
 
 const FIELDS: AddItemField[] = ['sku', 'name', 'cost_price', 'retail_price']
 
@@ -36,6 +37,7 @@ export function validateAddItem(raw: { sku: string; name: string; cost_price: st
 
 /** Maps a refused create onto fields: a 400 names its fields, a 409 means the SKU exists. */
 export function describeAddItemFieldErrors(error: unknown): AddItemFieldErrors {
+  if (eanConflictOf(error)) return {}
   if (getErrorStatus(error) === 409) return { sku: 'skuTaken' }
   const errors: AddItemFieldErrors = {}
   for (const field of getBadRequestFields(error)) {

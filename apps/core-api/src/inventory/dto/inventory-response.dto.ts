@@ -209,6 +209,12 @@ export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
   })
   available_successor?: InventoryAvailableSuccessorDto | null;
 
+  @ApiProperty({ type: String, nullable: true })
+  ean!: string | null;
+
+  @ApiProperty({ type: [String] })
+  oem_numbers!: string[];
+
   @ApiProperty({
     description:
       'True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554).',

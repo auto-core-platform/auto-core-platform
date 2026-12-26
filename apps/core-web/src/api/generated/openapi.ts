@@ -15705,6 +15705,15 @@ export interface components {
             brandId?: number;
             /** @description Revenue group of the tenant; omitted keeps the current group, null clears it. */
             revenue_group_id?: number | null;
+            /** @description Barcode (EAN/GTIN), unique within the tenant. Omitted keeps the value, null clears it. */
+            ean?: string | null;
+            /** @description OEM numbers. Omitted keeps the list, an empty one clears it. */
+            oem_numbers?: string[];
+            /**
+             * Format: uuid
+             * @description Successor article that replaces this one. Omitted keeps the value, null clears it.
+             */
+            superseded_by_id?: string | null;
             /** @description Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values. */
             revision?: number;
         };
@@ -15868,6 +15877,8 @@ export interface components {
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
             /** @description End of the supersession chain with its available quantity */
             available_successor?: components["schemas"]["InventoryAvailableSuccessorDto"] | null;
+            ean: string | null;
+            oem_numbers: string[];
             /** @description True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554). */
             unit_locked: boolean;
         };
@@ -15974,6 +15985,15 @@ export interface components {
              * @enum {string}
              */
             unit: "pcs" | "l" | "m" | "kg" | "set";
+            /** @description Barcode (EAN/GTIN), unique within the tenant. */
+            ean?: string | null;
+            /** @description OEM numbers. */
+            oem_numbers?: string[];
+            /**
+             * Format: uuid
+             * @description Successor article that replaces this one.
+             */
+            superseded_by_id?: string | null;
         };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */

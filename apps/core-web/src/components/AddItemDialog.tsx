@@ -32,6 +32,8 @@ import {
     type InitialStockErrors,
     parseInitialStock,
 } from "@/components/inventory/InitialStockFields"
+import { useAddItemNumbers } from "@/components/inventory/useAddItemNumbers"
+import { ItemNumbersFields } from "@/components/inventory/ItemNumbersFields"
 import { validateAddItem, type AddItemDraft, type AddItemField, type AddItemFieldErrors } from "@/components/add-item-form"
 
 /** Looks the SKU up when the field is left; a failed lookup stays silent (the create still answers). */
@@ -82,6 +84,8 @@ export function AddItemDialog({
     const [stockErrors, setStockErrors] = React.useState<InitialStockErrors>({})
     const [errors, setErrors] = React.useState<AddItemFieldErrors>({})
     const skuDuplicate = useSkuDuplicate()
+    const numbers = useAddItemNumbers()
+    const { restore: restoreNumbers } = numbers
 
     React.useEffect(() => {
         if (!draft) return
@@ -100,10 +104,11 @@ export function AddItemDialog({
                 ? { locationId: payload.initial_stock.locationId, quantity: String(payload.initial_stock.quantity) }
                 : EMPTY_INITIAL_STOCK,
         )
+        restoreNumbers(payload, draft.eanConflict ?? null)
         setErrors(draft.errors)
         setOpen(true)
         onDraftConsumed?.()
-    }, [draft, onDraftConsumed, resetRevenueGroup])
+    }, [draft, onDraftConsumed, resetRevenueGroup, restoreNumbers])
 
     const handleOpenChange = (next: boolean) => {
         setOpen(next)
@@ -116,6 +121,7 @@ export function AddItemDialog({
             resetRevenueGroup(undefined)
             setInitialStock(EMPTY_INITIAL_STOCK)
             setStockErrors({})
+            numbers.reset()
         }
     }
 
@@ -137,7 +143,7 @@ export function AddItemDialog({
             setErrors(result.errors)
             return
         }
-        onCreate({ ...result.input, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}) })
+        onCreate({ ...result.input, brandId: selectedBrandId, unit, ...(revenueGroup.value === null ? {} : { revenue_group_id: revenueGroup.value }), ...(stock && 'initial_stock' in stock ? { initial_stock: stock.initial_stock } : {}), ...numbers.payload() })
         handleOpenChange(false)
     }
 
@@ -230,6 +236,7 @@ export function AddItemDialog({
                             currentRetail={parseDecimalInput(values.retail_price)}
                             onApply={(price) => setValues((prev) => ({ ...prev, retail_price: String(price) }))}
                         />
+                        <ItemNumbersFields idPrefix="add" value={numbers.value} onChange={numbers.patch} eanConflict={numbers.eanConflict} onOpenConflict={() => handleOpenChange(false)} />
                         {canReceive ? (
                             <div className="grid min-w-0 gap-2">
                                 <p className="text-sm font-medium">{t('inventory:addItemDialog.initialStock.heading')}</p>
