@@ -43,7 +43,8 @@ COPY apps/core-web/package.json ./apps/core-web/
 RUN npm ci --omit=dev --workspace=core-api --include-workspace-root=false \
     && npm cache clean --force
 
-# PDF worker: the same pinned Node image as the API plus the Typst toolchain, no browser (ADR-0055).
+# PDF worker: the same pinned Node image as the API plus the Typst toolchain and the pinned pikepdf/qpdf
+# hybrid packaging (AUT-4298), no browser and no JVM (ADR-0055).
 FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS worker
 
 COPY .nvmrc /usr/local/etc/nvmrc
@@ -56,6 +57,16 @@ WORKDIR /usr/src/app
 ENV NODE_ENV=production
 ENV ACP_WORKER_MODE=pdf
 ENV TYPST_HOME=/opt/typst
+ENV PDF_PACKAGER_PYTHON=/opt/pdf-packager/bin/python
+
+# Factur-X hybrids: CPython with the hash-pinned wheels of pdf-packager/requirements.txt.
+COPY apps/core-api/pdf-packager ./apps/core-api/pdf-packager
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 python3-venv \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m venv /opt/pdf-packager \
+    && /opt/pdf-packager/bin/pip install --no-cache-dir --require-hashes \
+        -r apps/core-api/pdf-packager/requirements.txt
 
 COPY --from=builder /opt/typst /opt/typst
 COPY --from=prod-deps /usr/src/app ./

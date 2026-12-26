@@ -1,3 +1,4 @@
+import { taskLineNet } from '@/components/workshop/task-line-item-edits'
 import { useMemo } from 'react'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import {
@@ -102,7 +103,7 @@ export function calculateTaskRawTotals(task: WorkshopTask): TaskTotals {
   const sumRounded = (lines: WorkshopTaskLineItem[]) =>
     roundMoney(
       lines.reduce(
-        (sum, li) => sum + roundMoney(lineGrossAmount({ quantity: li.qty, unitPrice: li.unitPrice })),
+        (sum, li) => sum + roundMoney(taskLineNet(li)),
         0,
       ),
     )
@@ -169,6 +170,11 @@ export function buildDiscountSeedFromInvoice(
   return seed
 }
 
+/** The discount the task line already carries, e.g. from the customer's price group. */
+function taskLineDiscount({ lineDiscountPercent }: WorkshopTaskLineItem): DiscountState {
+  return lineDiscountPercent ? { type: 'PERCENTAGE', value: String(lineDiscountPercent) } : EMPTY_DISCOUNT_STATE
+}
+
 export function createCheckoutLineSummary(
   row: { rowKey: string; taskId: string; lineItem: WorkshopTaskLineItem },
   lineDiscountOverrides: Record<string, DiscountState>,
@@ -178,9 +184,7 @@ export function createCheckoutLineSummary(
 ): CheckoutLineSummary {
   const { rowKey, taskId, lineItem } = row
   const discount =
-    lineDiscountOverrides[rowKey] ??
-    discountSeedFromInvoice[rowKey] ??
-    EMPTY_DISCOUNT_STATE
+    lineDiscountOverrides[rowKey] ?? discountSeedFromInvoice[rowKey] ?? taskLineDiscount(lineItem)
   const invoiceItem = fetchedInvoice
     ? findInvoiceItemForWorkshopLine(fetchedInvoice.items, lineItem.id)
     : undefined

@@ -3,8 +3,9 @@ import {
   ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, WarrantyClaimStatus } from '@prisma/client';
+import { DiscountType, Prisma, WarrantyClaimStatus } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { discountedLineNet } from '../invoices/line-net.js';
 
 /** Owners, admins and the workshop advisor (tenant role SALES) work with claims. TECH never does. */
 export const WARRANTY_CLAIM_ROLES: ReadonlySet<string> = new Set([
@@ -155,12 +156,18 @@ export function assertWarrantyClaimDeletable(claim: {
   }
 }
 
-/** Net amount of an order line: quantity times unit price, rounded to cents (half up). */
+/** Net amount of an order line: quantity times unit price less the line discount, in cents (half up). */
 export function computeLineNetAmount(
   quantity: Prisma.Decimal,
   unitPrice: Prisma.Decimal,
+  discountPercent?: Prisma.Decimal | null,
 ): Prisma.Decimal {
-  return quantity.mul(unitPrice).toDecimalPlaces(2);
+  return discountedLineNet({
+    quantity,
+    unitPrice,
+    line_discount_type: discountPercent ? DiscountType.PERCENTAGE : null,
+    line_discount_value: discountPercent,
+  }).toDecimalPlaces(2);
 }
 
 /** Parses a `YYYY-MM-DD` calendar day into a UTC date. Rejects impossible days such as 2026-02-30. */

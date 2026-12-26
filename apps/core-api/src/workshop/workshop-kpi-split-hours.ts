@@ -65,16 +65,26 @@ function hasTwoPayers(share: Prisma.Decimal | null | undefined): boolean {
   return !!share && share.gt(0) && share.lt(100);
 }
 
+/** True when a goodwill split bills the line to the customer and to the goodwill payer. */
+export function isSplitBetweenPayers(
+  task: { cost_bearer?: CostBearer | null },
+  line: {
+    cost_bearer?: CostBearer | null;
+    customer_share_pct?: Prisma.Decimal | null;
+  },
+): boolean {
+  return (
+    effectiveLineCostBearer(task, line) === CostBearer.GOODWILL &&
+    hasTwoPayers(line.customer_share_pct)
+  );
+}
+
 /** Order hours of every labor line that a cost bearer split spreads over two invoices. */
 function splitLineHours(orders: SplitOrder[]): Map<string, Prisma.Decimal> {
   const hours = new Map<string, Prisma.Decimal>();
   for (const task of orders.flatMap((order) => order.tasks)) {
     for (const line of task.line_items) {
-      if (
-        line.type === 'LABOR' &&
-        effectiveLineCostBearer(task, line) === CostBearer.GOODWILL &&
-        hasTwoPayers(line.customer_share_pct)
-      ) {
+      if (line.type === 'LABOR' && isSplitBetweenPayers(task, line)) {
         hours.set(line.id, line.quantity);
       }
     }

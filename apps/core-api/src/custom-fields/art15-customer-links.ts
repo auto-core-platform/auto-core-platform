@@ -24,6 +24,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   },
   'CustomerContactPoint.customer_id': { section: 'contact_points' },
   'CustomerDunningBlock.customer_id': { section: 'dunning_blocks' },
+  'DunningNotice.customer_id': { section: 'dunning_notices' },
   'CustomerMerge.source_customer_id': { section: 'merged_records' },
   'CustomerMerge.target_customer_id': { section: 'merged_records' },
   'CustomerNote.customer_id': { section: 'customer_notes' },

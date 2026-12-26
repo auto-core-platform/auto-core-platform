@@ -3,6 +3,8 @@ import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import * as Sentry from '@sentry/node';
 import { PdfWorker } from '../common/pdf/pdf-worker.decorator.js';
 import { CreditNotePdfService } from '../credit-notes/credit-note-pdf.service.js';
+import { EInvoiceHybridService } from '../e-invoice/e-invoice-hybrid.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { InvoicePdfService } from '../invoices/invoice-pdf.service.js';
 import { TyreReceiptService } from '../tyre-storage/receipt/tyre-receipt.service.js';
 import { VehicleSaleKaufvertragPdfService } from '../vehicle-stock/kaufvertrag/kaufvertrag-pdf.service.js';
@@ -46,7 +48,28 @@ export class PdfWorkerController {
     private readonly warrantyClaimPdfService: WarrantyClaimPdfService,
     private readonly kaufvertragPdfService: VehicleSaleKaufvertragPdfService,
     private readonly tyreReceiptService: TyreReceiptService,
+    private readonly eInvoiceHybridService: EInvoiceHybridService,
+    private readonly tenantContext: TenantContextService,
   ) {}
+
+  @Post('e-invoices/:id/hybrid/worker')
+  @PdfWorker('e-invoice-hybrid')
+  async generateEInvoiceHybrid(@Param('id', ResourceIdPipe) id: string) {
+    try {
+      await this.eInvoiceHybridService.buildHybrid(
+        await this.tenantContext.getTenantId(),
+        id,
+      );
+    } catch (error) {
+      handleNonRetryablePdfWorkerError({
+        label: 'e-invoice hybrid',
+        tagKey: 'eInvoiceDocumentId',
+        id,
+        error,
+        logger: this.logger,
+      });
+    }
+  }
 
   @Post('invoices/:id/pdf/worker')
   @PdfWorker('invoice')

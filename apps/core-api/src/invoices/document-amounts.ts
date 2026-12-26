@@ -3,6 +3,7 @@ import {
   computeStandardInvoiceBilledLineAmounts,
   computeStandardInvoiceTaxBreakdown,
   computeStandardInvoiceTotals,
+  lineNetBeforeGlobalDiscount,
   type InvoiceBilledLineInput,
   type InvoiceSnapshotV2TaxBucket,
 } from './invoice-snapshot-v2.js';
@@ -10,7 +11,10 @@ import {
 export type DocumentAmountLineInput = Pick<
   InvoiceBilledLineInput,
   'id' | 'quantity' | 'unitPrice' | 'grossUnitPrice' | 'taxRate'
->;
+> &
+  Partial<
+    Pick<InvoiceBilledLineInput, 'lineDiscountType' | 'lineDiscountValue'>
+  >;
 
 export type DocumentLineAmounts = {
   net: Prisma.Decimal;
@@ -42,8 +46,8 @@ export function computeDocumentAmounts(
 ): DocumentAmounts {
   const billed: InvoiceBilledLineInput[] = lines.map((line) => ({
     ...line,
-    lineDiscountType: null,
-    lineDiscountValue: null,
+    lineDiscountType: line.lineDiscountType ?? null,
+    lineDiscountValue: line.lineDiscountValue ?? null,
   }));
   const standard = computeStandardInvoiceBilledLineAmounts(billed, null, null);
   const lineAmounts = new Map<string, DocumentLineAmounts>();
@@ -54,10 +58,12 @@ export function computeDocumentAmounts(
     if (!amounts) continue;
     const net = amounts.net.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
     const isGrossPriced = line.grossUnitPrice != null && !net.isZero();
+    // A percentage on a gross-priced line applies to the gross line total.
     const gross = isGrossPriced
-      ? line.quantity
-          .mul(line.grossUnitPrice ?? 0)
-          .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+      ? lineNetBeforeGlobalDiscount({
+          ...line,
+          unitPrice: line.grossUnitPrice!,
+        }).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
       : net.add(amounts.tax.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP));
     lineAmounts.set(line.id, { net, tax: gross.sub(net), gross });
     shownGross = shownGross.add(gross);

@@ -27,7 +27,16 @@ export function useLineItemUpdates({
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.unitPrice === nextUnitPrice) return
 
-    onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
+    // A typed price is the user's own, also for a line that is not saved yet.
+    const manual = target.priceSource ? { priceSource: 'MANUAL' as const } : {}
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice, ...manual }))
+  }
+
+  function updateLineItemDiscount(lineItemId: string, percent: number) {
+    if (readOnly) return
+    const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
+    const manual = target?.priceSource ? { priceSource: 'MANUAL' as const } : {}
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { lineDiscountPercent: percent, ...manual }))
   }
 
   function updateLineItemVat(lineItemId: string, vat: LineVat) {
@@ -49,5 +58,5 @@ export function useLineItemUpdates({
     onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId))
   }
 
-  return { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemVat, updateLaborActualHours, removeLineItem }
+  return { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemDiscount, updateLineItemVat, updateLaborActualHours, removeLineItem }
 }

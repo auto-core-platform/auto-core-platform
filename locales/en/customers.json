@@ -304,7 +304,9 @@
       "custom_fields": "Custom fields",
       "dunning_block": "Dunning block",
       "mail_stop": "Advertising block",
-      "privacy_objection": "Privacy objection"
+      "privacy_objection": "Privacy objection",
+      "parts_price_group_id": "Parts price group",
+      "show_parts_discount": "Show parts discount on documents"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
@@ -393,7 +395,13 @@
       "none": "None",
       "inactiveSuffix": "inactive"
     },
-    "blockedReason": "Required fields missing: {{fields}}"
+    "blockedReason": "Required fields missing: {{fields}}",
+    "partsPriceGroup": {
+      "label": "Parts price group",
+      "automatic": "Default group",
+      "none": "None",
+      "showDiscount": "Show parts discount on documents"
+    }
   },
   "activity": {
     "loading": "Loading activity…",

@@ -23,7 +23,7 @@ describe('sales-tenant-validation.helpers', () => {
     prisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
 
     await expect(
-      assertCustomerBelongsToTenant(scoped,'customer-1', 'tenant-1'),
+      assertCustomerBelongsToTenant(scoped, 'customer-1', 'tenant-1'),
     ).resolves.toBeUndefined();
   });
 
@@ -31,7 +31,7 @@ describe('sales-tenant-validation.helpers', () => {
     prisma.customer.findFirst.mockResolvedValue(null);
 
     await expect(
-      assertCustomerBelongsToTenant(scoped,'customer-1', 'tenant-1'),
+      assertCustomerBelongsToTenant(scoped, 'customer-1', 'tenant-1'),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -39,7 +39,7 @@ describe('sales-tenant-validation.helpers', () => {
     prisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1' });
 
     await expect(
-      assertVehicleBelongsToTenant(scoped,'vehicle-1', 'tenant-1'),
+      assertVehicleBelongsToTenant(scoped, 'vehicle-1', 'tenant-1'),
     ).resolves.toBeUndefined();
   });
 
@@ -47,7 +47,7 @@ describe('sales-tenant-validation.helpers', () => {
     prisma.vehicle.findFirst.mockResolvedValue(null);
 
     await expect(
-      assertVehicleBelongsToTenant(scoped,'vehicle-1', 'tenant-1'),
+      assertVehicleBelongsToTenant(scoped, 'vehicle-1', 'tenant-1'),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -69,7 +69,7 @@ describe('sales-tenant-validation.helpers', () => {
 
   it('skips catalog validation when no ids are provided', async () => {
     await expect(
-      assertCatalogItemsBelongToTenant(scoped,[], 'tenant-1'),
+      assertCatalogItemsBelongToTenant(scoped, [], 'tenant-1'),
     ).resolves.toBeUndefined();
 
     expect(prisma.catalogItem.count).not.toHaveBeenCalled();
@@ -79,7 +79,11 @@ describe('sales-tenant-validation.helpers', () => {
     prisma.catalogItem.count.mockResolvedValue(1);
 
     await expect(
-      assertCatalogItemsBelongToTenant(scoped,['item-1', 'item-2'], 'tenant-1'),
+      assertCatalogItemsBelongToTenant(
+        scoped,
+        ['item-1', 'item-2'],
+        'tenant-1',
+      ),
     ).rejects.toThrow(BadRequestException);
   });
 });

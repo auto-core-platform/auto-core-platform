@@ -22,6 +22,9 @@ type ProfileTextFields = {
   purchaseExpenseAccount: string
   vehiclePurchaseStockAccount: string
   vehiclePurchaseSellerAccount: string
+  vehicleWorkAccount: string
+  vehicleExternalCostAccount: string
+  vehicleCostOfSaleAccount: string
   stockAdjustmentStockAccount: string
   stockAdjustmentAccount: string
 }
@@ -137,6 +140,9 @@ const FIELDS: readonly FieldSpec[] = [
   textField('purchaseExpenseAccount', { id: 'profile-purchase-expense-account', path: 'serializerParams.purchaseExpenseAccount', labelKey: 'legalEntities.profile.purchaseExpenseAccount.label', rule: 'digits9', shown: showsPurchaseAccount }),
   textField('vehiclePurchaseStockAccount', { id: 'profile-vehicle-stock-account', path: 'serializerParams.vehiclePurchaseStockAccount', labelKey: 'legalEntities.profile.vehicleAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehiclePurchaseSellerAccount', { id: 'profile-vehicle-seller-account', path: 'serializerParams.vehiclePurchaseSellerAccount', labelKey: 'legalEntities.profile.vehicleAccounts.sellerLabel', rule: 'digits9', shown: showsStockAccounts }),
+  textField('vehicleWorkAccount', { id: 'profile-vehicle-work-account', path: 'serializerParams.vehicleWorkAccount', labelKey: 'legalEntities.profile.vehicleAccounts.workLabel', rule: 'digits9', shown: showsStockAccounts }),
+  textField('vehicleExternalCostAccount', { id: 'profile-vehicle-external-account', path: 'serializerParams.vehicleExternalCostAccount', labelKey: 'legalEntities.profile.vehicleAccounts.externalLabel', rule: 'digits9', shown: showsStockAccounts }),
+  textField('vehicleCostOfSaleAccount', { id: 'profile-vehicle-cost-of-sale-account', path: 'serializerParams.vehicleCostOfSaleAccount', labelKey: 'legalEntities.profile.vehicleAccounts.costOfSaleLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('stockAdjustmentStockAccount', { id: 'profile-stock-adjustment-stock-account', path: 'serializerParams.stockAdjustmentStockAccount', labelKey: 'legalEntities.profile.stockAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('stockAdjustmentAccount', { id: 'profile-stock-adjustment-account', path: 'serializerParams.stockAdjustmentAccount', labelKey: 'legalEntities.profile.stockAccounts.counterLabel', rule: 'digits9', shown: showsStockAccounts }),
   datevField('intraCommunity19', { id: 'profile-datev-ig-19', path: 'serializerParams.datev.purchaseTaxKeys.intraCommunity19', labelKey: 'legalEntities.profile.datev.keys.intraCommunity19', rule: 'digits4', shown: showsDatev }),

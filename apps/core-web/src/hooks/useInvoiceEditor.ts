@@ -1,3 +1,5 @@
+import type { PriceNoteProps } from '@/components/parts/PriceNote'
+import type { components } from '@/api/generated/openapi'
 import { useState, useMemo, useCallback } from 'react'
 import { generateId } from '@/lib/id'
 import type { Customer } from '../api/types'
@@ -23,6 +25,15 @@ export interface InvoiceEditorItem {
     /** Read-only: the discount stored on the draft line (e.g. taken over from a sales order). */
     line_discount_type?: DiscountType | null
     line_discount_value?: number | string | null
+    /** AUT-4354: set on a picked part so the server prices it; `MANUAL` once the price is typed over. */
+    price_source?: components['schemas']['PriceSource']
+    /** Why a picked part costs what it costs; shown under the line, never sent. */
+    price_note?: PriceNoteProps
+    /** AUT-4354: the server's price before the user typed over it; typing it again brings it back. */
+    offered?: Pick<
+        InvoiceEditorItem,
+        'unit_price' | 'price_source' | 'price_note' | 'line_discount_type' | 'line_discount_value'
+    >
 }
 
 /** Discount of one draft line in money; 0 for lines without a stored discount. */
@@ -80,6 +91,46 @@ function isInvoiceDraftValid(draft: InvoiceDraftState): boolean {
     return !dueBeforeInvoiceDate(new Date(), draft.dueDate) && !supplyRangeReversed(draft.supplyDate, draft.supplyDateTo) && linesValid(draft)
 }
 
+/** The price group's or price list's offer on a line, if it has one. */
+function offeredPrice(item: InvoiceEditorItem): InvoiceEditorItem['offered'] {
+    if (item.offered || !item.price_source || item.price_source === 'MANUAL') return item.offered
+    const { unit_price, price_source, price_note, line_discount_type, line_discount_value } = item
+    return { unit_price, price_source, price_note, line_discount_type, line_discount_value }
+}
+
+/**
+ * A typed price is the user's own and drops the group's discount (AUT-4354). It is compared with the offered
+ * price, not with the previous keystroke, so how the price was typed does not matter.
+ */
+function priceEdit(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): Partial<InvoiceEditorItem> {
+    // A newly picked part or server price starts over.
+    if (updates.price_source !== undefined) return { offered: undefined }
+    if (updates.unit_price === undefined || !current.price_source) return {}
+    const offered = offeredPrice(current)
+    if (updates.unit_price === offered?.unit_price) return { ...offered, offered }
+    const manual = { price_source: 'MANUAL' as const, price_note: undefined }
+    // A discount on a line that was manual already is the user's own and stays.
+    return offered ? { ...manual, ...NO_DISCOUNT, offered } : manual
+}
+
+function editedItem(current: InvoiceEditorItem, updates: Partial<InvoiceEditorItem>): InvoiceEditorItem {
+    // The server keeps a stored discount only while the line is matched again; a renamed free
+    // line is stored without it, so the editor stops showing it.
+    const loseDiscount =
+        !current.catalog_item_id &&
+        updates.description !== undefined &&
+        updates.description !== current.description
+    return {
+        ...current,
+        ...updates,
+        ...priceEdit(current, updates),
+        ...(loseDiscount ? NO_DISCOUNT : {}),
+        ...(losesGrossPrice(current, updates) ? { gross_unit_price: null } : {}),
+    }
+}
+
+const NO_DISCOUNT = { line_discount_type: null, line_discount_value: null }
+
 export function useInvoiceEditor() {
     const [customer, setCustomer] = useState<Customer | null>(null)
     /** Null while nobody set one: the server then counts the payment term from the issue day. */
@@ -130,19 +181,7 @@ export function useInvoiceEditor() {
     const updateItem = (index: number, updates: Partial<InvoiceEditorItem>) => {
         setItems(prev => {
             const newItems = [...prev]
-            const current = newItems[index]
-            // The server keeps a stored discount only while the line is matched again; a renamed free
-            // line is stored without it, so the editor stops showing it.
-            const loseDiscount =
-                !current.catalog_item_id &&
-                updates.description !== undefined &&
-                updates.description !== current.description
-            newItems[index] = {
-                ...current,
-                ...updates,
-                ...(loseDiscount ? { line_discount_type: null, line_discount_value: null } : {}),
-                ...(losesGrossPrice(current, updates) ? { gross_unit_price: null } : {}),
-            }
+            newItems[index] = editedItem(newItems[index], updates)
             return newItems
         })
     }

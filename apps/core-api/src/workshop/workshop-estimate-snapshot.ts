@@ -106,6 +106,8 @@ export type WorkshopEstimateSnapshot = {
     odometer: number | null;
   };
   lines: WorkshopEstimateLine[];
+  /** AUT-4354: set when the deciding customer does not want part discounts printed. */
+  hide_parts_discount?: true;
   totals: {
     total_net: string;
     total_tax: string;
@@ -153,6 +155,7 @@ export type BuildWorkshopEstimateSnapshotInput = {
   order: WorkshopEstimateSnapshot['order'];
   lines: WorkshopEstimateLine[];
   totals: WorkshopEstimateSnapshot['totals'];
+  hidePartsDiscount?: boolean;
   branding: InvoiceSnapshotV2Branding;
   documentLocale?: DisplayLanguage;
   legalTextVersion?: string | null;
@@ -235,6 +238,10 @@ export function buildWorkshopEstimateSnapshot(
     vehicle: input.vehicle,
     order: input.order,
     lines: input.lines,
+    ...(input.hidePartsDiscount &&
+    input.lines.some((line) => line.discount_percent)
+      ? { hide_parts_discount: true as const }
+      : {}),
     totals: { ...input.totals, document_amounts: true },
     branding: toWorkshopEstimateBranding(input.branding),
     legal: buildWorkshopEstimateLegalBlock({

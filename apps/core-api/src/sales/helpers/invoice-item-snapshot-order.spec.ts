@@ -31,7 +31,9 @@ describe('orderItemsBySnapshot', () => {
       ],
     });
     expect(orderItemsBySnapshot(positioned)).toBe(positioned);
-    const partial = invoice({ snapshot: { items: [{ id: 'c' }, { id: 'a' }] } });
+    const partial = invoice({
+      snapshot: { items: [{ id: 'c' }, { id: 'a' }] },
+    });
     expect(orderItemsBySnapshot(partial)).toBe(partial);
     const none = invoice({ snapshot: null });
     expect(orderItemsBySnapshot(none)).toBe(none);

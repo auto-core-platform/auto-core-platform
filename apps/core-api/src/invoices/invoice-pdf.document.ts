@@ -296,7 +296,7 @@ function itemsTable(parts: Parts): TypstBlock {
       cells: [
         `${item.description}${discountSuffix(parts, item)}`,
         numbers.formatQuantity(item.quantity),
-        numbers.formatAmount(item.unit_price),
+        numbers.formatUnitPrice(item.unit_price),
         numbers.formatAmount(item.line_total),
       ],
     })),

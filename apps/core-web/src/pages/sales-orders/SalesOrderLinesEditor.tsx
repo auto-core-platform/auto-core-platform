@@ -59,6 +59,17 @@ export function SalesOrderLinesEditor({
     [order.items],
   )
   const canRelease = canUpdateSalesOrder(access)
+  const storedReasons = useMemo(
+    () =>
+      new Map(
+        order.items.flatMap((item) =>
+          item.price_group_code
+            ? [[item.id, { groupCode: item.price_group_code, ruleName: item.price_rule_name }] as const]
+            : [],
+        ),
+      ),
+    [order.items],
+  )
 
   return (
     <div className="space-y-2">
@@ -71,6 +82,7 @@ export function SalesOrderLinesEditor({
         orderId={order.id}
         initialSkus={initialSkus}
         siteId={order.site_id}
+        storedReasons={storedReasons}
         picks={{
           storedItems,
           onReleaseLine: canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined,

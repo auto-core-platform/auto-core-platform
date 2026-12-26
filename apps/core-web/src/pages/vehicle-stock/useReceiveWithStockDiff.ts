@@ -2,15 +2,21 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useReceiveVehiclePurchase } from '@/api/vehicle-stock'
+import { useReceiveVehiclePurchase, type VehiclePurchase } from '@/api/vehicle-stock'
 import { getErrorMessage } from '@/lib/error-utils'
 import { readStockDataWarning, type StockDataWarning } from './stock-data-warning'
+import { useSignedCopyMissing } from './use-signed-copy-missing'
 
 /** Receives a purchase; a "known vehicle differs" refusal opens the confirmation instead of failing. */
-export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (error: unknown) => boolean) {
+export function useReceiveWithStockDiff(
+  purchaseId: string,
+  onVinInStock?: (error: unknown) => boolean,
+  purchase?: VehiclePurchase,
+) {
   const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
   const receivePurchase = useReceiveVehiclePurchase()
+  const signedCopyMissing = useSignedCopyMissing(purchase)
   const [stockWarning, setStockWarning] = useState<StockDataWarning | null>(null)
 
   const receive = useCallback(
@@ -20,6 +26,7 @@ export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (erro
         const received = await receivePurchase.mutateAsync({ id: targetId, confirmStockDataOverwrite })
         setStockWarning(null)
         toast.success(t('purchase.receivedSuccess'))
+        if (signedCopyMissing) toast.warning(t('purchaseContract.signed.receivedWithout'))
         if (received.vehicle_id) {
           navigate(`/vehicle-stock/${received.vehicle_id}`)
         }
@@ -33,8 +40,8 @@ export function useReceiveWithStockDiff(purchaseId: string, onVinInStock?: (erro
         toast.error(getErrorMessage(error, t('purchase.receiveFailed')))
       }
     },
-    [navigate, onVinInStock, purchaseId, receivePurchase, t],
+    [navigate, onVinInStock, purchaseId, receivePurchase, signedCopyMissing, t],
   )
 
-  return { receive, stockWarning, dismissStockWarning: () => setStockWarning(null) }
+  return { receive, stockWarning, signedCopyMissing, dismissStockWarning: () => setStockWarning(null) }
 }

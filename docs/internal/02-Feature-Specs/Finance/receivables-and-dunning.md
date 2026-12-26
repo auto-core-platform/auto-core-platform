@@ -95,6 +95,16 @@ Dunning state, level and block live in a separate table (e.g. `InvoiceDunningSta
 
 `GET /finance/dunning/due-summary` (AUT-2857, dashboard card) is the one dunning read open to `finance.dunning.read`: counts and sum of the notices due today on the caller's sites, without customer or invoice data. The proposal itself stays behind `finance.dunning.run`.
 
+## Approval (AUT-1082)
+
+`POST /finance/dunning/approve` (`finance.dunning.approve`, Owner/Admin, header `Idempotency-Key`) takes the proposed invoices with their level and creates one notice per customer in one transaction.
+
+- Balance, blocks and levels are read again under row locks. Positions that changed are returned in `dropped` (`PAID`, `BLOCKED`, `PAYMENT_PENDING`, `ALREADY_NOTICED`, `LEVEL_CHANGED`, `NOT_ELIGIBLE`).
+- An invoice already on a notice (not cancelled) at this level or higher gets no second one; the B2B flat fee is stored on one notice per invoice only (partial unique index).
+- Numbers are `MA-{YYYY}-NNNN`, one series per tenant and Vienna year.
+- The notice snapshot is immutable; DB triggers refuse deletes until `retain_until` (end of year + 7 AT, + 8 DE). Cancellation (AUT-1083) sets `cancelled_at` and keeps the record.
+- `InvoiceDunningState.current_level` is not changed here (AUT-1083).
+
 ## Fees and interest
 
 Fees and interest appear only on the dunning letter. **Never booked, never in the accounting export, never in the OP balance** (decision 9).

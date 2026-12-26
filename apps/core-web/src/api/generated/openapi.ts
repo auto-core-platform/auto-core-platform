@@ -3095,6 +3095,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DunningApprovalController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -6105,6 +6121,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-purchase-contract-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_getText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_getState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AnkaufvertragController_saveDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AnkaufvertragController_createVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract/versions/{version}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_getVersionPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract/signed-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_downloadSignedCopy"];
+        put?: never;
+        post: operations["AnkaufvertragController_uploadSignedCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchase-payables": {
         parameters: {
             query?: never;
@@ -7962,6 +8074,150 @@ export interface paths {
         put?: never;
         /** Add the lines of a labor package to a task */
         post: operations["WorkshopController_addTaskPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-prices/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartsPricingController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-price-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartsPricingController_listGroups"];
+        put?: never;
+        post: operations["PartsPricingController_createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-price-groups/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartsPricingController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-price-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PartsPricingController_updateGroup"];
+        trace?: never;
+    };
+    "/api/parts-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartsPricingController_listPartGroups"];
+        put?: never;
+        post: operations["PartsPricingController_createPartGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PartsPricingController_updatePartGroup"];
+        trace?: never;
+    };
+    "/api/parts-price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartsPricingController_listPriceLists"];
+        put?: never;
+        post: operations["PartsPricingController_createPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/parts-price-lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PartsPricingController_updatePriceList"];
+        trace?: never;
+    };
+    "/api/parts-price-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PriceImportController_run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13234,6 +13490,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/gross-profit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GrossProfitController_getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/canonical-migration/validate": {
         parameters: {
             query?: never;
@@ -14850,6 +15122,12 @@ export interface components {
             vehiclePurchaseStockAccount?: string | null;
             /** @description Creditor account of private vehicle sellers (AUT-4417). 1 to 9 digits, no default. */
             vehiclePurchaseSellerAccount?: string | null;
+            /** @description Contra account of own preparation work on a stock vehicle (AUT-4528). 1 to 9 digits, no default. */
+            vehicleWorkAccount?: string | null;
+            /** @description Contra account of external cost on a stock vehicle (AUT-4528). 1 to 9 digits, no default. */
+            vehicleExternalCostAccount?: string | null;
+            /** @description Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default. */
+            vehicleCostOfSaleAccount?: string | null;
             rzl?: components["schemas"]["RzlSerializerParamsDto"];
             bmd?: components["schemas"]["BmdSerializerParamsDto"];
             datev?: components["schemas"]["DatevSerializerParamsDto"];
@@ -15454,6 +15732,16 @@ export interface components {
             occurredAt: string;
             confirmation: components["schemas"]["VendorBankConfirmationResponseDto"] | null;
         };
+        /**
+         * @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.
+         * @enum {string}
+         */
+        PriceSource: "MANUAL" | "PACKAGE" | "GROUP_RULE" | "COMMON_PRICE";
+        /**
+         * @description Line discount as shown to the user; null means none. Omitted keeps the stored one.
+         * @enum {string}
+         */
+        DiscountType: "PERCENTAGE" | "FLAT_AMOUNT";
         CreateInvoiceItemDto: {
             /** Format: uuid */
             catalogItemId?: string;
@@ -15463,6 +15751,11 @@ export interface components {
             taxRate: number;
             /** Format: uuid */
             workshopTaskLineItemId?: string;
+            /** @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server. */
+            priceSource?: components["schemas"]["PriceSource"];
+            /** @description Line discount as shown to the user; null means none. Omitted keeps the stored one. */
+            lineDiscountType?: components["schemas"]["DiscountType"] | null;
+            lineDiscountValue?: number | null;
         };
         CreateInvoiceDto: {
             /** Format: uuid */
@@ -15541,6 +15834,8 @@ export interface components {
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
             labor_price_group_id?: string | null;
+            parts_price_group_id?: string | null;
+            show_parts_discount?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -15816,8 +16111,6 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceTaxMode: "STANDARD" | "MARGIN_SCHEME";
-        /** @enum {string} */
-        DiscountType: "PERCENTAGE" | "FLAT_AMOUNT";
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
@@ -15836,6 +16129,9 @@ export interface components {
             tax_rate: number;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             line_discount_value?: string | null;
+            price_source?: components["schemas"]["PriceSource"] | null;
+            price_group_code?: string | null;
+            price_rule_name?: string | null;
             line_total?: string | null;
             /**
              * @description Line net after line and global discount, rounded half-up. The lines add up to total_net.
@@ -16461,6 +16757,13 @@ export interface components {
              * @description Labor price group (hourly rate); null clears it.
              */
             labor_price_group_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Parts price group; null clears it. A new customer without the field gets the default group.
+             */
+            parts_price_group_id?: string | null;
+            /** @description Whether parts discounts are printed on documents. */
+            show_parts_discount?: boolean;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -16615,6 +16918,8 @@ export interface components {
             default_bill_to_customer_id?: string | null;
             default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
+            parts_price_group_id?: string | null;
+            show_parts_discount?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -16651,6 +16956,13 @@ export interface components {
              * @description Labor price group (hourly rate); null clears it.
              */
             labor_price_group_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Parts price group; null clears it. A new customer without the field gets the default group.
+             */
+            parts_price_group_id?: string | null;
+            /** @description Whether parts discounts are printed on documents. */
+            show_parts_discount?: boolean;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -17171,6 +17483,7 @@ export interface components {
             payer_customer_id: string;
             payer_name: string | null;
             labor_price_group_id: string | null;
+            parts_price_group_id: string | null;
         };
         UpsertCostBearerPayerDto: {
             /** @enum {string} */
@@ -17181,6 +17494,8 @@ export interface components {
             payer_customer_id: string;
             /** @description Labor price group (e.g. warranty rate) applied to the lines. */
             labor_price_group_id?: string | null;
+            /** @description Parts price group applied to the lines; omitted keeps the stored one. */
+            parts_price_group_id?: string | null;
         };
         RevenueGroupResponseDto: {
             id: number;
@@ -17356,6 +17671,57 @@ export interface components {
             invoiceCount: number;
             /** @description Decimal string, EUR. */
             outstandingTotal: string;
+        };
+        ApproveDunningPositionDto: {
+            invoiceId: string;
+            /** @description Level the proposal showed for this invoice. */
+            level: number;
+        };
+        ApproveDunningDto: {
+            /** Format: uuid */
+            legalEntityId: string;
+            positions: components["schemas"]["ApproveDunningPositionDto"][];
+        };
+        DunningNoticePositionDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            level: number;
+            /** @description Decimal string, EUR. */
+            outstanding: string;
+            /** @description No VAT. */
+            fee: string | null;
+        };
+        DunningNoticeDto: {
+            id: string;
+            /** @description MA-YYYY-NNNN. */
+            noticeNumber: string;
+            customerId: string;
+            level: number;
+            /** @description YYYY-MM-DD (Europe/Vienna). */
+            noticeDate: string;
+            /** @description YYYY-MM-DD. */
+            newDeadline: string;
+            /** @description YYYY-MM-DD. */
+            retainUntil: string;
+            /** @enum {string} */
+            language: "de" | "en";
+            outstandingTotal: string;
+            fee: string | null;
+            /** @description Outstanding plus fee. */
+            total: string;
+            positions: components["schemas"]["DunningNoticePositionDto"][];
+        };
+        DunningDroppedPositionDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            /** @enum {string} */
+            reason: "PAID" | "BLOCKED" | "PAYMENT_PENDING" | "ALREADY_NOTICED" | "LEVEL_CHANGED" | "NOT_ELIGIBLE";
+        };
+        DunningApprovalDto: {
+            approvalId: string;
+            notices: components["schemas"]["DunningNoticeDto"][];
+            /** @description Approved positions left out because they changed meanwhile. */
+            dropped: components["schemas"]["DunningDroppedPositionDto"][];
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
@@ -17582,7 +17948,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -17614,14 +17980,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -17716,7 +18082,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -17775,14 +18141,14 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -17811,7 +18177,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
             /** @description Invoice lines without a frozen account; an account can be added. */
             lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
@@ -17819,7 +18185,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -17877,7 +18243,7 @@ export interface components {
             /** @example 2026-01 */
             month: string;
             /** @enum {string} */
-            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
             count: number;
             total: string | null;
             withoutCostCount: number;
@@ -17899,7 +18265,7 @@ export interface components {
             /** @example 2026-01 */
             month: string;
             /** @enum {string} */
-            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
         };
         MissingAllocationLineDto: {
             itemId: string;
@@ -18600,6 +18966,8 @@ export interface components {
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @description Line discount: percent (0-100) or flat amount up to the line value. */
             line_discount_value?: number | null;
+            /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
+            price_source?: components["schemas"]["PriceSource"];
         };
         CreateSalesOrderDto: {
             overrideCustomerBlock?: boolean;
@@ -18628,6 +18996,9 @@ export interface components {
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @example 10.00 */
             line_discount_value?: string | null;
+            price_source?: components["schemas"]["PriceSource"] | null;
+            price_group_code?: string | null;
+            price_rule_name?: string | null;
             /**
              * @description Picked quantity still reserved on the pick location.
              * @example 0.000
@@ -18646,6 +19017,8 @@ export interface components {
             customer: components["schemas"]["CustomerResponseDto"];
             vehicle_id?: string | null;
             vehicle?: components["schemas"]["VehicleResponseDto"] | null;
+            /** @description A server price differs from the one the client sent. */
+            price_changed?: boolean;
             id: string;
             order_number: string;
             /** @description The site the order belongs to; its stock is booked there. */
@@ -18696,6 +19069,8 @@ export interface components {
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @description Line discount: percent (0-100) or flat amount up to the line value. */
             line_discount_value?: number | null;
+            /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
+            price_source?: components["schemas"]["PriceSource"];
             /**
              * Format: uuid
              * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
@@ -19656,6 +20031,8 @@ export interface components {
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
             labor_price_group_id?: string | null;
+            parts_price_group_id?: string | null;
+            show_parts_discount?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -19754,6 +20131,8 @@ export interface components {
             description: string;
             quantity: number;
             unitPrice: number;
+            /** @description Line discount in percent (AUT-4354); absent without one. */
+            lineDiscountPercent?: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
@@ -20002,6 +20381,13 @@ export interface components {
             /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
             unitPrice: number;
+            /** @description Line discount in percent (AUT-4354); absent without one. */
+            lineDiscountPercent?: number;
+            priceSource?: components["schemas"]["PriceSource"];
+            /** @description Code of the parts price group that set the price. */
+            priceGroupCode?: string | null;
+            /** @description Name of the rule that set the price; absent without one. */
+            priceRuleName?: string;
             /** @description Set when the unit price is above 0 but below the purchase price (AUT-4066). */
             belowCost?: boolean;
             grossUnitPrice?: number | null;
@@ -20676,6 +21062,10 @@ export interface components {
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */
             grossUnitPrice?: number | null;
+            /** @description Line discount in percent; 0 or null removes it, omit to keep it. */
+            lineDiscountPercent?: number | null;
+            /** @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server. */
+            priceSource?: components["schemas"]["PriceSource"];
             /** @description VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled). */
             taxRate?: number;
             /** @description Reason for 0 % VAT, printed on the invoice. */
@@ -22110,6 +22500,53 @@ export interface components {
             /** @description Why the purchase is cancelled. */
             reason: string;
         };
+        PurchaseContractTextDto: {
+            version: string;
+            lawyer_confirmed: boolean;
+        };
+        PurchaseContractDetailsDto: {
+            /** @enum {string|null} */
+            payment_way: "BANK_TRANSFER" | "CASH" | null;
+            loan_open: boolean | null;
+            loan_bank: string | null;
+            loan_amount: string | null;
+            known_accidents: string | null;
+            known_defects: string | null;
+            key_count: number | null;
+            handed_over_documents: string | null;
+        };
+        PurchaseContractVersionDto: {
+            version: number;
+            text_version: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VehiclePayableContractDto: {
+            filename: string;
+            contentType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        PurchaseContractStateDto: {
+            details: components["schemas"]["PurchaseContractDetailsDto"];
+            /** @description Newest first. */
+            versions: components["schemas"]["PurchaseContractVersionDto"][];
+            /** @description The newest version shows the purchase as it is now. */
+            up_to_date: boolean;
+            signed_copy: components["schemas"]["VehiclePayableContractDto"] | null;
+        };
+        SavePurchaseContractDetailsDto: {
+            /** @enum {string|null} */
+            payment_way?: "BANK_TRANSFER" | "CASH" | null;
+            loan_open?: boolean | null;
+            loan_bank?: string | null;
+            loan_amount?: number | null;
+            known_accidents?: string | null;
+            known_defects?: string | null;
+            key_count?: number | null;
+            handed_over_documents?: string | null;
+        };
         VehiclePayableRowDto: {
             id: string;
             purchase_number: string;
@@ -22165,12 +22602,10 @@ export interface components {
             /** @description Decimal string */
             outstanding: string;
         };
-        VehiclePayableContractDto: {
-            filename: string;
-            contentType: string;
-            sizeBytes: number;
-            /** Format: date-time */
-            uploadedAt: string;
+        VehiclePayableLoanDto: {
+            bank: string | null;
+            /** @description Decimal string */
+            amount: string | null;
         };
         VehiclePayableDetailDto: {
             id: string;
@@ -22198,6 +22633,8 @@ export interface components {
             offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
             methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
             contract: components["schemas"]["VehiclePayableContractDto"] | null;
+            /** @description Loan on the car that the seller declared as open */
+            open_loan: components["schemas"]["VehiclePayableLoanDto"] | null;
         };
         RecordVehiclePayablePaymentDto: {
             /** @enum {string} */
@@ -24201,6 +24638,206 @@ export interface components {
             packageGroupId: string;
             lines: components["schemas"]["AddedPackageLineDto"][];
             lineItemsVersion: number;
+        };
+        ResolvePartsPricesDto: {
+            /** Format: uuid */
+            customer_id?: string | null;
+            /** @description Bill-to customer of the document; decides before customer_id. */
+            bill_to_customer_id?: string | null;
+            /** @description Needed for the payer of warranty and internal lines. */
+            vehicle_id?: string | null;
+            cost_bearer?: components["schemas"]["CostBearer"] | null;
+            part_ids: string[];
+        };
+        ResolvedPartsPriceDto: {
+            catalog_item_id: string;
+            /** @description Unit price before the line discount. */
+            unit_price: string;
+            /** @description Line discount in percent; 0 = none. */
+            discount_percent: string;
+            price_source: components["schemas"]["PriceSource"];
+            price_group_code: string | null;
+            price_rule_id: string | null;
+            rule_name: string | null;
+            /** @description Net price per piece is below the part cost. */
+            below_cost: boolean;
+            /** @description The part has no price at all. */
+            no_price: boolean;
+        };
+        ResolvePartsPricesResponseDto: {
+            items: components["schemas"]["ResolvedPartsPriceDto"][];
+        };
+        /** @enum {string} */
+        PartsPriceRangeBasis: "COST" | "SALES_PRICE";
+        /** @enum {string} */
+        PartsPriceBasis: "SALES_PRICE" | "COST" | "PRICE_LIST";
+        PriceRuleResponseDto: {
+            /**
+             * Format: uuid
+             * @description Existing rule; omit for a new one.
+             */
+            id?: string;
+            sequence: number;
+            name: string;
+            brand_id?: number | null;
+            parts_group_id?: string | null;
+            revenue_group_id?: number | null;
+            range_basis?: components["schemas"]["PartsPriceRangeBasis"] | null;
+            range_min?: number | null;
+            range_max?: number | null;
+            /** Format: date */
+            valid_from?: string | null;
+            /** Format: date */
+            valid_to?: string | null;
+            basis: components["schemas"]["PartsPriceBasis"];
+            price_list_id?: string | null;
+            markup_percent?: number;
+            discount_percent?: number;
+        };
+        RuleOverlapDto: {
+            first_sequence: number;
+            second_sequence: number;
+        };
+        PriceGroupResponseDto: {
+            id: string;
+            code: string;
+            name: string;
+            is_active: boolean;
+            is_default: boolean;
+            customer_count: number;
+            rules: components["schemas"]["PriceRuleResponseDto"][];
+            /** @description Rules that can match the same part; a warning, not an error. */
+            overlaps: components["schemas"]["RuleOverlapDto"][];
+        };
+        PriceRuleDto: {
+            /**
+             * Format: uuid
+             * @description Existing rule; omit for a new one.
+             */
+            id?: string;
+            sequence: number;
+            name: string;
+            brand_id?: number | null;
+            parts_group_id?: string | null;
+            revenue_group_id?: number | null;
+            range_basis?: components["schemas"]["PartsPriceRangeBasis"] | null;
+            range_min?: number | null;
+            range_max?: number | null;
+            /** Format: date */
+            valid_from?: string | null;
+            /** Format: date */
+            valid_to?: string | null;
+            basis: components["schemas"]["PartsPriceBasis"];
+            price_list_id?: string | null;
+            markup_percent?: number;
+            discount_percent?: number;
+        };
+        CreatePriceGroupDto: {
+            code: string;
+            name: string;
+            is_active?: boolean;
+            /** @description Group given to new customers. */
+            is_default?: boolean;
+            /** @description The whole ordered rule list; replaces the stored one. */
+            rules?: components["schemas"]["PriceRuleDto"][];
+        };
+        PreviewPartsPriceDto: {
+            /** Format: uuid */
+            group_id: string;
+            /** @description Article number (SKU) of the part to test. */
+            sku: string;
+            /** @description Day to test, YYYY-MM-DD. */
+            day?: string;
+        };
+        SkippedRuleDto: {
+            rule_name: string;
+            /** @enum {string} */
+            reason: "NO_COST" | "NO_LIST_PRICE" | "NO_SALES_PRICE";
+        };
+        PreviewPartsPriceResponseDto: {
+            catalog_item_id: string;
+            /** @description Unit price before the line discount. */
+            unit_price: string;
+            /** @description Line discount in percent; 0 = none. */
+            discount_percent: string;
+            price_source: components["schemas"]["PriceSource"];
+            price_group_code: string | null;
+            price_rule_id: string | null;
+            rule_name: string | null;
+            /** @description Net price per piece is below the part cost. */
+            below_cost: boolean;
+            /** @description The part has no price at all. */
+            no_price: boolean;
+            skipped: components["schemas"]["SkippedRuleDto"][];
+        };
+        UpdatePriceGroupDto: {
+            code?: string;
+            name?: string;
+            is_active?: boolean;
+            /** @description Group given to new customers. */
+            is_default?: boolean;
+            /** @description The whole ordered rule list; replaces the stored one. */
+            rules?: components["schemas"]["PriceRuleDto"][];
+        };
+        NamedCodeResponseDto: {
+            id: string;
+            code: string;
+            name: string;
+            is_active: boolean;
+        };
+        CreateNamedCodeDto: {
+            code: string;
+            name: string;
+            is_active?: boolean;
+        };
+        UpdateNamedCodeDto: {
+            code?: string;
+            name?: string;
+            is_active?: boolean;
+        };
+        PriceListResponseDto: {
+            id: string;
+            code: string;
+            name: string;
+            is_active: boolean;
+            /** @description Newest valid_from of the prices in this list (YYYY-MM-DD). */
+            newest_price_date: string | null;
+            price_count: number;
+        };
+        PriceImportCountsDto: {
+            part_groups: number;
+            price_lists: number;
+            list_prices: number;
+            groups: number;
+            rules: number;
+            parts: number;
+            customers: number;
+        };
+        PriceImportIssueDto: {
+            /** @description File name without .csv. */
+            file: string;
+            /** @description Line in the file, the header being line 1. */
+            row: number;
+            reason: string;
+            value: string;
+        };
+        PriceImportOverlapDto: {
+            group_code: string;
+            first_sequence: number;
+            second_sequence: number;
+        };
+        PriceImportGroupCustomersDto: {
+            group_code: string;
+            customer_count: number;
+        };
+        PriceImportResultDto: {
+            /** @description False for a preview or when a row failed. */
+            applied: boolean;
+            counts: components["schemas"]["PriceImportCountsDto"];
+            errors: components["schemas"]["PriceImportIssueDto"][];
+            expired_rules: components["schemas"]["PriceImportIssueDto"][];
+            overlaps: components["schemas"]["PriceImportOverlapDto"][];
+            customers_per_group: components["schemas"]["PriceImportGroupCustomersDto"][];
         };
         CatalogExternalPartsItemDto: {
             externalId: string;
@@ -30724,6 +31361,63 @@ export interface components {
             /** @example true */
             ok: boolean;
         };
+        GrossProfitPeriodDto: {
+            from: string;
+            to: string;
+        };
+        GrossProfitFiguresDto: {
+            /** @description Net revenue (same rules as revenue report). */
+            revenue: string;
+            cost: string | null;
+            gross_profit: string;
+            /** @description Of the revenue with a known cost. */
+            percent: string | null;
+            /** @description Revenue whose cost is unknown. */
+            revenue_without_cost: string;
+            sold_hours: string | null;
+        };
+        GrossProfitRowDto: {
+            /** @enum {string} */
+            row: "labour" | "parts_workshop" | "parts_counter" | "external" | "cars" | "other";
+            current: components["schemas"]["GrossProfitFiguresDto"];
+            previous: components["schemas"]["GrossProfitFiguresDto"];
+        };
+        GrossProfitTotalDto: {
+            current: components["schemas"]["GrossProfitFiguresDto"];
+            previous: components["schemas"]["GrossProfitFiguresDto"];
+        };
+        GrossProfitImportedDto: {
+            /** @description Invoices and credit memos of the previous system; they carry no cost and are not in any figure. */
+            current: number;
+            previous: number;
+        };
+        GrossProfitDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "invoice" | "credit_note" | "credit_note_reversal";
+            number: string;
+            /** @description Document day (YYYY-MM-DD). */
+            date: string;
+            customer_name: string;
+            revenue: string;
+            cost: string | null;
+            gross_profit: string;
+            revenue_without_cost: string;
+        };
+        GrossProfitReportDto: {
+            month: string;
+            /** @enum {string} */
+            range: "month" | "ytd";
+            /** @description null: all sites */
+            site_id: string | null;
+            period: components["schemas"]["GrossProfitPeriodDto"];
+            previous_period: components["schemas"]["GrossProfitPeriodDto"];
+            rows: components["schemas"]["GrossProfitRowDto"][];
+            total: components["schemas"]["GrossProfitTotalDto"];
+            imported: components["schemas"]["GrossProfitImportedDto"];
+            /** @description Documents of the current period behind `row`. */
+            documents?: components["schemas"]["GrossProfitDocumentDto"][];
+        };
         CanonicalMigrationValidationIssueDto: {
             code: string;
             message: string;
@@ -36294,6 +36988,31 @@ export interface operations {
             };
         };
     };
+    DunningApprovalController_approve: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveDunningDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningApprovalDto"];
+                };
+            };
+        };
+    };
     ReceivablesController_list: {
         parameters: {
             query?: {
@@ -36720,12 +37439,12 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -36773,7 +37492,7 @@ export interface operations {
     AccountingExportNotExportedController_items: {
         parameters: {
             query: {
-                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
                 legalEntityId: string;
                 month: string;
             };
@@ -36817,7 +37536,7 @@ export interface operations {
     AccountingExportNotExportedController_unmark: {
         parameters: {
             query: {
-                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
                 legalEntityId: string;
                 month: string;
             };
@@ -41945,6 +42664,168 @@ export interface operations {
             };
         };
     };
+    AnkaufvertragController_getText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractTextDto"];
+                };
+            };
+        };
+    };
+    AnkaufvertragController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
+                };
+            };
+        };
+    };
+    AnkaufvertragController_saveDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePurchaseContractDetailsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
+                };
+            };
+        };
+    };
+    AnkaufvertragController_createVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
+                };
+            };
+        };
+    };
+    AnkaufvertragController_getVersionPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    AnkaufvertragController_downloadSignedCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    AnkaufvertragController_uploadSignedCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
+                };
+            };
+        };
+    };
     VehiclePayableController_list: {
         parameters: {
             query?: {
@@ -45351,6 +46232,293 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    PartsPricingController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolvePartsPricesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvePartsPricesResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_listGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceGroupResponseDto"][];
+                };
+            };
+        };
+    };
+    PartsPricingController_createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePriceGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewPartsPriceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewPartsPriceResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_updateGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePriceGroupDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_listPartGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedCodeResponseDto"][];
+                };
+            };
+        };
+    };
+    PartsPricingController_createPartGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNamedCodeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedCodeResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_updatePartGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNamedCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedCodeResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_listPriceLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListResponseDto"][];
+                };
+            };
+        };
+    };
+    PartsPricingController_createPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateNamedCodeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListResponseDto"];
+                };
+            };
+        };
+    };
+    PartsPricingController_updatePriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNamedCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListResponseDto"];
+                };
+            };
+        };
+    };
+    PriceImportController_run: {
+        parameters: {
+            query?: {
+                apply?: "true" | "false";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    parts_groups?: string;
+                    /** Format: binary */
+                    parts_price_lists?: string;
+                    /** Format: binary */
+                    parts_price_list_items?: string;
+                    /** Format: binary */
+                    parts_price_groups?: string;
+                    /** Format: binary */
+                    parts_price_rules?: string;
+                    /** Format: binary */
+                    parts?: string;
+                    /** Format: binary */
+                    customers?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceImportResultDto"];
+                };
             };
         };
     };
@@ -55037,6 +56205,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GrossProfitController_getReport: {
+        parameters: {
+            query?: {
+                /** @description Month (YYYY-MM); default: the current month at the site. */
+                month?: string;
+                range?: "month" | "ytd";
+                /** @description Also return the documents behind this row. */
+                row?: "labour" | "parts_workshop" | "parts_counter" | "external" | "cars" | "other";
+                /** @description A site of the signed-in user, or ALL (default: active site). */
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrossProfitReportDto"];
+                };
             };
         };
     };

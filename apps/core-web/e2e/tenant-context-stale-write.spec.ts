@@ -32,6 +32,7 @@ async function mockCustomers(page: Page, state: { tenantHeaders: Array<string | 
   await mockJson(page, '/api/me/sites', []);
   await mockJson(page, '/api/saved-views', []);
   await mockJson(page, '/api/labor/price-groups', { data: [] });
+  await mockJson(page, '/api/parts-price-groups', []);
   await mockJson(page, '/api/customers/capped-count', { count: 0, isCapped: false });
   await page.route(AutoCorePage.apiRouteMatcher('/api/auth/switch-tenant'), (route) => {
     state.switched = true;
