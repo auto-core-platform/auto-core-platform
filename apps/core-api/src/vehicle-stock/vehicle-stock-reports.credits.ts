@@ -71,8 +71,22 @@ export type MarginCreditNote = Prisma.CreditNoteGetPayload<{
   select: ReturnType<typeof marginCreditNoteSelect>;
 }>;
 
-/** A credit note as a minus entry: every figure is signed and adds to the sales of the period. */
-export type MarginCreditEntry = ReturnType<typeof toCreditEntry>;
+/**
+ * A credit note as a minus entry: every figure is signed and adds to the sales of the period. A supplier
+ * bill entered after the sale (AUT-4605) is an entry too: no revenue, only cost.
+ */
+export type MarginCreditEntry = Omit<
+  ReturnType<typeof toCreditEntry>,
+  'note'
+> & {
+  note: Pick<MarginCreditNote, 'id' | 'credit_number' | 'date'> & {
+    original_invoice: Pick<
+      MarginCreditNote['original_invoice'],
+      'id' | 'invoice_number' | 'tax_mode'
+    >;
+  };
+  billCorrection?: boolean;
+};
 
 /**
  * Net revenue of one note. On a margin-scheme invoice the note's `total_net` is the gross amount, so the
@@ -162,6 +176,50 @@ export function toReversalEntry(note: MarginCreditNote) {
     count: -entry.count,
     days: -entry.days,
     daysCount: -entry.daysCount,
+  };
+}
+
+export function billCorrectionSelect(tenantId: string) {
+  const creditSale =
+    marginCreditNoteSelect(tenantId).original_invoice.select.vehicle_sale;
+  return {
+    id: true,
+    amount: true,
+    posting_date: true,
+    vehicle_sale: {
+      select: {
+        ...creditSale.select,
+        invoice: {
+          select: { id: true, invoice_number: true, tax_mode: true },
+        },
+      },
+    },
+  } satisfies Prisma.VehicleLedgerEntrySelect;
+}
+
+/** AUT-4605: the difference of the bill lowers (or raises) the result of the sale in its own month. */
+export function toBillCorrectionEntry(
+  row: Prisma.VehicleLedgerEntryGetPayload<{
+    select: ReturnType<typeof billCorrectionSelect>;
+  }>,
+): MarginCreditEntry {
+  const sale = row.vehicle_sale!;
+  return {
+    id: row.id,
+    reversal: false,
+    billCorrection: true,
+    note: {
+      id: row.id,
+      credit_number: '',
+      date: row.posting_date,
+      original_invoice: sale.invoice!,
+    },
+    sale,
+    net: new Prisma.Decimal(0),
+    cost: row.amount,
+    count: 0,
+    days: 0,
+    daysCount: 0,
   };
 }
 

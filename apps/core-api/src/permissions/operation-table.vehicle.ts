@@ -505,6 +505,24 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  // AUT-4605: supplier bill of a received car. Read like supplier bills; entered by accounting.
+  'VehiclePurchaseBillController.missing': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'VehiclePurchaseBillController.reconcile': op(
+    'purchase.invoice.pay',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehiclePurchaseBillController.document': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'VehiclePurchaseController.create': op(
     'vehicle_purchase.create',
     BACK_OFFICE,

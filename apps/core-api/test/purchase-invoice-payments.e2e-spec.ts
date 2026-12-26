@@ -12,6 +12,7 @@ import {
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 
@@ -400,6 +401,78 @@ describe('PurchaseInvoice payments (e2e)', () => {
       .set('Authorization', bearer)
       .send({ reason: 'x' })
       .expect(404);
+  });
+
+  describe('lock date (AUT-4614)', () => {
+    // Books are closed up to ten days ago; the bill and its first payment are older than that.
+    const LOCK_DAY = dayOf(-10);
+    const atStartOfDay = (day: string) => new Date(`${day}T00:00:00.000Z`);
+    beforeAll(async () => {
+      await seedTenantLockDate(prisma, tenantId, atStartOfDay(LOCK_DAY));
+    });
+
+    afterAll(async () => {
+      await seedTenantLockDate(prisma, tenantId, null);
+    });
+
+    async function oldBill() {
+      const invoice = await postedInvoice(100);
+      await prisma.purchaseInvoice.update({
+        where: { id: invoice.id },
+        data: { invoice_date: atStartOfDay(dayOf(-40)) },
+      });
+      return invoice;
+    }
+
+    const pay = (invoiceId: string, paidAt: string) =>
+      request(app.getHttpServer())
+        .patch(`/purchase-invoices/${invoiceId}/pay`)
+        .set('Authorization', bearer)
+        .send({ amount: 10, paidAt });
+
+    it('refuses a payment on the lock day and accepts the day after', async () => {
+      const invoice = await oldBill();
+
+      const refused = await pay(invoice.id, LOCK_DAY).expect(422);
+      expect(refused.body.code).toBe('FISCAL_PERIOD_LOCKED');
+      expect(refused.body.lockDay).toBe(LOCK_DAY);
+      expect(
+        await prisma.purchaseInvoicePayment.count({
+          where: { purchase_invoice_id: invoice.id },
+        }),
+      ).toBe(0);
+
+      await pay(invoice.id, dayOf(-9)).expect(200);
+    });
+
+    it('cancels a payment of the locked period today, and not into the locked period', async () => {
+      const invoice = await oldBill();
+      const payment = await prisma.purchaseInvoicePayment.create({
+        data: {
+          tenant_id: tenantId,
+          purchase_invoice_id: invoice.id,
+          paid_at: atStartOfDay(dayOf(-20)),
+          amount: 10,
+        },
+      });
+      const cancel = (body: object) =>
+        request(app.getHttpServer())
+          .patch(
+            `/purchase-invoices/${invoice.id}/payments/${payment.id}/cancel`,
+          )
+          .set('Authorization', bearer)
+          .send({ reason: 'Fehlbuchung', ...body });
+
+      const refused = await cancel({ cancelledOn: LOCK_DAY }).expect(422);
+      expect(refused.body.code).toBe('FISCAL_PERIOD_LOCKED');
+
+      const started = Date.now();
+      const ok = await cancel({}).expect(200);
+      const stored = ok.body.payments[0];
+      // Dated now; the payment keeps its day, so the closed period stays as it was.
+      expect(Date.parse(stored.cancelled_at)).toBeGreaterThanOrEqual(started);
+      expect(stored.paid_at.slice(0, 10)).toBe(dayOf(-20));
+    });
   });
 
   it('role matrix: TECH cannot record or cancel payments (403)', async () => {

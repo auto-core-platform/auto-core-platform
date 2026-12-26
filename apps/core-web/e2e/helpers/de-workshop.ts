@@ -103,6 +103,8 @@ export const DE_WORKSHOP = {
     field: deWorkshop.warranty.field,
     list: deWorkshop.warranty.list,
     claimsPage: deWorkshop.warrantyClaimsPage,
+    approval: deWorkshop.warranty.approval,
+    askApproval: deWorkshop.registryActions.askWarrantyApproval,
   },
 } as const
 
