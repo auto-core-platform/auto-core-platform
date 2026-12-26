@@ -70,6 +70,21 @@ export function vinInStockException(vehicleId: string): ConflictException {
   });
 }
 
+/** Any car of the tenant with this VIN, in stock or not. */
+export async function findKnownVehicleIdByVin(
+  client: VinLookupClient,
+  tenantId: string,
+  rawVin: string | null | undefined,
+): Promise<string | null> {
+  const vin = normalizeVehicleIdentityValueOrNull(rawVin);
+  if (!vin) return null;
+  const found = await client.vehicle.findFirst({
+    where: { tenant_id: tenantId, vin },
+    select: { id: true },
+  });
+  return found?.id ?? null;
+}
+
 /** Id of the tenant's vehicle with this VIN that is already active dealer stock, else null. */
 export async function findStockVehicleIdByVin(
   client: VinLookupClient,
@@ -392,6 +407,7 @@ export interface UpdateStockVehicleParams {
   };
   purchase: Prisma.VehiclePurchaseGetPayload<object>;
   vin: string;
+  keepPartyIds?: string[];
 }
 
 function sameText(a: string, b: string): boolean {
@@ -517,6 +533,8 @@ export async function updateExistingStockVehicleHelper(
     params.existing.id,
     null,
     VehicleRecordSource.MANUAL,
+    undefined,
+    params.keepPartyIds,
   );
 }
 
@@ -751,6 +769,7 @@ export async function upsertLotVehicleHelper(
   tenantId: string,
   purchase: Prisma.VehiclePurchaseGetPayload<object>,
   confirmStockDataOverwrite?: boolean,
+  keepPartyIds?: string[],
 ): Promise<string> {
   const locationId = await resolveReceiveLocationIdHelper(
     tx,
@@ -777,6 +796,7 @@ export async function upsertLotVehicleHelper(
     purchase: purchaseWithLot,
     vin,
     confirmStockDataOverwrite,
+    keepPartyIds,
   });
   return existing.id;
 }
@@ -930,6 +950,7 @@ export interface ExecuteReceivePurchaseParams {
   siteId: string;
   id: string;
   confirmStockDataOverwrite?: boolean;
+  keepPartyIds?: string[];
   appendLedger: (params: {
     vehicleId: string;
     entryType: VehicleLedgerEntryType;
@@ -1000,6 +1021,7 @@ export async function executeReceivePurchaseTx(
     // AUT-4602: a trade-in comes into stock with the mileage it arrived with.
     { ...purchase, mileage: purchase.arrival_mileage ?? purchase.mileage },
     params.confirmStockDataOverwrite,
+    params.keepPartyIds,
   );
   // AUT-4240: the excess over the actual value is cost of the car, but no purchase price for the margin VAT.
   const value = splitTradeInValue(

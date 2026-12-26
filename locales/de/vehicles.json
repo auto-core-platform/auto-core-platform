@@ -126,8 +126,8 @@
       "dateOnlyToday": "Nur heute ({{date}}) möglich.",
       "dateBeforeOwnerStartNoDate": "Muss nach dem Beginn des bisherigen Halters liegen.",
       "replacesToday": "Der heute zugeordnete Halter wird ersetzt.",
-      "openOrders_one": "{{name}}: 1 offener Vorgang bleibt beim bisherigen Halter",
-      "openOrders_other": "{{name}}: {{count}} offene Vorgänge bleiben beim bisherigen Halter"
+      "openOrders_one": "{{name}}: 1 offener Vorgang bleibt beim bisherigen Halter, mit Zahler",
+      "openOrders_other": "{{name}}: {{count}} offene Vorgänge bleiben beim bisherigen Halter, mit Zahler"
     },
     "untitled": "Fahrzeug",
     "vinLabel": "FIN: {{vin}}",
@@ -754,5 +754,36 @@
     "plan": "Termin planen",
     "call": "Anrufen",
     "openCustomer": "Kunde öffnen"
+  },
+  "handOver": {
+    "title": "Endet mit dem Wechsel",
+    "keep": "behalten",
+    "keepAria": "{{name}} behalten",
+    "openOrders_one": "1 offener Vorgang behält den Zahler",
+    "openOrders_other": "{{count}} offene Vorgänge behalten den Zahler"
+  },
+  "oldPayers": {
+    "nav": "Alte Zahler",
+    "title": "Alte Zahler",
+    "infoAria": "Info zur Liste",
+    "info": "Zahler, die vor dem jetzigen Halter begonnen haben",
+    "vehicle": "Fahrzeug",
+    "payer": "Zahler",
+    "owner": "Jetziger Halter",
+    "since": "seit {{date}}",
+    "sinceUnknown": "ohne Beginn",
+    "selectAll": "Alle wählen",
+    "select": "{{vehicle}} wählen",
+    "selected": "{{count}} gewählt",
+    "end": "Zahler beenden",
+    "endReason": "Zahler wählen",
+    "empty": "Keine alten Zahler",
+    "loadError": "Liste konnte nicht geladen werden",
+    "retry": "Erneut laden",
+    "ended_one": "1 Zahler beendet",
+    "ended_other": "{{count}} Zahler beendet",
+    "endFailed": "Zahler konnten nicht beendet werden",
+    "confirmTitle": "Zahler beenden?",
+    "confirm": "Sie enden mit dem Beginn des jetzigen Halters. Offene Aufträge behalten ihren Zahler."
   }
 }

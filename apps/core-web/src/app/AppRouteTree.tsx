@@ -126,6 +126,16 @@ export function AppRoutes() {
                   }
                 />
                 <Route
+                  path={APP_ROUTE_PATHS.vehicleOldPayers}
+                  element={
+                    <RequirePermission anyOf={['vehicle.party.manage']}>
+                      <React.Suspense fallback={<PageLoader />}>
+                        <Lazy.OldPayersList />
+                      </React.Suspense>
+                    </RequirePermission>
+                  }
+                />
+                <Route
                   path={APP_ROUTE_PATHS.vehicleGewaehrleistungDue}
                   element={
                     <RequirePermission anyOf={['vehicle_stock.gewaehrleistung.read']}>

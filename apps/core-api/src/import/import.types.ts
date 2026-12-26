@@ -127,6 +127,8 @@ export type ImportVehicleStockTotals = {
     net_value: string;
     without_price: number;
   }>;
+  /** AUT-4697: payer, leasing and driver rows of these cars that end with the import. */
+  ended_parties?: number;
   /** Cars to check in the yard before the import. */
   cars_without_price: Array<{
     external_id: string;

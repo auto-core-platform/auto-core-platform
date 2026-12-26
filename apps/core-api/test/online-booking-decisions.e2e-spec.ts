@@ -2022,4 +2022,57 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     await history('', techToken).expect(403);
   });
+
+  it('AUT-4697: WHEN the car changed its owner before the booking is accepted THEN the customer pays', async () => {
+    const plate = 'WOWNER4697';
+    const { id } = await heldRequest({ plateNormalized: plate });
+    const employer = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Old', last_name: 'Employer' },
+    });
+    const previous = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Anton', last_name: 'Alt' },
+    });
+    const next = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Erika',
+        last_name: 'Beispiel',
+        email: `hold-${id}@example.com`,
+      },
+    });
+    const car = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2022,
+        plate,
+        plate_normalized: plate,
+        customer_id: previous.id,
+      },
+    });
+    await prisma.vehicleParty.create({
+      data: {
+        tenant_id: tenantId,
+        vehicle_id: car.id,
+        customer_id: employer.id,
+        role: 'BILL_TO',
+      },
+    });
+    await request(app.getHttpServer())
+      .patch(`/api/vehicles/${car.id}`)
+      .set(headers(adminToken))
+      .send({ customer_id: next.id })
+      .expect(200);
+
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (res.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+    });
+    expect(order.bill_to_customer_id).toBeNull();
+  });
 });

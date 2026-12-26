@@ -1,6 +1,7 @@
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
 export const OpenCampaignsList = lazyWithRetry(() => import('@/pages/vehicles/OpenCampaignsList'))
+export const OldPayersList = lazyWithRetry(() => import('@/pages/vehicles/OldPayersList'))
 export const PickerlDueList = lazyWithRetry(() => import('@/pages/vehicles/PickerlDueList'))
 export const GewaehrleistungDueList = lazyWithRetry(() => import('@/pages/vehicles/GewaehrleistungDueList'))
 export const NotFoundPage = lazyWithRetry(() => import('@/pages/NotFoundPage'))

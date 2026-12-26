@@ -63,7 +63,13 @@ export class VehiclePurchaseService {
       tenantId,
       vin,
     );
-    return { inStock: vehicleId !== null, vehicleId };
+    // AUT-4697: the car the receipt would take into stock, so the page can list its parties.
+    const knownVehicleId = await ops.findKnownVehicleIdByVin(
+      this.prisma,
+      tenantId,
+      vin,
+    );
+    return { inStock: vehicleId !== null, vehicleId, knownVehicleId };
   }
 
   async findAll(page = 1, limit = 25, search?: string) {
@@ -112,7 +118,11 @@ export class VehiclePurchaseService {
     });
   }
 
-  async receive(id: string, confirmStockDataOverwrite?: boolean) {
+  async receive(
+    id: string,
+    confirmStockDataOverwrite?: boolean,
+    keepPartyIds?: string[],
+  ) {
     const { tenantId, siteId } = await this.currentScope();
     return this.prisma.$transaction(async (tx) => {
       const received = await ops.executeReceivePurchaseTx({
@@ -121,6 +131,7 @@ export class VehiclePurchaseService {
         siteId,
         id,
         confirmStockDataOverwrite,
+        keepPartyIds,
         appendLedger: (params) => this.ledger.append(params, tx),
       });
       // AUT-4568: informational only; the price, the cost basis and the margin VAT stay as they are.

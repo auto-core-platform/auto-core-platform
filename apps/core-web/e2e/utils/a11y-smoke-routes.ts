@@ -33,6 +33,7 @@ import {
   createMockWorkshopOrder,
 } from './mock-factories';
 import { REVENUE_STATEMENT } from './revenue-mock';
+import { OLD_PAYER_ROW } from './old-payer-rows';
 import { mockVehicleOrders } from './vehicle-order-mocks';
 import { GROSS_PROFIT_REPORT } from './gross-profit-mock';
 
@@ -508,6 +509,12 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await mockApi(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 });
     },
     ready: titleReady(),
+  },
+  {
+    name: 'old payers list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['old payers list'],
+    mock: (page) => mockApi(page, '/api/vehicle-old-payers', { data: [OLD_PAYER_ROW] }),
+    ready: titleReady('Alte Zahler'),
   },
   {
     name: 'bank reconciliation',

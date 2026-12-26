@@ -3038,6 +3038,8 @@
         "purchase": "Preis {{value}}",
         "net": "Nettowert {{value}}",
         "withoutPrice": "{{value}} ohne Preis",
+        "endedParties_one": "Zahler, Leasing oder Fahrer: {{count}} Rolle endet",
+        "endedParties_other": "Zahler, Leasing oder Fahrer: {{count}} Rollen enden",
         "checkCars": "Ohne Preis: prüfen, ob diese Autos da sind",
         "car": "{{id}} · FIN {{vin}} · {{days}} Tage",
         "roles": {

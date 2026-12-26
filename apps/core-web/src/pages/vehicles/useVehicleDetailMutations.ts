@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useHandOver } from './use-hand-over'
 import { useVehicleHandOver } from './useTyreSetTransfer'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -83,6 +84,8 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     setSelected(vehicle.customer ?? null)
     setValidFrom(todayIsoDay())
     setDateError(null)
+    // Same array when already empty: the dialog is also opened from an effect, which would loop on a new one.
+    setKeepIds((current) => (current.length > 0 ? [] : current))
     setOpen(true)
   }
 
@@ -92,6 +95,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   }
 
   const unchanged = (selected?.id ?? null) === (vehicle.customer?.id ?? null)
+  const { ending, keepIds, setKeepIds } = useHandOver(vehicle.id, validFrom)
 
   const rejectSave = (error: unknown) => {
     const dayError = handOverDayErrorKey(error)
@@ -108,7 +112,10 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     try {
       if (!unchanged) {
         await vehicleHandOver.handOver(
-          { id: vehicle.id, data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom } },
+          {
+            id: vehicle.id,
+            data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom, ...(keepIds.length > 0 && { keep_party_ids: keepIds }) },
+          },
           selected,
         )
         toast.success(t('detail.customerUpdated'))
@@ -141,6 +148,10 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       // Only a real holder change leaves open orders with the previous holder.
       openOrders: unchanged ? [] : getOpenOrdersForHolderChange(vehicle),
       currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
+      // Only a real holder change ends anything.
+      endingParties: unchanged ? [] : ending,
+      keepIds,
+      onKeepChange: setKeepIds,
     },
   }
 }

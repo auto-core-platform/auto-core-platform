@@ -524,6 +524,7 @@
       "missingHandover": "Warning: no handover date. Date of supply is the invoice day.",
       "handoverOtherMonth": "Warning: handover and invoice are in different months.",
       "missingFirstRegistration": "Warning: first registration is missing.",
+      "partyEnds": "Ends: {{party}}",
       "irreversible": "The invoice cannot be changed afterwards.",
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open.",

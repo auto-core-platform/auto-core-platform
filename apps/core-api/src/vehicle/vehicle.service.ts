@@ -360,6 +360,7 @@ export class VehicleService {
         resolveCustomFields,
         updateVehicleDto.owner_valid_from,
         updateVehicleDto.expected_values,
+        updateVehicleDto.keep_party_ids,
       );
 
       return withRegistrationWarnings(

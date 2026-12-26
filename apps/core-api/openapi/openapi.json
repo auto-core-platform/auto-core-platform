@@ -32709,6 +32709,60 @@
         ]
       }
     },
+    "/api/vehicle-old-payers": {
+      "get": {
+        "operationId": "VehicleOldPayerController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOldPayersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List cars whose payer started before the present owner",
+        "tags": [
+          "VehicleOldPayer"
+        ]
+      }
+    },
+    "/api/vehicle-old-payers/end": {
+      "post": {
+        "operationId": "VehicleOldPayerController_end",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndVehicleOldPayersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndVehicleOldPayersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End the chosen old payers on the day the present owner started",
+        "tags": [
+          "VehicleOldPayer"
+        ]
+      }
+    },
     "/api/vehicle-notices/open/makes": {
       "get": {
         "operationId": "VehicleNoticeController_listOpenMakes",
@@ -82926,6 +82980,14 @@
           "confirm_stock_data_overwrite": {
             "type": "boolean",
             "description": "Confirms that year, make and model of the known vehicle are overwritten by the purchase data."
+          },
+          "keep_party_ids": {
+            "description": "Payer, leasing and driver rows that stay on the known car. All others end with the stock intake.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -85221,6 +85283,14 @@
                 "$ref": "#/components/schemas/ConfirmedVehicleSaleDto"
               }
             ]
+          },
+          "keep_party_ids": {
+            "description": "Payer, leasing and driver rows that stay when the car changes hands. All others end that day.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -95336,6 +95406,14 @@
             "format": "date",
             "description": "Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future."
           },
+          "keep_party_ids": {
+            "description": "Payer, leasing and driver rows that stay when the car changes hands. All others end that day.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "expected_values": {
             "$ref": "#/components/schemas/VehicleExpectedValuesDto"
           },
@@ -95608,6 +95686,101 @@
             "description": "Exclusive end day. Defaults to today."
           }
         }
+      },
+      "VehicleOldPayerDto": {
+        "type": "object",
+        "properties": {
+          "party_id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePartyRole"
+              }
+            ]
+          },
+          "payer": {
+            "$ref": "#/components/schemas/VehiclePartyCustomerDto"
+          },
+          "payer_since": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "owner": {
+            "$ref": "#/components/schemas/VehiclePartyCustomerDto"
+          },
+          "owner_since": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "party_id",
+          "vehicle_id",
+          "plate",
+          "make",
+          "model",
+          "role",
+          "payer",
+          "payer_since",
+          "owner",
+          "owner_since"
+        ]
+      },
+      "VehicleOldPayersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOldPayerDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "EndVehicleOldPayersDto": {
+        "type": "object",
+        "properties": {
+          "party_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "party_ids"
+        ]
+      },
+      "EndVehicleOldPayersResponseDto": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ended"
+        ]
       },
       "OpenVehicleNoticeMakeDto": {
         "type": "object",
@@ -104714,6 +104887,10 @@
             "items": {
               "$ref": "#/components/schemas/ImportVehicleStockCarDto"
             }
+          },
+          "ended_parties": {
+            "type": "number",
+            "description": "Payer, leasing and driver rows of these cars that end with the import."
           }
         },
         "required": [
