@@ -163,7 +163,13 @@ export class TradeInRevaluationApplyService {
         status: purchase.status,
         purchase_price: proposal.old_value,
       },
-      data: { purchase_price: proposal.new_value },
+      data: {
+        purchase_price: proposal.new_value,
+        // AUT-4240: at or below the actual value the new amount is the value; the field follows it again.
+        ...(purchase.trade_in_actual_value?.gte(proposal.new_value)
+          ? { trade_in_actual_value: null }
+          : {}),
+      },
     });
     if (changed.count !== 1) throw staleError();
 

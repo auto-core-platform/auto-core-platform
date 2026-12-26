@@ -56,10 +56,12 @@ describe('AUT-4240 trade-in actual value', () => {
     };
   }
   const scope = { tenantId: 't', siteId: 's', standard: false };
+  const ledger = { append: jest.fn() };
+  beforeEach(() => ledger.append.mockReset());
 
   it('takes the excess off an AT margin sale', async () => {
     const tx = db('AT', 4000);
-    const excess = await claimTradeInExcess(tx as never, scope, 'p');
+    const excess = await claimTradeInExcess(tx as never, ledger, scope, 'p');
     expect(excess.toString()).toBe('1000');
     expect(tx.vehiclePurchase.updateMany).not.toHaveBeenCalled();
   });
@@ -73,6 +75,7 @@ describe('AUT-4240 trade-in actual value', () => {
       const tx = db(country, 4000);
       const excess = await claimTradeInExcess(
         tx as never,
+        ledger,
         { ...scope, standard },
         'p',
       );
@@ -86,8 +89,66 @@ describe('AUT-4240 trade-in actual value', () => {
 
   it('reads nothing without a trade-in', async () => {
     const tx = db('AT', 4000);
-    const excess = await claimTradeInExcess(tx as never, scope, null);
+    const excess = await claimTradeInExcess(tx as never, ledger, scope, null);
     expect(excess.toString()).toBe('0');
     expect(tx.vehiclePurchase.findFirst).not.toHaveBeenCalled();
+  });
+
+  const receivedAt = new Date('2020-01-01T10:00:00.000Z');
+  function receivedDb(sold: boolean) {
+    const tx = db('AT', 4000);
+    tx.vehiclePurchase.findFirst.mockResolvedValue({
+      id: 'p',
+      status: 'RECEIVED',
+      vehicle_id: 'v',
+      purchase_price: d(5000),
+      trade_in_actual_value: d(4000),
+    });
+    return {
+      ...tx,
+      vehicleLedgerEntry: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({ createdAt: receivedAt })
+          .mockResolvedValueOnce(sold ? { id: 'sale-row' } : null),
+      },
+    };
+  }
+
+  it('books the excess of a received car back to its purchase price, in the same stock cycle', async () => {
+    const tx = receivedDb(false);
+    await claimTradeInExcess(
+      tx as never,
+      ledger,
+      { ...scope, standard: true },
+      'p',
+    );
+    expect(
+      ledger.append.mock.calls.map(([row]) => [
+        row.entryType,
+        row.amount.toString(),
+        row.createdAt,
+        row.keepStockCost,
+      ]),
+    ).toEqual([
+      ['PURCHASE', '1000', receivedAt, true],
+      ['ADJUSTMENT', '-1000', receivedAt, true],
+    ]);
+  });
+
+  it('refuses to drop the value once the traded-in car is sold', async () => {
+    const tx = receivedDb(true);
+    await expect(
+      claimTradeInExcess(
+        tx as never,
+        ledger,
+        { ...scope, standard: true },
+        'p',
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'VEHICLE_TRADE_IN_ACTUAL_VALUE_CAR_SOLD' },
+    });
+    expect(ledger.append).not.toHaveBeenCalled();
+    expect(tx.vehiclePurchase.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -25918,7 +25918,7 @@ export interface components {
             /** @enum {string} */
             sale_status: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
             /** @enum {string|null} */
-            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | null;
+            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT" | null;
             invoice_number: string | null;
             /** @description Still open on the invoice; null for a draft. */
             open_amount: string | null;

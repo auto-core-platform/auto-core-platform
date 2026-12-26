@@ -1,5 +1,14 @@
-import { UnprocessableEntityException } from '@nestjs/common';
-import { LegalEntityCountry, Prisma } from '@prisma/client';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  LegalEntityCountry,
+  Prisma,
+  VehicleLedgerEntryType,
+  VehiclePurchaseStatus,
+} from '@prisma/client';
+import type { VehicleLedgerService } from './vehicle-ledger.service.js';
 
 /**
  * AUT-4240: on a swap, AT takes what the old car is actually worth as its purchase price and as part of
@@ -9,6 +18,8 @@ import { LegalEntityCountry, Prisma } from '@prisma/client';
 
 export const TRADE_IN_ACTUAL_VALUE_INVALID =
   'VEHICLE_TRADE_IN_ACTUAL_VALUE_INVALID';
+export const TRADE_IN_ACTUAL_VALUE_CAR_SOLD =
+  'VEHICLE_TRADE_IN_ACTUAL_VALUE_CAR_SOLD';
 
 type TradeInValues = {
   purchase_price: Prisma.Decimal;
@@ -16,6 +27,7 @@ type TradeInValues = {
 };
 
 type Db = Pick<Prisma.TransactionClient, 'site' | 'vehiclePurchase'>;
+type Ledger = Pick<VehicleLedgerService, 'append'>;
 
 export async function isActualValueCountry(
   db: Pick<Db, 'site'>,
@@ -70,7 +82,8 @@ export function tradeInExcess(tradeIn: TradeInValues | null): Prisma.Decimal {
  * its invoice as agreed, so the stored value is dropped there and in DE. The caller holds the site lock.
  */
 export async function claimTradeInExcess(
-  tx: Db,
+  tx: Prisma.TransactionClient,
+  ledger: Ledger,
   scope: { tenantId: string; siteId: string; standard: boolean },
   tradeInPurchaseId: string | null,
 ): Promise<Prisma.Decimal> {
@@ -89,9 +102,78 @@ export async function claimTradeInExcess(
   ) {
     return tradeInExcess(tradeIn);
   }
+  if (tradeIn.status === VehiclePurchaseStatus.RECEIVED) {
+    await mergeExcessIntoPurchasePrice(tx, ledger, scope.tenantId, {
+      ...tradeIn,
+      excess: tradeInExcess(tradeIn),
+    });
+  }
   await tx.vehiclePurchase.updateMany({
     where,
     data: { trade_in_actual_value: null },
   });
   return none;
+}
+
+/**
+ * The receipt booked the excess apart from the purchase price; without an actual value it is purchase price
+ * again. Both rows carry the time of the receipt, so the positive one opens no new stock cycle, and the car's
+ * stock cost stays. A car sold meanwhile has its margin VAT frozen on the split, so that is refused.
+ */
+async function mergeExcessIntoPurchasePrice(
+  tx: Prisma.TransactionClient,
+  ledger: Ledger,
+  tenantId: string,
+  tradeIn: {
+    id: string;
+    vehicle_id: string | null;
+    excess: Prisma.Decimal;
+  },
+): Promise<void> {
+  const receipt = await tx.vehicleLedgerEntry.findFirst({
+    where: {
+      tenant_id: tenantId,
+      vehicle_purchase_id: tradeIn.id,
+      entry_type: VehicleLedgerEntryType.PURCHASE,
+      reversal_of_id: null,
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { createdAt: true },
+  });
+  if (!receipt || !tradeIn.vehicle_id || tradeIn.excess.isZero()) return;
+  const sold = await tx.vehicleLedgerEntry.findFirst({
+    where: {
+      tenant_id: tenantId,
+      vehicle_id: tradeIn.vehicle_id,
+      entry_type: VehicleLedgerEntryType.SALE,
+      reversal_of_id: null,
+      createdAt: { gte: receipt.createdAt },
+    },
+    select: { id: true },
+  });
+  if (sold) {
+    throw new ConflictException({
+      code: TRADE_IN_ACTUAL_VALUE_CAR_SOLD,
+      message:
+        'The traded-in car is already sold at its actual value. Invoice under the margin scheme.',
+    });
+  }
+  const rows = [
+    [VehicleLedgerEntryType.PURCHASE, tradeIn.excess],
+    [VehicleLedgerEntryType.ADJUSTMENT, tradeIn.excess.negated()],
+  ] as const;
+  for (const [entryType, amount] of rows) {
+    await ledger.append(
+      {
+        vehicleId: tradeIn.vehicle_id,
+        entryType,
+        amount,
+        vehiclePurchaseId: tradeIn.id,
+        createdAt: receipt.createdAt,
+        keepStockCost: true,
+        notes: 'Trade-in actual value dropped (AUT-4240)',
+      },
+      tx,
+    );
+  }
 }

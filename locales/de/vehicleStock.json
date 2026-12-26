@@ -1451,6 +1451,7 @@
     },
     "blocked": {
       "carSold": "Der Inzahlungnahmewagen ist schon verkauft. Differenz von Hand verrechnen: dem Kunden berechnen und in der Buchhaltung korrigieren.",
+      "inMarginVat": "Die Differenz-USt der Rechnung hängt an diesem Wert. Zum Ändern Rechnung gutschreiben und Verkauf zurücknehmen.",
       "notChangeable": "Der Wert kann hier nicht mehr geändert werden."
     }
   }

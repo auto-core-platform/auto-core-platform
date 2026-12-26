@@ -163,6 +163,7 @@ export class TradeInValueStateDto {
     enum: [
       'VEHICLE_TRADE_IN_CAR_SOLD',
       'VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE',
+      'VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT',
     ],
   })
   blocked_code!: string | null;

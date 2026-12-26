@@ -350,6 +350,54 @@ describe('Vehicle sale trade-in (e2e)', () => {
     }
   });
 
+  it('AUT-4240: a waiver after the trade-in was received books its excess back to the purchase price', async () => {
+    const vehicleId = await receiveStockVehicle(soldVin('4005'), 15000);
+    const saleId = await createDraftSale(vehicleId, 20000);
+    const set = await putTradeIn(saleId, {
+      allowance: 5000,
+      actual_value: 4000,
+      vin: 'TRDAUT42400004005',
+    }).expect(200);
+    const purchaseId = set.body.trade_in_purchase.id as string;
+    const received = await request(app.getHttpServer())
+      .post(`/api/vehicle-purchases/${purchaseId}/receive`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    await request(app.getHttpServer())
+      .put(`/api/vehicle-sales/${saleId}/margin-waiver`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ waived: true })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${saleId}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+
+    const purchase = await prisma.vehiclePurchase.findFirstOrThrow({
+      where: { id: purchaseId },
+      include: { vehicle: true, ledger_entries: true },
+    });
+    const sum = (type: string) =>
+      purchase.ledger_entries
+        .filter((row) => row.entry_type === type)
+        .reduce((total, row) => total + Number(row.amount), 0);
+    expect(purchase.trade_in_actual_value).toBeNull();
+    expect(sum('PURCHASE')).toBeCloseTo(5000, 2);
+    expect(sum('ADJUSTMENT')).toBeCloseTo(0, 2);
+    expect(purchase.vehicle!.stock_cost_basis?.toFixed(2)).toBe('5000.00');
+
+    const resaleId = await createDraftSale(
+      received.body.vehicle_id as string,
+      6000,
+    );
+    const resale = await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${resaleId}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    // (6000 - 5000) / 6.
+    expect(Number(resale.body.invoice.total_tax)).toBeCloseTo(166.67, 2);
+  });
+
   it('AUT-4240: rejects an actual value above the allowance with its error code', async () => {
     const vehicleId = await receiveStockVehicle(soldVin('4004'), 15000);
     const saleId = await createDraftSale(vehicleId, 20000);

@@ -284,6 +284,7 @@ export class VehicleSaleFinalizeService {
       { standard, basis: purchase?.facts.tax_basis ?? null },
       await claimTradeInExcess(
         tx,
+        this.ledger,
         { tenantId, siteId: persistedSiteId, standard },
         sale.trade_in_purchase_id,
       ),

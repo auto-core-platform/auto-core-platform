@@ -62,10 +62,13 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
     return { saleId, vehicleId, purchaseId, invoiceId };
   }
 
-  const ledgerTotal = async (purchaseId: string) =>
+  const ledgerTotal = async (
+    purchaseId: string,
+    entryType: 'PURCHASE' | 'ADJUSTMENT',
+  ) =>
     (
       await suite.prisma.vehicleLedgerEntry.findMany({
-        where: { vehicle_purchase_id: purchaseId },
+        where: { vehicle_purchase_id: purchaseId, entry_type: entryType },
       })
     ).reduce((sum, row) => sum + Number(row.amount), 0);
 
@@ -122,11 +125,16 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
 
   it('AUT-4240: a returned car with an actual value takes back purchase price and excess', async () => {
     const sold = await soldAndCredited('ACT01', true, 4000);
-    expect(await ledgerTotal(sold.purchaseId)).toBeCloseTo(5000, 2);
+    expect(await ledgerTotal(sold.purchaseId, 'PURCHASE')).toBeCloseTo(4000, 2);
+    expect(await ledgerTotal(sold.purchaseId, 'ADJUSTMENT')).toBeCloseTo(
+      1000,
+      2,
+    );
 
     await takeBack(sold.saleId, { trade_in: 'RETURN' }).expect(201);
 
-    expect(await ledgerTotal(sold.purchaseId)).toBeCloseTo(0, 2);
+    expect(await ledgerTotal(sold.purchaseId, 'PURCHASE')).toBeCloseTo(0, 2);
+    expect(await ledgerTotal(sold.purchaseId, 'ADJUSTMENT')).toBeCloseTo(0, 2);
   });
 
   it('returns a booked-in car: purchase cancelled, owner set back, nothing owed for it', async () => {

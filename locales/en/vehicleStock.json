@@ -1451,6 +1451,7 @@
     },
     "blocked": {
       "carSold": "The traded-in car is already sold. Settle the difference by hand: bill the customer and correct it in accounting.",
+      "inMarginVat": "The margin VAT on the invoice depends on this value. To change it, credit the invoice and take the sale back.",
       "notChangeable": "The value can no longer be changed here."
     }
   }
