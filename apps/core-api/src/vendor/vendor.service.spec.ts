@@ -677,6 +677,30 @@ describe('VendorService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('AUT-3274: stores and clears the preset cost type, scoped to the tenant', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+
+      await service.update('v-1', { defaultCostType: 'RENT' });
+      await service.update('v-1', { defaultCostType: null });
+
+      expect(mockPrisma.vendor.findFirst.mock.calls[0][0].where).toMatchObject({
+        id: 'v-1',
+        tenant_id: 'tenant-1',
+      });
+      expect(
+        mockPrisma.vendor.update.mock.calls.map(
+          (call: [{ data: { default_cost_type?: string | null } }]) =>
+            call[0].data.default_cost_type,
+        ),
+      ).toEqual(['RENT', null]);
+    });
+
     it('validates an update against the stored terms and clears them with null', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({
         id: 'v-1',

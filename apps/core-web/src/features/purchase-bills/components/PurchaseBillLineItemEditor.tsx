@@ -12,6 +12,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { PurchaseBillTaxCells } from './PurchaseBillTaxCells'
+import { PurchaseBillCostTypeSelect } from './PurchaseBillCostTypeSelect'
 import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
@@ -170,6 +171,11 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                         onChange={(event) =>
                           form.updateLine(line.tempId, { description: event.target.value })
                         }
+                      />
+                      <PurchaseBillCostTypeSelect
+                        line={line}
+                        supplierDefault={form.supplierCostType}
+                        onChange={(updates) => form.updateLine(line.tempId, updates)}
                       />
                       {line.source === 'receipt' && line.receiptNumber && (
                         <Badge variant="outline">

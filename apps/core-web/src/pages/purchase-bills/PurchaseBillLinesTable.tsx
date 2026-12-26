@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseInvoice } from '@/api/types'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useCostTypeLabels } from '@/features/purchase-bills/cost-type'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { purchaseBillLineAmounts, purchaseBillTotals } from './purchase-bill-totals'
 
@@ -25,6 +26,7 @@ function LineTaxCodeNote({ line }: { line: PurchaseInvoice['lines'][number] }) {
 /** Line items of a posted purchase bill; renders nothing when the bill has none. */
 export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: PurchaseInvoice['lines']; totalAmount: string }) {
     const { t } = useTranslation('finance')
+    const costTypeLabels = useCostTypeLabels()
 
     if (!lines || lines.length === 0) return null
     const totals = purchaseBillTotals({ lines, total_amount: totalAmount })
@@ -51,6 +53,9 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                         <TableRow key={line.id} className="@max-3xl:grid @max-3xl:grid-cols-6 @max-3xl:gap-2 @max-3xl:p-3">
                             <TableCell className="@max-3xl:col-span-6 @max-3xl:p-0 @max-3xl:font-medium">
                                 {line.description}
+                                {line.cost_type ? (
+                                    <span className="block text-xs font-normal text-muted-foreground">{costTypeLabels[line.cost_type]}</span>
+                                ) : null}
                                 {Number(line.missing_quantity ?? 0) > 0 && (
                                     <span className="block text-xs font-medium text-warning" data-testid="line-missing-goods">
                                         {t('purchaseBills.differences.notDelivered', { quantity: formatNumber(line.missing_quantity ?? '0') })}

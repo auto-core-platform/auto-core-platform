@@ -3285,6 +3285,8 @@ model Vendor {
   email               String?
   /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
   account_number      String?
+  /// AUT-3274: preset for the lines of this supplier's bills.
+  default_cost_type   PurchaseCostType?
   /// AUT-1831: our own customer number at this supplier (phone orders, portals, order PDF); optional, not the creditor number.
   own_customer_number String?
   /// AUT-1828 bank details: IBAN stored compact and upper-case, BIC upper-case. Changes are audited.
@@ -6551,6 +6553,16 @@ model VendorCreditNote {
 }
 
 /// AUT-1536 VAT treatment of an incoming bill line (Steuerkennzeichen).
+/// AUT-3274: kind of expense of a supplier bill line; the accounting profile names one account per kind.
+enum PurchaseCostType {
+  PARTS
+  FREIGHT
+  RENT
+  ENERGY
+  EXTERNAL_SERVICE
+  OTHER
+}
+
 enum PurchaseTaxCode {
   DOMESTIC
   INTRA_COMMUNITY
@@ -6574,6 +6586,8 @@ model PurchaseInvoiceLine {
   tax_code        PurchaseTaxCode @default(DOMESTIC)
   export_tax_rate Decimal?        @db.Decimal(5, 2)
   line_total      Decimal         @db.Decimal(10, 2)
+  /// AUT-3274: null books on the default purchase expense account.
+  cost_type       PurchaseCostType?
 
   /// AUT-4594: billed above the delivered quantity when the bill was posted, and what the poster chose for it.
   shortage_quantity Decimal                 @default(0) @db.Decimal(10, 3)

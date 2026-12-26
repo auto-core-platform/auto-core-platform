@@ -16005,6 +16005,8 @@ export interface components {
             phone?: string | null;
             email?: string | null;
         };
+        /** @enum {string} */
+        PurchaseCostType: "PARTS" | "FREIGHT" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
         BrandResponseDto: {
             id: number;
             name: string;
@@ -16034,6 +16036,7 @@ export interface components {
             skonto_days?: number | null;
             /** @description Decimal string */
             skonto_percent?: string | null;
+            default_cost_type?: components["schemas"]["PurchaseCostType"] | null;
             /** @description false = deactivated (AUT-1835) */
             is_active: boolean;
             address_street?: string | null;
@@ -16392,6 +16395,8 @@ export interface components {
             taxCode?: components["schemas"]["PurchaseTaxCode"];
             /** @enum {number|null} */
             exportTaxRate?: 19 | 7 | null;
+            /** @description Omitted: the supplier default. A line with a purchase order item is always PARTS. */
+            costType?: components["schemas"]["PurchaseCostType"] | null;
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -16440,6 +16445,7 @@ export interface components {
             tax_rate: number;
             tax_code: components["schemas"]["PurchaseTaxCode"];
             export_tax_rate?: number | null;
+            cost_type?: components["schemas"]["PurchaseCostType"] | null;
             /** @example 10.00 */
             line_total: string;
             /**
@@ -17314,6 +17320,14 @@ export interface components {
             /** @enum {string|null} */
             vat_taxation: "AGREED" | "RECEIVED" | null;
         };
+        PurchaseCostTypeAccountsDto: {
+            PARTS?: string | null;
+            FREIGHT?: string | null;
+            RENT?: string | null;
+            ENERGY?: string | null;
+            EXTERNAL_SERVICE?: string | null;
+            OTHER?: string | null;
+        };
         RzlSteuercodesDto: {
             /** @description RZL Steuercode for 20% VAT (1 to 4 digits). */
             vat20?: string | null;
@@ -17359,6 +17373,8 @@ export interface components {
             tradeInAccount?: string | null;
         };
         AccountingProfileSerializerParamsDto: {
+            /** @description Expense account per cost type of incoming bill lines (AUT-3274). A sent object replaces the stored one. */
+            purchaseCostTypeAccounts?: components["schemas"]["PurchaseCostTypeAccountsDto"] | null;
             /** @description Non-VAT posting account for document rounding. Use an account without automatic VAT. */
             roundingAccount?: string | null;
             /** @description Non-VAT posting code for document rounding in RZL or BMD. */
@@ -17881,6 +17897,8 @@ export interface components {
         };
         UpdateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
+            /** @description Preset cost type of this supplier's bill lines (AUT-3274) */
+            defaultCostType?: components["schemas"]["PurchaseCostType"] | null;
             bankConfirmation?: components["schemas"]["VendorBankConfirmationDto"];
             expected?: components["schemas"]["VendorExpectedDto"];
         };
