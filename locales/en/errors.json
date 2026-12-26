@@ -621,7 +621,7 @@
     "IMPORT_ORDER_SPLIT_UNSUPPORTED": "ACP does not support this cost split. Only a split between customer and goodwill is possible.",
     "IMPORT_ORDER_TOO_MANY_LINES": "The order has {{lines}} lines in the file. At most {{max}} can be imported. Combine lines or finish the order in the old system.",
     "IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER": "This vehicle already has the open order {{orderNumber}}. It was imported without lines. Complete or cancel it first.",
-    "IMPORT_ORDER_VEHICLE_MISSING": "The file names no vehicle. Add the vehicle number.",
+    "IMPORT_ORDER_VEHICLE_MISSING": "The file names no vehicle. Add its number, or enter work without a vehicle as a sales order with labor lines.",
     "IMPORT_ORDER_VIN_MISMATCH": "The VIN of the order does not match the vehicle. Check the vehicle number.",
     "IMPORT_ORDER_WRITE_TIMEOUT": "The lines of the order could not be saved in time, for example because someone is editing it. Import the file again.",
     "IMPORT_OWNER_CONTACT_CONFLICT": "The owner assignment conflicts with the vehicle main contact. Check the owner and validity period.",

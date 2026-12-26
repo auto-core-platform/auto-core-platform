@@ -21432,6 +21432,8 @@ export interface components {
         CreateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Labor line: quantity is hours. Ignored for a line with a catalog_item_id. */
+            is_labor?: boolean;
             /** @description Line description; trimmed, must not be blank. */
             description: string;
             /** @description Quantity, must be greater than 0. */
@@ -21461,6 +21463,8 @@ export interface components {
         SalesOrderItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
+            /** @description Labor line: quantity is hours. */
+            is_labor: boolean;
             catalog_item?: components["schemas"]["CatalogItemResponseDto"] | null;
             description: string;
             /** @example 1.00 */
@@ -21537,6 +21541,8 @@ export interface components {
         UpdateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Labor line: quantity is hours. Ignored for a line with a catalog_item_id. */
+            is_labor?: boolean;
             /** @description Line description; trimmed, must not be blank. */
             description: string;
             /** @description Quantity, must be greater than 0. */

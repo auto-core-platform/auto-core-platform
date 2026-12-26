@@ -181,6 +181,49 @@ describe('Sales Order Workflow (e2e)', () => {
     expect(Number(invoice.total_gross)).toBe(20);
   });
 
+  it('AUT-4369: bills labor without a vehicle to the labor revenue group', async () => {
+    const labor = await prisma.revenueGroup.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Arbeit AUT-4369',
+        tax_rate: 20,
+        account_number: '4000',
+      },
+    });
+    await prisma.financeSettings.updateMany({
+      where: { tenant_id: tenant.tenantId },
+      data: { default_revenue_group_labor_id: labor.id },
+    });
+    const createRes = await request(app.getHttpServer())
+      .post('/api/sales-orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customer_id: customerId,
+        items: [
+          {
+            description: 'Straighten loose wheel',
+            is_labor: true,
+            quantity: 1.5,
+            unit_price: 90,
+            tax_rate: 20,
+          },
+        ],
+      })
+      .expect(201);
+    expect(createRes.body.vehicle_id).toBeNull();
+    expect(createRes.body.items[0].is_labor).toBe(true);
+
+    const invoiceRes = await request(app.getHttpServer())
+      .post(`/api/sales-orders/${createRes.body.id}/create-invoice`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    const [line] = await prisma.invoiceItem.findMany({
+      where: { invoice_id: invoiceRes.body.id },
+    });
+    expect(line.revenue_group_id).toBe(labor.id);
+    expect(Number(line.line_total)).toBe(135);
+  });
+
   it('should create a sales order, update it, and convert to invoice', async () => {
     // 1. Create Sales Order
     const createRes = await request(app.getHttpServer())
