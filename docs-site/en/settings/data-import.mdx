@@ -54,6 +54,9 @@ Imports create new rows. They do not merge duplicates by plate or email unless t
   <Accordion title="Customers: inactivity and restriction">
     A dry run can skip a row with **Customer was skipped due to inactivity without open matters.** Imported restricted customers show **Restricted** on the card; **Lift restriction** clears it. See [Customers](/en/workflows/customers).
   </Accordion>
+  <Accordion title="Customers: country, email, phone and type">
+    Country names and the abbreviations **A**, **D**, **CH** and **I** become the country code. The dry run reports an unknown country, an invalid email or a phone number without a digit, and does not import that value. A new customer without an imported country gets your company's country, as with an empty cell; an existing customer keeps the stored country. An unknown customer type with a company name is imported as a company.
+  </Accordion>
   <Accordion title="Unmapped columns">
     For customers and vehicles, when custom fields are enabled for the tenant: on the **Mapping** step, the block **Unmapped columns → Custom field**. **Do not import** drops the column. **+ Create new custom field…** requires **Purpose (required)** and the Art. 9 confirmation. The dry run shows **Mapped custom fields**. See [Custom fields](/en/settings/custom-fields).
   </Accordion>

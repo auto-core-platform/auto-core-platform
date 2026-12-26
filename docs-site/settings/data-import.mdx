@@ -54,6 +54,9 @@ Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E
   <Accordion title="Kunden: Inaktivität und Einschränkung">
     Ein Probelauf kann eine Zeile mit **Der Kunde wurde wegen Inaktivität ohne offene Vorgänge übersprungen.** auslassen. Importierte eingeschränkte Kunden tragen auf der Karte **Eingeschränkt**; **Einschränkung aufheben** hebt das auf. Siehe [Kunden](/workflows/customers).
   </Accordion>
+  <Accordion title="Kunden: Land, E-Mail, Telefon und Typ">
+    Ländernamen und die Kürzel **A**, **D**, **CH** und **I** werden zum Ländercode. Ein unbekanntes Land, eine ungültige E-Mail oder eine Telefonnummer ohne Ziffer meldet der Probelauf und übernimmt den Wert nicht. Ein neuer Kunde ohne übernommenes Land erhält das Land Ihrer Firma, wie bei einer leeren Zelle; bei bestehenden Kunden bleibt das gespeicherte Land. Ein unbekannter Kundentyp mit Firmenname wird als Firma importiert.
+  </Accordion>
   <Accordion title="Nicht zugeordnete Spalten">
     Für Kunden und Fahrzeuge, wenn eigene Felder für den Mandanten aktiv sind: im Schritt **Zuordnung** der Block **Nicht zugeordnete Spalten → Eigenes Feld**. **Nicht importieren** lässt die Spalte weg. **+ Neues eigenes Feld erstellen…** verlangt **Zweck (Pflichtfeld)** und die Bestätigung zu Art. 9 DSGVO. Der Probelauf zeigt **Zugeordnete eigene Felder**. Siehe [Eigene Felder](/settings/custom-fields).
   </Accordion>
