@@ -544,7 +544,7 @@ export class VehiclePurchaseReversalService {
     purchase: LoadedPurchase,
     reason: string,
   ): Promise<void> {
-    const original = await tx.vehicleLedgerEntry.findFirst({
+    const rows = await tx.vehicleLedgerEntry.findMany({
       where: {
         tenant_id: tenantId,
         vehicle_purchase_id: purchase.id,
@@ -552,24 +552,62 @@ export class VehiclePurchaseReversalService {
         reversal_of_id: null,
       },
       select: { id: true, amount: true, createdAt: true },
+      orderBy: { createdAt: 'asc' },
     });
+    const original = rows.at(0);
+    // Value corrections (AUT-4602) sit on the same purchase: the counter row takes their sum back.
+    const booked = rows.length
+      ? rows.reduce((sum, row) => sum.add(row.amount), new Prisma.Decimal(0))
+      : purchase.purchase_price;
     await this.ledger.append(
       {
         vehicleId: purchase.vehicle!.id,
         entryType: VehicleLedgerEntryType.PURCHASE,
-        amount: (original?.amount ?? purchase.purchase_price).negated(),
+        amount: booked.negated(),
         vehiclePurchaseId: purchase.id,
         reversalOfId: original?.id,
         notes: reason,
       },
       tx,
     );
+    await this.reverseBillDifference(tx, tenantId, purchase, reason);
     await postCostCounterEntries(tx, this.ledger, {
       tenantId,
       vehicleId: purchase.vehicle!.id,
       bookedSince: original?.createdAt ?? purchase.received_at!,
       reason,
     });
+  }
+
+  /** AUT-4605: the booked difference of the supplier bill goes back with the purchase. */
+  private async reverseBillDifference(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    purchase: LoadedPurchase,
+    reason: string,
+  ): Promise<void> {
+    const corrections = await tx.vehicleLedgerEntry.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_purchase_id: purchase.id,
+        entry_type: VehicleLedgerEntryType.PURCHASE_CORRECTION,
+        reversal_of_id: null,
+      },
+      select: { id: true, amount: true },
+    });
+    for (const correction of await withoutReversed(tx, tenantId, corrections)) {
+      await this.ledger.append(
+        {
+          vehicleId: purchase.vehicle!.id,
+          entryType: VehicleLedgerEntryType.PURCHASE_CORRECTION,
+          amount: correction.amount.negated(),
+          vehiclePurchaseId: purchase.id,
+          reversalOfId: correction.id,
+          notes: reason,
+        },
+        tx,
+      );
+    }
   }
 }
 

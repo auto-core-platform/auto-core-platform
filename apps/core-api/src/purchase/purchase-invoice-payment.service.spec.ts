@@ -470,6 +470,23 @@ describe('PurchaseInvoicePaymentService', () => {
       });
     });
 
+    it('refuses to cancel one payment of a debit over several bills (AUT-4617)', async () => {
+      prisma.purchaseInvoicePayment.findFirst.mockResolvedValue({
+        id: 'p-1',
+        paid_at: new Date('2026-12-02T00:00:00.000Z'),
+        cancelled_at: null,
+        bank_transaction_id: 'tx-1',
+      });
+      prisma.purchaseInvoicePayment.count = jest.fn().mockResolvedValue(2);
+
+      await expect(
+        service.cancel('t-1', 'u-1', 'inv-1', 'p-1', 'x', undefined, NOW),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT' },
+      });
+      expect(prisma.purchaseInvoicePayment.updateMany).not.toHaveBeenCalled();
+    });
+
     it('scopes the payment lookup to tenant and bill', async () => {
       prisma.purchaseInvoicePayment.findFirst.mockResolvedValue(null);
 

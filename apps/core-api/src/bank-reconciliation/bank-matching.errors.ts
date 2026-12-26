@@ -249,3 +249,55 @@ export function bankWriteOffLimitExceeded(): ConflictException {
       'The rest is above the limit for this write-off. Use a credit note or raise the limit in the finance settings.',
   });
 }
+
+/** AUT-4617: refusals of a debit that settles several bills; they name the document or the difference. */
+export function bankCollectiveOtherParty(number: string): ConflictException {
+  return new ConflictException({
+    code: 'BANK_COLLECTIVE_OTHER_PARTY',
+    message: 'The document belongs to another supplier or company.',
+    number,
+  });
+}
+
+export function bankCollectiveSumMismatch(
+  difference: string,
+): ConflictException {
+  return new ConflictException({
+    code: 'BANK_COLLECTIVE_SUM_MISMATCH',
+    message: 'The sum of the bills and the debit differ.',
+    difference,
+  });
+}
+
+export function bankCollectiveRestReasonRequired(
+  difference: string,
+): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_COLLECTIVE_REST_REASON_REQUIRED',
+    message: 'Writing off the rest needs a reason.',
+    difference,
+  });
+}
+
+export function bankCollectiveBillChanged(number: string): ConflictException {
+  return new ConflictException({
+    code: 'BANK_COLLECTIVE_BILL_CHANGED',
+    message: 'The bill changed or is already paid. Nothing was booked.',
+    number,
+  });
+}
+
+export function bankCollectiveCreditChanged(number: string): ConflictException {
+  return new ConflictException({
+    code: 'BANK_COLLECTIVE_CREDIT_CHANGED',
+    message: 'The credit note changed or is already used. Nothing was booked.',
+    number,
+  });
+}
+
+export function bankCollectiveOnePartial(): BadRequestException {
+  return new BadRequestException({
+    code: 'BANK_COLLECTIVE_ONE_PARTIAL',
+    message: 'Only one bill can be paid in part.',
+  });
+}

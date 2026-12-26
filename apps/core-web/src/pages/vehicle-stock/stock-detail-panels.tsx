@@ -150,6 +150,8 @@ function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
   if (!entry.cost_category) {
     const labels: Record<string, string> = {
       PURCHASE: t('stockDetail.ledgerTypes.PURCHASE'),
+      PURCHASE_CORRECTION: t('stockDetail.ledgerTypes.PURCHASE_CORRECTION'),
+      COST_OF_SALE_CORRECTION: t('stockDetail.ledgerTypes.COST_OF_SALE_CORRECTION'),
       WORKSHOP_COST: t('stockDetail.ledgerTypes.WORKSHOP_COST'),
       ADJUSTMENT: t('stockDetail.ledgerTypes.ADJUSTMENT'),
       SALE: t('stockDetail.ledgerTypes.SALE'),

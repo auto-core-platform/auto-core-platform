@@ -61,6 +61,7 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
     },
     vehicle: { updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }) },
     $queryRaw: jest.fn<AnyFn>().mockResolvedValue([]),
+    vehiclePurchaseBill: { findMany: jest.fn<AnyFn>().mockResolvedValue([]) },
     vehicleLedgerEntry: {
       findFirst: jest.fn<AnyFn>().mockResolvedValue({ id: 'ledger-sale-1' }),
     },

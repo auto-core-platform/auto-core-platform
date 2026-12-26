@@ -130,6 +130,10 @@ async function openSale(page: Page, { refuse = false, tradeIn = false } = {}) {
     stored = { ...stored, sale_price };
     return fulfill(route, stored);
   });
+  // AUT-4602: the handover card of a sale with a trade-in; not part of leaving the page.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in-value`), (route) =>
+    fulfill(route, { sale_status: 'DRAFT', blocked_code: null, invoice_number: null, open_amount: null, trade_in: null, revaluations: [] }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in`), (route) => {
     if (route.request().method() === 'DELETE') {
       calls.push('trade-in removed');

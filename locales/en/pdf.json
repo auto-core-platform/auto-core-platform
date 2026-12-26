@@ -47,6 +47,8 @@
     "legacyTitle": "Invoice",
     "recipientLabel": "Invoice recipient",
     "orderedByLabel": "Ordered by",
+    "payerOrderNumberLabel": "Order number",
+    "payerApprovalLabel": "Approval",
     "billToLabel": "Bill to",
     "invoiceNumberLabel": "Invoice number",
     "creditNumberLabel": "Document number",

@@ -8,6 +8,7 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import type { OnlineBookingEmailResult } from '../online-booking/online-booking-notification.service.js';
+import { dropDetachedDraftLines } from '../purchase/part-cancellation/part-cancellation.draft-lines.js';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { releaseNoticesForCancelledOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import type {
@@ -295,6 +296,9 @@ export async function executeCancelWorkshopOrder(
       returnLocationsByReservationId,
       defaultLocations: services.defaultLocations,
       partsRequisitionService: services.partsRequisitionService,
+    });
+    await dropDetachedDraftLines(tx, tenantId, {
+      workshop_task: { workshop_order_id: id },
     });
     // A filled box keeps its tote until the parts desk confirms it went back to stock (AUT-4079).
     if (existing.staging_location_id && stagedCount === 0) {

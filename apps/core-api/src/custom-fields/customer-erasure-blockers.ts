@@ -7,6 +7,7 @@ import {
   WarrantyClaimStatus,
   WorkshopOrderPurpose,
   VehicleDepositStatus,
+  VehicleOrderStatus,
   WorkshopOrderStatus,
 } from '@prisma/client';
 import {
@@ -41,6 +42,7 @@ export type ErasureBlockerCategory =
   | 'OPEN_CREDIT'
   | 'OPEN_WORKSHOP_ORDER'
   | 'OPEN_SALES_ORDER'
+  | 'OPEN_VEHICLE_ORDER'
   | 'OPEN_WARRANTY_CLAIM'
   | 'STORED_TYRE_SET'
   | 'LOANER_OUT'
@@ -83,6 +85,7 @@ export type ErasureBlockerPrismaClient = Pick<
   | 'workshopOrder'
   | 'salesOrder'
   | 'vehicleSale'
+  | 'vehicleOrder'
   | 'warrantyClaim'
   | 'tyreSet'
   | 'loanerBooking'
@@ -410,6 +413,32 @@ async function checkVehicleSaleBlockers(
   }));
 }
 
+/** AUT-4548: an order of the customer that is neither received nor cancelled. */
+async function checkVehicleOrderBlockers(
+  client: ErasureBlockerPrismaClient,
+  tenantId: string,
+  customerId: string,
+): Promise<ErasureBlockerItem[]> {
+  const orders = await client.vehicleOrder.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      status: {
+        notIn: [VehicleOrderStatus.RECEIVED, VehicleOrderStatus.CANCELLED],
+      },
+    },
+    select: { id: true, order_number: true },
+  });
+
+  return orders.map((order) => ({
+    category: 'OPEN_VEHICLE_ORDER',
+    id: order.id,
+    reference: order.order_number,
+    amount: null,
+    currency: null,
+  }));
+}
+
 async function checkWarrantyClaimBlockers(
   client: ErasureBlockerPrismaClient,
   tenantId: string,
@@ -504,6 +533,7 @@ export const ERASURE_BLOCKER_CHECKS: readonly ErasureBlockerCheck[] = [
   checkWorkshopOrderBlockers,
   checkSalesOrderBlockers,
   checkVehicleSaleBlockers,
+  checkVehicleOrderBlockers,
   checkWarrantyClaimBlockers,
   checkStoredTyreSetBlockers,
   checkLoanerOutBlockers,

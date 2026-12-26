@@ -115,6 +115,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.vehiclePurchasePayment.deleteMany(),
   },
   {
+    table: 'vehicle_purchase_bills',
+    clean: (p) => p.vehiclePurchaseBill.deleteMany(),
+  },
+  {
     table: 'purchase_invoice_payments',
     clean: (p) => p.purchaseInvoicePayment.deleteMany(),
   },
@@ -155,6 +159,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'purchase_order_uploads',
     clean: (p) => p.purchaseOrderUpload.deleteMany(),
+  },
+  {
+    table: 'part_cancellations',
+    clean: (p) => p.partCancellation.deleteMany(),
   },
   { table: 'purchase_orders', clean: (p) => p.purchaseOrder.deleteMany() },
   {
@@ -709,6 +717,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     },
   },
   {
+    table: 'vehicle_trade_in_revaluations',
+    clean: (p) => p.vehicleTradeInRevaluation.deleteMany(),
+  },
+  {
     table: 'vehicle_sale_financings',
     clean: (p) => p.vehicleSaleFinancing.deleteMany(),
   },
@@ -767,6 +779,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inspectionReportIdentity.deleteMany(),
   },
   { table: 'vehicle_media', clean: (p) => p.vehicleMedia.deleteMany() },
+  {
+    table: 'vehicle_order_documents',
+    clean: (p) => p.vehicleOrderDocument.deleteMany(),
+  },
+  {
+    table: 'vehicle_order_customer_changes',
+    clean: (p) => p.vehicleOrderCustomerChange.deleteMany(),
+  },
   {
     table: 'vehicle_order_date_changes',
     clean: (p) => p.vehicleOrderDateChange.deleteMany(),
@@ -905,6 +925,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'workshop_tasks', clean: (p) => p.workshopTask.deleteMany() },
   { table: 'warranty_claims', clean: (p) => p.warrantyClaim.deleteMany() },
+  {
+    table: 'warranty_approval_requests',
+    clean: (p) => p.warrantyApprovalRequest.deleteMany(),
+  },
   { table: 'workshop_orders', clean: (p) => p.workshopOrder.deleteMany() },
   { table: 'vehicles', clean: (p) => p.vehicle.deleteMany() },
   {
