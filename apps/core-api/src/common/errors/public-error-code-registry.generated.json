@@ -789,6 +789,10 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NOT_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_NOT_READY": {
       "public": true,
       "params": []
@@ -798,6 +802,22 @@
       "params": []
     },
     "CASH_REGISTER_STATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_TSE_EXPORT_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_TSE_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_TSE_REJECTED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_TSE_UNAVAILABLE": {
       "public": true,
       "params": []
     },

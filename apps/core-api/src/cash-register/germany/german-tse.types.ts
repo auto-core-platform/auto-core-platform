@@ -72,9 +72,20 @@ export type TseExport = {
 
 export type TsePeriod = { from?: Date; to?: Date };
 
+/** The TSS as the tax office wants it named (§ 146a (4) AO). */
+export type TseUnitInfo = {
+  serialNumber: string | null;
+  certificationId: string | null;
+};
+
 export interface GermanTseProvider {
   /** Creates and initializes the TSS and registers the client; safe to repeat. */
   setUp(register: TseRegisterRef, setup: TseSetup): Promise<void>;
+  readUnit(register: TseRegisterRef): Promise<TseUnitInfo>;
+  /** Ends the client; safe to repeat, also when it never existed. */
+  deregisterClient(register: TseRegisterRef, adminPin: string): Promise<void>;
+  /** Ends the TSS for good; safe to repeat. Its export must be stored before. */
+  disableUnit(register: TseRegisterRef, adminPin: string): Promise<void>;
   startTransaction(
     register: TseRegisterRef,
     transactionId: string,

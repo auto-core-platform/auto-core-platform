@@ -371,6 +371,7 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.fiscalProviderAccount.deleteMany(),
   },
   { table: 'cash_registers', clean: (p) => p.cashRegister.deleteMany() },
+  { table: 'german_tse_units', clean: (p) => p.germanTseUnit.deleteMany() },
   {
     table: 'bank_legacy_filings',
     clean: (p) => p.bankLegacyFiling.deleteMany(),

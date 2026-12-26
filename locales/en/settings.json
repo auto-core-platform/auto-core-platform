@@ -4074,7 +4074,7 @@
     "blockedMode": "The legal entity's fiscal mode is not “ACP with TSE”.",
     "openLegalEntities": "Open legal entities",
     "hintLabel": "About cash registers",
-    "info": "A new register is not yet set up at the TSE and takes no payments. Test registers do not create valid receipts.",
+    "info": "A new register takes payments only after its setup. Test registers create no valid receipts.",
     "state": {
       "PENDING_SETUP": "Not set up",
       "ACTIVE": "Active",
@@ -4203,6 +4203,37 @@
       "saved": "Users saved",
       "saveFailed": "Could not save the users",
       "loadFailed": "Could not load the users"
+    },
+    "tse": {
+      "serial": "TSE serial number",
+      "running": "Setting up, please wait.",
+      "unfinished": "Setup interrupted: no payment possible.",
+      "continueSetup": "Continue setup",
+      "endPending": "TSE not ended yet.",
+      "continueEnd": "Finish ending",
+      "decommissionText": "The register takes no more payments. With the last register the TSE ends too, after its export. This cannot be undone."
+    },
+    "taxReport": {
+      "open": "Tax office data",
+      "title": "Tax office data",
+      "hintLabel": "About the notification",
+      "info": "Registers and TSE must be reported to the tax office within one month (§ 146a (4) AO). You file it yourself; ACP sends nothing.",
+      "loadFailed": "Could not load the data",
+      "company": "Company",
+      "taxNumber": "Tax number",
+      "vatId": "VAT ID",
+      "address": "Address",
+      "site": "Business premises",
+      "tse": "TSE",
+      "tseKind": "Type",
+      "tseKindValue": "Cloud TSE (fiskaly SIGN DE)",
+      "certification": "Certification ID",
+      "serial": "Serial number",
+      "acquired": "Acquired",
+      "ended": "Ended",
+      "registers": "Registers ({{count}})",
+      "registerKind": "Type: ACP software register",
+      "noTse": "No TSE set up yet."
     }
   },
   "purchaseContractText": {

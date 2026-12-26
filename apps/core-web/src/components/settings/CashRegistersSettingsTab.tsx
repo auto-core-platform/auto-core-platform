@@ -11,6 +11,8 @@ import { CashLimitsCard } from '@/components/settings/cash-limits'
 import { CashRegisterUsersDialog } from '@/components/settings/cash-register-users-dialog'
 import { AustrianRegisterActions } from '@/components/settings/cash-registers/austrian-register-actions'
 import { FinanzOnlineUserDialog } from '@/components/settings/cash-registers/finanzonline-user-dialog'
+import { GermanRegisterActions } from '@/components/settings/cash-registers/german-register-actions'
+import { TseTaxReportDialog } from '@/components/settings/cash-registers/tse-tax-report-dialog'
 import { CreateCashRegisterDialog } from '@/components/settings/create-cash-register-dialog'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Badge } from '@/components/ui/badge'
@@ -92,7 +94,10 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
           <h2 className="font-medium">{t('cashRegisters.title')}</h2>
           <InfoHint label={t('cashRegisters.hintLabel')}>{t(austrian ? 'cashRegisters.infoAustria' : 'cashRegisters.info')}</InfoHint>
         </div>
-        {canManage && data.blocker === null ? <CreateCashRegisterDialog siteId={siteId} siteName={siteName} /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && data.country === 'DE' ? <TseTaxReportDialog siteId={siteId} /> : null}
+          {canManage && data.blocker === null ? <CreateCashRegisterDialog siteId={siteId} siteName={siteName} /> : null}
+        </div>
       </div>
       <BlockerHint blocker={data.blocker} austrian={austrian} canManage={canManage} />
       {austrian && data.blocker === null ? (
@@ -108,7 +113,9 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
                   register={register}
                   userVerified={Boolean(data.finanzOnlineVerifiedAt)}
                 />
-              ) : null}
+              ) : (
+                <GermanRegisterActions siteId={siteId} register={register} />
+              )}
             </RegisterRow>
           ))}
         </ul>
