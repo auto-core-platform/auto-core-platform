@@ -316,7 +316,7 @@ describe('Open workshop order import (e2e)', () => {
     expect(await suite.prisma.workshopOrder.count({ where: tenant() })).toBe(1);
   });
 
-  it('keeps an appointment with its times and reports a second open order of the vehicle in the preview', async () => {
+  it('takes over a second open order of a vehicle and warns about it in the preview (AUT-4395)', async () => {
     const start = instant(10, 8);
     const scheduled = {
       kind: 'SCHEDULED',
@@ -344,17 +344,23 @@ describe('Open workshop order import (e2e)', () => {
     expect(first.planned.map(codes)).toEqual([
       { action: 'CREATE', errors: [], warnings: [] },
       {
-        action: 'ERROR',
-        errors: ['IMPORT_ORDER_SECOND_FOR_VEHICLE'],
-        warnings: [],
+        action: 'CREATE',
+        errors: [],
+        warnings: ['IMPORT_ORDER_SECOND_FOR_VEHICLE'],
       },
       { action: 'CREATE', errors: [], warnings: [] },
       {
-        action: 'ERROR',
-        errors: ['IMPORT_ORDER_SECOND_FOR_VEHICLE'],
-        warnings: [],
+        action: 'CREATE',
+        errors: [],
+        warnings: [
+          'IMPORT_ORDER_SECOND_FOR_VEHICLE',
+          'IMPORT_ORDER_END_ESTIMATED',
+        ],
       },
     ]);
+    // Both orders of a vehicle are in ACP as they are, none merged.
+    expect(await suite.prisma.workshopOrder.count({ where: tenant() })).toBe(4);
+    expect((await loadOrder('O001')).id).not.toBe((await loadOrder('O002')).id);
     const appointment = await loadOrder('O003');
     expect(appointment.status).toBe('SCHEDULED');
     expect(appointment.scheduled_start_at).toEqual(new Date(start));
@@ -364,9 +370,12 @@ describe('Open workshop order import (e2e)', () => {
     const later = await orders.dryRun([orderCells({ external_id: 'O005' })]);
     expect((await orders.rowsOf(later.id)).map(codes)).toEqual([
       {
-        action: 'ERROR',
-        errors: ['IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER'],
-        warnings: [],
+        action: 'CREATE',
+        errors: [],
+        warnings: [
+          'IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER',
+          'IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER',
+        ],
       },
     ]);
   });
@@ -696,14 +705,15 @@ describe('Open workshop order import (e2e)', () => {
       'CREATE',
       'SKIP',
       'SKIP',
-      'ERROR',
+      // AUT-4395: the second open order of veh-001 is taken over too.
+      'CREATE',
     ]);
     expect(await upload('open_order_tasks.csv', TASK_HEADERS)).toEqual([
       'CREATE',
       'CREATE',
       'SKIP',
       'SKIP',
-      'ERROR',
+      'CREATE',
     ]);
     expect(await upload('open_order_lines.csv', LINE_HEADERS)).toEqual([
       'CREATE',
@@ -712,8 +722,9 @@ describe('Open workshop order import (e2e)', () => {
       'CREATE',
       'SKIP',
       'SKIP',
-      'ERROR',
+      'CREATE',
     ]);
+    expect(await suite.prisma.workshopOrder.count({ where: tenant() })).toBe(3);
   });
 
   it('keeps jobs, orders and references inside the tenant', async () => {

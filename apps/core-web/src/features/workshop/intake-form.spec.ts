@@ -44,7 +44,7 @@ describe('intake form helpers', () => {
   })
 
   it('shows a conflict only on its own tab, for its vehicle or its form', () => {
-    const existing: ExistingOrderConflict = { message: 'm', orderId: 'o', vehicleId: 'v-1', tab: 'existing' }
+    const existing: ExistingOrderConflict = { message: 'm', orderId: 'o', confirmIds: ['o'], vehicleId: 'v-1', tab: 'existing' }
     expect(visibleConflict(existing, { tab: 'existing', selectedVehicleId: 'v-1', formSignature: 'x' })).toBe(existing)
     expect(visibleConflict(existing, { tab: 'existing', selectedVehicleId: 'v-2', formSignature: 'x' })).toBeNull()
     expect(visibleConflict(existing, { tab: 'new-vehicle', selectedVehicleId: 'v-1', formSignature: 'x' })).toBeNull()
@@ -52,6 +52,7 @@ describe('intake form helpers', () => {
     const registered: ExistingOrderConflict = {
       message: 'm',
       orderId: 'o',
+      confirmIds: ['o'],
       vehicleId: 'v-9',
       tab: 'new-vehicle',
       formSignature: 'form-a',

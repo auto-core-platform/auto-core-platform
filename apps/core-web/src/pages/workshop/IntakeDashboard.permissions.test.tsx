@@ -19,8 +19,8 @@ const activeOrder = (status: string, id = 'wo-1') => ({
   id, order_number: 'WO-2026-0001', status, scheduled_start_at: null, updated_at: '2026-12-10T06:12:00.000Z',
 })
 const withOrder = (order: unknown) => ({
-  vehicles: [{ ...WITH_CUSTOMER.vehicles[0], active_order: order }],
-  customers: [{ ...WITH_CUSTOMER.customers[0], vehicles: [{ ...WITH_CUSTOMER.customers[0].vehicles[0], active_order: order }] }],
+  vehicles: [{ ...WITH_CUSTOMER.vehicles[0], active_order: order, active_orders: order ? [order] : [] }],
+  customers: [{ ...WITH_CUSTOMER.customers[0], vehicles: [{ ...WITH_CUSTOMER.customers[0].vehicles[0], active_order: order, active_orders: order ? [order] : [] }] }],
 })
 
 const mocks = vi.hoisted(() => ({ role: 'SALES' as string, result: null as unknown, overdue: new Map<string, { customer_id: string, as_of: string | null }>() }))
@@ -105,7 +105,7 @@ describe('IntakeDashboard permissions (AUT-1959)', () => {
     })
 
     it('shows the order link for a vehicle without holder but not an idle start (AUT-1963)', () => {
-      const ownerless = (order: unknown) => ({ vehicles: [{ ...WITH_CUSTOMER.vehicles[0], customer: null, active_order: order }], customers: [] })
+      const ownerless = (order: unknown) => ({ vehicles: [{ ...WITH_CUSTOMER.vehicles[0], customer: null, active_order: order, active_orders: order ? [order] : [] }], customers: [] })
       mocks.result = ownerless(activeOrder('IN_PROGRESS'))
       const { unmount } = renderWithRouter()
       expect(screen.getByRole('link', { name: 'Auftrag öffnen' })).toBeInTheDocument()

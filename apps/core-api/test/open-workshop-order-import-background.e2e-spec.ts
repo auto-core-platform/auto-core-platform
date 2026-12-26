@@ -159,7 +159,7 @@ describe('Open workshop order import across background batches (AUT-631, e2e)', 
       { open_order_quotes: 'draft_estimate' },
     );
     expect(await errorsOf(jobId)).toEqual({
-      Q001: ['IMPORT_ORDER_SECOND_FOR_VEHICLE'],
+      Q001: [],
       O002: [],
       O003: [],
       O004: [],

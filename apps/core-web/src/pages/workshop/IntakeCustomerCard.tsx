@@ -7,7 +7,7 @@ import type { WorkshopSearchResponse } from '@/api/types'
 import type { LegacyOpenItemOverdueCustomer } from '@/api/useLegacyOpenItems'
 import { PaymentHintBadge } from '@/components/customers/OverdueInvoicesHint'
 import { IntakeWriteGate } from './IntakeWriteGate'
-import { IntakeActiveOrderLine, IntakeVehicleAction } from './IntakeVehicleOrder'
+import { IntakeActiveOrderLines, IntakeVehicleAction } from './IntakeVehicleOrder'
 import { formatMakeModelYear, IntakeLastVisit, IntakePhoneLink, IntakePlate } from './IntakeVehicleFacts'
 
 type SearchCustomer = WorkshopSearchResponse['data']['customers'][number]
@@ -65,7 +65,7 @@ export function IntakeCustomerCard({ customer, paymentHint, canRegister, canCrea
                   <IntakePlate plate={v.plate} className="font-bold" />
                   <span> · {formatMakeModelYear(v)}</span>
                   <IntakeLastVisit visit={v.last_visit} />
-                  <IntakeActiveOrderLine order={v.active_order} />
+                  <IntakeActiveOrderLines orders={v.active_orders} />
                 </div>
                 <IntakeVehicleAction
                   order={v.active_order}

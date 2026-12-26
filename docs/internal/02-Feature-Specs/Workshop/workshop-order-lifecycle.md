@@ -57,6 +57,17 @@ The module uses two interacting state machines:
 4. **`COMPLETED`**: All tasks are `DONE`. Vehicle is ready for pickup.
 5. **`INVOICED`**: A final `Invoice` has been generated. The order is now locked.
 
+### More than one open order per vehicle (AUT-4395, decided 2026-12-25)
+
+A vehicle may have more than one open order, for example an accident repair that waits for the insurer next to a service.
+
+- **Warning and confirmation.** A create that meets an open order answers `409` `VEHICLE_HAS_ACTIVE_ORDER` with its `orderId` and `orderNumber`. The check-in dialog and the planner sheet show it as a warning with a link and "Create second order". The retry names the confirmed orders in `confirmedOpenOrderIds`.
+- **Double creation stays blocked.** Only the named orders are let through. An order the user was not warned about, also the one a repeated request just created, answers `409` again. Creates of one site are serialised by the site lock.
+- **Which orders are in the way** is unchanged: a job in the workshop meets every open order (with `createSeparate`, not later appointments), an appointment only an open order on the same day (AUT-3776).
+- **Views.** The check-in search lists all open orders of a vehicle (`active_orders`; `active_order` is the leading one). The board shows each order as its own card.
+- **Import.** Both orders are taken over as they are and never merged, see [open orders](../Platform/migration-csv-open-orders.md).
+- **Still blocked without a confirmation:** online booking acceptance without attaching, booking package, stock preparation, loaner damage follow-up and the estimate quote API.
+
 ### Workshop Task Status (`WorkshopTaskStatus`)
 1. **`NOT_STARTED`**: Default state.
 2. **`IN_PROGRESS`**: Mechanic is actively working on it.
