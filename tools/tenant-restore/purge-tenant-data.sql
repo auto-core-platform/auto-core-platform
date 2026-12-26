@@ -186,6 +186,7 @@ VALUES
   ('labor_package_items'),
   ('purchase_invoice_payments'),
   ('purchase_order_files'),
+  ('purchase_order_replacements'),
   ('purchase_order_uploads'),
   ('purchase_receipts'),
   ('register_outages'),
@@ -252,6 +253,7 @@ VALUES
   ('labor_entries'),
   ('payments'),
   ('purchase_invoice_lines'),
+  ('purchase_order_replacement_lines'),
   ('purchase_receipt_lines'),
   ('putaway_lines'),
   ('scanner_receipts'),
@@ -814,6 +816,13 @@ VALUES
   ('purchase_order_items', 'sales_order_items', 'tenant_id,sales_order_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('purchase_order_items', 'sales_orders', 'tenant_id,sales_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('purchase_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_order_replacement_lines', 'purchase_order_items', 'tenant_id,new_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_order_replacement_lines', 'purchase_order_items', 'tenant_id,old_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_order_replacement_lines', 'purchase_order_replacements', 'tenant_id,replacement_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_order_replacement_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_order_replacements', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('purchase_order_replacements', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('purchase_order_replacements', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_order_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_uploads', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('purchase_order_uploads', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1486,6 +1495,8 @@ DELETE FROM public."putaway_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_receipt_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_order_replacement_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_invoice_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."payments"
@@ -1617,6 +1628,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_uploads"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_order_replacements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_files"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
