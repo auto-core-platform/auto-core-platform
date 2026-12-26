@@ -74,10 +74,7 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
     });
     buyerId = buyer.id;
 
-    const otherTenant = await createTestTenant(
-      prisma,
-      'aut-442-kaufvertrag-other',
-    );
+    const otherTenant = await createTestTenant(prisma, 'aut-442-kaufvertrag-other');
     otherTenantId = otherTenant.tenantId;
     otherToken = createTestAuthToken(app.get(AuthService), otherTenant);
   });
@@ -126,8 +123,7 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
         contract_concluded_at: new Date('2026-10-02T00:00:00.000Z'),
         handed_over_at: new Date('2026-10-08T00:00:00.000Z'),
         buyer_is_consumer: true,
-        gewaehrleistung_shortened_negotiated:
-          options.shortenedNegotiated ?? false,
+        gewaehrleistung_shortened_negotiated: options.shortenedNegotiated ?? false,
         gewaehrleistung_ends_on: options.endsOn,
         presumption_ends_on: options.presumptionEndsOn,
         gewaehrleistung_rule_version: 'at-used-vehicle-vgg-2026-10-v2',
@@ -189,9 +185,7 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
     expect(download.headers['content-disposition']).toContain(
       'kaufvertrag-VS_E2E_0002.pdf',
     );
-    expect((download.body as Buffer).subarray(0, 5).toString('latin1')).toBe(
-      '%PDF-',
-    );
+    expect((download.body as Buffer).subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 
   it('reuses the cached archive when the facts have not changed', async () => {
@@ -299,9 +293,7 @@ describe('Vehicle sale Kaufvertrag PDF (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ garantie_terms: 'Motorschaden ausgenommen' })
       .expect(422);
-    expect(refused.body).toMatchObject({
-      code: 'GARANTIE_TERMS_REQUIRE_DURATION',
-    });
+    expect(refused.body).toMatchObject({ code: 'GARANTIE_TERMS_REQUIRE_DURATION' });
 
     const sale = await request(app.getHttpServer())
       .get(`/api/vehicle-sales/${saleId}`)
