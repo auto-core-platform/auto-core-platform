@@ -35,10 +35,16 @@ function printedPrice(
   };
 }
 
+export type InvoiceRenderOptions = {
+  /** AUT-4354: prints price and discount even if hidden. A hybrid e-invoice PDF must match its XML. */
+  showDiscount?: boolean;
+};
+
 export function toRenderableInvoiceSnapshot(
   snapshot: unknown,
   invoiceNumber: string | null,
   invoiceId: string,
+  { showDiscount = false }: InvoiceRenderOptions = {},
 ): InvoiceSnapshot | null {
   if (!isInvoiceSnapshotV2(snapshot)) {
     return null;
@@ -71,7 +77,10 @@ export function toRenderableInvoiceSnapshot(
     items: snapshot.items.map((item) => ({
       description: descriptionWithTaxReason(item.description, item.tax_reason),
       quantity: item.quantity,
-      ...printedPrice(item, snapshot.hide_parts_discount === true),
+      ...printedPrice(
+        item,
+        !showDiscount && snapshot.hide_parts_discount === true,
+      ),
       tax_rate: item.tax_rate,
       line_total: item.net,
       revenue_group_name: item.revenue_group_name,
