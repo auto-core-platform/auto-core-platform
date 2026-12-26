@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowLeftRight,
+  Banknote,
   BadgeCheck,
   Bot,
   Building2,
@@ -469,6 +470,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: WalletCards,
         isVisible: (context) => hasPermission(context, 'finance.receivables.read'),
         isActive: prefixMatch('/finance/payment-journal'),
+      },
+      {
+        id: 'cash-book',
+        labelKey: 'modules.cashBook',
+        to: APP_ROUTE_PATHS.cashBook,
+        icon: Banknote,
+        isVisible: (context) => hasPermission(context, 'cash_register.transfer.record'),
+        isActive: prefixMatch('/finance/cash-book'),
       },
       {
         id: 'recapitulative-statement',

@@ -20,6 +20,7 @@ import {
   createCreditNotePrintAction,
 } from '../credit-note-row-actions'
 import { createInvoiceSettlementActions, createRegisterPaymentActions } from '../invoice-settlement-actions'
+import { createCashBookActions, createCashBookRowActions } from '../cash-book-actions'
 import {
   createLegacyOpenItemsCloseAction,
   createLegacyOpenItemsExportAction,
@@ -48,6 +49,8 @@ export const registeredFinanceActions = () => [
   createCreditNoteReverseAction(t, { eligible: true, warnings: [] }),
   ...Object.values(createInvoiceSettlementActions(t)),
   ...Object.values(createRegisterPaymentActions(t)),
+  ...Object.values(createCashBookActions(t)),
+  ...Object.values(createCashBookRowActions(t)),
   createLegacyOpenItemsCloseAction(t),
   createLegacyOpenItemsExportAction(t),
   createPaymentJournalExportAction(t),

@@ -42,6 +42,9 @@ export const ReceivablesPage = lazyWithRetry(() => import('@/pages/finance/Recei
 export const RecapitulativeStatementPage = lazyWithRetry(() =>
   import('@/pages/finance/finance-report-pages').then((pages) => ({ default: pages.RecapitulativeStatementPage })),
 )
+export const CashBookPage = lazyWithRetry(() =>
+  import('@/pages/finance/finance-report-pages').then((pages) => ({ default: pages.CashBookPage })),
+)
 export const PaymentJournalPage = lazyWithRetry(() =>
   import('@/pages/finance/finance-report-pages').then((pages) => ({ default: pages.PaymentJournalPage })),
 )

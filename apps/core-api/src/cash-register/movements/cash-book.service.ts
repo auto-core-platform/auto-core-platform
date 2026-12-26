@@ -1,0 +1,219 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  CashBusinessCase,
+  CashCounterparty,
+  CashMovementState,
+  CashRegisterState,
+  LegalEntityCountry,
+  Prisma,
+  RksvMode,
+} from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { CashActorService } from '../cash-actor.service.js';
+import { loadCashLimits } from '../cash-register-limits.js';
+import { CashRegisterSiteService } from '../cash-register-site.service.js';
+import { hasTse } from '../payment/register-context.service.js';
+import { hasReceipt } from '../payment/register-payment.view.js';
+import { BOOKED_STATES, expectedCash, safeBalance } from './cash-balance.js';
+import type { CashBookDto, CashBookEntryDto } from './cash-movement.dto.js';
+
+const LIST_SIZE = 50;
+
+const ENTRY_INCLUDE = {
+  lines: {
+    include: {
+      invoice: { select: { invoice_number: true } },
+      credit_note: { select: { credit_number: true } },
+    },
+  },
+  tenders: true,
+  corrections: { select: { signing_state: true } },
+  payments: { select: { id: true }, take: 1 },
+} satisfies Prisma.CashMovementInclude;
+
+type Entry = Prisma.CashMovementGetPayload<{ include: typeof ENTRY_INCLUDE }>;
+type Line = Entry['lines'][number];
+
+/** What a movement is, from the business case, the references and the direction of the first booking. */
+export function entryKind(
+  line: Pick<
+    Line,
+    'business_case' | 'old_document_number' | 'accounting_credit_note_number'
+  >,
+  /** Signed as first booked: a correction is read the other way round. */
+  amount: Prisma.Decimal,
+): CashBookEntryDto['kind'] {
+  switch (line.business_case) {
+    case CashBusinessCase.GELDTRANSIT:
+      return 'TRANSIT';
+    case CashBusinessCase.AUSZAHLUNG:
+      return 'EXPENSE';
+    case CashBusinessCase.PRIVATEINLAGE:
+      return 'PRIVATE_DEPOSIT';
+    case CashBusinessCase.PRIVATENTNAHME:
+      return 'PRIVATE_WITHDRAWAL';
+    case CashBusinessCase.EINZAHLUNG:
+      return 'OTHER_INCOME';
+    default:
+      if (line.old_document_number) {
+        return line.accounting_credit_note_number
+          ? 'OLD_PAYOUT'
+          : 'OLD_PAYMENT';
+      }
+      return amount.lt(0) ? 'REFUND' : 'INVOICE_PAYMENT';
+  }
+}
+
+function toEntry(movement: Entry): CashBookEntryDto {
+  const sum = (kind: 'CASH' | 'CARD') =>
+    movement.tenders
+      .filter((tender) => tender.kind === kind)
+      .reduce(
+        (total, tender) => total.plus(tender.amount),
+        new Prisma.Decimal(0),
+      )
+      .toFixed(2);
+  const first = movement.lines[0];
+  const isCorrection = movement.corrects_movement_id !== null;
+  const booked = isCorrection ? first.amount.negated() : first.amount;
+  const corrected = movement.corrections.some((correction) =>
+    BOOKED_STATES.includes(correction.signing_state),
+  );
+  const references = movement.lines
+    .map(
+      (line) =>
+        line.old_document_number ??
+        line.invoice?.invoice_number ??
+        line.credit_note?.credit_number,
+    )
+    .filter(Boolean);
+  return {
+    id: movement.id,
+    number: movement.number,
+    createdAt: movement.createdAt.toISOString(),
+    state: movement.signing_state,
+    kind: entryKind(first, booked),
+    counterparty: movement.counterparty,
+    cash: sum('CASH'),
+    card: sum('CARD'),
+    reference: references.join(', ') || null,
+    reason: movement.reason,
+    isCorrection,
+    corrected,
+    correctable:
+      !isCorrection &&
+      !corrected &&
+      movement.counterparty !== CashCounterparty.REGISTER &&
+      (hasReceipt(movement.signing_state) ||
+        movement.signing_state === CashMovementState.NOT_REQUIRED),
+    hasReceipt:
+      hasReceipt(movement.signing_state) && movement.request_body !== null,
+    hasVoucher: movement.voucher_key !== null,
+  };
+}
+
+/** AUT-4490: the cash book of a site: tills with expected cash, the safe and the latest entries. */
+@Injectable()
+export class CashBookService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly sites: CashRegisterSiteService,
+    private readonly actors: CashActorService,
+  ) {}
+
+  async overview(siteId: string, registerId?: string): Promise<CashBookDto> {
+    const { tenantId, site } = await this.sites.loadSite(siteId);
+    const mode = site.legal_entity.rksv_mode;
+    const usesRegister =
+      mode === RksvMode.REQUIRED_ACP_TSE || mode === RksvMode.REQUIRED_ACP_RKSV;
+    const entity = await this.prisma.legalEntity.findFirstOrThrow({
+      where: { id: site.legal_entity_id, tenant_id: tenantId },
+      select: { private_owner: true },
+    });
+    const limits = await loadCashLimits(
+      this.prisma,
+      tenantId,
+      site.legal_entity_id,
+    );
+    const registers = usesRegister ? await this.mine(tenantId, siteId) : [];
+    if (registerId && !registers.some((row) => row.id === registerId)) {
+      throw new NotFoundException('Cash register not found');
+    }
+    const selected = registerId ?? registers[0]?.id ?? null;
+    const db = this.prisma as unknown as Prisma.TransactionClient;
+    const [entries, safeEntries, safe] = await Promise.all([
+      selected ? this.entries(tenantId, selected) : [],
+      this.prisma.cashSafeEntry.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: LIST_SIZE,
+      }),
+      safeBalance(db, tenantId, siteId),
+    ]);
+    return {
+      usesRegister,
+      country: site.legal_entity.country_iso,
+      privateAllowed: entity.private_owner,
+      smallExpenseLimit: limits.smallExpense,
+      registers: await Promise.all(
+        registers.map(async (register) => ({
+          id: register.id,
+          name: register.name,
+          testEnvironment: register.env === 'TEST',
+          expectedCash: (await expectedCash(db, tenantId, register.id)).toFixed(
+            2,
+          ),
+        })),
+      ),
+      registerId: selected,
+      safeBalance: safe.toFixed(2),
+      entries: entries.map(toEntry),
+      safeEntries: safeEntries.map((entry) => ({
+        id: entry.id,
+        kind: entry.kind,
+        amount: entry.amount.toFixed(2),
+        note: entry.note,
+        userName: entry.user_name,
+        createdAt: entry.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  private entries(tenantId: string, registerId: string) {
+    return this.prisma.cashMovement.findMany({
+      where: {
+        tenant_id: tenantId,
+        register_id: registerId,
+        signing_state: { in: BOOKED_STATES },
+      },
+      orderBy: { number: 'desc' },
+      take: LIST_SIZE,
+      include: ENTRY_INCLUDE,
+    });
+  }
+
+  /** Registers in use that this person may work at. */
+  private async mine(tenantId: string, siteId: string) {
+    const userId = await this.actors.currentUserId(tenantId);
+    const registers = await this.prisma.cashRegister.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        state: {
+          notIn: [
+            CashRegisterState.PENDING_SETUP,
+            CashRegisterState.DECOMMISSIONED,
+          ],
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
+      include: { users: { select: { user_id: true } } },
+    });
+    return registers.filter(
+      (register) =>
+        (register.country !== LegalEntityCountry.DE || hasTse(register)) &&
+        (register.users.length === 0 ||
+          register.users.some((entry) => entry.user_id === userId)),
+    );
+  }
+}

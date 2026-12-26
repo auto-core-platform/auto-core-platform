@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, Max, Min } from 'class-validator';
+import { IsNumber, Max, Min, IsBoolean, IsOptional } from 'class-validator';
 import {
   MASTER_DATA_TEXT_ERROR_CODES,
   TrimmedNonEmptyString,
@@ -111,6 +111,14 @@ export class CashLimitsDto {
   @Min(0)
   @Max(MAX_CASH_LIMIT)
   countDifference!: number;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4490: the legal form has a private owner; private movements are allowed.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  privateOwner?: boolean;
 }
 
 export class SiteCashRegistersDto {

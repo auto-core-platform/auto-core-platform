@@ -64,6 +64,7 @@ export const APP_ROUTE_PATHS = {
   revenue: '/finance/revenue',
   grossProfit: '/finance/gross-profit',
   paymentJournal: '/finance/payment-journal',
+  cashBook: '/finance/cash-book',
   recapitulativeStatement: '/finance/recapitulative-statement',
   payables: '/finance/payables',
   bankReconciliation: '/finance/bank-reconciliation',

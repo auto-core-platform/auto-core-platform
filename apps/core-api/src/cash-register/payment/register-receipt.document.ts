@@ -149,7 +149,9 @@ function amountBlocks({ snapshot }: ReceiptInput): TypstBlock[] {
     { type: 'rule' },
     ...snapshot.invoices.flatMap((invoice): TypstBlock[] => [
       line(
-        `Zahlung zu Rechnung ${invoice.number} vom ${date(invoice.date)}, ${RECEIPT_TEXTS.vatHint}`,
+        invoice.refund
+          ? `Auszahlung zu Gutschrift ${invoice.number} vom ${date(invoice.date)}${invoice.oldInvoice ? `, Rechnung ${invoice.oldInvoice}` : ''}`
+          : `Zahlung zu Rechnung ${invoice.number} vom ${date(invoice.date)}, ${RECEIPT_TEXTS.vatHint}`,
       ),
       { type: 'totals', rows: [{ label: '', value: euro(invoice.amount) }] },
     ]),

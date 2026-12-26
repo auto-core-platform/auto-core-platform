@@ -14,7 +14,15 @@ export type ReceiptSnapshot = {
   registerSerial: string;
   env: 'TEST' | 'LIVE';
   cashierName: string | null;
-  invoices: { number: string; date: string; amount: string }[];
+  invoices: {
+    number: string;
+    date: string;
+    amount: string;
+    /** AUT-4490: paid out on a credit note; `number` and `date` name it. */
+    refund?: boolean;
+    /** AUT-4490: the old-system invoice a payout belongs to. */
+    oldInvoice?: string;
+  }[];
   tenders: { kind: 'CASH' | 'CARD'; amount: string }[];
   cashGiven: string | null;
   change: string | null;

@@ -15,6 +15,7 @@ import {
   ReverseRecordedTransferDto,
   ReverseTransferPaymentDto,
 } from './dto/transfer-payment.dto.js';
+import { CreditPayoutOptionsDto } from './dto/credit-payout-options.dto.js';
 import { CustomerCreditMovementService } from './customer-credit-movement.service.js';
 import { TransferPaymentService } from './transfer-payment.service.js';
 
@@ -98,6 +99,16 @@ export class SettlementController {
     @Body() dto: RecordCreditPayoutDto,
   ) {
     return this.creditMovements.payout(id, dto);
+  }
+
+  @Get(':id/credit-payout-options')
+  @ApiOperation({
+    summary:
+      'How the customer paid and which registers can pay out (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: CreditPayoutOptionsDto })
+  creditPayoutOptions(@Param('id') id: string) {
+    return this.creditMovements.payoutOptions(id);
   }
 
   @Get(':id/credit-offset-candidates')

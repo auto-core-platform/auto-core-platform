@@ -2274,6 +2274,48 @@
       "sourceFile": "api/vehicle-arrival.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Books money on the car cost ledger exactly once; nothing is shown as booked before the server confirms it."
+    },
+    {
+      "operationId": "register.cashBook.movement",
+      "owningHook": "useBookCashMovement",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A till movement is money and is signed by the TSE; the server checks the cash balance, the limit and the second person before anything exists."
+    },
+    {
+      "operationId": "register.cashBook.oldDocument",
+      "owningHook": "useBookOldDocument",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Money for an old-system invoice is signed and numbered by the server, which also checks earlier bookings of the number."
+    },
+    {
+      "operationId": "register.cashBook.safe",
+      "owningHook": "useBookSafe",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The safe balance and a count difference are computed and checked on the server."
+    },
+    {
+      "operationId": "register.cashBook.correct",
+      "owningHook": "useCorrectCashEntry",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A signed counter entry reverses money. The server checks role, state and that there is no earlier correction."
+    },
+    {
+      "operationId": "register.cashBook.requestApproval",
+      "owningHook": "useRequestExpenseClearance",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows the limit and records the request for the second person."
+    },
+    {
+      "operationId": "register.cashBook.confirmApproval",
+      "owningHook": "useConfirmCashApproval",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A second person confirms; the server checks that it is not the requester."
     }
   ]
 }

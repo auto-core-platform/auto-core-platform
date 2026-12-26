@@ -4189,7 +4189,9 @@
       "save": "Save",
       "saved": "Limits saved",
       "saveFailed": "Could not save the limits",
-      "invalid": "Enter two amounts of 0 or more."
+      "invalid": "Enter two amounts of 0 or more.",
+      "privateOwner": "Private owner (sole trader, partnership)",
+      "privateOwnerHint": "Only then the cash book offers private deposit and withdrawal."
     },
     "users": {
       "button": "Users",

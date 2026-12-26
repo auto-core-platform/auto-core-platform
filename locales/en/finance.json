@@ -742,8 +742,23 @@
         "date": "Pick a date (not in the future)",
         "amount": "Enter an amount up to the credit",
         "reference": "Enter a reference",
-        "target": "Pick an open invoice"
-      }
+        "target": "Pick an open invoice",
+        "way": "Choose how it was paid out",
+        "register": "Choose the register",
+        "receipt": "Receipt number and date are missing",
+        "otherWay": "Reason for the other way is missing"
+      },
+      "way": "How was it paid out?",
+      "ways": {
+        "BANK_TRANSFER": "Bank transfer",
+        "CASH": "Register (cash)",
+        "CARD": "Register (card)"
+      },
+      "paidBy": "Paid by: {{ways}}",
+      "otherWayReason": "Reason for the other way",
+      "receiptNumber": "Receipt number of the register",
+      "receiptDate": "Receipt date",
+      "wayNotRecorded": "not recorded"
     }
   },
   "purchaseOrders": {
@@ -3029,5 +3044,141 @@
     "correctHint": "The whole receipt is booked back. The invoices are open again afterwards.",
     "reason": "Reason",
     "confirmCorrect": "Book correction"
+  },
+  "cashBook": {
+    "title": "Cash book",
+    "pageHintLabel": "About the cash book",
+    "pageHint": "Every cash movement is recorded. A booked entry is never changed, only corrected by a counter entry.",
+    "failed": "That did not work",
+    "booked": "Booked",
+    "amount": "Amount",
+    "inTill": "In the till: {{amount}}",
+    "expectedCash": "Expected in the till",
+    "expectedHint": "Last count plus all cash movements since. Cannot drop below 0.00.",
+    "entries": "Movements",
+    "empty": "No movements yet",
+    "noAcpRegister": "This site has no ACP register.",
+    "actions": {
+      "transfer": "Move money",
+      "expense": "Record expense",
+      "otherIncome": "Other money in",
+      "private": "Private",
+      "oldPayment": "Take old invoice",
+      "oldPayout": "Pay out old invoice",
+      "safeDeposit": "Safe to bank",
+      "safeCount": "Count safe"
+    },
+    "places": {
+      "BANK": "Bank",
+      "SAFE": "Safe",
+      "REGISTER": "Another register"
+    },
+    "kinds": {
+      "INVOICE_PAYMENT": "Invoice",
+      "OLD_PAYMENT": "Old invoice",
+      "REFUND": "Credit payout",
+      "OLD_PAYOUT": "Old invoice payout",
+      "TRANSIT": "Cash in transit",
+      "EXPENSE": "Expense",
+      "PRIVATE_DEPOSIT": "Private deposit",
+      "PRIVATE_WITHDRAWAL": "Private withdrawal",
+      "OTHER_INCOME": "Other money in"
+    },
+    "movement": {
+      "direction": "Direction",
+      "directions": {
+        "OUT": "Out of the till",
+        "IN": "Into the till"
+      },
+      "place": {
+        "OUT": "Destination",
+        "IN": "Source"
+      },
+      "targetRegister": "Target register",
+      "purpose": "Purpose",
+      "vatRate": "VAT rate on the voucher",
+      "voucher": "Voucher (PDF or photo)",
+      "reason": "Reason",
+      "privateKind": "Kind",
+      "privateKinds": {
+        "WITHDRAWAL": "Withdrawal",
+        "DEPOSIT": "Deposit"
+      },
+      "book": "Book",
+      "bookConfirmed": "Confirmed, book now",
+      "secondPerson": "A second person has to confirm in the cash book.",
+      "stillWaiting": "Not confirmed yet",
+      "noDepositLabel": "Note on deposits",
+      "noDeposit": "The register takes no deposits. Deposits are paid by bank transfer and must not be booked as other money in."
+    },
+    "old": {
+      "hintLabel": "About old invoices",
+      "paymentHint": "Invoice of the old system: no ACP invoice is created, only the signed register receipt.",
+      "payoutHint": "Needs a credit note issued by accounting.",
+      "customer": "Customer",
+      "number": "Old invoice number",
+      "date": "Date of the old invoice",
+      "addInvoice": "Add old invoice",
+      "tender": "Payment method",
+      "tenders": {
+        "CASH": "Cash",
+        "CARD": "Card"
+      },
+      "take": "Take {{amount}}",
+      "payOut": "Pay out",
+      "creditNoteNumber": "Credit note number",
+      "creditNoteDate": "Date of the credit note",
+      "paidAs": "It was paid by: {{tender}}",
+      "otherWayReason": "Reason for the other way",
+      "alreadyPaid": "This number was already booked",
+      "earlier": "#{{number}} · {{date}} · {{amount}} · {{register}}",
+      "confirmAgain": "Book it again anyway"
+    },
+    "safe": {
+      "balance": "In the safe",
+      "balanceHint": "One safe per site. Safe to bank is a cash book entry without signature.",
+      "history": "Safe",
+      "shouldBe": "Expected in the safe: {{amount}}",
+      "counted": "Counted",
+      "difference": "Difference: {{amount}}",
+      "note": "Note on the difference",
+      "saveCount": "Save count",
+      "kinds": {
+        "FROM_TILL": "From a till",
+        "TO_TILL": "To a till",
+        "TO_BANK": "To the bank",
+        "COUNT": "Count (difference)"
+      }
+    },
+    "entry": {
+      "correct": "Correct",
+      "correctTitle": "Correct entry #{{number}}",
+      "correctionBooked": "Counter entry recorded",
+      "correction": "Counter entry",
+      "corrected": "Corrected",
+      "unsigned": "No TSE signature",
+      "receipt": "Print receipt",
+      "voucher": "View voucher",
+      "card": "(card)"
+    },
+    "approvals": {
+      "title": "Waiting for a second person",
+      "confirm": "Confirm",
+      "confirmed": "Confirmed"
+    },
+    "blockers": {
+      "amount": "Amount is missing or invalid",
+      "tillShort": "More than is in the till",
+      "safeShort": "More than is in the safe",
+      "target": "Choose the target register",
+      "text": "Purpose or reason is missing",
+      "note": "Note on the difference is missing",
+      "customer": "Customer is missing",
+      "document": "Fill in number, date and amount",
+      "creditNote": "Fill in credit note and old invoice",
+      "reason": "Reason for the other way is missing",
+      "confirmPaid": "Confirm the repeated number",
+      "confirmAml": "Confirm the money laundering check"
+    }
   }
 }

@@ -8,8 +8,10 @@ import {
 } from '@nestjs/common';
 import {
   CashBusinessCase,
+  CashCounterparty,
   CashMovementState,
   CashTenderKind,
+  LegalEntityCountry,
   PaymentStatus,
   Prisma,
   RegisterOutageKind,
@@ -23,6 +25,11 @@ import {
   invoiceBalanceSelect,
 } from '../../finance/receivables/invoice-balance.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import {
+  assertSafeCovers,
+  assertTillCovers,
+  cashOf,
+} from '../movements/cash-balance.js';
 import { assertSettlementInvoiceSlice } from '../../settlement/settlement-snapshot.validation.js';
 import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { CashActorService } from '../cash-actor.service.js';
@@ -265,7 +272,7 @@ export class RegisterPaymentService {
     if (existing?.corrects_movement_id === original.id) {
       return this.view(actor.tenantId, existing.id);
     }
-    await this.registers.assertTakesPayments(actor, register);
+    await this.registers.assertRecordsCash(actor, register);
     await this.assertCorrectable(actor.tenantId, original);
     const correction = await this.start(actor, register, dto.idempotencyKey);
     const cashierName = await this.actors.nameOf(actor.tenantId, actor.userId);
@@ -290,6 +297,7 @@ export class RegisterPaymentService {
       }
       throw error;
     }
+    // A no-op for a correction that needs no signature.
     await this.signing.sign(actor.tenantId, correction.id);
     return this.view(actor.tenantId, correction.id);
   }
@@ -320,7 +328,14 @@ export class RegisterPaymentService {
             CashMovementState.UNSIGNED_TSE_FAILURE,
           ],
         },
-        lines: { some: { invoice_id: invoiceId } },
+        lines: {
+          some: {
+            OR: [
+              { invoice_id: invoiceId },
+              { credit_note: { original_invoice_id: invoiceId } },
+            ],
+          },
+        },
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: LIST_SIZE,
@@ -345,6 +360,11 @@ export class RegisterPaymentService {
         include: MOVEMENT_VIEW_INCLUDE,
       }),
     );
+  }
+
+  async one(siteId: string, movementId: string): Promise<RegisterPaymentDto> {
+    const movement = await this.movement(siteId, movementId);
+    return this.view(movement.tenant_id, movement.id);
   }
 
   /** A movement of another tenant or site is not found. */
@@ -380,8 +400,11 @@ export class RegisterPaymentService {
     return this.view(tenantId, movement.id);
   }
 
-  /** The DRAFT with its number, then the start of the TSE transaction (revision 1). */
-  private async start(
+  /**
+   * The DRAFT with its number, then the start of the TSE transaction (revision 1). An Austrian
+   * cash movement is no sale and never reaches a provider.
+   */
+  async start(
     actor: RegisterActor,
     register: CashRegister,
     idempotencyKey: string,
@@ -408,7 +431,9 @@ export class RegisterPaymentService {
         },
       });
     });
-    return this.startTse(register, draft);
+    return register.country === LegalEntityCountry.DE
+      ? this.startTse(register, draft)
+      : draft;
   }
 
   private async startTse(
@@ -476,7 +501,7 @@ export class RegisterPaymentService {
   }
 
   /** Locks in the order of the other payment paths; returns the state now. */
-  private async lockMovement(
+  async lockMovement(
     tx: Tx,
     actor: RegisterActor,
     register: CashRegister,
@@ -548,7 +573,7 @@ export class RegisterPaymentService {
     });
   }
 
-  private async assertAmlChecked(
+  async assertAmlChecked(
     tx: Tx,
     tenantId: string,
     parts: TenderShare[],
@@ -679,7 +704,7 @@ export class RegisterPaymentService {
     });
   }
 
-  private async snapshot(
+  async snapshot(
     tx: Tx,
     input: {
       register: CashRegister;
@@ -725,8 +750,11 @@ export class RegisterPaymentService {
 
   private async assertCorrectable(tenantId: string, original: CashMovement) {
     if (
-      !hasReceipt(original.signing_state) ||
-      original.corrects_movement_id !== null
+      (!hasReceipt(original.signing_state) &&
+        original.signing_state !== CashMovementState.NOT_REQUIRED) ||
+      original.corrects_movement_id !== null ||
+      // One half of a transfer between registers: move the money back instead.
+      original.counterparty === CashCounterparty.REGISTER
     ) {
       throw notCorrectable();
     }
@@ -767,8 +795,15 @@ export class RegisterPaymentService {
         ...where,
         business_case: line.business_case,
         vat_key: line.vat_key,
+        vat_rate: line.vat_rate,
         amount: line.amount.negated(),
         invoice_id: line.invoice_id,
+        credit_note_id: line.credit_note_id,
+        old_document_number: line.old_document_number,
+        old_document_date: line.old_document_date,
+        old_document_customer_name: line.old_document_customer_name,
+        accounting_credit_note_number: line.accounting_credit_note_number,
+        accounting_credit_note_date: line.accounting_credit_note_date,
       })),
     });
     const reversed = tenders.map((tender) => ({
@@ -778,27 +813,69 @@ export class RegisterPaymentService {
     await tx.cashMovementTender.createMany({
       data: reversed.map((row) => ({ ...where, ...row })),
     });
-    const snapshot = await this.snapshot(tx, {
-      register,
-      cashierName: input.cashierName,
-      invoices: lines.map((line) => ({
-        number: line.invoice?.invoice_number ?? '',
-        date: line.invoice?.date.toISOString() ?? '',
-        amount: line.amount.negated().toFixed(2),
-      })),
-      tenders: reversed,
-      change: null,
-      correction: { number: original.number, reason: input.reason },
-    });
+    await assertTillCovers(tx, actor.tenantId, register.id, cashOf(reversed));
+    if (original.counterparty === CashCounterparty.SAFE) {
+      await this.mirrorSafeEntry(tx, actor, original, correction, {
+        userName: input.cashierName,
+      });
+    }
+    const frozen = original.request_body as ReceiptSnapshot | null;
+    const snapshot =
+      frozen &&
+      (await this.snapshot(tx, {
+        register,
+        cashierName: input.cashierName,
+        invoices: frozen.invoices.map((entry) => ({
+          ...entry,
+          amount: new Prisma.Decimal(entry.amount).negated().toFixed(2),
+        })),
+        tenders: reversed,
+        change: null,
+        correction: { number: original.number, reason: input.reason },
+      }));
     await tx.cashMovement.update({
       where: { id: correction.id, tenant_id: actor.tenantId },
       data: {
-        signing_state: CashMovementState.PENDING,
+        signing_state:
+          original.signing_state === CashMovementState.NOT_REQUIRED
+            ? CashMovementState.NOT_REQUIRED
+            : CashMovementState.PENDING,
         ended_at: new Date(),
         reason: input.reason,
         corrects_movement_id: original.id,
+        counterparty: original.counterparty,
         request_hash: createHash('sha256').update(original.id).digest('hex'),
-        request_body: snapshot,
+        request_body: snapshot ?? Prisma.DbNull,
+      },
+    });
+  }
+
+  private async mirrorSafeEntry(
+    tx: Tx,
+    actor: RegisterActor,
+    original: CashMovement,
+    correction: CashMovement,
+    by: { userName: string | null },
+  ) {
+    const entry = await tx.cashSafeEntry.findFirstOrThrow({
+      where: { tenant_id: actor.tenantId, movement_id: original.id },
+    });
+    await assertSafeCovers(
+      tx,
+      actor.tenantId,
+      entry.site_id,
+      entry.amount.negated(),
+    );
+    await tx.cashSafeEntry.create({
+      data: {
+        tenant_id: actor.tenantId,
+        site_id: entry.site_id,
+        kind: entry.kind,
+        amount: entry.amount.negated(),
+        movement_id: correction.id,
+        user_id: actor.userId,
+        user_name: by.userName,
+        idempotency_key: `correction:${correction.id}`,
       },
     });
   }

@@ -200,6 +200,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.receivables} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.ReceivablesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.recapitulativeStatement} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.RecapitulativeStatementPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.paymentJournal} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.PaymentJournalPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.cashBook} element={<RequirePermission anyOf={['cash_register.transfer.record']}><Lazy.CashBookPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.payables} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PayablesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.legacyOpenItems} element={<RequirePermission anyOf={['legacy_open_item.read']}><Lazy.LegacyOpenItemsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.accountingExportReadiness} element={<RequirePermission anyOf={['accounting_export.preview']}><Lazy.AccountingExportReadinessPage /></RequirePermission>} />

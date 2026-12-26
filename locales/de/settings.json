@@ -4189,7 +4189,9 @@
       "save": "Speichern",
       "saved": "Limits gespeichert",
       "saveFailed": "Limits konnten nicht gespeichert werden",
-      "invalid": "Bitte zwei Beträge ab 0 eingeben."
+      "invalid": "Bitte zwei Beträge ab 0 eingeben.",
+      "privateOwner": "Privateinhaber (Einzelunternehmen, Personengesellschaft)",
+      "privateOwnerHint": "Nur dann gibt es Privateinlage und Privatentnahme im Kassenbuch."
     },
     "users": {
       "button": "Benutzer",

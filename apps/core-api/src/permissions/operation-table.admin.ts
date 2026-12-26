@@ -241,6 +241,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     CASHIERS,
     'site',
   ),
+  'RegisterPaymentController.one': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
   'RegisterPaymentController.open': op(
     'cash_register.payment.take',
     CASHIERS,
@@ -268,6 +273,61 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'RegisterPaymentController.offer': op(
     'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.overview': op(
+    'cash_register.transfer.record',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.transfer': op(
+    'cash_register.transfer.record',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.expense': op(
+    'cash_register.expense.record',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.otherIncome': op(
+    'cash_register.expense.record',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.privateMovement': op(
+    'cash_register.private.record',
+    ADMINS,
+    'site',
+  ),
+  'CashMovementController.oldPayment': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.oldPayout': op(
+    'cash_register.credit.pay_out',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'CashMovementController.checkOldDocument': op(
+    'cash_register.payment.take',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.safeToBank': op(
+    'cash_register.transfer.record',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.countSafe': op(
+    'cash_register.transfer.record',
+    CASHIERS,
+    'site',
+  ),
+  'CashMovementController.voucher': op(
+    'cash_register.transfer.record',
     CASHIERS,
     'site',
   ),

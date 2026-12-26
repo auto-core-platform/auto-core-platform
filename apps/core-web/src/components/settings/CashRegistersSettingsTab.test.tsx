@@ -175,7 +175,7 @@ describe('cash limits and register users (AUT-4575)', () => {
     fireEvent.click(screen.getByRole('button', { name: t.limits.save }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(state.setLimits).toHaveBeenCalledWith({ smallExpense: 150.5, countDifference: 10 })
+    expect(state.setLimits).toHaveBeenCalledWith({ smallExpense: 150.5, privateOwner: false, countDifference: 10 })
   })
 
   it('says why the limits cannot be saved', () => {

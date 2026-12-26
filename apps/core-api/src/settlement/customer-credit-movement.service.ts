@@ -9,6 +9,7 @@ import {
   InvoiceStatus,
   PaymentMethod,
   PaymentStatus,
+  PayoutWay,
   Prisma,
 } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
@@ -28,7 +29,9 @@ import {
   invoiceBalanceSelect,
 } from '../finance/receivables/invoice-balance.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import { RegisterPayoutService } from '../cash-register/movements/register-payout.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CreditPayoutWayService } from './credit-payout-way.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { hasUnfinishedPayment } from './settlement-provider.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -90,7 +93,8 @@ function assertCreditCovers(invoice: CreditInvoice, amount: Prisma.Decimal) {
   const inBooks =
     invoice.status !== InvoiceStatus.DRAFT &&
     invoice.status !== InvoiceStatus.CANCELLED;
-  if (!inBooks || !credit.gt(0) || balance.pending.gt(0)) {
+  // A refund that still waits for its signature is a negative pending row.
+  if (!inBooks || !credit.gt(0) || !balance.pending.isZero()) {
     throw transferConflict(
       TRANSFER_ERROR_CODES.CREDIT_NOT_AVAILABLE,
       'The invoice has no customer credit.',
@@ -118,6 +122,8 @@ export class CustomerCreditMovementService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly settlement: SettlementService,
+    private readonly ways: CreditPayoutWayService,
+    private readonly registerPayouts: RegisterPayoutService,
   ) {}
 
   async payout(invoiceId: string, dto: RecordCreditPayoutDto) {
@@ -129,6 +135,10 @@ export class CustomerCreditMovementService {
       bookingDate: dto.bookingDate,
       amount: amount.toFixed(2),
       reference: dto.reference,
+      payoutWay: dto.payoutWay,
+      registerId: dto.registerId ?? '',
+      receiptNumber: dto.receiptNumber ?? '',
+      receiptDate: dto.receiptDate ?? '',
     });
     if (
       await this.isReplay(ctx.tenantId, dto.idempotencyKey, invoiceId, hash)
@@ -136,36 +146,96 @@ export class CustomerCreditMovementService {
       return this.settlement.getSettlement(invoiceId);
     }
     const pre = await this.loadInvoice(this.prisma, ctx, invoiceId);
-    await this.prisma.$transaction(async (tx) => {
-      await lockFinanceSettingsAndAssertOpen(
-        tx,
-        ctx.tenantId,
-        new Date(dto.bookingDate),
-        pre.legal_entity_id,
-      );
-      await lockSitesAndAssertActive(tx, ctx.tenantId, [ctx.siteId]);
+    const route = await this.ways.route(
+      ctx,
+      pre.legal_entity_id,
+      invoiceId,
+      dto,
+    );
+    // A refund at the ACP register is signed now, so it is booked today.
+    const bookingDate =
+      route === 'ACP_REGISTER' ? viennaToday() : dto.bookingDate;
+
+    const check = async (tx: Prisma.TransactionClient) => {
       const fresh = await this.loadInvoice(tx, ctx, invoiceId);
-      const credit = assertCreditCovers(fresh, amount);
+      return { fresh, credit: assertCreditCovers(fresh, amount) };
+    };
+    const book = async (
+      tx: Prisma.TransactionClient,
+      movementId: string | null,
+    ) => {
+      const { fresh, credit } = await check(tx);
       const payment = await tx.payment.create({
-        data: this.row(ctx, fresh, {
-          method: PaymentMethod.CREDIT_REFUND,
-          amount: amount.negated(),
-          key: dto.idempotencyKey,
-          hash,
-          bookingDate: dto.bookingDate,
-          reference: dto.reference,
-        }),
+        data: {
+          ...this.row(ctx, fresh, {
+            method: PaymentMethod.CREDIT_REFUND,
+            amount: amount.negated(),
+            key: dto.idempotencyKey,
+            hash,
+            bookingDate,
+            reference: dto.reference,
+          }),
+          payout_way: dto.payoutWay,
+          // Signing the movement settles the row.
+          ...(movementId
+            ? { status: PaymentStatus.PENDING, cash_movement_id: movementId }
+            : {}),
+          ...(route === 'OWN_REGISTER'
+            ? {
+                external_receipt_number: dto.receiptNumber,
+                external_receipt_date: new Date(dto.receiptDate!),
+              }
+            : {}),
+        },
       });
       await this.audit(tx, ctx, payment.id, AuditLogAction.CREATE, null, {
         invoice_id: invoiceId,
         kind: 'CREDIT_PAYOUT',
         amount: amount.toFixed(2),
-        booking_date: dto.bookingDate,
+        booking_date: bookingDate,
         reference: dto.reference,
+        payout_way: dto.payoutWay,
+        refund_reason: dto.reason ?? null,
         credit_after: credit.minus(amount).toFixed(2),
       });
-    });
+    };
+
+    if (route === 'ACP_REGISTER') {
+      await this.registerPayouts.payOut({
+        siteId: ctx.siteId,
+        registerId: dto.registerId!,
+        idempotencyKey: dto.idempotencyKey,
+        payload: ['credit-payout', hash],
+        amount,
+        tender: dto.payoutWay === PayoutWay.CARD ? 'CARD' : 'CASH',
+        invoiceId,
+        reason: dto.reason || null,
+        check: async (tx) => {
+          await check(tx);
+        },
+        book,
+      });
+    } else {
+      await this.prisma.$transaction(async (tx) => {
+        await lockFinanceSettingsAndAssertOpen(
+          tx,
+          ctx.tenantId,
+          new Date(bookingDate),
+          pre.legal_entity_id,
+        );
+        await lockSitesAndAssertActive(tx, ctx.tenantId, [ctx.siteId]);
+        await book(tx, null);
+      });
+    }
     return this.settlement.getSettlement(invoiceId);
+  }
+
+  /** What the payout dialog needs: how the customer paid and which registers can pay out. */
+  async payoutOptions(invoiceId: string) {
+    assertBankReconciliationRole(this.tenantContext);
+    const ctx = await this.scope();
+    const invoice = await this.loadInvoice(this.prisma, ctx, invoiceId);
+    return this.ways.options(ctx, invoice.legal_entity_id, invoiceId);
   }
 
   async offset(invoiceId: string, dto: RecordCreditOffsetDto) {
@@ -305,7 +375,9 @@ export class CustomerCreditMovementService {
       );
       if (
         !CREDIT_METHODS.includes(payment.method) ||
-        payment.status !== PaymentStatus.SETTLED
+        payment.status !== PaymentStatus.SETTLED ||
+        // A signed refund is corrected at the register, never here.
+        Boolean(payment.cash_movement_id)
       ) {
         throw transferConflict(
           TRANSFER_ERROR_CODES.CREDIT_MOVEMENT_NOT_REVERSIBLE,

@@ -18,6 +18,12 @@ import { CashRegisterController } from './cash-register.controller.js';
 import { CashRegisterService } from './cash-register.service.js';
 import { FiskalySignDeAdapter } from './germany/fiskaly-sign-de.adapter.js';
 import { GERMAN_TSE_PROVIDER } from './germany/german-tse.types.js';
+import { CashBookService } from './movements/cash-book.service.js';
+import { CashMovementController } from './movements/cash-movement.controller.js';
+import { CashMovementService } from './movements/cash-movement.service.js';
+import { OldDocumentService } from './movements/old-document.service.js';
+import { RegisterBookingService } from './movements/register-booking.service.js';
+import { RegisterPayoutService } from './movements/register-payout.service.js';
 import { RegisterContextService } from './payment/register-context.service.js';
 import { RegisterPaymentOptionsService } from './payment/register-payment-options.service.js';
 import { RegisterPaymentController } from './payment/register-payment.controller.js';
@@ -33,6 +39,7 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     CashRegisterAccessController,
     CashRegisterActionsController,
     RegisterPaymentController,
+    CashMovementController,
   ],
   providers: [
     CashRegisterService,
@@ -50,6 +57,11 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     RegisterSigningService,
     RegisterExportService,
     RegisterDutiesService,
+    CashBookService,
+    CashMovementService,
+    OldDocumentService,
+    RegisterBookingService,
+    RegisterPayoutService,
     {
       provide: AUSTRIAN_SETUP_PROVIDER,
       useFactory: () => new FiskalyAtSetupAdapter(),
@@ -59,6 +71,6 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
       useFactory: () => new FiskalySignDeAdapter(),
     },
   ],
-  exports: [RegisterRecoveryService],
+  exports: [RegisterRecoveryService, RegisterPayoutService],
 })
 export class CashRegisterModule {}

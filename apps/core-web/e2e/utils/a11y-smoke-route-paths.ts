@@ -43,6 +43,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'gross profit': '/finance/gross-profit',
   'payables': '/finance/payables',
   'payment journal': '/finance/payment-journal',
+  'cash book': '/finance/cash-book',
   'tyre prepare list': '/workshop/tyre-storage/prepare',
   'tyre prepare print': '/workshop/tyre-storage/prepare/print',
   'loaner who had': '/workshop/loaner-vehicles/who-had',

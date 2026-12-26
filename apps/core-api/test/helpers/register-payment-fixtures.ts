@@ -67,6 +67,7 @@ export function deleteRegisterData(prisma: PrismaClient, tenantId: string) {
     prisma.$transaction(async (tx) => {
       await enableLegacyMigrationPurgeFlag(tx);
       await tx.cashReceiptEvent.deleteMany({ where });
+      await tx.cashSafeEntry.deleteMany({ where });
       await tx.payment.deleteMany({ where });
       await tx.cashMovementLine.deleteMany({ where });
       await tx.cashMovementTender.deleteMany({ where });

@@ -41,6 +41,12 @@ export class CashRegisterSettingsService {
       },
       update: values,
     });
+    if (dto.privateOwner !== undefined) {
+      await this.prisma.legalEntity.updateMany({
+        where: { id: site.legal_entity_id, tenant_id: tenantId },
+        data: { private_owner: dto.privateOwner },
+      });
+    }
     return loadCashLimits(this.prisma, tenantId, site.legal_entity_id);
   }
 
