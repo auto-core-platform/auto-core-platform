@@ -12,7 +12,7 @@ export function bonusTotal(chosen: readonly Note[], lines: readonly BonusLine[])
   return (chosen.reduce((sum, note) => sum + cents(note.total_amount), 0) + typed) / 100
 }
 
-export type BonusBlocker = 'vendor' | 'document' | 'number' | 'rate' | 'sum'
+export type BonusBlocker = 'vendor' | 'document' | 'number' | 'rate' | 'rateRepeated' | 'sum'
 
 /** Why the bonus cannot be saved yet; null when the document, the split and the sum are complete. */
 export function bonusSubmitState(input: {
@@ -30,13 +30,15 @@ export function bonusSubmitState(input: {
     if (!input.number.trim()) return 'number'
     const rateOk = typed.every((line) => line.rate.trim() !== '' && Number.isFinite(cents(line.rate)) && cents(line.amount) > 0)
     if (!rateOk) return 'rate'
+    // One credit note per tax rate: a rate entered twice would repeat the note's number.
+    if (new Set(typed.map((line) => cents(line.rate))).size < typed.length) return 'rateRepeated'
   }
   return Math.round(bonusTotal(input.chosen, input.lines) * 100) === cents(input.amount) ? null : 'sum'
 }
 
-/** One note per tax rate; the supplier's number must stay unique. */
-export function bonusCreditNumber(number: string, rate: string, rateCount: number): string {
-  return rateCount > 1 ? `${number.trim()} (${rate.trim()} %)` : number.trim()
+/** The filled lines as the server takes them. */
+export function bonusDocumentLines(lines: readonly BonusLine[]): { amount: number; taxRate: number }[] {
+  return filled(lines).map((line) => ({ amount: cents(line.amount) / 100, taxRate: cents(line.rate) / 100 }))
 }
 
 export function toggleId(ids: readonly string[], id: string): string[] {

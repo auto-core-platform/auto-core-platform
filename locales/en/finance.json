@@ -2128,6 +2128,7 @@
         "document": "Upload the document.",
         "number": "Enter the document number.",
         "rate": "Check tax rate and amount.",
+        "rateRepeated": "Enter each tax rate only once.",
         "sum": "Total must match the payment amount."
       }
     },

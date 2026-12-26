@@ -1118,6 +1118,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['business_state'],
   ),
+  'BankReconciliationController.fileSupplierBonusDocument': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
   'BankReconciliationController.listIgnoreRules': op(
     'bank_reconciliation.read',
     ADMINS_ACCOUNTING,

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import { useAdvanceCandidates, useOffsetCustomerAdvance, type AdvanceCandidate } from '@/api/useCustomerAdvances'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -76,6 +77,6 @@ function OffsetCard({ invoiceId }: { invoiceId: string }) {
 /** AUT-2925: offers the customer's credit without an invoice on an open invoice. */
 export function InvoiceAdvanceOffset({ invoiceId, invoiceStatus }: { invoiceId: string; invoiceStatus: string }) {
   const allowed = can(useAccess(), 'invoice.transfer.record')
-  if (!allowed || invoiceStatus !== 'ISSUED') return null
+  if (!allowed || !isSettleableStatus(invoiceStatus)) return null
   return <OffsetCard invoiceId={invoiceId} />
 }

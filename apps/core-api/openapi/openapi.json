@@ -13533,6 +13533,46 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/{id}/supplier-bonus-document": {
+      "post": {
+        "operationId": "BankReconciliationController_fileSupplierBonusDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FileBankSupplierBonusDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/ignore-rules": {
       "get": {
         "operationId": "BankReconciliationController_listIgnoreRules",
@@ -68783,6 +68823,50 @@
         "required": [
           "expectedVersion",
           "creditNoteIds"
+        ]
+      },
+      "FileBankSupplierBonusDocumentDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "creditNumber": {
+            "type": "string",
+            "description": "Number printed by the supplier."
+          },
+          "creditDate": {
+            "type": "string",
+            "example": "2026-12-19"
+          },
+          "lines": {
+            "type": "string",
+            "description": "JSON array of {amount, taxRate}, one entry per tax rate."
+          },
+          "creditNoteIds": {
+            "type": "string",
+            "description": "JSON array of ids of credit notes recorded before."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "vendorId",
+          "creditNumber",
+          "creditDate",
+          "lines"
         ]
       },
       "BankIgnoreRuleDto": {

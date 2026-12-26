@@ -2128,6 +2128,7 @@
         "document": "Bitte den Beleg hochladen.",
         "number": "Bitte die Belegnummer eingeben.",
         "rate": "Bitte Steuersatz und Betrag prüfen.",
+        "rateRepeated": "Jeden Steuersatz nur einmal angeben.",
         "sum": "Summe muss dem Zahlungsbetrag entsprechen."
       }
     },

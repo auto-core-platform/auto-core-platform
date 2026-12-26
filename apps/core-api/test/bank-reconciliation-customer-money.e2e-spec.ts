@@ -6,6 +6,8 @@ import {
   type AccountingInvoiceSuite,
 } from './helpers/accounting-invoice-suite.js';
 import { createRoleBearer } from './helpers/role-session.js';
+import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -32,7 +34,15 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
   let tech: string;
 
   beforeAll(async () => {
-    suite = await setupAccountingInvoiceSuite('bank-customer-money');
+    process.env.INVOICE_PDF_BUCKET ||= 'test-invoice-pdf';
+    suite = await setupAccountingInvoiceSuite(
+      'bank-customer-money',
+      'AT',
+      (builder) =>
+        builder.overrideProvider(PdfStorage).useValue({
+          publishImmutableObject: () => Promise.resolve(),
+        }),
+    );
     bank = await bankFixture(suite.tenantPrisma, suite.tenant.tenantId);
     await bank.enable(true);
     await suite.tenantPrisma.legalEntity.updateMany({
@@ -160,6 +170,75 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
     );
   });
 
+  it('takes the age limit from the finance settings', async () => {
+    await fileCredit(81, 'Spende');
+    const advance = (await openAdvances()).find(
+      (item) => item.remainingAmount === '81.00',
+    )!;
+    await suite.tenantPrisma.customerAdvance.update({
+      where: { id: advance.id },
+      data: { received_on: new Date(Date.now() - 40 * 86_400_000) },
+    });
+    const due = async () =>
+      (await openAdvances()).find((item) => item.id === advance.id)?.due;
+    const setDays = (days: number) =>
+      call('patch', '/finance/settings', suite.authToken)
+        .send({ customer_advance_due_days: days })
+        .expect(200);
+
+    await setDays(60);
+    expect(await due()).toBe(false);
+    await setDays(30);
+    expect(await due()).toBe(true);
+  });
+
+  it('pays back again what a reversed offset opens', async () => {
+    const transfer = await fileCredit(64, 'Spende');
+    const advance = (await openAdvances()).find(
+      (item) => item.remainingAmount === '64.00',
+    )!;
+    const invoice = await suite.createInvoice(true, 100);
+    await call(
+      'post',
+      `/invoices/${invoice.id}/customer-advances/${advance.id}/offset`,
+    )
+      .send({
+        idempotencyKey: randomUUID(),
+        bookingDate: viennaToday(),
+        amount: '24.00',
+      })
+      .expect(201);
+    const payBack = () =>
+      call('post', `/finance/receivables/advances/${advance.id}/pay-back`)
+        .send({ reference: 'RF-64' })
+        .expect(204);
+    await payBack();
+
+    const offset = await suite.tenantPrisma.payment.findFirstOrThrow({
+      where: {
+        tenant_id: suite.tenant.tenantId,
+        customer_advance_id: advance.id,
+      },
+    });
+    await call(
+      'post',
+      `/invoices/${invoice.id}/credit-movements/${offset.id}/reverse`,
+    )
+      .send({ reason: 'Falsche Rechnung' })
+      .expect(201);
+    expect(
+      (await openAdvances()).find((item) => item.id === advance.id),
+    ).toMatchObject({ remainingAmount: '24.00' });
+
+    await payBack();
+    const stored = await suite.tenantPrisma.customerAdvance.findFirstOrThrow({
+      where: { id: advance.id, tenant_id: suite.tenant.tenantId },
+    });
+    expect(Number(stored.paid_back_amount)).toBe(64);
+    expect(Number(stored.remaining_amount)).toBe(0);
+    expect(stored.bank_transaction_id).toBe(transfer.id);
+  });
+
   it('creates a down payment invoice for a chosen order and no tax for credit without purpose', async () => {
     const order = await call('post', '/sales-orders', suite.authToken)
       .send({
@@ -207,6 +286,123 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
       suite.authToken,
     ).expect(200);
     expect(JSON.stringify(downPayments.body)).toContain('250.00');
+  });
+
+  const invoiceCount = () =>
+    suite.tenantPrisma.invoice.count({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+
+  async function salesOrder() {
+    const order = await call('post', '/sales-orders', suite.authToken)
+      .send({
+        customer_id: suite.customerId,
+        items: [
+          {
+            description: 'Sommerreifen',
+            quantity: 4,
+            unit_price: 100,
+            tax_rate: 20,
+          },
+        ],
+      })
+      .expect(201);
+    return order.body.id as string;
+  }
+
+  const bookDownPayment = (
+    transfer: { id: string; version: number },
+    salesOrderId: string,
+  ) =>
+    call(
+      'post',
+      `/bank-reconciliation/transactions/${transfer.id}/down-payment`,
+    ).send({ expectedVersion: transfer.version, salesOrderId });
+
+  it('issues no down payment invoice when the booking day is locked', async () => {
+    const orderId = await salesOrder();
+    const created = await bank.transfer('Anzahlung Sommerreifen', 120);
+    // An earlier day: today, the date of the down payment invoice, stays open.
+    const transfer = await suite.tenantPrisma.bankTransaction.update({
+      where: { id: created.id },
+      data: { booking_date: new Date(Date.now() - 40 * 86_400_000) },
+    });
+    const before = await invoiceCount();
+    await seedTenantLockDate(
+      suite.tenantPrisma,
+      suite.tenant.tenantId,
+      transfer.booking_date,
+    );
+    try {
+      await bookDownPayment(transfer, orderId).expect(422);
+      expect(await invoiceCount()).toBe(before);
+    } finally {
+      await seedTenantLockDate(suite.tenantPrisma, suite.tenant.tenantId, null);
+    }
+  });
+
+  it('books the transfer on an open down payment invoice instead of issuing a second one', async () => {
+    const orderId = await salesOrder();
+    await call('post', '/down-payments', suite.authToken)
+      .send({ salesOrderId: orderId, amount: 120 })
+      .expect(201);
+    const before = await invoiceCount();
+    const transfer = await bank.transfer('Anzahlung Sommerreifen', 120);
+
+    await bookDownPayment(transfer, orderId).expect(200);
+
+    expect(await invoiceCount()).toBe(before);
+    expect((await transaction(transfer.id)).status).toBe('MATCHED');
+  });
+
+  it('records a bonus from its document for two tax rates, or nothing', async () => {
+    const vendor = await suite.tenantPrisma.vendor.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        name: 'Reifen GmbH',
+        email: `bonus-doc-${Date.now()}@test.invalid`,
+        account_number: '79002',
+      },
+    });
+    const transfer = await bank.transfer('Bonus Q4', 950);
+    const file = (secondRate: number) =>
+      call(
+        'post',
+        `/bank-reconciliation/transactions/${transfer.id}/supplier-bonus-document`,
+      )
+        .field('expectedVersion', String(transfer.version))
+        .field('vendorId', vendor.id)
+        .field('creditNumber', 'Q4-2')
+        .field('creditDate', viennaToday())
+        .field(
+          'lines',
+          JSON.stringify([
+            { amount: 600, taxRate: 20 },
+            { amount: 350, taxRate: secondRate },
+          ]),
+        )
+        .attach('file', Buffer.from('%PDF-1.4 bonus'), 'bonus.pdf');
+    const notes = () =>
+      suite.tenantPrisma.vendorCreditNote.findMany({
+        where: { tenant_id: suite.tenant.tenantId, vendor_id: vendor.id },
+        orderBy: { total_amount: 'asc' },
+      });
+
+    await file(11).expect(422);
+    expect(await notes()).toHaveLength(0);
+
+    await file(10).expect(200);
+    expect(
+      (await notes()).map((note) => [
+        note.credit_number,
+        Number(note.tax_rate),
+        Number(note.remaining_amount),
+      ]),
+    ).toEqual([
+      ['Q4-2 (10 %)', 10, 0],
+      ['Q4-2 (20 %)', 20, 0],
+    ]);
+    expect((await transaction(transfer.id)).status).toBe('IGNORED');
   });
 
   it('books a supplier bonus only with a matching document split', async () => {
@@ -330,6 +526,7 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
       `/bank-reconciliation/transactions/${transfer.id}/customer-credit`,
       `/bank-reconciliation/transactions/${transfer.id}/down-payment`,
       `/bank-reconciliation/transactions/${transfer.id}/supplier-bonus`,
+      `/bank-reconciliation/transactions/${transfer.id}/supplier-bonus-document`,
       `/finance/receivables/advances/${id}/pay-back`,
       `/invoices/${id}/customer-advances/${id}/offset`,
     ];

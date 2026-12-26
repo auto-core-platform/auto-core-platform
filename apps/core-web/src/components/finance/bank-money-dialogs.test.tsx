@@ -159,6 +159,68 @@ describe('BankSupplierBonusDialog (AUT-2925)', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(bodyOf('/supplier-bonus')).toEqual({ expectedVersion: 3, creditNoteIds: ['n1'] })
   })
+
+  const empty = { data: [], meta: { page: 1, hasMore: false }, open_total: '0.00' }
+  const pdf = new File(['%PDF-1.4'], 'bonus.pdf', { type: 'application/pdf' })
+
+  async function fillDocument(secondRate: string) {
+    fireEvent.click(screen.getByText('pick-vendor'))
+    fireEvent.change(await screen.findByLabelText(bonus.number), { target: { value: 'B-7' } })
+    fireEvent.change(screen.getByLabelText(bonus.document), { target: { files: [pdf] } })
+    fireEvent.click(screen.getByRole('button', { name: bonus.addRate }))
+    const [rate1, rate2] = screen.getAllByLabelText(bonus.rate)
+    const [gross1, gross2] = screen.getAllByLabelText(bonus.gross)
+    fireEvent.change(rate1, { target: { value: '20' } })
+    fireEvent.change(gross1, { target: { value: '600' } })
+    fireEvent.change(rate2, { target: { value: secondRate } })
+    fireEvent.change(gross2, { target: { value: '350' } })
+  }
+
+  const posts = () => vi.mocked(fetchWithAuth).mock.calls.filter(([, init]) => init?.method === 'POST')
+
+  it('sends the document and both rates as one request and keeps the input when the server refuses a line', async () => {
+    let refuse = true
+    serve((url, init) => {
+      if (url.includes('/api/vendor-credit-notes?')) return json(empty)
+      if (init?.method !== 'POST') return undefined
+      return refuse ? json({ message: 'Steuersatz nicht erlaubt' }, 422) : json({})
+    })
+    show(<BankSupplierBonusDialog transaction={transaction({ amount: '950.00' })} open onOpenChange={onOpenChange} />)
+    await fillDocument('11')
+    fireEvent.click(screen.getByRole('button', { name: bonus.save }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(bonus.number)).toHaveValue('B-7')
+
+    refuse = false
+    fireEvent.change(screen.getAllByLabelText(bonus.rate)[1], { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: bonus.save }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+
+    // No credit note is created on its own: each attempt is exactly one request.
+    expect(posts().map(([url]) => url)).toEqual([
+      '/api/bank-reconciliation/transactions/tx-1/supplier-bonus-document',
+      '/api/bank-reconciliation/transactions/tx-1/supplier-bonus-document',
+    ])
+    const form = posts()[1][1]?.body as FormData
+    expect(JSON.parse(String(form.get('lines')))).toEqual([
+      { amount: 600, taxRate: 20 },
+      { amount: 350, taxRate: 10 },
+    ])
+    expect(form.get('creditNumber')).toBe('B-7')
+    expect((form.get('file') as File).name).toBe('bonus.pdf')
+  })
+
+  it('refuses a tax rate entered twice before anything is sent', async () => {
+    serve((url) => (url.includes('/api/vendor-credit-notes?') ? json(empty) : undefined))
+    show(<BankSupplierBonusDialog transaction={transaction({ amount: '950.00' })} open onOpenChange={onOpenChange} />)
+    await fillDocument('20')
+
+    expect(screen.getByRole('button', { name: bonus.save })).toBeDisabled()
+    expect(screen.getByText(bonus.reasons.rateRepeated)).toBeInTheDocument()
+    expect(posts()).toHaveLength(0)
+  })
 })
 
 describe('BankIgnoreRulesDialog (AUT-2925)', () => {

@@ -4,7 +4,7 @@ import { Plus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { BankTransactionItem } from '@/api/useBankReconciliation'
 import { useFileBankMoney } from '@/api/useBankCustomerMoney'
-import { useCreateVendorCreditNote, useVendorCreditNotes, type VendorCreditNote } from '@/api/vendor-credit-notes'
+import { useVendorCreditNotes, type VendorCreditNote } from '@/api/vendor-credit-notes'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -16,7 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { formatCurrency } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
-import { bonusCreditNumber, bonusSubmitState, bonusTotal, toggleId, type BonusLine } from './bank-supplier-bonus'
+import { bonusDocumentLines, bonusSubmitState, bonusTotal, toggleId, type BonusLine } from './bank-supplier-bonus'
 
 const EMPTY_LINE: BonusLine = { rate: '', amount: '' }
 
@@ -110,49 +110,33 @@ type BonusInput = {
   lines: readonly BonusLine[]
   number: string
   date: string
-  document: File
+  document: File | null
 }
 
-/** Records the missing credit notes, then files the transfer against all of them. */
+/** Files the transfer against the picked notes and the ones from the document, in one request. */
 function useBookBonus(transaction: BankTransactionItem) {
   const { t } = useTranslation('finance')
-  const [busy, setBusy] = useState(false)
-  const create = useCreateVendorCreditNote()
   const file = useFileBankMoney()
 
   const book = async ({ vendorId, chosen, lines, number, date, document }: BonusInput) => {
-    setBusy(true)
+    const target = { transactionId: transaction.id, expectedVersion: transaction.version }
+    const creditNoteIds = chosen.map((note) => note.id)
+    const typed = bonusDocumentLines(lines)
     try {
-      const created: string[] = []
-      for (const line of lines.filter((candidate) => candidate.amount.trim())) {
-        const note = await create.mutateAsync({
-          vendorId,
-          creditNumber: bonusCreditNumber(number, line.rate, lines.length),
-          creditDate: date,
-          amount: Number(line.amount.replace(',', '.')),
-          taxRate: Number(line.rate.replace(',', '.')),
-          taxCode: 'DOMESTIC',
-          file: document,
-        })
-        created.push(note.id)
-      }
-      await file.mutateAsync({
-        transactionId: transaction.id,
-        expectedVersion: transaction.version,
-        kind: 'bonus',
-        creditNoteIds: [...chosen.map((note) => note.id), ...created],
-      })
+      await file.mutateAsync(
+        typed.length
+          ? { ...target, kind: 'bonusDocument', creditNoteIds, vendorId, creditNumber: number.trim(), creditDate: date, lines: typed, document: document! }
+          : { ...target, kind: 'bonus', creditNoteIds },
+      )
       toast.success(t('bankReconciliation.bonus.done'))
       return true
     } catch (error) {
       toast.error(getErrorMessage(error, t('bankReconciliation.money.failed')))
       return false
-    } finally {
-      setBusy(false)
     }
   }
 
-  return { book, busy }
+  return { book, busy: file.isPending }
 }
 
 function BonusForm({ transaction, onDone }: { transaction: BankTransactionItem; onDone: () => void }) {
@@ -222,7 +206,7 @@ function BonusForm({ transaction, onDone }: { transaction: BankTransactionItem; 
             disabled={Boolean(reason) || busy}
             aria-describedby={disabledReasonDescribedBy(`${id}-reason`, reason)}
             onClick={() =>
-              void book({ vendorId, chosen, lines, number, date, document: document! }).then((done) => (done ? onDone() : undefined))
+              void book({ vendorId, chosen, lines, number, date, document }).then((done) => (done ? onDone() : undefined))
             }
           >
             {t('finance:bankReconciliation.bonus.save')}

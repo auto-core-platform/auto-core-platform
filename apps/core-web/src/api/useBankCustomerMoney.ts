@@ -29,10 +29,20 @@ export function refreshAfterMoney(queryClient: QueryClient) {
   refreshReceivables(queryClient)
 }
 
+/** A bonus recorded from the supplier's document, one line per tax rate. */
+export type BonusDocument = {
+  vendorId: string
+  creditNumber: string
+  creditDate: string
+  lines: { amount: number; taxRate: number }[]
+  document: File
+}
+
 export type FileMoneyInput = { transactionId: string; expectedVersion: number } & (
   | { kind: 'credit'; customerId: string }
   | { kind: 'downPayment'; order: BankCustomerOrder }
   | { kind: 'bonus'; creditNoteIds: string[] }
+  | ({ kind: 'bonusDocument'; creditNoteIds: string[] } & BonusDocument)
 )
 
 const ORDER_FIELD = {
@@ -41,7 +51,21 @@ const ORDER_FIELD = {
   VEHICLE_SALE: 'vehicleSaleId',
 } as const
 
-function moneyRequest(input: FileMoneyInput): { action: string; body: Record<string, unknown> } {
+/** Multipart, so the notes and the transfer are booked by one request: all or nothing. */
+async function sendBonusDocument(input: Extract<FileMoneyInput, { kind: 'bonusDocument' }>) {
+  const form = new FormData()
+  form.append('expectedVersion', String(input.expectedVersion))
+  form.append('vendorId', input.vendorId)
+  form.append('creditNumber', input.creditNumber)
+  form.append('creditDate', input.creditDate)
+  form.append('lines', JSON.stringify(input.lines))
+  form.append('creditNoteIds', JSON.stringify(input.creditNoteIds))
+  form.append('file', input.document)
+  const response = await fetchWithAuth(`${BANK_API}/transactions/${input.transactionId}/supplier-bonus-document`, { method: 'POST', body: form })
+  if (!response.ok) await throwHttpError(response, i18n.t('finance:bankReconciliation.money.failed'))
+}
+
+function moneyRequest(input: Exclude<FileMoneyInput, { kind: 'bonusDocument' }>): { action: string; body: Record<string, unknown> } {
   const version = { expectedVersion: input.expectedVersion }
   switch (input.kind) {
     case 'credit':
@@ -58,6 +82,7 @@ export function useFileBankMoney() {
   return useMutation({
     mutationKey: ['bank-reconciliation', 'money'],
     mutationFn: async (input: FileMoneyInput) => {
+      if (input.kind === 'bonusDocument') return sendBonusDocument(input)
       const { action, body } = moneyRequest(input)
       await send(`${BANK_API}/transactions/${input.transactionId}/${action}`, 'POST', body)
     },

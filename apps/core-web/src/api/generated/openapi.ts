@@ -4355,6 +4355,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/supplier-bonus-document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_fileSupplierBonusDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/ignore-rules": {
         parameters: {
             query?: never;
@@ -21901,6 +21917,24 @@ export interface components {
             transactionVersion?: number;
             /** @description Untouched supplier credit notes that add up to the transfer. */
             creditNoteIds: string[];
+        };
+        FileBankSupplierBonusDocumentDto: {
+            /** @description Version of the transaction the client saw. */
+            expectedVersion: number;
+            /**
+             * @deprecated
+             * @description Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match.
+             */
+            transactionVersion?: number;
+            vendorId: string;
+            /** @description Number printed by the supplier. */
+            creditNumber: string;
+            /** @example 2026-12-19 */
+            creditDate: string;
+            /** @description JSON array of {amount, taxRate}, one entry per tax rate. */
+            lines: string;
+            /** @description JSON array of ids of credit notes recorded before. */
+            creditNoteIds?: string;
         };
         BankIgnoreRuleDto: {
             /** Format: uuid */
@@ -43960,6 +43994,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FileBankSupplierBonusDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_fileSupplierBonusDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["FileBankSupplierBonusDocumentDto"];
             };
         };
         responses: {

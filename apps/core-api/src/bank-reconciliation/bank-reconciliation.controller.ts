@@ -65,6 +65,7 @@ import {
   BankDownPaymentDto,
   BankIgnoreRulesDto,
   FileBankCustomerCreditDto,
+  FileBankSupplierBonusDocumentDto,
   FileBankSupplierBonusDto,
   UpdateBankIgnoreRuleDto,
   UndoBankTransactionDto,
@@ -72,6 +73,9 @@ import {
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { BankDownPaymentService } from './bank-down-payment.service.js';
 import { BankIgnoreRulesService } from './bank-ignore-rules.service.js';
+import { BankSupplierBonusService } from './bank-supplier-bonus.service.js';
+import { PurchaseInvoiceDocumentUploadInterceptor } from '../purchase/purchase-invoice-document-upload.interceptor.js';
+import { PURCHASE_DOCUMENT_MAX_BYTES } from '../purchase/purchase-invoice-document.helpers.js';
 import { BankCandidatesService } from './bank-candidates.service.js';
 import { BankSuggestionsService } from './bank-suggestions.service.js';
 import { BankReturnSuggestionsService } from './bank-return-suggestions.service.js';
@@ -97,6 +101,7 @@ export class BankReconciliationController {
     private readonly followUp: BankFollowUpService,
     private readonly overview: BankMatchOverviewService,
     private readonly downPayment: BankDownPaymentService,
+    private readonly supplierBonus: BankSupplierBonusService,
     private readonly ignoreRules: BankIgnoreRulesService,
   ) {}
 
@@ -211,6 +216,26 @@ export class BankReconciliationController {
     @Body() dto: FileBankSupplierBonusDto,
   ) {
     return this.allocations.fileSupplierBonus(id, dto);
+  }
+
+  @Post('transactions/:id/supplier-bonus-document')
+  @HttpCode(HttpStatus.OK)
+  @DryRunRefused()
+  @UseInterceptors(
+    PurchaseInvoiceDocumentUploadInterceptor,
+    FileInterceptor('file', {
+      limits: { fileSize: PURCHASE_DOCUMENT_MAX_BYTES },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: FileBankSupplierBonusDocumentDto })
+  @ApiOkResponse({ type: BankTransactionActionDto })
+  fileSupplierBonusDocument(
+    @Param('id') id: string,
+    @Body() dto: FileBankSupplierBonusDocumentDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.supplierBonus.fileFromDocument(id, dto, file);
   }
 
   @Get('ignore-rules')

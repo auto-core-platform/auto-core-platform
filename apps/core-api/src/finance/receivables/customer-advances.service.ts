@@ -74,7 +74,10 @@ export class CustomerAdvancesService {
     };
   }
 
-  /** Pays the rest of a credit back to the customer; only once. */
+  /**
+   * Pays the open rest of a credit back to the customer. A reversed offset opens a rest again, which can be paid back
+   * too; `paid_back_amount` adds up, date and reference are those of the latest pay-back (each one is audited).
+   */
   async payBack(id: string, dto: PayBackCustomerAdvanceDto): Promise<void> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await loadMemberSiteIds(
@@ -108,12 +111,13 @@ export class CustomerAdvancesService {
           id,
           tenant_id: tenantId,
           reversed_at: null,
-          paid_back_on: null,
           remaining_amount: advance.remaining_amount,
           AND: { remaining_amount: { gt: new Prisma.Decimal(0) } },
         },
         data: {
-          paid_back_amount: advance.remaining_amount,
+          paid_back_amount: advance.remaining_amount.plus(
+            advance.paid_back_amount ?? 0,
+          ),
           paid_back_on: today,
           paid_back_reference: dto.reference,
           remaining_amount: new Prisma.Decimal(0),

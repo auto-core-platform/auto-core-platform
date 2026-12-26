@@ -97,6 +97,13 @@ describe('InvoiceAdvanceOffset (AUT-2925)', () => {
     expect(JSON.parse(String(posted()?.[1]?.body))).toMatchObject({ amount: '120.00' })
   })
 
+  // Sales-order invoices are booked as FINALIZED and can be settled like issued ones.
+  it('offers the credit on a finalized invoice', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(json({ items: [candidate] }))
+    show(<InvoiceAdvanceOffset invoiceId="inv-1" invoiceStatus="FINALIZED" />)
+    expect(await screen.findByRole('button', { name: /120,00.*verrechnen/ })).toBeInTheDocument()
+  })
+
   it.each([
     ['TECH', 'ISSUED'],
     ['ACCOUNTING', 'PAID'],

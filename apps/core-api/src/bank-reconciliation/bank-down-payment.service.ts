@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DownPaymentsService } from '../down-payments/down-payments.service.js';
+import type { DownPaymentSourceDto } from '../down-payments/dto/down-payment.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BankAllocationService } from './bank-allocation.service.js';
 import { isAllocatableCredit } from './bank-outstanding.js';
@@ -116,16 +117,45 @@ export class BankDownPaymentService {
     dto: BankDownPaymentDto,
   ): Promise<BankTransactionActionDto> {
     await this.assertOpenCredit(id, dto);
-    const downPayment = await this.downPayments.create({
+    // The invoice is committed on its own: everything the allocation would refuse is checked first.
+    await this.allocations.assertBookable(id);
+    const amount = await this.transferAmount(id);
+    const source = {
       salesOrderId: dto.salesOrderId,
       workshopOrderId: dto.workshopOrderId,
       vehicleSaleId: dto.vehicleSaleId,
-      amount: await this.transferAmount(id),
-    });
+    };
+    const invoiceId =
+      (await this.unpaidDownPayment(source, amount)) ??
+      (await this.downPayments.create({ ...source, amount })).invoiceId;
     return this.allocations.confirm(id, {
       expectedVersion: bankVersionOf(dto),
-      invoiceId: downPayment.invoiceId,
+      invoiceId,
     });
+  }
+
+  /**
+   * An untouched down payment invoice of this order over this amount is what the money pays. A retry after a failed
+   * allocation therefore never issues a second one.
+   */
+  private async unpaidDownPayment(
+    source: DownPaymentSourceDto,
+    amount: number,
+  ): Promise<string | undefined> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const { items } = await this.downPayments.list(source);
+    for (const item of items) {
+      if (item.status !== 'OPEN' || Number(item.gross) !== amount) continue;
+      const payments = await this.prisma.payment.count({
+        where: {
+          tenant_id: tenantId,
+          invoice_id: item.invoiceId,
+          status: 'SETTLED',
+        },
+      });
+      if (!payments) return item.invoiceId;
+    }
+    return undefined;
   }
 
   /** Checked before the invoice is issued, so a stale screen leaves no invoice behind. */

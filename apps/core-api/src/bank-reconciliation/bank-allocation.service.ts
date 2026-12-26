@@ -766,14 +766,16 @@ export class BankAllocationService {
   fileSupplierBonus(
     id: string,
     dto: FileBankSupplierBonusDto,
+    /** Records credit notes from a new document in the same transaction: all or nothing. */
+    recordNotes?: (tx: Prisma.TransactionClient) => Promise<string[]>,
   ): Promise<BankTransactionActionDto> {
     return this.runAction(id, async (context) => {
       assertFileableCredit(context, bankVersionOf(dto));
-      await settleSupplierCredits(
-        context.tx,
-        context.transfer,
-        dto.creditNoteIds,
-      );
+      const recorded = recordNotes ? await recordNotes(context.tx) : [];
+      await settleSupplierCredits(context.tx, context.transfer, [
+        ...dto.creditNoteIds,
+        ...recorded,
+      ]);
       return this.commitAction(context, BankTransactionStatus.IGNORED, {
         event: BANK_IGNORE_EVENT,
         filedAs: 'SUPPLIER_BONUS',
@@ -907,6 +909,14 @@ export class BankAllocationService {
       },
       { returns_transaction_id: original.id },
     );
+  }
+
+  /** AUT-2925: refuses a transfer whose booking day cannot be allocated, before anything is issued for it. */
+  assertBookable(id: string): Promise<void> {
+    return this.runAction(id, async ({ tx, transfer }) => {
+      assertBankBookingNotFuture(transfer.booking_date);
+      await assertAllocationDayOpen(tx, transfer);
+    });
   }
 
   private async runAction<T = BankTransactionActionDto>(
