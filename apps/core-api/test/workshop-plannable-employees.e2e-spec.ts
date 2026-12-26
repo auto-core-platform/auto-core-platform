@@ -89,7 +89,8 @@ describe('Plannable employees on board and capacity (AUT-3066, e2e)', () => {
       data: {
         tenant_id: tenant.tenantId,
         employee_id: employee.id,
-        effective_from: new Date('2000-01-01T00:00:00.000Z'),
+        // In force long before the viewed Monday.
+        effective_from: new Date(Date.parse(monday) - 365 * 86_400_000),
         days: {
           create: Array.from({ length: 7 }, (_, index) => ({
             weekday: index + 1,
