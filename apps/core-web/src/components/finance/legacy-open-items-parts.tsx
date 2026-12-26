@@ -30,10 +30,7 @@ function useItemLabels() {
           return item.doc_type
       }
     },
-    due: (item: LegacyOpenItem) => {
-      const next = item.next_due_date ?? item.due_date
-      return next ? formatDateShort(next) : t('legacyOpenItems.dueUnknown')
-    },
+    due: (item: LegacyOpenItem) => (item.due_date ? formatDateShort(item.due_date) : t('legacyOpenItems.dueUnknown')),
   }
 }
 

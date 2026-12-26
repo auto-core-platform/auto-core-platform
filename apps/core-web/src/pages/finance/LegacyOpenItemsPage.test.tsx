@@ -6,6 +6,7 @@ import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
 import deFinance from '../../../../../locales/de/finance.json'
+import { formatDateShort } from '@/lib/format'
 import LegacyOpenItemsPage from './LegacyOpenItemsPage'
 
 const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
@@ -42,7 +43,7 @@ const INSTALMENT_ITEM = {
   ...ITEM,
   id: 'oi-2',
   doc_no: 'RE-A-2001',
-  due_date: '2026-12-15',
+  due_date: '2026-11-15',
   next_due_date: '2026-12-15',
   original_amount: '900.00',
   remaining_amount: '600.00',
@@ -342,6 +343,16 @@ describe('LegacyOpenItemsPage', () => {
     expect(list).toBeVisible()
     expect(list).toHaveTextContent('Rate 1')
     expect(list).toHaveTextContent('Rate 2')
+  })
+
+  it('shows the date of the oldest overdue instalment next to the overdue badge', async () => {
+    mockApi(json({ ...listPage(1, 1), items: [INSTALMENT_ITEM] }))
+    renderPage()
+    const row = await screen.findByTestId('legacy-open-item-row')
+    const cell = within(row).getByText(formatDateShort('2026-11-15'), { selector: 'span.mr-2' }).closest('td')
+    expect(cell).toHaveTextContent('Überfällig seit')
+    expect(within(row).queryByText(formatDateShort('2026-12-15'), { selector: 'span.mr-2' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('legacy-open-item-card')).toHaveTextContent(`Fällig: ${formatDateShort('2026-11-15')}`)
   })
 
   it('shows no instalment controls for an item without instalments', async () => {

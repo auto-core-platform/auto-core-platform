@@ -65316,7 +65316,8 @@
           },
           "due_date": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Earliest open instalment, else the due date of the item"
           },
           "currency": {
             "type": "string"

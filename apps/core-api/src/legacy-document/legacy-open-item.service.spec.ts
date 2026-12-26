@@ -166,14 +166,16 @@ describe('LegacyOpenItemService.exportCsv', () => {
   it('exports every row once over several chunks in the list order, scoped to the tenant', async () => {
     const { service, findMany } = build();
     const lines: string[] = [];
-    for await (const line of service.exportCsv({}, 'de')) lines.push(line);
+    for await (const line of service.exportCsv({ sort: 'remaining' }, 'de')) {
+      lines.push(line);
+    }
     expect(lines).toHaveLength(total + 1);
     expect(new Set(lines.slice(1)).size).toBe(total);
     expect(findMany).toHaveBeenCalledTimes(3);
     for (const [args] of findMany.mock.calls) {
       expect(args.where?.tenant_id).toBe('t1');
       expect(args.orderBy).toEqual([
-        { due_date: 'asc' },
+        { remaining_amount: { sort: 'asc', nulls: 'last' } },
         { doc_no: 'asc' },
         { id: 'asc' },
       ]);
@@ -182,6 +184,55 @@ describe('LegacyOpenItemService.exportCsv', () => {
 });
 
 describe('LegacyOpenItemService.exportCsv sorted', () => {
+  it.each([undefined, 'dueDate'] as const)(
+    'orders by the earliest open instalment and exports that date (sort %s)',
+    async (sort) => {
+      const item = (doc_no: string, due: string, rates: string[]) => ({
+        id: doc_no,
+        doc_no,
+        doc_date: new Date('2019-12-01T00:00:00.000Z'),
+        due_date: new Date(`${due}T00:00:00.000Z`),
+        instalment_due_date: rates.length
+          ? new Date(`${rates[0]}T00:00:00.000Z`)
+          : null,
+        currency: 'EUR',
+        gross_total: new Prisma.Decimal(20),
+        remaining_amount: new Prisma.Decimal(20),
+        customer: null,
+        payload_json: {
+          instalments: rates.map((due_date) => ({
+            due_date,
+            remaining_amount: '10.00',
+          })),
+        },
+      });
+      const rows = [
+        item('PLAIN', '2020-02-01', []),
+        item('RATES', '2099-01-01', ['2020-01-01', '2099-01-01']),
+      ];
+      const service = new LegacyOpenItemService(
+        {
+          legacyDocument: {
+            findMany: jest.fn(() => Promise.resolve(rows)),
+            groupBy: jest.fn(() =>
+              Promise.resolve([{ legal_entity_id: 'le-1' }]),
+            ),
+          },
+        } as never,
+        { getTenantId: () => Promise.resolve('t1') } as never,
+      );
+      const lines: string[] = [];
+      for await (const line of service.exportCsv({ sort }, 'en')) {
+        lines.push(line);
+      }
+      const cells = lines.slice(1).map((line) => line.split(';'));
+      expect(cells.map((row) => [row[2], row[4]])).toEqual([
+        ['RATES', '2020-01-01'],
+        ['PLAIN', '2020-02-01'],
+      ]);
+    },
+  );
+
   it('reads the sort keys and each chunk inside the tenant and keeps the chosen order', async () => {
     const rows = ['2020-02-01', '2020-01-01'].map((due, index) => ({
       id: `id-${index}`,
@@ -624,8 +675,8 @@ describe('LegacyOpenItemService.list', () => {
 
     await service.list({ search: 'Pölzll' }, { page: 1, pageSize: 50 });
 
-    // The page, the overdue sum and the four age groups.
-    expect(findMany).toHaveBeenCalledTimes(6);
+    // The sort keys, the page, the overdue sum and the four age groups.
+    expect(findMany).toHaveBeenCalledTimes(7);
     for (const [args] of findMany.mock.calls) {
       expect(JSON.stringify(args.where)).toContain(
         '{"customer_id":{"in":["c1"]}}',
