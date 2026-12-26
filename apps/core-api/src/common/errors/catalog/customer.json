@@ -274,8 +274,8 @@
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },
   "DUPLICATE_CUSTOMER": {
-    "en": "A customer with this email or VAT ID already exists.",
-    "de": "Ein Kunde mit derselben E-Mail oder UID existiert bereits.",
+    "en": "A customer with this VAT ID already exists.",
+    "de": "Ein Kunde mit derselben UID existiert bereits.",
     "public": true,
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },

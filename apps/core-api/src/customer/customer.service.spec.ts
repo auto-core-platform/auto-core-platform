@@ -790,6 +790,38 @@ describe('CustomerService', () => {
     });
   });
 
+  it('rejects blanking the last name of a customer without a first name on update', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      first_name: '',
+      last_name: 'Muster',
+    });
+
+    await expect(
+      service.update('c-1', { last_name: '  ' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_NAME_REQUIRED' },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects switching to company without a company name on update', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      company_name: null,
+      first_name: 'Max',
+      last_name: 'Muster',
+    });
+
+    await expect(
+      service.update('c-1', { type: 'COMPANY' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_NAME_REQUIRED', field: 'company_name' },
+    });
+  });
+
   it('clears company_name and vat_id when a company turns private (AUT-2672)', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({
       id: 'c-1',

@@ -192,8 +192,8 @@
     "note": "Labor operation import validation and conflict gates. AUT-2261: was public only by a prefix rule and never allowlisted, so clients saw HTTP_<status>."
   },
   "IMPORT_CUSTOMER_MATCH_AMBIGUOUS": {
-    "en": "Several customers match email and name. Add the customer number.",
-    "de": "Mehrere Kunden passen zu E-Mail und Name. Bitte Kundennummer angeben.",
+    "en": "Email and name fit more than one customer or row. Merge duplicate customers (or change one email), then import the file again.",
+    "de": "E-Mail und Name passen zu mehreren Kunden oder Zeilen. Doppelte Kunden zusammenführen (oder eine E-Mail ändern) und die Datei erneut importieren.",
     "public": true
   },
   "IMPORT_DUPLICATE_EMAIL_IN_FILE": {

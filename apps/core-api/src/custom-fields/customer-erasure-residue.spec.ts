@@ -7,6 +7,7 @@ import {
 
 const TENANT = 'tenant-1';
 const CUSTOMER = 'cust-1';
+const MAX = { first_name: 'Max', last_name: 'Muster', company_name: null };
 
 function makeTx() {
   return {
@@ -18,7 +19,10 @@ function makeTx() {
       ]),
     },
     workshopBookingRequest: {
-      findMany: jest.fn().mockResolvedValue([{ id: 'br-2' }, { id: 'br-1' }]),
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'br-2', customer_name: 'Max Muster' },
+        { id: 'br-1', customer_name: 'Max Muster' },
+      ]),
       updateMany: jest.fn().mockResolvedValue({ count: 2 }),
     },
     customer: { findMany: jest.fn().mockResolvedValue([]) },
@@ -43,6 +47,7 @@ describe('customer erasure residue (AUT-2818)', () => {
       TENANT,
       CUSTOMER,
       '  Max@Example.com ',
+      MAX,
     );
     expect(count).toBe(2);
     expect(tx.workshopOrder.findMany).toHaveBeenCalledWith(
@@ -101,6 +106,7 @@ describe('customer erasure residue (AUT-2818)', () => {
       TENANT,
       CUSTOMER,
       'max@example.com',
+      MAX,
     );
 
     expect(
@@ -111,12 +117,55 @@ describe('customer erasure residue (AUT-2818)', () => {
     ).toEqual(expect.arrayContaining(['br-own', 'br-kid']));
   });
 
+  it.each([
+    [
+      'a namesake',
+      { first_name: 'Max', last_name: 'Muster', company_name: null },
+    ],
+    [
+      'a company with the same contact name',
+      { first_name: 'Max', last_name: 'Muster', company_name: 'Muster GmbH' },
+    ],
+  ])(
+    'AUT-4311: erases the own request although %s shares the address',
+    async (_label, other) => {
+      const tx = makeTx();
+      tx.customer.findMany.mockResolvedValue([other]);
+      tx.workshopBookingRequest.findMany.mockResolvedValue([
+        {
+          id: 'br-own',
+          customer_name: 'Max Muster',
+          attached_order_id: null,
+        },
+        {
+          id: 'br-company',
+          customer_name: 'Muster GmbH',
+          attached_order_id: null,
+        },
+      ]);
+
+      await anonymizeBookingRequests(
+        tx as never,
+        TENANT,
+        CUSTOMER,
+        'max@example.com',
+        MAX,
+      );
+
+      const erased =
+        tx.workshopBookingRequest.updateMany.mock.calls[0][0].where.id.in;
+      expect(erased).toContain('br-own');
+      // The company's own name is not the erased person's: its request stays with the company.
+      expect(erased.includes('br-company')).toBe(other.company_name === null);
+    },
+  );
+
   it('writes nothing when the customer has no booking request', async () => {
     const tx = makeTx();
     tx.workshopOrder.findMany.mockResolvedValue([]);
     tx.workshopBookingRequest.findMany.mockResolvedValue([]);
     await expect(
-      anonymizeBookingRequests(tx as never, TENANT, CUSTOMER, null),
+      anonymizeBookingRequests(tx as never, TENANT, CUSTOMER, null, MAX),
     ).resolves.toBe(0);
     expect(tx.workshopBookingRequest.updateMany).not.toHaveBeenCalled();
   });

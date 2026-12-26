@@ -727,7 +727,7 @@ function ambiguousMatchResult(
     errors: [
       {
         code: IMPORT_ERROR_CODES.CUSTOMER_MATCH_AMBIGUOUS,
-        message: 'Several customers match this e-mail address and name',
+        message: 'E-mail and name fit more than one customer or row',
         field: 'email',
       },
     ],

@@ -51,8 +51,8 @@
     "public": true
   },
   "AGENT_PROPOSAL_EMAIL_TAKEN": {
-    "en": "The email address or VAT ID is already taken.",
-    "de": "E-Mail-Adresse oder UID ist bereits vergeben.",
+    "en": "The VAT ID is already taken.",
+    "de": "Die UID ist bereits vergeben.",
     "public": true
   },
   "AGENT_PROPOSAL_EXPIRED": {
