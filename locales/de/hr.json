@@ -178,6 +178,10 @@
         "IN_PROGRESS": "In Arbeit"
       }
     },
+    "roleChangeDialog": {
+      "title": "{{name}}: Rolle ändern?",
+      "confirm": "Rolle ändern"
+    },
     "activateDialog": {
       "title": "{{name}} aktivieren?",
       "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",

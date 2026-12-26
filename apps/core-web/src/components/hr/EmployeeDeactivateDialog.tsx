@@ -28,6 +28,8 @@ const UNASSIGN = '__UNASSIGN__'
 type EmployeeDeactivateDialogProps = {
   employee: Employee | null
   loginAccess?: EmployeeLoginAccessContext
+  /** AUT-3050: same open-orders handover, asked when the role changes away from mechanic. */
+  roleChange?: boolean
   onCancel: () => void
   /** `reassignTo`: employee id to hand open orders to, `null` to clear the assignment. */
   onConfirm: (id: string, reassignTo: string | null | undefined, lockLogin?: boolean) => void
@@ -41,6 +43,21 @@ const BLOCKED_REASON_KEYS = {
   self: 'employees.deactivateDialog.loginLockSelf',
   ownerOnly: 'employees.deactivateDialog.loginLockOwnerOnly',
   lastAdmin: 'employees.deactivateDialog.loginLockLastAdmin',
+} as const
+
+const DIALOG_VARIANTS = {
+  deactivate: {
+    title: 'employees.deactivateDialog.title',
+    confirm: 'employees.deactivateDialog.confirm',
+    button: 'destructive',
+    testId: 'employee-deactivate-dialog',
+  },
+  roleChange: {
+    title: 'employees.roleChangeDialog.title',
+    confirm: 'employees.roleChangeDialog.confirm',
+    button: 'default',
+    testId: 'employee-role-change-dialog',
+  },
 } as const
 
 function LoginLockSection({
@@ -100,6 +117,7 @@ function LoginLockSection({
 function DeactivateDialogContent({
   employee,
   loginAccess,
+  roleChange,
   onCancel,
   onConfirm,
 }: EmployeeDeactivateDialogProps & { employee: Employee }) {
@@ -115,7 +133,11 @@ function DeactivateDialogContent({
   const candidates = (mechanicsQuery.data?.data ?? []).filter((mechanic) => mechanic.id !== employee.id)
   const { matches, options } = filterPeople(candidates, term, target)
   const ready = !openOrdersQuery.isLoading && !openOrdersQuery.isError
-  const lockState = getEmployeeLoginLockState(employee, loginAccess)
+  const variant = DIALOG_VARIANTS[roleChange ? 'roleChange' : 'deactivate']
+  // A role change leaves the login as it is.
+  const lockState: EmployeeLoginLockState = roleChange
+    ? { kind: 'none' }
+    : getEmployeeLoginLockState(employee, loginAccess)
 
   const confirm = () => {
     const reassignTo = count === 0 ? undefined : target === UNASSIGN ? null : target
@@ -127,9 +149,9 @@ function DeactivateDialogContent({
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && onCancel()}>
-      <AlertDialogContent data-testid='employee-deactivate-dialog'>
+      <AlertDialogContent data-testid={variant.testId}>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('employees.deactivateDialog.title', { name: employee.name })}</AlertDialogTitle>
+          <AlertDialogTitle>{t(variant.title, { name: employee.name })}</AlertDialogTitle>
           <AlertDialogDescription>
             {openOrdersQuery.isLoading && t('employees.deactivateDialog.loading')}
             {openOrdersQuery.isError && t('employees.deactivateDialog.loadFailed')}
@@ -180,8 +202,8 @@ function DeactivateDialogContent({
 
         <AlertDialogFooter>
           <AlertDialogCancel className='min-h-11'>{t('common:actions.cancel')}</AlertDialogCancel>
-          <Button variant='destructive' className='min-h-11' disabled={!ready} onClick={confirm}>
-            {t('employees.deactivateDialog.confirm')}
+          <Button variant={variant.button} className='min-h-11' disabled={!ready} onClick={confirm}>
+            {t(variant.confirm)}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

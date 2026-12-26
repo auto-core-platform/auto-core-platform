@@ -19,7 +19,12 @@ import {
   UpdateEmployeeDto,
 } from './dto/employee.dto.js';
 import { toColleagueView } from './employee-colleague-view.js';
-import { assertCanDeactivate } from './employee-deactivation.guard.js';
+import {
+  assertCanDeactivate,
+  assertCanLeaveMechanicRole,
+  leavesMechanicRole,
+  OPEN_ORDER_STATUSES,
+} from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
 import { recordRoleChange } from './employee-productivity.js';
@@ -31,8 +36,6 @@ import {
 } from './employee.helpers.js';
 import { resolveActiveEmployeeIdForAuthUser } from './resolve-active-employee-for-auth-user.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
-
-const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
 
 const TENANT_ADMIN_ROLES = new Set(['OWNER', 'ADMIN']);
 
@@ -219,7 +222,15 @@ export class EmployeeService {
     if (dto.isActive === false && existing.is_active) {
       await assertCanDeactivate(this.prisma, tenantId, existing);
     }
-    await this.assertReassignTarget(tenantId, id, dto);
+    await this.assertReassignTarget(tenantId, existing, dto);
+    if (leavesMechanicRole(existing.role, dto.role)) {
+      await assertCanLeaveMechanicRole(
+        this.prisma,
+        tenantId,
+        existing,
+        dto.reassignOpenOrdersTo,
+      );
+    }
 
     const targetUserId =
       dto.userId !== undefined ? dto.userId : existing.user_id;
@@ -475,22 +486,25 @@ export class EmployeeService {
 
   private async assertReassignTarget(
     tenantId: string,
-    id: string,
+    existing: Employee,
     dto: UpdateEmployeeDto,
   ): Promise<void> {
     if (dto.reassignOpenOrdersTo === undefined) {
       return;
     }
-    if (dto.isActive !== false) {
+    if (
+      dto.isActive !== false &&
+      !leavesMechanicRole(existing.role, dto.role)
+    ) {
       throw new BadRequestException(
-        'reassignOpenOrdersTo requires isActive=false.',
+        'reassignOpenOrdersTo requires isActive=false or a role change away from MECHANIC.',
       );
     }
     if (dto.reassignOpenOrdersTo === null) {
       return;
     }
     const target =
-      dto.reassignOpenOrdersTo === id
+      dto.reassignOpenOrdersTo === existing.id
         ? null
         : await this.prisma.employee.findFirst({
             where: {

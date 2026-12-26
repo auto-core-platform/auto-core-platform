@@ -150,8 +150,9 @@ export class UpdateEmployeeDto {
     format: 'uuid',
     nullable: true,
     description:
-      'Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) ' +
-      'to this active mechanic, or null to clear the mechanic assignment.',
+      'Only with isActive=false or a role change away from MECHANIC: hand open workshop orders ' +
+      '(SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic ' +
+      'assignment. Required for such a role change while open orders exist.',
   })
   @IsOptional()
   @IsUUID()

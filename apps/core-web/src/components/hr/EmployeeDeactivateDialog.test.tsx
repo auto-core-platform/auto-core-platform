@@ -205,4 +205,27 @@ describe('EmployeeDeactivateDialog', () => {
     fireEvent.click(confirmButton())
     expect(onConfirm).toHaveBeenCalledWith('e1', 'e2')
   })
+
+  it('AUT-3050: asks for the handover on a role change and leaves the login alone', () => {
+    mockQueries({
+      isLoading: false,
+      isError: false,
+      data: { count: 1, orders: [{ id: 'o1', orderNumber: 'A-1', status: 'IN_PROGRESS' }] },
+    })
+    const onConfirm = vi.fn()
+    render(
+      <EmployeeDeactivateDialog
+        roleChange
+        employee={{ ...employee, userId: 'u-sales', userEmail: 'sales@firma.at', loginActive: true }}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    )
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lukas Hofer: Rolle ändern?')
+    expect(screen.getByText('A-1')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.roleChangeDialog.confirm }))
+    expect(onConfirm).toHaveBeenCalledWith('e1', null)
+  })
 })
