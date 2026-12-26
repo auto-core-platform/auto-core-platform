@@ -9,6 +9,25 @@ export const MARKETING_FLAGS: readonly MarketingFlag[] = [
   'privacy_objection',
 ];
 
+const ORIGIN_SUFFIXES = ['origin', 'at', 'by'] as const;
+const REMOVAL_SUFFIXES = ['at', 'by', 'reason', 'consent_id'] as const;
+
+type FlagKeySuffix =
+  | (typeof ORIGIN_SUFFIXES)[number]
+  | `removed_${(typeof REMOVAL_SUFFIXES)[number]}`;
+
+/** Every key written below is built here, so a new one has to be listed above. */
+const flagKey = (flag: MarketingFlag, suffix: FlagKeySuffix) =>
+  `${flag}_${suffix}`;
+
+/** All keys this module stores on Customer.custom_fields. */
+export const MARKETING_FLAG_STORAGE_KEYS: readonly string[] =
+  MARKETING_FLAGS.flatMap((flag) => [
+    flag,
+    ...ORIGIN_SUFFIXES.map((suffix) => flagKey(flag, suffix)),
+    ...REMOVAL_SUFFIXES.map((suffix) => flagKey(flag, `removed_${suffix}`)),
+  ]);
+
 function asRecord(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return {};
@@ -43,16 +62,16 @@ export function readMarketingFlagDetails(
 ) {
   const record = asRecord(customFields);
   const active = record[flag] === true;
-  const personSet = record[`${flag}_origin`] === 'PERSON';
+  const personSet = record[flagKey(flag, 'origin')] === 'PERSON';
   const origin: MarketingFlagOrigin = personSet ? 'PERSON' : 'IMPORT';
   return {
     active,
     origin: active ? origin : null,
-    setAt: active ? readString(record, `${flag}_at`) : null,
-    setBy: active ? readString(record, `${flag}_by`) : null,
-    removedAt: readString(record, `${flag}_removed_at`),
-    removedBy: readString(record, `${flag}_removed_by`),
-    removalReason: readString(record, `${flag}_removed_reason`),
+    setAt: active ? readString(record, flagKey(flag, 'at')) : null,
+    setBy: active ? readString(record, flagKey(flag, 'by')) : null,
+    removedAt: readString(record, flagKey(flag, 'removed_at')),
+    removedBy: readString(record, flagKey(flag, 'removed_by')),
+    removalReason: readString(record, flagKey(flag, 'removed_reason')),
   };
 }
 
@@ -66,14 +85,14 @@ export function withMarketingFlagSet(
   if (next[flag] === true) {
     return next;
   }
-  for (const suffix of ['at', 'by', 'reason', 'consent_id']) {
-    delete next[`${flag}_removed_${suffix}`];
+  for (const suffix of REMOVAL_SUFFIXES) {
+    delete next[flagKey(flag, `removed_${suffix}`)];
   }
   next[flag] = true;
-  next[`${flag}_origin`] = meta.origin;
-  next[`${flag}_at`] = meta.at.toISOString();
+  next[flagKey(flag, 'origin')] = meta.origin;
+  next[flagKey(flag, 'at')] = meta.at.toISOString();
   if (meta.by) {
-    next[`${flag}_by`] = meta.by;
+    next[flagKey(flag, 'by')] = meta.by;
   }
   return next;
 }
@@ -90,20 +109,24 @@ export function withMarketingFlagRemoved(
 ): Prisma.InputJsonObject {
   const next = asRecord(customFields);
   delete next[flag];
-  delete next[`${flag}_origin`];
-  delete next[`${flag}_at`];
-  delete next[`${flag}_by`];
-  next[`${flag}_removed_at`] = removal.at.toISOString();
-  const optional = {
+  delete next[flagKey(flag, 'origin')];
+  delete next[flagKey(flag, 'at')];
+  delete next[flagKey(flag, 'by')];
+  next[flagKey(flag, 'removed_at')] = removal.at.toISOString();
+  const optional: Partial<
+    Record<(typeof REMOVAL_SUFFIXES)[number], string | null>
+  > = {
     by: removal.by,
     reason: removal.reason,
     consent_id: removal.consentId,
   };
-  for (const [suffix, value] of Object.entries(optional)) {
+  for (const suffix of REMOVAL_SUFFIXES) {
+    if (suffix === 'at') continue;
+    const value = optional[suffix];
     if (value) {
-      next[`${flag}_removed_${suffix}`] = value;
+      next[flagKey(flag, `removed_${suffix}`)] = value;
     } else {
-      delete next[`${flag}_removed_${suffix}`];
+      delete next[flagKey(flag, `removed_${suffix}`)];
     }
   }
   return next as Prisma.InputJsonObject;

@@ -19784,6 +19784,8 @@ export interface components {
             archived: boolean;
             searchable: boolean;
             show_as_column: boolean;
+            /** @description The key is reserved by the system: values are no longer saved, create a replacement field. */
+            reserved_key: boolean;
             sort_order: number;
             /** Format: date-time */
             createdAt: string;

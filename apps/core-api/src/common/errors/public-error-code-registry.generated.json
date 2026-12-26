@@ -1325,6 +1325,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_KEY_RESERVED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_LIMIT_EXCEEDED": {
       "public": true,
       "params": []

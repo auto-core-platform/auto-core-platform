@@ -34,6 +34,12 @@
     "public": true,
     "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
   },
+  "CUSTOM_FIELD_KEY_RESERVED": {
+    "en": "This field name is reserved by the system. Choose another name.",
+    "de": "Dieser Feldname ist für das System reserviert. Wählen Sie einen anderen Namen.",
+    "public": true,
+    "note": "Definition, value and import gates. Unlisted codes are replaced with HTTP_*."
+  },
   "CUSTOM_FIELD_LIMIT_EXCEEDED": {
     "en": "Custom field limit exceeded.",
     "de": "Die maximale Anzahl eigener Felder pro Bereich ist erreicht.",
