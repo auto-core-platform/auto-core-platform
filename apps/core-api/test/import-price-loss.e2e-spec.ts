@@ -210,7 +210,8 @@ describe('Import loss prices (e2e, AUT-3488)', () => {
     );
     expect(await waitForApplied(jobId)).toBe('APPLIED');
     expect(await catalogSkus()).toEqual([
-      ['CLEAN', 10, 15],
+      // The UVP of 15.00 includes 20 % VAT: the net part price is 12.50 (AUT-3495).
+      ['CLEAN', 10, 12.5],
       ['LOSS-NEW', 12.5, 12.5],
       ['LOSS-OLD', 14, 12.5],
       ['LOSS-TEXT', 10, 10],

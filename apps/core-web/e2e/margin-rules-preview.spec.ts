@@ -38,8 +38,11 @@ const MATCH = {
   basis: "COST",
   markup_percent: 60,
   raw_price: 19.76,
+  raw_price_gross: 23.71,
+  tax_rate: 20,
   rounding: "ROUND_90",
-  retail_price: 19.9,
+  retail_price: 19.92,
+  retail_price_gross: 23.9,
 };
 const NO_MATCH = {
   matched: false,
@@ -49,8 +52,11 @@ const NO_MATCH = {
   basis: null,
   markup_percent: null,
   raw_price: null,
+  raw_price_gross: null,
+  tax_rate: 20,
   rounding: null,
   retail_price: null,
+  retail_price_gross: null,
 };
 
 async function openPage(
@@ -100,7 +106,8 @@ for (const { width, height } of [
       const result = page.getByRole("status", { name: copy.resultLabel });
       await expect(result).toContainText("Kleinteile");
       await expect(result).toContainText("19,76");
-      await expect(result).toContainText("19,90");
+      await expect(result).toContainText("23,90 brutto");
+      await expect(result).toContainText("19,92 netto");
       expect(posts).toEqual([{ cost: 12.35 }]);
       expect(problems).toEqual([]);
       await result.evaluate((el) => el.scrollIntoView({ block: "center" }));

@@ -105,6 +105,36 @@ describe('addDocumentTotals', () => {
     ]);
   });
 
+  it('sums negative documents and matches a negative control sum (AUT-4310)', () => {
+    const totals = addDocumentTotals(
+      empty,
+      [
+        docRow('INVOICE', '2019-09-30', sale),
+        docRow('INVOICE', '2019-09-01', {
+          net: '-250.00',
+          vat: '-50.00',
+          gross: '-300.00',
+        }),
+      ],
+      [
+        {
+          year_month: '2019-09',
+          doc_type: 'INVOICE',
+          row_count: 2,
+          net: '-150.00',
+          vat: '-30.00',
+          gross: '-180.00',
+        },
+      ],
+    );
+    expect(totals.document_totals?.[0]).toMatchObject({
+      net: '-150.00',
+      vat: '-30.00',
+      gross: '-180.00',
+      difference: { row_count: 0, net: '0.00', vat: '0.00', gross: '0.00' },
+    });
+  });
+
   it('reports a control bucket without any file row with zero totals', () => {
     const totals = addDocumentTotals(
       empty,

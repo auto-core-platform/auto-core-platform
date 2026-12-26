@@ -12,10 +12,11 @@ export function isCreditMemo(doc: Pick<LegacyDocumentSummary, 'doc_type'>): bool
   return doc.doc_type === 'CREDIT_MEMO'
 }
 
-/** Credit memos carry positive magnitudes; the sign is applied once, here. */
+/** Credit memo totals are stated in the memo's own polarity; the sign is applied once, here. */
 export function signedGross(doc: Pick<LegacyDocumentSummary, 'doc_type' | 'gross_total'>): number {
   const gross = Number(doc.gross_total)
-  return isCreditMemo(doc) ? -gross : gross
+  // `0 - gross`, not `-gross`: a zero total must not print as "-0,00 €".
+  return isCreditMemo(doc) ? 0 - gross : gross
 }
 
 /** Locale formatted quantity with its unit, e.g. "1 h" or "2,5 h" (the API sends "1.000"). */

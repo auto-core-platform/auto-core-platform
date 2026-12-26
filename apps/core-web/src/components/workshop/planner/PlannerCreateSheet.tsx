@@ -1,3 +1,4 @@
+import { OrderPayerChoice } from '@/components/workshop/OrderPayerChoice'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -111,7 +112,7 @@ export function PlannerCreateSheet({
   const [endAt, setEndAt] = useState('')
   const inputs = useNewBookingInputs()
   const { reportedIssue, setReportedIssue } = inputs
-  const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
+  const { createOrder, payerChoice, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
   const pickerl = usePlannerPickerlBooking(prefill, open)
   const addPlannedNotice = usePlannerNoticeTask(prefill)
   const typeSelection = usePlannerAppointmentTypeSelection({
@@ -149,6 +150,7 @@ export function PlannerCreateSheet({
     inputs.reset()
     setHeldBay(null)
     setScheduleError(null)
+    payerChoice.reset()
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -216,8 +218,10 @@ export function PlannerCreateSheet({
         appointmentTypeId: typeSelection.payloadTypeId,
         ...inputs.bringPayload,
         ...pickerl.payload,
+        ...payerChoice.payload,
         ...confirmation.payer.payload,
       })
+      await payerChoice.remember()
       pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
       await addPlannedNotice(order.id, selectedVehicle.id)
@@ -253,6 +257,8 @@ export function PlannerCreateSheet({
             onSelectVehicle={setSelectedVehicle}
           />
           )}
+
+          <OrderPayerChoice state={payerChoice} />
 
           <PlannerResourceFields
             bays={bookablePlannerBays(bays)}

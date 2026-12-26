@@ -25,7 +25,7 @@ const vehicle = {
 }
 
 const sale = {
-  id: SALE_ID, sale_number: 'VS-1', status: 'DRAFT', vehicle_id: VEHICLE_ID, customer_id: customer.id,
+  id: SALE_ID, sale_number: 'VS-1', status: 'DRAFT', vehicle_id: VEHICLE_ID, customer_id: customer.id, contract_concluded_at: '2026-10-01T00:00:00.000Z',
   sale_price: '12000.00', buyer_is_consumer: true, cost_basis_preview: '10000.00', vehicle,
   customer: { id: customer.id, type: 'PRIVATE', first_name: 'Susi', last_name: 'Sorglos', email: null },
 }
