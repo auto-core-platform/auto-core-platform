@@ -1062,7 +1062,7 @@
       "unitCost": "Net cost price",
       "newArticle": "New article",
       "name": "Name",
-      "listPrice": "List price",
+      "listPrice": "Net list price",
       "salesPrice": "Net sales price",
       "addPart": "Another part",
       "alsoReplaces": "Also replaces",

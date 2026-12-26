@@ -1062,7 +1062,7 @@
       "unitCost": "EK-Preis netto",
       "newArticle": "Neuer Artikel",
       "name": "Bezeichnung",
-      "listPrice": "Listenpreis",
+      "listPrice": "Listenpreis netto",
       "salesPrice": "VK-Preis netto",
       "addPart": "Weiteres Teil",
       "alsoReplaces": "Ersetzt außerdem",

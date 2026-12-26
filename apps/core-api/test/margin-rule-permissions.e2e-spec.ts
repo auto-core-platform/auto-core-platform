@@ -130,6 +130,15 @@ describe('Margin rule permissions (AUT-2175 e2e)', () => {
         expect(res.body.code).toBe('FORBIDDEN_PERMISSION');
       }
     });
+
+    it('refuses the sample price calculation with 403', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/margin-rules/preview')
+        .set('Authorization', bearers[role])
+        .send({ cost: 12.35 })
+        .expect(403);
+      expect(res.body.code).toBe('FORBIDDEN_PERMISSION');
+    });
   });
 
   describe.each(['ACCOUNTING', 'TECH', 'SALES'] as const)('role %s', (role) => {

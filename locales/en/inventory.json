@@ -507,8 +507,8 @@
       "implausibleConfirm": "Entering the same quantity again confirms it.",
       "unvalued": "No value",
       "valueSource": {
-        "AVG": "Avg cost",
-        "LAST_EK": "Last cost",
+        "AVG": "Avg net cost",
+        "LAST_EK": "Last net cost",
         "MANUAL": "Manual"
       },
       "history": {

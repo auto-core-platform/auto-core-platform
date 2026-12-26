@@ -507,8 +507,8 @@
       "implausibleConfirm": "Gleiche Menge erneut eingeben bestätigt sie.",
       "unvalued": "Ohne Wert",
       "valueSource": {
-        "AVG": "Ø-EK",
-        "LAST_EK": "Letzter EK",
+        "AVG": "Ø-EK netto",
+        "LAST_EK": "Letzter EK netto",
         "MANUAL": "Manuell"
       },
       "history": {

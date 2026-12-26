@@ -430,8 +430,8 @@ export const PART_TEMPLATE: ImportTemplateDefinition = {
     { key: 'sku', label_de: 'Artikelnummer', required: true },
     { key: 'name', label_de: 'Bezeichnung', required: true },
     { key: 'unit', label_de: 'Einheit', required: true },
-    { key: 'cost_price', label_de: 'Einkaufspreis', required: false },
-    { key: 'retail_price', label_de: 'Verkaufspreis', required: true },
+    { key: 'cost_price', label_de: 'Einkaufspreis netto', required: false },
+    { key: 'retail_price', label_de: 'Verkaufspreis netto', required: true },
     { key: 'ean', label_de: 'EAN', required: false },
     { key: 'make', label_de: 'Marke', required: false },
     {
@@ -462,7 +462,7 @@ export const PART_TEMPLATE: ImportTemplateDefinition = {
     { key: 'is_core_part', label_de: 'Pfandteil', required: false },
   ],
   csv_header:
-    'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis;Verkaufspreis;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
+    'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis netto;Verkaufspreis netto;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
   example_row: 'T-100;MU-100;Ölfilter;Stk;6,50;12,90;;;;;;;;Nein',
 };
 

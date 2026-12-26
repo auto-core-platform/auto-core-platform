@@ -191,7 +191,7 @@
   },
   "stockAdjustmentValueSource": {
     "AVG": "Moving average",
-    "LAST_EK": "Last purchase cost",
+    "LAST_EK": "Last net purchase cost",
     "MANUAL": "Manual value"
   },
   "attendanceEventType": {
@@ -874,7 +874,7 @@
       "source_system": "Source system",
       "external_operation_code": "External operation code",
       "fitment_notes": "Fitment notes",
-      "cost_price_est": "Estimated cost price",
+      "cost_price_est": "Estimated net cost price",
       "oem_numbers": "OEM numbers",
       "labor_category_id": "Labor category",
       "labor_operation_id": "Labor operation",

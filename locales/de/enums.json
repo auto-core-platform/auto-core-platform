@@ -191,7 +191,7 @@
   },
   "stockAdjustmentValueSource": {
     "AVG": "Gleitender Durchschnitt",
-    "LAST_EK": "Letzter Einkaufspreis",
+    "LAST_EK": "Letzter Einkaufspreis netto",
     "MANUAL": "Manueller Wert"
   },
   "attendanceEventType": {
@@ -874,7 +874,7 @@
       "source_system": "Quellsystem",
       "external_operation_code": "Arbeitscode extern",
       "fitment_notes": "Einbauhinweise",
-      "cost_price_est": "Geschätzter Einkaufspreis",
+      "cost_price_est": "Geschätzter Einkaufspreis netto",
       "oem_numbers": "OEM-Nummern",
       "labor_category_id": "Lohnkategorie",
       "labor_operation_id": "Arbeitsvorgang",
