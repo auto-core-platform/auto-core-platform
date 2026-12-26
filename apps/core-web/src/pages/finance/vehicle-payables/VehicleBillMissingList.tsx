@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useMissingVehicleBills } from '@/api/vehicle-purchase-bills'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
+import { VehicleListStates } from './VehicleListStates'
 import { VehicleListPager } from './VehicleListPager'
 
 /** Received cars whose supplier bill has not arrived, oldest first (AUT-4605). */
@@ -12,9 +12,7 @@ export function VehicleBillMissingList({ page, onPage, hrefFor }: { page: number
     const { data, meta } = query.data ?? {}
     return (
         <>
-            {query.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(query.error)}</p>}
-            {query.isPending && <p className="text-sm text-muted-foreground">{t('vehiclePayables.loading')}</p>}
-            {data && data.length === 0 && <p className="rounded-lg border p-4 text-sm text-muted-foreground">{t('vehiclePayables.bill.noneMissing')}</p>}
+            <VehicleListStates error={query.error} isPending={query.isPending} isEmpty={data?.length === 0} empty={t('vehiclePayables.bill.noneMissing')} />
             {data && data.length > 0 && (
                 <ul className="divide-y rounded-lg border bg-card">
                     {data.map((row) => (

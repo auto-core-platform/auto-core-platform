@@ -13,18 +13,18 @@ export type BillValues = {
 export type BillBlockReason = 'number' | 'date' | 'amount' | 'file'
 
 /** Bill minus received price in euros, undefined while the amounts are unreadable. */
-export function billDifference(values: BillValues, purchasePrice: string): number | undefined {
+export function billDifference(values: BillValues, receivedPrice: string): number | undefined {
     const net = readAmount(values.net)
     const vat = readAmount(values.vat)
     if (net == null || vat == null || net <= 0 || vat < 0) return undefined
-    return Math.round((net + vat - Number(purchasePrice)) * 100) / 100
+    return Math.round((net + vat - Number(receivedPrice)) * 100) / 100
 }
 
 /** Why the bill cannot be saved yet; the server checks all of it again. */
-export function billBlockReason(values: BillValues, purchasePrice: string): BillBlockReason | null {
+export function billBlockReason(values: BillValues, receivedPrice: string): BillBlockReason | null {
     if (!values.invoiceNumber.trim()) return 'number'
     if (!values.invoiceDate) return 'date'
-    if (billDifference(values, purchasePrice) === undefined) return 'amount'
+    if (billDifference(values, receivedPrice) === undefined) return 'amount'
     return values.file ? null : 'file'
 }
 

@@ -45,15 +45,15 @@ export function VehiclePayableBillForm({ payable, onDone }: { payable: VehiclePa
     const [values, setValues] = useState<BillValues>(() => ({
         invoiceNumber: '',
         invoiceDate: today,
-        // Prefilled with the received price, so a bill over the same amount is one click.
-        net: amountToText(payable.purchase_price),
+        // Without a bill the amount is the received price: the same bill is then one click.
+        net: amountToText(payable.amount),
         vat: amountToText('0'),
         decision: 'ACCEPTED',
         file: null,
     }))
     const set = (patch: Partial<BillValues>) => setValues((previous) => ({ ...previous, ...patch }))
-    const difference = billDifference(values, payable.purchase_price)
-    const reason = billBlockReason(values, payable.purchase_price)
+    const difference = billDifference(values, payable.amount)
+    const reason = billBlockReason(values, payable.amount)
     const reasonText = reason ? t(`vehiclePayables.bill.reason.${reason}`) : null
 
     const submit = guardDateSubmit(() => {

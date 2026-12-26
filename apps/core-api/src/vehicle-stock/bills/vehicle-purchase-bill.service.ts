@@ -261,18 +261,13 @@ export class VehiclePurchaseBillService {
     userId: string,
   ): Promise<void> {
     const figures = billFigures(purchase.purchase_price, dto.net, dto.vat);
-    const decision = figures.difference.isZero()
-      ? VehiclePurchaseBillDecision.ACCEPTED
-      : dto.decision;
-    const booking =
-      decision === VehiclePurchaseBillDecision.ACCEPTED &&
-      !figures.difference.isZero()
-        ? await this.postDifference(tx, tenantId, purchase, {
-            difference: figures.difference,
-            invoiceDay: dto.invoiceDate,
-            invoiceNumber: dto.invoiceNumber,
-          })
-        : null;
+    const { decision, booking } = await this.settle(
+      tx,
+      tenantId,
+      purchase,
+      dto,
+      figures.difference,
+    );
     await tx.vehiclePurchaseBill.create({
       data: {
         tenant_id: tenantId,
@@ -298,6 +293,28 @@ export class VehiclePurchaseBillService {
       difference: figures.difference.toFixed(2),
       booking_date: booking?.day ?? null,
     });
+  }
+
+  /** Equal amounts are accepted as they are; only an accepted difference is booked. */
+  private async settle(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    purchase: BillPurchase,
+    dto: ReconcileVehiclePurchaseBillDto,
+    difference: Prisma.Decimal,
+  ) {
+    if (difference.isZero()) {
+      return { decision: VehiclePurchaseBillDecision.ACCEPTED, booking: null };
+    }
+    const booking =
+      dto.decision === VehiclePurchaseBillDecision.ACCEPTED
+        ? await this.postDifference(tx, tenantId, purchase, {
+            difference,
+            invoiceDay: dto.invoiceDate,
+            invoiceNumber: dto.invoiceNumber,
+          })
+        : null;
+    return { decision: dto.decision, booking };
   }
 
   private async auditBill(

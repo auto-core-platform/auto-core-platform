@@ -140,7 +140,6 @@ export class VehiclePayableService {
         : [],
       methods: row.status === 'OPEN' ? methods : [],
       contract: toPayableContract(purchase),
-      purchase_price: purchase.purchase_price.toFixed(2),
       bill: toPayableBill(purchase),
       can_enter_bill:
         !bookedAsBill &&

@@ -79,7 +79,6 @@ test('accounting finds a car without a bill and enters it (AUT-4605)', async ({ 
         offset_invoices: [],
         methods: ['BANK_TRANSFER'],
         contract: null,
-        purchase_price: missing.amount,
         bill: null,
         can_enter_bill: true,
       },

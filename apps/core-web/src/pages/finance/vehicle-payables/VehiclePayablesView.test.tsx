@@ -33,7 +33,6 @@ const detail = {
     offset_invoices: [{ id: 'inv-1', invoice_number: 'RE-7', outstanding: '300.00' }],
     methods: ['BANK_TRANSFER', 'CASH', 'OFFSET'],
     contract: null,
-    purchase_price: '1000.00',
     bill: null as Record<string, unknown> | null,
     can_enter_bill: false,
 }

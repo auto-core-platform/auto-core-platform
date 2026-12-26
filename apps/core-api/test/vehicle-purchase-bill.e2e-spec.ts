@@ -1,11 +1,7 @@
-import request from 'supertest';
 import { GlobalExceptionFilter } from '../src/common/index.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
-import {
-  closeFinancePeriod,
-  downloadAccountingExport,
-} from './accounting-export-test-utils.js';
+import { closeFinancePeriod } from './accounting-export-test-utils.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
@@ -16,6 +12,11 @@ import {
   vin,
   type VehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
+import {
+  exportBookingFields,
+  ownerApi,
+  sellStockVehicle,
+} from './helpers/vehicle-sale-export.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
 
@@ -72,14 +73,8 @@ describe('Vehicle purchase bills (e2e)', () => {
     else process.env.INVOICE_PDF_BUCKET = configuredBucket;
   });
 
-  const api = (
-    method: 'get' | 'post',
-    url: string,
-    auth = `Bearer ${suite.authToken}`,
-  ) =>
-    request(suite.app.getHttpServer())
-      [method](`/api${url}`)
-      .set('Authorization', auth);
+  const api = (method: 'get' | 'post', url: string, auth?: string) =>
+    ownerApi(suite, method, url, auth);
 
   async function receive(
     tag: string,
@@ -98,23 +93,7 @@ describe('Vehicle purchase bills (e2e)', () => {
     };
   }
 
-  async function sell(vehicleId: string) {
-    const sale = await api('post', '/vehicle-sales')
-      .send({
-        vehicle_id: vehicleId,
-        customer_id: suite.buyerId,
-        sale_price: 25000,
-      })
-      .expect(201);
-    const finalized = await api(
-      'post',
-      `/vehicle-sales/${sale.body.id}/finalize`,
-    ).expect(201);
-    return {
-      saleId: sale.body.id as string,
-      invoiceId: finalized.body.invoice.id as string,
-    };
-  }
+  const sell = (vehicleId: string) => sellStockVehicle(suite, vehicleId, 25000);
 
   const enter = (
     purchaseId: string,
@@ -184,7 +163,6 @@ describe('Vehicle purchase bills (e2e)', () => {
     expect(res.body).toMatchObject({
       amount: '20230.00',
       open_amount: '20230.00',
-      purchase_price: '20000.00',
       can_enter_bill: false,
       bill: {
         gross: '20230.00',
@@ -318,7 +296,18 @@ describe('Vehicle purchase bills (e2e)', () => {
       200,
     );
     await enter(car.id, {}, `Bearer ${suite.otherAuthToken}`).expect(404);
-    await enter(car.id, {}, bearers.ACCOUNTING).expect(201);
+    // Accounting sees no stock cost, but the price it compares the bill with.
+    const open = await api(
+      'get',
+      `/vehicle-purchase-payables/${car.id}`,
+      bearers.ACCOUNTING,
+    ).expect(200);
+    expect(open.body).toMatchObject({
+      amount: '20000.00',
+      can_enter_bill: true,
+    });
+    const entered = await enter(car.id, {}, bearers.ACCOUNTING).expect(201);
+    expect(entered.body.bill).toMatchObject({ difference: '230.00' });
     await api(
       'get',
       `/vehicle-purchase-bills/${car.id}/document`,
@@ -382,34 +371,7 @@ describe('Vehicle purchase bills (e2e)', () => {
       dateFrom: today,
       dateTo: today,
     };
-    const run = async (key: string) => {
-      const preview = await api('post', '/finance/accounting-exports/preview')
-        .send(period)
-        .expect(200);
-      expect(preview.body.blockers).toEqual([]);
-      const created = await api('post', '/finance/accounting-exports')
-        .send({
-          ...period,
-          previewHash: preview.body.previewHash,
-          profileVersion: preview.body.profileVersion,
-          idempotencyKey: `${key}-${suite.tenantId}`,
-          acknowledgeOverlap: true,
-        })
-        .expect(201);
-      const file = await downloadAccountingExport(
-        suite.app,
-        created.body.id,
-        suite.authToken,
-      );
-      return file
-        .toString('latin1')
-        .trimEnd()
-        .split('\r\n')
-        .slice(2)
-        .map((line) =>
-          line.split(';').map((field) => field.replaceAll('"', '')),
-        );
-    };
+    const run = (key: string) => exportBookingFields(suite, period, key);
     /** Debit minus credit of `account` over the lines of one purchase. */
     const balance = (lines: string[][], account: string, number: string) =>
       lines

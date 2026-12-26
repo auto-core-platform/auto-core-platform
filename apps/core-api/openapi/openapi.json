@@ -76342,10 +76342,6 @@
               }
             ]
           },
-          "purchase_price": {
-            "type": "string",
-            "description": "Decimal string: price of the receipt"
-          },
           "bill": {
             "nullable": true,
             "type": "object",
@@ -76388,7 +76384,6 @@
           "offset_invoices",
           "methods",
           "contract",
-          "purchase_price",
           "bill",
           "can_enter_bill",
           "open_loan"

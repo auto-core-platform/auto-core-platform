@@ -2,10 +2,10 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useVehiclePayables, type VehiclePayableRow } from '@/api/vehicle-payables'
 import { Button } from '@/components/ui/button'
-import { getErrorMessage } from '@/lib/error-utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { VehicleBillMissingList } from './VehicleBillMissingList'
+import { VehicleListStates } from './VehicleListStates'
 import { VehicleListPager } from './VehicleListPager'
 import { VehiclePayableDialog } from './VehiclePayableDialog'
 import { VehiclePayableStatusText } from './VehiclePayableFacts'
@@ -55,9 +55,7 @@ function PayableList({ params, patch, hrefFor }: { params: { status: 'open' | 'a
             <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" aria-pressed={status === 'all'} onClick={() => patch({ status: status === 'all' ? null : 'all', page: null })}>
                 {t('vehiclePayables.showAll')}
             </Button>
-            {query.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(query.error)}</p>}
-            {query.isPending && <p className="text-sm text-muted-foreground">{t('vehiclePayables.loading')}</p>}
-            {data && data.length === 0 && <p className="rounded-lg border p-4 text-sm text-muted-foreground">{t('vehiclePayables.empty')}</p>}
+            <VehicleListStates error={query.error} isPending={query.isPending} isEmpty={data?.length === 0} empty={t('vehiclePayables.empty')} />
             {data && data.length > 0 && (
                 <ul className="divide-y rounded-lg border bg-card">
                     {data.map((payable) => <PayableLine key={payable.id} payable={payable} to={hrefFor(payable.id)} />)}

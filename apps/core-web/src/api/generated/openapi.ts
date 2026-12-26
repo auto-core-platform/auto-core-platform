@@ -23841,8 +23841,6 @@ export interface components {
             offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
             methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
             contract: components["schemas"]["VehiclePayableContractDto"] | null;
-            /** @description Decimal string: price of the receipt */
-            purchase_price: string;
             bill: components["schemas"]["VehiclePayableBillDto"] | null;
             /** @description The car takes a supplier bill and has none yet */
             can_enter_bill: boolean;

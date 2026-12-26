@@ -189,9 +189,6 @@ export class VehiclePayableDetailDto extends VehiclePayableRowDto {
   @ApiProperty({ type: VehiclePayableContractDto, nullable: true })
   contract!: VehiclePayableContractDto | null;
 
-  @ApiProperty({ description: 'Decimal string: price of the receipt' })
-  purchase_price!: string;
-
   @ApiProperty({ type: VehiclePayableBillDto, nullable: true })
   bill!: VehiclePayableBillDto | null;
 
