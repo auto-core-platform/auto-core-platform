@@ -438,7 +438,8 @@ function LeaveBookingForm({
   minStartOn,
   endBeforeStart,
   previewState,
-  conflicts,
+  planned,
+  employeeName,
   errorMessage,
   onSubmit: handleSubmit,
   t,
@@ -450,7 +451,8 @@ function LeaveBookingForm({
   minStartOn?: string
   endBeforeStart: boolean
   previewState: ReturnType<typeof useLeaveBookingPreview>
-  conflicts: ReturnType<typeof useLeavePlannedOrders>['conflicts']
+  planned: ReturnType<typeof useLeavePlannedOrders>
+  employeeName: string
   errorMessage: string | null
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
   t: TFunction<'hr'>
@@ -508,7 +510,7 @@ function LeaveBookingForm({
 
       <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
       <MissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
-      <LeavePlannedOrdersHint conflicts={conflicts} />
+      <LeavePlannedOrdersHint name={employeeName} state={planned} />
 
       <div className='space-y-2'>
         <Label htmlFor='leave-note'>{t('leave.bookingSheet.note')}</Label>
@@ -626,7 +628,8 @@ export function LeaveBookingSheet({
             minStartOn={minStartOn}
             endBeforeStart={endBeforeStart}
             previewState={previewState}
-            conflicts={planned.conflicts}
+            planned={planned}
+            employeeName={previewOwner?.name ?? employee.name}
             errorMessage={errorMessage}
             onSubmit={handleSubmit}
             t={t}

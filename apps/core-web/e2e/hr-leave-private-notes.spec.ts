@@ -7,7 +7,7 @@ import {
   leaveBooking,
   ME_ID,
   mockBookablePreview,
-  mockEmptyPlanner,
+  mockPlannedOrders,
   mockHrLeave,
   openTeamLeave,
   OTHER_ID,
@@ -108,7 +108,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '' }
     await mockHrLeave(page, state, 'own')
-    await mockEmptyPlanner(page)
+    await mockPlannedOrders(page)
     await mockBookablePreview(page)
     const errors = trackErrors(page)
 
@@ -134,7 +134,7 @@ test('AUT-3097: WHEN a user opens the leave booking form in EN THEN the note fie
   })
   const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '' }
   await mockHrLeave(page, state, 'own')
-  await mockEmptyPlanner(page)
+  await mockPlannedOrders(page)
   await mockBookablePreview(page)
   const errors = trackErrors(page)
 

@@ -105,7 +105,7 @@ export function LeaveBookingEditForm({ booking, timezone, t, onCancel, onSaved }
 
   const endBeforeStart = Boolean(startOn && endOn && endOn < startOn)
   const splits = canSplit && splitLeaveRangeByYear(startOn, endOn).length > 1
-  const { conflicts } = useLeavePlannedOrders(booking.employeeId, startOn, endOn, timezone, !endBeforeStart)
+  const planned = useLeavePlannedOrders(booking.employeeId, startOn, endOn, timezone, !endBeforeStart)
   const saveLabel = t(saveLabelKey(isPending, splits))
 
   const handleStartChange = (value: string) => {
@@ -135,7 +135,7 @@ export function LeaveBookingEditForm({ booking, timezone, t, onCancel, onSaved }
       />
       <LeaveYearSplitHint startOn={startOn} endOn={endOn} />
       <MissingHolidaysHint startOn={startOn} endOn={endOn} />
-      <LeavePlannedOrdersHint conflicts={conflicts} />
+      <LeavePlannedOrdersHint name={booking.employee?.name ?? ''} state={planned} />
       <LeaveEditNoteField note={note} onChange={setNote} t={t} />
       <LeaveEditError message={errorMessage} />
       <LeaveEditActions

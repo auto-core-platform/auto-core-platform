@@ -7,7 +7,7 @@ import {
   json,
   leaveBooking,
   mockBookablePreview,
-  mockEmptyPlanner,
+  mockPlannedOrders,
   mockHrLeave,
   trackErrors,
   type HrLeaveMockState,
@@ -43,7 +43,7 @@ async function setupDashboardAndHr(page: Page, options: { pendingCount?: number;
 
   await mockDashboardKpis(page)
   await mockHrLeave(page, { cancelled: false, cancelStatus: 200, from: '' } satisfies HrLeaveMockState, 'team')
-  await mockEmptyPlanner(page)
+  await mockPlannedOrders(page)
   await mockBookablePreview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/pending'), (route) => route.fulfill(json(pending)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/settings'), (route) =>

@@ -35263,6 +35263,59 @@
         ]
       }
     },
+    "/api/hr/leave/planned-orders": {
+      "get": {
+        "operationId": "HrController_listLeavePlannedOrders",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": false,
+            "in": "query",
+            "description": "Employee whose orders are listed (OWNER/ADMIN only); defaults to the linked employee",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "endOn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "startOn",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-12-21",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeavePlannedOrdersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open planned orders overlapping a leave range (employeeId: OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/leave/{id}": {
       "patch": {
         "operationId": "HrController_updateLeave",
@@ -98069,6 +98122,60 @@
           "minutesCharged",
           "bookable",
           "parts"
+        ]
+      },
+      "LeavePlannedOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "example": "WO-2026-0001"
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Graz"
+          },
+          "otherSite": {
+            "type": "boolean",
+            "description": "True when the order is not at the caller's active site"
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "siteName",
+          "otherSite",
+          "scheduledStartAt",
+          "scheduledEndAt"
+        ]
+      },
+      "LeavePlannedOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "description": "All open scheduled orders overlapping the range, earliest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeavePlannedOrderDto"
+            }
+          }
+        },
+        "required": [
+          "orders"
         ]
       },
       "UpdateLeaveRequestDto": {

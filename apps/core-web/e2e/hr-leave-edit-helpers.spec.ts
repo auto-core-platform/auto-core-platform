@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { ME_ID, isoDaysFromNow, mockEmptyPlanner, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { ME_ID, isoDaysFromNow, mockPlannedOrders, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /**
  * AUT-2390: the edit form has the helpers of the booking dialog: the end follows the start, a range over
@@ -15,20 +15,15 @@ const deDay = (iso: string) => iso.split('-').reverse().join('.')
 const plannedOrder = (date: string) => ({
   orderId: 'order-49',
   orderNumber: 'WO-2026-0049',
-  status: 'SCHEDULED',
-  occupancyKind: 'BOOKING',
-  bayId: 'bay-1',
-  mechanicId: ME_ID,
-  mechanicName: 'Werner Leiter',
+  siteName: 'Wien',
+  otherSite: false,
   scheduledStartAt: `${date}T07:00:00.000Z`,
   scheduledEndAt: `${date}T09:00:00.000Z`,
-  customer: null,
-  vehicle: { id: 'v-1', licensePlate: 'W-1234X', make: 'VW', model: 'Golf' },
 })
 
-async function openEdit(page: import('@playwright/test').Page, state: HrLeaveMockState, planned: unknown[] = []) {
+async function openEdit(page: import('@playwright/test').Page, state: HrLeaveMockState, planned: Array<ReturnType<typeof plannedOrder>> = []) {
   await mockHrLeave(page, state, 'own')
-  await mockEmptyPlanner(page, planned)
+  await mockPlannedOrders(page, planned)
   await new AutoCorePage(page, '').navigate('/hr/leave')
   await page.getByText(`${deDay(ownStart)} – ${deDay(isoDaysFromNow(16))}`).first().click()
   await page.getByRole('button', { name: 'Bearbeiten' }).click()

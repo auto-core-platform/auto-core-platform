@@ -11280,6 +11280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hr/leave/planned-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open planned orders overlapping a leave range (employeeId: OWNER/ADMIN only) */
+        get: operations["HrController_listLeavePlannedOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/hr/leave/{id}": {
         parameters: {
             query?: never;
@@ -30532,6 +30549,24 @@ export interface components {
             bookable: boolean;
             /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
             parts: components["schemas"]["LeavePreviewPartDto"][];
+        };
+        LeavePlannedOrderDto: {
+            /** Format: uuid */
+            orderId: string;
+            /** @example WO-2026-0001 */
+            orderNumber: string;
+            /** @example Graz */
+            siteName: string | null;
+            /** @description True when the order is not at the caller's active site */
+            otherSite: boolean;
+            /** Format: date-time */
+            scheduledStartAt: string;
+            /** Format: date-time */
+            scheduledEndAt: string | null;
+        };
+        LeavePlannedOrdersResponseDto: {
+            /** @description All open scheduled orders overlapping the range, earliest first */
+            orders: components["schemas"]["LeavePlannedOrderDto"][];
         };
         UpdateLeaveRequestDto: {
             /**
@@ -56205,6 +56240,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeavePreviewResponseDto"];
+                };
+            };
+        };
+    };
+    HrController_listLeavePlannedOrders: {
+        parameters: {
+            query: {
+                /** @description Employee whose orders are listed (OWNER/ADMIN only); defaults to the linked employee */
+                employeeId?: string;
+                endOn: string;
+                startOn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePlannedOrdersResponseDto"];
                 };
             };
         };

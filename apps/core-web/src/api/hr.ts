@@ -36,6 +36,8 @@ export type MyLeaveResponse = components['schemas']['MyLeaveResponseDto']
 export type CreateLeavePayload = components['schemas']['CreateMyLeaveDto']
 export type CreateEmployeeLeavePayload = components['schemas']['CreateEmployeeLeaveDto']
 export type LeavePreview = components['schemas']['LeavePreviewResponseDto']
+export type LeavePlannedOrder = components['schemas']['LeavePlannedOrderDto']
+export type LeavePlannedOrdersParams = { employeeId?: string; startOn: string; endOn: string }
 export type LeavePreviewParams = { employeeId?: string; startOn: string; endOn: string; dayPart?: LeaveRequest['dayPart'] }
 export type LeaveRequest = components['schemas']['LeaveRequestResponseDto']
 export type LeaveNotice = components['schemas']['LeaveNoticeResponseDto']
@@ -84,6 +86,8 @@ export const hrKeys = {
   leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
     [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
+  leavePlannedOrders: (employeeId: string | undefined, startOn: string, endOn: string) =>
+    [...hrKeys.all, 'leave-planned-orders', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn] as const,
   workScheduleLeavePreview: (employeeId: string, payload: unknown, scheduleId?: string | null) =>
     [...hrKeys.all, 'work-schedule', employeeId, 'leave-preview', scheduleId ?? 'new', payload] as const,
 }
@@ -413,6 +417,21 @@ export function useLeavePreview(params: LeavePreviewParams, enabled: boolean) {
       if (params.dayPart && params.dayPart !== 'FULL') search.set('dayPart', params.dayPart)
       const response = await fetchWithAuth(withQuery(`${HR_API}/leave/preview`, search))
       return parseHrResponse<LeavePreview>(response)
+    },
+  })
+}
+
+/** AUT-3105: open orders of the employee that overlap the leave range, at every site the caller may see. */
+export function useLeavePlannedOrderList(params: LeavePlannedOrdersParams, enabled: boolean) {
+  return useQuery<components['schemas']['LeavePlannedOrdersResponseDto'], HrApiError>({
+    queryKey: hrKeys.leavePlannedOrders(params.employeeId, params.startOn, params.endOn),
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      const search = new URLSearchParams({ startOn: params.startOn, endOn: params.endOn })
+      addQueryParameter(search, 'employeeId', normalizeOptionalEmployeeId(params.employeeId))
+      const response = await fetchWithAuth(withQuery(`${HR_API}/leave/planned-orders`, search))
+      return parseHrResponse<components['schemas']['LeavePlannedOrdersResponseDto']>(response)
     },
   })
 }

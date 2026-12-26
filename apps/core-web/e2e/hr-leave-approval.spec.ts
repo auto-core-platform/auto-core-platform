@@ -6,7 +6,7 @@ import {
   json,
   leaveBooking,
   mockBookablePreview,
-  mockEmptyPlanner,
+  mockPlannedOrders,
   mockHrLeave,
   ME_ID,
   trackErrors,
@@ -41,7 +41,7 @@ async function setup(page: Page, kind: 'own' | 'team', overrides: Partial<Approv
     ...overrides,
   }
   await mockHrLeave(page, { cancelled: false, cancelStatus: 200, from: '' } satisfies HrLeaveMockState, kind)
-  await mockEmptyPlanner(page)
+  await mockPlannedOrders(page)
   await mockBookablePreview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/pending'), (route) => route.fulfill(json(state.pending)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave/notices'), (route) => route.fulfill(json([])))

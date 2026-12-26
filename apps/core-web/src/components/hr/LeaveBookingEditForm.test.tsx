@@ -24,9 +24,9 @@ vi.mock('@/api/hr', () => ({
   useUpdateLeave: () => ({ mutateAsync: mocks.update, isPending: false }),
   useCreateEmployeeLeave: () => ({ mutateAsync: mocks.create, isPending: false }),
   useCancelLeave: () => ({ mutateAsync: mocks.cancel, isPending: false }),
+  useLeavePlannedOrderList: mocks.planned,
 }))
 vi.mock('@/api/workshop', () => ({ useWorkshopHolidays: () => mocks.holidays() }))
-vi.mock('./usePlannerBookings', () => ({ usePlannerBookings: mocks.planned }))
 
 const t = i18n.getFixedT('de', 'hr') as TFunction<'hr'>
 const sheet = deHr.leave.bookingSheet
@@ -48,15 +48,10 @@ const booking = {
 const order = {
   orderId: 'o-1',
   orderNumber: 'WO-2026-0049',
-  status: 'SCHEDULED',
-  occupancyKind: 'BOOKING',
-  bayId: 'bay-1',
-  mechanicId: 'employee-2',
-  mechanicName: 'Lukas Hofer',
+  siteName: 'Wien',
+  otherSite: false,
   scheduledStartAt: '2026-12-10T07:00:00.000Z',
   scheduledEndAt: '2026-12-10T09:00:00.000Z',
-  customer: null,
-  vehicle: {},
 }
 
 function renderForm(onSaved = vi.fn()) {
@@ -74,7 +69,7 @@ beforeEach(() => {
   mocks.update.mockResolvedValue({ ...booking })
   mocks.create.mockResolvedValue({ ...booking, id: 'leave-10' })
   mocks.cancel.mockResolvedValue({})
-  mocks.planned.mockReturnValue(null)
+  mocks.planned.mockReturnValue({ data: undefined, isError: false })
   mocks.holidays.mockReturnValue({ isSuccess: true, data: { data: [{ id: 'h-1' }] } })
 })
 
@@ -151,7 +146,7 @@ describe('LeaveBookingEditForm', () => {
   })
 
   it('warns about planned orders of the employee in the edited range (never blocks)', () => {
-    mocks.planned.mockReturnValue([order])
+    mocks.planned.mockReturnValue({ data: { orders: [order] }, isError: false })
     renderForm()
     setField(sheet.start, '2026-12-10')
 
