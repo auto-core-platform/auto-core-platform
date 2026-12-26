@@ -146,9 +146,11 @@ export class McpDocumentReadService {
     const { tenantId, siteId } = await this.scope();
     const located = await this.locate(parsed, input.id, tenantId, siteId);
 
+    const object = (await this.archived(parsed, tenantId)) ?? located;
+
     const link = await this.pdfStorage.createSignedReadUrl({
-      bucket: located.bucket,
-      key: located.key,
+      bucket: object.bucket,
+      key: object.key,
       filename: located.candidate.name,
       ttlSeconds: PDF_READ_LINK_MAX_TTL_SECONDS,
     });
@@ -161,6 +163,20 @@ export class McpDocumentReadService {
       this.siteContext.getSiteId(),
     ]);
     return { tenantId, siteId };
+  }
+
+  /** AUT-4300: a ZUGFeRD document is only handed out as its verified archive generation. */
+  private async archived(
+    { type, recordId }: { type: McpDocumentType; recordId: string },
+    tenantId: string,
+  ) {
+    if (type !== 'invoice' && type !== 'credit_note') return null;
+    return archivedHybridObject(
+      this.prisma,
+      this.pdfStorage,
+      tenantId,
+      type === 'invoice' ? { invoiceId: recordId } : { creditNoteId: recordId },
+    );
   }
 
   private candidatesOf(
@@ -478,13 +494,6 @@ export class McpDocumentReadService {
         if (!object) {
           throw notGenerated;
         }
-        // AUT-4300: a ZUGFeRD document is only handed out as its verified archive generation.
-        const hybrid = await archivedHybridObject(
-          this.prisma,
-          this.pdfStorage,
-          tenantId,
-          { invoiceId: row.id },
-        );
         return {
           candidate: {
             type: 'invoice',
@@ -492,7 +501,7 @@ export class McpDocumentReadService {
             createdAt: row.pdf_generated_at,
             name: mcpDocumentFileName('invoice', row.invoice_number, row.id),
           },
-          ...(hybrid ?? object),
+          ...object,
         };
       }
       case 'credit_note': {
@@ -512,12 +521,6 @@ export class McpDocumentReadService {
         if (!row.pdf_storage_key) {
           throw notGenerated;
         }
-        const hybrid = await archivedHybridObject(
-          this.prisma,
-          this.pdfStorage,
-          tenantId,
-          { creditNoteId: row.id },
-        );
         return {
           candidate: {
             type: 'credit_note',
@@ -525,10 +528,8 @@ export class McpDocumentReadService {
             createdAt: row.pdf_generated_at,
             name: mcpDocumentFileName('credit_note', row.credit_number, row.id),
           },
-          ...(hybrid ?? {
-            bucket: row.pdf_storage_bucket,
-            key: row.pdf_storage_key,
-          }),
+          bucket: row.pdf_storage_bucket,
+          key: row.pdf_storage_key,
         };
       }
       case 'workshop_order': {
