@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import {
   CostBearer,
   DiscountType,
+  PriceSource,
   InvoiceStatus,
   InvoiceTaxMode,
 } from '@prisma/client';
@@ -57,6 +58,20 @@ export class InvoiceItemResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   line_discount_value?: string | null;
+
+  @ApiProperty({
+    enum: PriceSource,
+    enumName: 'PriceSource',
+    required: false,
+    nullable: true,
+  })
+  price_source?: PriceSource | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  price_group_code?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  price_rule_name?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   line_total?: string | null;

@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { formatCustomerName } from '../agent-proposal/agent-proposal-order-summary.js';
+import { assertPartsPriceGroupWrite } from '../customer/customer-price-group.helpers.js';
 import type { UpsertCostBearerPayerDto } from './dto/cost-bearer-payer.dto.js';
 
 const PAYER_SELECT = {
@@ -12,6 +13,7 @@ const PAYER_SELECT = {
   brand_id: true,
   payer_customer_id: true,
   labor_price_group_id: true,
+  parts_price_group_id: true,
   payer_customer: {
     select: {
       type: true,
@@ -28,6 +30,7 @@ function toResponse(row: {
   brand_id: number | null;
   payer_customer_id: string;
   labor_price_group_id: string | null;
+  parts_price_group_id: string | null;
   payer_customer: Parameters<typeof formatCustomerName>[0];
 }) {
   const { payer_customer, ...rest } = row;
@@ -63,6 +66,11 @@ export class CostBearerPayerService {
       brandId,
       laborPriceGroupId,
     );
+    await assertPartsPriceGroupWrite(
+      this.prisma,
+      tenantId,
+      dto.parts_price_group_id,
+    );
     const existing = await this.prisma.costBearerPayer.findFirst({
       where: {
         tenant_id: tenantId,
@@ -74,6 +82,7 @@ export class CostBearerPayerService {
     const data = {
       payer_customer_id: dto.payer_customer_id,
       labor_price_group_id: laborPriceGroupId,
+      parts_price_group_id: dto.parts_price_group_id,
     };
     const row = existing
       ? await this.prisma.costBearerPayer.update({

@@ -1,3 +1,4 @@
+import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import {
   ForbiddenException,
   NotFoundException,
@@ -15,7 +16,13 @@ describe('WorkshopPartRequestsService', () => {
       updateMany: jest.fn(),
     },
     workshopTask: { updateMany: jest.fn() },
-    catalogItem: { findFirst: jest.fn() },
+    workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+    catalogItem: {
+      findFirst: jest.fn(),
+      findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
+        Promise.resolve(pricedCatalogRows(args?.where, '12.50')),
+      ),
+    },
     $queryRaw: jest.fn().mockResolvedValue([]),
     partsReservation: {
       findMany: jest.fn().mockResolvedValue([]),

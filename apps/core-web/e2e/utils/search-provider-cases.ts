@@ -198,6 +198,7 @@ export const PROVIDER_CASES: Case[] = [
     mocks: [
       ['/api/labor/categories', []],
       ['/api/labor/price-groups', []],
+      ['/api/parts-price-groups', []],
       ['/api/labor/packages', { data: [] }],
       ['/api/labor/operations', { data: [createMockLaborOperation({ id: uid(16), code: 'AW-100', description: 'Ölwechsel AW-100' })], meta: { total: 1, page: 1, limit: 25, totalPages: 1 } }],
     ], shows: text('Ölwechsel AW-100'),

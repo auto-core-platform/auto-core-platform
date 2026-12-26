@@ -36,6 +36,7 @@ const SCENARIOS: Scenario[] = [
       await mockJson(page, '/api/me/sites', []);
       await mockJson(page, '/api/saved-views', []);
       await mockJson(page, '/api/labor/price-groups', { data: [] });
+      await mockJson(page, '/api/parts-price-groups', []);
       await mockJson(page, '/api/customers/capped-count', { count: 0, isCapped: false });
       await mockJson(page, '/api/customers', createMockListResponse([]));
       const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);

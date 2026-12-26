@@ -346,6 +346,16 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.bankStatementImport.deleteMany(),
   },
   {
+    table: 'dunning_notice_positions',
+    clean: (p) => p.dunningNoticePosition.deleteMany(),
+  },
+  { table: 'dunning_notices', clean: (p) => p.dunningNotice.deleteMany() },
+  { table: 'dunning_approvals', clean: (p) => p.dunningApproval.deleteMany() },
+  {
+    table: 'dunning_notice_sequences',
+    clean: (p) => p.dunningNoticeSequence.deleteMany(),
+  },
+  {
     table: 'invoice_dunning_states',
     clean: (p) => p.invoiceDunningState.deleteMany(),
   },
@@ -513,11 +523,27 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.laborPackageVersion.deleteMany(),
   },
   {
+    table: 'parts_price_rules',
+    clean: (p) => p.partsPriceRule.deleteMany(),
+  },
+  {
+    table: 'parts_price_list_items',
+    clean: (p) => p.partsPriceListItem.deleteMany(),
+  },
+  {
+    table: 'parts_price_lists',
+    clean: (p) => p.partsPriceList.deleteMany(),
+  },
+  {
     table: 'cost_bearer_payers',
     clean: (p) => p.costBearerPayer.deleteMany(),
   },
   { table: 'labor_packages', clean: (p) => p.laborPackage.deleteMany() },
   { table: 'catalog_items', clean: (p) => p.catalogItem.deleteMany() },
+  {
+    table: 'parts_groups',
+    clean: (p) => p.partsGroup.deleteMany(),
+  },
   {
     table: 'workshop_opening_hours',
     clean: (p) => p.workshopOpeningHour.deleteMany(),
@@ -696,6 +722,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'vehicle_media', clean: (p) => p.vehicleMedia.deleteMany() },
   {
+    table: 'vehicle_purchase_contract_versions',
+    clean: (p) => p.vehiclePurchaseContractVersion.deleteMany(),
+  },
+  {
     table: 'vehicle_purchases',
     clean: async (p) => {
       await p.vehiclePurchase.deleteMany({
@@ -849,6 +879,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       });
       await p.customer.deleteMany();
     },
+  },
+  {
+    table: 'parts_price_groups',
+    clean: (p) => p.partsPriceGroup.deleteMany(),
   },
   { table: 'vendors', clean: (p) => p.vendor.deleteMany() },
   { table: 'brands', clean: (p) => p.brand.deleteMany() },

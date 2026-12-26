@@ -33,6 +33,7 @@ import { DocumentBrandingPdfParser } from '../document-branding/document-brandin
 import { DocumentBrandingUploadTaskGuard } from '../document-branding/document-branding-upload-task.guard.js';
 import { DocumentBrandingUploadWorkerController } from '../document-branding/document-branding-upload-worker.controller.js';
 import { DocumentBrandingUploadWorkerService } from '../document-branding/document-branding-upload-worker.service.js';
+import { EInvoiceHybridService } from '../e-invoice/e-invoice-hybrid.service.js';
 import { HealthController } from '../health.controller.js';
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
 import { InvoicePdfService } from '../invoices/invoice-pdf.service.js';
@@ -67,6 +68,7 @@ import { WorkerPrismaModule } from './worker-prisma.module.js';
     // PDF renderers & services
     InvoicePdfRenderer,
     InvoicePdfService,
+    EInvoiceHybridService,
     CreditNotePdfService,
     WorkshopPdfRenderer,
     WorkshopPdfService,

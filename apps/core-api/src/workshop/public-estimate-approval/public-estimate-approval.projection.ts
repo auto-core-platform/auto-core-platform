@@ -12,6 +12,7 @@ import type {
   WorkshopEstimateSnapshot,
   WorkshopEstimateTyreReportSnapshot,
 } from '../workshop-estimate-snapshot.js';
+import { netUnitPrice } from '../workshop-estimate-lines.helpers.js';
 
 export type PublicTyreWheelView = {
   position: TyreWheelPosition;
@@ -92,6 +93,8 @@ export type PublicEstimateView = {
     description: string;
     quantity: string;
     unit_price: string;
+    /** AUT-4354: absent without a discount and for customers who do not get it shown. */
+    discount_percent?: string;
     tax_rate: string;
     net: string;
     tax: string;
@@ -131,6 +134,19 @@ function projectTyreReport(
       has_photo: Boolean(wheel.photo),
     })),
   };
+}
+
+function publicLinePrice(
+  line: WorkshopEstimateSnapshot['lines'][number],
+  hideDiscount: boolean | undefined,
+) {
+  if (!line.discount_percent) return { unit_price: line.unit_price };
+  return hideDiscount
+    ? { unit_price: netUnitPrice(line) }
+    : {
+        unit_price: line.unit_price,
+        discount_percent: line.discount_percent,
+      };
 }
 
 export function projectPublicEstimate(
@@ -194,7 +210,7 @@ export function projectPublicEstimate(
       item_no: line.item_no,
       description: line.description,
       quantity: line.quantity,
-      unit_price: line.unit_price,
+      ...publicLinePrice(line, snapshot.hide_parts_discount),
       tax_rate: line.tax_rate,
       net: line.net,
       tax: line.tax,

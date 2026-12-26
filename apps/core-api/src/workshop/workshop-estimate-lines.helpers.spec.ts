@@ -24,6 +24,8 @@ const labor = (
   description: 'Ölwechsel',
   quantity: new Prisma.Decimal(quantity),
   package_version_id: null,
+  line_discount_type: null,
+  line_discount_value: null,
   unit_price: new Prisma.Decimal(unitPrice),
   tax_rate: null,
   part_execution_status: null,
@@ -86,6 +88,8 @@ describe('workshop estimate lines', () => {
       tax_rate: null,
       part_execution_status: null,
       package_version_id: null,
+      line_discount_type: null,
+      line_discount_value: null,
       unit_price: new Prisma.Decimal(100),
     };
     const lines = collectEstimateSourceLines([
@@ -189,11 +193,15 @@ describe('workshop estimate lines', () => {
       item_no: 'TEXT',
       description: 'Hinweis',
       package_version_id: 'ver-1',
+      line_discount_type: null,
+      line_discount_value: null,
     };
     const manualTextNoPackage: EstimateSourceLine = {
       ...packageText,
       id: 'line-manual',
       package_version_id: null,
+      line_discount_type: null,
+      line_discount_value: null,
     };
 
     expect(

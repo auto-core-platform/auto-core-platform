@@ -1,3 +1,4 @@
+import { orderPartPriceColumns } from './workshop-line-pricing.js';
 import { hasUnitLockingActivity } from '../inventory/catalog-item-unit-lock.js';
 import { resolveRevenueGroupId } from '../inventory/default-revenue-group.js';
 import {
@@ -177,7 +178,14 @@ export class WorkshopCatalogLineService {
 
             const lineData =
               claims.concern === 'PARTS'
-                ? await this.buildPartLine({ tx, tenantId, taskId, claims })
+                ? await this.buildPartLine({
+                    tx,
+                    tenantId,
+                    siteId,
+                    orderId,
+                    taskId,
+                    claims,
+                  })
                 : await this.buildLaborLine({
                     tx,
                     tenantId,
@@ -325,10 +333,12 @@ export class WorkshopCatalogLineService {
   private async buildPartLine(params: {
     tx: Prisma.TransactionClient;
     tenantId: string;
+    siteId: string;
+    orderId: string;
     taskId: string;
     claims: ReturnType<typeof verifyCatalogHitPayload>;
   }): Promise<Prisma.WorkshopTaskLineItemUncheckedCreateInput> {
-    const { tx, tenantId, taskId, claims } = params;
+    const { tx, tenantId, siteId, orderId, taskId, claims } = params;
     const unitPrice = claims.unitPrice;
     const articleNumber = claims.articleNumber?.trim();
     if (unitPrice === undefined || unitPrice === null || !articleNumber) {
@@ -356,8 +366,13 @@ export class WorkshopCatalogLineService {
       item_no: catalogItem.sku,
       description: claims.name,
       quantity: new Prisma.Decimal(1),
-      unit_price: new Prisma.Decimal(unitPrice),
       catalog_item_id: catalogItem.id,
+      // AUT-4354: the hit price is the sales price; the customer's price group applies on top.
+      ...(await orderPartPriceColumns(
+        tx,
+        { tenantId, siteId, orderId, taskId },
+        catalogItem.id,
+      )),
       source_system: claims.sourceSystem,
       external_operation_code: null,
       fitment_notes: claims.fitmentNotes ?? null,

@@ -35,6 +35,16 @@ export class UpsertCostBearerPayerDto {
   @IsOptional()
   @IsUUID()
   labor_price_group_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Parts price group applied to the lines; omitted keeps the stored one.',
+  })
+  @IsOptional()
+  @IsUUID()
+  parts_price_group_id?: string | null;
 }
 
 export class CostBearerPayerResponseDto {
@@ -55,4 +65,7 @@ export class CostBearerPayerResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   labor_price_group_id!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  parts_price_group_id!: string | null;
 }

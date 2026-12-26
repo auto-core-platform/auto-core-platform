@@ -130,6 +130,7 @@ test.describe('AUT-2483: workshop sidebar auto-collapse', () => {
     await json(page, '/api/me/sites', [])
     await json(page, '/api/saved-views', [])
     await json(page, '/api/labor/price-groups', { data: [] })
+    await json(page, '/api/parts-price-groups', [])
     await json(page, '/api/customers/capped-count', { count: 0, isCapped: false })
     await json(page, '/api/customers', createMockListResponse([]))
     await page.goto('/customers')

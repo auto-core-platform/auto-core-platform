@@ -153,6 +153,8 @@ async function loadTaskLines(
           quantity: true,
           unit_price: true,
           gross_unit_price: true,
+          line_discount_type: true,
+          line_discount_value: true,
           catalog_item_id: true,
           cost_bearer: true,
           customer_share_pct: true,
@@ -182,6 +184,7 @@ async function loadTaskLines(
           line.catalog_item_id,
           Number(line.customer_share_pct ?? 0),
           line.tax_reason ?? '',
+          Number(line.line_discount_value ?? 0),
         ].join('|'),
         taxRate: line.tax_rate == null ? null : Number(line.tax_rate),
         gross:

@@ -5,6 +5,9 @@ import { expectNoPageScroll } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import { mockPartPrices } from './utils/mock-part-prices'
+
+test.beforeEach(({ page }) => mockPartPrices(page))
 
 // AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
 test.beforeEach(async ({ page }) => {

@@ -11,6 +11,7 @@ import { deCustomers } from '@/test/de-customers'
 const session = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES', companyCountryIso: 'AT' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(session.role) }))
 vi.mock('@/api/customers')
+vi.mock('@/api/parts-pricing', () => ({ usePartsPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/labor', () => ({ useLaborPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: vi.fn(() => ({ data: { activeRole: 'OWNER', companyCountryIso: session.companyCountryIso } })),

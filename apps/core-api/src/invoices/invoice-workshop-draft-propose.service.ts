@@ -1,3 +1,4 @@
+import { discountDigestFields } from './discount-digest.js';
 import { createHash } from 'node:crypto';
 import {
   ConflictException,
@@ -324,6 +325,7 @@ export class InvoiceWorkshopDraftProposeService {
         ? { gross_unit_price: String(line.gross_unit_price) }
         : {}),
       tax_rate: String(line.tax_rate ?? line.taxRate ?? ''),
+      ...discountDigestFields(line),
       type: line.type ?? null,
       catalog_item_id: line.catalog_item_id ?? line.catalogItemId ?? null,
     }));

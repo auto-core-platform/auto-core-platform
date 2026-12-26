@@ -11,8 +11,14 @@ import { createMemberBearer } from './tenant-test-utils.js';
 import { closeFinancePeriod } from './accounting-export-test-utils.js';
 
 const DAY_MS = 86_400_000;
+const viennaDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Vienna',
+});
+// The app counts days in Vienna, which is a day ahead of UTC just after midnight.
 const daysAgo = (days: number) =>
-  new Date(Date.now() - days * DAY_MS).toISOString().slice(0, 10);
+  new Date(Date.parse(viennaDay.format(new Date())) - days * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 
 const STOCK_HEADERS = [
   'external_id',
@@ -394,6 +400,27 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
     );
   });
 
+  it('cancels external cost booked in ACP together with its opening purchase', async () => {
+    const purchase = await openingPurchase('V-3');
+    const booked = await post(`/vehicle-stock/${vehicleIds.get('V-3')}/costs`)
+      .send({ category: 'PAINT', amount: 200 })
+      .expect(201);
+
+    await post(`/vehicle-purchases/${purchase.id}/reverse`)
+      .send({ reason: 'Wrong car' })
+      .expect(201);
+
+    const counter = await suite.prisma.vehicleLedgerEntry.findFirstOrThrow({
+      where: { tenant_id: suite.tenantId, reversal_of_id: booked.body.id },
+    });
+    // Without a purchase, like the booked row, so the export writes both: net 0.00.
+    expect(Number(counter.amount)).toBe(-200);
+    expect(counter.vehicle_purchase_id).toBeNull();
+    await importStock();
+    await importCosts();
+    expect(Number((await stockVehicle('V-3')).stock_cost_basis)).toBe(500);
+  });
+
   it('refuses to cancel a car with a workshop cost, and a hand-booked bonus', async () => {
     const purchase = await openingPurchase('V-3');
     // What completing a stock preparation order books on the vehicle.
@@ -417,28 +444,35 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
       .expect(400);
   });
 
-  it('leaves no row in the accounting export', async () => {
+  it('leaves the opening purchases and their costs out of the accounting export, but books the sales', async () => {
     const day = daysAgo(0);
     await closeFinancePeriod(suite.basePrisma, suite.tenantId, day);
 
-    const preview = await post('/finance/accounting-exports/preview')
-      .send({
+    const readiness = await request(suite.app.getHttpServer())
+      .get('/api/finance/accounting-export-readiness')
+      .set('Authorization', bearer())
+      .query({
         legalEntityId: suite.legalEntityId,
         dateFrom: received,
         dateTo: day,
+        limit: 100,
       })
       .expect(200);
 
-    // The three sale invoices of the imported cars, and nothing for the opening purchases.
-    expect(preview.body.documentCount).toBe(3);
-    const text = JSON.stringify(preview.body);
-    const purchases = await suite.prisma.vehiclePurchase.findMany({
-      where: { tenant_id: suite.tenantId },
-      select: { id: true, purchase_number: true },
-    });
-    for (const purchase of purchases) {
-      expect(text).not.toContain(purchase.id);
-      expect(text).not.toContain(purchase.purchase_number);
-    }
+    // AUT-4528: the three sale invoices, their cost of sale, and the cost rows booked or cancelled
+    // in ACP above. Nothing for the opening purchases and costs: the opening balance holds them.
+    const rows = readiness.body.data as { id: string; kind: string }[];
+    expect(rows.map((row) => row.kind).sort()).toEqual([
+      'INVOICE',
+      'INVOICE',
+      'INVOICE',
+      'VEHICLE_COST_OF_SALE',
+      'VEHICLE_COST_OF_SALE',
+      'VEHICLE_COST_OF_SALE',
+      'VEHICLE_PREPARATION_COST',
+      'VEHICLE_PREPARATION_COST',
+      'VEHICLE_PREPARATION_COST',
+      'VEHICLE_PREPARATION_COST',
+    ]);
   });
 });

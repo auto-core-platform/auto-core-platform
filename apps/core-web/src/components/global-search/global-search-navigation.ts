@@ -137,6 +137,18 @@ export function getSettingsSection(
             },
           ]
         : []),
+      // Parts price groups and their import sit below the margin rules (AUT-4354).
+      ...(canReadTab(context.access, 'margin-rules')
+        ? [
+            {
+              href: `${getSettingsSectionPath('margin-rules')}#parts-price-groups`,
+              icon: Settings,
+              label: i18n.t('settings:partsPricing.title'),
+              description: i18n.t('nav:modules.settings'),
+              keywords: i18n.t('settings:partsPricing.keywords'),
+            },
+          ]
+        : []),
       // Section inside the labor tab; owners and admins maintain price groups.
       ...(canManage
         ? [

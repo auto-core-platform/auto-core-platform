@@ -12,6 +12,7 @@ import {
   publishEInvoiceArtifact,
   requiredEInvoiceKinds,
 } from './e-invoice-artifact.js';
+import { EInvoiceHybridRequest } from './e-invoice-hybrid.request.js';
 
 const JOB = 'e-invoice-publication';
 const OPERATION = 'PUBLISH';
@@ -51,6 +52,7 @@ export class EInvoicePublicationService {
     private readonly systemPrisma: SystemPrismaService,
     private readonly requestContext: RequestContextService,
     private readonly storage: PdfStorage,
+    private readonly hybrids: EInvoiceHybridRequest,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE, { name: JOB })
@@ -135,6 +137,7 @@ export class EInvoicePublicationService {
             retry_at: new Date(now.getTime() + HYBRID_RECHECK_MS),
             error_code: AWAITING_HYBRID,
           });
+          await this.hybrids.request(claim.tenant_id, claim.document_id);
           return;
         }
         if (artifact) {
