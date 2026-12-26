@@ -30,6 +30,7 @@ import {
   type PayableInvoice,
   type PayableMatch,
 } from './bank-payable-match.js';
+import { looksCollective } from './bank-collective-match.js';
 import { invoiceDays } from './bank-matching.query.js';
 import {
   compareRankedSuggestions,
@@ -360,6 +361,7 @@ export class BankPayableService {
     const hits = new Set<number>();
     if (!debits.some((debit) => debit !== null)) return hits;
     const secret = readIbanHmacSecret();
+    const all: PayableInvoice[] = [];
     await forEachPayablePage(
       db,
       tenantId,
@@ -369,6 +371,7 @@ export class BankPayableService {
         const invoices = rows.map((row) =>
           toPayableInvoice(row, tenantId, secret),
         );
+        all.push(...invoices);
         debits.forEach((debit, index) => {
           if (
             debit &&
@@ -379,6 +382,10 @@ export class BankPayableService {
         });
       },
     );
+    // AUT-4617: a collection of several bills exceeds every single one.
+    debits.forEach((debit, index) => {
+      if (debit && looksCollective(debit, all)) hits.add(index);
+    });
     return hits;
   }
 
@@ -393,6 +400,8 @@ export class BankPayableService {
         tenant_id: tenantId,
         bank_transaction_id: transferId,
         cancelled_at: null,
+        // AUT-4617: a credit offset of a collective debit moved no money.
+        vendor_credit_note_id: null,
       },
       select: { id: true, purchase_invoice_id: true, amount: true },
       orderBy: { id: 'asc' },
@@ -467,7 +476,10 @@ export class BankPayableService {
     };
   }
 
-  /** Undo: a payment the confirmation booked is cancelled, one recorded by hand is only unlinked. */
+  /**
+   * Undo takes back the whole debit (AUT-4617): a payment the confirmation booked is cancelled, one recorded by hand
+   * is only unlinked, and a used supplier credit gets its amount back.
+   */
   async reverse(context: DebitContext, allocationId?: string) {
     const { tx, transfer, access } = context;
     const payments = await tx.purchaseInvoicePayment.findMany({
@@ -475,10 +487,14 @@ export class BankPayableService {
         tenant_id: access.tenantId,
         bank_transaction_id: transfer.id,
         cancelled_at: null,
-        ...(allocationId ? { id: allocationId } : {}),
       },
     });
-    if (payments.length === 0) throw bankMatchConflict();
+    if (
+      payments.length === 0 ||
+      (allocationId && !payments.some(({ id }) => id === allocationId))
+    ) {
+      throw bankMatchConflict();
+    }
     for (const payment of payments) {
       await this.lockInvoice(tx, access.tenantId, payment.purchase_invoice_id, [
         PurchaseInvoiceStatus.POSTED,
@@ -500,6 +516,19 @@ export class BankPayableService {
             },
       });
       if (changed.count !== 1) throw bankMatchConflict();
+      if (payment.vendor_credit_note_id) {
+        await tx.vendorCreditNote.updateMany({
+          where: {
+            id: payment.vendor_credit_note_id,
+            tenant_id: access.tenantId,
+          },
+          data: {
+            remaining_amount: {
+              increment: payment.amount.plus(payment.discount_amount),
+            },
+          },
+        });
+      }
       if (!payment.bank_linked_existing) {
         await tx.purchaseInvoice.updateMany({
           where: {

@@ -336,6 +336,40 @@
       "public": true,
       "params": []
     },
+    "BANK_COLLECTIVE_BILL_CHANGED": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_CREDIT_CHANGED": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_ONE_PARTIAL": {
+      "public": true,
+      "params": []
+    },
+    "BANK_COLLECTIVE_OTHER_PARTY": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_REST_REASON_REQUIRED": {
+      "public": true,
+      "params": [
+        "difference"
+      ]
+    },
+    "BANK_COLLECTIVE_SUM_MISMATCH": {
+      "public": true,
+      "params": [
+        "difference"
+      ]
+    },
     "BANK_DUPLICATE_MANUAL_PAYMENT": {
       "public": true,
       "params": []

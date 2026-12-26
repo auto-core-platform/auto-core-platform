@@ -12250,6 +12250,85 @@
         ]
       }
     },
+    "/api/bank-reconciliation/transactions/{id}/collective": {
+      "get": {
+        "operationId": "BankReconciliationController_collectiveOptions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankCollectiveOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/confirm-collective": {
+      "post": {
+        "operationId": "BankReconciliationController_confirmCollective",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmBankCollectiveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions/{id}/link-payment": {
       "post": {
         "operationId": "BankReconciliationController_linkPayment",
@@ -62789,6 +62868,208 @@
         },
         "required": [
           "expectedVersion"
+        ]
+      },
+      "BankCollectiveVendorDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "name"
+        ]
+      },
+      "BankCollectiveBillDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-11-10"
+          },
+          "openAmount": {
+            "type": "string"
+          },
+          "discount": {
+            "type": "string",
+            "description": "Cash discount available on the booking day."
+          },
+          "preselected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "number",
+          "dueDate",
+          "openAmount",
+          "discount",
+          "preselected"
+        ]
+      },
+      "BankCollectiveCreditDto": {
+        "type": "object",
+        "properties": {
+          "creditNoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "remainingAmount": {
+            "type": "string"
+          },
+          "preselected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "creditNoteId",
+          "number",
+          "remainingAmount",
+          "preselected"
+        ]
+      },
+      "BankCollectiveOptionsDto": {
+        "type": "object",
+        "properties": {
+          "vendors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCollectiveVendorDto"
+            }
+          },
+          "vendorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "preselection": {
+            "type": "string",
+            "enum": [
+              "REFERENCE",
+              "DUE_DAY",
+              "NONE"
+            ]
+          },
+          "canOverrideSkonto": {
+            "type": "boolean",
+            "description": "Whether the caller may deviate from the discount terms."
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCollectiveBillDto"
+            }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCollectiveCreditDto"
+            }
+          }
+        },
+        "required": [
+          "vendors",
+          "vendorId",
+          "preselection",
+          "canOverrideSkonto",
+          "bills",
+          "credits"
+        ]
+      },
+      "ConfirmCollectiveBillDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "openAmount": {
+            "type": "string",
+            "description": "Open amount the user saw; a change refuses the whole debit."
+          },
+          "discount": {
+            "type": "string",
+            "description": "Cash discount taken on this bill."
+          },
+          "amount": {
+            "type": "string",
+            "description": "Pay only this part of the bill (one bill per debit)."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "openAmount"
+        ]
+      },
+      "ConfirmCollectiveCreditDto": {
+        "type": "object",
+        "properties": {
+          "creditNoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remainingAmount": {
+            "type": "string",
+            "description": "Remaining credit the user saw; it is used up."
+          }
+        },
+        "required": [
+          "creditNoteId",
+          "remainingAmount"
+        ]
+      },
+      "ConfirmBankCollectiveDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmCollectiveBillDto"
+            }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmCollectiveCreditDto"
+            }
+          },
+          "restReason": {
+            "type": "string",
+            "description": "Required to write off a rest up to 0.05."
+          },
+          "skontoNote": {
+            "type": "string",
+            "description": "Required when a discount deviates from the terms of a bill."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "vendorId",
+          "bills"
         ]
       },
       "LinkBankPaymentDto": {
