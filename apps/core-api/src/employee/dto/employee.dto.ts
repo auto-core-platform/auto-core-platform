@@ -102,6 +102,15 @@ export class CreateEmployeeDto {
   @IsUUID()
   userId?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Home site of the initial work schedule; the caller must be a member of it. Without it: the active site.',
+  })
+  @IsOptional()
+  @IsUUID()
+  siteId?: string;
+
   @MotherLanguageCodeField()
   motherLanguageCode?: string | null;
 
@@ -281,6 +290,18 @@ export class EmployeeResponseDto {
 
   @ApiProperty()
   sortOrder!: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Site of the work schedule version in force today (else the first upcoming one). Null without a site and for a colleague without employee.details.read.',
+  })
+  homeSiteId?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  homeSiteName?: string | null;
 
   @ApiPropertyOptional({
     format: 'uuid',

@@ -29847,6 +29847,12 @@ export interface components {
             sortOrder: number;
             /**
              * Format: uuid
+             * @description Site of the work schedule version in force today (else the first upcoming one). Null without a site and for a colleague without employee.details.read.
+             */
+            homeSiteId?: string | null;
+            homeSiteName?: string | null;
+            /**
+             * Format: uuid
              * @description The linked User.id for this employee, or null if not linked.
              */
             userId?: Record<string, never> | null;
@@ -29930,6 +29936,11 @@ export interface components {
              * @description Link this employee to a User account by User.id (Postgres UUID). Required for mechanics so resolveMechanic() can identify them from the session.
              */
             userId?: string | null;
+            /**
+             * Format: uuid
+             * @description Home site of the initial work schedule; the caller must be a member of it. Without it: the active site.
+             */
+            siteId?: string;
             /**
              * @description Preferred source language for this employee voice notes (BCP-47).
              * @example pl-PL

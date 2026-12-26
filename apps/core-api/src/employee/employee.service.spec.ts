@@ -158,6 +158,8 @@ describe('EmployeeService', () => {
       userEmail: null,
       userDisplayName: null,
       loginActive: null,
+      homeSiteId: null,
+      homeSiteName: null,
       motherLanguageCode: null,
       hiredOn: null,
       leaveServiceFrom: null,
@@ -183,6 +185,15 @@ describe('EmployeeService', () => {
       mockPrisma.employee.count.mockResolvedValue(2);
       // The lookup of the caller's own employee record.
       mockPrisma.employee.findFirst.mockResolvedValue({ id: 'emp-1' });
+      mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue(
+        ['emp-1', 'emp-2'].map((id) => ({
+          employee_id: id,
+          effective_from: new Date('2020-01-01T00:00:00.000Z'),
+          site_id: 'site-graz',
+          site: { name: 'Graz' },
+          days: [],
+        })),
+      );
     });
 
     it('lists a colleague to SALES with only name, role and status', async () => {
@@ -198,6 +209,7 @@ describe('EmployeeService', () => {
         ...hidden,
       });
       expect(mine).toMatchObject({
+        homeSiteName: 'Graz',
         userId: 'pg-user-1',
         hiredOn: '2024-03-01',
         annualLeaveMinutes: 12875,
@@ -417,6 +429,34 @@ describe('EmployeeService', () => {
     },
   );
 
+  it('lists the home site of the schedule in force today, read within the tenant', async () => {
+    mockPrisma.employee.findMany.mockResolvedValue([baseEmployee]);
+    mockPrisma.employee.count.mockResolvedValue(1);
+    const version = (from: string, id: string, name: string) => ({
+      employee_id: 'emp-1',
+      effective_from: new Date(`${from}T00:00:00.000Z`),
+      site_id: id,
+      site: { name },
+      days: [],
+    });
+    mockPrisma.employeeWorkSchedule.findMany.mockResolvedValue([
+      version('2020-01-01', 'site-graz', 'Graz'),
+      version('2999-01-01', 'site-wien', 'Wien'),
+    ]);
+
+    const result = await service.findAll({});
+
+    expect(result.data[0]).toMatchObject({
+      homeSiteId: 'site-graz',
+      homeSiteName: 'Graz',
+    });
+    expect(mockPrisma.employeeWorkSchedule.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+      }),
+    );
+  });
+
   it('returns annual allowance when no current-year balance exists', async () => {
     mockPrisma.employee.findMany.mockResolvedValue([baseEmployee]);
     mockPrisma.employee.count.mockResolvedValue(1);
@@ -468,6 +508,7 @@ describe('EmployeeService', () => {
       'tenant-1',
       'emp-new',
       new Date('2026-02-03T00:00:00.000Z'),
+      undefined,
     );
     expect(mockPrisma.employee.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -589,6 +630,7 @@ describe('EmployeeService', () => {
         'tenant-1',
         'emp-new',
         new Date('2026-01-01T00:00:00.000Z'),
+        undefined,
       );
       expect(
         mockScheduleService.defaultAnnualLeaveMinutes,

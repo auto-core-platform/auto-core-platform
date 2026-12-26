@@ -42,12 +42,13 @@ describe('HrWorkScheduleSeeder', () => {
     seeder = new HrWorkScheduleSeeder(siteContext as never);
   });
 
-  const seed = () =>
+  const seed = (siteId?: string) =>
     seeder.seedInitialSchedule(
       transaction as never,
       'tenant-1',
       'employee-1',
       new Date('2026-01-01T00:00:00.000Z'),
+      siteId,
     );
 
   it('seeds the standard full-time model (38.5 h, breaks above 6 h) instead of the opening hours', async () => {
@@ -105,5 +106,38 @@ describe('HrWorkScheduleSeeder', () => {
 
     const data = transaction.employeeWorkSchedule.create.mock.calls[0][0].data;
     expect(data.site_id).toBeNull();
+  });
+
+  const lockedRows = (rows: Array<{ id: string; is_active: boolean }>) => {
+    const query = jest.fn().mockResolvedValue(rows);
+    Object.assign(transaction, { $queryRaw: query });
+    return query;
+  };
+
+  it('seeds the chosen site instead of the active one', async () => {
+    siteContext.listAuthorizedSiteIds.mockResolvedValue([
+      'site-b',
+      'site-graz',
+    ]);
+    const query = lockedRows([{ id: 'site-graz', is_active: true }]);
+
+    await seed('site-graz');
+
+    const data = transaction.employeeWorkSchedule.create.mock.calls[0][0].data;
+    expect(data.site_id).toBe('site-graz');
+    // Locked within the caller's tenant only.
+    expect(query.mock.calls[0]).toContain('tenant-1');
+  });
+
+  it('rejects a chosen site the caller is no member of', async () => {
+    await expect(seed('site-foreign')).rejects.toMatchObject({ status: 422 });
+    expect(transaction.employeeWorkSchedule.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a chosen site that is inactive', async () => {
+    lockedRows([{ id: 'site-b', is_active: false }]);
+
+    await expect(seed('site-b')).rejects.toMatchObject({ status: 422 });
+    expect(transaction.employeeWorkSchedule.create).not.toHaveBeenCalled();
   });
 });
