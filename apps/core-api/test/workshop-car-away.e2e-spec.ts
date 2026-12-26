@@ -172,6 +172,19 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
       where: { tenant_id: tenantId },
     });
     siteId = site.id;
+    // The tests book slots from "now", which must not depend on the weekday CI runs on.
+    const settings = await api()
+      .get('/api/workshop/settings')
+      .set(auth())
+      .expect(200);
+    const openingHours = (settings.body.openingHours as object[]).map(
+      (day) => ({ ...day, isClosed: false }),
+    );
+    await api()
+      .put('/api/workshop/settings')
+      .set(auth())
+      .send({ ...settings.body, openingHours })
+      .expect(200);
     const customer = await prisma.customer.create({
       data: {
         address_street: 'Teststraße 1',
