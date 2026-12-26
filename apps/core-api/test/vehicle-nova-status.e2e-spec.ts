@@ -1,18 +1,17 @@
 import { jest } from '@jest/globals';
-import { TenantMemberRole } from '@prisma/client';
 import { Readable } from 'node:stream';
 import request from 'supertest';
-import { AuthService } from '../src/auth/auth.service.js';
 import { GlobalExceptionFilter } from '../src/common/index.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
+  createSiteRoleBearers,
   createVehicleStockSuite,
   disposeVehicleStockSuite,
   vin,
   type VehicleStockSuite,
+  setSuiteCountry,
 } from './helpers/vehicle-stock-suite.js';
-import { createMemberBearer } from './tenant-test-utils.js';
 
 const ROLES = ['SALES', 'TECH', 'ACCOUNTING'] as const;
 const PDF = Buffer.from('%PDF-1.4\n% NoVA proof\n%%EOF\n');
@@ -42,41 +41,13 @@ describe('Vehicle NoVA status (e2e)', () => {
         stored.set(key, body);
         return undefined as never;
       });
-    jest.spyOn(storage, 'getPdfStream').mockImplementation(
-      async ({ key }) =>
-        ({ stream: Readable.from(stored.get(key)!) }) as never,
-    );
-    const { basePrisma, prisma, tenantId } = suite;
-    const user = await basePrisma.user.findFirstOrThrow({
-      where: { firebaseUid: `e2e-user-${tenantId}` },
-    });
-    for (const role of ROLES) {
-      bearers[role] = await createMemberBearer(
-        basePrisma,
-        suite.app.get(AuthService),
-        {
-          tenantId,
-          firebaseUid: user.firebaseUid ?? '',
-          email: user.email,
-          role: TenantMemberRole.OWNER,
-        },
-        role,
+    jest
+      .spyOn(storage, 'getPdfStream')
+      .mockImplementation(
+        async ({ key }) =>
+          ({ stream: Readable.from(stored.get(key)!) }) as never,
       );
-      const member = await basePrisma.user.findFirstOrThrow({
-        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
-      });
-      await basePrisma.user.update({
-        where: { id: member.id },
-        data: { active_site_id: user.active_site_id },
-      });
-      await prisma.siteMembership.create({
-        data: {
-          tenant_id: tenantId,
-          user_id: member.id,
-          site_id: user.active_site_id as string,
-        },
-      });
-    }
+    Object.assign(bearers, await createSiteRoleBearers(suite, ROLES));
   });
 
   afterAll(async () => {
@@ -303,12 +274,7 @@ describe('Vehicle NoVA status (e2e)', () => {
     const draft = await create('NOVA09', {
       contained_nova_amount: 1450,
     }).expect(201);
-    const setCountry = (country_iso: 'AT' | 'DE') =>
-      suite.prisma.legalEntity.updateMany({
-        where: { tenant_id: suite.tenantId },
-        data: { country_iso },
-      });
-    await setCountry('DE');
+    await setSuiteCountry(suite, 'DE');
     try {
       // Thunks: a supertest request must be awaited before the next one is built.
       for (const call of [
@@ -338,7 +304,7 @@ describe('Vehicle NoVA status (e2e)', () => {
         }),
       ).toBe(0);
     } finally {
-      await setCountry('AT');
+      await setSuiteCountry(suite, 'AT');
     }
   });
 });

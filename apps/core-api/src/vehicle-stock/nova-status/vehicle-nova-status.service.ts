@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import type { Readable } from 'node:stream';
 import { resolvePdfStorageBucket } from '../../common/pdf/pdf-bucket.js';
@@ -13,9 +12,7 @@ import { viennaToday } from '../../finance/receivables/receivables-bucket.js';
 import { getErrorCode } from '../../invoices/invoice-pdf-archive.helpers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
-  assertPurchaseDocument,
-  detectPurchaseDocumentType,
-  purchaseDocumentSha256,
+  readPurchaseDocument,
   sanitizePurchaseDocumentFilename,
 } from '../../purchase/purchase-invoice-document.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
@@ -118,16 +115,7 @@ export class VehicleNovaStatusService {
     vehicleId: string,
     file: UploadedDocument,
   ) {
-    const body = file.buffer;
-    assertPurchaseDocument(body);
-    const type = detectPurchaseDocumentType(body);
-    if (!type) {
-      throw new UnsupportedMediaTypeException({
-        code: 'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED',
-        message: 'Only PDF, JPG and PNG files are allowed',
-      });
-    }
-    const sha256 = purchaseDocumentSha256(body);
+    const { body, type, sha256 } = readPurchaseDocument(file.buffer);
     const key = `vehicle-nova-documents/${tenantId}/${vehicleId}/nova-${sha256}.${type.extension}`;
     try {
       await this.storage.publishImmutableObject({

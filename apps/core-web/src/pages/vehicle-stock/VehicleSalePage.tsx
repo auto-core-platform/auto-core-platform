@@ -354,7 +354,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
             }}
           />
           <CapabilityGate capability="nova">
-            {isDraft ? <NovaUnknownHint vehicle={vehicle} /> : null}
+            <NovaUnknownHint vehicle={vehicle} isDraft={isDraft} />
             <VehicleSaleNovaPreview vehicle={vehicle} />
           </CapabilityGate>
         </div>

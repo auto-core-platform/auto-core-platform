@@ -70574,11 +70574,6 @@
             "nullable": true,
             "maxLength": 100
           },
-          "contained_nova_amount": {
-            "type": "number",
-            "nullable": true,
-            "description": "AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT."
-          },
           "inventory_role": {
             "type": "string",
             "enum": [
@@ -70601,6 +70596,11 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          },
+          "contained_nova_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT."
           }
         }
       },

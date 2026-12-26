@@ -71,6 +71,26 @@ function PaidFields({
   )
 }
 
+/** The inputs that only one status needs: payment details, or the reason for an exemption. */
+function StatusFields(props: Parameters<typeof PaidFields>[0]) {
+  const { t } = useTranslation('vehicleStock')
+  const { form, onChange } = props
+  if (form.status === 'PAID') return <PaidFields {...props} />
+  if (form.status !== 'EXEMPT') return null
+  return (
+    <label className="block space-y-1 text-sm">
+      <span className="text-muted-foreground">{t('nova.reason')} *</span>
+      <Input
+        className="max-sm:min-h-11"
+        aria-required="true"
+        maxLength={500}
+        value={form.reason}
+        onChange={(event) => onChange({ reason: event.target.value })}
+      />
+    </label>
+  )
+}
+
 export function NovaStatusForm({
   vehicleId,
   current,
@@ -126,26 +146,12 @@ export function NovaStatusForm({
           ))}
         </select>
       </label>
-      {form.status === 'PAID' ? (
-        <PaidFields
-          form={form}
-          onChange={(patch) => setForm((previous) => ({ ...previous, ...patch }))}
-          onDateInvalid={setDateInvalid}
-          onFile={setFile}
-        />
-      ) : null}
-      {form.status === 'EXEMPT' ? (
-        <label className="block space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('nova.reason')} *</span>
-          <Input
-            className="max-sm:min-h-11"
-            aria-required="true"
-            maxLength={500}
-            value={form.reason}
-            onChange={(event) => setForm((previous) => ({ ...previous, reason: event.target.value }))}
-          />
-        </label>
-      ) : null}
+      <StatusFields
+        form={form}
+        onChange={(patch) => setForm((previous) => ({ ...previous, ...patch }))}
+        onDateInvalid={setDateInvalid}
+        onFile={setFile}
+      />
       <div className="flex flex-wrap items-start gap-2">
         <div className="space-y-1">
           <RegistryActionButton

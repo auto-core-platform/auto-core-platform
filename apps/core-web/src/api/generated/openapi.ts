@@ -21990,8 +21990,6 @@ export interface components {
              */
             tax_basis?: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
             seller_invoice_number?: string | null;
-            /** @description AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT. */
-            contained_nova_amount?: number | null;
             /** @enum {string} */
             inventory_role?: "USED" | "NEW" | "DEMO";
             location_id?: Record<string, never>;
@@ -22001,6 +21999,8 @@ export interface components {
             siteId?: string;
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
+            /** @description AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT. */
+            contained_nova_amount?: number | null;
         };
         ConfirmVehiclePurchaseTaxDto: {
             /** @enum {string} */
