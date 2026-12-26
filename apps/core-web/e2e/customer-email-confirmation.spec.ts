@@ -183,10 +183,12 @@ test.describe('Consent for a new e-mail address (AUT-4700)', () => {
     const dialog = page.getByRole('alertdialog', { name: deCustomers.consent.newAddress.title.email })
     await expect(dialog).toContainText('jane.neu@example.at')
     const agree = dialog.getByRole('button', { name: deCustomers.consent.newAddress.agree })
-    expect((await agree.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-    const box = await dialog.boundingBox()
-    expect(box!.x).toBeGreaterThanOrEqual(0)
-    expect(box!.x + box!.width).toBeLessThanOrEqual(375)
+    await expect.poll(async () => Math.round((await agree.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await expect(async () => {
+      const box = await dialog.boundingBox()
+      expect(Math.round(box?.x ?? -1)).toBeGreaterThanOrEqual(0)
+      expect(Math.round((box?.x ?? 0) + (box?.width ?? 999))).toBeLessThanOrEqual(375)
+    }).toPass()
     await testInfo.attach('consent-new-email-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await agree.click()
