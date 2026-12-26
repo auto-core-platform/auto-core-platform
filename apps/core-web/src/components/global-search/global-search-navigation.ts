@@ -353,7 +353,7 @@ export function getPaletteSections(
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [withTypedLinks(navigation, context, query), ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
+    [withTypedLinks(navigation, context, query), ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access, currentLocation?.pathname, currentLocation?.search)],
     query,
   )
 }

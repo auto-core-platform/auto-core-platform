@@ -1,3 +1,4 @@
+vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/components/online-booking/OpenBookingRequestsHint', () => ({ OpenBookingRequestsHint: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (original) => ({

@@ -53,6 +53,7 @@ import {
 } from './VehicleSalePreviews'
 import { NovaUnknownHint } from './NovaUnknownHint'
 import { hasInvalidDateText } from '@/components/ui/date-guard'
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 /** The sale from the route (`new` until it is created) and the stock vehicle it sells. */
 function useVehicleSaleRecord() {
@@ -99,10 +100,12 @@ function useVehicleSaleRegistryActions({
   buyerBlocked,
   taxBlocked,
   vehicleOnLoan,
+  internalOrderOpen,
   onDownload,
   onFinalize,
   onCancel,
 }: {
+  internalOrderOpen: boolean
   onCancel: () => void
   purchasePriceMissing: boolean | undefined
   buyerBlocked: boolean
@@ -142,8 +145,9 @@ function useVehicleSaleRegistryActions({
       buyerBlocked,
       taxBlocked,
       vehicleOnLoan,
+      internalOrderOpen,
     }),
-    [buyerBlocked, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
+    [buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize, onCancel }), [navigate, onDownload, onFinalize, onCancel])
   const publishedActions = useMemo(() => {
@@ -262,6 +266,7 @@ function VehicleSaleView({
     tradeInAllowance: currentTradeIn?.purchase_price,
   })
   const { taxScheme, taxBlock } = saleTax(existing, vehicle)
+  const openInternalOrder = existing?.open_internal_order?.order_number
   const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, deposit, openNotices, taxScheme })
 
   useVehicleSaleRegistryActions({
@@ -280,6 +285,7 @@ function VehicleSaleView({
     buyerBlocked: form.buyerBlock.blocked,
     taxBlocked: taxBlock !== null,
     vehicleOnLoan: loan.onLoan !== null,
+    internalOrderOpen: Boolean(openInternalOrder),
     onDownload,
     onFinalize,
     onCancel: cancelDialog.openDialog,
@@ -307,6 +313,7 @@ function VehicleSaleView({
             buyerBlocked: form.buyerBlock.blocked,
             taxBlock,
             vehicleOnLoan: loan.onLoan !== null,
+            openInternalOrder,
           }}
           onDownload={onDownload}
           onFinalize={onFinalize}
@@ -403,6 +410,7 @@ function VehicleSaleView({
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
       <VehicleSaleTradeInValue sale={existing} draft={draft} tradeInRef={tradeInRef} reloadSale={reloadSale} onReload={onRefresh} />
+      <RecordTasksCard type="vehicle_sale" id={existing?.id} />
       <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>
   )

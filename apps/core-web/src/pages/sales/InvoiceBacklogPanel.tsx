@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { billableOrdersKey, useBillableOrders } from '@/api/invoice-backlog'
 import { useCreateInvoiceFromOrder } from '@/api/sales-orders'
 import { useCreateInvoiceFromWorkshopOrder } from '@/api/workshop'
+import { RecallBillingCancelled, withRecallBillingConfirmation } from '@/features/workshop/recall-billing'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
@@ -23,7 +24,7 @@ function BacklogRowItem({ row }: { row: BacklogRow }) {
   const access = useActionAccess()
   const queryClient = useQueryClient()
   const createFromSales = useCreateInvoiceFromOrder()
-  const createFromWorkshop = useCreateInvoiceFromWorkshopOrder()
+  const createFromWorkshop = useCreateInvoiceFromWorkshopOrder(withRecallBillingConfirmation)
   const mutation = row.kind === 'sales' ? createFromSales : createFromWorkshop
   const detailPath = (row.kind === 'sales' ? APP_ROUTE_PATHS.salesOrderDetail : APP_ROUTE_PATHS.workshopOrderDetail).replace(
     ':id',
@@ -42,6 +43,7 @@ function BacklogRowItem({ row }: { row: BacklogRow }) {
         )
       },
       onError: (error) => {
+        if (error instanceof RecallBillingCancelled) return
         toast.error(getErrorMessage(error, t('invoices.list.backlog.createFailed')))
       },
     })

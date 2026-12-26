@@ -263,6 +263,28 @@ test.describe('Vehicle sale positions (AUT-4545)', () => {
   })
 })
 
+test.describe('Vehicle sale internal order (AUT-4551)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN a position of an open order is removed THEN the sale asks what happens to it', async ({ page }, testInfo) => {
+    const order = { id: 'wo-1', order_number: 'WO-2026-0007', open: true }
+    await mockDraftSale(page, {
+      ...soldWithPositions,
+      open_internal_order: { id: order.id, order_number: order.order_number },
+      lines: soldWithPositions.lines.map((line) => (line.id === 'wheels' ? { ...line, internal_order: order } : line)),
+    })
+    await page.goto(`/vehicle-stock/sales/${SALE_ID}`)
+
+    await page.getByRole('button', { name: 'Winterräder auf Alufelgen 17 Zoll entfernen' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('radio', { name: s.lines.internalOrder.remove })).toBeVisible()
+    await expect(dialog.getByRole('radio', { name: s.lines.internalOrder.keep })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: s.lines.remove })).toBeDisabled()
+    await expectNoPageScroll(page)
+    await testInfo.attach('sale-remove-position-on-order-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
 const totals = (count: number, margin: string, net: string) => ({
   count, gross_margin_total: margin, sale_price_total: net, gross_margin_known_count: count,
   gross_margin_unknown_count: 0, gross_margin_average: null,

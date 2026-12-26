@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { VehicleSaleAccessoryPicker } from './VehicleSaleAccessoryPicker'
 import { toLineChange, UNSTORED_CAR_TARGET, useLineTypeLabel, type LineFormValues } from './vehicle-sale-line-form'
 
 const ADDABLE_TYPES = ['ACCESSORY', 'FITTING', 'TRANSFER', 'OTHER', 'DISCOUNT'] as const
@@ -75,12 +76,14 @@ function TypeAndTarget({
 
 /** Adds a position, or changes the one given. */
 export function VehicleSaleLineDialog({
+  saleId,
   line,
   targets,
   pending,
   onSubmit,
   onClose,
 }: {
+  saleId: string
   line: VehicleSaleLine | null
   /** Positions a discount can take, the car first. */
   targets: readonly VehicleSaleLine[]
@@ -108,6 +111,9 @@ export function VehicleSaleLineDialog({
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4" noValidate>
           {line ? null : <TypeAndTarget values={values} targets={targets} onChange={change} />}
+          {!line && values.type === 'ACCESSORY' ? (
+            <VehicleSaleAccessoryPicker saleId={saleId} selectedId={values.catalogItemId} onPick={change} />
+          ) : null}
           <div className="grid gap-2">
             <Label htmlFor="sale-line-description" className={REQUIRED_LABEL_CLASS}>
               {t('sale.lines.name')}
