@@ -151,6 +151,15 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
     const groups = state.bearer === 'CUSTOMER' ? [group('CUSTOMER', 480)] : [group('CUSTOMER', 120), group(state.bearer, 360)]
     return r.fulfill(json({ split_invoicing: true, groups, internal_net: null }))
   })
+  await page.route(route(`/api/invoices/workshop-orders/${ORDER_ID}/payer-options`), (r) => {
+    const proposals = ['WARRANTY', 'GOODWILL'].map((cost_bearer) => ({
+      cost_bearer,
+      payer_customer_id: 'cust-maker',
+      payer_name: 'Hersteller GmbH',
+      source: 'SETTING',
+    }))
+    return r.fulfill(json({ proposals, recall_proposals: proposals, task_payers: [], possible_payers: [] }))
+  })
   await page.route(route('/api/invoices/drafts'), async (r) => {
     state.drafts.push(r.request().postDataJSON())
     await r.fulfill(json({ id: 'inv-draft-1', status: 'DRAFT', invoices: [] }, 201))
