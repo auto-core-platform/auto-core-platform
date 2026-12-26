@@ -932,6 +932,13 @@ describe('RZL accounting export (e2e)', () => {
 
   it('AUT-3274: books the two cost types of one bill on two accounts, the supplier default without a choice', async () => {
     await openFinancePeriod();
+    // Two years back: no other test of this suite puts records into that month.
+    const month = new Date();
+    month.setUTCDate(1);
+    month.setUTCFullYear(month.getUTCFullYear() - 2);
+    const prefix = month.toISOString().slice(0, 7);
+    const dateFrom = `${prefix}-01`;
+    const dateTo = `${prefix}-28`;
     const api = () => request(app.getHttpServer());
     const auth = `Bearer ${authToken}`;
 
@@ -976,8 +983,8 @@ describe('RZL accounting export (e2e)', () => {
         vendorId: vendor.id,
         legalEntityId: atEntityId,
         vendorInvoiceNumber: 'MIETE-3274',
-        invoiceDate: '2026-05-05',
-        dueDate: '2026-05-31',
+        invoiceDate: `${prefix}-05`,
+        dueDate: dateTo,
         items: [
           { description: 'Miete', quantity: 1, unitPrice: 900 },
           {
@@ -1000,15 +1007,13 @@ describe('RZL accounting export (e2e)', () => {
       .set('Authorization', auth)
       .send({})
       .expect(200);
-    await closeFinancePeriod(prisma, tenant.tenantId, '2026-05-31');
+    await closeFinancePeriod(prisma, tenant.tenantId, dateTo);
 
-    const preview = await previewRzlExport('2026-05-01', '2026-05-31').expect(
-      200,
-    );
+    const preview = await previewRzlExport(dateFrom, dateTo).expect(200);
     const run = await generateRzlExport({
       legalEntityId: atEntityId,
-      dateFrom: '2026-05-01',
-      dateTo: '2026-05-31',
+      dateFrom,
+      dateTo,
       previewHash: preview.body.previewHash,
       profileVersion: preview.body.profileVersion,
       idempotencyKey: `rzl-aut3274-${randomUUID()}`,
