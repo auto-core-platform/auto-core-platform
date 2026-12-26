@@ -698,6 +698,9 @@
       "cancelEdit": "Abbrechen",
       "updateFailed": "Urlaubsbuchung konnte nicht geändert werden",
       "editDescription": "Urlaubsbuchung ändern.",
+      "editTitle": "Buchung ändern: {{name}}",
+      "halfDayLost": "Halber Tag entfällt: Jeder Tag zählt ganz.",
+      "updated": "Gespeichert: {{name}}, {{range}}",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} geplanter Auftrag im Zeitraum",
         "title_other": "{{name}}: {{count}} geplante Aufträge im Zeitraum",

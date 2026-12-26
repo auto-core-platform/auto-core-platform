@@ -35235,6 +35235,16 @@
             }
           },
           {
+            "name": "excludeLeaveId",
+            "required": false,
+            "in": "query",
+            "description": "Booking being edited: its minutes do not count as already booked",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "startOn",
             "required": true,
             "in": "query",
@@ -35298,7 +35308,7 @@
             }
           }
         },
-        "summary": "Update leave booking dates or note (OWNER/ADMIN only)",
+        "summary": "Update leave booking dates, type, day part or note (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -98085,6 +98095,27 @@
             "format": "date",
             "example": "2026-09-06",
             "description": "New end date (inclusive, YYYY-MM-DD)"
+          },
+          "leaveType": {
+            "type": "string",
+            "enum": [
+              "VACATION",
+              "TIME_OFF_IN_LIEU",
+              "SICK",
+              "SPECIAL",
+              "VOCATIONAL_SCHOOL",
+              "OTHER"
+            ],
+            "description": "New kind of absence; omitted keeps the current one"
+          },
+          "dayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "description": "New part of the day for a single-day booking; ignored for ranges. Omitted keeps the current one."
           },
           "note": {
             "type": "string",
