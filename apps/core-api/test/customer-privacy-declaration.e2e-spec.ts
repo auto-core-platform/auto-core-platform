@@ -480,12 +480,14 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
     it('WHEN a request failed THEN the read names its error type and no provider code', async () => {
       const customer = await newCustomer();
       const created = await post(customer.id, adminA).expect(201);
+      // Not a bare number: the random ids in the response can contain those digits.
+      const providerCode = 'PROVIDER-3001';
       await prisma.signatureRequest.update({
         where: { id: created.body.id },
         data: {
           status: 'FAILED',
           last_error_type: 'CLIENT_UNKNOWN',
-          last_error_code: '3001',
+          last_error_code: providerCode,
         },
       });
 
@@ -496,7 +498,7 @@ describe('customer privacy declaration signature (e2e, AUT-2734)', () => {
         status: 'FAILED',
         errorType: 'CLIENT_UNKNOWN',
       });
-      expect(JSON.stringify(res.body)).not.toContain('3001');
+      expect(JSON.stringify(res.body)).not.toContain(providerCode);
     });
   });
 

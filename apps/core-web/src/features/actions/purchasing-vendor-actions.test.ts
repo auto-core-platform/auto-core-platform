@@ -260,6 +260,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
         onDeleteItem: vi.fn(),
         onReverseReceipt: vi.fn(),
         onCorrectReceipt: vi.fn(),
+        onReplacePart: vi.fn(),
+        onUndoReplacement: vi.fn(),
       },
       () => 'record',
     )
@@ -375,6 +377,8 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
           onDeleteItem: vi.fn(),
           onReverseReceipt: vi.fn(),
           onCorrectReceipt: vi.fn(),
+          onReplacePart: vi.fn(),
+          onUndoReplacement: vi.fn(),
         })
       : []
 
@@ -415,5 +419,23 @@ describe('purchase order send for an inactive vendor (AUT-2574)', () => {
 
   it('receiving goods of an open order stays possible for an inactive vendor', () => {
     expect(actions.receive.isEnabled(poRecord({ status: 'SENT', vendor: { is_active: false } }))).toBe(true)
+  })
+})
+
+describe('receive without order (AUT-4595)', () => {
+  const { receiveWithoutOrder } = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
+
+  it('is offered to the back office, which may order and receive', () => {
+    expect(receiveWithoutOrder.isAllowed(accessForRole('ADMIN'))).toBe(true)
+  })
+
+  it('is not offered to a mechanic', () => {
+    expect(receiveWithoutOrder.isAllowed(accessForRole('TECH'))).toBe(false)
+  })
+
+  it('opens the page', () => {
+    const navigate = vi.fn()
+    void receiveWithoutOrder.run({}, { navigate })
+    expect(navigate).toHaveBeenCalledWith('/purchase-orders/without-order')
   })
 })

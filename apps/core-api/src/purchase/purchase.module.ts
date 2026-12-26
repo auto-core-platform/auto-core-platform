@@ -28,11 +28,17 @@ import { NotificationSenderModule } from '../notifications/notification-sender.m
 import { PushModule } from '../push/push.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { PurchaseOrderDispatchService } from './purchase-order-dispatch.service.js';
+import { PurchaseReplacementController } from './purchase-replacement.controller.js';
+import { PurchaseReplacementService } from './purchase-replacement.service.js';
 
+import { DirectReceiptController } from './direct-receipt/direct-receipt.controller.js';
+import { DirectReceiptService } from './direct-receipt/direct-receipt.service.js';
 import { OrderFileController } from './order-file/order-file.controller.js';
 import { OrderSetupController } from './order-file/order-setup.controller.js';
 import { OrderFileService } from './order-file/order-file.service.js';
 import { OrderSetupService } from './order-file/order-setup.service.js';
+import { PartCancellationController } from './part-cancellation/part-cancellation.controller.js';
+import { PartCancellationService } from './part-cancellation/part-cancellation.service.js';
 
 @Module({
   imports: [
@@ -49,17 +55,22 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     SalesPickModule,
   ],
   controllers: [
+    DirectReceiptController,
     PurchaseController,
+    PurchaseReplacementController,
     PurchaseInvoiceController,
     VendorUnbilledController,
     VendorCreditNoteController,
     OrderFileController,
     OrderSetupController,
+    PartCancellationController,
   ],
   providers: [
     PurchaseService,
     PurchaseOrderDispatchService,
     PurchaseReceiptService,
+    DirectReceiptService,
+    PurchaseReplacementService,
     PurchaseReceiptReversalService,
     PurchaseInvoiceService,
     PurchaseInvoiceListService,
@@ -72,6 +83,7 @@ import { OrderSetupService } from './order-file/order-setup.service.js';
     PurchaseProposeDraftService,
     OrderFileService,
     OrderSetupService,
+    PartCancellationService,
   ],
   exports: [
     PurchaseService,

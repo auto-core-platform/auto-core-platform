@@ -379,6 +379,18 @@ export class UnbilledReceiptItemDto {
   })
   lastUnitCost!: number | null;
 
+  @ApiProperty({
+    description:
+      'Received without a price: lastUnitCost is only an estimate until a bill sets it.',
+  })
+  priceEstimated!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Delivery note numbers of the receipts of this line.',
+  })
+  deliveryNoteNumbers!: string[];
+
   @ApiProperty({ description: 'Catalog unit of the item (pcs, l, m, kg, set)' })
   unit!: string;
 }

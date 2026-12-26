@@ -173,12 +173,15 @@ export function addReceiptLines(
     catalogItemName: string
     quantityPending: number
     lastUnitCost: number | null
+    priceEstimated?: boolean
     unit: string
   }>,
   taxDefaults: LineTaxDefaults,
 ): BillLine[] {
   const newLinesFromReceipt = unbilledItems
     .filter((item) => item.purchaseOrderId === receiptId)
+    // An estimate is not a price of the order: the field stays empty so the bill's price is typed in.
+    .map((item) => ({ ...item, lastUnitCost: item.priceEstimated ? null : item.lastUnitCost }))
     .map((item) => ({
       tempId: generateId(),
       source: 'receipt' as const,
@@ -552,6 +555,7 @@ export function usePurchaseBillLines(params: {
     catalogItemName: string
     quantityPending: number
     lastUnitCost: number | null
+    priceEstimated?: boolean
     unit: string
   }>
   stagedItem: StagedBillItem | null

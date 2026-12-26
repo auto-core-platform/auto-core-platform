@@ -13,6 +13,7 @@ const setOwnerInTx = jest.fn<AnyFn>().mockResolvedValue(undefined);
 jest.unstable_mockModule('../vehicle/vehicle-party.writer.js', () => ({
   partyWriteContext: (tenantId: string) => ({ tenantId }),
   setOwnerInTx,
+  addPartyInTx: jest.fn(),
 }));
 jest.unstable_mockModule('../site/document-retarget.helpers.js', () => ({
   assertPersistedSiteId: (id: string) => id,
@@ -60,6 +61,7 @@ function setup(sale: ReturnType<typeof buildSale> | null) {
     },
     vehicle: { updateMany: jest.fn<AnyFn>().mockResolvedValue({ count: 1 }) },
     $queryRaw: jest.fn<AnyFn>().mockResolvedValue([]),
+    vehiclePurchaseBill: { findMany: jest.fn<AnyFn>().mockResolvedValue([]) },
     vehicleLedgerEntry: {
       findFirst: jest.fn<AnyFn>().mockResolvedValue({ id: 'ledger-sale-1' }),
     },

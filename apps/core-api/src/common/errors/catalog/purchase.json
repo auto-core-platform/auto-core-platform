@@ -4,6 +4,21 @@
     "de": "Katalogteil nicht gefunden.",
     "public": true
   },
+  "DIRECT_RECEIPT_JOB_CLOSED": {
+    "en": "The workshop order is not open in this site.",
+    "de": "Der Werkstattauftrag ist an diesem Standort nicht offen.",
+    "public": true
+  },
+  "DIRECT_RECEIPT_JOB_WITHOUT_TASK": {
+    "en": "Add a task to the workshop order first.",
+    "de": "Bitte zuerst eine Arbeit im Auftrag anlegen.",
+    "public": true
+  },
+  "DIRECT_RECEIPT_ORDER_LINE_INVALID": {
+    "en": "The chosen order line changed. Please reload.",
+    "de": "Die gewählte Bestellposition hat sich geändert. Bitte neu laden.",
+    "public": true
+  },
   "ORDER_FILE_ALREADY_DOWNLOADED": {
     "en": "This file was already downloaded.",
     "de": "Diese Datei wurde schon heruntergeladen.",
@@ -52,6 +67,26 @@
   "ORDER_SHORT_NUMBERS_USED_UP": {
     "en": "The number range for short order numbers is used up.",
     "de": "Der Nummernkreis für Kurz-Bestellnummern ist aufgebraucht.",
+    "public": true
+  },
+  "PART_CANCELLATION_ARRIVED": {
+    "en": "The goods already arrived.",
+    "de": "Die Ware ist schon da.",
+    "public": true
+  },
+  "PART_CANCELLATION_CONTACT_REQUIRED": {
+    "en": "Enter who you spoke with.",
+    "de": "Bitte angeben, mit wem Sie gesprochen haben.",
+    "public": true
+  },
+  "PART_CANCELLATION_JOB_NOT_WAITING": {
+    "en": "This job no longer waits for the part.",
+    "de": "Dieser Auftrag wartet nicht mehr auf das Teil.",
+    "public": true
+  },
+  "PART_CANCELLATION_NOTHING_OPEN": {
+    "en": "Nothing left to decide. Please reload.",
+    "de": "Hier ist nichts mehr zu entscheiden. Bitte neu laden.",
     "public": true
   },
   "PURCHASE_DOCUMENT_LOCKED": {
@@ -360,6 +395,11 @@
     "de": "Bitte einen Stornogrund angeben.",
     "public": true
   },
+  "PURCHASE_PAYMENT_CANCEL_DATE_INVALID": {
+    "en": "The cancellation day is invalid, in the future or before the payment day.",
+    "de": "Das Stornodatum ist ungültig, liegt in der Zukunft oder vor dem Zahlungsdatum.",
+    "public": true
+  },
   "PURCHASE_PAYMENT_DATE_INVALID": {
     "en": "The payment date is invalid, in the future or before the invoice date.",
     "de": "Das Zahlungsdatum ist ungültig, liegt in der Zukunft oder vor dem Rechnungsdatum.",
@@ -511,6 +551,57 @@
   "VENDOR_CREDIT_NOTE_VENDOR_MISMATCH": {
     "en": "Credit note and bill belong to different suppliers.",
     "de": "Gutschrift und Rechnung gehören zu verschiedenen Lieferanten.",
+    "public": true
+  },
+  "PURCHASE_ORDER_ITEM_REPLACED": {
+    "en": "This line has a replacement part. Undo the replacement first.",
+    "de": "Position hat ein Ersatzteil. Zuerst den Ersatz rückgängig machen.",
+    "public": true
+  },
+  "PURCHASE_REPLACEMENT_CHANGED": {
+    "en": "The order line changed meanwhile. Reload and check again.",
+    "de": "Die Position wurde inzwischen geändert. Bitte neu laden.",
+    "public": true
+  },
+  "PURCHASE_REPLACEMENT_CIRCLE": {
+    "en": "The new part is already replaced by the ordered part. Not saved, that would be a circle.",
+    "de": "Das neue Teil verweist bereits auf das bestellte. Nicht gespeichert (Kreis).",
+    "public": true
+  },
+  "PURCHASE_REPLACEMENT_NOT_FOUND": {
+    "en": "Replacement not found.",
+    "de": "Ersatz nicht gefunden.",
+    "public": true
+  },
+  "PURCHASE_REPLACEMENT_NOT_ONE_TO_ONE": {
+    "en": "\"Applies always\" only works for one part replaced by one part.",
+    "de": "„Gilt immer“ geht nur bei einem Teil gegen ein Teil.",
+    "public": true
+  },
+  "PURCHASE_REPLACEMENT_PART_INCOMPLETE": {
+    "en": "A new part needs a part number and a sales price.",
+    "de": "Neues Teil braucht Teilenummer und Verkaufspreis.",
+    "public": true
+  },
+  "PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED": {
+    "en": "The new part costs more. Choose the customer price.",
+    "de": "Das neue Teil ist teurer. Bitte Kundenpreis wählen.",
+    "public": true,
+    "params": ["oldPrice", "newPrice"]
+  },
+  "PURCHASE_REPLACEMENT_SAME_PART": {
+    "en": "The replacement is the ordered part itself.",
+    "de": "Der Ersatz ist das bestellte Teil selbst.",
+    "public": true
+  },
+  "PURCHASE_REPLACEMENT_SEVERAL_JOBS": {
+    "en": "The replaced lines belong to different orders. Replace them one by one.",
+    "de": "Die Positionen gehören zu verschiedenen Aufträgen. Bitte einzeln ersetzen.",
+    "public": true
+  },
+  "PURCHASE_REPLACEMENT_UNDO_BLOCKED": {
+    "en": "Received, picked or changed since. Reverse the receipt or undo later changes first.",
+    "de": "Eingegangen, entnommen oder geändert. Zuerst stornieren bzw. spätere Änderung zurücknehmen.",
     "public": true
   }
 }

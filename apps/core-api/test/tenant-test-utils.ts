@@ -667,6 +667,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.voiceNoteRateLimit.deleteMany({});
   await tenantPrisma.workshopTask.deleteMany({});
   await tenantPrisma.warrantyClaim.deleteMany({});
+  await tenantPrisma.warrantyApprovalRequest.deleteMany({});
   await tenantPrisma.loanerBooking.deleteMany({});
   await tenantPrisma.loanerVehicle.deleteMany({});
   await tenantPrisma.workshopEstimateApproval.deleteMany({});
@@ -761,6 +762,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.partsPriceRule.deleteMany({});
   await tenantPrisma.partsPriceListItem.deleteMany({});
   await tenantPrisma.partsPriceList.deleteMany({});
+  await tenantPrisma.warrantyBrandSetting.deleteMany({});
   await tenantPrisma.costBearerPayer.deleteMany({});
   await deleteTenantRows(prisma, 'customers', tenantId);
   await tenantPrisma.laborPriceGroupRate.deleteMany({});

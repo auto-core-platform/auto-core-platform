@@ -96,7 +96,11 @@ function rowReversal(item: BankPaymentHistoryItem, reverse: ReverseHandlers) {
   }
   const open = reverse.manual
   if (!open || !item.manual || item.status === 'REVERSED') return undefined
-  return { testId: 'reverse-transfer', actionId: undefined, run: () => open({ id: item.id, credit: isCreditMovement(item) }) }
+  return {
+    testId: 'reverse-transfer',
+    actionId: undefined,
+    run: () => open({ id: item.id, credit: isCreditMovement(item), day: item.bookingDate?.slice(0, 10) }),
+  }
 }
 
 /** Why a row was reversed and, for cash and card payments, by whom. */
@@ -214,7 +218,7 @@ type LoadedProps = {
   canReverseExternal: boolean
 }
 
-type Reversing = { id: string; credit: boolean }
+type Reversing = { id: string; credit: boolean; day?: string }
 
 type ReverseHandlers = {
   manual: ((payment: Reversing) => void) | undefined
@@ -283,6 +287,12 @@ type DialogsProps = {
   onCloseReverse: () => void
 }
 
+/** The transfer the reversal dialog is open for, with the earliest day it can be booked on. */
+function transferReversal(reversing: Reversing | null) {
+  if (!reversing || reversing.credit) return { paymentId: null }
+  return { paymentId: reversing.id, paymentDay: reversing.day }
+}
+
 function CardDialogs({ invoiceId, outstanding, canRecord, credit, canReverse, open, setOpen, reversing, onCloseReverse }: DialogsProps) {
   return (
     <>
@@ -298,7 +308,7 @@ function CardDialogs({ invoiceId, outstanding, canRecord, credit, canReverse, op
       {canReverse ? (
         <ReverseTransferDialog
           invoiceId={invoiceId}
-          paymentId={reversing && !reversing.credit ? reversing.id : null}
+          {...transferReversal(reversing)}
           onClose={onCloseReverse}
         />
       ) : null}

@@ -36,6 +36,8 @@ function periodWhere(period: JournalPeriod): Prisma.PaymentWhereInput[] {
     { transfer_date: days },
     { external_receipt_date: days },
     { bank_transaction: { booking_date: days } },
+    { booked_on: days },
+    { reversed_on: days },
     { status: 'REVERSED', updatedAt: { gte: fromInstant } },
   ];
 }
@@ -67,6 +69,8 @@ export function loadJournalSources(
       external_receipt_date: true,
       reversed_at: true,
       bank_reversed_at: true,
+      reversed_on: true,
+      booked_on: true,
       bank_transaction: { select: { booking_date: true } },
       fiscal_receipts: {
         where: {

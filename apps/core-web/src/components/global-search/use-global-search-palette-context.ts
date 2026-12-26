@@ -242,7 +242,7 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   [APP_ROUTE_PATHS.purchaseOrders]: (c) => {
     const actions = createPurchaseOrderListActions(c.translations.finance)
     return mapRegistryActionsToPalette(
-      [actions.create, actions.filterOverdue],
+      [actions.create, actions.receiveWithoutOrder, actions.filterOverdue],
       c.access,
       {},
       { navigate: c.navigate, onFilterOverdue: () => c.navigate(PURCHASE_ORDER_OVERDUE_HREF) },

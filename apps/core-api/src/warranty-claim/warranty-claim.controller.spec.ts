@@ -12,7 +12,12 @@ import type { WarrantyClaimService } from './warranty-claim.service.js';
 
 describe('WarrantyClaimController', () => {
   let controller: WarrantyClaimController;
-  let pdfService: jest.Mocked<Pick<WarrantyClaimPdfService, 'getPdf' | 'requestGeneration' | 'generateNow'>>;
+  let pdfService: jest.Mocked<
+    Pick<
+      WarrantyClaimPdfService,
+      'getPdf' | 'requestGeneration' | 'generateNow'
+    >
+  >;
 
   beforeEach(() => {
     pdfService = {

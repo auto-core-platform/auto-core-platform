@@ -1343,6 +1343,18 @@
       "public": true,
       "params": []
     },
+    "DIRECT_RECEIPT_JOB_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DIRECT_RECEIPT_JOB_WITHOUT_TASK": {
+      "public": true,
+      "params": []
+    },
+    "DIRECT_RECEIPT_ORDER_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "DRY_RUN_FLAG_INVALID": {
       "public": true,
       "params": []
@@ -4148,6 +4160,22 @@
       "public": true,
       "params": []
     },
+    "PART_CANCELLATION_ARRIVED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_CONTACT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_JOB_NOT_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_NOTHING_OPEN": {
+      "public": true,
+      "params": []
+    },
     "PART_NOT_AVAILABLE": {
       "public": false,
       "params": []
@@ -4611,6 +4639,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_ITEM_REPLACED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
       "public": true,
       "params": []
@@ -4662,6 +4694,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_CANCEL_DATE_INVALID": {
       "public": true,
       "params": []
     },
@@ -4745,6 +4781,45 @@
       "params": []
     },
     "PURCHASE_RECEIPT_REVERSAL_UNLINKED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_REPLACEMENT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_REPLACEMENT_CIRCLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_REPLACEMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_REPLACEMENT_NOT_ONE_TO_ONE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_REPLACEMENT_PART_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED": {
+      "public": true,
+      "params": [
+        "oldPrice",
+        "newPrice"
+      ]
+    },
+    "PURCHASE_REPLACEMENT_SAME_PART": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_REPLACEMENT_SEVERAL_JOBS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_REPLACEMENT_UNDO_BLOCKED": {
       "public": true,
       "params": []
     },
@@ -4991,6 +5066,10 @@
         "field_issues"
       ]
     },
+    "REVERSAL_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "REVIEW_REQUIRED": {
       "public": true,
       "params": []
@@ -5074,6 +5153,10 @@
       "params": []
     },
     "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_CANCEL_REQUEST_NEEDED": {
       "public": true,
       "params": []
     },
@@ -6070,6 +6153,34 @@
         "ownerCustomerId"
       ]
     },
+    "VEHICLE_BILL_ALREADY_SUPPLIER_BILL": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_DOCUMENT_NOT_PDF": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_VAT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
       "params": []
@@ -6482,6 +6593,30 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_BANK_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_DRIVER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_INVOICE_ISSUED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_TRADE_IN_SELLER": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED": {
       "public": true,
       "params": []
@@ -6739,7 +6874,51 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_ANSWER_FILE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_ANSWER_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_CLAIM_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_DEALER_NEEDS_REFUSAL": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_LINE_NOT_ON_ORDER": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NOT_ANSWERED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NOT_APPROVED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NO_DONE_LINES": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_REPLACED": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_DATA_INVALID": {
       "public": true,
       "params": []
     },

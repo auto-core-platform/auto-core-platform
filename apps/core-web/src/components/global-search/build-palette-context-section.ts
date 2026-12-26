@@ -35,7 +35,8 @@ import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/work
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
 import type { NavigateFunction } from 'react-router-dom'
-import type { Invoice, InvoiceListEntry, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
+import type { Invoice, InvoiceListEntry, SalesOrder, Vendor, WarrantyApproval,
+  WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import { createCustomerGdprActions } from '@/features/actions/customer-gdpr-actions'
@@ -73,6 +74,7 @@ import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-
 import { pendingNoticeCode } from '@/components/workshop/ready-email-actions'
 import { createWorkOrderRescheduleNoticeActions } from '@/features/actions/work-order-reschedule-notice-actions'
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
+import { createWarrantyApprovalActions } from '@/features/actions/warranty-approval-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { createTyreOutboundAssignAction, createTyreOutboundRemoveAction, createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
@@ -119,6 +121,7 @@ type PaletteRecords = {
   workOrderDraftHasNoLines?: boolean
   workOrderSignature?: { request: SignatureRequest | null; options: SignatureOptions | null }
   warrantyClaims?: WarrantyClaim[]
+  warrantyApprovals?: WarrantyApproval[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
   loanerFees?: OpenLoanerFee[]
@@ -212,6 +215,34 @@ function signaturePaletteItems(
   )
 }
 
+/** The claims and the approval requests of the order; both open on the order page. */
+function warrantyPaletteItems(
+  input: PaletteSectionInput,
+  order: NonNullable<PaletteSectionInput['records']['order']>,
+  describeOrder: () => string,
+): PaletteContextAction[] {
+  const workshop = input.translations.workshop
+  const claimItems = mapRegistryActionsToPalette(
+    createWarrantyClaimActions(workshop),
+    input.access,
+    { id: order.id, claims: input.records.warrantyClaims ?? [] },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const approvalItems = mapRegistryActionsToPalette(
+    createWarrantyApprovalActions(workshop),
+    input.access,
+    {
+      id: order.id,
+      settled: order.status === 'INVOICED' || order.status === 'CANCELLED',
+      approvals: input.records.warrantyApprovals ?? [],
+    },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  return [...claimItems, ...approvalItems]
+}
+
 function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   const order = input.records.order
   if (!order) return []
@@ -288,13 +319,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
-  const warrantyItems = mapRegistryActionsToPalette(
-    createWarrantyClaimActions(workshop),
-    input.access,
-    { id: order.id, claims: input.records.warrantyClaims ?? [] },
-    input.runContexts.workshop,
-    describeOrder,
-  )
+  const warrantyItems = warrantyPaletteItems(input, order, describeOrder)
   // The order page decides on open: a stored set of the vehicle is not part of the palette record.
   const swapItems = mapRegistryActionsToPalette(
     [createTyreSwapAction(input.translations.inventory)],

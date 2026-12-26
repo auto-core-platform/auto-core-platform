@@ -58,6 +58,13 @@
       "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
     },
     {
+      "operationId": "vehiclePayable.enterBill",
+      "owningHook": "useEnterVehicleBill",
+      "sourceFile": "api/vehicle-purchase-bills.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A supplier bill books cost and debt, dated by the fiscal lock; only the server can decide that."
+    },
+    {
       "operationId": "vehicleNovaStatus.record",
       "owningHook": "useRecordVehicleNovaStatus",
       "sourceFile": "api/vehicle-nova-status.ts",
@@ -303,6 +310,20 @@
       "serverConfirmedReason": "A reversal books stock, order and reservation back and may be refused. The result stays server-confirmed."
     },
     {
+      "operationId": "purchase-order.replace-part",
+      "owningHook": "useReplacePart",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A replacement moves order lines, reservation and customer price and may be refused or ask for a price. The result stays server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.undo-replacement",
+      "owningHook": "useUndoReplacement",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The undo moves stock demand and customer lines back and may be refused. The result stays server-confirmed."
+    },
+    {
       "operationId": "purchase-order.correct-receipt",
       "owningHook": "useCorrectReceipt",
       "sourceFile": "api/purchase-orders.ts",
@@ -315,6 +336,20 @@
       "sourceFile": "api/purchase-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Goods receipt posts stock ledger entries and recomputes the order status. Quantities stay server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.direct-receipt",
+      "owningHook": "useCreateDirectReceipt",
+      "sourceFile": "api/direct-receipt.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates and receives an order in one step: order number, stock ledger entries and job reservation are assigned by the server."
+    },
+    {
+      "operationId": "purchase-order.direct-receipt-check",
+      "owningHook": "useCheckDirectReceipt",
+      "sourceFile": "api/direct-receipt.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Read-only check sent as POST: only the server knows the open orders and booked delivery notes."
     },
     {
       "operationId": "parts-requisition.order-shortages",
@@ -350,6 +385,34 @@
       "sourceFile": "api/counter-parts.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The decision can cancel or delete a supplier order and the server refuses it for goods that arrived."
+    },
+    {
+      "operationId": "part-cancellation.wish",
+      "owningHook": "useSendCancellationWish",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks which lines are still open before it records the wish for the parts department."
+    },
+    {
+      "operationId": "part-cancellation.request",
+      "owningHook": "useRequestCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The request may e-mail the supplier and changes a never-sent draft at once. Neither can be undone by the client."
+    },
+    {
+      "operationId": "part-cancellation.answer",
+      "owningHook": "useAnswerCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A confirmation removes the open quantity from the supplier order and may cancel the whole order."
+    },
+    {
+      "operationId": "part-cancellation.decide",
+      "owningHook": "useDecidePartCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks arrival, waiting jobs and reservations before it accepts the decision."
     },
     {
       "operationId": "purchase-order.item.add",
@@ -707,6 +770,13 @@
       "owningHook": "useCancelVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
+    },
+    {
+      "operationId": "vehicle-stock.sale.financing",
+      "owningHook": "useSaveVehicleSaleFinancing",
+      "sourceFile": "api/vehicle-sale-financing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Financing changes the invoice recipient and the open amounts of customer and bank; checked and calculated by the server."
     },
     {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
@@ -1929,6 +1999,27 @@
       "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
     },
     {
+      "operationId": "workshop.warranty-setting.save",
+      "owningHook": "useSaveWarrantyBrandSetting",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the whole brand setting; the list shows only what it accepted."
+    },
+    {
+      "operationId": "workshop.warranty-setting.delete",
+      "owningHook": "useDeleteWarrantyBrandSetting",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting a brand setting changes which fields draft claims ask for; the list updates only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-answer.import",
+      "owningHook": "useImportWarrantyAnswers",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server can read the file and decide which claims change."
+    },
+    {
       "operationId": "staffTask.create",
       "owningHook": "useCreateStaffTask",
       "sourceFile": "api/staff-tasks.ts",
@@ -1990,6 +2081,34 @@
       "sourceFile": "api/order-files.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Saving, deleting and previewing formats and ordering settings are validated by the server."
+    },
+    {
+      "operationId": "workshop.warranty-approval.create",
+      "owningHook": "useCreateWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the planned lines against the order and assigns the request; the list shows it only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-approval.answer",
+      "owningHook": "useAnswerWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses an answer once a claim was made and recalculates the shares; they show only after it answers."
+    },
+    {
+      "operationId": "workshop.warranty-approval.apply",
+      "owningHook": "useApplyWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Changes who pays order lines; the server alone computes the shares and refuses billed lines."
+    },
+    {
+      "operationId": "workshop.warranty-approval.create-claim",
+      "owningHook": "useCreateClaimFromApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides which lines were done and computes the claimed amount before the claim exists."
     }
   ]
 }

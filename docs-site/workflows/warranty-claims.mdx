@@ -25,6 +25,39 @@ Berater, Administratoren und Inhaber nutzen ihn während des Auftrags. Mechanike
   </Step>
 </Steps>
 
+## Herstellerzusage vor der Reparatur
+
+Muss der Hersteller vor Arbeitsbeginn zustimmen, legen Sie auf demselben Reiter unter **Herstellerzusage** zuerst eine Anfrage an.
+
+<Steps>
+  <Step title="Zusage anfragen">
+    **Zusage anfragen** wählen, Grund und geplante Positionen angeben. Ohne eigenen Betrag gilt die Summe der Positionen. Nicht gewählte Positionen bleiben außen vor; später zur Aufgabe hinzugefügte zählen mit.
+  </Step>
+  <Step title="Antwort erfassen">
+    **Antwort erfassen**: **Zugesagt**, **Teilzusage** oder **Abgelehnt**, dazu Zusagenummer, Gültigkeit, Anteil Teile und Arbeit und ein Höchstbetrag.
+  </Step>
+  <Step title="Kunde informieren und aufteilen">
+    Die Anfrage zeigt, was der Hersteller zahlt und was für Kunde oder Händler bleibt. **Anteile übernehmen** schreibt die Anteile auf die Positionen. Dafür muss die geteilte Abrechnung eingeschaltet sein. Informieren Sie den Kunden vor Arbeitsbeginn.
+  </Step>
+  <Step title="Antrag anlegen">
+    Nach der Reparatur **Antrag anlegen**: Der Antrag übernimmt die Positionen der erledigten Aufgaben und die Zusagenummer.
+  </Step>
+</Steps>
+
+Bei einer Ablehnung gehen die geplanten Positionen mit **An Kunden** oder **An Händler** an den Zahler. **An Händler** braucht die geteilte Abrechnung. Wird es teurer, legt **Mehr anfragen** eine verknüpfte Folgeanfrage an; die alte bleibt sichtbar.
+
+ACP weist darauf hin, wenn die Antwort fehlt, die Arbeit ohne Antwort läuft, die Zusage in drei Tagen endet oder abgelaufen ist oder die Arbeit über dem Höchstbetrag liegt. Nichts davon sperrt den Auftrag. Abgelaufene Zusagen sind auch in der Auftragsliste markiert.
+
+## Angaben je Marke
+
+Unter **Einstellungen → Finanzen → Garantie je Marke** legen Inhaber und Administratoren fest, welche Felder ein Hersteller verlangt (Pflicht, Länge, Codes, Reihenfolge im Portal), seine Anteile und Höchstbeträge und die Spalten seiner Antwortdatei. Marken ohne Einstellung bleiben wie bisher.
+
+- Der Antrag fragt nur die Felder seiner Marke. Jeder Schadensfall ist ein eigener Antrag mit einem Schadensteil und einer Hauptarbeit.
+- Ist eine Arbeit fertig, nennt der Auftrag, was noch fehlt. Die Übergabe wird nicht gesperrt.
+- **Fürs Portal** zeigt alle Werte mit Kopierknopf, **Datei laden** liefert sie als CSV. **Als eingereicht markieren** fragt nach der Nummer des Herstellers.
+- **Antwort einlesen** übernimmt Status, Betrag und Grund aus der Datei und listet unbekannte Nummern.
+- Eingereichte Anträge ändern sich nicht, wenn die Einstellung später geändert wird.
+
 <Check>
 Fälligkeiten der gesetzlichen Gewährleistung für verkaufte Fahrzeuge werden separat unter **Gewährleistung fällig** geführt — siehe [Gewährleistung fällig](/workflows/statutory-warranty-due).
 </Check>

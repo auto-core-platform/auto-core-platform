@@ -128,7 +128,9 @@ export function toReservationResponse(
   };
 }
 
-function lineQuantities(line: ShortageLine) {
+export function lineQuantities(
+  line: Pick<ShortageLine, 'quantity' | 'parts_reservations'>,
+) {
   const consumedQuantity = line.parts_reservations.reduce(
     (sum, reservation) => sum.add(reservation.quantity_consumed),
     ZERO,

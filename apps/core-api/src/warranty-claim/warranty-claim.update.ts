@@ -1,0 +1,153 @@
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  Prisma,
+  WarrantyClaimStatus,
+  WorkshopLineItemType,
+} from '@prisma/client';
+import type { UpdateWarrantyClaimDto } from './dto/warranty-claim.dto.js';
+import {
+  WARRANTY_DATA_INVALID,
+  normalizeWarrantyData,
+} from './warranty-claim.data.js';
+import {
+  WARRANTY_CLAIM_ERROR_CODES,
+  isWarrantyClaimContentEditable,
+} from './warranty-claim.rules.js';
+import type { WarrantyClaimRow } from './warranty-claim.mapper.js';
+import { loadBrandConfig } from './warranty-context.loader.js';
+
+function sorted(data: unknown): string {
+  return JSON.stringify(
+    Object.entries((data ?? {}) as Record<string, unknown>)
+      .filter(([, value]) => String(value).trim() !== '')
+      .map(([key, value]) => [key, String(value).trim()])
+      .sort(([a], [b]) => a.localeCompare(b)),
+  );
+}
+
+function changed(next: string | null | undefined, current: string | null) {
+  return next !== undefined && next !== current;
+}
+
+export interface NextClaimFields {
+  /** Lines or brand values changed, which only a draft allows. */
+  contentChanged: boolean;
+  /** The columns to write; checked against the brand setting. */
+  data: Prisma.WarrantyClaimUpdateManyMutationInput;
+}
+
+/** AUT-4583: what a save changes in the brand fields of a claim, and the values to store. */
+export async function nextClaimFields(
+  tx: Prisma.TransactionClient,
+  { tenantId, siteId }: { tenantId: string; siteId: string },
+  current: WarrantyClaimRow & { workshop_order_id: string },
+  dto: UpdateWarrantyClaimDto,
+  linesChanged: boolean,
+): Promise<NextClaimFields> {
+  const data: Prisma.WarrantyClaimUpdateManyMutationInput = {};
+  const dataChanged =
+    dto.data !== undefined && sorted(dto.data) !== sorted(current.claim_data);
+  // A submitted claim is locked anyway, so its values are not checked against today's setting.
+  if (dataChanged && isWarrantyClaimContentEditable(current.status)) {
+    const order = await tx.workshopOrder.findFirst({
+      where: {
+        id: current.workshop_order_id,
+        tenant_id: tenantId,
+        site_id: siteId,
+      },
+      select: { vehicle: { select: { make_brand_id: true } } },
+    });
+    const config = await loadBrandConfig(
+      tx,
+      tenantId,
+      order?.vehicle?.make_brand_id,
+    );
+    data.claim_data = normalizeWarrantyData(dto.data ?? {}, config);
+  }
+  const approved = dto.approvedAmountNet;
+  const approvedChanged =
+    approved !== undefined &&
+    (approved?.toFixed(2) ?? null) !==
+      (current.approved_amount_net?.toFixed(2) ?? null);
+  if (approvedChanged) {
+    if (current.status === WarrantyClaimStatus.CLOSED) {
+      throw new ConflictException({
+        code: WARRANTY_CLAIM_ERROR_CODES.CLOSED,
+        message: 'A closed warranty claim is read-only.',
+      });
+    }
+    data.approved_amount_net =
+      approved === null ? null : new Prisma.Decimal(approved);
+  }
+  return {
+    contentChanged:
+      linesChanged ||
+      dataChanged ||
+      changed(dto.causingPartLineItemId, current.causing_part_line_item_id) ||
+      changed(dto.mainLabourLineItemId, current.main_labour_line_item_id),
+    data,
+  };
+}
+
+const CASE_LINES = [
+  {
+    dtoKey: 'causingPartLineItemId',
+    column: 'causing_part_line_item_id',
+    type: WorkshopLineItemType.PART,
+  },
+  {
+    dtoKey: 'mainLabourLineItemId',
+    column: 'main_labour_line_item_id',
+    type: WorkshopLineItemType.LABOR,
+  },
+] as const;
+
+/**
+ * Writes the brand fields after the lines are in place. The causing part and the main labour line must
+ * be lines of this claim; one that left the claim is cleared.
+ */
+export async function syncDamageCaseLines(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  claimId: string,
+  dto: UpdateWarrantyClaimDto,
+  data: Prisma.WarrantyClaimUpdateManyMutationInput,
+): Promise<void> {
+  const lines = await tx.warrantyClaimLine.findMany({
+    where: { tenant_id: tenantId, warranty_claim_id: claimId },
+    select: { workshop_task_line_item_id: true, line_type: true },
+  });
+  const claim = await tx.warrantyClaim.findFirstOrThrow({
+    where: { id: claimId, tenant_id: tenantId },
+    select: {
+      causing_part_line_item_id: true,
+      main_labour_line_item_id: true,
+    },
+  });
+  const write = { ...data };
+  for (const { dtoKey, column, type } of CASE_LINES) {
+    const requested = dto[dtoKey];
+    const id = requested === undefined ? claim[column] : requested;
+    const fits = lines.some(
+      (line) =>
+        line.workshop_task_line_item_id === id && line.line_type === type,
+    );
+    if (id && !fits && requested) {
+      throw new UnprocessableEntityException({
+        code: WARRANTY_DATA_INVALID,
+        message: 'Pick a line of this claim with the right type.',
+        field: dtoKey,
+      });
+    }
+    const value = fits ? id : null;
+    if (value !== claim[column]) write[column] = value;
+  }
+  if (Object.keys(write).length === 0) return;
+  await tx.warrantyClaim.updateMany({
+    where: { id: claimId, tenant_id: tenantId },
+    data: write,
+  });
+}

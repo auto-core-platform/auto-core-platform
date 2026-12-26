@@ -42,7 +42,9 @@ import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
+import { ApprovalOrderNotice } from "@/features/workshop/warranty-approvals/ApprovalOrderNotice";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
+import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadinessNotice";
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
@@ -176,6 +178,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           facts={<OrderFactsBar order={order} />}
           notices={
             <>
+              <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
               <OrderOpenLoanerNotice order={order} />
@@ -225,6 +228,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           isLocked={isLocked}
           invoiceWarning={
             <>
+              <ApprovalOrderNotice order={order} />
               <ClaimBillingWarning order={order} />
               <BillingOpenFindingsHint order={order} hasIssuedInvoice={checkout.hasIssuedInvoice} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
               <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
@@ -328,6 +332,7 @@ function OrderDialogs({
           isLoadingPreview={cancel.isLoadingPreview}
           previewError={cancel.previewError}
           customerNotice={cancel.customerNotice}
+          onOrder={cancel.onOrder}
           onClose={cancel.close}
           onConfirm={() => void cancel.confirm()}
         />

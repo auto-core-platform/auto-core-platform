@@ -63,6 +63,8 @@ import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { PartBlockerList } from '@/features/workshop/components/PartBlockerList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
+import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
+import { useOnOrderPartLineRemoval } from './useOnOrderPartLineRemoval'
 import { partBlockerLabel } from '@/features/workshop/part-blockers'
 import { runUndoIssue } from '@/features/workshop/run-part-line-action'
 import { UndoIssueBinDialog } from '@/features/workshop/components/UndoIssueBinDialog'
@@ -75,6 +77,7 @@ import {
 } from '@/components/ui/command'
 import { Button } from '@/components/ui/button'
 import { LineVatField, type LineVat } from '@/components/workshop/LineVatField'
+import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
@@ -96,6 +99,8 @@ export interface TaskLineItem {
   description: string
   /** The mechanic's own request text (AUT-2309). */
   requestedText?: string | null
+  replacesItemNo?: string | null
+  replacementListPrice?: number | string | null
   qty: number
   unitPrice: number
   /** Price incl. VAT of a gross-priced line; dropped when the net price is edited. */
@@ -590,6 +595,7 @@ function TaskLineItemRow({
         <div className='space-y-1'>
           <div className='text-muted-foreground'>{stripLeadingNoBrand(item.description)}</div>
           <RequestedTextNote requestedText={item.requestedText} description={item.description} />
+          <ReplacedPartNote replacesItemNo={item.replacesItemNo} listPrice={item.replacementListPrice} unitPrice={item.unitPrice} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
           <LinePriceDetails item={item} readOnly={readOnly} onDiscount={(percent) => updateLineItemDiscount(item.id, percent)} />
           <StandardFeeAutoBadge auto={item.standardFeeAuto} />
@@ -951,6 +957,7 @@ export function TaskLineItemEditor({
     useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
   const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } =
     useStagedLineRemove(lineItems, removeLineItem, onLineItemsChange)
+  const onOrderRemoval = useOnOrderPartLineRemoval(lineItems, !readOnly)
 
   const normalizedSearchQuery = searchQuery.trim()
   const showSuggestions = !stagedLineItem && normalizedSearchQuery.length >= 2
@@ -1072,7 +1079,7 @@ export function TaskLineItemEditor({
                   taskId={taskId}
                   lineError={lineError}
                   tw={tw}
-                  removeLineItem={handleRemoveLineItem}
+                  removeLineItem={(id) => onOrderRemoval.remove(id, () => handleRemoveLineItem(id))}
                   updateLaborActualHours={updateLaborActualHours}
                   updateLineItemQuantity={updateLineItemQuantity}
                   updateLineItemUnitPrice={updateLineItemUnitPrice}
@@ -1118,6 +1125,7 @@ export function TaskLineItemEditor({
       </div>
 
       <StagedLineRemoveDialog line={linePendingReturnRemove} onClose={closeReturnRemove} onConfirm={confirmReturnRemove} />
+      <OnOrderRemoveDialog {...onOrderRemoval.dialog} />
     </div>
   )
 }

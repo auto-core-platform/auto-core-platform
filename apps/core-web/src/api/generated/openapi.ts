@@ -603,6 +603,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/direct-receipt/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open orders with the same parts and an earlier receipt with the same delivery note number */
+        post: operations["DirectReceiptController_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/direct-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Goods receipt without a purchase order */
+        post: operations["DirectReceiptController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -835,6 +869,57 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["PurchaseController_updateItem"];
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/items/{itemId}/replacement-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Successor, typed article and customer price for a replacement */
+        get: operations["PurchaseReplacementController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm that the supplier replaced ordered part numbers */
+        post: operations["PurchaseReplacementController_replace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/replacements/{replacementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Undo a replacement before the new part was received */
+        delete: operations["PurchaseReplacementController_undo"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/purchase-invoices": {
@@ -1327,6 +1412,118 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["OrderSetupController_removeSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/on-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_onOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/wish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_wish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/request-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_requestDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_decide"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6574,6 +6771,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-purchase-bills/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Received cars without a supplier bill (AUT-4605) */
+        get: operations["VehiclePurchaseBillController_missing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-bills/{purchaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseBillController_reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-bills/{purchaseId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePurchaseBillController_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales": {
         parameters: {
             query?: never;
@@ -6681,6 +6927,22 @@ export interface paths {
         put: operations["VehicleSaleController_setMarginWaiver"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/financing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleSaleController_setFinancing"];
+        post?: never;
+        delete: operations["VehicleSaleController_removeFinancing"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7320,6 +7582,166 @@ export interface paths {
         get: operations["WarrantyClaimController_downloadPdf"];
         put?: never;
         post: operations["WarrantyClaimController_requestPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyApprovalController_list"];
+        put?: never;
+        post: operations["WarrantyApprovalController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-approvals/{requestId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["WarrantyApprovalController_answer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-approvals/{requestId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyApprovalController_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-approvals/{requestId}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyApprovalController_createClaim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/warranty-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyFieldsController_listSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/warranty-settings/{brandId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["WarrantyFieldsController_saveSetting"];
+        post?: never;
+        delete: operations["WarrantyFieldsController_removeSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyFieldsController_readiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyFieldsController_fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/transfer-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyFieldsController_transferFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/warranty-answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyFieldsController_importAnswers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14939,6 +15361,70 @@ export interface components {
             /** @description Minimum retention of audit entries in years */
             retentionYears: number;
         };
+        CheckDirectReceiptDto: {
+            /** Format: uuid */
+            vendorId: string;
+            deliveryNoteNumber?: string;
+            catalogItemIds: string[];
+        };
+        DirectReceiptDuplicateDto: {
+            purchaseOrderId: string;
+            orderNumber: string;
+            /** @example 2026-12-09 */
+            receivedOn: string;
+        };
+        DirectReceiptOpenLineDto: {
+            catalogItemId: string;
+            purchaseOrderItemId: string;
+            purchaseOrderId: string;
+            orderNumber: string;
+            openQuantity: number;
+            /** @description Workshop order the open line is already reserved for. */
+            jobOrderNumber: string | null;
+            /** @description Customer (sales) order the open line was ordered for. Its goods are set aside for that order, not for a job. */
+            salesOrderNumber: string | null;
+            /** @description Net unit cost of the order line. It applies when set; a typed cost only fills a line without one. */
+            unitCost: number | null;
+        };
+        CheckDirectReceiptResponseDto: {
+            duplicate: components["schemas"]["DirectReceiptDuplicateDto"] | null;
+            openLines: components["schemas"]["DirectReceiptOpenLineDto"][];
+        };
+        DirectReceiptLineDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            quantity: number;
+            /** @description Net unit cost. Omit when unknown: the cost is estimated until the supplier bill sets it. */
+            unitCost?: number;
+            /**
+             * Format: uuid
+             * @description Open order line of this supplier that the part belongs to. It is received there; a quantity above its open rest goes on the new order.
+             */
+            purchaseOrderItemId?: string;
+        };
+        CreateDirectReceiptDto: {
+            /** Format: uuid */
+            vendorId: string;
+            deliveryNoteNumber: string;
+            /** @example 2026-12-09 */
+            receivedOn?: string;
+            /**
+             * Format: uuid
+             * @description Workshop order the new parts are reserved for.
+             */
+            workshopOrderId?: string;
+            /** Format: uuid */
+            warehouseRootId?: string;
+            lines: components["schemas"]["DirectReceiptLineDto"][];
+        };
+        DirectReceiptOrderDto: {
+            id: string;
+            orderNumber: string;
+        };
+        DirectReceiptResponseDto: {
+            /** @description Orders that received goods; the new one (if any) is first. */
+            orders: components["schemas"]["DirectReceiptOrderDto"][];
+        };
         PurchaseOrderItemDto: {
             /**
              * @description Catalog item ID
@@ -15015,6 +15501,15 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseOrderStatus: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "CANCELLED";
+        PurchaseOrderReplacementRefDto: {
+            replacementId: string;
+            /** @description The other order line. */
+            itemId: string;
+            sku: string;
+            name: string;
+            /** @description Units of the ordered part replaced. */
+            quantity: number;
+        };
         /** @enum {string} */
         PartsReservationStatus: "OPEN" | "ORDERED" | "STAGED" | "FULFILLED" | "CANCELLED";
         PurchaseOrderJobReservationDto: {
@@ -15052,11 +15547,19 @@ export interface components {
             quantity_over_accepted: number;
             /** @description Over-delivery returned to the vendor */
             quantity_rejected: number;
+            /** @description Ordered units of this line replaced by other parts. */
+            quantity_replaced?: number;
+            /** @description New order lines that replace units of this line. */
+            replaced_by?: components["schemas"]["PurchaseOrderReplacementRefDto"][];
+            /** @description Order lines this line replaces. */
+            replaces?: components["schemas"]["PurchaseOrderReplacementRefDto"][];
             /**
              * @description Purchase price per unit; null while no price is known.
              * @example 12.50
              */
             unit_cost: string | null;
+            /** @description Received without a price: unit_cost is only an estimate until a posted bill sets it. */
+            cost_estimated?: boolean;
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
             /** @description Counter order this line was ordered for. */
@@ -15069,6 +15572,8 @@ export interface components {
         };
         PurchaseOrderResponseDto: {
             id: string;
+            /** @description Created by a goods receipt without a purchase order. */
+            without_order?: boolean;
             vendor_id: string;
             vendor: components["schemas"]["VendorResponseDto"];
             status: components["schemas"]["PurchaseOrderStatus"];
@@ -15260,6 +15765,64 @@ export interface components {
              * @example 25.5
              */
             unitCost?: number;
+        };
+        ReplacementArticleDto: {
+            catalogItemId: string;
+            sku: string;
+            name: string;
+            retailPrice: string;
+        };
+        ReplacementCustomerPriceDto: {
+            /** @enum {string} */
+            kind: "workshop" | "counter";
+            documentNumber: string;
+            unitPrice: string;
+            /** @description The customer approved an estimate or an offer: price stays. */
+            approved: boolean;
+        };
+        ReplacementPreviewDto: {
+            /** @description Units of the line still open for replacement. */
+            openQuantity: number;
+            replacedQuantity: number;
+            successor: components["schemas"]["ReplacementArticleDto"] | null;
+            /** @description Article with the typed number. */
+            match: components["schemas"]["ReplacementArticleDto"] | null;
+            customer: components["schemas"]["ReplacementCustomerPriceDto"] | null;
+        };
+        /** @enum {string} */
+        PurchaseReplacementSource: "SUPPLIER_CONFIRMATION" | "GOODS_RECEIPT" | "MANUAL";
+        ReplacedOrderLineDto: {
+            itemId: string;
+            /** @description Units of the ordered part that are replaced. */
+            quantity: number;
+            /** @description Units of this line already replaced when the dialog was opened; 409 if it changed meanwhile. */
+            expectedReplaced: number;
+        };
+        ReplacementPartDto: {
+            /** @description Existing article; otherwise `sku` names the new part. */
+            catalogItemId?: string;
+            sku?: string;
+            name?: string;
+            /** @description Quantity of the new part that will arrive. */
+            quantity: number;
+            /** @description Purchase price from the supplier. */
+            unitCost?: number;
+            /** @description List price from the supplier (new article only). */
+            listPrice?: number;
+            /** @description Sales price of a new article; required when the supplier gives no list price. */
+            salesPrice?: number;
+        };
+        CreateReplacementDto: {
+            source: components["schemas"]["PurchaseReplacementSource"];
+            oldLines: components["schemas"]["ReplacedOrderLineDto"][];
+            newParts: components["schemas"]["ReplacementPartDto"][];
+            /** @description "Applies always": store the successor in the catalog. */
+            remember?: boolean;
+            /**
+             * @description Customer price when nothing was approved and the new part costs more.
+             * @enum {string}
+             */
+            priceDecision?: "KEEP" | "NEW";
         };
         /** @enum {string} */
         PurchaseTaxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
@@ -15509,6 +16072,11 @@ export interface components {
         CancelPurchaseInvoicePaymentDto: {
             /** @description Blank values are rejected with a specific error code. */
             reason: string;
+            /**
+             * @description Day of the cancellation (YYYY-MM-DD), checked against the lock date. Defaults to today.
+             * @example 2026-12-10
+             */
+            cancelledOn?: string;
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
@@ -15523,6 +16091,10 @@ export interface components {
             quantityPending: number;
             /** @description Order unit cost; null while the order line has no price. */
             lastUnitCost: number | null;
+            /** @description Received without a price: lastUnitCost is only an estimate until a bill sets it. */
+            priceEstimated: boolean;
+            /** @description Delivery note numbers of the receipts of this line. */
+            deliveryNoteNumbers: string[];
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };
@@ -15745,6 +16317,97 @@ export interface components {
             brandPrefix?: string | null;
             shortNumberFrom?: number | null;
             shortNumberTo?: number | null;
+        };
+        PartCancellationOriginDto: {
+            /** @enum {string} */
+            type: "WORKSHOP" | "COUNTER";
+            id: string;
+            number: string;
+        };
+        PartCancellationDto: {
+            purchaseOrderItemId: string;
+            purchaseOrderId: string;
+            purchaseOrderNumber: string;
+            vendorName: string;
+            sku: string;
+            partName: string;
+            /** @description Open quantity: ordered and not received. */
+            quantity: string;
+            unit: string;
+            /** @enum {string} */
+            state: "OPEN" | "REQUESTED" | "ARRIVED" | "CONFIRMED" | "REFUSED" | "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGNED";
+            /** @description False for a draft that was never sent. */
+            sent: boolean;
+            /** @description The job or customer order no longer needs the part. */
+            abandoned: boolean;
+            origin: components["schemas"]["PartCancellationOriginDto"] | null;
+            /** @enum {string|null} */
+            wish: "CANCEL" | "ANY" | null;
+            /** Format: date */
+            expectedDate: string | null;
+            /** @enum {string|null} */
+            channel: "EMAIL" | "PORTAL" | "PHONE" | null;
+            contactName: string | null;
+            /** Format: date-time */
+            requestedAt: string | null;
+            costAmount: string | null;
+            costNote: string | null;
+        };
+        OnOrderPartDto: {
+            purchaseOrderItemId: string;
+            workshopLineItemId: string | null;
+            salesOrderItemId: string | null;
+            partName: string;
+            sku: string;
+            vendorName: string;
+            /** @enum {string} */
+            state: "DRAFT" | "ORDERED" | "PARTIAL";
+            /** Format: date */
+            expectedDate: string | null;
+            quantity: string;
+            unit: string;
+        };
+        PartCancellationWishDto: {
+            purchaseOrderItemIds: string[];
+            /** @enum {string} */
+            wish: "CANCEL" | "ANY";
+        };
+        WaitingJobDto: {
+            workshopTaskLineItemId: string;
+            orderNumber: string;
+        };
+        PartCancellationRequestDraftDto: {
+            /** @enum {string} */
+            channel: "EMAIL" | "PORTAL" | "PHONE";
+            recipientEmail: string | null;
+            /** @description Text to copy into the portal. */
+            text: string;
+            waitingJobs: components["schemas"]["WaitingJobDto"][];
+        };
+        RequestPartCancellationDto: {
+            /** @description A note only, never charged. */
+            costAmount?: number;
+            costNote?: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "PORTAL" | "PHONE";
+            /** @description Who was called (channel PHONE). */
+            contactName?: string;
+            recipientEmail?: string;
+            /** @enum {string} */
+            language?: "de" | "en";
+        };
+        AnswerPartCancellationDto: {
+            /** @description A note only, never charged. */
+            costAmount?: number;
+            costNote?: string;
+            /** @enum {string} */
+            answer: "CONFIRMED" | "REFUSED";
+        };
+        DecidePartCancellationDto: {
+            /** @enum {string} */
+            decision: "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGN" | "ACKNOWLEDGE";
+            /** @description The waiting job (REASSIGN). */
+            workshopTaskLineItemId?: string;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -19472,7 +20135,7 @@ export interface components {
         };
         BankMatchReasonDto: {
             /** @enum {string} */
-            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
+            code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "CONTRACT_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR" | "IBAN_MATCHES_VENDOR" | "SKONTO_AMOUNT" | "PAYMENT_ALREADY_RECORDED";
             value: string;
         };
         BankSuggestionDto: {
@@ -19655,6 +20318,12 @@ export interface components {
              * @description Reverse this allocation. Without an ID, reverse the latest confirmation or restore an ignored transaction.
              */
             allocationId?: string;
+            /**
+             * Format: date
+             * @description AUT-4612: booking day of the reversal of an invoice payment, today if omitted. Not before the payment, not in the future, not in a locked period.
+             * @example 2026-12-14
+             */
+            reversalDate?: string;
         };
         IgnoreBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -20024,6 +20693,8 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            replaces_item_no?: string | null;
+            replacement_list_price?: string | null;
             line_discount_type?: components["schemas"]["DiscountType"] | null;
             /** @example 10.00 */
             line_discount_value?: string | null;
@@ -20204,6 +20875,8 @@ export interface components {
             partName: string;
             quantity: string;
             receivedQuantity: string;
+            /** @description The supplier already knows of the order. */
+            sent: boolean;
         };
         CounterOrderStatusDto: {
             lines: components["schemas"]["CounterStatusLineDto"][];
@@ -21404,6 +22077,10 @@ export interface components {
             description: string;
             /** @description The mechanic's own request text kept after linking a catalog article. */
             requestedText?: string | null;
+            /** @description Part number this line was ordered as before the supplier replaced it. */
+            replacesItemNo?: string | null;
+            /** @description List price of the replacement while the customer price stayed as agreed. */
+            replacementListPrice?: string | null;
             qty: number;
             /** @description Quantity already staged or consumed (order detail and pick list); open to pick = qty - pickedQty. */
             pickedQty?: number;
@@ -21590,6 +22267,8 @@ export interface components {
             estimateState?: "DRAFT" | "PENDING" | "APPROVED" | "DECLINED" | "EXPIRED" | "DEVIATES" | null;
             /** @description AUT-4022: what the order hangs on and since when; set on list rows, null for invoiced and cancelled orders. */
             blocker?: components["schemas"]["WorkshopOrderBlockerDto"] | null;
+            /** @description List rows only: a manufacturer approval of this order is past its last valid day. */
+            warrantyApprovalExpired?: boolean;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             vehicle_id: string;
@@ -23784,6 +24463,24 @@ export interface components {
             /** @description Decimal string */
             outstanding: string;
         };
+        VehiclePayableBillDto: {
+            invoice_number: string;
+            /** Format: date */
+            invoice_date: string;
+            /** @description Decimal string */
+            gross: string;
+            /** @description Decimal string: bill minus the received price */
+            difference: string;
+            /** @enum {string} */
+            decision: "ACCEPTED" | "COMPLAINT";
+            /**
+             * Format: date
+             * @description Day the difference was booked; later than the bill in a locked month
+             */
+            booking_date: string | null;
+            /** @description Sold under the margin scheme before the bill */
+            tax_check_required: boolean;
+        };
         VehiclePayableLoanDto: {
             bank: string | null;
             /** @description Decimal string */
@@ -23815,6 +24512,11 @@ export interface components {
             offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
             methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
             contract: components["schemas"]["VehiclePayableContractDto"] | null;
+            bill: components["schemas"]["VehiclePayableBillDto"] | null;
+            /** @description The car takes a supplier bill and has none yet */
+            can_enter_bill: boolean;
+            /** @description VAT contained in the received price while a bill can be entered (decimal string) */
+            included_vat: string | null;
             /** @description Loan on the car that the seller declared as open */
             open_loan: components["schemas"]["VehiclePayableLoanDto"] | null;
         };
@@ -23832,6 +24534,21 @@ export interface components {
         };
         CancelVehiclePayablePaymentDto: {
             reason: string;
+        };
+        MissingVehicleBillRowDto: {
+            id: string;
+            purchase_number: string;
+            seller_name: string;
+            vehicle: string;
+            /** @description Decimal string */
+            amount: string;
+            /** Format: date-time */
+            received_at: string;
+            age_days: number;
+        };
+        MissingVehicleBillPageDto: {
+            data: components["schemas"]["MissingVehicleBillRowDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
         };
         CreateVehicleSaleDto: {
             vehicle_id: string;
@@ -23925,6 +24642,35 @@ export interface components {
         };
         SetVehicleSaleMarginWaiverDto: {
             waived: boolean;
+        };
+        /** @enum {string} */
+        VehicleSaleFinancingKind: "LOAN" | "LEASING";
+        /** @enum {string} */
+        VehicleSaleFinancingState: "REQUESTED" | "APPROVED" | "REFUSED" | "PAPERS_SENT" | "PAID_OUT";
+        UpsertVehicleSaleFinancingDto: {
+            kind: components["schemas"]["VehicleSaleFinancingKind"];
+            state: components["schemas"]["VehicleSaleFinancingState"];
+            /** @description Loan: the bank. */
+            bank_name?: string | null;
+            /** @description Loan: amount the bank pays. */
+            financed_amount?: number | null;
+            /**
+             * Format: uuid
+             * @description Leasing: the company that buys and gets the invoice.
+             */
+            leasing_company_id?: string;
+            /**
+             * Format: uuid
+             * @description Leasing: who drives the car.
+             */
+            driver_customer_id?: string;
+            contract_number?: string | null;
+            /** Format: date */
+            approval_valid_until?: string | null;
+            /** Format: date */
+            contract_ends_on?: string | null;
+            /** Format: date */
+            planned_handover_on?: string | null;
         };
         ConfirmedTradeInDto: {
             /** @description VIN of the confirmed trade-in vehicle. */
@@ -24158,6 +24904,7 @@ export interface components {
             credit_note_id: string | null;
             credit_note_number: string | null;
             credit_note_reversal?: boolean;
+            supplier_bill_correction?: boolean;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -24485,6 +25232,13 @@ export interface components {
              * @example 1250.00
              */
             claimedAmountNet: string | null;
+            data: {
+                [key: string]: string;
+            };
+            causingPartLineItemId: string | null;
+            mainLabourLineItemId: string | null;
+            /** @description EUR, net */
+            approvedAmountNet: string | null;
             /**
              * @description EUR, net; sum of the affected lines
              * @example 1250.00
@@ -24536,6 +25290,16 @@ export interface components {
             claimedAmountNet?: number | null;
             /** @description Labor and part lines of this workshop order that the claim covers. Replaces the current set. */
             lineItemIds?: string[];
+            /** @description Values of the brand's claim fields. Replaces the stored values. */
+            data?: {
+                [key: string]: string;
+            };
+            /** @description The part line of this claim that caused the damage. One only. */
+            causingPartLineItemId?: string | null;
+            /** @description The main labour line of this damage case. */
+            mainLabourLineItemId?: string | null;
+            /** @description Amount the manufacturer approved, EUR net. */
+            approvedAmountNet?: number | null;
             /** @enum {string} */
             status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description Claim reference at the OEM, typed in by the advisor. */
@@ -24546,6 +25310,170 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+        };
+        WarrantyApprovalLineResponseDto: {
+            lineItemId: string;
+            taskId: string;
+            /** @enum {string} */
+            type: "LABOR" | "PART" | "FEE";
+            itemNo: string;
+            description: string;
+            /**
+             * @description EUR, net, when asked
+             * @example 89.90
+             */
+            netAmount: string;
+        };
+        WarrantyApprovalProposalDto: {
+            /** @description EUR, net; current lines of the repair tasks */
+            workNet: string;
+            manufacturerNet: string;
+            manufacturerPartsNet: string;
+            manufacturerLaborNet: string;
+            /** @description What the customer or the dealer pays */
+            restNet: string;
+            overMaximumNet: string;
+        };
+        WarrantyApprovalResponseDto: {
+            id: string;
+            workshopOrderId: string;
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+            /** @enum {string} */
+            status: "ASKED" | "APPROVED" | "APPROVED_IN_PART" | "REFUSED";
+            reason: string;
+            plannedLines: components["schemas"]["WarrantyApprovalLineResponseDto"][];
+            plannedAmountNet: string;
+            /** @example 2026-12-26 */
+            askedOn: string;
+            approvalNumber: string | null;
+            validUntil: string | null;
+            partsSharePct: string | null;
+            laborSharePct: string | null;
+            maxAmountNet: string | null;
+            previousRequestId: string | null;
+            claimId: string | null;
+            /** @description A later, approved request replaces this one */
+            superseded: boolean;
+            /** @description Order lines the request covers now: the planned ones and those added to their tasks later */
+            coveredLineIds: string[];
+            hints: ("AWAITING_ANSWER" | "WORK_STARTED_WITHOUT_ANSWER" | "ENDS_SOON" | "EXPIRED" | "OVER_MAXIMUM")[];
+            proposal: components["schemas"]["WarrantyApprovalProposalDto"] | null;
+        };
+        WarrantyApprovalListResponseDto: {
+            data: components["schemas"]["WarrantyApprovalResponseDto"][];
+        };
+        CreateWarrantyApprovalDto: {
+            /** @enum {string} */
+            type: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+            reason: string;
+            /** @description Planned labor and part lines of this workshop order. */
+            lineItemIds: string[];
+            /** @description EUR, net; defaults to the sum of the planned lines. */
+            plannedAmountNet?: number;
+            /** @description Day asked, YYYY-MM-DD; defaults to today. */
+            askedOn?: string;
+            /** @description The earlier request this one asks a higher amount for. */
+            previousRequestId?: string;
+        };
+        AnswerWarrantyApprovalDto: {
+            /** @enum {string} */
+            status: "APPROVED" | "APPROVED_IN_PART" | "REFUSED";
+            approvalNumber?: string | null;
+            /** @example 2027-01-31 */
+            validUntil?: string | null;
+            partsSharePct?: number | null;
+            laborSharePct?: number | null;
+            /** @description Highest work amount in EUR, net, the approval covers. */
+            maxAmountNet?: number | null;
+        };
+        ApplyWarrantyApprovalDto: {
+            /**
+             * @description Who pays what the manufacturer does not. DEALER only after a refusal.
+             * @enum {string}
+             */
+            restPayer: "CUSTOMER" | "DEALER";
+        };
+        WarrantyFieldSettingDto: {
+            /** @enum {string} */
+            key: "vin" | "firstRegistration" | "orderNumber" | "dealerNumber" | "parts" | "labourHours" | "complaint" | "causeCorrection" | "claimedAmount" | "mileage" | "technician" | "advisor" | "repairStart" | "repairEnd" | "claimType" | "faultCode" | "causeCode" | "conditionCode" | "damageCode" | "labourCode" | "causingPart" | "mainLabour" | "failureDate" | "photo" | "approvalNumber" | "approvalMethod" | "approvalComment" | "resubmissionComment" | "externalWorkAmount" | "externalBillNumber" | "partFittedDate" | "partFittedMileage" | "originalInvoiceNumber";
+            required: boolean;
+            maxLength?: number;
+            codes?: string[];
+        };
+        WarrantySharesDto: {
+            parts?: number;
+            labour?: number;
+            external?: number;
+        };
+        WarrantyMaxAmountsDto: {
+            parts?: number;
+            labour?: number;
+            external?: number;
+        };
+        WarrantyAnswerColumnsDto: {
+            numberColumn: string;
+            statusColumn: string;
+            amountColumn?: string;
+            reasonColumn?: string;
+            approvedValues: string[];
+            rejectedValues: string[];
+        };
+        WarrantyBrandConfigDto: {
+            dealerNumber?: string;
+            /** @description In the order of the manufacturer portal. */
+            fields: components["schemas"]["WarrantyFieldSettingDto"][];
+            shares: components["schemas"]["WarrantySharesDto"];
+            maxAmounts: components["schemas"]["WarrantyMaxAmountsDto"];
+            answer?: components["schemas"]["WarrantyAnswerColumnsDto"];
+        };
+        WarrantyBrandSettingResponseDto: {
+            brandId: number;
+            brandName: string;
+            config: components["schemas"]["WarrantyBrandConfigDto"];
+        };
+        WarrantyBrandSettingListResponseDto: {
+            data: components["schemas"]["WarrantyBrandSettingResponseDto"][];
+        };
+        WarrantyReadinessEntryDto: {
+            claimId: string;
+            missing: ("vin" | "firstRegistration" | "orderNumber" | "dealerNumber" | "parts" | "labourHours" | "complaint" | "causeCorrection" | "claimedAmount" | "mileage" | "technician" | "advisor" | "repairStart" | "repairEnd" | "claimType" | "faultCode" | "causeCode" | "conditionCode" | "damageCode" | "labourCode" | "causingPart" | "mainLabour" | "failureDate" | "photo" | "approvalNumber" | "approvalMethod" | "approvalComment" | "resubmissionComment" | "externalWorkAmount" | "externalBillNumber" | "partFittedDate" | "partFittedMileage" | "originalInvoiceNumber")[];
+        };
+        WarrantyReadinessResponseDto: {
+            data: components["schemas"]["WarrantyReadinessEntryDto"][];
+        };
+        WarrantyFieldValueDto: {
+            /** @enum {string} */
+            key: "vin" | "firstRegistration" | "orderNumber" | "dealerNumber" | "parts" | "labourHours" | "complaint" | "causeCorrection" | "claimedAmount" | "mileage" | "technician" | "advisor" | "repairStart" | "repairEnd" | "claimType" | "faultCode" | "causeCode" | "conditionCode" | "damageCode" | "labourCode" | "causingPart" | "mainLabour" | "failureDate" | "photo" | "approvalNumber" | "approvalMethod" | "approvalComment" | "resubmissionComment" | "externalWorkAmount" | "externalBillNumber" | "partFittedDate" | "partFittedMileage" | "originalInvoiceNumber";
+            value: string;
+        };
+        WarrantyShareWarningDto: {
+            /** @enum {string} */
+            category: "parts" | "labour" | "external" | "total";
+            /** @description EUR, net */
+            limit: string;
+            /** @description EUR, net */
+            amount: string;
+        };
+        WarrantyClaimFieldsResponseDto: {
+            /** @description Empty when the brand has no setting. */
+            fields: components["schemas"]["WarrantyFieldSettingDto"][];
+            values: components["schemas"]["WarrantyFieldValueDto"][];
+            missing: ("vin" | "firstRegistration" | "orderNumber" | "dealerNumber" | "parts" | "labourHours" | "complaint" | "causeCorrection" | "claimedAmount" | "mileage" | "technician" | "advisor" | "repairStart" | "repairEnd" | "claimType" | "faultCode" | "causeCode" | "conditionCode" | "damageCode" | "labourCode" | "causingPart" | "mainLabour" | "failureDate" | "photo" | "approvalNumber" | "approvalMethod" | "approvalComment" | "resubmissionComment" | "externalWorkAmount" | "externalBillNumber" | "partFittedDate" | "partFittedMileage" | "originalInvoiceNumber")[];
+            warnings: components["schemas"]["WarrantyShareWarningDto"][];
+            brandId: number | null;
+            answerFile: boolean;
+        };
+        WarrantyAnswerSkippedDto: {
+            number: string;
+            /** @enum {string} */
+            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "CONFLICTING_ROWS";
+        };
+        WarrantyAnswerImportResponseDto: {
+            updated: number;
+            unchanged: number;
+            unknown: string[];
+            skipped: components["schemas"]["WarrantyAnswerSkippedDto"][];
         };
         MechanicVehicleDto: {
             id: string;
@@ -30966,6 +31894,18 @@ export interface components {
             amount: string;
             /** @description Short reference. No personal data. */
             reference: string;
+            /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
+            fromFinancer?: boolean;
+        };
+        ReverseRecordedTransferDto: {
+            /** @description Trimmed, not empty. */
+            reason: string;
+            /**
+             * Format: date
+             * @description Booking day of the reversal, today if omitted. Not before the transfer, not in the future, not in a locked period.
+             * @example 2026-12-14
+             */
+            reversalDate?: string;
         };
         ReverseTransferPaymentDto: {
             /** @description Trimmed, not empty. */
@@ -30986,6 +31926,8 @@ export interface components {
             amount: string;
             /** @description Short reference. No personal data. */
             reference: string;
+            /** @description Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part. */
+            fromFinancer?: boolean;
         };
         RecordCreditOffsetDto: {
             /** Format: uuid */
@@ -33879,6 +34821,55 @@ export interface operations {
             };
         };
     };
+    DirectReceiptController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckDirectReceiptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckDirectReceiptResponseDto"];
+                };
+            };
+        };
+    };
+    DirectReceiptController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. The same key with the same body books once. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDirectReceiptDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectReceiptResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseController_findAll: {
         parameters: {
             query?: {
@@ -34361,6 +35352,76 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
                 };
+            };
+        };
+    };
+    PurchaseReplacementController_preview: {
+        parameters: {
+            query?: {
+                /** @description Part number the supplier named. */
+                number?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplacementPreviewDto"];
+                };
+            };
+        };
+    };
+    PurchaseReplacementController_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReplacementDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseReplacementController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                replacementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -35270,6 +36331,163 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_list: {
+        parameters: {
+            query?: {
+                purchaseOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartCancellationDto"][];
+                };
+            };
+        };
+    };
+    PartCancellationController_onOrder: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+                workshopLineItemIds?: string;
+                workshopOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnOrderPartDto"][];
+                };
+            };
+        };
+    };
+    PartCancellationController_wish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartCancellationWishDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_requestDraft: {
+        parameters: {
+            query?: {
+                language?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartCancellationRequestDraftDto"];
+                };
+            };
+        };
+    };
+    PartCancellationController_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestPartCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerPartCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecidePartCancellationDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {
@@ -44909,6 +46127,86 @@ export interface operations {
             };
         };
     };
+    VehiclePurchaseBillController_missing: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingVehicleBillPageDto"];
+                };
+            };
+        };
+    };
+    VehiclePurchaseBillController_reconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, at most 10 MB
+                     */
+                    file: string;
+                    invoiceNumber: string;
+                    /** Format: date */
+                    invoiceDate: string;
+                    net: number;
+                    vat: number;
+                    /** @enum {string} */
+                    decision: "ACCEPTED" | "COMPLAINT";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
+    VehiclePurchaseBillController_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     VehicleSaleController_create: {
         parameters: {
             query?: never;
@@ -45101,6 +46399,48 @@ export interface operations {
                 "application/json": components["schemas"]["SetVehicleSaleMarginWaiverDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_setFinancing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertVehicleSaleFinancingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_removeFinancing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -46296,6 +47636,281 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPdfGenerationResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyApprovalController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyApprovalListResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyApprovalController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWarrantyApprovalDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyApprovalResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyApprovalController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerWarrantyApprovalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyApprovalResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyApprovalController_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyWarrantyApprovalDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyApprovalResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyApprovalController_createClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_listSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyBrandSettingListResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_saveSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brandId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarrantyBrandConfigDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyBrandSettingResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_removeSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brandId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarrantyFieldsController_readiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyReadinessResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_fields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimFieldsResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_transferFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_importAnswers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    brandId: number;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyAnswerImportResponseDto"];
                 };
             };
         };
@@ -55729,7 +57344,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
+                "application/json": components["schemas"]["ReverseRecordedTransferDto"];
             };
         };
         responses: {

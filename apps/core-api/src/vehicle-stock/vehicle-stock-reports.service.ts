@@ -11,6 +11,7 @@ import {
   VehicleInventoryRole,
   VehicleListingVatDisplay,
   VehiclePurchaseStatus,
+  VehicleLedgerEntryType,
   VehicleSaleStatus,
   VehicleStockStatus,
   VehicleTaxScheme,
@@ -51,6 +52,8 @@ import {
   creditEntryMargin,
   marginCreditNoteSelect,
   sumCreditEntries,
+  billCorrectionSelect,
+  toBillCorrectionEntry,
   toCreditEntry,
   toReversalEntry,
   type MarginCreditEntry,
@@ -712,9 +715,31 @@ export class VehicleStockReportsService {
         reversal_date: { gte: start, lte: end },
       }),
     ]);
-    const credits = [
+    const corrections = await this.prisma.vehicleLedgerEntry.findMany({
+      where: {
+        tenant_id: tenantId,
+        entry_type: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+        posting_date: { gte: start, lte: end },
+        vehicle_sale: {
+          is: {
+            ...saleRelationWhere,
+            cost_basis_snapshot: { not: null },
+            invoice: {
+              is: {
+                tenant_id: tenantId,
+                site_id: siteId,
+                status: periodInvoiceWhere.status,
+              },
+            },
+          },
+        },
+      },
+      select: billCorrectionSelect(tenantId),
+    });
+    const credits: MarginCreditEntry[] = [
       ...creditNotes.map(toCreditEntry),
       ...reversals.map(toReversalEntry),
+      ...corrections.map(toBillCorrectionEntry),
     ];
     return { periodInvoiceWhere, saleRelationWhere, credits };
   }
@@ -1117,9 +1142,10 @@ function toCreditReportRow(
     invoice_id: invoice.id,
     invoice_number: invoice.invoice_number,
     invoice_date: entry.note.date.toISOString(),
-    credit_note_id: entry.note.id,
-    credit_note_number: entry.note.credit_number,
+    credit_note_id: entry.billCorrection ? null : entry.note.id,
+    credit_note_number: entry.billCorrection ? null : entry.note.credit_number,
     ...(entry.reversal ? { credit_note_reversal: true } : {}),
+    ...(entry.billCorrection ? { supplier_bill_correction: true } : {}),
     sale_price: entry.net.toFixed(2),
     cost_basis_snapshot: entry.cost?.toFixed(2) ?? null,
     gross_margin_eur: creditEntryMargin(entry)?.toFixed(2) ?? null,

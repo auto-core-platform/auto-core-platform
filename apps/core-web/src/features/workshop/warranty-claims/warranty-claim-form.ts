@@ -85,6 +85,11 @@ export type WarrantyClaimDraft = {
   externalReference: string
   decisionDate: string
   decisionNote: string
+  /** AUT-4583: values of the brand's claim fields. */
+  data: Record<string, string>
+  causingPartLineItemId: string
+  mainLabourLineItemId: string
+  approvedAmount: string
 }
 
 export function draftFromClaim(claim: WarrantyClaim): WarrantyClaimDraft {
@@ -97,6 +102,10 @@ export function draftFromClaim(claim: WarrantyClaim): WarrantyClaimDraft {
     externalReference: claim.externalReference ?? '',
     decisionDate: claim.decisionDate ?? '',
     decisionNote: claim.decisionNote ?? '',
+    data: claim.data ?? {},
+    causingPartLineItemId: claim.causingPartLineItemId ?? '',
+    mainLabourLineItemId: claim.mainLabourLineItemId ?? '',
+    approvedAmount: claim.approvedAmountNet ?? '',
   }
 }
 
@@ -144,6 +153,33 @@ export function linesClaimedElsewhere(
   return claimed
 }
 
+function sameData(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
+  return [...keys].every((key) => (a[key] ?? '') === (b[key] ?? ''))
+}
+
+/** The brand values of a draft that differ from the saved ones. */
+function brandFieldPatch(saved: WarrantyClaimDraft, next: WarrantyClaimDraft): UpdateWarrantyClaimPayload {
+  const payload: UpdateWarrantyClaimPayload = {}
+  if (!sameData(next.data, saved.data)) {
+    // A decimal still being typed ("12.") is sent as far as it is readable.
+    payload.data = Object.fromEntries(
+      Object.entries(next.data).map(([key, value]) => [key, value.replace(/[.]$/, '')]),
+    )
+  }
+  if (next.causingPartLineItemId !== saved.causingPartLineItemId) {
+    payload.causingPartLineItemId = next.causingPartLineItemId || null
+  }
+  if (next.mainLabourLineItemId !== saved.mainLabourLineItemId) {
+    payload.mainLabourLineItemId = next.mainLabourLineItemId || null
+  }
+  if (next.approvedAmount !== saved.approvedAmount) {
+    const amount = parseClaimedAmount(next.approvedAmount)
+    if (amount.valid) payload.approvedAmountNet = amount.value
+  }
+  return payload
+}
+
 /**
  * The autosave payload: only the fields that differ from the last saved draft. An amount that does
  * not parse is left out until it is fixed. Returns null when nothing needs saving.
@@ -152,7 +188,7 @@ export function buildClaimPatch(
   saved: WarrantyClaimDraft,
   next: WarrantyClaimDraft,
 ): UpdateWarrantyClaimPayload | null {
-  const payload: UpdateWarrantyClaimPayload = {}
+  const payload = brandFieldPatch(saved, next)
 
   if (next.type !== saved.type) payload.type = next.type
   if (next.complaint !== saved.complaint) payload.complaint = blankToNull(next.complaint)

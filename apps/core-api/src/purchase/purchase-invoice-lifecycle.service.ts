@@ -5,6 +5,10 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  applyBilledCosts,
+  markCostsEstimatedAgain,
+} from './direct-receipt/direct-receipt.bill-cost.js';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
@@ -14,12 +18,11 @@ import {
 } from './purchase-invoice.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
-import {
-  assertNotInLockedFiscalPeriod,
-  lockFinanceSettingsAndLoadLockDate,
-} from '../finance/fiscal-lock.helpers.js';
-import { billLegalEntityIds } from './purchase-bill-entities.js';
 import { resolvePostingDate } from './purchase-posting-date.js';
+import {
+  assertBillPeriodOpen,
+  lockBillLockDate,
+} from './purchase-invoice-period.js';
 import { assertNotSettledVehiclePurchase } from '../vehicle-stock/payables/vehicle-payable-bill-guard.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
@@ -31,41 +34,6 @@ export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
   ALREADY_REVERSED: 'PURCHASE_INVOICE_ALREADY_REVERSED',
   COUNTER_ENTRY_DATE_INVALID: 'PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID',
 } as const;
-
-/**
- * AUT-2878: posting or cancelling a bill changes the books of the period of its posting date (AUT-4613), so the
- * lock dates of its legal entities apply. Returns the latest of them, the one that closes the most days.
- */
-async function lockBillLockDate(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  invoiceId: string,
-): Promise<Date | null> {
-  const entityIds = await billLegalEntityIds(tx, tenantId, invoiceId);
-  if (entityIds.size === 0) {
-    return lockFinanceSettingsAndLoadLockDate(tx, tenantId, null);
-  }
-  let latest: Date | null = null;
-  for (const entityId of entityIds) {
-    const lockDate = await lockFinanceSettingsAndLoadLockDate(
-      tx,
-      tenantId,
-      entityId,
-    );
-    if (lockDate && (!latest || lockDate > latest)) latest = lockDate;
-  }
-  return latest;
-}
-
-async function assertBillPeriodOpen(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  invoiceId: string,
-  postingDate: Date,
-): Promise<void> {
-  const lockDate = await lockBillLockDate(tx, tenantId, invoiceId);
-  assertNotInLockedFiscalPeriod(postingDate, lockDate);
-}
 
 function fail(code: string, message: string): never {
   throw new BadRequestException({ code, message });
@@ -191,6 +159,7 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
+      await applyBilledCosts(tx, tenantId, id);
       return { success: true };
     });
   }
@@ -277,6 +246,7 @@ export class PurchaseInvoiceLifecycleService {
         where: { purchase_invoice_id: id, tenant_id: tenantId },
       });
       await releaseOrderQuantities(tx, tenantId, lines);
+      await markCostsEstimatedAgain(tx, tenantId, id);
 
       const result = await tx.purchaseInvoice.updateMany({
         where: {
@@ -422,6 +392,7 @@ export class PurchaseInvoiceLifecycleService {
       });
 
       await releaseOrderQuantities(tx, tenantId, original.lines);
+      await markCostsEstimatedAgain(tx, tenantId, original.id);
 
       return created;
     });

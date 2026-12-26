@@ -44,6 +44,8 @@ const PAYMENT_SELECT = {
   transfer_date: true,
   transfer_reference: true,
   reversed_at: true,
+  reversed_on: true,
+  booked_on: true,
   invoice: {
     select: {
       invoice_number: true,
@@ -134,7 +136,8 @@ function pendingWhere(
 /** The statement fields of a line; a transfer recorded by hand carries its own value date and reference. */
 function sourceFields(payment: ExportPayment) {
   const statement = payment.bank_transaction;
-  const day = statement?.booking_date ?? payment.transfer_date;
+  const day =
+    payment.booked_on ?? statement?.booking_date ?? payment.transfer_date;
   return {
     bankReference: statement?.bank_ref ?? '',
     referenceText:
@@ -164,6 +167,10 @@ function entryFields(payment: ExportPayment, reversalOf: Map<string, string>) {
     reversesBatchId: batchId,
     amount: payment.amount.negated().toFixed(2),
     entryAt: reversedAt(payment),
+    // AUT-4612: a reversal has its own booking day.
+    ...(payment.reversed_on
+      ? { bookingDate: payment.reversed_on.toISOString().slice(0, 10) }
+      : {}),
   } as const;
 }
 

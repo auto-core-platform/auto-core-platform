@@ -25,6 +25,7 @@ import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.serv
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
 import { VehiclePurchaseOpeningService } from './vehicle-purchase-opening.service.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
+import { VehicleSaleFinancingService } from './financing/vehicle-sale-financing.service.js';
 import { VehicleSaleInternalOrderService } from './lines/vehicle-sale-internal-order.service.js';
 import { VehicleSaleAccessoryService } from './lines/vehicle-sale-accessory.service.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
@@ -33,6 +34,8 @@ import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
 import { VehiclePayableController } from './payables/vehicle-payable.controller.js';
 import { VehiclePayableService } from './payables/vehicle-payable.service.js';
+import { VehiclePurchaseBillController } from './bills/vehicle-purchase-bill.controller.js';
+import { VehiclePurchaseBillService } from './bills/vehicle-purchase-bill.service.js';
 import { VehicleNovaStatusController } from './nova-status/vehicle-nova-status.controller.js';
 import { VehicleNovaStatusService } from './nova-status/vehicle-nova-status.service.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
@@ -82,6 +85,7 @@ import {
     VehicleOrderController,
     AnkaufvertragController,
     VehiclePayableController,
+    VehiclePurchaseBillController,
     VehicleSaleController,
     VehicleStockController,
     VehicleNovaStatusController,
@@ -99,9 +103,11 @@ import {
     VehiclePurchaseOpeningService,
     VehiclePayableService,
     VehiclePayableContractService,
+    VehiclePurchaseBillService,
     VehicleNovaStatusService,
     VehicleSaleTaxService,
     VehicleSaleLineService,
+    VehicleSaleFinancingService,
     VehicleSaleInternalOrderService,
     VehicleSaleAccessoryService,
     VehicleSaleService,

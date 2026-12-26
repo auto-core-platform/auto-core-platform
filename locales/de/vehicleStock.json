@@ -102,7 +102,9 @@
       "PURCHASE": "Ankauf",
       "WORKSHOP_COST": "Werkstattkosten",
       "ADJUSTMENT": "Korrektur",
-      "SALE": "Verkauf"
+      "SALE": "Verkauf",
+      "PURCHASE_CORRECTION": "Ankauf: Abweichung laut Rechnung",
+      "COST_OF_SALE_CORRECTION": "Verkauf: Abweichung laut Rechnung"
     },
     "ledgerAmount": "Betrag",
     "saveFailed": "Speichern fehlgeschlagen",
@@ -492,7 +494,9 @@
       "irreversible": "Die Rechnung ist danach nicht mehr änderbar.",
       "confirmLabel": "Ausstellen bestätigen",
       "openNotice": "Warnung: {{label}} „{{title}}“ offen.",
-      "loanerReservation": "Warnung: Ersatzwagen für {{name}} ab {{from}} reserviert."
+      "loanerReservation": "Warnung: Ersatzwagen für {{name}} ab {{from}} reserviert.",
+      "financingNotApproved": "Achtung: Die Finanzierung ist nicht genehmigt. Trotzdem fortfahren?",
+      "financingNotPaid": "Achtung: Die Bank hat noch nicht bezahlt."
     },
     "purchasePriceMissing": "Gesperrt: kein Einkaufspreis gespeichert",
     "priceUnclear": "Verkaufspreis prüfen.",
@@ -506,7 +510,59 @@
     },
     "taxUnconfirmed": "Steuerfall im Ankauf noch offen.",
     "taxUnconfirmedLink": "Ankauf öffnen",
-    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen"
+    "blockedTaxUnconfirmed": "Steuerfall im Ankauf noch offen",
+    "financing": {
+      "heading": "Zahlungsart",
+      "ownMoney": "Eigenes Geld",
+      "edit": "Kredit oder Leasing",
+      "change": "Finanzierung ändern",
+      "title": "Kredit oder Leasing",
+      "hintLabel": "Hinweis zur Finanzierung",
+      "invoiceRule": "Kredit: Die Rechnung geht an den Käufer, die Bank zahlt einen Teil. Leasing: Die Rechnung geht an die Leasinggesellschaft, der Fahrer bleibt Kontakt des Fahrzeugs. Das geht nur vor der Rechnung.",
+      "kindLabel": "Art",
+      "kind": {
+        "LOAN": "Kredit",
+        "LEASING": "Leasing"
+      },
+      "stateLabel": "Stand",
+      "state": {
+        "REQUESTED": "Angefragt",
+        "APPROVED": "Genehmigt",
+        "REFUSED": "Abgelehnt",
+        "PAPERS_SENT": "Unterlagen gesendet",
+        "PAID_OUT": "Ausbezahlt"
+      },
+      "bank": "Bank",
+      "amount": "Betrag der Bank",
+      "company": "Leasinggesellschaft",
+      "driver": "Fahrer",
+      "contractNumber": "Vertragsnummer",
+      "contractEndsOn": "Vertragsende",
+      "validUntil": "Zusage gültig bis",
+      "handoverOn": "Geplante Übergabe",
+      "save": "Speichern",
+      "back": "Zurück",
+      "failed": "Finanzierung konnte nicht gespeichert werden",
+      "driverLine": "Fahrer: {{name}}",
+      "contractLine": "Vertrag {{number}}",
+      "validUntilLine": "Zusage gültig bis {{date}}",
+      "openLine": "Offen: Kunde {{customer}} · Bank {{bank}}",
+      "refused": "Die Finanzierung wurde abgelehnt.",
+      "expiresBeforeHandover": "Die Zusage endet vor der geplanten Übergabe.",
+      "otherBank": "Andere Bank",
+      "customerPays": "Kunde zahlt selbst",
+      "customerPaysTitle": "Kunde zahlt selbst?",
+      "customerPaysDescription": "Die Finanzierung wird entfernt. Der Kunde schuldet den ganzen offenen Betrag.",
+      "recordBankPayment": "Bankzahlung erfassen",
+      "blocked": {
+        "bank": "Bank fehlt",
+        "amount": "Betrag der Bank fehlt",
+        "amountTooHigh": "Betrag ist höher als der Preis",
+        "company": "Leasinggesellschaft fehlt",
+        "driver": "Fahrer fehlt",
+        "sameParty": "Fahrer und Gesellschaft sind gleich"
+      }
+    }
   },
   "reports": {
     "title": "Fahrzeug-Auswertungen",
@@ -676,7 +732,8 @@
       "no": "Nein"
     },
     "creditNoteRow": "Gutschrift {{credit}} zu {{invoice}}",
-    "creditReversalRow": "Storno {{credit}} zu {{invoice}}"
+    "creditReversalRow": "Storno {{credit}} zu {{invoice}}",
+    "supplierBillRow": "Lieferantenrechnung zu {{invoice}}"
   },
   "listing": {
     "title": "Inserat bearbeiten",

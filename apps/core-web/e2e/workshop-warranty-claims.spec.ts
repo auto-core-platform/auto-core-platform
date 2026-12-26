@@ -443,6 +443,78 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     })
   }
 
+  const brandFields = {
+    fields: [
+      { key: 'vin', required: true },
+      { key: 'faultCode', required: true, codes: ['F100', 'F200'] },
+      { key: 'photo', required: true },
+      { key: 'originalInvoiceNumber', required: false },
+    ],
+    values: [
+      { key: 'vin', value: 'WVWZZZ1JZXW000001' },
+      { key: 'faultCode', value: '' },
+      { key: 'photo', value: '' },
+      { key: 'originalInvoiceNumber', value: '' },
+    ],
+    missing: ['faultCode', 'photo'],
+    warnings: [],
+    brandId: 7,
+    answerFile: true,
+  }
+
+  const labourLine = {
+    id: 'wcl-1',
+    workshopTaskLineItemId: 'item-labor',
+    lineType: 'LABOR',
+    itemNo: 'LAB-1',
+    description: 'Kupplung entlüften',
+    quantity: '2.500',
+    unitPrice: '100.00',
+    netAmount: '250.00',
+  }
+
+  test('shows the brand fields, the portal question and the answer import on a phone (DE 375px)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Order')
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockClaimStore(page, [
+      { ...draftClaim(), lines: [labourLine], complaint: 'Kupplung rutscht', claimedAmountNet: '300.00' },
+    ])
+    await page.route(
+      (url) => url.pathname.endsWith('/warranty-claims/claim-new-1/fields'),
+      async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(brandFields) })
+      },
+    )
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+    const missing = `${W.field.faultCode}, ${W.field.photo}`
+    await expect(page.getByText(W.brand.missing.replace('{{fields}}', missing))).toBeVisible()
+    await page.getByRole('heading', { name: W.brand.heading }).scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await testInfo.attach('aut-4583-brand-fields-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: W.editor.markSubmitted }).click()
+    const submitDialog = page.getByRole('dialog', { name: W.brand.submitTitle })
+    await expect(submitDialog.getByRole('button', { name: W.brand.confirmSubmitted })).toBeDisabled()
+    await testInfo.attach('aut-4583-portal-submitted-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.keyboard.press('Escape')
+    await expect(submitDialog).toBeHidden()
+
+    await page.getByRole('button', { name: W.brand.importAnswer }).click()
+    const importDialog = page.getByRole('dialog', { name: W.brand.importTitle })
+    await expect(importDialog).toBeVisible()
+    await testInfo.attach('aut-4583-answer-import-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('offers no delete for a submitted claim (DE)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Order')
     await mockClaimStore(page, [createMockClaim()])
@@ -469,5 +541,95 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
   test('starts the claim PDF download without an error toast at 375px (DE)', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await expectClaimPdfPrintWithoutError(page, W)
+  })
+
+  /** AUT-4582: an order with one labor line and a stateful mock of its approval requests. */
+  async function mockApprovalOrder(page: Page) {
+    const order = createMockWorkshopOrder({
+      id: ORDER_ID,
+      order_number: 'WO-2026-0410',
+    })
+    // As the order detail API sends it: `line_items` holds the database rows, `lineItems` what the web reads.
+    const row = { id: 'line-1', type: 'LABOR', item_no: 'LAB-1', description: 'Getriebe ersetzen', quantity: '1', unit_price: '3000' }
+    const line = { id: 'line-1', type: 'LABOR', itemNo: 'LAB-1', description: 'Getriebe ersetzen', qty: 1, unitPrice: 3000 }
+    const task = { id: 'task-1', title: 'Getriebe', status: 'NOT_STARTED', line_items: [row], lineItems: [line] }
+    const withWork = { ...order, tasks: [task] }
+    const requests: Record<string, unknown>[] = []
+    const posts: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill({ json: withWork }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`), (route) =>
+      route.fulfill({ json: { data: [], meta: { total: 0 } } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-approvals`), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: { data: requests } })
+      const body = route.request().postDataJSON()
+      posts.push(body)
+      requests.push({
+        id: 'request-1',
+        workshopOrderId: ORDER_ID,
+        type: body.type,
+        status: 'ASKED',
+        reason: body.reason,
+        plannedLines: [],
+        plannedAmountNet: '3000.00',
+        askedOn: new Date().toISOString().slice(0, 10),
+        approvalNumber: null,
+        validUntil: null,
+        partsSharePct: null,
+        laborSharePct: null,
+        maxAmountNet: null,
+        previousRequestId: null,
+        claimId: null,
+        superseded: false,
+        coveredLineIds: ['line-1'],
+        hints: ['AWAITING_ANSWER'],
+        proposal: null,
+      })
+      return route.fulfill({ status: 201, json: requests[0] })
+    })
+    return posts
+  }
+
+  test('asks the manufacturer for approval and opens the answer (DE 375px)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Order')
+    await page.setViewportSize({ width: 375, height: 812 })
+    const posts = await mockApprovalOrder(page)
+    const A = W.approval
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+    await page.getByRole('button', { name: W.askApproval }).click()
+    const ask = page.getByRole('dialog', { name: A.ask.title })
+    await ask.getByLabel(A.ask.reason).fill('Getriebe schaltet nicht')
+    await ask.getByRole('checkbox').check()
+    await expect(ask.getByTestId('disabled-reason')).toHaveCount(0)
+    await expectNoCriticalA11yViolations(page)
+    await testInfo.attach('aut-4582-approval-ask-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await ask.getByRole('button', { name: A.ask.save }).click()
+    await expect(ask).toBeHidden()
+    await expect.poll(() => posts).toHaveLength(1)
+    const card = page.getByTestId('approval-card')
+    await expect(card).toContainText(A.status.ASKED)
+    await testInfo.attach('aut-4582-approval-section-de-375', {
+      body: await card.screenshot(),
+      contentType: 'image/png',
+    })
+    await card.getByRole('button', { name: A.action.answer }).click()
+
+    const answer = page.getByRole('dialog', { name: A.answer.title })
+    await answer.getByLabel(A.answer.number).fill('4711')
+    await answer.getByLabel(A.answer.partsShare).fill('70')
+    await answer.getByLabel(A.answer.laborShare).fill('50')
+    await expect(answer.getByTestId('disabled-reason')).toHaveText(A.answer.needValidUntil)
+    await expectNoCriticalA11yViolations(page)
+    await testInfo.attach('aut-4582-approval-answer-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
