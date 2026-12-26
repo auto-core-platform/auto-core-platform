@@ -39,7 +39,7 @@ export function useIntakeOrderBlockOverride(params: {
 
   // AUT-4624: a refused payer belongs to this vehicle, customer and appointment.
   const payer = usePayerBlock(
-    `${params.orderVehicle?.id ?? ''}:${activeCustomer?.id ?? ''}:${params.scheduledOrderId ?? ''}`,
+    `${params.orderVehicle?.id}:${activeCustomer?.id}:${params.scheduledOrderId}`,
     activeCustomer?.id,
   )
 

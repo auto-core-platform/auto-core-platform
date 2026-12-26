@@ -25,7 +25,6 @@ import {
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
 import { PayerBlockNotice } from '@/components/workshop/PayerBlockNotice'
-import { useVehiclePayerBlock } from '@/features/workshop/use-payer-block'
 import { PickerlOrderExistsError, usePlannerPickerlBooking } from '@/features/workshop/planner/usePlannerPickerlBooking'
 import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-plan'
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
@@ -111,7 +110,6 @@ export function PlannerCreateSheet({
   const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
   const pickerl = usePlannerPickerlBooking(prefill, open)
   const addPlannedNotice = usePlannerNoticeTask(prefill)
-  const payerBlock = useVehiclePayerBlock(open, selectedVehicle)
   const typeSelection = usePlannerAppointmentTypeSelection({
     open: pickerl.typesOpen,
     scheduledOrderId,
@@ -213,7 +211,7 @@ export function PlannerCreateSheet({
         reportedIssue: reportedIssue || undefined,
         appointmentTypeId: typeSelection.payloadTypeId,
         ...pickerl.payload,
-        ...payerBlock.payload,
+        ...confirmation.payer.payload,
       })
       pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
@@ -222,7 +220,7 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       pickerl.leave(order.id, selectedVehicle.id)
     } catch (error) {
-      reportCreateFailure(payerBlock.capture, error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
+      reportCreateFailure(confirmation.payer.capture, error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
   }
 
@@ -325,7 +323,7 @@ export function PlannerCreateSheet({
             </Alert>
           )}
 
-          <PayerBlockNotice block={payerBlock} />
+          <PayerBlockNotice block={confirmation.payer} />
 
           {heldBay && <PlannerHeldBayAlert requestId={heldBay.requestId} message={heldBay.message} />}
 

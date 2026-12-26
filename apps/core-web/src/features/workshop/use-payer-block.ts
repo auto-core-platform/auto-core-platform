@@ -62,9 +62,4 @@ export function usePayerBlock(
   }
 }
 
-/** The payer block of an order created for a picked vehicle, dropped when the sheet or the vehicle changes. */
-export function useVehiclePayerBlock(open: boolean, vehicle: { id: string; customer?: { id: string } | null } | null) {
-  return usePayerBlock(`${open}:${vehicle?.id}`, vehicle?.customer?.id)
-}
-
 export type PayerBlock = ReturnType<typeof usePayerBlock>
