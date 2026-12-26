@@ -44,7 +44,12 @@ vi.mock('@/api/hr-attendance-requests', () => ({
   useCreateAttendanceRequest: () => ({ mutate: vi.fn(), isPending: false }),
   useDecideAttendanceRequest: () => ({ mutateAsync: vi.fn() }),
 }))
+vi.mock('@/api/auth-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/auth-session')>()),
+  useAuthSession: () => ({ data: undefined }),
+}))
 vi.mock('@/api/hr', () => ({
+  useHrAttendanceHomeSites: () => ({ data: undefined, isLoading: false }),
   useHrMe: () => result({ employee: { id: 'emp-1', name: 'Grace Hopper' }, timezone: ZONE }),
   useHrMeClock: () => result({ state: 'CLOCKED_OUT', timezone: ZONE, lastEvent: null, todayEvents: [] }),
   useHrEmployeeClock: () => result(undefined),

@@ -22,6 +22,7 @@ import {
 import { usePurchaseOrder } from '@/api/purchase-orders'
 import { useUnbilledReceipts } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
+import { useOrderFiles } from '@/api/order-files'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
 import { useWarrantyClaims } from '@/api/warranty-claims'
@@ -163,6 +164,9 @@ function listInvoiceId(recordRef: GlobalSearchRecordRef | null, enabled: boolean
 function usePurchaseOrderPaletteData(purchaseOrderId: string) {
   const purchaseOrderQuery = usePurchaseOrder(purchaseOrderId)
   const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id)
+  // AUT-4579: an order sent by file offers neither send nor mark as sent.
+  const orderFilesQuery = useOrderFiles(purchaseOrderId)
+  const perFile = orderFilesQuery.data?.perFile === true
   const unbilledCount = purchaseOrderQuery.data
     ? (unbilledReceiptsQuery.data ?? []).filter(
         (item) => item.purchaseOrderNumber === purchaseOrderQuery.data?.order_number,
@@ -170,9 +174,9 @@ function usePurchaseOrderPaletteData(purchaseOrderId: string) {
     : 0
   return {
     purchaseOrder: purchaseOrderQuery.data
-      ? { ...purchaseOrderQuery.data, unbilledCount }
+      ? { ...purchaseOrderQuery.data, unbilledCount, perFile }
       : undefined,
-    isLoading: purchaseOrderQuery.isLoading,
+    isLoading: purchaseOrderQuery.isLoading || orderFilesQuery.isLoading,
   }
 }
 

@@ -7,7 +7,7 @@ import { createMockVendor } from "./utils/mock-factories";
 import { NO_VENDOR_CREDITS } from "./utils/vendor-credit-mock";
 
 const VENDOR_ID = "vendor-tabs-1";
-const TAB_LABELS = ["Offene Bestellungen", "Rechnungen", "Marken", "Artikel"] as const;
+const TAB_LABELS = ["Offene Bestellungen", "Rechnungen", "Marken", "Artikel", "Bestellweg"] as const;
 
 async function mockVendor(page: Page) {
   await ensureDefaultScopeContextHandshake(page);
@@ -42,7 +42,7 @@ for (const viewport of viewports) {
       await page.goto(`/vendors/${VENDOR_ID}`);
 
       const tabs = page.getByRole("tab");
-      await expect(tabs).toHaveCount(4);
+      await expect(tabs).toHaveCount(5);
       expect(await pageOverflow(page)).toBe(0);
       expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
 
