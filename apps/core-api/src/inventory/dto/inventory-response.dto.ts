@@ -206,6 +206,22 @@ export class InventoryItemResponseDto {
   @ApiProperty({ type: [InventoryDefaultLocationDto], required: false })
   default_locations?: InventoryDefaultLocationDto[];
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    nullable: true,
+    description: 'Minimum stock at the active site.',
+  })
+  min_stock?: number | null;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    nullable: true,
+    description: 'Stock to refill up to at the active site.',
+  })
+  refill_to?: number | null;
+
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
 

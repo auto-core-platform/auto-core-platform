@@ -330,6 +330,25 @@ describe('InventoryList row actions', () => {
     )
   })
 
+  it('AUT-3142: WHEN "Unter Mindestbestand" is pressed THEN the list asks for parts below their minimum only', async () => {
+    renderAt('/inventory')
+    const toggle = screen.getByRole('button', { name: partsList.belowMin })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_belowMin=1'))
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(asMock(inventoryApi.useInventoryCursorList)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ belowMin: 'true' }),
+      true,
+    )
+
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('belowMin'))
+  })
+
   // AUT-3131: the empty parts list offers the similar parts of the global search.
   it('AUT-3131: WHEN "Bremscheibe" finds nothing THEN the Bremsscheibe is offered as "Meinten Sie"', async () => {
     asMock(inventoryApi.useInventoryCursorList).mockReturnValue(cursorListResult([]))

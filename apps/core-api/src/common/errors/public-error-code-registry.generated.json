@@ -3400,6 +3400,10 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_STOCK_LEVEL_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_UNIT_INVALID": {
       "public": true,
       "params": []

@@ -86,15 +86,13 @@ export function InventoryPriceCell({ item }: { item: InventoryItem }) {
   return <div className="font-medium">{formatCurrency(item.price)}</div>
 }
 
-/** Stock at or below this quantity is highlighted. */
-const LOW_STOCK_MAX = 2
-
 /** Available quantity with unit; low stock is highlighted and labelled for screen readers. Pending rows show nothing. */
 export function InventoryQuantityCell({ item }: { item: InventoryItem }) {
   const { t } = useTranslation('inventory')
   const formatQuantity = useQuantityWithUnit()
   if (isDataTablePendingRow(item) || !Number.isFinite(item.quantity_available)) return null
-  const low = item.quantity_available <= LOW_STOCK_MAX
+  // Without a minimum stock only "nothing left" warns (AUT-3142).
+  const low = item.quantity_available <= 0 || (item.min_stock != null && item.quantity_available < item.min_stock)
   // At 0 the status column already says "Nicht auf Lager"; the low-stock label only applies above 0.
   const labelLow = low && item.quantity_available > 0
   return (

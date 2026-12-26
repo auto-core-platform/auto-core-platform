@@ -44,13 +44,17 @@ describe('InventoryQuantityCell (AUT-1439)', () => {
   })
 
   it.each([
-    [0, true],
-    [1, true],
-    [2, true],
-    [3, false],
-    [14, false],
-  ])('WHEN %i pieces are available THEN low-stock marking is %s', (qty, low) => {
-    render(<InventoryQuantityCell item={item(qty)} />)
+    // AUT-3142: without a minimum only "nothing left" warns.
+    [0, null, true],
+    [1, null, false],
+    [2, null, false],
+    // With a minimum, everything below it warns; the minimum itself is enough.
+    [3, 4, true],
+    [4, 4, false],
+    [14, 4, false],
+    [0, 0, true],
+  ])('WHEN %i pieces are available and the minimum is %s THEN low-stock marking is %s', (qty, min, low) => {
+    render(<InventoryQuantityCell item={{ ...item(qty), min_stock: min }} />)
     const cell = screen.getByText(`${qty} Stk.`)
     expect(cell).toHaveAttribute('data-low-stock', String(low))
     expect(cell.classList.contains('text-destructive')).toBe(low)

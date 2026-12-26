@@ -33,6 +33,10 @@ import {
   type ItemNumbers,
 } from './catalog-item-numbers.js';
 import {
+  stockLevelSiteId,
+  writeStockLevelAt,
+} from './catalog-item-stock-level.js';
+import {
   AuditLogAction,
   PartsReservationKind,
   PartsReservationStatus,
@@ -695,6 +699,9 @@ export class InventoryItemMutationsService {
       ...auditItemNumbers(existing),
     };
     const numbers = normalizeItemNumbers(dto);
+    const siteId = await stockLevelSiteId(dto, () =>
+      this.siteContext.getSiteId(),
+    );
 
     return await this.prisma
       .$transaction(async (tx) => {
@@ -734,14 +741,22 @@ export class InventoryItemMutationsService {
           },
         });
 
+        const level = await writeStockLevelAt(
+          tx,
+          { tenantId, siteId, itemId },
+          dto,
+          updated.unit,
+        );
+
         await this.auditService.recordTenantMutation(
           {
             entityType: 'CATALOG_ITEM',
             entityId: itemId,
             action: AuditLogAction.UPDATE,
             source: 'inventory.item_edit',
-            before,
+            before: { ...before, ...level.before },
             after: {
+              ...level.after,
               sku: updated.sku,
               name: updated.name,
               cost_price: updated.cost_price,

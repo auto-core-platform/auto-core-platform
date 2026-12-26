@@ -7,6 +7,7 @@ function inventoryOffsetEpisodeKey(listParams: {
   search?: string
   location?: string
   brand?: string
+  belowMin?: string
   sortField?: string
   sortDirection?: string
 }) {
@@ -14,6 +15,7 @@ function inventoryOffsetEpisodeKey(listParams: {
     search: listParams.search ?? '',
     location: listParams.location ?? '',
     brand: listParams.brand ?? '',
+    belowMin: listParams.belowMin ?? '',
     sortField: listParams.sortField ?? '',
     sortDirection: listParams.sortDirection ?? '',
   })
@@ -24,7 +26,9 @@ function inventoryOffsetEpisodeKey(listParams: {
  * any other sort stays on offset paging. Only the query of the active mode runs.
  */
 export function useInventoryListState(queryParams: DataTableQueryParams, filters: { search?: string; location?: string; brand?: string }) {
-  const listParams = { ...filters, sortField: queryParams.sortField, sortDirection: queryParams.sortDirection }
+  // AUT-3142: "below minimum stock" is a switch of the table's column filters.
+  const belowMin = queryParams.filters.some((filter) => filter.field === 'belowMin') ? ({ belowMin: 'true' } as const) : {}
+  const listParams = { ...filters, ...belowMin, sortField: queryParams.sortField, sortDirection: queryParams.sortDirection }
   const sortEligible = isInventoryCursorSort(queryParams.sortField)
   const cursorList = useInventoryCursorList(listParams, sortEligible)
   const offsetLatched = cursorList.tableProps.scopeOffsetLatch === true

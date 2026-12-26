@@ -29,6 +29,8 @@ export const purchaseOrderKeys = {
     [...purchaseOrderKeys.all, "capped-count", filters] as const,
   statusCount: (digest: string | undefined, chip: string) =>
     [...purchaseOrderKeys.all, "status-count", digest, chip] as const,
+  /** Refill proposals (AUT-3142): under `all`, so every order change re-reads them. */
+  replenishment: () => [...purchaseOrderKeys.all, "replenishment"] as const,
   detail: (id: string) => [...purchaseOrderKeys.all, "detail", id] as const,
   /** Under `detail`, so a receipt booking that invalidates the order refreshes the list too. */
   receipts: (id: string) => [...purchaseOrderKeys.detail(id), "receipts"] as const,
@@ -80,7 +82,9 @@ export function useCreatePO() {
     mutationKey: [...purchaseOrderKeys.all, "create"],
     mutationFn: async (data: {
       vendorId: string;
-      items: { catalogItemId: string; quantity: number; unitCost: number }[];
+      items: { catalogItemId: string; quantity: number; unitCost?: number }[];
+      /** The user confirmed parts of a brand the vendor is not assigned (AUT-4351). */
+      confirmOtherBrands?: boolean;
     }) => {
       const res = await fetchWithAuth(PO_API, {
         method: "POST",

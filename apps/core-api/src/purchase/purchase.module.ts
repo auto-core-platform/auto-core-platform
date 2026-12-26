@@ -39,6 +39,8 @@ import { OrderFileService } from './order-file/order-file.service.js';
 import { OrderSetupService } from './order-file/order-setup.service.js';
 import { PartCancellationController } from './part-cancellation/part-cancellation.controller.js';
 import { PartCancellationService } from './part-cancellation/part-cancellation.service.js';
+import { PurchaseReplenishmentController } from './replenishment/replenishment.controller.js';
+import { ReplenishmentService } from './replenishment/replenishment.service.js';
 
 @Module({
   imports: [
@@ -56,6 +58,7 @@ import { PartCancellationService } from './part-cancellation/part-cancellation.s
   ],
   controllers: [
     DirectReceiptController,
+    PurchaseReplenishmentController,
     PurchaseController,
     PurchaseReplacementController,
     PurchaseInvoiceController,
@@ -70,6 +73,7 @@ import { PartCancellationService } from './part-cancellation/part-cancellation.s
     PurchaseOrderDispatchService,
     PurchaseReceiptService,
     DirectReceiptService,
+    ReplenishmentService,
     PurchaseReplacementService,
     PurchaseReceiptReversalService,
     PurchaseInvoiceService,

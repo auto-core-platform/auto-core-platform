@@ -350,6 +350,11 @@
         "label": "Rückruf notieren",
         "description": "Rückruf mit Termin und Person festhalten.",
         "keywords": "rückruf anruf zurückrufen callback"
+      },
+      "refillStock": {
+        "label": "Lager auffüllen",
+        "description": "Teile unter Mindestbestand bestellen",
+        "keywords": "Mindestbestand Nachbestellen Lager"
       }
     }
   },

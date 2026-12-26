@@ -3,11 +3,13 @@ import type { AtpService, AtpStockInput } from './atp.service.js';
 import { pickPrimaryStockLocation } from './primary-stock-location.js';
 import { catalogItemRevisionToJsonInteger } from './catalog-item-revision-json.util.js';
 import { toOemNumberList } from './catalog-item-numbers.js';
+import { toStockLevelValues } from './catalog-item-stock-level.js';
 
 type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
   include: {
     brand: true;
     stocks: { include: { location: true } };
+    stockLevels: { select: { min_quantity: true; refill_to: true } };
     superseded_by: { select: { id: true; sku: true } };
     vendorArticles: {
       select: { vendor_id: true; last_cost: true; updatedAt: true };
@@ -143,6 +145,9 @@ export function transformInventoryListItem(
     vendor_costs: toVendorCosts(item.vendorArticles),
     status,
     quantity_available: available,
+    ...(item.stockLevels?.length
+      ? toStockLevelValues(item.stockLevels[0])
+      : {}),
     ...(totals.availabilityClamped ? { availability_clamped: true } : {}),
     unit: item.unit,
     warehouse_location: primaryLocation?.label ?? null,

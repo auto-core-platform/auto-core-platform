@@ -12,6 +12,8 @@ import { BrandCombobox } from '@/components/BrandCombobox'
 import { InventoryUnitSelect } from '@/components/inventory/InventoryUnitSelect'
 import { RevenueGroupSelect } from '@/components/inventory/RevenueGroupSelect'
 import { ItemNumbersFields } from './ItemNumbersFields'
+import { StockLevelFields } from './StockLevelFields'
+import { parseStockLevel } from './stock-level'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import {
   Dialog,
@@ -110,6 +112,8 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
   const prices = checkPrices(values.cost, values.retail)
   const coreCharge = readCoreCharge(values.coreCharge)
   const priceReason = prices.cost === null || prices.retail === null || coreCharge === undefined ? t('dialogs.editItem.priceInvalid') : null
+  const stockLevel = parseStockLevel(values, values.unit)
+  const reason = priceReason ?? (stockLevel.valid ? null : t('stockLevel.fixReason'))
   const { errors, eanConflict, pending, handleSubmit } = useSaveItemEdit(item.id, form, prices, onSaved)
 
   return (
@@ -151,6 +155,7 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
             />
           </div>
         </div>
+        <StockLevelFields idPrefix="edit" draft={values} errors={stockLevel.errors} onChange={(field, next) => set(field, next)} />
         <CorePartFields values={values} onChange={(field, next) => set(field, next)} />
         <PriceMarginHint costText={values.cost} retailText={values.retail} />
         <RetailSuggestion
@@ -167,12 +172,12 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
           <SubmitButtonPending
             type="submit"
             pending={pending}
-            disabled={Boolean(priceReason)}
-            describedBy={disabledReasonDescribedBy('edit-submit-reason', priceReason)}
+            disabled={Boolean(reason)}
+            describedBy={disabledReasonDescribedBy('edit-submit-reason', reason)}
             label={t('actions.saveChanges')}
             className="max-sm:min-h-11"
           />
-          <DisabledReason id="edit-submit-reason" reason={priceReason} />
+          <DisabledReason id="edit-submit-reason" reason={reason} />
         </div>
       </DialogFooter>
     </form>

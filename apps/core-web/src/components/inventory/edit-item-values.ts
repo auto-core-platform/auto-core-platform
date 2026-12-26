@@ -18,6 +18,9 @@ export type EditItemValues = {
   exchangePart: boolean
   coreCharge: string
   starterBattery: boolean
+  /** AUT-3142: minimum stock and refill quantity at the active site, as typed. */
+  minStock: string
+  refillTo: string
 }
 
 export type EditItemField = keyof EditItemValues
@@ -38,6 +41,8 @@ export function editItemValues(item: InventoryItemDetail): EditItemValues {
     exchangePart: item.is_exchange_part === true,
     coreCharge: item.core_charge_net == null ? '' : String(item.core_charge_net),
     starterBattery: item.is_starter_battery === true,
+    minStock: item.min_stock == null ? '' : String(item.min_stock),
+    refillTo: item.refill_to == null ? '' : String(item.refill_to),
   }
 }
 

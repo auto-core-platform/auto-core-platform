@@ -377,4 +377,41 @@ describe('InventoryItemForm', () => {
     expect(screen.getByRole('link', { name: deInventory.itemNumbers.openItem })).toHaveAttribute('href', '/inventory/item-7/ledger?sku=OF-1001')
     expect(toast.error).not.toHaveBeenCalled()
   })
+
+  const levelled = {
+    id: 'item-1',
+    sku: 'SKU-1',
+    name: 'Filter',
+    brand: 'OEM',
+    price: 12.5,
+    cost_price: 6,
+    status: 'IN_STOCK' as const,
+    quantity_available: 3,
+    unit: 'pcs',
+    warehouse_location: 'Bin A',
+    revision: 42,
+    min_stock: 2,
+    refill_to: 6,
+  }
+
+  it('WHEN the minimum stock is changed THEN both stock levels are sent (AUT-3142)', async () => {
+    render(<EditInventoryItemDialog open onOpenChange={vi.fn()} item={levelled} />)
+
+    expect(screen.getByLabelText(deInventory.stockLevel.minStock)).toHaveValue('2')
+    fireEvent.change(screen.getByLabelText(deInventory.stockLevel.minStock), { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ min_stock: 4, refill_to: 6 })
+  })
+
+  it('WHEN the refill quantity is below the minimum THEN saving is blocked with the reason (AUT-3142)', () => {
+    render(<EditInventoryItemDialog open onOpenChange={vi.fn()} item={levelled} />)
+
+    fireEvent.change(screen.getByLabelText(deInventory.stockLevel.refillTo), { target: { value: '1' } })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(deInventory.stockLevel.errors.belowMin)
+    expect(screen.getByRole('button', { name: deInventory.actions.saveChanges })).toBeDisabled()
+    expect(screen.getByText(deInventory.stockLevel.fixReason)).toBeInTheDocument()
+  })
 })

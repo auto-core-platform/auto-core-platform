@@ -733,6 +733,15 @@
         "operationId": "InventoryController_cappedCount",
         "parameters": [
           {
+            "name": "belowMin",
+            "required": false,
+            "in": "query",
+            "description": "Only parts below their minimum stock at the active site.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "brand",
             "required": true,
             "in": "query",
@@ -1270,6 +1279,15 @@
         "operationId": "InventoryController_findAll",
         "parameters": [
           {
+            "name": "belowMin",
+            "required": false,
+            "in": "query",
+            "description": "Only parts below their minimum stock at the active site.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "brand",
             "required": false,
             "in": "query",
@@ -1754,6 +1772,31 @@
         "summary": "Goods receipt without a purchase order",
         "tags": [
           "DirectReceipt"
+        ]
+      }
+    },
+    "/api/parts-replenishment": {
+      "get": {
+        "operationId": "PurchaseReplenishmentController_findProposals",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReplenishmentLineDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stock articles below their minimum at the active site, with quantity and vendor hints",
+        "tags": [
+          "PurchaseReplenishment"
         ]
       }
     },
@@ -49769,6 +49812,16 @@
             "nullable": true,
             "description": "Successor article that replaces this one. Omitted keeps the value, null clears it."
           },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site. Omitted keeps the value, null clears it."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site; needs a minimum and must not be below it."
+          },
           "revision": {
             "type": "integer",
             "description": "Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values."
@@ -50402,6 +50455,16 @@
               "$ref": "#/components/schemas/InventoryDefaultLocationDto"
             }
           },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site."
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -50804,6 +50867,16 @@
               "$ref": "#/components/schemas/InventoryDefaultLocationDto"
             }
           },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site."
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -50890,6 +50963,16 @@
           "confirm_similar_sku": {
             "type": "boolean",
             "description": "Create although an item of the same brand has a number that differs only in separators."
+          },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site. Omitted keeps the value, null clears it."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site; needs a minimum and must not be below it."
           }
         }
       },
@@ -51358,6 +51441,135 @@
         },
         "required": [
           "orders"
+        ]
+      },
+      "ShortageVendorCostDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitCost": {
+            "type": "string",
+            "example": "11.90"
+          }
+        },
+        "required": [
+          "vendorId",
+          "unitCost"
+        ]
+      },
+      "ShortageVendorUseDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vendorName": {
+            "type": "string",
+            "example": "Teile Nord"
+          },
+          "brandIds": {
+            "description": "Brands the vendor carries.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "lastOrderedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "vendorName",
+          "brandIds",
+          "lastOrderedAt"
+        ]
+      },
+      "ReplenishmentLineDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "number",
+            "description": "Available stock at the active site."
+          },
+          "onOrder": {
+            "type": "number",
+            "description": "Ordered (drafts included) or in transit and not claimed by a counter order or workshop job."
+          },
+          "minStock": {
+            "type": "number"
+          },
+          "refillTo": {
+            "type": "number",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Proposed order quantity."
+          },
+          "suggestedUnitCost": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendorCosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageVendorCostDto"
+            }
+          },
+          "vendorHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageVendorUseDto"
+            }
+          },
+          "brandHasVendor": {
+            "type": "boolean",
+            "description": "An active vendor carries the article brand."
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "sku",
+          "name",
+          "unit",
+          "brandId",
+          "brandName",
+          "available",
+          "onOrder",
+          "minStock",
+          "refillTo",
+          "quantity",
+          "suggestedUnitCost",
+          "vendorCosts",
+          "vendorHistory",
+          "brandHasVendor"
         ]
       },
       "PurchaseOrderItemDto": {
@@ -54939,53 +55151,6 @@
             "format": "uuid"
           }
         }
-      },
-      "ShortageVendorCostDto": {
-        "type": "object",
-        "properties": {
-          "vendorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "unitCost": {
-            "type": "string",
-            "example": "11.90"
-          }
-        },
-        "required": [
-          "vendorId",
-          "unitCost"
-        ]
-      },
-      "ShortageVendorUseDto": {
-        "type": "object",
-        "properties": {
-          "vendorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "vendorName": {
-            "type": "string",
-            "example": "Teile Nord"
-          },
-          "brandIds": {
-            "description": "Brands the vendor carries.",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
-          "lastOrderedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "vendorId",
-          "vendorName",
-          "brandIds",
-          "lastOrderedAt"
-        ]
       },
       "ShortageOpenOrderDto": {
         "type": "object",
