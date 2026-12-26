@@ -44,8 +44,12 @@ Money paid for a buyer on a vehicle sale is booked without a tax code to its own
 </Tip>
 
 <Warning>
-An acknowledged overlapping run re-exports the full period, including stock corrections. Importing both files can duplicate bookings in RZL, DATEV, or BMD. The export screen warns about that. Auto Core Platform does not detect whether the first file was imported. Acknowledge the risk before **Generate anyway**.
+Every booking is in **one** file only. A new run for the same period holds only what was in no file yet, so import the earlier files too. When a document is cancelled after it was delivered, the next file holds the counter booking. Auto Core Platform does not detect whether a file was imported. The dialog is **Confirm overlapping export**.
 </Warning>
+
+## Take back a run
+
+If you did not import a file, or it was deleted at the tax advisor, open the run in the history and choose **Take back run** with the reason **Not imported** or **Deleted at the tax advisor**. The next export then holds everything from that run. The run and its file stay visible and downloadable, marked **Taken back**. If a later run holds a correction for a document of this run, take the later run back first. Owners, admins and the ACCOUNTING role can take a run back.
 
 <AccordionGroup>
   <Accordion title="BMD vs RZL vs DATEV">

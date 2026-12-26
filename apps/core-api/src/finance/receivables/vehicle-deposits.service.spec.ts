@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { VehicleDepositsService } from './vehicle-deposits.service.js';
 
 function setup(updated: number, existing: { id: string } | null) {
@@ -29,7 +30,7 @@ describe('paying back a kept deposit (AUT-4444)', () => {
   it('moves only a kept credit of the member sites and records who did it', async () => {
     const { service, prisma } = setup(1, null);
 
-    await service.payBack('d1');
+    await service.payBack('d1', 'BANK_TRANSFER');
 
     expect(prisma.vehicleDeposit.updateMany).toHaveBeenCalledWith({
       where: {
@@ -40,6 +41,7 @@ describe('paying back a kept deposit (AUT-4444)', () => {
       },
       data: expect.objectContaining({
         status: 'PAID_BACK',
+        paid_back_method: 'BANK_TRANSFER',
         resolved_by_user_id: 'u1',
       }),
     });
@@ -51,6 +53,47 @@ describe('paying back a kept deposit (AUT-4444)', () => {
   ])('refuses %s', async (_label, existing, error) => {
     const { service } = setup(0, existing);
 
-    await expect(service.payBack('d1')).rejects.toThrow(error);
+    await expect(service.payBack('d1', 'CASH')).rejects.toThrow(error);
+  });
+});
+
+describe('the open deposit list (AUT-4688)', () => {
+  const row = (method: string | null, mode: string) => ({
+    id: `${method}-${mode}`,
+    vehicle_id: 'v1',
+    vehicle: { make: 'Volvo', model: 'V60', plate: null },
+    customer_id: 'c1',
+    customer: { company_name: null, first_name: 'Susi', last_name: 'Sorglos' },
+    amount: new Prisma.Decimal(2000),
+    method,
+    received_on: new Date('2026-01-05T00:00:00.000Z'),
+    received_by: null,
+    status: 'HELD',
+    site: { legal_entity: { rksv_mode: mode } },
+  });
+
+  it('marks cash and card at an ACP register site as outside the register', async () => {
+    const { service, prisma } = setup(0, null);
+    Object.assign(prisma.vehicleDeposit, {
+      findMany: jest.fn(() =>
+        Promise.resolve([
+          row('CASH', 'REQUIRED_ACP_TSE'),
+          row('CARD', 'REQUIRED_ACP_RKSV'),
+          row('BANK_TRANSFER', 'REQUIRED_ACP_TSE'),
+          row(null, 'REQUIRED_ACP_TSE'),
+          row('CASH', 'REQUIRED_EXTERNAL_KASSE'),
+        ]),
+      ),
+    });
+
+    const { items } = await service.listOpen();
+
+    expect(items.map((item) => item.outsideRegister)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });

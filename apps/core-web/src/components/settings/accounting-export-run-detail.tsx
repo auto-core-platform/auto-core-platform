@@ -7,6 +7,7 @@ import { formatCurrency, formatDateTime, formatIsoDateOnly, formatNumber } from 
 import { ChangesDetail } from './accounting-export-changes'
 import { LeftOutRunDetail } from './accounting-export-left-out'
 import { exportTargetLabel } from './accounting-export-target-label'
+import { ExportRunWithdraw, WithdrawnNotice } from './accounting-export-withdraw'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -54,6 +55,7 @@ export function ExportRunDetail({
   const { t } = useTranslation('settings')
   return (
     <div className="mt-6 space-y-4 text-sm">
+      <WithdrawnNotice run={run} />
       <div className="grid gap-2">
         <Field label={t('accountingExport.detail.filename')}>
           <span className="break-all font-medium">{run.filename}</span>
@@ -84,6 +86,7 @@ export function ExportRunDetail({
         <Download className="mr-2 h-4 w-4" />
         {t('accountingExport.actions.downloadCsv')}
       </Button>
+      <ExportRunWithdraw key={run.id} run={run} />
       <RunDocuments documents={run.documents} />
       <LeftOutRunDetail
         count={run.leftOutCount}

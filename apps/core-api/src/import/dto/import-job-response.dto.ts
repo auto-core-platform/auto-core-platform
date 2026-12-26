@@ -243,6 +243,13 @@ export class ImportJobTotalsDto {
   })
   supplier_offer_only?: number;
 
+  @ApiPropertyOptional({
+    type: Number,
+    description:
+      'Supplier price list dry run: rows waiting until the brand of a part without one is confirmed.',
+  })
+  brand_unconfirmed?: number;
+
   @ApiPropertyOptional({ type: () => ImportStockValueTotalsDto })
   stock_value?: ImportStockValueTotalsDto;
 

@@ -131,7 +131,7 @@ export class VehicleMarginVatCorrectionsService {
         },
       }),
       this.prisma.accountingExport.findMany({
-        where: { tenant_id: tenantId },
+        where: { tenant_id: tenantId, withdrawn_at: null },
         select: { document_manifest: true },
       }),
     ]);

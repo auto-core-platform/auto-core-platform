@@ -801,6 +801,10 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NOT_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_NOT_READY": {
       "public": true,
       "params": []
@@ -810,6 +814,22 @@
       "params": []
     },
     "CASH_REGISTER_STATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_TSE_EXPORT_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_TSE_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_TSE_REJECTED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_TSE_UNAVAILABLE": {
       "public": true,
       "params": []
     },
@@ -1821,6 +1841,10 @@
       "public": false,
       "params": []
     },
+    "EXPORT_ALREADY_WITHDRAWN": {
+      "public": true,
+      "params": []
+    },
     "EXPORT_AMOUNT_UNWRITABLE": {
       "public": false,
       "params": []
@@ -1886,6 +1910,12 @@
     "EXPORT_SERIALIZER_UNSUPPORTED": {
       "public": true,
       "params": []
+    },
+    "EXPORT_WITHDRAW_LATER_RUN_FIRST": {
+      "public": true,
+      "params": [
+        "filename"
+      ]
     },
     "EXTERNAL_RESULT_CONFLICT": {
       "public": false,
@@ -2257,6 +2287,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_ARTICLE_NO_AMBIGUOUS": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
+    },
     "IMPORT_COLUMN_NOT_IMPORTED": {
       "public": true,
       "params": [
@@ -2397,6 +2433,14 @@
       "params": []
     },
     "IMPORT_EXTERNAL_ID_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_FILE_BRAND_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_FILE_BRAND_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2830,6 +2874,16 @@
       "public": true,
       "params": []
     },
+    "IMPORT_PART_BRAND_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PART_BRAND_UNKNOWN": {
+      "public": true,
+      "params": [
+        "brand"
+      ]
+    },
     "IMPORT_PART_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -2837,6 +2891,18 @@
     "IMPORT_PART_NAME_TOO_LONG": {
       "public": true,
       "params": []
+    },
+    "IMPORT_PART_NUMBER_TAKEN": {
+      "public": true,
+      "params": [
+        "sku"
+      ]
+    },
+    "IMPORT_PART_OTHER_BRAND": {
+      "public": true,
+      "params": [
+        "brand"
+      ]
     },
     "IMPORT_POSSIBLE_DUPLICATE": {
       "public": true,
@@ -2866,6 +2932,10 @@
         "unit",
         "quantity"
       ]
+    },
+    "IMPORT_ROW_BRAND_MISSING": {
+      "public": true,
+      "params": []
     },
     "IMPORT_ROW_LIMIT_EXCEEDED": {
       "public": true,
@@ -3599,7 +3669,19 @@
       "public": true,
       "params": []
     },
+    "LEAVE_CARRYOVER_YEAR_INVALID": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_END_BEFORE_START": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_FORFEIT_ALREADY_REVERTED": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_FORFEIT_EXCEEDS_REST": {
       "public": true,
       "params": []
     },
@@ -3632,6 +3714,10 @@
       ]
     },
     "LEAVE_REJECT_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LEAVE_REMINDER_NOTHING_OPEN": {
       "public": true,
       "params": []
     },
@@ -5402,6 +5488,18 @@
       "public": true,
       "params": []
     },
+    "RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_RECEIPT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
       "public": true,
       "params": []
@@ -5891,6 +5989,10 @@
       "params": []
     },
     "STOCK_LOCATION_NOT_STOCKABLE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_LOCATION_PICKING_MANAGED": {
       "public": true,
       "params": []
     },

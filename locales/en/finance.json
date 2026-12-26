@@ -2434,7 +2434,14 @@
         "CASH": "Cash",
         "CARD": "Card",
         "BANK_TRANSFER": "Bank transfer"
-      }
+      },
+      "outsideRegister": "Outside register",
+      "payBackMethod": "Paid back how?",
+      "payBackMethods": {
+        "BANK_TRANSFER": "Bank transfer",
+        "CASH": "Register"
+      },
+      "payBackBlocked": "Choose how it is paid back."
     },
     "advances": {
       "title": "Credit without invoice",

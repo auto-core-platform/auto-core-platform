@@ -171,8 +171,8 @@ describe('supplier-price-list-import.logic', () => {
 
     const createContext = (): SupplierPriceListMatchContext => ({
       catalogItemByEan: new Map([['4012345678901', itemByEan]]),
-      catalogItemByVendorArticleNo: new Map([
-        ['SUPP-ART-100', itemByVendorArticle],
+      catalogItemsByVendorArticleNo: new Map([
+        ['SUPP-ART-100', [itemByVendorArticle]],
       ]),
       catalogItemBySku: new Map([['SUPP-ART-100', itemBySku]]),
     });
@@ -218,7 +218,7 @@ describe('supplier-price-list-import.logic', () => {
     it('matches by SKU (priority 3) when EAN and vendor article number are not found', () => {
       const context: SupplierPriceListMatchContext = {
         catalogItemByEan: new Map(),
-        catalogItemByVendorArticleNo: new Map(),
+        catalogItemsByVendorArticleNo: new Map(),
         catalogItemBySku: new Map([['SUPP-ART-100', itemBySku]]),
       };
       const row = {
@@ -251,7 +251,7 @@ describe('supplier-price-list-import.logic', () => {
 
     const context: SupplierPriceListMatchContext = {
       catalogItemByEan: new Map([['4000000000001', existingItem]]),
-      catalogItemByVendorArticleNo: new Map(),
+      catalogItemsByVendorArticleNo: new Map(),
       catalogItemBySku: new Map(),
     };
 
@@ -404,7 +404,7 @@ describe('supplier-price-list-import.logic', () => {
 
     const context: SupplierPriceListMatchContext = {
       catalogItemByEan: new Map([['4011111111111', existingItem]]),
-      catalogItemByVendorArticleNo: new Map(),
+      catalogItemsByVendorArticleNo: new Map(),
       catalogItemBySku: new Map(),
       priceJumpThresholdPercent: 20,
     };
@@ -552,7 +552,7 @@ describe('supplier-price-list-import.logic', () => {
 
     const emptyContext = (): SupplierPriceListMatchContext => ({
       catalogItemByEan: new Map(),
-      catalogItemByVendorArticleNo: new Map(),
+      catalogItemsByVendorArticleNo: new Map(),
       catalogItemBySku: new Map(),
       marginRules: rrpRules,
     });
@@ -619,7 +619,7 @@ describe('supplier-price-list-import.logic', () => {
       };
       const context: SupplierPriceListMatchContext = {
         catalogItemByEan: new Map([['4022222222222', existingItem]]),
-        catalogItemByVendorArticleNo: new Map(),
+        catalogItemsByVendorArticleNo: new Map(),
         catalogItemBySku: new Map(),
         marginRules: rrpRules,
       };
@@ -654,7 +654,7 @@ describe('supplier-price-list-import.logic', () => {
       marginRules: MarginRuleItem[] = [],
     ): SupplierPriceListMatchContext => ({
       catalogItemByEan: new Map(),
-      catalogItemByVendorArticleNo: new Map(),
+      catalogItemsByVendorArticleNo: new Map(),
       catalogItemBySku: new Map(item ? [[item.sku, item]] : []),
       brandByName: new Map([['bosch', { id: 1, name: 'Bosch' }]]),
       marginRules,
@@ -750,7 +750,7 @@ describe('supplier-price-list-import.logic', () => {
 describe('supplier price list: UVP gross or net (AUT-3495)', () => {
   const context = (): SupplierPriceListMatchContext => ({
     catalogItemByEan: new Map(),
-    catalogItemByVendorArticleNo: new Map(),
+    catalogItemsByVendorArticleNo: new Map(),
     catalogItemBySku: new Map(),
     marginRules: [],
     taxRateFor: () => 20,
