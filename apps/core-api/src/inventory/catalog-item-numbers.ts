@@ -70,8 +70,7 @@ export async function assertItemNumbersAllowed(
   numbers: ItemNumbers,
 ): Promise<void> {
   if (!needsItemNumberChecks(numbers)) return;
-  const lockKey = `catalog_item_numbers:${tenantId}`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}::text, 0))`;
+  await lockTenantItemNumbers(tx, tenantId);
   if (numbers.ean) await assertEanFree(tx, tenantId, itemId, numbers.ean);
   if (numbers.superseded_by_id) {
     await assertSuccessorAllowed(
@@ -81,6 +80,19 @@ export async function assertItemNumbersAllowed(
       numbers.superseded_by_id,
     );
   }
+}
+
+/** Transaction-scoped advisory lock; reads no data (same form as `lockSiteCounts`). */
+async function lockTenantItemNumbers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+): Promise<void> {
+  const executeRaw = tx['$executeRaw'].bind(tx) as (
+    query: TemplateStringsArray,
+    ...values: unknown[]
+  ) => Promise<unknown>;
+  const key = `catalog_item_numbers:${tenantId}`;
+  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
 }
 
 async function assertEanFree(
@@ -116,32 +128,58 @@ async function assertSuccessorAllowed(
   successorId: string,
 ): Promise<void> {
   // Same row locks as remembering a replacement on a purchase order, so both cannot close a circle together.
-  if (itemId) {
-    for (const id of [itemId, successorId].sort()) {
-      await lockSingleTenantTableRow(tx, 'catalog_items', tenantId, id);
-    }
+  if (itemId) await lockArticles(tx, tenantId, [itemId, successorId]);
+  const successor = await readSuccessorLink(tx, tenantId, successorId);
+  if (!successor) {
+    throw new BadRequestException({
+      code: 'INVENTORY_ITEM_SUCCESSOR_NOT_FOUND',
+      message: 'The successor article does not exist.',
+    });
   }
+  if (itemId && (await leadsTo(tx, tenantId, successorId, itemId))) {
+    throw new BadRequestException({
+      code: 'INVENTORY_ITEM_SUCCESSOR_CYCLE',
+      message: 'The successor leads back to this article.',
+    });
+  }
+}
+
+async function lockArticles(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  ids: string[],
+): Promise<void> {
+  for (const id of ids.sort()) {
+    await lockSingleTenantTableRow(tx, 'catalog_items', tenantId, id);
+  }
+}
+
+function readSuccessorLink(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+): Promise<{ superseded_by_id: string | null } | null> {
+  return tx.catalogItem.findFirst({
+    where: { id, tenant_id: tenantId },
+    select: { superseded_by_id: true },
+  });
+}
+
+/** Whether the successor chain from `startId` reaches `targetId`; ends on a circle already stored. */
+async function leadsTo(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  startId: string,
+  targetId: string,
+): Promise<boolean> {
   const seen = new Set<string>();
-  let nextId: string | null = successorId;
+  let nextId: string | null = startId;
   while (nextId && !seen.has(nextId)) {
-    if (nextId === itemId) {
-      throw new BadRequestException({
-        code: 'INVENTORY_ITEM_SUCCESSOR_CYCLE',
-        message: 'The successor leads back to this article.',
-      });
-    }
+    if (nextId === targetId) return true;
     seen.add(nextId);
-    const row: { superseded_by_id: string | null } | null =
-      await tx.catalogItem.findFirst({
-        where: { id: nextId, tenant_id: tenantId },
-        select: { superseded_by_id: true },
-      });
-    if (!row && nextId === successorId) {
-      throw new BadRequestException({
-        code: 'INVENTORY_ITEM_SUCCESSOR_NOT_FOUND',
-        message: 'The successor article does not exist.',
-      });
-    }
-    nextId = row?.superseded_by_id ?? null;
+    const link: { superseded_by_id: string | null } | null =
+      await readSuccessorLink(tx, tenantId, nextId);
+    nextId = link?.superseded_by_id ?? null;
   }
+  return false;
 }

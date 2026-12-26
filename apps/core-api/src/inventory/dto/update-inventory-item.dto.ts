@@ -77,7 +77,8 @@ export class UpdateInventoryItemDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'Barcode (EAN/GTIN), unique within the tenant. Omitted keeps the value, null clears it.',
+    description:
+      'Barcode (EAN/GTIN), unique within the tenant. Omitted keeps the value, null clears it.',
   })
   @IsOptional()
   @IsString()
@@ -99,7 +100,8 @@ export class UpdateInventoryItemDto {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'Successor article that replaces this one. Omitted keeps the value, null clears it.',
+    description:
+      'Successor article that replaces this one. Omitted keeps the value, null clears it.',
   })
   @IsOptional()
   @IsUUID()

@@ -719,31 +719,7 @@ export class InventoryService {
     const unit = assertInventoryUnit(data.unit ?? 'pcs');
     const db = tx ?? this.prisma;
     const tenantId = await this.tenantContext.getTenantId();
-    if (data.brandId) {
-      const brand = await db.brand.findFirst({
-        where: { id: data.brandId, tenant_id: tenantId },
-      });
-      if (!brand) {
-        throw new BadRequestException(
-          `Brand with ID ${data.brandId} does not exist`,
-        );
-      }
-    }
-
-    if (data.revenue_group_id) {
-      const revenueGroup = await db.revenueGroup.findFirst({
-        where: {
-          id: data.revenue_group_id,
-          tenant_id: tenantId,
-          is_active: true,
-        },
-      });
-      if (!revenueGroup) {
-        throw new BadRequestException(
-          `Revenue group with ID ${data.revenue_group_id} not found or belongs to another tenant`,
-        );
-      }
-    }
+    await this.assertCreateReferences(db, tenantId, data);
 
     const revenueGroupId = await resolveRevenueGroupId(
       db,
@@ -778,6 +754,39 @@ export class InventoryService {
         );
       }
       throw error;
+    }
+  }
+
+  /** Brand and revenue group of a new item must belong to the tenant; the group must be active. */
+  private async assertCreateReferences(
+    db: Pick<Prisma.TransactionClient, 'brand' | 'revenueGroup'>,
+    tenantId: string,
+    data: { brandId?: number; revenue_group_id?: number },
+  ): Promise<void> {
+    if (data.brandId) {
+      const brand = await db.brand.findFirst({
+        where: { id: data.brandId, tenant_id: tenantId },
+      });
+      if (!brand) {
+        throw new BadRequestException(
+          `Brand with ID ${data.brandId} does not exist`,
+        );
+      }
+    }
+
+    if (data.revenue_group_id) {
+      const revenueGroup = await db.revenueGroup.findFirst({
+        where: {
+          id: data.revenue_group_id,
+          tenant_id: tenantId,
+          is_active: true,
+        },
+      });
+      if (!revenueGroup) {
+        throw new BadRequestException(
+          `Revenue group with ID ${data.revenue_group_id} not found or belongs to another tenant`,
+        );
+      }
     }
   }
 
