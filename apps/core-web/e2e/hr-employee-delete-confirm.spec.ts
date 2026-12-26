@@ -12,6 +12,7 @@ const employee = (id: string, name: string, isActive: boolean) => ({
   id,
   name,
   role: 'MECHANIC',
+  plannable: true,
   isActive,
   sortOrder: 0,
   motherLanguageCode: null,

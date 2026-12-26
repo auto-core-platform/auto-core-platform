@@ -14,6 +14,7 @@ const employee: Employee = {
   id: 'emp-1',
   name: 'Lukas Hofer',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
   sortOrder: 0,
   motherLanguageCode: null,
@@ -44,6 +45,7 @@ describe('master data draft', () => {
       ...masterDraftFromEmployee(employee),
       name: '  Lukas H.  ',
       role: 'PARTS_CLERK' as const,
+      plannable: false, // the form follows the new role's default
       hiredOn: '',
       motherLanguageCode: 'pl-PL',
       userId: 'user-1',

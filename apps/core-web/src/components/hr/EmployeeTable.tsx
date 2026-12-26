@@ -25,6 +25,7 @@ import { useEmployeeDetailParam } from '@/components/hr/use-employee-detail-para
 import { NegativeLeaveDialog } from '@/components/hr/NegativeLeaveDialog'
 import { useNegativeLeaveConfirm } from '@/components/hr/useNegativeLeaveConfirm'
 import { EmployeeDetailSheet } from '@/components/hr/EmployeeDetailSheet'
+import { NewEmployeePlannableField } from '@/components/hr/EmployeePlannableField'
 import { EMPLOYEE_ROLE_OPTIONS, formatRoleLabel, getLanguageLabel } from '@/components/hr/EmployeeMasterDataSection'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import {
@@ -662,7 +663,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               <Select
                 value={formState.role}
                 onValueChange={(nextRole) => {
-                  setFormState((previous) => ({ ...previous, role: nextRole as EmployeeRole }))
+                  setFormState((previous) => ({ ...previous, role: nextRole as EmployeeRole, plannable: undefined }))
                 }}
               >
                 <SelectTrigger id='employee-role'>
@@ -677,6 +678,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 </SelectContent>
               </Select>
             </div>
+
+            <NewEmployeePlannableField role={formState.role} value={formState.plannable} onChange={(plannable) => setFormState((previous) => ({ ...previous, plannable }))} />
 
             <div className='space-y-2'>
               <Label htmlFor='employee-sort-order'>{t('employees.createDialog.sortOrder')}</Label>

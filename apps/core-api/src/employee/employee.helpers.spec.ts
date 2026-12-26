@@ -99,6 +99,7 @@ describe('employee.helpers', () => {
         id: 'emp-1',
         name: 'Alice',
         role: EmployeeRole.MECHANIC,
+        plannable: true,
         isActive: true,
         sortOrder: 2,
         userId: 'user-1',

@@ -193,6 +193,11 @@
       "open": "Open",
       "reactivate": "Reactivate"
     },
+    "plannable": {
+      "label": "Plannable in workshop",
+      "note": "Capacity follows the “Productive” share.",
+      "noCapacity": "Plannable, but 0% capacity."
+    },
     "productivity": {
       "current": "Productive today: {{percent}} %",
       "hintLabel": "About the productive share",

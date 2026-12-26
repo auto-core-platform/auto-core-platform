@@ -24,6 +24,8 @@ function hrT(key: string, options?: Record<string, unknown>): string {
 export type EmployeeFormState = {
   name: string
   role: EmployeeRole
+  /** Unset = role default. */
+  plannable?: boolean
   sortOrder: string
   motherLanguageCode: string
   hiredOn: string
@@ -105,6 +107,7 @@ export function validateAndBuildCreatePayload(
   return {
     name: normalizedName,
     role: formState.role,
+    ...(formState.plannable !== undefined && { plannable: formState.plannable }),
     sortOrder: parsedSortOrder,
     isActive: true,
     motherLanguageCode: formState.motherLanguageCode || null,

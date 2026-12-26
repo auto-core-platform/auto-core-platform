@@ -1,4 +1,5 @@
 import { EmployeeRole, Prisma } from '@prisma/client';
+import { isPlannable } from './employee-plannable.js';
 import { UpdateEmployeeDto } from './dto/employee.dto.js';
 import { employeeUserAlreadyLinked } from './employee-user-link.js';
 
@@ -33,6 +34,7 @@ export type RawEmployee = {
   id: string;
   name: string;
   role: EmployeeRole;
+  plannable?: boolean | null;
   is_active: boolean;
   sort_order: number;
   user_id?: string | null;
@@ -97,6 +99,7 @@ export function mapEmployee(
     id: employee.id,
     name: employee.name,
     role: employee.role,
+    plannable: isPlannable(employee),
     isActive: employee.is_active,
     sortOrder: employee.sort_order,
     userId: employee.user_id ?? null,

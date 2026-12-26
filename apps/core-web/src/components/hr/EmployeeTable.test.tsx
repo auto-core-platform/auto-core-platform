@@ -44,6 +44,7 @@ const employeeFixture: Employee = {
   id: 'employee-1',
   name: 'Ada Lovelace',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
   sortOrder: 1,
   userId: 'user-uuid-1',

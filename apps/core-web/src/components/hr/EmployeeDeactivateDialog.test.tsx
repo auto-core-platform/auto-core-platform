@@ -18,12 +18,14 @@ const employee = {
   id: 'e1',
   name: 'Lukas Hofer',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
 } as Employee
 const other = {
   id: 'e2',
   name: 'Mia Mechanikerin',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
 } as Employee
 
@@ -54,6 +56,29 @@ const confirmButton = () =>
 
 describe('EmployeeDeactivateDialog', () => {
   afterEach(cleanup)
+
+  it('AUT-3066: offers only plannable employees as handover target', () => {
+    mockQueries({
+      isLoading: false,
+      isError: false,
+      data: { count: 1, orders: [{ id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED' }] },
+    })
+    vi.mocked(useEmployees).mockReturnValue({
+      data: {
+        data: [
+          employee,
+          { ...other, name: 'Lena Lehrling', role: 'APPRENTICE' },
+          { ...other, id: 'e3', name: 'Berta Büro', role: 'ACCOUNTING', plannable: false },
+        ],
+      },
+    } as ReturnType<typeof useEmployees>)
+    renderDialog()
+
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
+
+    expect(screen.getByRole('option', { name: 'Lena Lehrling' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Berta Büro' })).not.toBeInTheDocument()
+  })
 
   it('lists the open orders and defaults to removing the assignment', () => {
     mockQueries({
@@ -195,7 +220,7 @@ describe('EmployeeDeactivateDialog', () => {
     })
     const { onConfirm } = renderDialog()
 
-    expect(useEmployees).toHaveBeenCalledWith(expect.objectContaining({ role: 'MECHANIC', fetchAll: true }))
+    expect(useEmployees).toHaveBeenCalledWith(expect.objectContaining({ fetchAll: true }))
     const search = screen.getByRole('searchbox', { name: 'Name suchen' })
     fireEvent.change(search, { target: { value: 'nobody' } })
     expect(screen.getByRole('status')).toHaveTextContent('Keine Treffer')

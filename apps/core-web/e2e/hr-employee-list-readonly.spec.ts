@@ -12,6 +12,7 @@ const employee = {
   id: 'e1',
   name: 'Anna Berger',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
   sortOrder: 1,
   userId: null,
@@ -39,7 +40,9 @@ async function mockEmployees(page: Page, calls: string[], patchStatus = 200) {
     const request = route.request()
     calls.push(`${request.method()} ${request.postData() ?? ''}`.trim())
     if (patchStatus >= 400) return route.fulfill(json({ message: 'Fehler' }, patchStatus))
-    current = { ...current, ...(request.postDataJSON() as object) }
+    const patch = request.postDataJSON() as { role?: string }
+    // Like the API: a role change resets "plannable" to the role default.
+    current = { ...current, ...(patch.role && { plannable: patch.role === 'MECHANIC' }), ...patch }
     return route.fulfill(json(current))
   })
 }

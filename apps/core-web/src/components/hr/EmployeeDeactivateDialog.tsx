@@ -105,14 +105,14 @@ function DeactivateDialogContent({
 }: EmployeeDeactivateDialogProps & { employee: Employee }) {
   const { t } = useTranslation(['hr', 'common'])
   const openOrdersQuery = useEmployeeOpenOrders(employee.id)
-  const mechanicsQuery = useEmployees({ role: 'MECHANIC', limit: 100, fetchAll: true })
+  const mechanicsQuery = useEmployees({ limit: 100, fetchAll: true })
   const [target, setTarget] = React.useState(UNASSIGN)
   const [lockLogin, setLockLogin] = React.useState(true)
   const [term, setTerm] = React.useState('')
 
   const orders = openOrdersQuery.data?.orders ?? []
   const count = openOrdersQuery.data?.count ?? 0
-  const candidates = (mechanicsQuery.data?.data ?? []).filter((mechanic) => mechanic.id !== employee.id)
+  const candidates = (mechanicsQuery.data?.data ?? []).filter((mechanic) => mechanic.plannable && mechanic.id !== employee.id)
   const { matches, options } = filterPeople(candidates, term, target)
   const ready = !openOrdersQuery.isLoading && !openOrdersQuery.isError
   const lockState = getEmployeeLoginLockState(employee, loginAccess)

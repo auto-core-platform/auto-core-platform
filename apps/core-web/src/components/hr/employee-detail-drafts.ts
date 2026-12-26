@@ -1,3 +1,4 @@
+import { defaultPlannable } from '@/components/hr/employee-plannable'
 import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 import type { Employee, EmployeeRole, UpdateEmployeePayload } from '@/api/employees'
 
@@ -7,6 +8,7 @@ export const DEFAULT_LANGUAGE_VALUE = '__DEFAULT__'
 export type MasterDraft = {
   name: string
   role: EmployeeRole
+  plannable: boolean
   hiredOn: string
   /** `''` means "default (target language)". */
   motherLanguageCode: string
@@ -26,12 +28,19 @@ export function masterDraftFromEmployee(employee: Employee): MasterDraft {
   return {
     name: employee.name,
     role: employee.role,
+    plannable: employee.plannable,
     hiredOn: employee.hiredOn ?? '',
     motherLanguageCode: employee.motherLanguageCode ?? '',
     userId: employee.userId ?? null,
     isActive: employee.isActive,
     sortOrder: String(employee.sortOrder),
   }
+}
+
+/** What the server ends up with when only the role is sent: a change of the default resets the setting. */
+function serverPlannable(role: EmployeeRole, employee: Employee): boolean {
+  const next = defaultPlannable(role)
+  return next === defaultPlannable(employee.role) ? employee.plannable : next
 }
 
 /** Only the fields that differ from the saved employee, ready for PATCH. */
@@ -41,6 +50,7 @@ export function buildMasterPatch(draft: MasterDraft, employee: Employee): Update
   const name = draft.name.trim()
   if (name !== saved.name) patch.name = name
   if (draft.role !== saved.role) patch.role = draft.role
+  if (draft.plannable !== serverPlannable(draft.role, employee)) patch.plannable = draft.plannable
   if (draft.hiredOn !== saved.hiredOn) patch.hiredOn = draft.hiredOn || null
   if (draft.motherLanguageCode !== saved.motherLanguageCode) {
     patch.motherLanguageCode = draft.motherLanguageCode || null

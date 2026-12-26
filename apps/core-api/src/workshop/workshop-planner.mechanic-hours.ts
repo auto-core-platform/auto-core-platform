@@ -26,6 +26,7 @@ type MechanicHoursDb = Pick<
   Prisma.TransactionClient,
   | 'domainEvent'
   | 'employee'
+  | 'employeeProductivity'
   | 'leaveRequest'
   | 'workshopOrder'
   | 'workshopBookingRequest'

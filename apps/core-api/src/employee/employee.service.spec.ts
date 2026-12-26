@@ -681,6 +681,8 @@ describe('EmployeeService', () => {
         sort_order: 2,
         user_id: 'user-2',
         mother_language_code: 'de',
+        // Mechanic to parts clerk: the stored plannable setting is dropped.
+        plannable: null,
       },
     });
     expect(result.name).toBe('Jane Updated');
@@ -828,7 +830,10 @@ describe('EmployeeService', () => {
         id: 'emp-2',
         tenant_id: 'tenant-1',
         is_active: true,
-        role: EmployeeRole.MECHANIC,
+        OR: [
+          { plannable: true },
+          { plannable: null, role: EmployeeRole.MECHANIC },
+        ],
       },
       select: { id: true },
     });
@@ -974,7 +979,10 @@ describe('EmployeeService', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           id: 'emp-9',
-          role: EmployeeRole.MECHANIC,
+          OR: [
+            { plannable: true },
+            { plannable: null, role: EmployeeRole.MECHANIC },
+          ],
         }),
       }),
     );
@@ -992,7 +1000,7 @@ describe('EmployeeService', () => {
         isActive: false,
         reassignOpenOrdersTo: 'advisor-1',
       }),
-    ).rejects.toThrow('another active mechanic');
+    ).rejects.toThrow('another active plannable employee');
     expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
   });
 

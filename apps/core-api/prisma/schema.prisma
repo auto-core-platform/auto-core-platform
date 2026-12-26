@@ -6790,6 +6790,8 @@ model Employee {
   phonetic_codes String[] @default([])
 
   role                       EmployeeRole
+  /// AUT-3066: plannable in the workshop; null = role default (mechanics only).
+  plannable                  Boolean?
   is_active                  Boolean                     @default(true)
   sort_order                 Int                         @default(0)
   mother_language_code       String?

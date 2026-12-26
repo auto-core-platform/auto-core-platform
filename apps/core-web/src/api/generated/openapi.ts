@@ -29611,6 +29611,8 @@ export interface components {
             id: string;
             name: string;
             role: components["schemas"]["EmployeeRole"];
+            /** @description Effective workshop plannability. */
+            plannable: boolean;
             isActive: boolean;
             sortOrder: number;
             /**
@@ -29691,6 +29693,8 @@ export interface components {
         CreateEmployeeDto: {
             name: string;
             role: components["schemas"]["EmployeeRole"];
+            /** @description Plannable in the workshop (board, planner, capacity). Default: mechanics only. */
+            plannable?: boolean;
             isActive?: boolean;
             sortOrder?: number;
             /**
@@ -29712,10 +29716,12 @@ export interface components {
         UpdateEmployeeDto: {
             name?: string;
             role?: components["schemas"]["EmployeeRole"];
+            /** @description Plannable in the workshop (board, planner, capacity). Default: mechanics only. */
+            plannable?: boolean;
             isActive?: boolean;
             /**
              * Format: uuid
-             * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment.
+             * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active plannable employee, or null to clear the mechanic assignment.
              */
             reassignOpenOrdersTo?: string | null;
             /** @description Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId. */

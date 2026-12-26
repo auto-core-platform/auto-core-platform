@@ -23,6 +23,7 @@ const dummyEmployee: Employee = {
   id: 'emp-1',
   name: 'Ada Lovelace',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
   sortOrder: 0,
   motherLanguageCode: 'en-US',
@@ -114,6 +115,7 @@ describe('useEmployeeTableActions pure helpers', () => {
           {
             name: '  ',
             role: 'MECHANIC',
+            plannable: true,
             sortOrder: '0',
             motherLanguageCode: '',
             hiredOn: '',
@@ -130,6 +132,7 @@ describe('useEmployeeTableActions pure helpers', () => {
           {
             name: 'Valid Name',
             role: 'MECHANIC',
+            plannable: true,
             sortOrder: '-1',
             motherLanguageCode: '',
             hiredOn: '',
@@ -213,6 +216,7 @@ describe('useEmployeeTableActions hook', () => {
         formState: {
           name: '',
           role: 'MECHANIC',
+          plannable: true,
           sortOrder: '0',
           motherLanguageCode: '',
           hiredOn: '',
@@ -406,6 +410,7 @@ describe('useEmployeeTableActions hook', () => {
         formState: {
           name: '',
           role: 'MECHANIC',
+          plannable: true,
           sortOrder: '0',
           motherLanguageCode: '',
           hiredOn: '',
@@ -492,6 +497,7 @@ describe('useEmployeeTableActions hook', () => {
         ...masterDraftFromEmployee(dummyEmployee),
         name: '  Ada L.  ',
         role: 'PARTS_CLERK',
+        plannable: false, // the form follows the new role's default
       })
     })
 

@@ -193,6 +193,11 @@
       "open": "Öffnen",
       "reactivate": "Reaktivieren"
     },
+    "plannable": {
+      "label": "In der Werkstatt planbar",
+      "note": "Kapazität laut Anteil unter „Produktiv“.",
+      "noCapacity": "Planbar, aber 0 % Kapazität."
+    },
     "productivity": {
       "current": "Heute produktiv: {{percent}} %",
       "hintLabel": "Hinweis zum Produktivanteil",

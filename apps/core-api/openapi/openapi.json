@@ -95458,6 +95458,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Effective workshop plannability."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -95572,6 +95576,7 @@
           "id",
           "name",
           "role",
+          "plannable",
           "isActive",
           "sortOrder",
           "leaveCountry",
@@ -95683,6 +95688,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Plannable in the workshop (board, planner, capacity). Default: mechanics only."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -95735,6 +95744,10 @@
               }
             ]
           },
+          "plannable": {
+            "type": "boolean",
+            "description": "Plannable in the workshop (board, planner, capacity). Default: mechanics only."
+          },
           "isActive": {
             "type": "boolean"
           },
@@ -95742,7 +95755,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
+            "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active plannable employee, or null to clear the mechanic assignment."
           },
           "restoreOrderIds": {
             "description": "Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId.",

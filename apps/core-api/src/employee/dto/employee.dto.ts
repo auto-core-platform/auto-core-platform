@@ -80,6 +80,14 @@ export class CreateEmployeeDto {
   @IsEnum(EmployeeRole)
   role!: EmployeeRole;
 
+  @ApiPropertyOptional({
+    description:
+      'Plannable in the workshop (board, planner, capacity). Default: mechanics only.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  plannable?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -140,6 +148,14 @@ export class UpdateEmployeeDto {
   @IsEnum(EmployeeRole)
   role?: EmployeeRole;
 
+  @ApiPropertyOptional({
+    description:
+      'Plannable in the workshop (board, planner, capacity). Default: mechanics only.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  plannable?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -151,7 +167,7 @@ export class UpdateEmployeeDto {
     nullable: true,
     description:
       'Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) ' +
-      'to this active mechanic, or null to clear the mechanic assignment.',
+      'to this active plannable employee, or null to clear the mechanic assignment.',
   })
   @IsOptional()
   @IsUUID()
@@ -275,6 +291,9 @@ export class EmployeeResponseDto {
 
   @ApiProperty({ enum: EmployeeRole, enumName: 'EmployeeRole' })
   role!: EmployeeRole;
+
+  @ApiProperty({ description: 'Effective workshop plannability.' })
+  plannable!: boolean;
 
   @ApiProperty()
   isActive!: boolean;
