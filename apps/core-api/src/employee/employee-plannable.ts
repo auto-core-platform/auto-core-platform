@@ -28,3 +28,16 @@ export function plannableChange(
     defaultPlannable(dto.role) !== defaultPlannable(existing.role);
   return resets ? { plannable: null } : {};
 }
+
+/** True when an update takes a plannable employee off the board. */
+export function leavesPlanning(
+  existing: { role: EmployeeRole; plannable?: boolean | null },
+  dto: { role?: EmployeeRole; plannable?: boolean },
+): boolean {
+  const next = {
+    ...existing,
+    ...plannableChange(existing, dto),
+    role: dto.role ?? existing.role,
+  };
+  return isPlannable(existing) && !isPlannable(next);
+}

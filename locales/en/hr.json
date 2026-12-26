@@ -185,6 +185,14 @@
         "IN_PROGRESS": "In progress"
       }
     },
+    "roleChangeDialog": {
+      "title": "Change role of {{name}}?",
+      "confirm": "Change role"
+    },
+    "unplanDialog": {
+      "title": "Remove {{name}} from planning?",
+      "confirm": "Save"
+    },
     "activateDialog": {
       "title": "Activate {{name}}?",
       "loginLockedNotice": "The linked access is currently locked.",
@@ -588,6 +596,20 @@
       "rejectReasonPlaceholder": "e.g. workshop staffing",
       "palette": "Leave request",
       "sectionLabel": "Leave approval",
+      "away": "Also away: {{names}}",
+      "alsoRequested": "Also requested: {{names}}",
+      "nobodyAway": "Nobody else away",
+      "absencesFailed": "Absences not loaded",
+      "orders_one": "{{count}} planned order",
+      "orders_other": "{{count}} planned orders",
+      "noOrders": "No orders planned",
+      "ordersHere_one": "{{count}} planned order at this site",
+      "ordersHere_other": "{{count}} planned orders at this site",
+      "noOrdersHere": "No orders at this site",
+      "ordersFailed": "Orders not loaded",
+      "restAfter": "Left after approval: {{amount}}",
+      "restFailed": "Remaining leave not loaded",
+      "showInCalendar": "Show {{period}} in team calendar",
       "reserved": "Reserved: {{amount}}"
     },
     "dashboard": {
@@ -685,6 +707,9 @@
       "cancelEdit": "Cancel",
       "updateFailed": "Failed to update leave booking",
       "editDescription": "Change the leave booking.",
+      "editTitle": "Edit booking: {{name}}",
+      "halfDayLost": "Half day is lost: each day counts in full.",
+      "updated": "Saved: {{name}}, {{range}}",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} planned order in this period",
         "title_other": "{{name}}: {{count}} planned orders in this period",

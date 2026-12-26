@@ -185,6 +185,14 @@
         "IN_PROGRESS": "In Arbeit"
       }
     },
+    "roleChangeDialog": {
+      "title": "{{name}}: Rolle ändern?",
+      "confirm": "Rolle ändern"
+    },
+    "unplanDialog": {
+      "title": "{{name}}: Aus der Planung nehmen?",
+      "confirm": "Speichern"
+    },
     "activateDialog": {
       "title": "{{name}} aktivieren?",
       "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",
@@ -588,6 +596,20 @@
       "rejectReasonPlaceholder": "z. B. Besetzung Werkstatt",
       "palette": "Urlaubsantrag",
       "sectionLabel": "Urlaubsfreigabe",
+      "away": "Gleichzeitig weg: {{names}}",
+      "alsoRequested": "Ebenfalls beantragt: {{names}}",
+      "nobodyAway": "Sonst niemand weg",
+      "absencesFailed": "Abwesenheiten nicht geladen",
+      "orders_one": "{{count}} geplanter Auftrag",
+      "orders_other": "{{count}} geplante Aufträge",
+      "noOrders": "Keine Aufträge geplant",
+      "ordersHere_one": "{{count}} geplanter Auftrag an diesem Standort",
+      "ordersHere_other": "{{count}} geplante Aufträge an diesem Standort",
+      "noOrdersHere": "Keine Aufträge an diesem Standort",
+      "ordersFailed": "Aufträge nicht geladen",
+      "restAfter": "Rest danach: {{amount}}",
+      "restFailed": "Rest nicht geladen",
+      "showInCalendar": "{{period}} im Teamkalender zeigen",
       "reserved": "Vorgemerkt: {{amount}}"
     },
     "dashboard": {
@@ -685,6 +707,9 @@
       "cancelEdit": "Abbrechen",
       "updateFailed": "Urlaubsbuchung konnte nicht geändert werden",
       "editDescription": "Urlaubsbuchung ändern.",
+      "editTitle": "Buchung ändern: {{name}}",
+      "halfDayLost": "Halber Tag entfällt: Jeder Tag zählt ganz.",
+      "updated": "Gespeichert: {{name}}, {{range}}",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} geplanter Auftrag im Zeitraum",
         "title_other": "{{name}}: {{count}} geplante Aufträge im Zeitraum",

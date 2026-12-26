@@ -11293,7 +11293,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update leave booking dates or note (OWNER/ADMIN only) */
+        /** Update leave booking dates, type, day part or note (OWNER/ADMIN only) */
         patch: operations["HrController_updateLeave"];
         trace?: never;
     };
@@ -29987,10 +29987,10 @@ export interface components {
             isActive?: boolean;
             /**
              * Format: uuid
-             * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active plannable employee, or null to clear the mechanic assignment.
+             * @description Only with isActive=false or when the employee stops being plannable (role change or plannable=false): hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active plannable employee, or null to clear the mechanic assignment. Required for the latter while open orders exist.
              */
             reassignOpenOrdersTo?: string | null;
-            /** @description Only with isActive=false and instead of reassignOpenOrdersTo: one mechanic per site of the open orders. */
+            /** @description Only with isActive=false or when the employee stops being plannable, instead of reassignOpenOrdersTo: one plannable employee per site of the open orders. */
             reassignOpenOrdersBySite?: components["schemas"]["EmployeeSiteHandoverDto"][];
             /** @description Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId. */
             restoreOrderIds?: string[];
@@ -30552,6 +30552,16 @@ export interface components {
              * @example 2026-09-06
              */
             endOn?: string;
+            /**
+             * @description New kind of absence; omitted keeps the current one
+             * @enum {string}
+             */
+            leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
+            /**
+             * @description New part of the day for a single-day booking; ignored for ranges. Omitted keeps the current one.
+             * @enum {string}
+             */
+            dayPart?: "FULL" | "MORNING" | "AFTERNOON";
             /** @example Rescheduled holiday */
             note?: string;
         };
@@ -56197,6 +56207,8 @@ export interface operations {
                 /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
                 employeeId?: string;
                 endOn: string;
+                /** @description Booking being edited: its minutes do not count as already booked */
+                excludeLeaveId?: string;
                 startOn: string;
             };
             header?: never;

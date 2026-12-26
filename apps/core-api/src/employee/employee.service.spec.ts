@@ -1477,4 +1477,132 @@ describe('EmployeeService', () => {
       expect(postCommit).not.toHaveBeenCalled();
     });
   });
+
+  describe('role change away from MECHANIC (AUT-3050)', () => {
+    const toSales = { role: EmployeeRole.SALES };
+
+    beforeEach(() => {
+      mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
+      mockPrisma.workshopOrder.count.mockResolvedValue(0);
+      mockPrisma.laborEntry.count.mockResolvedValue(0);
+      mockPrisma.employeeProductivity.findMany.mockResolvedValue([]);
+      mockPrisma.site.findMany.mockResolvedValue([{ id: 'site-1' }]);
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([{ id: 'o1' }]);
+      mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('AUT-3066: switching plannable off with open orders needs a decision', async () => {
+      mockPrisma.workshopOrder.count.mockResolvedValue(2);
+
+      await expect(
+        service.update('emp-1', { plannable: false }),
+      ).rejects.toMatchObject({
+        response: { code: 'EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED' },
+      });
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-3066: switching plannable off with running labor time is refused', async () => {
+      mockPrisma.laborEntry.count.mockResolvedValue(1);
+
+      await expect(
+        service.update('emp-1', {
+          plannable: false,
+          reassignOpenOrdersTo: null,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'EMPLOYEE_LABOR_RUNNING' },
+      });
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-3066: a mechanic who becomes a plannable apprentice needs no handover', async () => {
+      mockPrisma.workshopOrder.count.mockResolvedValue(4);
+      mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.update('emp-1', {
+        role: EmployeeRole.APPRENTICE,
+        plannable: true,
+      });
+
+      expect(mockPrisma.workshopOrder.count).not.toHaveBeenCalled();
+      expect(mockPrisma.employee.updateMany).toHaveBeenCalled();
+    });
+
+    it('refuses while labor time is running, even with a handover decision', async () => {
+      mockPrisma.laborEntry.count.mockResolvedValue(1);
+
+      await expect(
+        service.update('emp-1', { ...toSales, reassignOpenOrdersTo: null }),
+      ).rejects.toMatchObject({
+        response: { code: 'EMPLOYEE_LABOR_RUNNING' },
+      });
+
+      expect(mockPrisma.laborEntry.count).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', employee_id: 'emp-1', ended_at: null },
+      });
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('requires a decision while open orders exist', async () => {
+      mockPrisma.workshopOrder.count.mockResolvedValue(4);
+
+      await expect(service.update('emp-1', toSales)).rejects.toMatchObject({
+        response: {
+          code: 'EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED',
+          count: '4',
+        },
+      });
+
+      expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          mechanic_id: 'emp-1',
+          status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] },
+        },
+      });
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('clears the assignment of open orders together with the role change', async () => {
+      mockPrisma.workshopOrder.count.mockResolvedValue(1);
+
+      const result = await service.update('emp-1', {
+        ...toSales,
+        reassignOpenOrdersTo: null,
+      });
+
+      expect(result.reassignedOrderIds).toEqual(['o1']);
+      expect(mockPrisma.workshopOrder.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            mechanic_id: 'emp-1',
+          }),
+          data: { mechanic_id: null },
+        }),
+      );
+    });
+
+    it('accepts one decision per site as the handover decision', async () => {
+      mockPrisma.workshopOrder.count.mockResolvedValue(1);
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        { id: 'o1', site_id: 'site-1' },
+      ]);
+
+      const result = await service.update('emp-1', {
+        ...toSales,
+        reassignOpenOrdersBySite: [{ siteId: 'site-1', mechanicId: null }],
+      });
+
+      expect(result.reassignedOrderIds).toEqual(['o1']);
+    });
+
+    it('changes the role without a decision when there are no open orders', async () => {
+      await service.update('emp-1', toSales);
+
+      expect(mockPrisma.employee.updateMany).toHaveBeenCalled();
+      expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
+    });
+  });
 });

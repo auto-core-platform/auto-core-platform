@@ -231,6 +231,43 @@ describe('EmployeeDeactivateDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith('e1', 'e2')
   })
 
+  it('AUT-3050: asks for the handover on a role change and leaves the login alone', () => {
+    mockQueries({
+      isLoading: false,
+      isError: false,
+      data: { count: 1, orders: [{ id: 'o1', orderNumber: 'A-1', status: 'IN_PROGRESS' }] },
+    })
+    const onConfirm = vi.fn()
+    render(
+      <EmployeeDeactivateDialog
+        roleChange
+        employee={{ ...employee, userId: 'u-sales', userEmail: 'sales@firma.at', loginActive: true }}
+        onCancel={vi.fn()}
+        onConfirm={onConfirm}
+      />,
+    )
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lukas Hofer: Rolle ändern?')
+    expect(screen.getByText('A-1')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.roleChangeDialog.confirm }))
+    expect(onConfirm).toHaveBeenCalledWith('e1', null)
+  })
+
+  it('AUT-3066: opens with its own title when only "plannable" is switched off', () => {
+    mockQueries({
+      isLoading: false,
+      isError: false,
+      data: { count: 1, orders: [{ id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED' }] },
+    })
+    const onConfirm = vi.fn()
+    render(<EmployeeDeactivateDialog roleChange unplanOnly employee={employee} onCancel={vi.fn()} onConfirm={onConfirm} />)
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Lukas Hofer: Aus der Planung nehmen?')
+    fireEvent.click(screen.getByRole('button', { name: deHr.employees.unplanDialog.confirm }))
+    expect(onConfirm).toHaveBeenCalledWith('e1', null)
+  })
+
   const twoSites = {
     isLoading: false,
     isError: false,

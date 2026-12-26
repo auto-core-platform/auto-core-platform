@@ -48,3 +48,21 @@ tags:
 - The dry run also builds the anchor store: with `STORAGE_DRIVER=local`, `STORAGE_LOCAL_ROOT` must be set.
 - A second run without such a leftover changes nothing and adds no row.
 - QA run: record duration and row count (every row from the first change to the head is rewritten while the tenant lock is held; integrity checks wait) to plan the production window.
+
+## Migration: vehicle custom fields (AUT-4647)
+
+`20270104130000_aut4647_audit_vehicle_custom_fields` replaces stored `custom_fields` values of `Vehicle`/`VEHICLE` rows by the marker during the deploy. Tenants with a valid chain are re-chained from the first changed row, get one `AUDIT_HISTORY_REDACTION` row (counts, old head index and hash) and lose the stored integrity result, so the next check walks the whole chain. A chain that is already broken, or no longer matches the head stored by the last check (truncated or recomputed), is cleaned but not re-chained.
+
+Deploy steps, in this order:
+
+1. **Before the deploy**, where `AUDIT_ANCHOR_BUCKET` is configured: note the anchor status of every tenant (integrity view). A tenant that already reports `MISMATCH` must not be re-anchored.
+2. **After the rollout, mandatory:** `migrate-db` runs before `deploy-cloud-run`, so the old revision keeps logging raw values until it stops. Once it serves no traffic, run the same SQL again (it is idempotent): `psql "<direct database url>" -v ON_ERROR_STOP=1 -f apps/core-api/prisma/migrations/20270104130000_aut4647_audit_vehicle_custom_fields/migration.sql`
+3. **Proof**, has to return 0:
+   ```sql
+   SELECT count(*) FROM audit_logs WHERE entity_type IN ('Vehicle', 'VEHICLE') AND (
+     ("before" ? 'custom_fields' AND "before" -> 'custom_fields' <> '"[OMITTED]"')
+     OR ("after" ? 'custom_fields' AND "after" -> 'custom_fields' <> '"[OMITTED]"')
+     OR ("diff" ? 'custom_fields' AND "diff" -> 'custom_fields' NOT IN
+       ('"[OMITTED]"', '{"before": "[OMITTED]", "after": "[OMITTED]"}')));
+   ```
+4. **Only then re-anchor**, where `AUDIT_ANCHOR_BUCKET` is configured: the old anchor of a re-chained tenant reports `MISMATCH` until the new head is anchored. Use the newest maintenance row per tenant (step 2 can add a second one): `SELECT DISTINCT ON (tenant_id) tenant_id, chain_index, hash FROM audit_logs WHERE "after" ->> 'migration' = 'aut4647' ORDER BY tenant_id, chain_index DESC`, then `AUDIT_REDACTION_CONFIRM=<tenantId> npm run audit:redact-history -w core-api -- --tenant <id> --anchor-only --expect-head <index>:<hash>`. An integrity check never advances a mismatching anchor.

@@ -38,9 +38,20 @@ export function masterDraftFromEmployee(employee: Employee): MasterDraft {
 }
 
 /** What the server ends up with when only the role is sent: a change of the default resets the setting. */
-function serverPlannable(role: EmployeeRole, employee: Employee): boolean {
+function serverPlannable(role: EmployeeRole, employee: Pick<Employee, 'role' | 'plannable'>): boolean {
   const next = defaultPlannable(role)
   return next === defaultPlannable(employee.role) ? employee.plannable : next
+}
+
+/** The employee after a saved patch, including what the server does to "plannable". */
+export function applyMasterPatch(employee: Employee, patch: UpdateEmployeePayload): Employee {
+  const plannable = patch.plannable ?? serverPlannable(patch.role ?? employee.role, employee)
+  return { ...employee, ...patch, plannable } as Employee
+}
+
+/** A save that takes a plannable employee off the board: open orders need a decision (AUT-3050, AUT-3066). */
+export function leavesPlanning(employee: Employee | null, patch: UpdateEmployeePayload | null): boolean {
+  return !!employee?.plannable && !!patch && !applyMasterPatch(employee, patch).plannable
 }
 
 /** Only the fields that differ from the saved employee, ready for PATCH. */

@@ -25,6 +25,10 @@ import { Label } from '@/components/ui/label'
 type EmployeeDeactivateDialogProps = {
   employee: Employee | null
   loginAccess?: EmployeeLoginAccessContext
+  /** AUT-3050: same open-orders handover, asked when the role changes away from mechanic. */
+  roleChange?: boolean
+  /** AUT-3066: the save only switches "plannable" off (with `roleChange`). */
+  unplanOnly?: boolean
   onCancel: () => void
   /** `handover`: who gets the open orders, `null` to clear the assignment. */
   onConfirm: (id: string, handover: Handover | undefined, lockLogin?: boolean) => void
@@ -39,6 +43,32 @@ const BLOCKED_REASON_KEYS = {
   ownerOnly: 'employees.deactivateDialog.loginLockOwnerOnly',
   lastAdmin: 'employees.deactivateDialog.loginLockLastAdmin',
 } as const
+
+const DIALOG_VARIANTS = {
+  deactivate: {
+    title: 'employees.deactivateDialog.title',
+    confirm: 'employees.deactivateDialog.confirm',
+    button: 'destructive',
+    testId: 'employee-deactivate-dialog',
+  },
+  roleChange: {
+    title: 'employees.roleChangeDialog.title',
+    confirm: 'employees.roleChangeDialog.confirm',
+    button: 'default',
+    testId: 'employee-role-change-dialog',
+  },
+  unplan: {
+    title: 'employees.unplanDialog.title',
+    confirm: 'employees.unplanDialog.confirm',
+    button: 'default',
+    testId: 'employee-unplan-dialog',
+  },
+} as const
+
+function dialogVariant(roleChange?: boolean, unplanOnly?: boolean) {
+  if (!roleChange) return DIALOG_VARIANTS.deactivate
+  return unplanOnly ? DIALOG_VARIANTS.unplan : DIALOG_VARIANTS.roleChange
+}
 
 function LoginLockSection({
   lockState,
@@ -97,6 +127,8 @@ function LoginLockSection({
 function DeactivateDialogContent({
   employee,
   loginAccess,
+  roleChange,
+  unplanOnly,
   onCancel,
   onConfirm,
 }: EmployeeDeactivateDialogProps & { employee: Employee }) {
@@ -111,7 +143,11 @@ function DeactivateDialogContent({
   const candidates = (mechanicsQuery.data?.data ?? []).filter((mechanic) => mechanic.plannable && mechanic.id !== employee.id)
   const groups = handoverGroups(openOrdersQuery.data)
   const ready = !openOrdersQuery.isLoading && !openOrdersQuery.isError
-  const lockState = getEmployeeLoginLockState(employee, loginAccess)
+  const variant = dialogVariant(roleChange, unplanOnly)
+  // A role change leaves the login as it is.
+  const lockState: EmployeeLoginLockState = roleChange
+    ? { kind: 'none' }
+    : getEmployeeLoginLockState(employee, loginAccess)
 
   const confirm = () => {
     const reassignTo = count === 0 ? undefined : handoverValue(groups, targets)
@@ -123,9 +159,9 @@ function DeactivateDialogContent({
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && onCancel()}>
-      <AlertDialogContent data-testid='employee-deactivate-dialog' className='max-h-[calc(100dvh-2rem)] overflow-y-auto'>
+      <AlertDialogContent data-testid={variant.testId} className='max-h-[calc(100dvh-2rem)] overflow-y-auto'>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('employees.deactivateDialog.title', { name: employee.name })}</AlertDialogTitle>
+          <AlertDialogTitle>{t(variant.title, { name: employee.name })}</AlertDialogTitle>
           <AlertDialogDescription>
             {openOrdersQuery.isLoading && t('employees.deactivateDialog.loading')}
             {openOrdersQuery.isError && t('employees.deactivateDialog.loadFailed')}
@@ -163,8 +199,8 @@ function DeactivateDialogContent({
 
         <AlertDialogFooter>
           <AlertDialogCancel className='min-h-11'>{t('common:actions.cancel')}</AlertDialogCancel>
-          <Button variant='destructive' className='min-h-11' disabled={!ready} onClick={confirm}>
-            {t('employees.deactivateDialog.confirm')}
+          <Button variant={variant.button} className='min-h-11' disabled={!ready} onClick={confirm}>
+            {t(variant.confirm)}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

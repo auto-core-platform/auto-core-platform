@@ -278,6 +278,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null)
   const [deactivateTarget, setDeactivateTarget] = React.useState<Employee | null>(null)
   const [activateTarget, setActivateTarget] = React.useState<Employee | null>(null)
+  const [roleChangeTarget, setRoleChangeTarget] = React.useState<Employee | null>(null)
   // Open state is separate so the employee name stays in the text while the dialog animates closed.
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [carryoverDays, setCarryoverDays] = React.useState('0')
@@ -377,6 +378,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     handleSaveMaster,
     confirmDeactivate,
     confirmActivate,
+    confirmRoleChange,
+    pendingUnplanOnly,
     cancelDeactivate,
     accountError,
   } = useEmployeeTableActions({
@@ -614,6 +617,20 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         }}
       />
 
+      <EmployeeDeactivateDialog
+        roleChange
+        unplanOnly={pendingUnplanOnly}
+        employee={roleChangeTarget}
+        onCancel={() => {
+          cancelDeactivate()
+          setRoleChangeTarget(null)
+        }}
+        onConfirm={(id, handover) => {
+          void confirmRoleChange(id, handover)
+          setRoleChangeTarget(null)
+        }}
+      />
+
       <EmployeeActivateDialog
         employee={activateTarget}
         canManageMembers={canManageMembers}
@@ -820,7 +837,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         onAllowanceDaysChange={setSheetAllowanceDays}
         carryoverDays={carryoverDays}
         onCarryoverChange={setCarryoverDays}
-        onSaveMaster={(draft) => handleSaveMaster(draft, setDeactivateTarget, setActivateTarget)}
+        onSaveMaster={(draft) =>
+          handleSaveMaster(draft, setDeactivateTarget, setActivateTarget, setRoleChangeTarget)
+        }
         onSaveLeave={() => void negativeLeave.requestSave()}
       />
       <NegativeLeaveDialog
