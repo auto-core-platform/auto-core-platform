@@ -22,8 +22,11 @@ export interface PayerBlockCheck {
   db: Db;
   tenantId: string;
   payerId: string | null | undefined;
-  /** The ordering customer: their block is checked on its own. */
-  customerId: string | null | undefined;
+  /**
+   * The ordering customer where their block is checked on its own (create and check-in). Left out on an order update,
+   * which has no such check.
+   */
+  customerId?: string | null;
   /** An order that already exists: an exception recorded for it is not asked again. */
   orderId?: string;
   override?: CustomerBlockOverrideDto;

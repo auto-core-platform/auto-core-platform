@@ -378,15 +378,15 @@ export async function executeUpdateOrder(
   assertActiveSiteMatch(isRetargeting, persistedSiteId, activeSiteId, id);
   assertExpectedSiteMatch(dto.expectedSiteId, persistedSiteId);
 
-  // AUT-4624: a new payer is checked like the payer of a new order.
+  // AUT-4624: whoever pays after the change is checked, also the ordering customer once the payer is removed.
   const recordPayerException = await checkPayerBlock({
     db: services.prisma,
     tenantId,
+    // An unchanged payer was dropped from the dto above.
     payerId:
-      dto.billToCustomerId !== existing.bill_to_customer_id
-        ? dto.billToCustomerId
-        : null,
-    customerId: existing.customer_id,
+      dto.billToCustomerId === undefined
+        ? null
+        : (dto.billToCustomerId ?? existing.customer_id),
     orderId: id,
     override: dto,
     getUser: () => services.tenantContext.getAuthenticatedUser(),

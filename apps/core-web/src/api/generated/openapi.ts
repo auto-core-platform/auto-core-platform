@@ -25195,6 +25195,11 @@ export interface components {
             intakeId?: string;
         };
         CreateRegistrationIntakeOrderDto: {
+            /**
+             * Format: uuid
+             * @description Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.
+             */
+            billToCustomerId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
             /** @description Pickup time promised to the customer (ISO 8601). */

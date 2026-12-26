@@ -80624,6 +80624,12 @@
       "CreateRegistrationIntakeOrderDto": {
         "type": "object",
         "properties": {
+          "billToCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to."
+          },
           "scheduledStartAt": {
             "type": "string"
           },

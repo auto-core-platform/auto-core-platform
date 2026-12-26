@@ -146,6 +146,7 @@ describe('order parties (AUT-638)', () => {
       fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
 
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: null }))
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
     })
 
     it('reports a refused change with the German fallback', async () => {
@@ -198,6 +199,23 @@ describe('order parties (AUT-638)', () => {
           blockOverrideReason: 'Kulanz',
         }),
       )
+    })
+
+    it('only clears the payer after a refusal with the exception ticked', async () => {
+      authState.role = 'OWNER'
+      mutateAsync.mockRejectedValueOnce(refusal)
+      const { rerender } = render(<OrderBillToField order={order()} />)
+      await pickLeasing()
+      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Kulanz' } })
+      rerender(<OrderBillToField order={order(withBillTo)} />)
+      mutateAsync.mockClear()
+
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalled())
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: null })
     })
 
     it('offers no exception to a role that may not override', async () => {

@@ -39,6 +39,7 @@ import {
   appendWorkshopOrderScheduledDomainEvent,
   appendWorkshopOrderStatusChangedDomainEvent,
 } from './workshop-domain-event.helpers.js';
+import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { randomUUID } from 'node:crypto';
 
@@ -112,6 +113,31 @@ export function intakeCommitmentData(dto: CreateWorkshopOrderDto) {
   };
 }
 
+/**
+ * AUT-4624: "other payer" chosen at check-in (the id was checked against the tenant before). A payer who really changes
+ * starts without the previous payer's order number and approval, as on an order update.
+ */
+async function checkInPayerData(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  { billToCustomerId, purpose }: CreateWorkshopOrderDto,
+): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
+  if (
+    billToCustomerId === undefined ||
+    purpose === WorkshopOrderPurpose.STOCK_PREP
+  ) {
+    return {};
+  }
+  const booked = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId },
+    select: { bill_to_customer_id: true },
+  });
+  return booked?.bill_to_customer_id === billToCustomerId
+    ? {}
+    : payerUpdateData({ billToCustomerId });
+}
+
 export async function tryPromoteScheduledOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -123,6 +149,7 @@ export async function tryPromoteScheduledOrder(
   if (!target) {
     return null;
   }
+  const payerChange = await checkInPayerData(tx, tenantId, target.id, dto);
   const promoted = await tx.workshopOrder.updateMany({
     where: {
       id: target.id,
@@ -140,11 +167,7 @@ export async function tryPromoteScheduledOrder(
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...intakeCommitmentData(dto),
-      // AUT-4624: "other payer" chosen at check-in (the id was checked against the tenant before).
-      ...(dto.billToCustomerId !== undefined &&
-      dto.purpose !== WorkshopOrderPurpose.STOCK_PREP
-        ? { bill_to_customer_id: dto.billToCustomerId }
-        : {}),
+      ...payerChange,
     },
   });
 

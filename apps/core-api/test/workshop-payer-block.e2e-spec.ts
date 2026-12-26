@@ -289,6 +289,16 @@ describe('Blocked payer of a workshop order (e2e, AUT-4624)', () => {
     const { party, orderId } = await bookAppointment(payer.id);
     await setBlock(payer.id, 'ALL');
     const other = await createPayer('NONE');
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: {
+        payer_order_number: 'PO-1',
+        payer_approval_number: 'FR-77',
+        payer_approval_limit_cents: 50_000,
+        payer_approval_name: 'Synthetic Approver',
+        payer_approval_recorded_at: new Date(),
+      },
+    });
 
     const res = await createOrder(
       admin,
@@ -301,7 +311,32 @@ describe('Blocked payer of a workshop order (e2e, AUT-4624)', () => {
       id: orderId,
       status: 'INTAKE',
       bill_to_customer_id: other.id,
+      payer_order_number: null,
+      payer_approval_number: null,
+      payer_approval_limit_cents: null,
+      payer_approval_name: null,
+      payer_approval_recorded_at: null,
     });
+  });
+
+  it('WHEN removing the payer would make a blocked customer pay THEN it is refused unless the owner gives a reason', async () => {
+    const party = await createParty();
+    const payer = await createPayer('NONE');
+    const order = await createOrder(
+      admin,
+      intake(party, { billToCustomerId: payer.id }),
+    ).expect(201);
+    await setBlock(party.customerId, 'ALL');
+    const remove = (auth: string, extra: Record<string, unknown> = {}) =>
+      as(auth, api().patch(`/api/workshop/orders/${order.body.id}`)).send({
+        billToCustomerId: null,
+        ...extra,
+      });
+
+    const refused = await remove(admin).expect(400);
+    expect(refused.body.code).toBe('CUSTOMER_PAYER_BLOCKED_ORDERS');
+    await remove(owner, override).expect(200);
+    expect(await exceptions(order.body.id)).toHaveLength(1);
   });
 
   it('WHEN customer and payer are both blocked THEN the exception writes two audit entries', async () => {
