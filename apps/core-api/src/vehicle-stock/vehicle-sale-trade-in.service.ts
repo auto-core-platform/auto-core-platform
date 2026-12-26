@@ -33,6 +33,7 @@ import {
   assertTradeInIsNotSoldVehicle,
   assertValidTradeInAllowance,
 } from './vehicle-trade-in.js';
+import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 import type { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
 
 const TRADE_IN_CHANGED_MESSAGE =
@@ -80,7 +81,11 @@ export class VehicleSaleTradeInService {
         'The trade-in vehicle is already received and can no longer be changed on this sale.',
       );
     }
-    await this.assertTradeInVehicleTakeover(tenantId, sale.customer_id, dto);
+    await this.assertTradeInVehicleTakeover(
+      tenantId,
+      privatePartyId(sale),
+      dto,
+    );
     const purchaseNumber = existing
       ? null
       : await generateNextVehiclePurchaseNumber(this.prisma, tenantId);
@@ -126,7 +131,7 @@ export class VehicleSaleTradeInService {
             site_id: siteId,
             purchase_number: purchaseNumber as string,
             seller_type: VehiclePurchaseSellerType.CUSTOMER,
-            customer_id: sale.customer_id,
+            customer_id: privatePartyId(sale),
             acquisition_kind: VehicleAcquisitionKind.TRADE_IN,
             ...identity,
           },
@@ -247,7 +252,7 @@ export class VehicleSaleTradeInService {
           is: { tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
         },
       },
-      include: { vehicle: true },
+      include: { vehicle: true, financing: true },
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${saleId} not found`);

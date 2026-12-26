@@ -390,6 +390,16 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: titleReady(),
   },
   {
+    name: 'goods without order',
+    path: A11Y_SMOKE_PATHS_BY_NAME['goods without order'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/vendors', createMockListResponse([createMockVendor({ id: VENDOR_ID })]));
+      await mockApi(page, '/api/inventory/locations', []);
+    },
+    ready: titleReady(),
+  },
+  {
     name: 'parts shortage queue',
     path: A11Y_SMOKE_PATHS_BY_NAME['parts shortage queue'],
     mock: async (page) => {

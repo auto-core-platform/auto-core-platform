@@ -260,19 +260,78 @@ describe('Manual transfer payment (e2e)', () => {
     ).toBe(0);
   });
 
-  it('WHEN the booking day of the payment is locked THEN reversing it is refused with 422 (AUT-2907)', async () => {
+  async function recordedOn(bookingDate: string) {
     const invoice = await createWorkshopInvoice(true);
-    const recorded = await recordTransfer(invoice.id, {
-      bookingDate: daysAgo(3),
-    }).expect(201);
+    const recorded = await recordTransfer(invoice.id, { bookingDate }).expect(
+      201,
+    );
     const paymentId = (recorded.body.bankPayments as Array<{ id: string }>)[0]
       .id;
+    const stored = () =>
+      tenantPrisma.payment.findFirstOrThrow({
+        where: { id: paymentId },
+        select: { status: true, transfer_date: true, reversed_on: true },
+      });
+    return { invoiceId: invoice.id, paymentId, stored };
+  }
+
+  it('WHEN the booking day of the payment is locked THEN the reversal is booked today and the transfer day stays (AUT-4612)', async () => {
+    const { invoiceId, paymentId, stored } = await recordedOn(daysAgo(3));
     await withLockDate(daysAgo(3), async () => {
-      const res = await reverseTransfer(invoice.id, paymentId, {
+      await reverseTransfer(invoiceId, paymentId, {
         reason: 'Falscher Betrag',
-      }).expect(422);
-      expect(res.body.code).toBe('FISCAL_PERIOD_LOCKED');
+      }).expect(201);
     });
+    expect(await stored()).toEqual({
+      status: PaymentStatus.REVERSED,
+      transfer_date: new Date(daysAgo(3)),
+      reversed_on: new Date(today()),
+    });
+  });
+
+  it('WHEN an earlier open day after the transfer is entered THEN the reversal is booked on it (AUT-4612)', async () => {
+    const { invoiceId, paymentId, stored } = await recordedOn(daysAgo(4));
+    await reverseTransfer(invoiceId, paymentId, {
+      reason: 'Falscher Betrag',
+      reversalDate: daysAgo(2),
+    }).expect(201);
+    expect((await stored()).reversed_on).toEqual(new Date(daysAgo(2)));
+  });
+
+  it.each([
+    ['locked', 3, 422, 'FISCAL_PERIOD_LOCKED'],
+    ['before the transfer', 6, 400, 'REVERSAL_DATE_INVALID'],
+    ['in the future', -2, 400, 'REVERSAL_DATE_INVALID'],
+  ])(
+    'WHEN the entered reversal day is %s THEN it is refused and nothing changes (AUT-4612)',
+    async (_case, offset, status, code) => {
+      const { invoiceId, paymentId, stored } = await recordedOn(daysAgo(5));
+      await withLockDate(daysAgo(3), async () => {
+        const res = await reverseTransfer(invoiceId, paymentId, {
+          reason: 'Falscher Betrag',
+          reversalDate: daysAgo(offset),
+        }).expect(status);
+        expect(res.body.code).toBe(code);
+      });
+      expect((await stored()).status).toBe(PaymentStatus.SETTLED);
+    },
+  );
+
+  it('WHEN two users reverse the same transfer at the same time THEN there is one reversal (AUT-4612)', async () => {
+    const { invoiceId, paymentId } = await recordedOn(today());
+    const attempt = () =>
+      reverseTransfer(invoiceId, paymentId, { reason: 'Falscher Betrag' });
+    const results = await Promise.all([attempt(), attempt()]);
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+    expect(
+      await tenantPrisma.auditLog.count({
+        where: {
+          entity_type: 'Payment',
+          entity_id: paymentId,
+          action: 'UPDATE',
+        },
+      }),
+    ).toBe(1);
   });
 
   it('WHEN the amount exceeds the open amount THEN 409 with a code and nothing changes', async () => {

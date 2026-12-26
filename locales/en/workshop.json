@@ -1462,7 +1462,8 @@
       "legacyNumber": "Previous order no.",
       "loaner": "Loaner car",
       "loanerUntil": "until {{date}}"
-    }
+    },
+    "receiveWithoutOrder": "Goods without an order"
   },
   "orderDetail": {
     "breadcrumbFallback": "Workshop order",

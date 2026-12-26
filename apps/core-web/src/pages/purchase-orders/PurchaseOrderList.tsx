@@ -8,7 +8,7 @@ import type { ColumnFiltersState } from '@tanstack/react-table'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { PackageSearch, Plus } from 'lucide-react'
+import { PackagePlus, PackageSearch, Plus } from 'lucide-react'
 import { canAny } from '@/access/access'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { countMissingCost } from './MissingCostNotice'
@@ -22,7 +22,9 @@ import type { PendingCreateRow } from '@/features/interaction/use-list-pending-c
 import type { PurchaseOrder } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useAccess } from '@/access/use-access'
-import { canCreatePurchaseOrder } from '@/features/actions/action-role-predicates'
+import { canCreatePurchaseOrder, canReceiveWithoutOrder } from '@/features/actions/action-role-predicates'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { WithoutOrderBadge } from './WithoutOrderBadge'
 import { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
 import { toast } from 'sonner'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS } from '@/features/dashboard-widgets/sources'
@@ -54,9 +56,12 @@ function OrderNumberCell({ order, onDismiss, onEdit }: { order: PurchaseOrder; o
     const { t } = useTranslation('common')
     if (!isDataTablePendingRow(order)) {
         return (
-            <Link to={`/purchase-orders/${order.id}`} className="hover:underline font-medium">
-                {order.order_number}
-            </Link>
+            <span className="inline-flex flex-wrap items-center gap-2">
+                <Link to={`/purchase-orders/${order.id}`} className="hover:underline font-medium">
+                    {order.order_number}
+                </Link>
+                <WithoutOrderBadge withoutOrder={order.without_order} />
+            </span>
         )
     }
     const failure = (order as PendingCreateRow<PurchaseOrder>).pendingFailure
@@ -171,6 +176,13 @@ export default function PurchaseOrderList() {
                         </Link>
                     </Button>
                 ) : null}
+                {canReceiveWithoutOrder(access) && (
+                    <Button asChild variant="outline" className="max-sm:min-h-11">
+                        <Link to={APP_ROUTE_PATHS.purchaseOrderWithoutOrder} data-action-id={ENTITY_ACTION_IDS.purchaseOrderReceiveWithoutOrder}>
+                            <PackagePlus className="mr-2 h-4 w-4" /> {t('purchaseOrders.withoutOrder.title')}
+                        </Link>
+                    </Button>
+                )}
                 {canCreatePurchaseOrder(access) && (
                     <Button asChild className="max-sm:min-h-11">
                         <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>

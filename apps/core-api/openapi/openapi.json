@@ -1674,6 +1674,80 @@
         ]
       }
     },
+    "/api/purchase-orders/direct-receipt/check": {
+      "post": {
+        "operationId": "DirectReceiptController_check",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckDirectReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckDirectReceiptResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open orders with the same parts and an earlier receipt with the same delivery note number",
+        "tags": [
+          "DirectReceipt"
+        ]
+      }
+    },
+    "/api/purchase-orders/direct-receipt": {
+      "post": {
+        "operationId": "DirectReceiptController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key with the same body books once.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDirectReceiptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectReceiptResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Goods receipt without a purchase order",
+        "tags": [
+          "DirectReceipt"
+        ]
+      }
+    },
     "/api/purchase-orders": {
       "post": {
         "operationId": "PurchaseController_createPurchaseOrder",
@@ -21394,6 +21468,60 @@
         ]
       }
     },
+    "/api/vehicle-sales/{id}/financing": {
+      "put": {
+        "operationId": "VehicleSaleController_setFinancing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertVehicleSaleFinancingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleSaleController_removeFinancing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
     "/api/vehicle-sales/{id}/finalize": {
       "post": {
         "operationId": "VehicleSaleController_finalize",
@@ -39519,7 +39647,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+                "$ref": "#/components/schemas/ReverseRecordedTransferDto"
               }
             }
           }
@@ -46841,6 +46969,213 @@
           "retentionYears"
         ]
       },
+      "CheckDirectReceiptDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryNoteNumber": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "catalogItemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vendorId",
+          "catalogItemIds"
+        ]
+      },
+      "DirectReceiptDuplicateDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-12-09"
+          }
+        },
+        "required": [
+          "purchaseOrderId",
+          "orderNumber",
+          "receivedOn"
+        ]
+      },
+      "DirectReceiptOpenLineDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "purchaseOrderItemId": {
+            "type": "string"
+          },
+          "purchaseOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "openQuantity": {
+            "type": "number"
+          },
+          "jobOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order the open line is already reserved for."
+          },
+          "salesOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Customer (sales) order the open line was ordered for. Its goods are set aside for that order, not for a job."
+          },
+          "unitCost": {
+            "type": "number",
+            "nullable": true,
+            "description": "Net unit cost of the order line. It applies when set; a typed cost only fills a line without one."
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "purchaseOrderItemId",
+          "purchaseOrderId",
+          "orderNumber",
+          "openQuantity",
+          "jobOrderNumber",
+          "salesOrderNumber",
+          "unitCost"
+        ]
+      },
+      "CheckDirectReceiptResponseDto": {
+        "type": "object",
+        "properties": {
+          "duplicate": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DirectReceiptDuplicateDto"
+              }
+            ]
+          },
+          "openLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectReceiptOpenLineDto"
+            }
+          }
+        },
+        "required": [
+          "duplicate",
+          "openLines"
+        ]
+      },
+      "DirectReceiptLineDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "multipleOf": 0.001
+          },
+          "unitCost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Net unit cost. Omit when unknown: the cost is estimated until the supplier bill sets it."
+          },
+          "purchaseOrderItemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open order line of this supplier that the part belongs to. It is received there; a quantity above its open rest goes on the new order."
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "quantity"
+        ]
+      },
+      "CreateDirectReceiptDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryNoteNumber": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-12-09"
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Workshop order the new parts are reserved for."
+          },
+          "warehouseRootId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectReceiptLineDto"
+            }
+          }
+        },
+        "required": [
+          "vendorId",
+          "deliveryNoteNumber",
+          "lines"
+        ]
+      },
+      "DirectReceiptOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber"
+        ]
+      },
+      "DirectReceiptResponseDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "description": "Orders that received goods; the new one (if any) is first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectReceiptOrderDto"
+            }
+          }
+        },
+        "required": [
+          "orders"
+        ]
+      },
       "PurchaseOrderItemDto": {
         "type": "object",
         "properties": {
@@ -47240,6 +47575,10 @@
             "example": "12.50",
             "description": "Purchase price per unit; null while no price is known."
           },
+          "cost_estimated": {
+            "type": "boolean",
+            "description": "Received without a price: unit_cost is only an estimate until a posted bill sets it."
+          },
           "job_reservation": {
             "nullable": true,
             "description": "Workshop job this item is reserved for; null for plain stock orders.",
@@ -47292,6 +47631,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "without_order": {
+            "type": "boolean",
+            "description": "Created by a goods receipt without a purchase order."
           },
           "vendor_id": {
             "type": "string"
@@ -48809,6 +49152,17 @@
             "nullable": true,
             "description": "Order unit cost; null while the order line has no price."
           },
+          "priceEstimated": {
+            "type": "boolean",
+            "description": "Received without a price: lastUnitCost is only an estimate until a bill sets it."
+          },
+          "deliveryNoteNumbers": {
+            "description": "Delivery note numbers of the receipts of this line.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "unit": {
             "type": "string",
             "description": "Catalog unit of the item (pcs, l, m, kg, set)"
@@ -48825,6 +49179,8 @@
           "quantityInvoiced",
           "quantityPending",
           "lastUnitCost",
+          "priceEstimated",
+          "deliveryNoteNumbers",
           "unit"
         ]
       },
@@ -62461,6 +62817,7 @@
             "enum": [
               "AMOUNT_EXACT",
               "INVOICE_NO_IN_REFERENCE",
+              "CONTRACT_NO_IN_REFERENCE",
               "IBAN_SEEN_BEFORE",
               "NAME_SIMILAR",
               "IBAN_MATCHES_VENDOR",
@@ -62998,6 +63355,12 @@
             "type": "string",
             "format": "uuid",
             "description": "Reverse this allocation. Without an ID, reverse the latest confirmation or restore an ignored transaction."
+          },
+          "reversalDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14",
+            "description": "AUT-4612: booking day of the reversal of an invoice payment, today if omitted. Not before the payment, not in the future, not in a locked period."
           }
         },
         "required": [
@@ -77258,6 +77621,85 @@
         },
         "required": [
           "waived"
+        ]
+      },
+      "VehicleSaleFinancingKind": {
+        "type": "string",
+        "enum": [
+          "LOAN",
+          "LEASING"
+        ]
+      },
+      "VehicleSaleFinancingState": {
+        "type": "string",
+        "enum": [
+          "REQUESTED",
+          "APPROVED",
+          "REFUSED",
+          "PAPERS_SENT",
+          "PAID_OUT"
+        ]
+      },
+      "UpsertVehicleSaleFinancingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleFinancingKind"
+              }
+            ]
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleFinancingState"
+              }
+            ]
+          },
+          "bank_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Loan: the bank."
+          },
+          "financed_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "Loan: amount the bank pays."
+          },
+          "leasing_company_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Leasing: the company that buys and gets the invoice."
+          },
+          "driver_customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Leasing: who drives the car."
+          },
+          "contract_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "approval_valid_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "contract_ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "planned_handover_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "state"
         ]
       },
       "ConfirmedTradeInDto": {
@@ -100393,6 +100835,10 @@
             "type": "string",
             "maxLength": 140,
             "description": "Short reference. No personal data."
+          },
+          "fromFinancer": {
+            "type": "boolean",
+            "description": "Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part."
           }
         },
         "required": [
@@ -100400,6 +100846,25 @@
           "bookingDate",
           "amount",
           "reference"
+        ]
+      },
+      "ReverseRecordedTransferDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Trimmed, not empty."
+          },
+          "reversalDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14",
+            "description": "Booking day of the reversal, today if omitted. Not before the transfer, not in the future, not in a locked period."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "ReverseTransferPaymentDto": {
@@ -100436,6 +100901,10 @@
             "type": "string",
             "maxLength": 140,
             "description": "Short reference. No personal data."
+          },
+          "fromFinancer": {
+            "type": "boolean",
+            "description": "Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part."
           }
         },
         "required": [
