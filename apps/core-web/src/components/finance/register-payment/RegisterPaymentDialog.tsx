@@ -222,12 +222,60 @@ function PaymentStep({
   )
 }
 
+type Paid = { payment: RegisterPayment; email: string | null }
+
+/** The receipt step once money is booked, otherwise the payment form. */
+function DialogBody({
+  siteId,
+  invoiceId,
+  onClose,
+  paid,
+  options,
+  onBusy,
+  onPaid,
+  onFinishable,
+}: Props & {
+  paid: Paid | null
+  options: ReturnType<typeof useRegisterPaymentOptions>
+  onBusy: (busy: boolean) => void
+  onPaid: (payment: RegisterPayment, email: string | null) => void
+  onFinishable: () => void
+}) {
+  const { t } = useTranslation('finance')
+  if (paid) {
+    return (
+      <RegisterReceiptStep
+        siteId={siteId}
+        payment={paid.payment}
+        customerEmail={paid.email}
+        onDone={onClose}
+        onFinishable={onFinishable}
+      />
+    )
+  }
+  const { data, error } = options
+  if (data) {
+    return (
+      <PaymentStep
+        siteId={siteId}
+        invoiceId={invoiceId}
+        options={data}
+        onClose={onClose}
+        onBusy={onBusy}
+        onPaid={(payment) => onPaid(payment, data.customerEmail)}
+      />
+    )
+  }
+  if (!error) return null
+  return <p role="alert" className="text-sm text-destructive">{getErrorMessage(error, t('register.failed'))}</p>
+}
+
 /** AUT-4489 "Kassieren": mounted only while it is open, so closing cancels the started transaction. */
 export function RegisterPaymentDialog({ siteId, invoiceId, onClose }: Props) {
   const { t } = useTranslation('finance')
   const options = useRegisterPaymentOptions(siteId, invoiceId)
   // Kept from the moment of payment: the options change once the money is booked.
-  const [paid, setPaid] = useState<{ payment: RegisterPayment; email: string | null } | null>(null)
+  const [paid, setPaid] = useState<Paid | null>(null)
   const [busy, setBusy] = useState(false)
   const [finishable, setFinishable] = useState(false)
   const locked = busy || (paid !== null && !finishable)
@@ -246,26 +294,16 @@ export function RegisterPaymentDialog({ siteId, invoiceId, onClose }: Props) {
             {!paid && options.data ? ` – ${options.data.customerName}` : ''}
           </DialogTitle>
         </DialogHeader>
-        {paid ? (
-          <RegisterReceiptStep
-            siteId={siteId}
-            payment={paid.payment}
-            customerEmail={paid.email}
-            onDone={onClose}
-            onFinishable={() => setFinishable(true)}
-          />
-        ) : options.data ? (
-          <PaymentStep
-            siteId={siteId}
-            invoiceId={invoiceId}
-            options={options.data}
-            onClose={onClose}
-            onBusy={setBusy}
-            onPaid={(payment) => setPaid({ payment, email: options.data.customerEmail })}
-          />
-        ) : options.error ? (
-          <p role="alert" className="text-sm text-destructive">{getErrorMessage(options.error, t('register.failed'))}</p>
-        ) : null}
+        <DialogBody
+          siteId={siteId}
+          invoiceId={invoiceId}
+          onClose={onClose}
+          paid={paid}
+          options={options}
+          onBusy={setBusy}
+          onPaid={(payment, email) => setPaid({ payment, email })}
+          onFinishable={() => setFinishable(true)}
+        />
       </DialogContent>
     </Dialog>
   )

@@ -30,17 +30,13 @@ type Props = {
   onFinishable: () => void
 }
 
-/** AUT-4489: every payment has a receipt; it is printed or offered before the step can be finished. */
-export function RegisterReceiptStep({ siteId, payment, customerEmail, onDone, onFinishable }: Props) {
+/** How the receipt reached the customer: printed, offered electronically or not possible. */
+function useReceiptHandover(siteId: string, payment: RegisterPayment, onFinishable: () => void) {
   const { t } = useTranslation('finance')
-  const ids = { consent: useId(), reason: useId(), disabled: useId() }
   const queryClient = useQueryClient()
   const offer = useOfferRegisterReceipt(siteId)
-  const [consent, setConsent] = useState(false)
   const [printed, setPrinted] = useState(payment.printed)
   const [offered, setOffered] = useState(payment.receiptOffered)
-  const [showQr, setShowQr] = useState(false)
-  const [printerReason, setPrinterReason] = useState<string | null>(null)
 
   const finishable = () => {
     setOffered(true)
@@ -70,11 +66,14 @@ export function RegisterReceiptStep({ siteId, payment, customerEmail, onDone, on
     finishable()
   }
 
-  const reason = offered ? null : t('register.disabled.receipt')
-  const busy = offer.isPending
+  return { printed, offered, busy: offer.isPending, print, record }
+}
 
+/** What was taken, the change and what is special about this receipt. */
+function ReceiptAmounts({ payment }: { payment: RegisterPayment }) {
+  const { t } = useTranslation('finance')
   return (
-    <div className="space-y-3">
+    <>
       <p className="text-2xl font-semibold tabular-nums">{formatCurrency(Number(payment.total))}</p>
       {payment.change ? (
         <p className="text-lg font-medium tabular-nums">
@@ -85,23 +84,68 @@ export function RegisterReceiptStep({ siteId, payment, customerEmail, onDone, on
         <p className="text-sm font-medium text-warning">{t('register.receipt.unsigned')}</p>
       ) : null}
       {payment.testEnvironment ? <p className="text-sm font-medium text-warning">{t('register.test')}</p> : null}
+    </>
+  )
+}
+
+/** "Printer not working" is the one way to finish without a receipt; it is logged with the reason. */
+function PrinterDefect({ busy, onReport }: { busy: boolean; onReport: (reason: string, after: () => void) => void }) {
+  const { t } = useTranslation('finance')
+  const id = useId()
+  const [reason, setReason] = useState<string | null>(null)
+
+  if (reason === null) {
+    return (
+      <DialogFooter>
+        <Button type="button" variant="ghost" className="min-h-11" onClick={() => setReason('')}>
+          {t('register.receipt.printerBroken')}
+        </Button>
+      </DialogFooter>
+    )
+  }
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{t('register.receipt.printerReason')}</Label>
+      <Input
+        id={id}
+        className="min-h-11"
+        maxLength={200}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
+      <DialogFooter>
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11"
+          disabled={!reason.trim() || busy}
+          onClick={() => onReport(reason.trim(), () => setReason(null))}
+        >
+          {t('register.receipt.reportPrinter')}
+        </Button>
+      </DialogFooter>
+    </div>
+  )
+}
+
+/** AUT-4489: every payment has a receipt; it is printed or offered before the step can be finished. */
+export function RegisterReceiptStep({ siteId, payment, customerEmail, onDone, onFinishable }: Props) {
+  const { t } = useTranslation('finance')
+  const ids = { consent: useId(), disabled: useId() }
+  const { printed, offered, busy, print, record } = useReceiptHandover(siteId, payment, onFinishable)
+  const [consent, setConsent] = useState(false)
+  const [showQr, setShowQr] = useState(false)
+  const reason = offered ? null : t('register.disabled.receipt')
+
+  return (
+    <div className="space-y-3">
+      <ReceiptAmounts payment={payment} />
       <label htmlFor={ids.consent} className="flex min-h-11 items-center gap-2 text-sm">
         <Checkbox id={ids.consent} checked={consent} onCheckedChange={(value) => setConsent(value === true)} />
         {t('register.receipt.consent')}
       </label>
       {showQr && payment.qrCodeData ? <SettlementReceiptQr data={payment.qrCodeData} size={220} /> : null}
-      {printerReason !== null ? (
-        <div className="space-y-1">
-          <Label htmlFor={ids.reason}>{t('register.receipt.printerReason')}</Label>
-          <Input
-            id={ids.reason}
-            className="min-h-11"
-            maxLength={200}
-            value={printerReason}
-            onChange={(event) => setPrinterReason(event.target.value)}
-          />
-        </div>
-      ) : null}
+      <PrinterDefect busy={busy} onReport={(reason, after) => void record({ kind: 'PRINTER_BROKEN', reason }, after)} />
       <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
         <div className="grid grid-cols-2 gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={() => void print('THERMAL')}>
@@ -141,23 +185,6 @@ export function RegisterReceiptStep({ siteId, payment, customerEmail, onDone, on
           >
             {t('register.receipt.notTaken')}
           </Button>
-          {printerReason === null ? (
-            <Button type="button" variant="ghost" className="min-h-11" onClick={() => setPrinterReason('')}>
-              {t('register.receipt.printerBroken')}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              disabled={!printerReason.trim() || busy}
-              onClick={() =>
-                void record({ kind: 'PRINTER_BROKEN', reason: printerReason.trim() }, () => setPrinterReason(null))
-              }
-            >
-              {t('register.receipt.reportPrinter')}
-            </Button>
-          )}
         </div>
         {customerEmail ? null : <p className="text-xs text-muted-foreground">{t('register.receipt.noEmail')}</p>}
         <Button
