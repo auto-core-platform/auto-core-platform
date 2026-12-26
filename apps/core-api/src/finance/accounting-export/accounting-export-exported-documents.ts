@@ -1,5 +1,5 @@
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import { manifestKey, readManifest } from './accounting-export-changes.js';
+import { manifestKey, readManifest } from './accounting-export-manifest.js';
 
 /** Latest export of a document: when, and the content hash written then. */
 export type ExportedDocument = { exportedAt: string; snapshotHash?: string };
@@ -19,6 +19,7 @@ export async function loadExportedDocuments(
     where: {
       tenant_id: tenantId,
       legal_entity_id: legalEntityId,
+      withdrawn_at: null,
       date_from: { lte: dateTo },
       date_to: { gte: dateFrom },
     },

@@ -3859,6 +3859,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-exports/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountingExportController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-exports/{id}/download": {
         parameters: {
             query?: never;
@@ -20884,6 +20900,11 @@ export interface components {
             profileCode: string | null;
             /** @description Differences since this run; null without access to all its sites. */
             changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
+            /** @description Set when the run was taken back. */
+            withdrawnAt: string | null;
+            /** @enum {string|null} */
+            withdrawnReason: "NOT_IMPORTED" | "DELETED_AT_TAX_ADVISER" | null;
+            withdrawnByName: string | null;
         };
         AccountingExportRunDocumentDto: {
             id: string;
@@ -20915,6 +20936,11 @@ export interface components {
             profileCode: string | null;
             /** @description Differences since this run; null without access to all its sites. */
             changesSinceRun: components["schemas"]["AccountingExportChangesDto"] | null;
+            /** @description Set when the run was taken back. */
+            withdrawnAt: string | null;
+            /** @enum {string|null} */
+            withdrawnReason: "NOT_IMPORTED" | "DELETED_AT_TAX_ADVISER" | null;
+            withdrawnByName: string | null;
             profileSnapshot: Record<string, never>;
             documentManifest: Record<string, never>;
             documents: components["schemas"]["AccountingExportRunDocumentDto"][];
@@ -20922,6 +20948,10 @@ export interface components {
             grossTotal: string | null;
             leftOutDocuments: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
             siteIds: string[];
+        };
+        WithdrawAccountingExportDto: {
+            /** @enum {string} */
+            reason: "NOT_IMPORTED" | "DELETED_AT_TAX_ADVISER";
         };
         AccountingExportDraftCountsDto: {
             purchaseInvoices: number;
@@ -42587,6 +42617,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingExportDetailDto"];
+                };
+            };
+        };
+    };
+    AccountingExportController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawAccountingExportDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

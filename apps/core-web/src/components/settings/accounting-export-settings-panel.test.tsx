@@ -109,7 +109,12 @@ vi.mock('@/api/useAccountingExports', () => ({
     isLoading: false,
   }),
   useAccountingExportDetail: () => ({ data: detailState.data, isLoading: false }),
+  useWithdrawAccountingExport: () => ({ mutateAsync: vi.fn(), isPending: false }),
   downloadAccountingExportCsv: vi.fn(),
+}))
+
+vi.mock('@/features/actions/use-action-access', () => ({
+  useActionAccess: () => ({ role: 'SALES', permissions: new Set() }),
 }))
 
 vi.mock('@/components/settings/LegalEntitiesSettingsTab', () => ({
@@ -640,7 +645,7 @@ describe('AccountingExportSettingsPanel', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: deSettings.accountingExport.overlap.infoAria }))
     const warning = await screen.findByText(
-      'Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.',
+      'Die neue Datei enthält nur, was noch nicht geliefert wurde. Frühere Dateien ebenfalls in RZL importieren. Importstatus unbekannt.',
     )
     expect(warning).toBeInTheDocument()
     expect(warning.textContent).not.toContain('DATEV')

@@ -286,9 +286,8 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     expect(
       await exportedLines(ready.previewHash, ready.profileVersion),
     ).toEqual(
-      // Only the new purchase and cost of sale: the first ones are already exported.
+      // Only the new sale: what the first run wrote is never written again (AUT-4672).
       [
-        ...tradeInSaleLines,
         vehiclePurchaseLine,
         costOfSaleLine,
         '18403,36 "S" 8600',
@@ -298,11 +297,6 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
   });
 
   it('AUT-4507: exports a standard-VAT sale with trade-in, balanced against the open amount', async () => {
-    const before = await preview();
-    const previous = await exportedLines(
-      before.previewHash,
-      before.profileVersion,
-    );
     await seedTenantLockDate(prisma, tenantId, null);
     const saleId = await createDraftSale('WVWAUT45070000001');
     await api()
@@ -333,7 +327,6 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
 
     expect(ready.blockers).toEqual([]);
     const added = await exportedLines(ready.previewHash, ready.profileVersion);
-    for (const line of previous) added.splice(added.indexOf(line), 1);
     // Sale at the full price on the revenue account, the car on the trade-in account.
     // The sold stock car is booked against its vendor (AUT-4417), the trade-in against 3980.
     expect(added).toHaveLength(5);

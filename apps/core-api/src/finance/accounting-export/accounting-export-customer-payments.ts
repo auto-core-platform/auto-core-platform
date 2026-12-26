@@ -99,7 +99,11 @@ async function loadExportRuns(
   legalEntityId: string,
 ): Promise<ExportRun[]> {
   const runs = await prisma.accountingExport.findMany({
-    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    where: {
+      tenant_id: tenantId,
+      legal_entity_id: legalEntityId,
+      withdrawn_at: null,
+    },
     select: {
       date_from: true,
       date_to: true,

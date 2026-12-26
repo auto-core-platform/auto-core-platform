@@ -954,7 +954,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1005,7 +1007,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1043,6 +1047,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
   it('AUT-2895: the site scope reads adjustments over the same Vienna days, within the tenant', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const prismaMock = {
+      accountingExport: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([{ id: 'site-1' }]) },
       invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1179,7 +1184,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: {
@@ -1264,7 +1271,9 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         site: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
         vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
-        vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicleTradeInRevaluation: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },

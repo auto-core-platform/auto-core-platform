@@ -2586,6 +2586,24 @@
     }
   },
   "accountingExport": {
+    "withdraw": {
+      "action": "Lauf zurücknehmen",
+      "title": "Exportlauf zurücknehmen",
+      "infoAria": "Hinweis zum Zurücknehmen anzeigen",
+      "info": "Alles aus diesem Lauf kommt in den nächsten Export. Die Datei bleibt abrufbar.",
+      "reason": "Grund",
+      "reasonPlaceholder": "Grund auswählen",
+      "reasonMissing": "Grund auswählen.",
+      "reasons": {
+        "NOT_IMPORTED": "Nicht importiert",
+        "DELETED_AT_TAX_ADVISER": "Beim Steuerberater gelöscht"
+      },
+      "confirm": "Zurücknehmen",
+      "success": "Lauf zurückgenommen",
+      "failed": "Lauf konnte nicht zurückgenommen werden",
+      "badge": "Zurückgenommen",
+      "notice": "Zurückgenommen am {{at}} von {{name}}"
+    },
     "noAccess": {
       "title": "Buchhaltungsexport",
       "description": "Nur Mandanten-Benutzer mit der Rolle OWNER oder ADMIN und vollständigem Standortzugriff können DATEV-Buchhaltungsexporte in der Vorschau ansehen oder herunterladen."
@@ -2644,7 +2662,7 @@
     "overlap": {
       "title": "Überlappende Exportläufe",
       "item": "{{from}} → {{to}} · {{documents}} Belege · {{createdAt}}",
-      "warning": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt.",
+      "warning": "Die neue Datei enthält nur, was noch nicht geliefert wurde. Frühere Dateien ebenfalls in {{system}} importieren. Importstatus unbekannt.",
       "systems": {
         "datev": "DATEV",
         "rzl": "RZL",
@@ -2653,7 +2671,7 @@
       },
       "acknowledge": "Neuen Lauf trotz Überlappung erstellen",
       "dialogTitle": "Überlappenden Export bestätigen",
-      "dialogDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt.",
+      "dialogDescription": "Die neue Datei enthält nur, was noch nicht geliefert wurde. Frühere Dateien ebenfalls in {{system}} importieren. Importstatus unbekannt.",
       "infoAria": "Hinweis zu überlappenden Exporten anzeigen"
     },
     "history": {

@@ -1793,6 +1793,10 @@
       "public": false,
       "params": []
     },
+    "EXPORT_ALREADY_WITHDRAWN": {
+      "public": true,
+      "params": []
+    },
     "EXPORT_AMOUNT_UNWRITABLE": {
       "public": false,
       "params": []
@@ -1858,6 +1862,12 @@
     "EXPORT_SERIALIZER_UNSUPPORTED": {
       "public": true,
       "params": []
+    },
+    "EXPORT_WITHDRAW_LATER_RUN_FIRST": {
+      "public": true,
+      "params": [
+        "filename"
+      ]
     },
     "EXTERNAL_RESULT_CONFLICT": {
       "public": false,

@@ -115,4 +115,25 @@ test.describe('Accounting export history as ACCOUNTING (AUT-2893)', () => {
     expect(failedResponses, 'failed API responses').toEqual([]);
     expect(consoleErrors, 'console errors').toEqual([]);
   });
+
+  test('WHEN ACCOUNTING takes a run back THEN the dialog asks for the reason at 375px', async ({ page }, testInfo) => {
+    const copy = deSettings.accountingExport.withdraw;
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { consoleErrors, failedResponses } = await openHistory(page, 'de');
+
+    await page.getByText(RUN.filename).click();
+    await page.getByRole('button', { name: copy.action }).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog.getByText(copy.reasonMissing)).toBeVisible();
+    const confirm = dialog.getByRole('button', { name: copy.confirm, exact: true });
+    await expect(confirm).toBeDisabled();
+    expect((await confirm.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut-4672-withdraw-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(failedResponses, 'failed API responses').toEqual([]);
+    expect(consoleErrors, 'console errors').toEqual([]);
+  });
 });
