@@ -40,3 +40,14 @@ export function splitLoan(price: Decimal, facts: LoanFacts): LoanSplit | null {
 export function sellerShare(price: Decimal, facts: LoanFacts): Decimal {
   return splitLoan(price, facts)?.customerShare ?? price;
 }
+
+/**
+ * What a trade-in of this value takes off the sale invoice after the recorded loan. An amount the bank
+ * has not named leaves the value as it is, like the credit of an invoice already written.
+ */
+export function invoiceCredit(
+  value: Decimal,
+  loan: { amount: Decimal | null } | null,
+): Decimal {
+  return loan?.amount ? sellerShare(value, { loan }) : value;
+}

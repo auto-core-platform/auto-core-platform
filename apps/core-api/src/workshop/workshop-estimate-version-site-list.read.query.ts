@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { listCursorInvalidException } from '../common/list-cursor/list-cursor.codec.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
+import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import { effectiveEstimateStatus } from './workshop-estimate-version-expiry.js';
 import type {
   ListSiteEstimateVersionsPageRequest,
@@ -12,6 +13,13 @@ import {
   decodeEstimateKeysetCursor,
   encodeEstimateKeysetCursor,
 } from './workshop-estimate-version-site-list.read.support.js';
+
+const LIST_CUSTOMER_SELECT = {
+  id: true,
+  company_name: true,
+  first_name: true,
+  last_name: true,
+} satisfies Prisma.CustomerSelect;
 
 export const ESTIMATE_VERSION_SITE_LIST_SELECT = {
   id: true,
@@ -43,13 +51,10 @@ export const ESTIMATE_VERSION_SITE_LIST_SELECT = {
         select: {
           customer_id: true,
           order_number: true,
-          customer: {
-            select: {
-              company_name: true,
-              first_name: true,
-              last_name: true,
-            },
-          },
+          customer: { select: LIST_CUSTOMER_SELECT },
+          approver_kind: true,
+          bill_to_customer: { select: LIST_CUSTOMER_SELECT },
+          approver_customer: { select: LIST_CUSTOMER_SELECT },
           vehicle: { select: { plate: true } },
         },
       },
@@ -61,6 +66,19 @@ export type SelectedEstimateVersionListRow =
   Prisma.WorkshopEstimateVersionGetPayload<{
     select: typeof ESTIMATE_VERSION_SITE_LIST_SELECT;
   }>;
+
+/** AUT-4588: the row names, and is called for, whoever got the estimate. */
+function toListOrder(
+  order: SelectedEstimateVersionListRow['estimate']['workshop_order'],
+): SiteEstimateVersionListRow['estimate']['workshop_order'] {
+  const recipient = resolveEstimateRecipient(order);
+  return {
+    customer_id: recipient?.id ?? order.customer_id,
+    order_number: order.order_number,
+    customer: recipient,
+    vehicle: order.vehicle,
+  };
+}
 
 export function mapEstimateVersionListRow(
   row: SelectedEstimateVersionListRow,
@@ -78,7 +96,10 @@ export function mapEstimateVersionListRow(
     total_net: row.total_net,
     total_gross: row.total_gross,
     overrun: row.overruns[0] ?? null,
-    estimate: row.estimate,
+    estimate: {
+      ...row.estimate,
+      workshop_order: toListOrder(row.estimate.workshop_order),
+    },
   };
 }
 

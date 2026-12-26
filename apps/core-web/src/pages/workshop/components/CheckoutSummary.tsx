@@ -71,7 +71,7 @@ export interface CheckoutSummaryProps {
   onIssueInvoice: () => void
   onReopenTask: (taskId: string) => void
   /** A task state (AUT-4051) also shows its reason under the button; `true` is the customer block. */
-  issueBlocked?: boolean | 'openTasks' | 'notCompleted' | 'noLines'
+  issueBlocked?: boolean | 'openTasks' | 'notCompleted' | 'noLines' | 'payerReferences'
   /** AUT-4047: set when others than the customer pay a part of the order. */
   costBearers?: CostBearerView | null
   orderInvoices?: WorkshopInvoiceSummary[]
@@ -159,6 +159,7 @@ function useIssueBlockText(kind: CheckoutSummaryProps['issueBlocked']): string |
   const { t } = useTranslation('workshop')
   if (typeof kind !== 'string') return null
   if (kind === 'noLines') return t('checkoutSummary.draftDisabledNoLines')
+  if (kind === 'payerReferences') return t('payerApproval.issueDisabled')
   return kind === 'openTasks'
     ? t('checkoutSummary.issueDisabledOpenTasks')
     : t('checkoutSummary.issueDisabledNotCompleted')

@@ -252,6 +252,7 @@ VALUES
   ('vehicle_purchase_bills'),
   ('vehicle_purchase_loan_amounts'),
   ('vehicle_sale_financings'),
+  ('vehicle_trade_in_revaluations'),
   ('warranty_claims'),
   ('workshop_estimate_versions'),
   ('follow_up_entries'),
@@ -1116,6 +1117,9 @@ VALUES
   ('vehicle_sales', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'vehicle_purchases', 'tenant_id,trade_in_purchase_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_trade_in_revaluations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_trade_in_revaluations', 'vehicle_purchases', 'tenant_id,vehicle_purchase_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('vehicle_trade_in_revaluations', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'vehicles', 'vehicle_id', 'id', 'CASCADE', 'CASCADE'),
@@ -1217,6 +1221,7 @@ VALUES
   ('workshop_opening_hours', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'bays', 'bay_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_orders', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_orders', 'customers', 'tenant_id,approver_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'customers', 'tenant_id,bill_to_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'employees', 'mechanic_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_orders', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1581,6 +1586,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimate_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."warranty_claims"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_trade_in_revaluations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_sale_financings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

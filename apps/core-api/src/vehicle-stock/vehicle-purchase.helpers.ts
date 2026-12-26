@@ -994,7 +994,8 @@ export async function executeReceivePurchaseTx(
   const vehicleId = await upsertLotVehicleHelper(
     params.tx,
     params.tenantId,
-    purchase,
+    // AUT-4602: a trade-in comes into stock with the mileage it arrived with.
+    { ...purchase, mileage: purchase.arrival_mileage ?? purchase.mileage },
     params.confirmStockDataOverwrite,
   );
   await params.appendLedger({

@@ -479,7 +479,9 @@
         "saving": "Saving…",
         "saved": "Saved",
         "error": "Save failed"
-      }
+      },
+      "agreedCondition": "Agreed condition (optional)",
+      "validUntil": "Valuation valid until (optional)"
     },
     "confirm": {
       "title": "Issue invoice?",
@@ -1238,6 +1240,81 @@
       "reason": "Reason",
       "submit": "Cancel for good",
       "description": "Cancelling is final."
+    }
+  },
+  "tradeInValue": {
+    "title": "Value at handover",
+    "infoAria": "About the value at handover",
+    "info": "A new value only applies with the customer's signature. After the invoice the sale price and VAT stay the same: the trade-in is only a payment and is corrected with counter entries.",
+    "loadFailed": "The value at handover could not be loaded",
+    "retry": "Load again",
+    "saveFailed": "Could not be saved",
+    "downloadFailed": "The file could not be loaded",
+    "bank": "the bank",
+    "loanSplit": "Open loan: {{toBank}} to {{bank}}, rest for the customer {{remainder}}",
+    "photo": "Photo {{number}}",
+    "photoCount_one": "{{count}} photo selected",
+    "photoCount_other": "{{count}} photos selected",
+    "signatureFile": "Signature",
+    "facts": {
+      "value": "Current value",
+      "agreedMileage": "Agreed mileage",
+      "agreedCondition": "Agreed condition",
+      "validUntil": "Valid until",
+      "expired": "The valuation has expired."
+    },
+    "arrival": {
+      "title": "On arrival",
+      "mileage": "Mileage on arrival (km)",
+      "condition": "Condition on arrival",
+      "mileageDifference": "{{difference}} km against the contract ({{agreed}} km)",
+      "save": "Save arrival values",
+      "saved": "Arrival values saved",
+      "mileageMissing": "Enter the mileage on arrival."
+    },
+    "proposal": {
+      "title": "New value agreed",
+      "value": "New value (EUR)",
+      "reason": "Reason",
+      "photos": "Choose photos",
+      "save": "Propose new value",
+      "saved": "Proposal saved",
+      "valueMissing": "Enter a value below {{value}}.",
+      "reasonMissing": "Enter a reason."
+    },
+    "pending": {
+      "title": "Only a proposal, not signed yet",
+      "values": "{{from}} → {{to}} ({{difference}} less)"
+    },
+    "signature": {
+      "draw": "Customer's signature",
+      "clear": "Clear",
+      "apply": "Sign and apply",
+      "upload": "Upload signature as PDF/PNG",
+      "missing": "The customer has to sign.",
+      "applied": "New value applied"
+    },
+    "history": {
+      "title": "History",
+      "newValue": "{{from}} → {{to}}",
+      "takenOut": "Trade-in taken out ({{from}})"
+    },
+    "statement": {
+      "openAmount": "Open on invoice {{invoice}}: {{amount}}",
+      "download": "Statement of the open amount (PDF)"
+    },
+    "takeOut": {
+      "title": "No agreement",
+      "reason": "Reason",
+      "action": "Take out trade-in",
+      "reasonMissing": "Enter a reason.",
+      "done": "Trade-in taken out",
+      "confirmTitle": "Take out the trade-in?",
+      "confirmDescription": "The customer then owes the full amount. The purchase is cancelled."
+    },
+    "blocked": {
+      "carSold": "The traded-in car is already sold. Settle the difference by hand: bill the customer and correct it in accounting.",
+      "notChangeable": "The value can no longer be changed here."
     }
   }
 }

@@ -768,6 +768,12 @@
       "serverConfirmedReason": "Waiving the margin scheme changes the VAT of the sale; the server recalculates every figure and audits it."
     },
     {
+      "operationId": "vehicle-stock.sale.trade-in-value",
+      "owningHook": "useTradeInValueMutation",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Arrival values, a new trade-in value, its signature and taking it out change payments, the purchase price and stock; the server checks and books them."
+    },
+    {
       "operationId": "vehicle-stock.sale.finalize",
       "owningHook": "useFinalizeVehicleSale",
       "classification": "server-confirmed",
@@ -852,6 +858,13 @@
       "sourceFile": "api/invoices.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server assigns the draft identity and prices from the workshop order. There is no deduplication contract."
+    },
+    {
+      "operationId": "workshop.order.payer-approval",
+      "owningHook": "useRecordPayerApproval",
+      "sourceFile": "api/workshop/payer-approval.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The approval is a document of the payer with an uploaded PDF; the server checks the order status and the file."
     },
     {
       "operationId": "workshop.order.supplementary-billing",

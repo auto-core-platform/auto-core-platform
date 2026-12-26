@@ -14,6 +14,10 @@ import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { parseAllocation } from './accounting-export-booking-rows.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
+import {
+  buildTradeInCorrectionCandidates,
+  findExportCorrections,
+} from './accounting-export-trade-in-corrections.js';
 import { TRADE_IN_ACCOUNT_MISSING_MESSAGE } from './accounting-export-margin.js';
 import {
   buildExportDocumentDateFilter,
@@ -52,6 +56,10 @@ const PURCHASE_SELECT = {
   site_id: true,
   vendor_id: true,
   seller_invoice_number: true,
+  trade_in_revaluations: {
+    where: { stock_booked: true, applied_at: { not: null } },
+    select: { old_value: true, new_value: true },
+  },
   vendor: { select: { id: true, name: true, account_number: true } },
   customer: {
     select: { first_name: true, last_name: true, company_name: true },
@@ -403,6 +411,20 @@ function untaxedPurchaseCandidate(
   };
 }
 
+/**
+ * The price the car was booked in with. A value agreed anew after that is a booking of its own (AUT-4602),
+ * so the purchase keeps being exported at the earlier price; a cancellation takes back the current one.
+ */
+function atBookedPrice(purchase: ExportVehiclePurchase): ExportVehiclePurchase {
+  return {
+    ...purchase,
+    purchase_price: purchase.trade_in_revaluations.reduce(
+      (sum, row) => sum.add(row.old_value).sub(row.new_value),
+      purchase.purchase_price,
+    ),
+  };
+}
+
 export function buildVehiclePurchaseCandidate(
   purchase: ExportVehiclePurchase,
   isReversal: boolean,
@@ -628,12 +650,13 @@ async function findExportOffsets(
 async function findVehicleBookings(
   ...args: Parameters<typeof findExportPurchases>
 ) {
-  const [purchases, offsets, differences] = await Promise.all([
+  const [purchases, offsets, differences, corrections] = await Promise.all([
     findExportPurchases(...args),
     findExportOffsets(...args),
     findExportBillDifferences(...args),
+    findExportCorrections(...args),
   ]);
-  return { purchases, offsets, differences };
+  return { purchases, offsets, differences, corrections };
 }
 
 export async function loadVehiclePurchaseCandidates(
@@ -644,18 +667,20 @@ export async function loadVehiclePurchaseCandidates(
   dateTo: Date,
   rules: AccountingExportAllocationRules,
 ): Promise<AccountingExportCandidate[]> {
-  const { purchases, offsets, differences } = await findVehicleBookings(
-    prisma,
-    tenantId,
-    legalEntityId,
-    dateFrom,
-    dateTo,
-  );
+  const { purchases, offsets, differences, corrections } =
+    await findVehicleBookings(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    );
   const written = (candidate: AccountingExportCandidate, at: Date | null) =>
     at ? { ...candidate, alreadyExported: true } : candidate;
   const books = (row: ExportVehiclePurchase) => booksPurchase(row, rules);
   return [
     ...purchases.booked
+      .map(atBookedPrice)
       .filter(books)
       .map((row) =>
         written(
@@ -683,6 +708,7 @@ export async function loadVehiclePurchaseCandidates(
         row.export_reversed_at,
       ),
     ),
+    ...buildTradeInCorrectionCandidates(corrections, rules),
     ...differences.map((row) =>
       written(buildVehicleBillCandidate(row, rules), row.export_booked_at),
     ),
@@ -697,13 +723,14 @@ export async function listVehiclePurchaseSiteIds(
   dateFrom: Date,
   dateTo: Date,
 ): Promise<string[]> {
-  const { purchases, offsets, differences } = await findVehicleBookings(
-    prisma,
-    tenantId,
-    legalEntityId,
-    dateFrom,
-    dateTo,
-  );
+  const { purchases, offsets, differences, corrections } =
+    await findVehicleBookings(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    );
   return [
     ...differences.map((row) => row.vehicle_purchase!),
     ...purchases.booked,
@@ -711,6 +738,7 @@ export async function listVehiclePurchaseSiteIds(
     ...[...offsets.booked, ...offsets.reversed].map(
       (offset) => offset.vehicle_purchase,
     ),
+    ...corrections.map((row) => row.vehicle_purchase),
   ].flatMap((purchase) => (purchase.site_id ? [purchase.site_id] : []));
 }
 
@@ -763,6 +791,11 @@ export async function markVehicleBookingsExported(
       ],
       field: 'export_booked_at',
     },
+    {
+      model: 'correction',
+      ids: idsOf('VEHICLE_TRADE_IN_CORRECTION', false),
+      field: 'export_booked_at',
+    },
   ] as const;
   for (const claim of claims) {
     if (claim.ids.length === 0) continue;
@@ -776,6 +809,7 @@ export async function markVehicleBookingsExported(
       purchase: tx.vehiclePurchase,
       offset: tx.vehiclePurchasePayment,
       ledger: tx.vehicleLedgerEntry,
+      correction: tx.vehicleTradeInRevaluation,
     };
     const table = tables[claim.model] as typeof tx.vehiclePurchase;
     const updated = await table.updateMany({ where, data });

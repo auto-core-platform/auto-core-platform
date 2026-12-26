@@ -239,6 +239,7 @@
       "WRITE_OFF": "Ausbuchung",
       "VEHICLE_PURCHASE": "Fahrzeugankauf",
       "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+      "VEHICLE_TRADE_IN_CORRECTION": "Korrektur Inzahlungnahme",
       "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
       "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug",
       "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",

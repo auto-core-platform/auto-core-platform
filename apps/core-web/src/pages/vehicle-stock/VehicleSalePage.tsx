@@ -29,6 +29,7 @@ import { useVehicleSaleAutosave, type VehicleSaleDraft } from './useVehicleSaleA
 import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
+import { VehicleSaleTradeInValue } from '@/components/vehicle-stock/trade-in-value/VehicleSaleTradeInValue'
 import { BuyerBlockNotice } from './buyer-block'
 import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
 import { confirmedVehicleSale } from './vehicle-sale-confirm'
@@ -442,6 +443,7 @@ function VehicleSaleView({
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
+      <VehicleSaleTradeInValue sale={existing} draft={draft} tradeInRef={tradeInRef} reloadSale={reloadSale} onReload={onRefresh} />
       <RecordTasksCard type="vehicle_sale" id={existing?.id} />
       <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>

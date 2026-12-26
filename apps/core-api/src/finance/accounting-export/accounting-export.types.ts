@@ -8,6 +8,7 @@ export type AccountingExportDocumentKind =
   | 'WRITE_OFF'
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
+  | 'VEHICLE_TRADE_IN_CORRECTION'
   | 'VEHICLE_PREPARATION_COST'
   | 'VEHICLE_COST_OF_SALE'
   | 'CUSTOMER_PAYMENT'
@@ -124,6 +125,7 @@ type PlainBookingKind =
   | 'STOCK_ADJUSTMENT'
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
+  | 'VEHICLE_TRADE_IN_CORRECTION'
   | 'VEHICLE_PREPARATION_COST'
   | 'VEHICLE_COST_OF_SALE'
   | CustomerMoneyKind;
@@ -147,6 +149,7 @@ export function isPlainBookingKind(
     kind === 'STOCK_ADJUSTMENT' ||
     kind === 'VEHICLE_PURCHASE' ||
     kind === 'VEHICLE_PURCHASE_OFFSET' ||
+    kind === 'VEHICLE_TRADE_IN_CORRECTION' ||
     kind === 'VEHICLE_PREPARATION_COST' ||
     kind === 'VEHICLE_COST_OF_SALE' ||
     isCustomerMoneyKind(kind)
