@@ -6,6 +6,7 @@ import { useAccess } from '@/access/use-access'
 import { useUpdateCustomer } from '@/api/customers'
 import { Checkbox } from '@/components/ui/checkbox'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { toastCustomerSaved } from '@/components/customers/customer-values'
 
 type Props = {
   customer: { id: string; email?: string | null; contact_email_ok?: boolean }
@@ -17,11 +18,15 @@ function useSaveEmailConfirmation(customerId: string) {
   const updateCustomer = useUpdateCustomer()
   const [pending, setPending] = useState<boolean | null>(null)
 
-  const save = async (confirmed: boolean) => {
+  const save = async (confirmed: boolean, seen: boolean) => {
     setPending(confirmed)
     try {
-      await updateCustomer.mutateAsync({ id: customerId, data: { contact_email_ok: confirmed } })
-      toast.success(t('detail.updated'))
+      const result = await updateCustomer.mutateAsync({
+        id: customerId,
+        data: { contact_email_ok: confirmed },
+        seen: { contact_email_ok: seen },
+      })
+      toastCustomerSaved(result, t('detail.updated'), t('conflict.kept'))
     } catch (error) {
       toast.error(getPermissionAwareErrorMessage(error, t('detail.updateFailed')))
     } finally {
@@ -57,7 +62,7 @@ export function CustomerEmailConfirmation({ customer }: Props) {
   const openLabel = email === firstEmail ? t('detail.emailConfirmation.confirm') : t('detail.emailConfirmation.confirmNew')
   return (
     <label className='flex min-h-11 cursor-pointer items-center gap-2 text-sm' data-testid='customer-email-confirmation'>
-      <Checkbox checked={confirmed} disabled={pending !== null} onCheckedChange={(next) => void save(next === true)} />
+      <Checkbox checked={confirmed} disabled={pending !== null} onCheckedChange={(next) => void save(next === true, confirmed)} />
       <span>{confirmed ? t('detail.emailConfirmation.confirmed') : openLabel}</span>
     </label>
   )

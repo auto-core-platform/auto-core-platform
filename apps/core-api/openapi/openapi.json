@@ -60329,6 +60329,11 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
       },
@@ -60360,6 +60365,11 @@
             "minimum": 0,
             "maximum": 9999999999.99,
             "description": "Credit limit, gross; null removes it."
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
       },

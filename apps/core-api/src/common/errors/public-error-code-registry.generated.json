@@ -1168,6 +1168,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_FIELD_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []

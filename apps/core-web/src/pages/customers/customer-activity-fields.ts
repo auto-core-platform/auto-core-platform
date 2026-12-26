@@ -28,6 +28,8 @@ export const AUDIT_FIELD_LABEL_KEYS = {
   parts_price_group_id: 'detail.fieldLabels.parts_price_group_id',
   show_parts_discount: 'detail.fieldLabels.show_parts_discount',
   is_warranty_payer: 'detail.fieldLabels.is_warranty_payer',
+  requires_order_number: 'detail.fieldLabels.requires_order_number',
+  requires_approval: 'detail.fieldLabels.requires_approval',
   custom_fields: 'detail.fieldLabels.custom_fields',
   dunning_block: 'detail.fieldLabels.dunning_block',
   mail_stop: 'detail.fieldLabels.mail_stop',

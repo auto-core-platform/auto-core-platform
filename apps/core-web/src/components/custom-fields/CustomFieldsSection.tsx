@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useRef } from 'react'
 import { z } from 'zod'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { isDiscardedUpdate } from '@/api/customer-conflict'
 import { useAuthSession } from '@/api/auth-session'
 import {
   useCustomFieldDefinitions,
@@ -28,7 +30,8 @@ const CLEAR_SELECT_VALUE = '__clear__'
 type CustomFieldsSectionProps = {
   entity: CustomFieldEntity
   values?: Record<string, unknown> | null
-  onSaveField: (key: string, value: string | number | boolean | null) => Promise<unknown>
+  /** `seenValue` is the stored value the edit started from (AUT-4447). */
+  onSaveField: (key: string, value: string | number | boolean | null, seenValue: unknown) => Promise<unknown>
 }
 
 /** AUT-3531: a stored value whose option was removed stays visible, but cannot be picked again. */
@@ -50,14 +53,21 @@ function CustomFieldRow({
 }: {
   def: CustomFieldDefinition
   rawValue: unknown
-  onSaveField: (key: string, value: string | number | boolean | null) => Promise<unknown>
+  onSaveField: CustomFieldsSectionProps['onSaveField']
 }) {
   const { t } = useTranslation('common')
 
-  const saveWithToast = async (next: string | number | boolean | null) => {
+  // A text field keeps its own draft, so its seen value is the one from when the editor opened.
+  const editStartRef = useRef<unknown>(null)
+  const rememberStart = () => {
+    editStartRef.current = rawValue ?? null
+  }
+
+  const saveWithToast = async (next: string | number | boolean | null, seen: unknown = rawValue ?? null) => {
     try {
-      await onSaveField(def.key, next)
-      toast.success(t('customFields.saved'))
+      const result = await onSaveField(def.key, next, seen)
+      if (isDiscardedUpdate(result)) toast.info(t('customFields.kept'))
+      else toast.success(t('customFields.saved'))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('customFields.saveFailed')))
       throw error
@@ -136,7 +146,14 @@ function CustomFieldRow({
   }
 
   if (def.type === 'NUMBER') {
-    return <CustomNumberRow def={def} rawValue={rawValue} onSave={saveWithToast} />
+    return (
+      <CustomNumberRow
+        def={def}
+        rawValue={rawValue}
+        onEditStart={rememberStart}
+        onSave={(next) => saveWithToast(next, editStartRef.current)}
+      />
+    )
   }
 
   return (
@@ -150,8 +167,9 @@ function CustomFieldRow({
         placeholder={t('customFields.placeholder')}
         emptyText={t('customFields.emptyValue')}
         ariaLabel={def.label}
+        onEditStart={rememberStart}
         onSave={async (nextText) => {
-          await saveWithToast(nextText.trim() || null)
+          await saveWithToast(nextText.trim() || null, editStartRef.current)
         }}
       />
     </div>
@@ -163,10 +181,12 @@ function CustomNumberRow({
   def,
   rawValue,
   onSave,
+  onEditStart,
 }: {
   def: CustomFieldDefinition
   rawValue: unknown
   onSave: (next: number | null) => Promise<void>
+  onEditStart: () => void
 }) {
   const { t, i18n } = useTranslation('common')
   const language = i18n.language
@@ -185,6 +205,7 @@ function CustomNumberRow({
         value={isNumber ? formatNumberDraft(rawValue, language) : String(rawValue ?? '')}
         formatDisplay={isNumber ? () => formatNumberDisplay(rawValue, language) : undefined}
         schema={schema}
+        onEditStart={onEditStart}
         maxLength={500}
         placeholder={t('customFields.placeholder')}
         emptyText={t('customFields.emptyValue')}

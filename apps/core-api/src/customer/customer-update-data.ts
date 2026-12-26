@@ -11,8 +11,11 @@ export function buildCustomerUpdateData(
   blockUpdate: Prisma.CustomerUncheckedUpdateInput,
   validatedCustomFields: Prisma.InputJsonValue | undefined,
 ): Prisma.CustomerUncheckedUpdateInput {
+  // `expected_values` only guards the write (AUT-4447); it is no column.
+  const { expected_values: expected, ...sent } = omitCustomFields(dto);
+  void expected;
   const data: Prisma.CustomerUncheckedUpdateInput = {
-    ...omitCustomFields(dto),
+    ...sent,
     ...blockUpdate,
     ...(validatedCustomFields !== undefined
       ? { custom_fields: validatedCustomFields }
