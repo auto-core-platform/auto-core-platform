@@ -22,6 +22,7 @@ import {
 } from '../import/import-external-id.store.js';
 import { originalOrderNumbers } from '../import/open-workshop-order-import.types.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { buildPayerProposal } from './workshop-payer-proposal.js';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
 import {
   computeWorkshopLaborSummary,
@@ -134,6 +135,12 @@ export class WorkshopIntakeService {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     return executeRegisterIntake(services.prisma, tenantId, dto);
+  }
+
+  async payerProposal(vehicleId: string, customerId: string) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    return buildPayerProposal(services.prisma, tenantId, vehicleId, customerId);
   }
 
   async create(dto: CreateWorkshopOrderDto) {

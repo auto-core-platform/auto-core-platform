@@ -59,7 +59,7 @@ export class CreateWorkshopOrderDto {
     nullable: true,
     type: String,
     description:
-      'Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.',
+      'Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.',
   })
   @IsOptional()
   @IsUUID()

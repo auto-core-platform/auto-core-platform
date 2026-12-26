@@ -3815,6 +3815,22 @@
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
     "warrantyApprovalOption": "Anfrage vom {{date}}"
   },
+  "payer": {
+    "title": "Zahler",
+    "current": "Zahler: {{name}}",
+    "customerPays": "Kunde selbst",
+    "sourceVehicle": "am Fahrzeug hinterlegt",
+    "sourceCustomer": "beim Kunden hinterlegt",
+    "sourceThisOrder": "für diesen Auftrag",
+    "forFuture": "Für alle künftigen Aufträge?",
+    "leasingExpired": "Leasingvertrag bis {{date}} abgelaufen",
+    "billToExpired": "Zahler {{name}} bis {{date}} abgelaufen",
+    "missing": "Beim Zahler fehlt: {{fields}}",
+    "missingAddress": "Anschrift",
+    "missingVatId": "UID-Nummer",
+    "loadFailed": "Zahler nicht geladen",
+    "rememberFailed": "Zahler nicht am Fahrzeug gespeichert"
+  },
   "orderBlock": {
     "customer": "Auftraggeber gesperrt: {{name}}",
     "payer": "Rechnungsempfänger gesperrt: {{name}}",

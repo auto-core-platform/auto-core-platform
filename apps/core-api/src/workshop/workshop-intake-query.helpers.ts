@@ -137,6 +137,11 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
   contact_email_ok: true,
   requires_order_number: true,
   requires_approval: true,
+  // AUT-4623: the order says when a company payer lacks address or UID.
+  address_street: true,
+  address_zip: true,
+  address_city: true,
+  vat_id: true,
 } as const;
 
 export const ORDER_WITH_INVOICE_RELATIONS = {

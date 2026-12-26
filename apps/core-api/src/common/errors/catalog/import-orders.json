@@ -236,6 +236,15 @@
     ],
     "note": "AUT-631: open workshop orders."
   },
+  "IMPORT_ORDER_PAYER_INFERRED": {
+    "en": "The file names no payer. ACP takes {{payerName}}, and the lines must name the same one. If someone else pays, enter their number in the order file before you apply.",
+    "de": "Die Datei nennt keinen Rechnungsempfänger. ACP übernimmt {{payerName}}, und die Positionen müssen denselben nennen. Zahlt jemand anderer, tragen Sie vor dem Übernehmen dessen Nummer in der Auftragsdatei ein.",
+    "public": true,
+    "params": [
+      "payerName"
+    ],
+    "note": "AUT-4623: open workshop orders."
+  },
   "IMPORT_ORDER_PAYER_MISMATCH": {
     "en": "The payer of this row differs from the one in ACP. Check the order or the finance settings.",
     "de": "Der Rechnungsempfänger dieser Zeile ist ein anderer als in ACP. Bitte prüfen Sie den Auftrag oder die Finanzeinstellungen.",

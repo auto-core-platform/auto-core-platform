@@ -604,6 +604,12 @@
       "serverConfirmedReason": "Adding a party can change the main contact and the customer's vehicle list; the server validates the period and role."
     },
     {
+      "operationId": "vehicle.party.payer",
+      "owningHook": "useSetVehiclePayer",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server ends the running payer party and starts the new one under a lock on the vehicle."
+    },
+    {
       "operationId": "vehicle.party.end",
       "owningHook": "useEndVehicleParty",
       "classification": "server-confirmed",

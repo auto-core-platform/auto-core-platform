@@ -148,7 +148,7 @@ The vehicle and customer detail pages show a read-only **Historie (Vorsystem)** 
 
 Good to know:
 
-- The payer comes from `bill_to_external_id` only. ACP does not take it from a leasing or bill-to party of the vehicle here; the file must name it.
+- The payer comes from `bill_to_external_id`. When it is empty, ACP takes the payer as for a new order (AUT-4623): the bill-to or leasing party of the vehicle, else the default payer of the customer. The orders preview names that payer (`IMPORT_ORDER_PAYER_INFERRED`). The lines must name the same payer as the order, so when the old system billed someone else, name them in `bill_to_external_id` before applying (the ordering customer too). After apply, change the payer on the order.
 - Shop supplies are added on the invoice when they are switched on for the company. If the old order already has such a line, remove one of them, or the customer pays twice.
 - There is no undo. Cancel a wrong order in ACP; to import it again, run the orders job with `open_order_reimport_cancelled`.
 - A part issued before the cutover goes back to stock with "Entnahme zurücknehmen" and a bin.

@@ -44,6 +44,12 @@ export class CreateVehiclePartyDto {
   notes?: string | null;
 }
 
+export class SetVehiclePayerDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  customer_id!: string;
+}
+
 export class EndVehiclePartyDto {
   @ApiPropertyOptional({
     type: String,

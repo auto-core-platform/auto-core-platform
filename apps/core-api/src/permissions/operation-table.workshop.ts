@@ -102,6 +102,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'WorkshopOrdersController.payerProposal': op(
+    'workshop.order.create',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'WorkshopOrdersController.create': op(
     'workshop.order.create',
     BACK_OFFICE_DEMO,

@@ -605,6 +605,7 @@
     "IMPORT_ORDER_PARENT_NOT_IMPORTED": "The order or task of this row was not imported. Import orders first, then tasks, then lines.",
     "IMPORT_ORDER_PARENT_REFUSED": "The order or task of this row was refused. Correct the error there first.",
     "IMPORT_ORDER_PARTIALLY_INVOICED": "Order {{orderNumber}} is already partly invoiced in the previous system and is not imported. Finish it there.",
+    "IMPORT_ORDER_PAYER_INFERRED": "The file names no payer. ACP takes {{payerName}}, and the lines must name the same one. If someone else pays, enter their number in the order file before you apply.",
     "IMPORT_ORDER_PAYER_MISMATCH": "The payer of this row differs from the one in ACP. Check the order or the finance settings.",
     "IMPORT_ORDER_QUOTE_SKIPPED": "Quote {{orderNumber}} is not imported with the chosen options.",
     "IMPORT_ORDER_SECOND_FOR_VEHICLE": "The file already has open order {{orderNumber}} for this vehicle. ACP allows one open order per vehicle.",

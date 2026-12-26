@@ -3815,6 +3815,22 @@
     "warrantyApprovalCreateClaim": "Create claim from approval",
     "warrantyApprovalOption": "Request of {{date}}"
   },
+  "payer": {
+    "title": "Payer",
+    "current": "Payer: {{name}}",
+    "customerPays": "Customer pays",
+    "sourceVehicle": "stored on the vehicle",
+    "sourceCustomer": "stored on the customer",
+    "sourceThisOrder": "for this order",
+    "forFuture": "For all future orders?",
+    "leasingExpired": "Lease ended {{date}}",
+    "billToExpired": "Payer {{name}} ended {{date}}",
+    "missing": "Payer lacks: {{fields}}",
+    "missingAddress": "address",
+    "missingVatId": "VAT number",
+    "loadFailed": "Payer not loaded",
+    "rememberFailed": "Payer not saved on the vehicle"
+  },
   "orderBlock": {
     "customer": "Ordering customer blocked: {{name}}",
     "payer": "Payer blocked: {{name}}",

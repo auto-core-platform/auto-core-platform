@@ -605,6 +605,7 @@
     "IMPORT_ORDER_PARENT_NOT_IMPORTED": "Der zugehörige Auftrag oder die Arbeit wurde nicht übernommen. Bitte importieren Sie zuerst die Aufträge, dann die Arbeiten, dann die Positionen.",
     "IMPORT_ORDER_PARENT_REFUSED": "Der zugehörige Auftrag oder die Arbeit wurde abgelehnt. Bitte beheben Sie zuerst dort den Fehler.",
     "IMPORT_ORDER_PARTIALLY_INVOICED": "Auftrag {{orderNumber}} ist im Vorsystem schon teilweise verrechnet und wird nicht übernommen. Bitte schließen Sie ihn dort ab.",
+    "IMPORT_ORDER_PAYER_INFERRED": "Die Datei nennt keinen Rechnungsempfänger. ACP übernimmt {{payerName}}, und die Positionen müssen denselben nennen. Zahlt jemand anderer, tragen Sie vor dem Übernehmen dessen Nummer in der Auftragsdatei ein.",
     "IMPORT_ORDER_PAYER_MISMATCH": "Der Rechnungsempfänger dieser Zeile ist ein anderer als in ACP. Bitte prüfen Sie den Auftrag oder die Finanzeinstellungen.",
     "IMPORT_ORDER_QUOTE_SKIPPED": "Kostenvoranschlag {{orderNumber}} wird mit den gewählten Einstellungen nicht übernommen.",
     "IMPORT_ORDER_SECOND_FOR_VEHICLE": "Die Datei enthält für dieses Fahrzeug schon den offenen Auftrag {{orderNumber}}. In ACP ist nur ein offener Auftrag pro Fahrzeug möglich.",

@@ -42,10 +42,8 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
-import {
-  resolveCreateBillToCustomerId,
-  validateCreatePrerequisites,
-} from '../workshop/workshop-intake-create.helpers.js';
+import { validateCreatePrerequisites } from '../workshop/workshop-intake-create.helpers.js';
+import { resolveOrderPayer } from '../workshop/workshop-order-payer.js';
 import { LIVE_ORDER_STATUSES } from '../workshop/workshop-intake-query.helpers.js';
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
@@ -754,17 +752,17 @@ export class OnlineBookingDecisionService {
       if (dto.savePhoneToCustomer && newPhone && customer) {
         await this.saveCustomerPhone(tx, tenantId, customer, newPhone);
       }
-      const billToCustomerId = await resolveCreateBillToCustomerId(
+      const payer = await resolveOrderPayer(
         tx,
         tenantId,
-        { billToCustomerId: undefined },
+        { vehicleId },
         customer,
       );
       // AUT-4624: as for the customer, no exception on accept.
       await checkPayerBlock({
         db: tx,
         tenantId,
-        payerId: billToCustomerId,
+        payerId: payer.billToCustomerId,
         customerId,
       });
       const order = await this.createOrder(
@@ -772,7 +770,7 @@ export class OnlineBookingDecisionService {
         tenantId,
         siteId,
         createDto,
-        billToCustomerId,
+        payer.billToCustomerId,
       );
       await tx.workshopOrder.updateMany({
         where: { id: order.id, tenant_id: tenantId, site_id: siteId },
@@ -789,7 +787,12 @@ export class OnlineBookingDecisionService {
         siteId,
         requestId: request.id,
       });
-      return { orderId: order.id, orderNumber: order.order_number, mail };
+      return {
+        orderId: order.id,
+        orderNumber: order.order_number,
+        billToSource: payer.source,
+        mail,
+      };
     });
     await this.notifications.wakeUp(outcome.mail, tenantId);
     return {
@@ -797,6 +800,9 @@ export class OnlineBookingDecisionService {
       status: 'ACCEPTED',
       orderId: outcome.orderId,
       orderNumber: outcome.orderNumber,
+      ...('billToSource' in outcome
+        ? { billToSource: outcome.billToSource }
+        : {}),
     };
   }
 

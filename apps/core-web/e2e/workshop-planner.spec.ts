@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { mockEmptyPayerProposal } from './utils/start-service-mocks'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
@@ -120,6 +121,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       })
     })
 
+    await mockEmptyPayerProposal(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), async (route) => {
       await route.fulfill({
         status: 200,

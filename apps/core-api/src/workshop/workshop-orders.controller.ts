@@ -15,6 +15,7 @@ import { assertNoPageModeLimit } from '../common/list-cursor/index.js';
 import {
   ApiCreatedResponse,
   ApiHeader,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -50,6 +51,10 @@ import {
   LastOdometerQueryDto,
   LastOdometerResponseDto,
 } from './workshop-odometer.helpers.js';
+import {
+  PayerProposalQueryDto,
+  PayerProposalResponseDto,
+} from './dto/workshop-payer-proposal.dto.js';
 import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
 import { WorkshopOrderVatRatesResponseDto } from './dto/workshop-order-vat-rates.dto.js';
 import * as invoice from './workshop-invoice.service.js';
@@ -78,6 +83,17 @@ export class WorkshopOrdersController {
   @ApiWorkshopOrderCreatedResponse()
   create(@Body() dto: CreateWorkshopOrderDto) {
     return this.intakeService.create(dto);
+  }
+
+  @Get('payer-proposal')
+  @ApiOperation({
+    operationId: 'WorkshopController_payerProposal',
+    summary: 'Payer a new order for this vehicle and customer would get',
+  })
+  @ApiOkResponse({ type: PayerProposalResponseDto })
+  @ApiNotFoundResponse({ description: 'Vehicle or customer was not found' })
+  payerProposal(@Query() query: PayerProposalQueryDto) {
+    return this.intakeService.payerProposal(query.vehicleId, query.customerId);
   }
 
   @Get('orders/capped-count')
