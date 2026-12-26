@@ -3,8 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useSetVehiclePayer } from '@/api/vehicles'
 import { usePayerProposal } from '@/api/workshop'
+import type { IntakeTab } from '@/features/workshop/intake-form'
 import { getErrorMessage } from '@/lib/error-utils'
 import { buildPayerOptions, hasCarPayer } from './order-payer'
+
+type PayerVehicle = { id: string; customer?: { id: string } | null } | null | undefined
 
 type Choice = { key: string; payerId?: string | null; forFuture: boolean }
 
@@ -12,7 +15,9 @@ type Choice = { key: string; payerId?: string | null; forFuture: boolean }
  * The payer of an order about to be created for this car and customer (AUT-4623). Untouched, nothing is sent and
  * the server applies the same rule; a pick is sent with the order, and saved on the car only if the user says so.
  */
-export function useOrderPayerChoice(vehicleId: string, customerId: string) {
+export function useOrderPayerChoice(vehicle: PayerVehicle) {
+  const vehicleId = vehicle?.id ?? ''
+  const customerId = vehicle?.customer?.id ?? ''
   const { t } = useTranslation('workshop')
   const query = usePayerProposal(vehicleId, customerId)
   const setVehiclePayer = useSetVehiclePayer()
@@ -49,6 +54,16 @@ export function useOrderPayerChoice(vehicleId: string, customerId: string) {
       }
     },
   }
+}
+
+/** Reception: a new car has no stored payer, and a taken-over appointment keeps the one it has. */
+export function useIntakeOrderPayer(tab: IntakeTab, takesOver: boolean, vehicle: PayerVehicle) {
+  return useOrderPayerChoice(tab === 'new-vehicle' || takesOver ? null : vehicle)
+}
+
+/** Booking: only a new appointment gets a payer; moving an existing order keeps its own. */
+export function usePlannerOrderPayer(open: boolean, scheduledOrderId: string | undefined, vehicle: PayerVehicle) {
+  return useOrderPayerChoice(open && !scheduledOrderId ? vehicle : null)
 }
 
 export type OrderPayerChoiceState = ReturnType<typeof useOrderPayerChoice>

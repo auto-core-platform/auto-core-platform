@@ -38,7 +38,7 @@ const report = vi.fn<(state: ReturnType<typeof useOrderPayerChoice>) => void>()
 const choice = () => report.mock.lastCall![0]
 
 function Harness() {
-  const state = useOrderPayerChoice('vehicle-1', 'driver')
+  const state = useOrderPayerChoice({ id: 'vehicle-1', customer: { id: 'driver' } })
   report(state)
   return <OrderPayerChoice state={state} />
 }

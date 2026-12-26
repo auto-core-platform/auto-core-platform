@@ -1,5 +1,5 @@
 import { OrderPayerChoice } from '@/components/workshop/OrderPayerChoice'
-import { useOrderPayerChoice } from '@/features/workshop/use-order-payer-choice'
+import { usePlannerOrderPayer } from '@/features/workshop/use-order-payer-choice'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -109,8 +109,7 @@ export function PlannerCreateSheet({
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
   const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
-  const bookedVehicle = open && !scheduledOrderId ? selectedVehicle : null
-  const payer = useOrderPayerChoice(bookedVehicle?.id ?? '', bookedVehicle?.customer?.id ?? '')
+  const payer = usePlannerOrderPayer(open, scheduledOrderId, selectedVehicle)
   const pickerl = usePlannerPickerlBooking(prefill, open)
   const addPlannedNotice = usePlannerNoticeTask(prefill)
   const typeSelection = usePlannerAppointmentTypeSelection({

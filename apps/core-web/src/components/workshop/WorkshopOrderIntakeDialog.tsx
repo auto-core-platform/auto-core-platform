@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { OrderPayerChoice } from './OrderPayerChoice'
-import { useOrderPayerChoice } from '@/features/workshop/use-order-payer-choice'
+import { useIntakeOrderPayer } from '@/features/workshop/use-order-payer-choice'
 import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -292,12 +292,7 @@ export function WorkshopOrderIntakeDialog({
     navigate(`/workshop/orders/${orderId}`)
   }
 
-  // A new car has no stored payer, and a taken-over appointment keeps the one it has.
-  const offersPayer = activeTab !== 'new-vehicle' && !decision.takesOver
-  const payer = useOrderPayerChoice(
-    offersPayer ? (orderVehicle?.id ?? '') : '',
-    offersPayer ? (orderVehicle?.customer?.id ?? '') : '',
-  )
+  const payer = useIntakeOrderPayer(activeTab, decision.takesOver, orderVehicle)
 
   const orderPayload = {
     ...payer.payload,
