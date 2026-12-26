@@ -312,6 +312,9 @@ model Tenant {
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
+  cash_register_users              CashRegisterUser[]
+  cash_approvals                   CashApproval[]
+  cash_limits                      CashLimits[]
   cash_movements                   CashMovement[]
   cash_movement_lines              CashMovementLine[]
   cash_movement_tenders            CashMovementTender[]
@@ -450,6 +453,7 @@ model User {
   last_site_by_tenant               Json?
   /// AUT-576 self UI language; null follows the active tenant default.
   locale                            DisplayLanguage?
+  cashRegisters                     CashRegisterUser[]
   memberships                       TenantMember[]
   accountingManualBookings          AccountingManualBooking[]    @relation("AccountingManualBookingMarkedBy")
   siteMemberships                   SiteMembership[]
@@ -706,6 +710,11 @@ enum VatTaxation {
   RECEIVED
 }
 
+enum CashApprovalAction {
+  EXPENSE
+  CLOSING
+}
+
 enum CashRegisterState {
   PENDING_SETUP
   ACTIVE
@@ -842,6 +851,7 @@ model LegalEntity {
   shop_supplies_revenue_group      String?
   rksv_mode                        RksvMode                              @default(OFF)
   vat_taxation                     VatTaxation?
+  cash_limits                      CashLimits?
   cash_registers                   CashRegister[]
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
@@ -1282,6 +1292,9 @@ model CashRegister {
   secret_ref           String?
   in_use_from          DateTime?
   in_use_until         DateTime?
+  /// AUT-4575: who may use the register. No row means: every user of the site with the right role.
+  users                CashRegisterUser[]
+  approvals            CashApproval[]
   movements            CashMovement[]
   closings             CashClosing[]
   outages              RegisterOutage[]
@@ -1293,6 +1306,56 @@ model CashRegister {
   @@unique([tenant_id, site_id, id, country])
   @@index([tenant_id, site_id])
   @@map("cash_registers")
+}
+
+/// AUT-4575: cash limits of one company; above them a second person confirms. No row: the defaults.
+model CashLimits {
+  legal_entity_id  String      @id
+  tenant_id        String
+  tenant           Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity     LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  small_expense    Decimal     @db.Decimal(12, 2)
+  count_difference Decimal     @db.Decimal(12, 2)
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([tenant_id, legal_entity_id])
+  @@map("cash_limits")
+}
+
+model CashRegisterUser {
+  tenant_id   String
+  tenant      Tenant       @relation(fields: [tenant_id], references: [id])
+  register_id String
+  register    CashRegister @relation(fields: [tenant_id, register_id], references: [tenant_id, id], onDelete: Cascade)
+  user_id     String
+  user        User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+
+  @@id([register_id, user_id])
+  @@index([tenant_id, register_id])
+  @@map("cash_register_users")
+}
+
+/// AUT-4575: an amount above a limit that waits for, or got, a second person. Both names are kept.
+model CashApproval {
+  id                   String             @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant             @relation(fields: [tenant_id], references: [id])
+  register_id          String
+  register             CashRegister       @relation(fields: [tenant_id, register_id], references: [tenant_id, id], onDelete: Cascade)
+  action               CashApprovalAction
+  /// Expense: the amount. Closing: the signed count difference.
+  amount               Decimal            @db.Decimal(12, 2)
+  requested_by_user_id String
+  requested_by_name    String?
+  requested_at         DateTime           @default(now())
+  confirmed_by_user_id String?
+  confirmed_by_name    String?
+  confirmed_at         DateTime?
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, register_id, confirmed_at])
+  @@map("cash_approvals")
 }
 
 /// AUT-4488: one register entry. Database triggers freeze it once it leaves DRAFT.

@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
   Injectable,
-  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
@@ -12,13 +11,10 @@ import {
   RksvMode,
   type CashRegister,
 } from '@prisma/client';
-import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  hasActiveSiteMembership,
-  resolveCurrentUser,
-} from '../site/site.authorization.js';
 import { CASH_REGISTER_ERROR_CODES } from './cash-register.errors.js';
+import { loadCashLimits } from './cash-register-limits.js';
+import { CashRegisterSiteService } from './cash-register-site.service.js';
 import type {
   CashRegisterDto,
   CreateCashRegisterDto,
@@ -48,11 +44,11 @@ function registerBlocker(entity: {
 export class CashRegisterService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly tenantContext: TenantContextService,
+    private readonly sites: CashRegisterSiteService,
   ) {}
 
   async listForSite(siteId: string): Promise<SiteCashRegistersDto> {
-    const { tenantId, site } = await this.loadSite(siteId);
+    const { tenantId, site } = await this.sites.loadSite(siteId);
     const registers = await this.prisma.cashRegister.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
       orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
@@ -60,6 +56,7 @@ export class CashRegisterService {
     return {
       blocker: registerBlocker(site.legal_entity),
       registers: registers.map(toDto),
+      limits: await loadCashLimits(this.prisma, tenantId, site.legal_entity_id),
     };
   }
 
@@ -67,7 +64,7 @@ export class CashRegisterService {
     siteId: string,
     dto: CreateCashRegisterDto,
   ): Promise<CashRegisterDto> {
-    const { tenantId, site } = await this.loadSite(siteId);
+    const { tenantId, site } = await this.sites.loadSite(siteId);
     if (!site.is_active || registerBlocker(site.legal_entity) !== null) {
       throw new UnprocessableEntityException({
         code: CASH_REGISTER_ERROR_CODES.NOT_AVAILABLE,
@@ -102,37 +99,5 @@ export class CashRegisterService {
       }
       throw error;
     }
-  }
-
-  /** A site of another tenant, or one the member does not work at, is not found. */
-  private async loadSite(siteId: string) {
-    const tenantId = await this.tenantContext.getTenantId();
-    const site = await this.prisma.site.findFirst({
-      where: { id: siteId, tenant_id: tenantId },
-      select: {
-        id: true,
-        is_active: true,
-        legal_entity_id: true,
-        legal_entity: { select: { country_iso: true, rksv_mode: true } },
-      },
-    });
-    if (!site || !(await this.worksAt(tenantId, siteId))) {
-      throw new NotFoundException('Site not found');
-    }
-    return { tenantId, site };
-  }
-
-  private async worksAt(tenantId: string, siteId: string): Promise<boolean> {
-    const role = this.tenantContext.getAuthenticatedUser()?.role;
-    if (role === 'OWNER' || role === 'ADMIN') return true;
-    const user = await resolveCurrentUser(
-      this.prisma,
-      this.tenantContext,
-      tenantId,
-    );
-    return (
-      !!user &&
-      (await hasActiveSiteMembership(this.prisma, tenantId, user.id, siteId))
-    );
   }
 }
