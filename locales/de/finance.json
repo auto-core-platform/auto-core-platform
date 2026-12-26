@@ -420,7 +420,8 @@
             "inPrep": "Zuerst die Aufbereitung abschließen.",
             "reserved": "Zuerst die Reservierung aufheben.",
             "periodLocked": "Die Periode des Ankaufs ist gesperrt.",
-            "creditUsed": "Guthaben schon ausgezahlt oder verrechnet."
+            "creditUsed": "Guthaben schon ausgezahlt oder verrechnet.",
+            "bankPaid": "{{bank}} bekam {{amount}} am {{date}}. Zuerst stornieren."
           }
         }
       },
@@ -2537,8 +2538,6 @@
     "showMore": "Mehr anzeigen"
   },
   "vehiclePayables": {
-    "loanUnknown": "unbekannt",
-    "openLoan": "Offener Kredit: {{bank}}, {{amount}}. Vor der Auszahlung mit der Bank klären.",
     "type": "Fahrzeugankauf",
     "typeLabel": "Art der Verbindlichkeit",
     "billsType": "Lieferantenrechnungen",
@@ -2583,6 +2582,7 @@
       "cancelPayment": "Zahlung stornieren",
       "uploadContract": "Vertrag hochladen",
       "openContract": "Vertrag öffnen",
+      "payBank": "Bankzahlung erfassen",
       "enterBill": "Rechnung abgleichen",
       "openBill": "Rechnung öffnen"
     },
@@ -2608,6 +2608,23 @@
         "receipt": "Belegnummer eingeben",
         "cancelReason": "Stornogrund eingeben"
       }
+    },
+    "bankPayment": "Bank",
+    "loan": {
+      "title": "Offene Finanzierung",
+      "declared": "Laut Verkäufer, noch nicht erfasst",
+      "bank": "Bank: {{bank}}",
+      "contract": "Vertrag {{number}}",
+      "bankAmount": "An die Bank",
+      "customer": "Anteil Kunde",
+      "owes": "Kunde schuldet",
+      "amountUnknown": "Betrag offen: keine Auszahlung",
+      "paidOn": "Bank bezahlt am {{date}}",
+      "date": "Zahlungsdatum",
+      "save": "Als bezahlt erfassen",
+      "saved": "Bankzahlung erfasst",
+      "info": "ACP überweist nichts. Zahlen Sie selbst bei Ihrer Bank.",
+      "infoLabel": "Info zur Bankzahlung"
     },
     "bill": {
       "missing": "Ohne Rechnung",

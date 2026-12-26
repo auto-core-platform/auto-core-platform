@@ -26,7 +26,7 @@ export function VehiclePayablePaymentForm({ payable, onDone }: { payable: Vehicl
     const today = format(new Date(), 'yyyy-MM-dd')
     const [values, setValues] = useState<PaymentValues>(() => ({
         method: (payable.methods[0] ?? 'BANK_TRANSFER') as RecordVehiclePayment['method'],
-        amount: amountToText(payable.open_amount),
+        amount: amountToText(payable.seller_open_amount),
         paidAt: today,
         receiptNumber: '',
         invoiceId: '',
@@ -41,7 +41,7 @@ export function VehiclePayablePaymentForm({ payable, onDone }: { payable: Vehicl
         const invoice = payable.offset_invoices.find((row) => row.id === invoiceId)
         set({
             invoiceId,
-            ...(invoice ? { amount: amountToText(Math.min(Number(invoice.outstanding), Number(payable.open_amount))) } : {}),
+            ...(invoice ? { amount: amountToText(Math.min(Number(invoice.outstanding), Number(payable.seller_open_amount))) } : {}),
         })
     }
 

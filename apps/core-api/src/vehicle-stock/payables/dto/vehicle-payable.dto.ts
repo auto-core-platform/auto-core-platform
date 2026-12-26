@@ -92,6 +92,11 @@ export class VehiclePayableRowDto {
   @ApiProperty({ description: 'Decimal string' }) paid_amount!: string;
   @ApiProperty({ description: 'Decimal string' }) open_amount!: string;
   @ApiProperty({
+    description:
+      'Decimal string: the part of the open amount owed to the seller (AUT-4601)',
+  })
+  seller_open_amount!: string;
+  @ApiProperty({
     description: 'Decimal string: paid on a cancelled purchase, to get back',
   })
   refund_amount!: string;
@@ -132,6 +137,8 @@ export class VehiclePayablePaymentDto {
   @ApiProperty({ type: String, nullable: true }) receipt_number!: string | null;
   @ApiProperty({ type: String, nullable: true }) invoice_number!: string | null;
   @ApiProperty({ type: String, nullable: true }) note!: string | null;
+  @ApiProperty({ description: 'Paid to the bank that financed the car' })
+  to_bank!: boolean;
   @ApiProperty() cancelled!: boolean;
   @ApiProperty({ type: String, nullable: true }) cancel_reason!: string | null;
 }
@@ -150,9 +157,29 @@ export class VehiclePayableContractDto {
 }
 
 export class VehiclePayableLoanDto {
+  @ApiProperty({ description: 'False: only declared in the contract' })
+  recorded!: boolean;
   @ApiProperty({ type: String, nullable: true }) bank!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  contract_number!: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  valid_until!: string | null;
   @ApiProperty({ type: String, nullable: true, description: 'Decimal string' })
   amount!: string | null;
+  @ApiProperty({ description: 'Decimal string: the seller part' })
+  customer_share!: string;
+  @ApiProperty({ description: 'Decimal string: owed by the seller' })
+  customer_owes!: string;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  bank_paid_on!: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  papers_received_on!: string | null;
+}
+
+export class PayVehicleLoanDto {
+  @ApiProperty({ description: 'Calendar day YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  paidAt!: string;
 }
 
 export class VehiclePayableBillDto {
@@ -208,7 +235,7 @@ export class VehiclePayableDetailDto extends VehiclePayableRowDto {
   @ApiProperty({
     type: VehiclePayableLoanDto,
     nullable: true,
-    description: 'Loan on the car that the seller declared as open',
+    description: 'Open financing on the car (AUT-4601)',
   })
   open_loan!: VehiclePayableLoanDto | null;
 }

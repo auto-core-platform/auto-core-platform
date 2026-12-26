@@ -21811,6 +21811,47 @@
         ]
       }
     },
+    "/api/vehicle-purchase-payables/{id}/loan/payment": {
+      "post": {
+        "operationId": "VehiclePayableController_payBank",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayVehicleLoanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePayableDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record the payment to the bank; ACP moves no money (AUT-4601)",
+        "tags": [
+          "vehicle-purchase-payables"
+        ]
+      }
+    },
     "/api/vehicle-purchase-payables/{id}/payments/{paymentId}/cancel": {
       "post": {
         "operationId": "VehiclePayableController_cancelPayment",
@@ -21940,6 +21981,234 @@
         },
         "tags": [
           "vehicle-purchase-payables"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/loan": {
+      "get": {
+        "operationId": "VehicleLoanController_view",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open financing of the car (AUT-4601)",
+        "tags": [
+          "vehicle-purchases"
+        ]
+      },
+      "put": {
+        "operationId": "VehicleLoanController_save",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveVehicleLoanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleLoanController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/loan/papers": {
+      "post": {
+        "operationId": "VehicleLoanController_papers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveVehiclePapersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      }
+    },
+    "/api/vehicle-purchases/{id}/loan/letter": {
+      "post": {
+        "operationId": "VehicleLoanController_uploadLetter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PDF, JPG or PNG, at most 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLoanViewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
+        ]
+      },
+      "get": {
+        "operationId": "VehicleLoanController_downloadLetter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-purchases"
         ]
       }
     },
@@ -78670,6 +78939,27 @@
           }
         }
       },
+      "VehicleBankPaymentDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "paidOn": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "bank",
+          "amount",
+          "paidOn"
+        ]
+      },
       "VehiclePurchaseReversalStatusDto": {
         "type": "object",
         "properties": {
@@ -78697,9 +78987,18 @@
               "VEHICLE_PURCHASE_REVERSAL_RESERVED",
               "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST",
               "VEHICLE_PURCHASE_REVERSAL_MOVED",
+              "VEHICLE_PURCHASE_REVERSAL_BANK_PAID",
               "FISCAL_PERIOD_LOCKED"
             ],
             "nullable": true
+          },
+          "bankPayment": {
+            "description": "Only when the bank was paid: that payment (AUT-4601)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleBankPaymentDto"
+              }
+            ]
           },
           "plateNotRestored": {
             "type": "string",
@@ -79672,6 +79971,10 @@
             "type": "string",
             "description": "Decimal string"
           },
+          "seller_open_amount": {
+            "type": "string",
+            "description": "Decimal string: the part of the open amount owed to the seller (AUT-4601)"
+          },
           "refund_amount": {
             "type": "string",
             "description": "Decimal string: paid on a cancelled purchase, to get back"
@@ -79711,6 +80014,7 @@
           "amount",
           "paid_amount",
           "open_amount",
+          "seller_open_amount",
           "refund_amount",
           "due_date",
           "status",
@@ -79796,6 +80100,10 @@
             "type": "string",
             "nullable": true
           },
+          "to_bank": {
+            "type": "boolean",
+            "description": "Paid to the bank that financed the car"
+          },
           "cancelled": {
             "type": "boolean"
           },
@@ -79812,6 +80120,7 @@
           "receipt_number",
           "invoice_number",
           "note",
+          "to_bank",
           "cancelled",
           "cancel_reason"
         ]
@@ -79886,19 +80195,57 @@
       "VehiclePayableLoanDto": {
         "type": "object",
         "properties": {
+          "recorded": {
+            "type": "boolean",
+            "description": "False: only declared in the contract"
+          },
           "bank": {
             "type": "string",
+            "nullable": true
+          },
+          "contract_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date",
             "nullable": true
           },
           "amount": {
             "type": "string",
             "nullable": true,
             "description": "Decimal string"
+          },
+          "customer_share": {
+            "type": "string",
+            "description": "Decimal string: the seller part"
+          },
+          "customer_owes": {
+            "type": "string",
+            "description": "Decimal string: owed by the seller"
+          },
+          "bank_paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "papers_received_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
           }
         },
         "required": [
+          "recorded",
           "bank",
-          "amount"
+          "contract_number",
+          "valid_until",
+          "amount",
+          "customer_share",
+          "customer_owes",
+          "bank_paid_on",
+          "papers_received_on"
         ]
       },
       "VehiclePayableDetailDto": {
@@ -79931,6 +80278,10 @@
           "open_amount": {
             "type": "string",
             "description": "Decimal string"
+          },
+          "seller_open_amount": {
+            "type": "string",
+            "description": "Decimal string: the part of the open amount owed to the seller (AUT-4601)"
           },
           "refund_amount": {
             "type": "string",
@@ -80014,7 +80365,7 @@
           },
           "open_loan": {
             "nullable": true,
-            "description": "Loan on the car that the seller declared as open",
+            "description": "Open financing on the car (AUT-4601)",
             "type": "object",
             "allOf": [
               {
@@ -80031,6 +80382,7 @@
           "amount",
           "paid_amount",
           "open_amount",
+          "seller_open_amount",
           "refund_amount",
           "due_date",
           "status",
@@ -80083,6 +80435,18 @@
           "paidAt"
         ]
       },
+      "PayVehicleLoanDto": {
+        "type": "object",
+        "properties": {
+          "paidAt": {
+            "type": "string",
+            "description": "Calendar day YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "paidAt"
+        ]
+      },
       "CancelVehiclePayablePaymentDto": {
         "type": "object",
         "properties": {
@@ -80092,6 +80456,211 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "VehicleLoanAmountDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Decimal string"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "amount",
+          "valid_until",
+          "recorded_at"
+        ]
+      },
+      "VehicleLoanRecordDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string"
+          },
+          "contract_number": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "letter_filename": {
+            "type": "string",
+            "nullable": true
+          },
+          "papers_received_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleLoanAmountDto"
+            }
+          }
+        },
+        "required": [
+          "bank",
+          "contract_number",
+          "amount",
+          "valid_until",
+          "letter_filename",
+          "papers_received_on",
+          "amounts"
+        ]
+      },
+      "VehicleLoanDeclaredDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          }
+        },
+        "required": [
+          "bank",
+          "amount"
+        ]
+      },
+      "VehicleLoanSplitDto": {
+        "type": "object",
+        "properties": {
+          "bank_amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string"
+          },
+          "customer_share": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string: the seller part; null where it would show a purchase price the caller may not see"
+          },
+          "customer_owes": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decimal string: owed by the seller; null like the seller part"
+          }
+        },
+        "required": [
+          "bank_amount",
+          "customer_share",
+          "customer_owes"
+        ]
+      },
+      "VehicleLoanViewDto": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleLoanRecordDto"
+              }
+            ]
+          },
+          "declared": {
+            "nullable": true,
+            "description": "What the seller declared in the contract",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleLoanDeclaredDto"
+              }
+            ]
+          },
+          "split": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleLoanSplitDto"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "LETTER_REQUESTED",
+              "AMOUNT_KNOWN",
+              "PAID",
+              "PAPERS_RECEIVED"
+            ],
+            "nullable": true
+          },
+          "bank_paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "cancelled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "record",
+          "declared",
+          "split",
+          "state",
+          "bank_paid_on",
+          "cancelled"
+        ]
+      },
+      "SaveVehicleLoanDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string"
+          },
+          "contract_number": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Missing while the letter is requested"
+          },
+          "valid_until": {
+            "type": "string",
+            "description": "Calendar day YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "bank",
+          "contract_number"
+        ]
+      },
+      "ReceiveVehiclePapersDto": {
+        "type": "object",
+        "properties": {
+          "receivedOn": {
+            "type": "string",
+            "description": "Calendar day YYYY-MM-DD"
+          }
+        },
+        "required": [
+          "receivedOn"
         ]
       },
       "MissingVehicleBillRowDto": {
@@ -80593,10 +81162,19 @@
               "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD",
               "VEHICLE_PURCHASE_REVERSAL_IN_PREP",
               "VEHICLE_PURCHASE_REVERSAL_RESERVED",
+              "VEHICLE_PURCHASE_REVERSAL_BANK_PAID",
               "FISCAL_PERIOD_LOCKED",
               "VEHICLE_SALE_TRADE_IN_CREDIT_USED"
             ],
             "nullable": true
+          },
+          "bankPayment": {
+            "description": "Only when the bank was paid: that payment (AUT-4601)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleBankPaymentDto"
+              }
+            ]
           }
         },
         "required": [
