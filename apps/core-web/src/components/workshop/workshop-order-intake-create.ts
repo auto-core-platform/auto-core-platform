@@ -188,6 +188,7 @@ function reportIntakeCreateFailure(vehicle: ExistingVehicle, error: unknown, dep
     tab: deps.activeTab,
     formSignature: deps.formSignature,
     confirmedOpenOrderIds: deps.orderPayload.confirmedOpenOrderIds,
+    scheduledOrderId: deps.orderPayload.scheduledOrderId,
   })
   if (conflict && deps.isCurrentAttempt()) {
     deps.notify.onConflict(conflict)

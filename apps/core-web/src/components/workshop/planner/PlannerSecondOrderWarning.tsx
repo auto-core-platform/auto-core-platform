@@ -11,6 +11,7 @@ export function PlannerSecondOrderWarning({
   onConfirm,
 }: {
   warning: SecondOrderConflict | null
+  /** Saving is off: a request runs, or the save buttons name a reason. */
   pending: boolean
   onConfirm: () => void
 }) {

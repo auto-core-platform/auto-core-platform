@@ -239,10 +239,11 @@ export function PlannerCreateSheet({
   }
 
   const mechanics = resources?.mechanics ?? []
-  const confirmSecondOrder = () => {
+  // The same date guard as the save buttons: an unread date text must not send the previous date (AUT-3256).
+  const confirmSecondOrder = guardDateSave(() => {
     confirmation.secondOrder.confirm()
-    void handleCreate()
-  }
+    return handleCreate()
+  })
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
@@ -346,7 +347,7 @@ export function PlannerCreateSheet({
 
           <PayerBlockNotice block={confirmation.payer} />
 
-          <PlannerSecondOrderWarning warning={confirmation.secondOrder.warning} pending={submitPending} onConfirm={confirmSecondOrder} />
+          <PlannerSecondOrderWarning warning={confirmation.secondOrder.warning} pending={submitPending || Boolean(submitReason)} onConfirm={confirmSecondOrder} />
 
           {heldBay && <PlannerHeldBayAlert requestId={heldBay.requestId} message={heldBay.message} />}
 

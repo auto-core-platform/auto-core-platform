@@ -1474,8 +1474,10 @@ test.describe('Blueprint: Workshop Planner', () => {
       await testInfo.attach(`aut-3776-planner-open-order-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.getByRole('button', { name: P.createSheet.createButton }).filter({ visible: true }).click()
-      // Same day: the refusal shows, and the linked order above stays the way to it.
-      await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toHaveCSS('opacity', '1')
+      // Same day: the refusal becomes the second-order warning (AUT-4395); the linked order above stays the way to it.
+      const warning = page.getByTestId('planner-second-order')
+      await expect(warning).toContainText('WO-2026-0083')
+      await warning.scrollIntoViewIfNeeded()
       await testInfo.attach(`aut-3776-planner-same-day-409-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await notice.click()
       await expect(page).toHaveURL(/\/workshop\/orders\/order-83/)

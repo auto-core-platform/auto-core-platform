@@ -143,4 +143,30 @@ describe('PlannerCreateSheet vehicle with an open order (AUT-4395)', () => {
     await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(2))
     expect(createOrder.mock.calls[1][0]).toMatchObject({ confirmedOpenOrderIds: ['order-live'] })
   })
+
+  async function openWarning() {
+    createOrder.mockReset().mockRejectedValueOnce(openOrder()).mockResolvedValue({ id: 'wo-2' })
+    renderSheet('ready')
+    fireEvent.click(saveButtons()[0])
+    await screen.findByTestId('planner-second-order')
+    return screen.getByRole('button', { name: deWorkshop.orderIntake.createSecondOrder })
+  }
+
+  it('WHEN the start date text is no date THEN the confirmation sends nothing', async () => {
+    const confirm = await openWarning()
+
+    fireEvent.change(screen.getByRole('textbox', { name: copy.start }), { target: { value: '31.11.2026' } })
+    fireEvent.click(confirm)
+
+    expect(createOrder).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN saving is off THEN the confirmation is off too', async () => {
+    const confirm = await openWarning()
+
+    vi.mocked(usePlannerSlotDayData).mockReturnValue({ status: 'loading', bookings: [], employeesAway: [], retry: vi.fn() })
+    fireEvent.change(screen.getByLabelText(copy.reportedIssue), { target: { value: 'Bremsen' } })
+
+    expect(confirm).toBeDisabled()
+  })
 })

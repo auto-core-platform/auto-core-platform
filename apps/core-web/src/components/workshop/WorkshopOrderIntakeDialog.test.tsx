@@ -1121,6 +1121,24 @@ describe('WorkshopOrderIntakeDialog', () => {
       )
     })
 
+    it('WHEN the take-over is refused for an open order THEN only the link is offered, no second order (AUT-4395)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create().mockRejectedValue(
+        Object.assign(new Error('Vehicle already has active order WO-2026-0001'), {
+          status: 409,
+          data: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId: 'wo-1', orderNumber: 'WO-2026-0001' },
+        }),
+      )
+      pickVehicle()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
+
+      const alert = await screen.findByTestId('intake-conflict')
+      expect(within(alert).getByRole('button', { name: oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-0001') })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: oi.createSecondOrder })).not.toBeInTheDocument()
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+
     it('sends createSeparate for a new order', async () => {
       mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
       const mutateAsync = create()
