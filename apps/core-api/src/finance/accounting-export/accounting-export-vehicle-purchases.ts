@@ -266,19 +266,28 @@ function lessUncredited(
     );
 }
 
-/** With one account for trade-ins and stock, the sale invoice has already debited the stock account. */
+/** With one account for both, the sale invoice debits the stock account with the trade-in credit. */
+function sharesStockAccount(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+): boolean {
+  return (
+    isTradeIn(purchase) &&
+    Boolean(rules.vehiclePurchaseStockAccount) &&
+    rules.marginScheme.tradeInAccount === rules.vehiclePurchaseStockAccount
+  );
+}
+
+/** VAT shown or a tax-free EU delivery: booked like a supplier bill, at the full price for the VAT. */
+const isTaxed = (purchase: ExportVehiclePurchase) =>
+  purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
+
+/** With one account and no tax to declare, the sale invoice has already booked the car. */
 function bookedByTheSale(
   purchase: ExportVehiclePurchase,
   rules: AccountingExportAllocationRules,
 ): boolean {
-  const taxed =
-    purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
-  return (
-    isTradeIn(purchase) &&
-    !taxed &&
-    Boolean(rules.vehiclePurchaseStockAccount) &&
-    rules.marginScheme.tradeInAccount === rules.vehiclePurchaseStockAccount
-  );
+  return !isTaxed(purchase) && sharesStockAccount(purchase, rules);
 }
 
 /**
@@ -455,6 +464,63 @@ function untaxedPurchaseCandidate(
 }
 
 /**
+ * AUT-4601: a taxed trade-in is booked at its full price, but with one account the sale invoice has only
+ * debited the seller's part. The bank share is a row of its own, owed like a private purchase.
+ */
+function withBankShare(
+  candidate: AccountingExportCandidate,
+  purchase: PricedPurchase,
+  date: string,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  if (!sharesStockAccount(purchase, rules)) return candidate;
+  const share = bankShare(purchase);
+  if (!share.gt(0)) return candidate;
+  const head = {
+    id: purchase.id,
+    kind: 'VEHICLE_PURCHASE' as const,
+    number: purchase.purchase_number,
+  };
+  const account = rules.vehiclePurchaseSellerAccount?.trim() ?? '';
+  const missing = ACCOUNT_NUMBER_PATTERN.test(account)
+    ? []
+    : [
+        sellerAccountIssue({
+          ...purchase,
+          acquisition_kind: 'DIRECT',
+          vendor: null,
+        }),
+      ];
+  const blockers = [...candidate.blockers, ...toBlockers(missing, head)];
+  return {
+    ...candidate,
+    snapshotHash: computeSnapshotHash({
+      purchase: candidate.snapshotHash,
+      bankShare: share.toFixed(2),
+      account,
+    }),
+    blockers,
+    rows:
+      blockers.length > 0
+        ? []
+        : [
+            ...candidate.rows,
+            {
+              ...plainRow({
+                ...head,
+                date,
+                amount: share,
+                account: rules.vehiclePurchaseStockAccount!,
+                counterAccount: account,
+                text: `FZ ${purchase.purchase_number} Bank`,
+              }),
+              lineId: `${purchase.id}:bank`,
+            },
+          ],
+  };
+}
+
+/**
  * The price the car was booked in with. A value agreed anew after that is a booking of its own (AUT-4602),
  * so the purchase keeps being exported at the earlier price; a cancellation takes back the current one.
  */
@@ -479,11 +545,14 @@ export function buildVehiclePurchaseCandidate(
   const date = calendarDateInTimeZone(
     isReversal ? purchase.payable_cancelled_at! : purchase.received_at!,
   );
-  const taxed =
-    purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
   const bookable = toBookable(purchase, rules);
-  const candidate = taxed
-    ? taxedPurchaseCandidate(bookable, date, rules)
+  const candidate = isTaxed(purchase)
+    ? withBankShare(
+        taxedPurchaseCandidate(bookable, date, rules),
+        purchase,
+        date,
+        rules,
+      )
     : untaxedPurchaseCandidate(bookable, date, rules);
   return isReversal ? asReversal(candidate) : candidate;
 }

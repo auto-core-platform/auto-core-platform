@@ -256,6 +256,47 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
     },
   );
 
+  const taxedFinanced = (tax_basis: 'VAT_SHOWN' | 'EU_TAX_FREE') => ({
+    ...revaluedTradeIn(5000, '3000.00', []),
+    purchase_price: new Prisma.Decimal(8000),
+    tax_basis,
+    payable_cancelled_at: new Date('2026-03-20T09:00:00.000Z'),
+  });
+  const bankRows = (candidate: { rows: { lineId?: string }[] }) =>
+    candidate.rows.filter((row) => row.lineId === 'p1:bank');
+
+  it.each(['VAT_SHOWN', 'EU_TAX_FREE'] as const)(
+    'AUT-4601: with one account for both, adds the bank share to a %s trade-in and takes it back',
+    (tax_basis) => {
+      const row = taxedFinanced(tax_basis);
+      const profile = withTradeInAccount('3200');
+      const booked = buildVehiclePurchaseCandidate(row, false, profile);
+      const reversed = buildVehiclePurchaseCandidate(row, true, profile);
+
+      expect(booked.blockers).toEqual([]);
+      expect(booked.rows).toHaveLength(2);
+      expect(bankRows(booked)).toEqual([
+        expect.objectContaining({
+          polarity: 'S',
+          gross: '5000.00',
+          debtorAccount: '3200',
+          revenueAccount: '70000',
+        }),
+      ]);
+      expect(bankRows(reversed)).toEqual([
+        expect.objectContaining({ polarity: 'H', gross: '5000.00' }),
+      ]);
+      expect(
+        buildVehiclePurchaseCandidate(row, false, {
+          ...profile,
+          vehiclePurchaseSellerAccount: undefined,
+        }).blockers,
+      ).toEqual([
+        expect.objectContaining({ code: 'VEHICLE_SELLER_ACCOUNT_MISSING' }),
+      ]);
+    },
+  );
+
   it.each([
     ['its own trade-in account', withTradeInAccount('3980'), 1],
     ['one account for both', withTradeInAccount('3200'), 0],
