@@ -49454,6 +49454,24 @@
             "nullable": true,
             "description": "Revenue group of the tenant; omitted keeps the current group, null clears it."
           },
+          "ean": {
+            "type": "string",
+            "nullable": true,
+            "description": "Barcode (EAN/GTIN), unique within the tenant. Omitted keeps the value, null clears it."
+          },
+          "oem_numbers": {
+            "description": "OEM numbers. Omitted keeps the list, an empty one clears it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "superseded_by_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Successor article that replaces this one. Omitted keeps the value, null clears it."
+          },
           "revision": {
             "type": "integer",
             "description": "Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values."
@@ -50121,6 +50139,16 @@
               }
             ]
           },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "oem_numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "unit_locked": {
             "type": "boolean",
             "description": "True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554)."
@@ -50137,6 +50165,8 @@
           "unit",
           "warehouse_location",
           "revision",
+          "ean",
+          "oem_numbers",
           "unit_locked"
         ]
       },
@@ -50541,6 +50571,24 @@
             ],
             "default": "pcs",
             "description": "Unit of measure; defaults to pcs."
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true,
+            "description": "Barcode (EAN/GTIN), unique within the tenant."
+          },
+          "oem_numbers": {
+            "description": "OEM numbers.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "superseded_by_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Successor article that replaces this one."
           },
           "confirm_similar_sku": {
             "type": "boolean",

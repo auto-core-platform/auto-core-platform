@@ -105,6 +105,21 @@
       "CREDIT_NOTE": "Customer return {{number}}"
     }
   },
+  "itemNumbers": {
+    "heading": "More numbers",
+    "ean": "EAN",
+    "oem": "OE numbers",
+    "addOem": "Add OE number",
+    "removeOem": "Remove {{number}}",
+    "successor": "Replaced by",
+    "successorSearch": "Search parts",
+    "removeSuccessor": "Remove successor",
+    "searching": "Searching …",
+    "noResults": "No part found",
+    "searchFailed": "Search failed",
+    "eanExists": "EAN already used by {{sku}}.",
+    "openItem": "Open part"
+  },
   "itemInfoCard": {
     "title": "Item Info",
     "skuLockedHint": "SKU is locked to preserve traceability across documents.",
