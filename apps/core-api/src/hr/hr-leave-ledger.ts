@@ -28,9 +28,12 @@ export interface LeaveYearAccount {
   restMinutes: number;
   carryoverMinutes: number;
   openLots: LeaveLot[];
+  /** The year's lots before any booking is taken off, and what is booked. */
+  lots: LeaveLot[];
+  bookedMinutes: number;
   /** Strikes of this year that were not undone. */
   struck: LeaveLot[];
-  /** A carry-over into this year exists, confirmed or typed by hand. */
+  /** A carry-over into this year exists: confirmed, typed by hand, or struck down to nothing. */
   carried: boolean;
   /** Converts this year's minutes into the next year's working week. */
   nextYearFactor: number;
@@ -108,8 +111,11 @@ function buildAccount(
     restMinutes: allowanceMinutes + carryoverMinutes - bookedMinutes,
     carryoverMinutes,
     openLots: consumeOldestFirst(lots, bookedMinutes),
+    lots,
+    bookedMinutes,
     struck,
-    carried: record !== undefined || carryoverMinutes !== 0,
+    carried:
+      record !== undefined || carryoverMinutes !== 0 || struck.length > 0,
     nextYearFactor: balance?.next_year_factor ?? 1,
   };
 }
@@ -138,20 +144,21 @@ export async function loadLeaveAccounts(
 
 /**
  * What is open today. Until the carry-over is confirmed, the old leave is still open in the previous year; it is
- * converted into this year's working week.
+ * converted into this year's working week, and this year's bookings use it up first.
  */
 export function openLeaveLots(
   current: LeaveYearAccount,
   previous: LeaveYearAccount,
 ): LeaveLot[] {
   if (current.carried) return current.openLots;
-  return mergeLots([
-    ...previous.openLots.map((lot) => ({
-      originYear: lot.originYear,
-      minutes: Math.round(lot.minutes * previous.nextYearFactor),
-    })),
-    ...current.openLots,
-  ]);
+  const old = previous.openLots.map((lot) => ({
+    originYear: lot.originYear,
+    minutes: Math.round(lot.minutes * previous.nextYearFactor),
+  }));
+  return consumeOldestFirst(
+    mergeLots([...old, ...current.lots]),
+    current.bookedMinutes,
+  );
 }
 
 /** A schedule conversion rescales leave minutes: the year-end records of the converted years follow. */

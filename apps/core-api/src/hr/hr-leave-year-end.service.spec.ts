@@ -25,7 +25,14 @@ function apply(row: Row, data: Row): void {
 function table(rows: Row[] = []) {
   let next = 0;
   const create = (data: Row) => {
-    const row = { id: `row-${++next}`, reverted_at: null, ...data };
+    const id = ++next;
+    // The database defaults the services rely on; later rows are sent later.
+    const row = {
+      id: `row-${id}`,
+      reverted_at: null,
+      sent_at: new Date(Date.UTC(2000, 0, id)),
+      ...data,
+    };
     rows.push(row);
     return row;
   };
@@ -89,8 +96,11 @@ const balance = (year: number, allowance: number, extra: Row = {}) => ({
   ...extra,
 });
 
-/** 10 days a year, 5 of last year's used; `balances` overrides. */
-function setup(balances: Row[] = [balance(LAST, 10 * DAY)]) {
+/** 10 days a year, 5 of last year's used; `balances` and this year's booked days override. */
+function setup(
+  balances: Row[] = [balance(LAST, 10 * DAY)],
+  bookedThisYear = 0,
+) {
   const db = {
     employee: table([{ ...EMPLOYEE }]),
     employeeLeaveBalance: table(balances),
@@ -99,10 +109,17 @@ function setup(balances: Row[] = [balance(LAST, 10 * DAY)]) {
     employeeLeaveReminder: table(),
     employeeWorkSchedule: table(),
     leaveRequest: {
-      groupBy: async (args: Row) =>
-        args.where.start_on.gte.getUTCFullYear() === LAST
-          ? [{ employee_id: 'e1', _sum: { minutes_charged: 5 * DAY } }]
-          : [],
+      groupBy: async (args: Row) => [
+        {
+          employee_id: 'e1',
+          _sum: {
+            minutes_charged:
+              args.where.start_on.gte.getUTCFullYear() === LAST
+                ? 5 * DAY
+                : bookedThisYear * DAY,
+          },
+        },
+      ],
     },
     site: table(),
     user: table(),
@@ -229,6 +246,62 @@ describe('HrLeaveYearEndService (AUT-3093)', () => {
       minutes: 15 * DAY,
       expires_on: new Date(Date.UTC(NOW, 2, 31)),
     });
+  });
+
+  it.each([
+    // Days booked this year, days left open: the old 5 are used up before this year's 10.
+    [7, 8],
+    [12, 3],
+  ])(
+    'takes %s days booked before the carry-over from the oldest leave',
+    async (booked, open) => {
+      const { db, service, openLots } = setup(
+        [balance(LAST, 10 * DAY)],
+        booked,
+      );
+
+      expect(await openLots()).toEqual([[NOW, open * DAY]]);
+
+      await service.sendReminder('e1');
+      expect(db.employeeLeaveReminder.rows[0]).toMatchObject({
+        minutes: open * DAY,
+        // Austria: two years after this year's leave, not after last year's.
+        expires_on: new Date(Date.UTC(NOW + 2, 11, 31)),
+      });
+    },
+  );
+
+  it('does not bring a fully struck hand-entered carry-over back', async () => {
+    const { db, service, carry, row, stored, openLots } = setup([
+      balance(LAST, 10 * DAY),
+      balance(NOW, 10 * DAY, { carryover_minutes: 3 * DAY }),
+    ]);
+    await service.sendReminder('e1');
+    const mine = () => loadOpenReminder(db as never, 't1', EMPLOYEE, NOW, 'AT');
+
+    await service.forfeit('e1', {
+      originYear: LAST,
+      minutes: 3 * DAY,
+      reason: 'checked',
+    });
+
+    expect(await openLots()).toEqual([[NOW, 10 * DAY]]);
+    expect(await mine()).toBeNull();
+    // Still HR's value: one click adds nothing.
+    expect(await row()).toMatchObject({ status: 'MANUAL' });
+    await carry();
+    expect(stored()).toBe(0);
+    await service.sendReminder('e1');
+    expect(db.employeeLeaveReminder.rows[1]).toMatchObject({
+      minutes: 10 * DAY,
+    });
+
+    await service.revertForfeiture(db.employeeLeaveForfeiture.rows[0].id);
+    expect(await openLots()).toEqual([
+      [LAST, 3 * DAY],
+      [NOW, 10 * DAY],
+    ]);
+    expect(await mine()).not.toBeNull();
   });
 
   it('keeps a strike and a reminder of last year after 1 January', async () => {

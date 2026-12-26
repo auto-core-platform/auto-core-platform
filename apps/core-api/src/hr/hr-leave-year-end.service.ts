@@ -451,7 +451,9 @@ function carryStatus(
     return confirmedSource === source.restMinutes ? 'DONE' : 'OUTDATED';
   }
   const typed = target.carryoverMinutes;
-  if (typed !== 0 && typed !== carryProposal(source, target).minutes) {
+  // Strikes without a record were taken off a hand-entered value, even if nothing of it is left.
+  const byHand = typed !== 0 || target.struck.length > 0;
+  if (byHand && typed !== carryProposal(source, target).minutes) {
     return 'MANUAL';
   }
   return source.restMinutes > 0 ? 'OPEN' : 'NONE';
