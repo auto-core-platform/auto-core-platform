@@ -93021,7 +93021,8 @@
           },
           "leaveEntitlementMonths": {
             "type": "number",
-            "description": "Twelfths of the annual allowance entitled in the leave balance year (0-12).",
+            "nullable": true,
+            "description": "Twelfths of the annual allowance entitled in the leave balance year (0-12). Like the other leave fields null for a colleague without employee.details.read.",
             "example": 12
           },
           "leaveRaiseMinutes": {
@@ -93030,24 +93031,29 @@
             "description": "AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically."
           },
           "annualLeaveMinutes": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "carryoverMinutes": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "leaveBalanceYear": {
             "type": "number"
           },
           "remainingLeaveMinutes": {
-            "type": "number"
+            "type": "number",
+            "nullable": true
           },
           "entitledLeaveMinutes": {
             "type": "number",
+            "nullable": true,
             "description": "Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.",
             "example": 3850
           },
           "averageWorkdayMinutes": {
             "type": "number",
+            "nullable": true,
             "description": "Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.",
             "example": 480
           },
@@ -94370,8 +94376,9 @@
           },
           "minutesCharged": {
             "type": "number",
+            "nullable": true,
             "example": 2850,
-            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
+            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION. Null for a colleague's booking in the team list without leave-management rights."
           },
           "dayPart": {
             "type": "string",

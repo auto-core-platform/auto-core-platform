@@ -28826,26 +28826,26 @@ export interface components {
             /** @enum {string} */
             leaveCountry: "AT" | "DE";
             /**
-             * @description Twelfths of the annual allowance entitled in the leave balance year (0-12).
+             * @description Twelfths of the annual allowance entitled in the leave balance year (0-12). Like the other leave fields null for a colleague without employee.details.read.
              * @example 12
              */
-            leaveEntitlementMonths: number;
+            leaveEntitlementMonths: number | null;
             /** @description AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically. */
             leaveRaiseMinutes: number | null;
-            annualLeaveMinutes: number;
-            carryoverMinutes: number;
+            annualLeaveMinutes: number | null;
+            carryoverMinutes: number | null;
             leaveBalanceYear: number;
-            remainingLeaveMinutes: number;
+            remainingLeaveMinutes: number | null;
             /**
              * @description Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.
              * @example 3850
              */
-            entitledLeaveMinutes: number;
+            entitledLeaveMinutes: number | null;
             /**
              * @description Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.
              * @example 480
              */
-            averageWorkdayMinutes: number;
+            averageWorkdayMinutes: number | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29282,10 +29282,10 @@ export interface components {
              */
             leaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER" | "ABSENT";
             /**
-             * @description Working minutes covered by the absence; deducted from the balance only for VACATION
+             * @description Working minutes covered by the absence; deducted from the balance only for VACATION. Null for a colleague's booking in the team list without leave-management rights.
              * @example 2850
              */
-            minutesCharged: number;
+            minutesCharged: number | null;
             /**
              * @description FULL, or MORNING/AFTERNOON for a half-day booking
              * @enum {string}

@@ -329,11 +329,14 @@ export class LeaveRequestResponseDto {
   leaveType!: LeaveType | 'ABSENT';
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
     example: 2850,
     description:
-      'Working minutes covered by the absence; deducted from the balance only for VACATION',
+      'Working minutes covered by the absence; deducted from the balance only for VACATION. ' +
+      "Null for a colleague's booking in the team list without leave-management rights.",
   })
-  minutesCharged!: number;
+  minutesCharged!: number | null;
 
   @ApiProperty({
     enum: LeaveDayPart,

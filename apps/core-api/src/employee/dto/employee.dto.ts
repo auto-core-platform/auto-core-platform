@@ -336,11 +336,14 @@ export class EmployeeResponseDto {
   leaveCountry!: 'AT' | 'DE';
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
     description:
-      'Twelfths of the annual allowance entitled in the leave balance year (0-12).',
+      'Twelfths of the annual allowance entitled in the leave balance year (0-12). ' +
+      'Like the other leave fields null for a colleague without employee.details.read.',
     example: 12,
   })
-  leaveEntitlementMonths!: number;
+  leaveEntitlementMonths!: number | null;
 
   @ApiProperty({
     type: Number,
@@ -350,31 +353,35 @@ export class EmployeeResponseDto {
   })
   leaveRaiseMinutes!: number | null;
 
-  @ApiProperty()
-  annualLeaveMinutes!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  annualLeaveMinutes!: number | null;
 
-  @ApiProperty()
-  carryoverMinutes!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  carryoverMinutes!: number | null;
 
   @ApiProperty()
   leaveBalanceYear!: number;
 
-  @ApiProperty()
-  remainingLeaveMinutes!: number;
+  @ApiProperty({ type: Number, nullable: true })
+  remainingLeaveMinutes!: number | null;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
     description:
       'Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.',
     example: 3850,
   })
-  entitledLeaveMinutes!: number;
+  entitledLeaveMinutes!: number | null;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
     description:
       'Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.',
     example: 480,
   })
-  averageWorkdayMinutes!: number;
+  averageWorkdayMinutes!: number | null;
 
   @ApiProperty()
   createdAt!: Date;

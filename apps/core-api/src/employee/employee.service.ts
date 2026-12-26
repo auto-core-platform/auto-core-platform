@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { Employee, EmployeeRole, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockAnnualLeaveMinutes } from '../hr/hr-leave.helpers.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
@@ -16,6 +18,7 @@ import {
   ListEmployeesQueryDto,
   UpdateEmployeeDto,
 } from './dto/employee.dto.js';
+import { toColleagueView } from './employee-colleague-view.js';
 import { assertCanDeactivate } from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
@@ -26,6 +29,7 @@ import {
   handleEmployeeConflict,
   toDateOnly,
 } from './employee.helpers.js';
+import { resolveActiveEmployeeIdForAuthUser } from './resolve-active-employee-for-auth-user.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const OPEN_ORDER_STATUSES = ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] as const;
@@ -46,6 +50,7 @@ export class EmployeeService {
       scheduleService,
     ),
     @Optional() private readonly tenantMemberService?: TenantMemberService,
+    @Optional() private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async findAll(query: ListEmployeesQueryDto) {
@@ -71,7 +76,7 @@ export class EmployeeService {
     ]);
 
     return {
-      data: await this.leaveService.attachRemaining(tenantId, employees),
+      data: await this.presentForCaller(tenantId, employees),
       meta: {
         total,
         page,
@@ -89,10 +94,25 @@ export class EmployeeService {
     if (!employee) {
       throw new NotFoundException(`Employee with ID ${id} not found`);
     }
-    const [mapped] = await this.leaveService.attachRemaining(tenantId, [
-      employee,
-    ]);
+    const [mapped] = await this.presentForCaller(tenantId, [employee]);
     return mapped;
+  }
+
+  /** Maps rows for a read: complete with `employee.details.read`, otherwise the colleague view. */
+  private async presentForCaller(tenantId: string, employees: Employee[]) {
+    const mapped = await this.leaveService.attachRemaining(tenantId, employees);
+    const seesDetails = await callerHoldsPermission(
+      this.tenantContext,
+      this.permissionResolver,
+      'employee.details.read',
+    );
+    if (seesDetails) return mapped;
+    const ownEmployeeId = await resolveActiveEmployeeIdForAuthUser(
+      this.prisma,
+      this.tenantContext.getAuthenticatedUser(),
+      tenantId,
+    );
+    return toColleagueView(mapped, ownEmployeeId);
   }
 
   async findOpenOrders(id: string) {
