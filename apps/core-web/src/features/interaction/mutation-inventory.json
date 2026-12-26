@@ -1632,6 +1632,13 @@
       "serverConfirmedReason": "Irreversible: the provider creates the final receipt and the data export first."
     },
     {
+      "operationId": "settings.cashRegister.dataExport",
+      "owningHook": "useDownloadRegisterExport",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Downloads a file the server builds from the signing provider; there is nothing to show before it arrives."
+    },
+    {
       "operationId": "settings.cashRegister.receiptPrinted",
       "owningHook": "useMarkReceiptPrinted",
       "sourceFile": "api/cash-registers.ts",

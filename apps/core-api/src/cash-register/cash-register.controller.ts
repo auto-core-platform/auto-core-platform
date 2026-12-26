@@ -40,7 +40,7 @@ export class CashRegisterController {
   constructor(
     private readonly cashRegisters: CashRegisterService,
     private readonly austrian: AustrianRegisterService,
-    private readonly exports: RegisterExportService,
+    private readonly archives: RegisterExportService,
   ) {}
 
   @Get()
@@ -127,7 +127,7 @@ export class CashRegisterController {
     @Param('registerId') registerId: string,
     @Query() query: RegisterExportQueryDto,
   ) {
-    const file = await this.exports.download(siteId, registerId, query);
+    const file = await this.archives.download(siteId, registerId, query);
     return new StreamableFile(Buffer.from(file.content), {
       type: 'application/json',
       disposition: `attachment; filename="${file.filename}"`,

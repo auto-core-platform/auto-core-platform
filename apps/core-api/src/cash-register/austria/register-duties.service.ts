@@ -60,7 +60,7 @@ export class RegisterDutiesService {
     private readonly systemPrisma: SystemPrismaService,
     private readonly requestContext: RequestContextService,
     private readonly accounts: FiscalProviderAccountService,
-    private readonly exports: RegisterExportService,
+    private readonly archives: RegisterExportService,
     @Inject(AUSTRIAN_SETUP_PROVIDER)
     private readonly provider: AustrianSetupProvider,
   ) {}
@@ -190,7 +190,7 @@ export class RegisterDutiesService {
       select: { id: true },
     });
     if (stored) return;
-    const archive = await this.exports.build(
+    const archive = await this.archives.build(
       register,
       await this.credentials(register),
     );

@@ -67,7 +67,7 @@ export class AustrianRegisterService {
     private readonly registers: CashRegisterService,
     private readonly sites: CashRegisterSiteService,
     private readonly accounts: FiscalProviderAccountService,
-    private readonly exports: RegisterExportService,
+    private readonly archives: RegisterExportService,
     @Inject(AUSTRIAN_SETUP_PROVIDER)
     private readonly provider: AustrianSetupProvider,
   ) {}
@@ -332,7 +332,7 @@ export class AustrianRegisterService {
         register,
         await this.provider.listProviderReceipts(credentials, registerId),
       );
-      return await this.exports.build(register, credentials);
+      return await this.archives.build(register, credentials);
     } catch (error) {
       throw toSetupHttpError(error);
     }
