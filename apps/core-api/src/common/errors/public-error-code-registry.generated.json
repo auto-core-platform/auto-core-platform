@@ -4732,7 +4732,10 @@
     },
     "PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED": {
       "public": true,
-      "params": []
+      "params": [
+        "oldPrice",
+        "newPrice"
+      ]
     },
     "PURCHASE_REPLACEMENT_SAME_PART": {
       "public": true,

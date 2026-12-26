@@ -1106,7 +1106,7 @@
     "PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED": "Das neue Teil ist teurer. Bitte Kundenpreis wählen.",
     "PURCHASE_REPLACEMENT_SAME_PART": "Der Ersatz ist das bestellte Teil selbst.",
     "PURCHASE_REPLACEMENT_SEVERAL_JOBS": "Die Positionen gehören zu verschiedenen Aufträgen. Bitte einzeln ersetzen.",
-    "PURCHASE_REPLACEMENT_UNDO_BLOCKED": "Schon eingegangen oder geändert. Bitte Wareneingang stornieren.",
+    "PURCHASE_REPLACEMENT_UNDO_BLOCKED": "Eingegangen, entnommen oder geändert. Zuerst stornieren bzw. spätere Änderung zurücknehmen.",
     "PURCHASE_TAX_RATE_UNSUPPORTED": "Für den Steuersatz fehlt der Vorsteuerschlüssel im Exportprofil.",
     "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
     "PUSH_MESSAGE_REJECTED": "Der Push-Dienst hat die Nachricht als ungültig abgelehnt.",

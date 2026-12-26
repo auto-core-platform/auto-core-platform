@@ -208,7 +208,12 @@ export function buildPurchaseOrderDocumentData(
 ): PurchaseOrderDocumentData {
   let total = new Prisma.Decimal(0);
   // AUT-4581: the document shows what was ordered; replacement lines are not part of the order.
-  const ordered = order.items.filter((item) => !item.replaces?.length);
+  // A line left with nothing is a replacement taken back after its receipt was reversed.
+  const ordered = order.items.filter(
+    (item) =>
+      !item.replaces?.length &&
+      Number(item.quantity) + Number(item.quantity_replaced ?? 0) > 0,
+  );
   const lines = ordered.map((item, index) => {
     const quantity = new Prisma.Decimal(
       item.quantity as Prisma.Decimal.Value,

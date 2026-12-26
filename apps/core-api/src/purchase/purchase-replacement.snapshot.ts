@@ -44,6 +44,13 @@ export type UndoSnapshot = {
     after: Pick<LineValues, 'catalog_item_id' | 'quantity'>;
   }>;
   createdWorkshopLineIds: string[];
+  /** Created lines as they were written, so the undo notices an edit. */
+  createdLines: Array<{
+    id: string;
+    after: Pick<LineValues, 'catalog_item_id' | 'quantity'>;
+  }>;
+  /** What the job lines had reserved and staged right after the replacement (`reservationState`). */
+  reservationState: string[];
   reservations: Array<{ id: string; before: ReservationValues }>;
   createdReservationIds: string[];
   salesLines: Array<{
@@ -52,8 +59,8 @@ export type UndoSnapshot = {
     after: Pick<SalesLineValues, 'catalog_item_id' | 'quantity'>;
   }>;
   createdSalesLineIds: string[];
-  salesOrders: Array<{ id: string; total_amount: string }>;
-  successor: { itemId: string; previous: string | null } | null;
+  salesOrderIds: string[];
+  successor: { itemId: string; previous: string | null; set: string } | null;
 };
 
 export function emptySnapshot(): UndoSnapshot {
@@ -62,11 +69,13 @@ export function emptySnapshot(): UndoSnapshot {
     newOrderLineIds: [],
     workshopLines: [],
     createdWorkshopLineIds: [],
+    createdLines: [],
+    reservationState: [],
     reservations: [],
     createdReservationIds: [],
     salesLines: [],
     createdSalesLineIds: [],
-    salesOrders: [],
+    salesOrderIds: [],
     successor: null,
   };
 }

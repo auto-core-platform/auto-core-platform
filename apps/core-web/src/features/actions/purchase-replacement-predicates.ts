@@ -16,6 +16,11 @@ export function hasReplacement(item: PurchaseOrderItem): boolean {
   return Boolean(item.replaced_by?.length || item.replaces?.length);
 }
 
+/** A replacement taken back after its receipt was reversed leaves its line with nothing on it. */
+export function isEmptiedLine(item: PurchaseOrderItem): boolean {
+  return item.quantity === 0 && (item.quantity_replaced ?? 0) === 0 && item.quantity_received === 0;
+}
+
 /** The replacements of a line that can still be undone: nothing of the new part arrived or changed. */
 export function undoableReplacements(status: string, item: PurchaseOrderItem): string[] {
   if (status === "CANCELLED" || item.quantity_received > 0 || (item.quantity_replaced ?? 0) > 0) return [];

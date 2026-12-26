@@ -66,12 +66,8 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
       .expect(201);
 
   const linesOf = async (orderId: string) =>
-    (
-      await api()
-        .get(`/api/purchase-orders/${orderId}`)
-        .set(auth())
-        .expect(200)
-    ).body as { status: string; items: Array<Record<string, any>> };
+    (await api().get(`/api/purchase-orders/${orderId}`).set(auth()).expect(200))
+      .body as { status: string; items: Array<Record<string, any>> };
 
   const lineFor = async (orderId: string, catalogItemId: string) =>
     (await linesOf(orderId)).items.find(
@@ -101,6 +97,76 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
       where: { id: reservationLineId },
       include: { workshop_task: true },
     });
+
+  const undo = (orderId: string, replacementId: string) =>
+    api()
+      .delete(`/api/purchase-orders/${orderId}/replacements/${replacementId}`)
+      .set(auth());
+
+  const reverseReceipt = async (orderId: string) => {
+    const [receipt] = (
+      await api()
+        .get(`/api/purchase-orders/${orderId}/receipts`)
+        .set(auth())
+        .expect(200)
+    ).body;
+    await api()
+      .post(`/api/purchase-orders/${orderId}/receipts/${receipt.id}/reverse`)
+      .set(auth())
+      .send({ reason: 'Falsch' })
+      .expect(204);
+  };
+
+  const quantitiesOf = async (orderId: string) =>
+    (await linesOf(orderId)).items.map((i) => [
+      i.catalog_item_id,
+      Number(i.quantity),
+      Number(i.quantity_replaced),
+    ]);
+
+  /** A confirmed counter order for 2 × A (20.00 each) that a sent purchase order line waits for. */
+  const orderForCounter = async () => {
+    const a = await seedArticle(world);
+    const b = await seedArticle(world);
+    const tp = world.tp();
+    const customer = await tp.customer.create({
+      data: {
+        tenant_id: world.tenant.tenantId,
+        type: 'PRIVATE',
+        first_name: 'Eva',
+        last_name: 'Kunde',
+      },
+    });
+    const sales = await tp.salesOrder.create({
+      data: {
+        tenant_id: world.tenant.tenantId,
+        site_id: world.siteId,
+        order_number: `SO-${uniqueSuffix()}`,
+        customer_id: customer.id,
+        status: 'CONFIRMED',
+        total_amount: 40,
+      },
+    });
+    const salesItem = await tp.salesOrderItem.create({
+      data: {
+        tenant_id: world.tenant.tenantId,
+        sales_order_id: sales.id,
+        catalog_item_id: a.id,
+        description: 'Old part',
+        quantity: 2,
+        unit_price: 20,
+        total: 40,
+      },
+    });
+    const order = await seedPurchaseOrder(world, [
+      { itemId: a.id, quantity: 2 },
+    ]);
+    await tp.purchaseOrderItem.update({
+      where: { id: order.itemIds[0] },
+      data: { sales_order_id: sales.id, sales_order_item_id: salesItem.id },
+    });
+    return { a, b, sales, salesItem, order };
+  };
 
   const approveEstimate = async (workshopOrderId: string) => {
     const tp = world.tp();
@@ -363,7 +429,13 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
     };
 
     const refused = await replace(order.id, body).expect(409);
-    expect(refused.body.code).toBe('PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED');
+    expect(refused.body.code).toBe(
+      'PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED',
+    );
+    expect(refused.body.params).toEqual({
+      oldPrice: '80.00',
+      newPrice: '95.00',
+    });
     expect((await linesOf(order.id)).items).toHaveLength(1);
 
     await replace(order.id, { ...body, priceDecision: 'NEW' }).expect(201);
@@ -386,9 +458,9 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
       [a.sku, 4, null],
       [b.sku, 6, a.sku],
     ]);
-    expect(
-      lines.map((l) => Number(l.parts_reservations[0].quantity)),
-    ).toEqual([4, 6]);
+    expect(lines.map((l) => Number(l.parts_reservations[0].quantity))).toEqual([
+      4, 6,
+    ]);
   });
 
   it('creates an unknown part from the supplier data after the old part', async () => {
@@ -586,6 +658,171 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
     expect(res.body.code).toBe('PURCHASE_REPLACEMENT_UNDO_BLOCKED');
   });
 
+  it('undoes the replacement after the receipt of the new part was reversed', async () => {
+    const { a, b, order, line, taskId } = await orderForJob();
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 1)],
+      newParts: [{ catalogItemId: b.id, quantity: 1 }],
+    }).expect(201);
+    const bLine = await lineFor(order.id, b.id);
+    await receive(order.id, [[bLine.id, 1]]);
+    await reverseReceipt(order.id);
+
+    await undo(order.id, bLine.replaces[0].replacementId).expect(204);
+
+    // The new line stays with nothing on it: the reversed receipt names it.
+    expect(await quantitiesOf(order.id)).toEqual(
+      expect.arrayContaining([
+        [a.id, 1, 0],
+        [b.id, 0, 0],
+      ]),
+    );
+    const [jobLine] = await jobLines(taskId);
+    expect([jobLine.id, jobLine.catalog_item_id]).toEqual([line.id, a.id]);
+    expect(jobLine.parts_reservations).toEqual([
+      expect.objectContaining({ purchase_order_item_id: order.itemIds[0] }),
+    ]);
+  });
+
+  it.each([
+    ['the first one first', [0, 1]],
+    ['the second one first', [1, 0]],
+  ])(
+    'keeps the quantities right undoing two replacements, %s',
+    async (_, undoOrder) => {
+      const a = await seedArticle(world);
+      const parts = [await seedArticle(world), await seedArticle(world)];
+      const units = [6, 4];
+      const order = await seedPurchaseOrder(world, [
+        { itemId: a.id, quantity: 10 },
+      ]);
+      const ids: string[] = [];
+      for (const [index, part] of parts.entries()) {
+        await replace(order.id, {
+          oldLines: [oldLine(order.itemIds[0], units[index], index * units[0])],
+          newParts: [{ catalogItemId: part.id, quantity: units[index] }],
+        }).expect(201);
+        ids.push((await lineFor(order.id, part.id)).replaces[0].replacementId);
+      }
+      const [first, second] = undoOrder;
+
+      await undo(order.id, ids[first]).expect(204);
+      expect(await quantitiesOf(order.id)).toEqual(
+        expect.arrayContaining([
+          [a.id, units[first], units[second]],
+          [parts[second].id, units[second], 0],
+        ]),
+      );
+      await undo(order.id, ids[second]).expect(204);
+      expect(await quantitiesOf(order.id)).toEqual([[a.id, 10, 0]]);
+    },
+  );
+
+  it('recalculates the counter total from the lines when undoing', async () => {
+    const { b, sales, order } = await orderForCounter();
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 2)],
+      newParts: [{ catalogItemId: b.id, quantity: 2 }],
+    }).expect(201);
+    const tp = world.tp();
+    await tp.salesOrderItem.create({
+      data: {
+        tenant_id: world.tenant.tenantId,
+        sales_order_id: sales.id,
+        description: 'Added later',
+        quantity: 1,
+        unit_price: 15,
+        total: 15,
+      },
+    });
+
+    const { replacementId } = (await lineFor(order.id, b.id)).replaces[0];
+    await undo(order.id, replacementId).expect(204);
+
+    const after = await tp.salesOrder.findFirstOrThrow({
+      where: { id: sales.id },
+    });
+    expect(after.total_amount.toFixed(2)).toBe('55.00');
+  });
+
+  it('refuses the undo once the new part was picked for the counter line', async () => {
+    const { b, salesItem, order } = await orderForCounter();
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 2)],
+      newParts: [{ catalogItemId: b.id, quantity: 2 }],
+    }).expect(201);
+    const tp = world.tp();
+    const location = await tp.storageLocation.findFirstOrThrow({
+      where: { site_id: world.siteId },
+    });
+    await tp.salesOrderItemPick.create({
+      data: {
+        tenant_id: world.tenant.tenantId,
+        site_id: world.siteId,
+        sales_order_item_id: salesItem.id,
+        catalog_item_id: b.id,
+        source_location_id: location.id,
+        pick_location_id: location.id,
+        quantity: 1,
+      },
+    });
+
+    const { replacementId } = (await lineFor(order.id, b.id)).replaces[0];
+    const res = await undo(order.id, replacementId).expect(409);
+
+    expect(res.body.code).toBe('PURCHASE_REPLACEMENT_UNDO_BLOCKED');
+  });
+
+  it('refuses the undo once the new part was staged from stock for the job', async () => {
+    const { b, order, taskId } = await orderForJob();
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 1)],
+      newParts: [{ catalogItemId: b.id, quantity: 1 }],
+    }).expect(201);
+    const [jobLine] = await jobLines(taskId);
+    await world.tp().partsReservation.updateMany({
+      where: { id: jobLine.parts_reservations[0].id },
+      data: { quantity_staged: 1, status: 'STAGED' },
+    });
+
+    const { replacementId } = (await lineFor(order.id, b.id)).replaces[0];
+    const res = await undo(order.id, replacementId).expect(409);
+
+    expect(res.body.code).toBe('PURCHASE_REPLACEMENT_UNDO_BLOCKED');
+  });
+
+  it('refuses to combine a job line and a counter line into one new part', async () => {
+    const { a, order, salesItem } = await orderForCounter();
+    const c = await seedArticle(world);
+    const jobPart = await seedArticle(world);
+    const second = await world.tp().purchaseOrderItem.create({
+      data: {
+        tenant_id: world.tenant.tenantId,
+        purchase_order_id: order.id,
+        catalog_item_id: jobPart.id,
+        line_no: 2,
+        quantity: 1,
+      },
+    });
+    await seedReservedLine(world, {
+      partId: jobPart.id,
+      sku: jobPart.sku,
+      orderItemId: second.id,
+      quantity: 1,
+    });
+
+    const res = await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 2), oldLine(second.id, 1)],
+      newParts: [{ catalogItemId: c.id, quantity: 2 }],
+    }).expect(409);
+
+    expect(res.body.code).toBe('PURCHASE_REPLACEMENT_SEVERAL_JOBS');
+    const untouched = await world
+      .tp()
+      .salesOrderItem.findFirstOrThrow({ where: { id: salesItem.id } });
+    expect(untouched.catalog_item_id).toBe(a.id);
+  });
+
   it('keeps a replaced line from being edited or deleted', async () => {
     const a = await seedArticle(world);
     const b = await seedArticle(world);
@@ -608,45 +845,8 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
   });
 
   it('changes a counter line to the new part', async () => {
-    const a = await seedArticle(world);
-    const b = await seedArticle(world);
+    const { a, b, salesItem, order } = await orderForCounter();
     const tp = world.tp();
-    const customer = await tp.customer.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        type: 'PRIVATE',
-        first_name: 'Eva',
-        last_name: 'Kunde',
-      },
-    });
-    const sales = await tp.salesOrder.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        site_id: world.siteId,
-        order_number: `SO-${uniqueSuffix()}`,
-        customer_id: customer.id,
-        status: 'CONFIRMED',
-        total_amount: 40,
-      },
-    });
-    const salesItem = await tp.salesOrderItem.create({
-      data: {
-        tenant_id: world.tenant.tenantId,
-        sales_order_id: sales.id,
-        catalog_item_id: a.id,
-        description: 'Old part',
-        quantity: 2,
-        unit_price: 20,
-        total: 40,
-      },
-    });
-    const order = await seedPurchaseOrder(world, [
-      { itemId: a.id, quantity: 2 },
-    ]);
-    await tp.purchaseOrderItem.update({
-      where: { id: order.itemIds[0] },
-      data: { sales_order_id: sales.id, sales_order_item_id: salesItem.id },
-    });
 
     await replace(order.id, {
       oldLines: [oldLine(order.itemIds[0], 2)],

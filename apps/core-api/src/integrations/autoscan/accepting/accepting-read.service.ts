@@ -227,6 +227,8 @@ export class ScannerAcceptingReadService {
       where: {
         purchase_order_id: orderId,
         ...(lineIds.length > 0 ? { id: { in: [...lineIds] } } : {}),
+        // An emptied line (replaced, or a replacement taken back) takes no goods.
+        OR: [{ quantity: { gt: 0 } }, { quantity_received: { gt: 0 } }],
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, catalog_item_id: true },

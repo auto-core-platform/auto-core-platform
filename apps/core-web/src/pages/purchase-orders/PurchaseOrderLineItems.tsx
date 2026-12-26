@@ -1,5 +1,6 @@
 import { hasReplacement } from "@/features/actions/purchase-replacement-predicates";
 import { useTranslation } from "react-i18next";
+import { isEmptiedLine } from "@/features/actions/purchase-replacement-predicates";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
 import { useDeletePOItem } from "@/api/purchase-orders";
@@ -181,7 +182,7 @@ export function LineItemsTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {po.items.map((item: PurchaseOrderItem) => (
+          {po.items.filter((item) => !isEmptiedLine(item)).map((item: PurchaseOrderItem) => (
             <LineItemRow
               key={item.id}
               orderId={po.id}

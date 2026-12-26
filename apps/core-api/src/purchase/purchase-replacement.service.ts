@@ -24,6 +24,7 @@ import { recordPurchaseOrderAudit } from './purchase-order-audit.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import {
   DEMAND_ITEM_INCLUDE,
+  assertOneKindOfDemand,
   isEstimateApproved,
   moveCounterDemand,
   moveWorkshopDemand,
@@ -35,7 +36,10 @@ import {
   emptySnapshot,
   type UndoSnapshot,
 } from './purchase-replacement.snapshot.js';
-import { undoReplacement } from './purchase-replacement.undo.js';
+import {
+  reservationState,
+  undoReplacement,
+} from './purchase-replacement.undo.js';
 import type {
   CreateReplacementDto,
   ReplacementPartDto,
@@ -155,8 +159,14 @@ export class PurchaseReplacementService {
         parts,
         decision: dto.priceDecision,
       };
+      assertOneKindOfDemand(lines);
       await moveWorkshopDemand(demand, lines);
       await moveCounterDemand(demand, lines);
+      snapshot.reservationState = await reservationState(
+        tx,
+        scope.tenantId,
+        snapshot,
+      );
       const replacement = await tx.purchaseOrderReplacement.create({
         data: {
           tenant_id: scope.tenantId,
@@ -216,6 +226,9 @@ export class PurchaseReplacementService {
       await undoReplacement(tx, scope.tenantId, {
         id: replacement.id,
         newItemIds: replacement.lines.map((line) => line.new_item_id),
+        replacedUnits: new Map(
+          replacement.lines.map((line) => [line.old_item_id, line.quantity]),
+        ),
         snapshot: replacement.undo_snapshot as unknown as UndoSnapshot,
       });
       await this.touchOrder(tx, order.id);
@@ -440,6 +453,7 @@ export class PurchaseReplacementService {
     snapshot.successor = {
       itemId: oldId,
       previous: await this.successorOf(tx, tenantId, oldId),
+      set: newId,
     };
     await tx.catalogItem.updateMany({
       where: { id: oldId, tenant_id: tenantId },

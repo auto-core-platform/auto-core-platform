@@ -309,6 +309,13 @@ async function createWorkshopLine(
     select: { id: true },
   });
   params.snapshot.createdWorkshopLineIds.push(created.id);
+  params.snapshot.createdLines.push({
+    id: created.id,
+    after: {
+      catalog_item_id: part.article.id,
+      quantity: input.quantity.toString(),
+    },
+  });
   return created.id;
 }
 
@@ -438,6 +445,17 @@ async function reserveNewPart(
     quantity,
     source: reservation,
   });
+}
+
+/** One new part cannot be promised to a job and to a counter order at once. */
+export function assertOneKindOfDemand(lines: readonly ReplacedLine[]): void {
+  const job = lines.some((l) => movableReserved(l.item, l.units).gt(0));
+  if (job && lines.some((l) => movableCounterLine(l) !== null)) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_REPLACEMENT_SEVERAL_JOBS,
+      message: 'The replaced lines belong to a job and to a counter order.',
+    });
+  }
 }
 
 /**
@@ -626,6 +644,10 @@ async function sellNewPart(
     select: { id: true },
   });
   params.snapshot.createdSalesLineIds.push(created.id);
+  params.snapshot.createdLines.push({
+    id: created.id,
+    after: { catalog_item_id: part.article.id, quantity: quantity.toString() },
+  });
   return { id: created.id, total };
 }
 
@@ -665,10 +687,7 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
     });
   }
 
-  params.snapshot.salesOrders.push({
-    id: order.id,
-    total_amount: order.total_amount.toString(),
-  });
+  params.snapshot.salesOrderIds.push(order.id);
   await params.tx.salesOrder.updateMany({
     where: { id: order.id, tenant_id: params.tenantId },
     data: { total_amount: total },

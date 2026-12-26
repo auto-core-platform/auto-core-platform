@@ -532,7 +532,8 @@
   "PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED": {
     "en": "The new part costs more. Choose the customer price.",
     "de": "Das neue Teil ist teurer. Bitte Kundenpreis wählen.",
-    "public": true
+    "public": true,
+    "params": ["oldPrice", "newPrice"]
   },
   "PURCHASE_REPLACEMENT_SAME_PART": {
     "en": "The replacement is the ordered part itself.",
@@ -545,8 +546,8 @@
     "public": true
   },
   "PURCHASE_REPLACEMENT_UNDO_BLOCKED": {
-    "en": "Already received or changed. Reverse the goods receipt instead.",
-    "de": "Schon eingegangen oder geändert. Bitte Wareneingang stornieren.",
+    "en": "Received, picked or changed since. Reverse the receipt or undo later changes first.",
+    "de": "Eingegangen, entnommen oder geändert. Zuerst stornieren bzw. spätere Änderung zurücknehmen.",
     "public": true
   }
 }

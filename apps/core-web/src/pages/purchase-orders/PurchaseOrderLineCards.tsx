@@ -1,5 +1,6 @@
 import { hasReplacement } from "@/features/actions/purchase-replacement-predicates";
 import { useTranslation } from "react-i18next";
+import { isEmptiedLine } from "@/features/actions/purchase-replacement-predicates";
 import type { PurchaseOrder } from "@/api/types";
 import { motionDurationClass } from "@/lib/motion-tokens";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
@@ -102,7 +103,7 @@ export function PurchaseOrderLineCards({
   if (po.items.length === 0) return null;
   return (
     <ul data-testid="po-line-cards" className="divide-y rounded-md border">
-      {po.items.map((item) => (
+      {po.items.filter((item) => !isEmptiedLine(item)).map((item) => (
         <LineCard
           key={item.id}
           orderId={po.id}
