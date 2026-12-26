@@ -58,9 +58,9 @@ function OperationSearchInput({ value, label, invalid, errorId, onChange }: { va
         value={value}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        onChange={(e) => onChange({ ref: e.target.value, masterPrice: '' })}
+        onChange={(e) => onChange({ ref: e.target.value, masterPrice: '', masterPriceIsFixed: false })}
       />
-      {showList ? <OperationHitList id={listId} rows={rows} value={value} onPick={(op) => { onChange({ ref: op.code, masterPrice: String(op.fixedPriceNet ?? op.hourlyRate) }); setOpen(false) }} /> : null}
+      {showList ? <OperationHitList id={listId} rows={rows} value={value} onPick={(op) => { onChange({ ref: op.code, masterPrice: String(op.fixedPriceNet ?? op.hourlyRate), masterPriceIsFixed: op.fixedPriceNet != null }); setOpen(false) }} /> : null}
     </div>
   )
 }

@@ -20,6 +20,8 @@ export type ItemFacts = {
   lineType: WorkshopLineItemType | null;
   /** Billed from a workshop order (not a counter or manual invoice). */
   workshop: boolean;
+  /** AUT-4352: hours of one billed unit; unset = the quantity is the hours. */
+  hoursPerUnit?: Prisma.Decimal;
 };
 
 export type CreditFacts = {
@@ -84,12 +86,16 @@ function labourHours(
   item: ItemFacts,
   context: EntryContext,
 ): Prisma.Decimal {
+  const hoursOf = (billed: Prisma.Decimal) =>
+    item.hoursPerUnit ? billed.mul(item.hoursPerUnit) : billed;
   if (document.kind === 'invoice') {
-    return context.hours.sold.get(itemId) ?? item.quantity;
+    return context.hours.sold.get(itemId) ?? hoursOf(item.quantity);
   }
   const quantity =
     context.credits.get(document.id)?.quantities.get(itemId) ?? ZERO;
-  const hours = creditedHours(context.hours, document.id, itemId, { quantity });
+  const hours = creditedHours(context.hours, document.id, itemId, {
+    quantity: hoursOf(quantity),
+  });
   return document.kind === 'credit_note' ? hours.neg() : hours;
 }
 

@@ -202,7 +202,8 @@ async function createLaborOperation(
       make_brand_id: makeBrandId,
       code: String(payload.code),
       description: String(payload.description),
-      standard_aw: payload.standard_aw as Prisma.Decimal | number,
+      // Unset only when an empty time cell was planned as an update.
+      standard_aw: (payload.standard_aw ?? 0) as Prisma.Decimal | number,
       hourly_rate: payload.hourly_rate as Prisma.Decimal | number,
       internal_cost: (payload.internal_cost as number | null) ?? null,
       ...(payload.fixed_price_net == null

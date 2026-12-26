@@ -86200,6 +86200,10 @@
           "qty": {
             "type": "number"
           },
+          "plannedHours": {
+            "type": "number",
+            "description": "Planned hours of a labor line (AUT-4352)."
+          },
           "partExecutionStatus": {
             "type": "string",
             "enum": [

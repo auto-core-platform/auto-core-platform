@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import { PriceSource, Prisma, WorkshopLineItemType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import {
+  awToHours,
+  loadTenantAwMinutes,
+  resolveAwMinutes,
+} from '../labor/labor-aw-hours.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from '../workshop/workshop-estimate-overrun-sync.js';
@@ -37,6 +42,7 @@ export function proposeLinePolicyContext(
   };
 }
 
+/** A proposed line changes the estimate lines, so an overrun is recorded once it is written (AUT-355). */
 export async function addLineItem(
   deps: {
     prisma: PrismaService;
@@ -91,11 +97,11 @@ function proposedLinePricing(line: Record<string, unknown>): {
   return { quantity: Number(line.quantity ?? 1), unitPrice };
 }
 
-/** A proposed line changes the estimate lines, so an overrun is recorded once it is written (AUT-355). */
 /** AUT-4352: a proposed line carrying its operation's fixed price is stored as a fixed-price line. */
-async function fixedPriceColumns(
+export async function fixedPriceColumns(
   prisma: PrismaService,
   tenantId: string,
+  vehicleId: string | null,
   laborOperationId: string | null,
   unitPrice: number | string,
 ) {
@@ -105,7 +111,17 @@ async function fixedPriceColumns(
     select: { fixed_price_net: true, standard_aw: true },
   });
   if (!operation?.fixed_price_net?.equals(unitPrice)) return {};
-  return { is_fixed_price: true, standard_aw: operation.standard_aw };
+  // The operation stores AW units, the line hours per unit.
+  const awMinutes = await resolveAwMinutes(
+    prisma,
+    tenantId,
+    vehicleId,
+    await loadTenantAwMinutes(prisma, tenantId),
+  );
+  return {
+    is_fixed_price: true,
+    standard_aw: awToHours(operation.standard_aw, awMinutes),
+  };
 }
 
 export async function addLineItemWithoutSync(
@@ -240,6 +256,7 @@ export async function addLineItemWithoutSync(
       ...(await fixedPriceColumns(
         prisma,
         tenantId,
+        order.vehicle_id,
         laborOperationId,
         unitPrice,
       )),

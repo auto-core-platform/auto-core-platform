@@ -229,6 +229,8 @@ export type NormalizedLaborOperationRow = {
   description: string;
   /** As in the file: decimal hours, converted to AW when planned. */
   standard_hours: number;
+  /** AUT-4352: the time cell was empty; an existing operation keeps its time. */
+  time_empty?: boolean;
   hourly_rate: number;
   internal_cost: number | null;
   fixed_price_net?: number;

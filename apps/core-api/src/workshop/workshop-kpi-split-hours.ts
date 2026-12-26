@@ -28,8 +28,9 @@ type SplitOrder = {
       id: string;
       type: string;
       quantity: Prisma.Decimal;
-      is_fixed_price?: boolean;
-      standard_aw?: Prisma.Decimal | null;
+      // Required, so a caller cannot forget to select them (AUT-4352).
+      is_fixed_price: boolean;
+      standard_aw: Prisma.Decimal | null;
       cost_bearer?: CostBearer | null;
       customer_share_pct?: Prisma.Decimal | null;
     }>;

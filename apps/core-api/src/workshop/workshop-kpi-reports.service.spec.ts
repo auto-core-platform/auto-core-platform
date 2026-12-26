@@ -2657,6 +2657,53 @@ describe('WorkshopKpiReportsService.getReport credit notes', () => {
     });
   });
 
+  it('counts the hours of a fixed-price line as sold hours (AUT-4352)', async () => {
+    const fixedOrder = {
+      ...order,
+      tasks: [
+        {
+          ...order.tasks[0],
+          line_items: [
+            {
+              ...line('LABOR', 'Service', '1.00'),
+              is_fixed_price: true,
+              standard_aw: new Prisma.Decimal('2.50'),
+            },
+          ],
+        },
+      ],
+    };
+    const { service } = reportService({
+      ...base,
+      invoices: [
+        {
+          ...invoice,
+          total_net: new Prisma.Decimal('49.00'),
+          workshop_order: fixedOrder,
+          items: [
+            {
+              id: 'item-labor',
+              ...invoiceItem(
+                '1.00',
+                '49.00',
+                '49.00',
+                lineId('LABOR', 'Service'),
+              ),
+            },
+          ],
+        },
+      ],
+      creditNotes: [],
+    });
+
+    const report = await service.getReport(query, { mechanicDetail: true });
+
+    expect(report.totals).toMatchObject({
+      sold_hours: '2.50',
+      labor_net_revenue: '49.00',
+    });
+  });
+
   it('reduces only labor and sold hours for a partial labor credit', async () => {
     const { service } = reportService({
       ...base,

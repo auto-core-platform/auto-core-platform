@@ -304,4 +304,26 @@ describe('labor import fixed price (AUT-4352)', () => {
       'IMPORT_INVALID_FIXED_PRICE',
     );
   });
+
+  it('keeps the stored time of an existing operation when the time cell is empty', () => {
+    const context = emptyContext();
+    context.operationByCode.set('au', 'op-1');
+    context.operationById.set('op-1', {
+      ...existingWithFitment,
+      code: 'AU',
+      fitments: [],
+    });
+
+    const planned = planLaborOperationDryRunRow(
+      1,
+      row('35,00', '').row!,
+      context,
+      { update_existing: true },
+      [],
+    );
+
+    expect(planned.action).toBe(ImportRowAction.UPDATE);
+    expect(planned.normalized).toMatchObject({ fixed_price_net: 35 });
+    expect(planned.normalized).not.toHaveProperty('standard_aw');
+  });
 });

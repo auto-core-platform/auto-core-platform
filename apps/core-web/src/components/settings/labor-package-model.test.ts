@@ -57,6 +57,12 @@ describe('package price preview', () => {
     expect(packagePrice(priced([]))).toBe(0)
   })
 
+  it('counts a fixed-price operation once unless the item has its own price (AUT-4352)', () => {
+    const fixed = { quantity: '1,5', masterPrice: '49', masterPriceIsFixed: true }
+    expect(packageItemsTotal(priced([fixed]))).toBe(49)
+    expect(packageItemsTotal(priced([{ ...fixed, unitPrice: '10' }]))).toBe(15)
+  })
+
   it('falls back to the picked master price and flags unknown ones', () => {
     const f = priced([
       { quantity: '2', masterPrice: '95' },

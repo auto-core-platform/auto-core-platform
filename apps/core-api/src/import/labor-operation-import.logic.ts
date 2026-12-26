@@ -500,6 +500,7 @@ export function normalizeLaborOperationRow(
     code: prefixedCode,
     description,
     standard_hours: standardHours,
+    ...(cellValue(record, mapping, 'standard_aw') ? {} : { time_empty: true }),
     hourly_rate: hourlyRateResult.value as number,
     internal_cost: internalCost,
     ...(fixedPrice === null ? {} : { fixed_price_net: fixedPrice }),
@@ -617,6 +618,7 @@ function setStandardAw(
   entityId: string | null,
 ): void {
   const existing = entityId ? context.operationById.get(entityId) : undefined;
+  if (entityId && row.time_empty) return;
   const brandId =
     (payload.make_brand_id as number | null | undefined) ??
     existing?.make_brand_id ??
