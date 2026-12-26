@@ -36,6 +36,7 @@ const {
   employees: { list: [] as Array<{ id: string; name: string; isActive: boolean; userId: string | null }> },
 }))
 
+vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: employees.list } }) }))

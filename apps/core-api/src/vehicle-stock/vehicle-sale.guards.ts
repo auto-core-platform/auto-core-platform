@@ -21,6 +21,7 @@ import {
   assertTradeInIsNotSoldVehicle,
   assertValidTradeInAllowance,
 } from './vehicle-trade-in.js';
+import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 
 export const SELLABLE_STATUSES: VehicleStockStatus[] = [
   VehicleStockStatus.IN_STOCK,
@@ -87,13 +88,15 @@ const HOLDS_A_RESERVATION: (VehicleStockStatus | null)[] = [
 const isReservedForAnotherBuyer = (
   vehicle: VehicleSellability,
   buyerId: string,
+  driverId?: string | null,
 ): boolean => {
   if (!HOLDS_A_RESERVATION.includes(vehicle.stock_status)) {
     return false;
   }
   return (
     Boolean(vehicle.reserved_for_customer_id) &&
-    vehicle.reserved_for_customer_id !== buyerId
+    vehicle.reserved_for_customer_id !== buyerId &&
+    vehicle.reserved_for_customer_id !== driverId
   );
 };
 
@@ -101,7 +104,7 @@ const isReservedForAnotherBuyer = (
 export function assertVehicleIsSellable(
   vehicle: VehicleSellability,
   buyerId: string,
-  options: { allowPreparation?: boolean } = {},
+  options: { allowPreparation?: boolean; driverId?: string | null } = {},
 ): void {
   if (!isDealerStockRole(vehicle.inventory_role)) {
     throw new ConflictException({
@@ -119,7 +122,7 @@ export function assertVehicleIsSellable(
   ) {
     throw new ConflictException('Vehicle is not available for sale');
   }
-  if (isReservedForAnotherBuyer(vehicle, buyerId)) {
+  if (isReservedForAnotherBuyer(vehicle, buyerId, options.driverId)) {
     throw new ConflictException({
       code: VEHICLE_SALE_RESERVED_FOR_OTHER_CUSTOMER,
       message: 'Vehicle is reserved for a different customer',
@@ -131,6 +134,7 @@ export function assertVehicleIsSellable(
 export type TradeInLinkSale = {
   trade_in_purchase_id: string | null;
   customer_id: string;
+  financing?: { driver_customer_id: string | null } | null;
   sale_price: Prisma.Decimal;
   vehicle: { vin: string | null };
 };
@@ -145,7 +149,7 @@ const isTradeInAtSale = (
   siteId: string,
 ): boolean =>
   purchase.seller_type === VehiclePurchaseSellerType.CUSTOMER &&
-  purchase.customer_id === sale.customer_id &&
+  purchase.customer_id === privatePartyId(sale) &&
   purchase.site_id === siteId;
 
 /**

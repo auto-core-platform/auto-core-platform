@@ -1516,7 +1516,8 @@
       "legacyNumber": "Alte Auftragsnr.",
       "loaner": "Ersatzwagen",
       "loanerUntil": "bis {{date}}"
-    }
+    },
+    "receiveWithoutOrder": "Ware ohne Bestellung"
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",

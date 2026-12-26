@@ -178,6 +178,9 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
       existing.lineCount += 1
       existing.pendingQuantity += item.quantityPending
       existing.pendingAmount += pendingAmount
+      existing.priceEstimated ||= Boolean(item.priceEstimated)
+      // Lines of one order can arrive on different delivery notes.
+      existing.deliveryNoteNumbers = [...new Set([...existing.deliveryNoteNumbers, ...(item.deliveryNoteNumbers ?? [])])]
       if (!existing.units.includes(item.unit)) existing.units = [...existing.units, item.unit].sort()
     } else {
       grouped.set(item.purchaseOrderId, {
@@ -188,6 +191,8 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
         pendingQuantity: item.quantityPending,
         pendingAmount,
         units: [item.unit],
+        deliveryNoteNumbers: item.deliveryNoteNumbers ?? [],
+        priceEstimated: Boolean(item.priceEstimated),
       })
     }
   }

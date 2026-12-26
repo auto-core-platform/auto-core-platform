@@ -22,6 +22,8 @@ function source(over: Partial<JournalSource> = {}): JournalSource {
     external_receipt_date: null,
     reversed_at: null,
     bank_reversed_at: null,
+    reversed_on: null,
+    booked_on: null,
     bank_transaction: null,
     fiscal_receipts: [],
     ...over,
@@ -53,6 +55,29 @@ describe('payment journal entries', () => {
     expect(
       dates({ ...reversed, bank_reversed_at: at('2026-03-15') })[0],
     ).toEqual(['REVERSAL', '2026-03-15']);
+  });
+
+  it('AUT-4612: takes the stored booking days of a correction and of its reversal as value dates', () => {
+    const [reversal, booking] = journalEntries(
+      [
+        source({
+          method: PaymentMethod.BANK_TRANSFER,
+          status: PaymentStatus.REVERSED,
+          bank_transaction: {
+            booking_date: new Date('2026-01-28T00:00:00.000Z'),
+          },
+          booked_on: new Date('2026-03-10T00:00:00.000Z'),
+          reversed_on: new Date('2026-03-15T00:00:00.000Z'),
+          bank_reversed_at: at('2026-03-20'),
+        }),
+      ],
+      { ...march, dateBasis: 'value' },
+    );
+
+    expect([booking.valueDate, reversal.valueDate]).toEqual([
+      '2026-03-10',
+      '2026-03-15',
+    ]);
   });
 
   it('takes the bank booking day as value date and the Vienna day as recording day', () => {
