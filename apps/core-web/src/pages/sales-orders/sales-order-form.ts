@@ -1,5 +1,8 @@
 import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
 import type { DiscountType } from '@/api/types'
+import type { components } from '@/api/generated/openapi'
+
+type PriceSource = components['schemas']['PriceSource']
 
 export interface SalesOrderItemForm {
   /** Server id of the stored line, set after the first save so later saves update the same row. */
@@ -13,6 +16,8 @@ export interface SalesOrderItemForm {
   /** Line discount: percent or flat amount. An empty value means no discount. */
   line_discount_type?: DiscountType
   line_discount_value?: number | string | null
+  /** AUT-4354: set on picked parts so the server prices them; `MANUAL` once price or discount is typed over. */
+  price_source?: PriceSource
 }
 
 export interface SalesOrderForm {
@@ -37,6 +42,7 @@ export type SalesOrderPayload = {
     tax_rate?: number
     line_discount_type?: DiscountType
     line_discount_value?: number
+    price_source?: PriceSource
   }>
 }
 

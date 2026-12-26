@@ -11,6 +11,7 @@ import { deCustomers } from '@/test/de-customers'
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
 vi.mock('@/api/customers')
 vi.mock('@/api/customer-duplicates')
+vi.mock('@/api/parts-pricing', () => ({ usePartsPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/labor', () => ({ useLaborPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn(() => ({ data: { activeRole: 'OWNER' } })) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))

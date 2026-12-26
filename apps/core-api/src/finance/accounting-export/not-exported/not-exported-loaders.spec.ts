@@ -7,10 +7,7 @@ import {
 } from './not-exported-payments.loader.js';
 import { loadStockItems } from './not-exported-stock.loader.js';
 import type { NotExportedScope } from './not-exported-scope.js';
-import {
-  loadInternalWorkItems,
-  loadVehicleItems,
-} from './not-exported-workshop-vehicle.loader.js';
+import { loadInternalWorkItems } from './not-exported-internal-work.loader.js';
 
 const money = (value: string) => new Prisma.Decimal(value);
 const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
@@ -225,54 +222,6 @@ describe('not-exported loaders', () => {
     ).toEqual([
       ['mine', '98.00', '2.00'],
       ['mine:reversal', '-98.00', '-2.00'],
-    ]);
-  });
-
-  it('shows the cost of a sold car, not its price, and skips cars of other companies', async () => {
-    const entry = (part: Record<string, unknown>) => ({
-      id: 'v1',
-      entry_type: 'SALE',
-      amount: money('15000'),
-      posting_date: new Date('2026-03-20T10:00:00.000Z'),
-      reversal_of_id: null,
-      vehicle_id: 'car',
-      vehicle: { make: 'VW', model: 'Golf', vin: 'VIN1', site_id: 's1' },
-      vehicle_sale: {
-        site_id: 's1',
-        sale_number: 'FV-1',
-        cost_basis_snapshot: money('12000'),
-      },
-      workshop_order: null,
-      ...part,
-    });
-
-    const items = await loadVehicleItems(
-      scope({
-        vehicleLedgerEntry: findMany([
-          entry({}),
-          entry({ id: 'v2', reversal_of_id: 'v1' }),
-          entry({
-            id: 'v3',
-            entry_type: 'WORKSHOP_COST',
-            amount: money('250'),
-            vehicle_sale: null,
-          }),
-          entry({
-            id: 'v4',
-            vehicle_sale: {
-              site_id: 'other',
-              sale_number: 'FV-2',
-              cost_basis_snapshot: null,
-            },
-          }),
-        ]),
-      }),
-    );
-
-    expect(items.map((row) => [row.id, row.kind, row.amount])).toEqual([
-      ['v1', 'VEHICLE_COST_OF_SALE', '12000.00'],
-      ['v2', 'VEHICLE_COST_OF_SALE', '-12000.00'],
-      ['v3', 'VEHICLE_PREPARATION_COST', '250.00'],
     ]);
   });
 

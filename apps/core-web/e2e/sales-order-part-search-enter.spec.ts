@@ -4,6 +4,9 @@ import { createMockCustomer, createMockInventoryItem, createMockListResponse, cr
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import { mockPartPrices } from './utils/mock-part-prices'
+
+test.beforeEach(({ page }) => mockPartPrices(page))
 
 const PHONE = { width: 375, height: 812 }
 const EAN = '4009026100261'

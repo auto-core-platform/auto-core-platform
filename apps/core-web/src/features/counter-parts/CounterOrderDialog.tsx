@@ -1,0 +1,112 @@
+import { useState } from 'react'
+import { getErrorMessage } from '@/lib/error-utils'
+import { toast } from 'sonner'
+import { useCreateCounterOrder, type CounterDemandLine } from '@/api/counter-parts'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { Input } from '@/components/ui/input'
+import { ShortageVendorPicker } from '@/pages/purchase-orders/ShortageVendorPicker'
+import { parseEuroInput } from '@/lib/euro-input'
+import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { useCounterVendor } from './use-counter-vendor'
+import { useCounterTexts } from './use-counter-texts'
+
+/** Empty keeps the price open; anything unreadable is refused. */
+function readCost(raw: string): number | undefined | null {
+  if (!raw.trim()) return undefined
+  return parseEuroInput(raw)
+}
+
+function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () => void }) {
+  const { t } = useCounterTexts()
+  const quantityWithUnit = useQuantityWithUnit()
+  const supplier = useCounterVendor(lines)
+  const createOrder = useCreateCounterOrder()
+  const [costs, setCosts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(lines.map((line) => [line.salesOrderItemId, line.suggestedUnitCost?.replace('.', ',') ?? ''])),
+  )
+  const invalidCost = lines.some((line) => readCost(costs[line.salesOrderItemId] ?? '') === null)
+  const vendorId = supplier.vendor?.id
+  const reason = !vendorId ? t('counterParts.chooseVendor') : invalidCost ? t('counterParts.invalidCost') : null
+
+  const submit = () => {
+    if (!vendorId) return
+    createOrder.mutate(
+      {
+        vendorId,
+        lines: lines.map((line) => ({
+          salesOrderItemId: line.salesOrderItemId,
+          unitCost: readCost(costs[line.salesOrderItemId] ?? '') ?? undefined,
+        })),
+      },
+      {
+        onSuccess: (order) => {
+          toast.success(t('counterParts.created', { number: order.orderNumber }))
+          onDone()
+        },
+        onError: (error) => toast.error(getErrorMessage(error, t('counterParts.saveFailed'))),
+      },
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <ShortageVendorPicker supplier={supplier} id="counter-vendor" required />
+      <ul className="space-y-3">
+        {lines.map((line) => (
+          <li key={line.salesOrderItemId} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3">
+            <div className="min-w-0">
+              <div className="break-words font-medium">{line.sku} · {line.name}</div>
+              <div className="text-xs text-muted-foreground">
+                {quantityWithUnit(Number(line.shortageQuantity), line.unit)} · {line.orderNumber} · {line.customerName}
+              </div>
+            </div>
+            <Input
+              inputMode="decimal"
+              className="min-h-11 text-right"
+              aria-label={t('counterParts.unitCostFor', { part: line.name })}
+              placeholder={t('counterParts.unitCost')}
+              value={costs[line.salesOrderItemId] ?? ''}
+              onChange={(event) => setCosts((previous) => ({ ...previous, [line.salesOrderItemId]: event.target.value }))}
+            />
+          </li>
+        ))}
+      </ul>
+      <DialogFooter>
+        <Button type="button" variant="outline" className="min-h-11" onClick={onDone}>{t('counterParts.cancel')}</Button>
+        <div className="flex flex-col items-stretch gap-1 sm:items-end">
+          <Button
+            type="button"
+            className="min-h-11"
+            disabled={Boolean(reason) || createOrder.isPending}
+            aria-describedby={disabledReasonDescribedBy('counter-order-reason', reason)}
+            onClick={submit}
+          >
+            {t('counterParts.create')}
+          </Button>
+          <DisabledReason id="counter-order-reason" reason={reason} />
+        </div>
+      </DialogFooter>
+    </div>
+  )
+}
+
+/** One supplier order for the chosen customer lines; the parts come from the sales orders, nothing is typed again. */
+export function CounterOrderDialog({ lines, open, onOpenChange }: {
+  lines: CounterDemandLine[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useCounterTexts()
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t('counterParts.dialogTitle')}</DialogTitle>
+        </DialogHeader>
+        {open ? <OrderForm lines={lines} onDone={() => onOpenChange(false)} /> : null}
+      </DialogContent>
+    </Dialog>
+  )
+}

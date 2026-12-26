@@ -101,6 +101,7 @@
     "uidLine": "UID: {{value}}",
     "taxNumberLine": "Steuernummer: {{value}}",
     "hoursUnit": "Std.",
+    "lineDiscount": "{{percent}} % Rabatt",
     "lineTypeLabor": "Arbeitsleistung",
     "lineTypePart": "Ersatzteil",
     "lineTypeFee": "Nebenleistung",

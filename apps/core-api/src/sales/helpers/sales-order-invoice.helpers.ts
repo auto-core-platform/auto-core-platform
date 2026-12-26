@@ -140,6 +140,11 @@ export async function createDraftInvoiceFromOrder(
     tax_rate: item.tax_rate,
     line_discount_type: item.line_discount_type,
     line_discount_value: item.line_discount_value,
+    price_source: item.price_source,
+    price_group_code: item.price_group_code,
+    price_rule_id: item.price_rule_id,
+    price_rule_name: item.price_rule_name,
+    priced_at: item.priced_at,
     // Invoice lines keep the list value; the discount is carried in the line discount fields.
     line_total: item.quantity.mul(item.unit_price),
     ...revenueGroupColumns(
@@ -169,6 +174,7 @@ export async function createDraftInvoiceFromOrder(
       customer_id: order.customer_id,
       vehicle_id: order.vehicle_id,
       sales_order_id: order.id,
+      show_parts_discount: order.show_parts_discount,
       site_id: site.id,
       legal_entity_id: site.legal_entity_id,
       currency: 'EUR',

@@ -304,7 +304,9 @@
       "custom_fields": "Zusatzfelder",
       "dunning_block": "Mahnsperre",
       "mail_stop": "Werbesperre",
-      "privacy_objection": "DSGVO-Widerspruch"
+      "privacy_objection": "DSGVO-Widerspruch",
+      "parts_price_group_id": "Teilepreisgruppe",
+      "show_parts_discount": "Teilerabatt auf Belegen zeigen"
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
@@ -393,7 +395,13 @@
       "none": "Keine",
       "inactiveSuffix": "inaktiv"
     },
-    "blockedReason": "Pflichtfelder fehlen: {{fields}}"
+    "blockedReason": "Pflichtfelder fehlen: {{fields}}",
+    "partsPriceGroup": {
+      "label": "Teilepreisgruppe",
+      "automatic": "Standardgruppe",
+      "none": "Keine",
+      "showDiscount": "Teilerabatt auf Belegen zeigen"
+    }
   },
   "activity": {
     "loading": "Verlauf wird geladen…",

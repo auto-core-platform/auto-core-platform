@@ -1,3 +1,4 @@
+import { pricedCatalogRows } from '../parts-pricing/parts-pricing.spec.support.js';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
@@ -106,6 +107,7 @@ describe('WorkshopCatalogLineService', () => {
       findFirst: jest.fn(),
     },
     workshopOrder: {
+      findFirst: jest.fn(),
       updateMany: jest.fn(),
     },
     vehicle: { findFirst: jest.fn() },
@@ -162,7 +164,10 @@ describe('WorkshopCatalogLineService', () => {
     mockPrisma.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 0 });
     mockPrisma.workshopTaskLineItem.findFirst.mockResolvedValue(null);
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
-    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockImplementation(
+      (args?: { where?: { id?: { in?: string[] } } }) =>
+        Promise.resolve(pricedCatalogRows(args?.where, '79.99')),
+    );
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.partsReservation.findMany.mockResolvedValue([]);
     mockPrisma.partsReservation.create.mockImplementation(
@@ -647,9 +652,11 @@ describe('WorkshopCatalogLineService', () => {
   it('checks both deterministic SKU candidates in one bounded query', async () => {
     mockPrisma.brand.findFirst.mockResolvedValue({ id: BRAND_ID });
     mockPrisma.catalogItem.findFirst.mockResolvedValue(null);
-    mockPrisma.catalogItem.findMany.mockImplementation(async ({ where }) => [
-      { sku: where.sku.in[0] },
-    ]);
+    mockPrisma.catalogItem.findMany.mockImplementation(async ({ where }) =>
+      where.sku
+        ? [{ sku: where.sku.in[0] }]
+        : pricedCatalogRows(where, '79.99'),
+    );
     mockPrisma.catalogItem.create.mockImplementation(async ({ data }) => ({
       id: 'catalog-item-fallback',
       sku: data.sku,
@@ -683,7 +690,11 @@ describe('WorkshopCatalogLineService', () => {
     const skuQuery = mockPrisma.catalogItem.findMany.mock.calls[0][0];
     const candidates = skuQuery.where.sku.in as string[];
     expect(candidates).toHaveLength(2);
-    expect(mockPrisma.catalogItem.findMany).toHaveBeenCalledTimes(1);
+    expect(
+      mockPrisma.catalogItem.findMany.mock.calls.filter(
+        ([args]) => args.where.sku,
+      ),
+    ).toHaveLength(1);
     expect(mockPrisma.catalogItem.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ sku: candidates[1] }),

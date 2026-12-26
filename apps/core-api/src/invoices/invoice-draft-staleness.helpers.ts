@@ -1,3 +1,4 @@
+import { linePriceFields } from '../parts-pricing/parts-pricing.load.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import {
@@ -48,7 +49,17 @@ type DraftItemRow = {
   is_shop_supplies: boolean;
   line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   line_discount_value?: Prisma.Decimal | number | string | null;
+  discount_overridden?: boolean;
+  order_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
+  order_discount_value?: Prisma.Decimal | number | string | null;
 };
+
+/** AUT-4354: the discount the draft line took from the order, which a change on the draft does not alter. */
+function takenFromOrder(item: DraftItemRow) {
+  return item.discount_overridden
+    ? { ...item, line_discount_value: item.order_discount_value }
+    : item;
+}
 
 type DraftForCheck = {
   id: string;
@@ -67,13 +78,18 @@ interface DraftLineChanges {
   changed: string[];
 }
 
-function fingerprint(row: {
-  description: string;
-  quantity: Prisma.Decimal | number | string;
-  unit_price?: Prisma.Decimal | number | string;
-  tax_rate?: Prisma.Decimal | number | string;
-  tax_reason?: string | null;
-}): string {
+/** `withDiscount`: AUT-4354, only for an order line that sets one; else a discount is the draft's own (AUT-4046). */
+function fingerprint(
+  row: {
+    description: string;
+    quantity: Prisma.Decimal | number | string;
+    unit_price?: Prisma.Decimal | number | string;
+    tax_rate?: Prisma.Decimal | number | string;
+    tax_reason?: string | null;
+    line_discount_value?: Prisma.Decimal | number | string | null;
+  },
+  withDiscount: boolean,
+): string {
   return [
     row.description,
     new Prisma.Decimal(row.quantity).toFixed(3),
@@ -82,6 +98,9 @@ function fingerprint(row: {
     // Only a 0 % line carries its reason onto the invoice.
     new Prisma.Decimal(row.tax_rate ?? 0).isZero()
       ? (row.tax_reason ?? '')
+      : '',
+    withDiscount
+      ? new Prisma.Decimal(row.line_discount_value ?? 0).toFixed(2)
       : '',
   ].join('|');
 }
@@ -121,7 +140,11 @@ export function diffDraftLines(
     const existing = have.get(key);
     if (!existing) {
       changes.added.push(line.description);
-    } else if (fingerprint(existing) !== fingerprint(line)) {
+      continue;
+    }
+    const discounted = line.line_discount_type != null;
+    const taken = takenFromOrder(existing);
+    if (fingerprint(taken, discounted) !== fingerprint(line, discounted)) {
       changes.changed.push(line.description);
     }
   }
@@ -269,8 +292,61 @@ async function findDraft(
 }
 
 /**
+ * AUT-4354: the order line's discount; a removed one (0 % on the workshop line) is none, as the draft stores it.
+ */
+function orderDiscount(line: DraftInvoiceLineItemInput) {
+  const none = new Prisma.Decimal(line.line_discount_value ?? 0).isZero();
+  return none
+    ? { type: null, value: null }
+    : {
+        type: line.line_discount_type ?? null,
+        value: line.line_discount_value,
+      };
+}
+
+/** A change on the draft stays while the order's discount is the one it replaced, or is gone. */
+function keepsDraftChange(
+  order: ReturnType<typeof orderDiscount>,
+  previous: DraftItemRow,
+): boolean {
+  if (!order.type) return true;
+  return (
+    order.type === (previous.order_discount_type ?? null) &&
+    new Prisma.Decimal(order.value ?? 0).equals(
+      previous.order_discount_value ?? 0,
+    )
+  );
+}
+
+/** A regenerated line with the discount the user set on the draft, where it still applies. */
+export function withDraftDiscount(
+  line: DraftInvoiceLineItemInput,
+  previous: DraftItemRow | undefined,
+): DraftInvoiceLineItemInput {
+  if (!previous) return line;
+  const own = {
+    line_discount_type: previous.line_discount_type,
+    line_discount_value: previous.line_discount_value,
+  };
+  const order = orderDiscount(line);
+  if (previous.discount_overridden && keepsDraftChange(order, previous)) {
+    return {
+      ...line,
+      ...own,
+      discount_overridden: true,
+      order_discount_type: order.type,
+      order_discount_value: order.value,
+      ...(line.price_source ? linePriceFields() : {}),
+    };
+  }
+  return previous.line_discount_type && !line.line_discount_type
+    ? { ...line, ...own }
+    : line;
+}
+
+/**
  * AUT-2422: replaces the lines of a workshop draft by the current billable lines of its order.
- * Discounts the user set on the draft stay (per line where the order line still exists).
+ * Discounts the user set on the draft stay (per line where the order line still exists and has none itself).
  */
 export async function executeRegenerateDraftInvoice(
   tx: Prisma.TransactionClient,
@@ -300,16 +376,9 @@ export async function executeRegenerateDraftInvoice(
       .filter((item) => item.workshop_task_line_item_id)
       .map((item) => [item.workshop_task_line_item_id!, item]),
   );
-  const withDiscounts = lines.map((line) => {
-    const previous = line.id ? kept.get(line.id) : undefined;
-    return previous?.line_discount_type
-      ? {
-          ...line,
-          line_discount_type: previous.line_discount_type,
-          line_discount_value: previous.line_discount_value,
-        }
-      : line;
-  });
+  const withDiscounts = lines.map((line) =>
+    withDraftDiscount(line, line.id ? kept.get(line.id) : undefined),
+  );
   const totals = calculateInvoiceTotals(
     withDiscounts,
     draft.global_discount_type,

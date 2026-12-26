@@ -49,6 +49,7 @@ test.describe('Customer list counter after create (AUT-2476)', () => {
     await mockJson(page, '/api/me/sites', []);
     await mockJson(page, '/api/saved-views', []);
     await mockJson(page, '/api/labor/price-groups', { data: [] });
+    await mockJson(page, '/api/parts-price-groups', []);
     await mockCursorList(page, { path: '/api/customers', rows });
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();

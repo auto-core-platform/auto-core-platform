@@ -1,3 +1,4 @@
+import { PriceNote } from '@/components/parts/PriceNote'
 import type * as React from "react"
 import { Plus, Search, Trash2 } from "lucide-react"
 import { useTranslation } from 'react-i18next'
@@ -83,6 +84,7 @@ function DescriptionCell({
           {item.sku}
         </p>
       ) : null}
+      <PriceNote {...item.price_note} />
       {hasError && <FieldError id={`${id}-description-error`}>{t('invoiceEditor.lineItemsTable.errors.description')}</FieldError>}
     </div>
   )

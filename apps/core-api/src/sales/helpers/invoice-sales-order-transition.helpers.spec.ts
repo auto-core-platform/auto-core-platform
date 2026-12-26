@@ -65,7 +65,12 @@ describe('invoice-sales-order-transition.helpers', () => {
       };
 
       await expect(
-        ensureSalesOrderInvoiceable(tx as never, tenantId, siteId, salesOrderId),
+        ensureSalesOrderInvoiceable(
+          tx as never,
+          tenantId,
+          siteId,
+          salesOrderId,
+        ),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
@@ -73,7 +78,12 @@ describe('invoice-sales-order-transition.helpers', () => {
       const tx = createTx(SalesOrderStatus.INVOICED);
 
       await expect(
-        ensureSalesOrderInvoiceable(tx as never, tenantId, siteId, salesOrderId),
+        ensureSalesOrderInvoiceable(
+          tx as never,
+          tenantId,
+          siteId,
+          salesOrderId,
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
   });

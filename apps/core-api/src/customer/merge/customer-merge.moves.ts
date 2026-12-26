@@ -16,6 +16,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'CustomerDunningBlock',
   'CustomerMerge',
   'CustomerNote',
+  'DunningNotice',
   'CustomerPrivacyNoticeReceipt',
   'EInvoiceRecipientRequirement',
   'Invoice',
@@ -103,6 +104,8 @@ export async function moveCustomerRecords(
     data: { bill_to_customer_id: targetId },
   });
   await tx.invoice.updateMany({ where, data });
+  // The stored snapshot keeps the customer data of the approval.
+  await tx.dunningNotice.updateMany({ where, data });
   await tx.legacyDocument.updateMany({ where, data });
   await tx.legacyDocument.updateMany({
     where: { tenant_id: tenantId, bill_to_customer_id: sourceId },

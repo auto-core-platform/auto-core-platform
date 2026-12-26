@@ -7,6 +7,9 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import { mockPartPrices } from './utils/mock-part-prices'
+
+test.beforeEach(({ page }) => mockPartPrices(page))
 
 /** AUT-3359: a missing part shows on the line and on the order before the invoice is issued, and is named on refusal. */
 const PHONE = { width: 375, height: 812 }

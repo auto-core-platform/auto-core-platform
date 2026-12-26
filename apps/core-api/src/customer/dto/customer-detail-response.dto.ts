@@ -194,6 +194,12 @@ export class CustomerDetailResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   labor_price_group_id?: string | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  parts_price_group_id?: string | null;
+
+  @ApiProperty({ required: false })
+  show_parts_discount?: boolean;
+
   @ApiProperty({
     type: Object,
     additionalProperties: true,

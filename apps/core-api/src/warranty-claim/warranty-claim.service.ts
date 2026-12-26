@@ -557,6 +557,7 @@ export class WarrantyClaimService {
         description: true,
         quantity: true,
         unit_price: true,
+        line_discount_value: true,
         part_execution_status: true,
       },
     });
@@ -611,7 +612,11 @@ export class WarrantyClaimService {
         description: line.description,
         quantity: line.quantity,
         unit_price: line.unit_price,
-        net_amount: computeLineNetAmount(line.quantity, line.unit_price),
+        net_amount: computeLineNetAmount(
+          line.quantity,
+          line.unit_price,
+          line.line_discount_value,
+        ),
       })),
     });
   }

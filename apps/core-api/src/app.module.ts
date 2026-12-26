@@ -37,11 +37,13 @@ import { SalesModule } from './sales/sales.module.js';
 import { CustomerModule } from './customer/customer.module.js';
 import { CustomerConsentModule } from './customer-consent/customer-consent.module.js';
 import { FinanceModule } from './finance/finance.module.js';
+import { GrossProfitModule } from './finance/gross-profit/gross-profit.module.js';
 import { LegacyOpenItemModule } from './legacy-document/legacy-open-item.module.js';
 import { BankReconciliationModule } from './bank-reconciliation/bank-reconciliation.module.js';
 import { DunningModule } from './dunning/dunning.module.js';
 import { BrandModule } from './brand/brand.module.js';
 import { SalesOrderModule } from './sales/sales-order/sales-order.module.js';
+import { CounterPartsModule } from './sales/counter-parts/counter-parts.module.js';
 import { WorkshopModule } from './workshop/workshop.module.js';
 import { MechanicModule } from './mechanic/mechanic.module.js';
 import { NotificationSenderModule } from './notifications/notification-sender.module.js';
@@ -49,6 +51,7 @@ import { InvoicesModule } from './invoices/invoices.module.js';
 import { EInvoiceModule } from './e-invoice/e-invoice.module.js';
 import { CreditNotesModule } from './credit-notes/credit-notes.module.js';
 import { LaborModule } from './labor/labor.module.js';
+import { PartsPricingModule } from './parts-pricing/parts-pricing.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { LegacyDocumentModule } from './legacy-document/legacy-document.module.js';
 import { VehicleModule } from './vehicle/vehicle.module.js';
@@ -137,6 +140,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     DunningModule,
     BrandModule,
     SalesOrderModule,
+    CounterPartsModule,
     WorkshopModule,
     LoanerVehiclesModule,
     LoanerFeesModule,
@@ -147,6 +151,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     EInvoiceModule,
     CreditNotesModule,
     LaborModule,
+    PartsPricingModule,
     CatalogModule,
     VehicleModule,
     LegacyDocumentModule,
@@ -199,6 +204,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     CustomerPrivacyDeclarationModule,
     LandingDemoAccessModule,
     SchedulerModule,
+    GrossProfitModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

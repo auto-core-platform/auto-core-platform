@@ -1,12 +1,50 @@
+import { Prisma } from '@prisma/client';
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
 
+/** With the discount hidden the unit price is line net ÷ quantity, up to four decimals; the line total stays. */
+function printedPrice(
+  item: {
+    quantity: string;
+    unit_price: string;
+    net: string;
+    line_discount_type: InvoiceSnapshot['items'][number]['line_discount_type'];
+    line_discount_value: InvoiceSnapshot['items'][number]['line_discount_value'];
+  },
+  hideDiscount: boolean,
+) {
+  if (!hideDiscount || !item.line_discount_type) {
+    return {
+      unit_price: item.unit_price,
+      line_discount_type: item.line_discount_type,
+      line_discount_value: item.line_discount_value,
+    };
+  }
+  const quantity = new Prisma.Decimal(item.quantity);
+  return {
+    unit_price: quantity.isZero()
+      ? item.unit_price
+      : new Prisma.Decimal(item.net)
+          .div(quantity)
+          .toDecimalPlaces(4)
+          .toString(),
+    line_discount_type: null,
+    line_discount_value: null,
+  };
+}
+
+export type InvoiceRenderOptions = {
+  /** AUT-4354: prints price and discount even if hidden. A hybrid e-invoice PDF must match its XML. */
+  showDiscount?: boolean;
+};
+
 export function toRenderableInvoiceSnapshot(
   snapshot: unknown,
   invoiceNumber: string | null,
   invoiceId: string,
+  { showDiscount = false }: InvoiceRenderOptions = {},
 ): InvoiceSnapshot | null {
   if (!isInvoiceSnapshotV2(snapshot)) {
     return null;
@@ -39,10 +77,11 @@ export function toRenderableInvoiceSnapshot(
     items: snapshot.items.map((item) => ({
       description: descriptionWithTaxReason(item.description, item.tax_reason),
       quantity: item.quantity,
-      unit_price: item.unit_price,
+      ...printedPrice(
+        item,
+        !showDiscount && snapshot.hide_parts_discount === true,
+      ),
       tax_rate: item.tax_rate,
-      line_discount_type: item.line_discount_type,
-      line_discount_value: item.line_discount_value,
       line_total: item.net,
       revenue_group_name: item.revenue_group_name,
     })),
