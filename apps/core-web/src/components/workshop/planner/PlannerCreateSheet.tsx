@@ -151,8 +151,7 @@ export function PlannerCreateSheet({
     inputs.reset()
     setHeldBay(null)
     setScheduleError(null)
-    payerChoice.reset()
-    confirmation.secondOrder.reset()
+    confirmation.reset()
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -207,7 +206,6 @@ export function PlannerCreateSheet({
 
     setHeldBay(null)
     setScheduleError(null)
-    confirmation.secondOrder.clear()
     try {
       const order = await createOrder.mutateAsync({
         customerId: selectedVehicle.customer.id,
@@ -221,9 +219,7 @@ export function PlannerCreateSheet({
         appointmentTypeId: typeSelection.payloadTypeId,
         ...inputs.bringPayload,
         ...pickerl.payload,
-        ...payerChoice.payload,
-        ...confirmation.payer.payload,
-        ...confirmation.secondOrder.payload(),
+        ...confirmation.startAttempt(),
       })
       await payerChoice.remember()
       pickerl.assertBooked(order, startAt)
@@ -233,17 +229,11 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       pickerl.leave(order.id, selectedVehicle.id)
     } catch (error) {
-      if (confirmation.secondOrder.capture(error)) return
-      reportCreateFailure(confirmation.payer.capture, error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
+      reportCreateFailure(confirmation.captureRefusal, error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
   }
 
   const mechanics = resources?.mechanics ?? []
-  // The same date guard as the save buttons: an unread date text must not send the previous date (AUT-3256).
-  const confirmSecondOrder = guardDateSave(() => {
-    confirmation.secondOrder.confirm()
-    return handleCreate()
-  })
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
@@ -347,8 +337,7 @@ export function PlannerCreateSheet({
 
           <PayerBlockNotice block={confirmation.payer} />
 
-          <PlannerSecondOrderWarning warning={confirmation.secondOrder.warning} pending={submitPending || Boolean(submitReason)} onConfirm={confirmSecondOrder} />
-
+          <PlannerSecondOrderWarning state={confirmation.secondOrder} pending={submitPending} blockedReason={submitReason} onConfirm={handleCreate} />
           {heldBay && <PlannerHeldBayAlert requestId={heldBay.requestId} message={heldBay.message} />}
 
           {bayCollision && (
@@ -377,13 +366,13 @@ export function PlannerCreateSheet({
 
 /** A bay held by an online request shows the held-bay alert; every other failure is a toast. */
 function reportCreateFailure(
-  captureBlockedPayer: (error: unknown) => boolean,
+  captureRefusal: (error: unknown) => boolean,
   error: unknown,
   fallback: string,
   setHeldBay: (held: { requestId: string; message: string }) => void,
   setScheduleError: (message: string) => void,
 ) {
-  if (captureBlockedPayer(error)) return
+  if (captureRefusal(error)) return
   const fieldMessage = error instanceof PickerlOrderExistsError ? error.text : scheduleFieldErrorMessage(error, fallback)
   if (fieldMessage) {
     setScheduleError(fieldMessage)

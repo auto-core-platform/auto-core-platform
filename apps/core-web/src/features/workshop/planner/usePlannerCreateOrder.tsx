@@ -53,5 +53,18 @@ export function usePlannerCreateOrder(
     />
   )
 
-  return { createOrder, payer, payerChoice, option, notifyAfterCreate, secondOrder }
+  /** True when the refused create has its own notice: the open-order warning or the blocked payer. */
+  const captureRefusal = (error: unknown) => secondOrder.capture(error) || payer.capture(error)
+
+  /** Starts a create attempt: an old open-order warning goes, and the payer and confirmation fields are returned. */
+  const startAttempt = () => {
+    secondOrder.clear()
+    return { ...payerChoice.payload, ...payer.payload, ...secondOrder.payload() }
+  }
+  const reset = () => {
+    payerChoice.reset()
+    secondOrder.reset()
+  }
+
+  return { createOrder, payer, payerChoice, option, notifyAfterCreate, secondOrder, captureRefusal, startAttempt, reset }
 }

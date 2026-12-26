@@ -28,7 +28,7 @@ export class WorkshopSearchLastVisitDto {
   odometer!: number | null;
 }
 
-export class WorkshopSearchVehicleDto extends VehicleResponseDto {
+class WorkshopSearchVehicleStateDto extends VehicleResponseDto {
   @ApiProperty({
     type: () => WorkshopSearchActiveOrderDto,
     required: true,
@@ -48,7 +48,9 @@ export class WorkshopSearchVehicleDto extends VehicleResponseDto {
     nullable: true,
   })
   last_visit!: WorkshopSearchLastVisitDto | null;
+}
 
+export class WorkshopSearchVehicleDto extends WorkshopSearchVehicleStateDto {
   @ApiProperty({
     type: () => CustomerResponseDto,
     required: true,
@@ -57,27 +59,7 @@ export class WorkshopSearchVehicleDto extends VehicleResponseDto {
   declare customer: CustomerResponseDto | null;
 }
 
-export class WorkshopSearchCustomerVehicleDto extends VehicleResponseDto {
-  @ApiProperty({
-    type: () => WorkshopSearchActiveOrderDto,
-    required: true,
-    nullable: true,
-  })
-  active_order!: WorkshopSearchActiveOrderDto | null;
-
-  @ApiProperty({
-    type: () => [WorkshopSearchActiveOrderDto],
-    description: 'All live orders of the vehicle, `active_order` first.',
-  })
-  active_orders!: WorkshopSearchActiveOrderDto[];
-
-  @ApiProperty({
-    type: () => WorkshopSearchLastVisitDto,
-    required: true,
-    nullable: true,
-  })
-  last_visit!: WorkshopSearchLastVisitDto | null;
-}
+export class WorkshopSearchCustomerVehicleDto extends WorkshopSearchVehicleStateDto {}
 
 export class WorkshopSearchCustomerDto extends CustomerResponseDto {
   @ApiProperty({ type: [WorkshopSearchCustomerVehicleDto] })

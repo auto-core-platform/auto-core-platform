@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import type { ExistingOrderConflict } from '@/features/workshop/intake-form'
 
 type Props = {
-  conflict: ExistingOrderConflict
+  /** Null renders nothing. */
+  conflict: ExistingOrderConflict | null
   onOpenOrder: (orderId: string) => void
   pending: boolean
   /** The advisor read the warning and wants a second order next to the open one (AUT-4395). */
@@ -15,13 +16,14 @@ type Props = {
 /** The open-order warning with its link and the confirmation of a second order; scrolls into view and focuses the link, as the dialog body is long on a phone. */
 export function IntakeConflictAlert({ conflict, onOpenOrder, pending, onConfirm }: Props) {
   const { t } = useTranslation('workshop')
-  const { confirmIds } = conflict
   const containerRef = useRef<HTMLDivElement>(null)
   const linkRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     containerRef.current?.scrollIntoView?.({ block: 'nearest' })
     linkRef.current?.focus({ preventScroll: true })
   }, [conflict])
+  if (!conflict) return null
+  const { confirmIds } = conflict
   return (
     <div ref={containerRef} data-testid="intake-conflict" className="scroll-mt-16">
       <Alert>
