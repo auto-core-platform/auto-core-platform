@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Archive, Check, EyeOff, Layers, Link2, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
+import { Archive, Check, EyeOff, Layers, Link2, FileSpreadsheet, Undo2, Upload, Gift, ListFilter, Wallet } from 'lucide-react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -53,6 +53,7 @@ import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
 import { useBankCollectiveDialog } from './useBankCollectiveDialog'
+import { useBankMoneyDialogs } from './useBankMoneyDialogs'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
 const NO_ALLOCATIONS: readonly BankTransactionAllocation[] = []
@@ -431,11 +432,24 @@ function collectivePaletteItems(t: TFunction<'finance'>, onCollect: (() => void)
   return [{ id: ENTITY_ACTION_IDS.bankTransactionCollective, label: t('bankReconciliation.collective.open'), description: '', icon: Layers, onSelect: onCollect }]
 }
 
+function moneyPaletteItems(t: TFunction<'finance'>, money: ReturnType<typeof useBankMoneyDialogs>) {
+  return [
+    ...(money.onCustomerMoney
+      ? [{ id: ENTITY_ACTION_IDS.bankTransactionCustomerMoney, label: t('bankReconciliation.money.open'), description: '', icon: Wallet, onSelect: money.onCustomerMoney }]
+      : []),
+    ...(money.onSupplierBonus
+      ? [{ id: ENTITY_ACTION_IDS.bankTransactionSupplierBonus, label: t('bankReconciliation.bonus.open'), description: '', icon: Gift, onSelect: money.onSupplierBonus }]
+      : []),
+    { id: ENTITY_ACTION_IDS.bankTransactionIgnoreRules, label: t('bankReconciliation.rules.open'), description: '', icon: ListFilter, onSelect: money.openRules },
+  ]
+}
+
 function useBankReconciliationPalette(params: {
   canManageReconciliation: boolean
   isOpenTx: boolean
   canIgnore: boolean
   onCollect: (() => void) | undefined
+  money: ReturnType<typeof useBankMoneyDialogs>
   hasSuggestion: boolean
   canConfirmReturn: boolean
   recordedTransfers: readonly BankRecordedTransfer[]
@@ -463,6 +477,7 @@ function useBankReconciliationPalette(params: {
     isOpenTx,
     canIgnore,
     onCollect,
+    money,
     hasSuggestion,
     canConfirmReturn,
     recordedTransfers,
@@ -497,6 +512,7 @@ function useBankReconciliationPalette(params: {
         ? referencePaletteItems({ t, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy })
         : []),
       ...collectivePaletteItems(t, onCollect),
+      ...moneyPaletteItems(t, money),
       ...(canIgnore
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionIgnore, label: t('bankReconciliation.actions.ignore'), description: '', icon: EyeOff, onSelect: onIgnore }]
         : []),
@@ -520,18 +536,18 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy, isOpenTx, canIgnore, onCollect, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, bulkItems, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy, isOpenTx, canIgnore, onCollect, money, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, bulkItems, t])
 }
 
-function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
+function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string, remember: boolean) => Promise<void>) {
   const [ignoreDialogOpen, setIgnoreDialogOpen] = useState(false)
   const requestIgnore = useCallback(() => {
     if (canManage && canIgnore) setIgnoreDialogOpen(true)
   }, [canManage, canIgnore])
   const submitIgnore = useCallback(
-    (reason: string) => {
+    (reason: string, remember: boolean) => {
       setIgnoreDialogOpen(false)
-      void ignore(reason)
+      void ignore(reason, remember)
     },
     [ignore],
   )
@@ -672,7 +688,7 @@ function useBankReconciliationMutations(params: {
     [linkMutation, recordUndoAndNotify, selectedTx, setSelectedTxId, t, transactions],
   )
 
-  const handleIgnore = useCallback(async (reason: string) => {
+  const handleIgnore = useCallback(async (reason: string, remember = false) => {
     if (!selectedTx || ignoreMutation.isPending) return
     const nextTxId = nextTransactionIdAfterRemoval(transactions, selectedTx.id)
     try {
@@ -680,6 +696,7 @@ function useBankReconciliationMutations(params: {
         transactionId: selectedTx.id,
         expectedVersion: selectedTx.version,
         reason,
+        ...(remember ? { remember } : {}),
       })
       setSelectedTxId(nextTxId)
       recordUndoAndNotify(
@@ -1056,11 +1073,12 @@ function useBankListData(params: {
   return { bulk, data }
 }
 
-/** The two flows a debit of the statement can start: taking back a returned direct debit, or paying several bills. */
+/** Flows one statement line can start: return debit, several bills, money without an invoice. */
 function useDebitFlows(selectedTx: BankTransactionItem | null, canManage: boolean) {
   return {
     returnDebit: useBankReturnDebit(selectedTx, canManage),
     collective: useBankCollectiveDialog(selectedTx, canManage),
+    money: useBankMoneyDialogs(selectedTx, canManage),
   }
 }
 
@@ -1131,7 +1149,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     canManageReconciliation,
   )
 
-  const { returnDebit, collective } = useDebitFlows(data.selectedTx, canManageReconciliation)
+  const { returnDebit, collective, money } = useDebitFlows(data.selectedTx, canManageReconciliation)
 
   useBankReconciliationPalette({
     canConfirmReturn: returnDebit.canConfirm,
@@ -1140,6 +1158,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     isOpenTx,
     canIgnore,
     onCollect: collective.request,
+    money,
     hasSuggestion: Boolean(confirmTarget),
     recordedTransfers: data.recordedTransfers,
     onLinkRecorded: (transfer) => void mutations.handleLink(transfer),
@@ -1178,6 +1197,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     tiedCount,
     canUndoTransaction,
     collective,
+    money,
     returnDebit,
     canManageReconciliation,
     requestUndoConfirmation,

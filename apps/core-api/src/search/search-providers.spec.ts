@@ -1527,6 +1527,45 @@ describe('workshop order provider and the TECH restriction', () => {
 });
 
 describe('invoice and part providers', () => {
+  it('WHEN "groesser" is typed THEN folded part names follow the literal hits inside the tenant (AUT-3131)', async () => {
+    const part = (id: string, name: string) => ({
+      id,
+      sku: id,
+      name,
+      ean: null,
+      oem_normalized: [],
+    });
+    const findMany = jest.fn(async ({ where }) => {
+      if (where.AND) return [part('p-2', 'größer'), part('p-1', 'groesser')];
+      return JSON.stringify(where).includes('"equals":"groesser"')
+        ? [part('p-1', 'groesser')]
+        : [];
+    });
+
+    const results = await provider(
+      createSearchProviders({
+        catalogItem: { findMany },
+        inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+        purchaseOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+        stockTransferLine: { findMany: jest.fn().mockResolvedValue([]) },
+      } as never),
+      'part',
+    ).search(ctx('groesser'));
+
+    expect(results.map(({ id, score }) => [id, score])).toEqual([
+      ['p-1', 1],
+      ['p-2', 0.45],
+    ]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-a',
+          AND: [{ search_key: { contains: 'grosser' } }],
+        },
+      }),
+    );
+  });
+
   it('WHEN office types "RE" THEN invoice and draft numbers starting with RE- match (AUT-2610)', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(

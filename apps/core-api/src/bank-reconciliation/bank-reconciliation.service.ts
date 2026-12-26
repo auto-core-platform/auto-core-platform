@@ -58,6 +58,7 @@ import type {
 import { BANK_FOLLOW_UP_WHERE } from './bank-follow-up.service.js';
 import { bankRefLookupWhere, dedupeBankEntries } from './bank-import-dedupe.js';
 import { loadBankIgnoreInfo, type BankIgnoreInfo } from './bank-ignore-info.js';
+import { applyIgnoreRules } from './bank-ignore-rules.js';
 import {
   normalizeIban,
   parseCamt053,
@@ -370,6 +371,7 @@ const NOT_IGNORED = {
   reason: null,
   returnDebitId: null,
   legacyDocNo: null,
+  filedAs: null,
   by: null,
   at: null,
 };
@@ -380,6 +382,7 @@ function ignoreFields(ignore?: BankIgnoreInfo) {
     ignored_reason: info.reason,
     ignored_return_debit_id: info.returnDebitId,
     ignored_legacy_doc_no: info.legacyDocNo,
+    ignored_filed_as: info.filedAs,
     ignored_by: info.by,
     ignored_at: info.at?.toISOString() ?? null,
   };
@@ -601,6 +604,7 @@ export class BankReconciliationService {
       }
 
       await this.insertTransactions(tx, newEntries, {
+        userId: currentUser?.id,
         tenantId,
         legalEntityId,
         importId: storedImport.id,
@@ -633,7 +637,7 @@ export class BankReconciliationService {
   private async insertTransactions(
     tx: Prisma.TransactionClient,
     newEntries: ParsedCamt053Entry[],
-    scope: Parameters<typeof toBankTransactionRow>[1],
+    scope: Parameters<typeof toBankTransactionRow>[1] & { userId?: string },
   ): Promise<void> {
     const { tenantId, ibanHmacSecret } = scope;
     // AUT-2914: a debit with a suggestion from the open bills joins the open list; the rest stays skipped.
@@ -660,15 +664,25 @@ export class BankReconciliationService {
     );
 
     if (newEntries.length > 0) {
+      const rows = newEntries.map((entry, index) => ({
+        ...toBankTransactionRow(entry, scope),
+        // AUT-2914: a debit with a suggestion from the open bills joins the open list.
+        ...(suggestedDebits.has(index)
+          ? { status: BankTransactionStatus.UNMATCHED }
+          : {}),
+      }));
+      // AUT-2925: IBAN rules. A debit that pays an open bill stays open.
+      const ruled = await applyIgnoreRules(
+        tx,
+        scope,
+        rows.filter((_, index) => !suggestedDebits.has(index)),
+      );
       await tx.bankTransaction.createMany({
-        data: newEntries.map((entry, index) => ({
-          ...toBankTransactionRow(entry, scope),
-          // AUT-2914: a debit with a suggestion from the open bills joins the open list.
-          ...(suggestedDebits.has(index)
-            ? { status: BankTransactionStatus.UNMATCHED }
-            : {}),
-        })),
+        data: [...rows.filter((_, i) => suggestedDebits.has(i)), ...ruled.rows],
       });
+      if (ruled.audits.length) {
+        await tx.auditLog.createMany({ data: ruled.audits });
+      }
     }
   }
 

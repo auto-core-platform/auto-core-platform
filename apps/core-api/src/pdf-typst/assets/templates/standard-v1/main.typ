@@ -38,7 +38,7 @@
 
 // The text area between the margins of brand.typ. Content that cannot fit on one page must be
 // breakable: an unbreakable block or row that is taller runs off the page and is lost.
-#let body-width = 210mm - 2 * 16mm
+#let body-width = if d.at("page", default: none) == "receipt-80" { 80mm - 2 * 4mm } else { 210mm - 2 * 16mm }
 #let body-height = 297mm - if d.branding.letterhead { 34mm + 28mm } else { 16mm + 22mm }
 
 #let render(b) = {
@@ -100,7 +100,7 @@
       }).flatten(),
     )
   } else if kind == "totals" {
-    align(right, block(breakable: false, width: 90mm, grid(
+    align(right, block(breakable: false, width: calc.min(90mm, body-width), grid(
       columns: (1fr, auto),
       column-gutter: 4mm,
       row-gutter: 2mm,

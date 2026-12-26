@@ -2,6 +2,7 @@ import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { useExpandedTaskId } from "./hooks/useRevealLinkedLine";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
+import { requestDeductionDialog } from '@/components/workshop/deduction-request';
 import { type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -46,6 +47,7 @@ import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
 import { ApprovalOrderNotice } from "@/features/workshop/warranty-approvals/ApprovalOrderNotice";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
+import { ClaimMissingHint } from "@/features/workshop/warranty-claims/ClaimMissingHint";
 import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadinessNotice";
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
@@ -161,6 +163,10 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
       setExpandedTaskId(taskId);
       requestPackagePicker(taskId);
     },
+    openDeductionDialog: (taskId: string) => {
+      setExpandedTaskId(taskId);
+      requestDeductionDialog(taskId);
+    },
     requestDeleteTask: taskActions.requestDeleteTask,
     requestCancel: cancel.request,
   });
@@ -238,6 +244,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             <>
               <ApprovalOrderNotice order={order} />
               <ClaimBillingWarning order={order} />
+              <ClaimMissingHint order={order} />
               <BillingOpenFindingsHint order={order} hasIssuedInvoice={checkout.hasIssuedInvoice} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
               <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
             </>

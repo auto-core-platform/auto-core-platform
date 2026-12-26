@@ -32,6 +32,10 @@ import {
   createReceiptDocument,
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
+import {
+  assertVendorDeliveryNoteNotBooked,
+  lockDeliveryNote,
+} from '../inventory/delivery-note-duplicate.js';
 import { claimReceiptKey } from './purchase-receipt-idempotency.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
@@ -425,6 +429,7 @@ export class PurchaseReceiptService {
         });
         if (!fresh) return this.loadBookedOrder(tx, tenantId, orderId);
       }
+      await this.guardDeliveryNote(tx, tenantId, orderId, document);
       return this.receiveItemsInTransaction(
         tx,
         orderId,
@@ -435,6 +440,25 @@ export class PurchaseReceiptService {
     });
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);
     return order;
+  }
+
+  /** A delivery note number the supplier's receipts already carry needs the member's confirmation (AUT-3133). */
+  private async guardDeliveryNote(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    orderId: string,
+    document: ReceiptDocumentInput,
+  ): Promise<void> {
+    const reference = document.deliveryNoteNumber?.trim();
+    if (!reference) return;
+    await lockDeliveryNote(tx, tenantId, reference);
+    if (document.confirmDuplicateDeliveryNote) return;
+    await assertVendorDeliveryNoteNotBooked(tx, {
+      tenantId,
+      siteId: await this.siteContext.getSiteId(),
+      orderId,
+      reference,
+    });
   }
 
   /** Answer of a repeated receipt: the booked order, nothing posted and nobody notified again. */

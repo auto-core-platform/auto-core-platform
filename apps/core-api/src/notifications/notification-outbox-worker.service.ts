@@ -7,6 +7,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { mailFailureSignal } from '../common/logging/operational-signals.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 import {
   PushDeliveryService,
@@ -428,6 +429,16 @@ export class NotificationOutboxWorkerService {
   }
 
   private fail(a: Attempt, failure: Failure): Promise<void> {
+    if (a.row.channel === NotificationChannel.EMAIL) {
+      this.logger.error(
+        mailFailureSignal({
+          source: 'notification_outbox',
+          id: a.outboxId,
+          tenantId: a.tenantId,
+          code: failure.code,
+        }),
+      );
+    }
     return this.record(a, {
       status: NotificationOutboxStatus.FAILED,
       failed_at: a.now,

@@ -78,6 +78,24 @@ describe('STANDARD invoice to CII (AUT-4293)', () => {
     });
   });
 
+  it('writes a deduction line with a positive price and a negative quantity (BR-27, AUT-4378)', () => {
+    const input = invoiceInput(zugferd, {
+      lines: [
+        { quantity: '1', unit: 'pcs', price: '100.00' },
+        { quantity: '1', unit: 'pcs', price: '-20.00' },
+      ],
+    });
+    const { document } = serializeStandardInvoice(input);
+
+    expect(document.lines[1]).toMatchObject({
+      quantity: '-1',
+      unitPrice: '20.00',
+      allowance: '0.00',
+      net: '-20.00',
+    });
+    expect(document.totals.net).toBe('80.00');
+  });
+
   it('carries the gross price rounding of core as BT-114', () => {
     const xml = write(
       invoiceInput(zugferd, {

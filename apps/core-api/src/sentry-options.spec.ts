@@ -62,7 +62,7 @@ describe('Sentry options (AUT-2739)', () => {
     expect(out.name).toBe('GET /api/public/estimate-approvals/:token');
     expect(out.attributes).toEqual({
       'url.path': '/api/public/estimate-approvals/:token',
-      'url.query': 'q=:redacted',
+      'url.query': ':redacted',
       'http.request.method': 'GET',
     });
   });

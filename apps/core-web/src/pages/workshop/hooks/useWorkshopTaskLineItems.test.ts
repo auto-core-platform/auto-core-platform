@@ -116,6 +116,26 @@ describe('useWorkshopTaskLineItems', () => {
       expect(unknown).not.toHaveProperty('taxRate')
     })
 
+    it('buildApiLineItemsPayload sends reason, account and gross amount of a new deduction only (AUT-4378)', () => {
+      const line = {
+        type: 'FEE' as const,
+        itemNo: 'Card',
+        description: 'Card',
+        qty: 1,
+        unitPrice: -23.8,
+        grossUnitPrice: -23.8,
+        deductionReason: 'Redeemed',
+        revenueGroupId: 7,
+      }
+      const [created, saved] = buildApiLineItemsPayload([
+        { ...line, id: 'li-new' },
+        { ...line, id: '8c1f6c8e-0000-4000-8000-000000000001' },
+      ])
+      expect(created).toMatchObject({ grossUnitPrice: -23.8, deductionReason: 'Redeemed', revenueGroupId: 7 })
+      expect(saved).not.toHaveProperty('deductionReason')
+      expect(saved).not.toHaveProperty('grossUnitPrice')
+    })
+
     it('buildApiLineItemsPayload never sends cancelled lines', () => {
       const payload = buildApiLineItemsPayload([
         { id: '8c1f6c8e-0000-4000-8000-000000000001', type: 'PART', itemNo: 'A', description: 'a', qty: 2, unitPrice: 1 },

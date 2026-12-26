@@ -32,12 +32,14 @@ import {
 } from './not-exported-summary.js';
 import { loadUnsupportedDocumentItems } from './not-exported-documents.loader.js';
 import { loadSupplierPaymentItems } from './not-exported-payments.loader.js';
+import { loadCustomerCreditItems } from './not-exported-customer-credit.loader.js';
 import { loadStockItems } from './not-exported-stock.loader.js';
 import { loadInternalWorkItems } from './not-exported-internal-work.loader.js';
 
 const LOADERS = [
   loadStockItems,
   loadSupplierPaymentItems,
+  loadCustomerCreditItems,
   loadInternalWorkItems,
   loadUnsupportedDocumentItems,
   loadBankCreditItems,

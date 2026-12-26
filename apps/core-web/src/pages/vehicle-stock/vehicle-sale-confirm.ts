@@ -10,7 +10,7 @@ import { loanerCustomerName } from './sale-loan'
 import type { SaleDeposit } from './sale-deposit'
 import type { SaleTaxScheme } from './sale-tax'
 import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
-import { confirmedLines, saleTotal } from './vehicle-sale-lines'
+import { confirmedLines, saleRevenueTotal } from './vehicle-sale-lines'
 
 export type VehicleSaleConfirmInput = {
   vehicle: Pick<VehicleStockDetail, 'year' | 'make' | 'model' | 'first_registration_date'> | undefined
@@ -79,7 +79,7 @@ export function confirmedVehicleSale(
 ): ConfirmedVehicleSale {
   const lines = confirmedLines(sale)
   return {
-    sale_price: saleTotal(sale, facts.sale_price),
+    sale_price: saleRevenueTotal(sale, facts.sale_price),
     ...(lines ? { lines } : {}),
     customer_id: facts.customer_id,
     trade_in: tradeIn ? { vin: tradeIn.vin, allowance: tradeIn.purchase_price } : null,

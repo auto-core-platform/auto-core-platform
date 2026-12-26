@@ -1,4 +1,9 @@
-import { InvoiceLineKind, InvoiceTaxMode, Prisma } from '@prisma/client';
+import {
+  InvoiceLineKind,
+  InvoiceTaxMode,
+  Prisma,
+  type InvoiceItemNonRevenue,
+} from '@prisma/client';
 import { DEPOSIT_LINE_KINDS } from '../invoices/core-lines.js';
 import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
 import {
@@ -60,6 +65,8 @@ export type CreditNoteLineSnapshot = {
   part_number?: string;
   /** Set on amount-only credit lines (price reduction); absent on quantity credits. */
   credit_amount_net?: string;
+  /** AUT-4550: the credited line is money that is not revenue. */
+  non_revenue?: InvoiceItemNonRevenue;
 };
 
 const AMOUNT_CREDIT_LABEL = { de: 'Preisnachlass', en: 'Price reduction' };
@@ -441,6 +448,7 @@ export function buildCreditNoteSnapshot(input: {
       gross: line.gross,
       revenue_group_name: line.revenue_group_name,
       accounting_allocation: line.accounting_allocation as never,
+      ...(line.non_revenue ? { non_revenue: line.non_revenue } : {}),
       ...(line.line_kind ? { line_kind: line.line_kind } : {}),
       ...creditedCoreValue(input.originalSnapshot, line),
       ...pickLineReferences(line),
@@ -481,6 +489,8 @@ export function buildCreditNoteLineSnapshot(input: {
   isAmountCredit?: boolean;
   language?: 'de' | 'en';
 }): CreditNoteLineSnapshot {
+  const { non_revenue } = input.originalSnapshotItem;
+  const marker = non_revenue ? { non_revenue } : {};
   if (input.isAmountCredit) {
     const label = AMOUNT_CREDIT_LABEL[input.language ?? 'de'];
     return {
@@ -500,9 +510,11 @@ export function buildCreditNoteLineSnapshot(input: {
         part_number: input.originalSnapshotItem.part_number,
       }),
       credit_amount_net: moneyString(input.net),
+      ...marker,
     };
   }
   return {
+    ...marker,
     original_item_id: input.originalItemId,
     description: input.originalSnapshotItem.description,
     quantity: quantityString(input.quantity),
@@ -517,6 +529,16 @@ export function buildCreditNoteLineSnapshot(input: {
     ...creditedCoreFields(input.originalSnapshotItem),
     ...pickLineReferences(input.originalSnapshotItem),
   };
+}
+
+/** AUT-4550: what a note takes back of money that is not revenue, frozen on the note when issued. */
+export function creditNonRevenueTotal(
+  lines: readonly CreditNoteLineSnapshot[],
+): Prisma.Decimal {
+  return lines.reduce(
+    (sum, line) => (line.non_revenue ? sum.add(line.net) : sum),
+    new Prisma.Decimal(0),
+  );
 }
 
 export function isMarginSchemeSnapshot(snapshot: InvoiceSnapshotV2): boolean {

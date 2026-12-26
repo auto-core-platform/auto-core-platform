@@ -9,6 +9,11 @@
     "de": "Eine Stornierung ist bereits offen.",
     "public": true
   },
+  "CASH_AML_CONFIRMATION_REQUIRED": {
+    "en": "Confirm that the money laundering duties were checked.",
+    "de": "Bitte bestätigen, dass die Geldwäschepflichten geprüft wurden.",
+    "public": true
+  },
   "CASH_APPROVAL_ALREADY_CONFIRMED": {
     "en": "This has already been confirmed.",
     "de": "Das wurde bereits bestätigt.",
@@ -94,14 +99,14 @@
     "de": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",
     "public": false
   },
-  "FINANZONLINE_LOGIN_REJECTED": {
-    "en": "FinanzOnline did not accept this register user.",
-    "de": "FinanzOnline hat diesen Registrierkassen-Benutzer nicht angenommen.",
-    "public": true
-  },
   "FINANZONLINE_COMPANY_DATA_MISSING": {
     "en": "The legal entity needs its address and a VAT ID or tax number first.",
     "de": "Die Gesellschaft braucht zuerst Anschrift und UID oder Steuernummer.",
+    "public": true
+  },
+  "FINANZONLINE_LOGIN_REJECTED": {
+    "en": "FinanzOnline did not accept this register user.",
+    "de": "FinanzOnline hat diesen Registrierkassen-Benutzer nicht angenommen.",
     "public": true
   },
   "FINANZONLINE_USER_MISSING": {
@@ -175,6 +180,56 @@
     "de": "Die Rechnung ist nicht ausgestellt.",
     "public": true,
     "note": "AUT-2640 manual bank transfer."
+  },
+  "REGISTER_PAYMENT_ALREADY_CORRECTED": {
+    "en": "This payment has already been corrected.",
+    "de": "Diese Zahlung wurde bereits korrigiert.",
+    "public": true
+  },
+  "REGISTER_PAYMENT_ALREADY_FINISHED": {
+    "en": "This payment is already finished.",
+    "de": "Dieser Kassiervorgang ist bereits abgeschlossen.",
+    "public": true
+  },
+  "REGISTER_PAYMENT_AMOUNT_INVALID": {
+    "en": "The amounts do not add up.",
+    "de": "Die Beträge passen nicht zusammen.",
+    "public": true
+  },
+  "REGISTER_PAYMENT_CUSTOMER_MIXED": {
+    "en": "All invoices must belong to the same customer and site.",
+    "de": "Alle Rechnungen müssen zum selben Kunden und Standort gehören.",
+    "public": true
+  },
+  "REGISTER_PAYMENT_NOT_CORRECTABLE": {
+    "en": "This entry cannot be corrected.",
+    "de": "Dieser Eintrag kann nicht korrigiert werden.",
+    "public": true
+  },
+  "REGISTER_PAYMENT_TSE_ENVIRONMENT": {
+    "en": "The TSE environment does not match the register. No money was taken.",
+    "de": "Die TSE-Umgebung passt nicht zur Kasse. Es wurde kein Geld angenommen.",
+    "public": true
+  },
+  "REGISTER_PAYMENT_TSE_NOT_CONFIGURED": {
+    "en": "The TSE of this register is not set up.",
+    "de": "Die TSE dieser Kasse ist nicht eingerichtet.",
+    "public": true
+  },
+  "REGISTER_RECEIPT_CONSENT_REQUIRED": {
+    "en": "The customer has to agree to an electronic receipt.",
+    "de": "Der Kunde muss dem elektronischen Beleg zustimmen.",
+    "public": true
+  },
+  "REGISTER_RECEIPT_EMAIL_UNAVAILABLE": {
+    "en": "The receipt cannot be sent by e-mail.",
+    "de": "Der Beleg kann nicht per E-Mail gesendet werden.",
+    "public": true
+  },
+  "REGISTER_RECEIPT_NOT_AVAILABLE": {
+    "en": "No receipt exists for this entry yet.",
+    "de": "Für diesen Eintrag gibt es noch keinen Beleg.",
+    "public": true
   },
   "SETTLEMENT_AMOUNT_EXCEEDS_OUTSTANDING": {
     "en": "The amount exceeds the open amount.",

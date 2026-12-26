@@ -175,6 +175,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inventoryValuation.deleteMany(),
   },
   {
+    table: 'cash_receipt_events',
+    clean: (p) => p.cashReceiptEvent.deleteMany(),
+  },
+  {
     table: 'cash_movement_lines',
     clean: (p) => p.cashMovementLine.deleteMany(),
   },
@@ -342,6 +346,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.invoiceWriteOff.deleteMany(),
   },
   { table: 'payments', clean: (p) => p.payment.deleteMany() },
+  {
+    table: 'customer_advances',
+    clean: (p) => p.customerAdvance.deleteMany(),
+  },
+  {
+    table: 'bank_ignore_rules',
+    clean: (p) => p.bankIgnoreRule.deleteMany(),
+  },
   {
     table: 'cash_movements',
     clean: async (p) => {

@@ -472,7 +472,7 @@ export type VehicleSaleTradeInPurchase = {
 export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
   Pick<VehicleStockDetail, 'first_registration_date' | 'co2_wltp_g_km' | 'co2_nedc_g_km' | 'typenschein_no' | 'nova_class'>
 
-export type VehicleSaleLineType = 'VEHICLE' | 'ACCESSORY' | 'FITTING' | 'TRANSFER' | 'OTHER' | 'DISCOUNT'
+export type VehicleSaleLineType = 'VEHICLE' | 'ACCESSORY' | 'FITTING' | 'TRANSFER' | 'REGISTRATION_FEE' | 'OTHER' | 'DISCOUNT'
 
 export type VehicleSaleLine = {
   /** Null for the car's position of a sale that has no stored positions yet. */
@@ -486,6 +486,10 @@ export type VehicleSaleLine = {
   discount_target_line_id: string | null
   /** Set on an accessory picked from the parts store (AUT-4551). */
   catalog_item_id?: string | null
+  /** AUT-4550: money paid in the buyer's name carries no VAT and is no revenue. */
+  tax_rule?: 'STANDARD' | 'PASS_THROUGH'
+  /** Receipt number of that money. */
+  pass_through_reference?: string | null
   /** The internal order this position was put on; `open` until the order is finished. */
   internal_order?: { id: string; order_number: string; open: boolean } | null
 }

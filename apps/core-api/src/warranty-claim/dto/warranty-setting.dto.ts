@@ -144,6 +144,14 @@ export class WarrantyBrandConfigDto {
   @MaxLength(60)
   dealerNumber?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'AUT-4656: one warranty invoice per claim; absent or false = one per payer.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  invoicePerClaim?: boolean;
+
   @ApiProperty({
     type: [WarrantyFieldSettingDto],
     description: 'In the order of the manufacturer portal.',

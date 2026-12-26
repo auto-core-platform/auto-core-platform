@@ -61,7 +61,7 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
     'createManyAndReturn',
   ],
   vendorArticle: ['findFirst', 'findMany', 'upsert', 'createMany', 'update'],
-  catalogPriceHistory: ['create', 'createMany'],
+  catalogPriceHistory: ['create', 'createMany', 'findFirst'],
   customer: ['findMany', 'findFirst', 'create', 'update'],
   legalEntity: ['findMany', 'findFirst'],
   site: ['findFirst'],

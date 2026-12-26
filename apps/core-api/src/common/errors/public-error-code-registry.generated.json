@@ -336,6 +336,10 @@
       "public": true,
       "params": []
     },
+    "BANK_BONUS_AMOUNT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "BANK_BOOKING_DATE_IN_FUTURE": {
       "public": true,
       "params": []
@@ -374,6 +378,10 @@
         "difference"
       ]
     },
+    "BANK_CUSTOMER_CREDIT_USED": {
+      "public": true,
+      "params": []
+    },
     "BANK_DUPLICATE_MANUAL_PAYMENT": {
       "public": true,
       "params": []
@@ -387,6 +395,10 @@
       "params": []
     },
     "BANK_FOREIGN_CURRENCY": {
+      "public": true,
+      "params": []
+    },
+    "BANK_IGNORE_RULE_NO_IBAN": {
       "public": true,
       "params": []
     },
@@ -762,6 +774,10 @@
       "params": []
     },
     "CAPABILITY_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_AML_CONFIRMATION_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -1404,6 +1420,18 @@
     "DEFAULT_REVENUE_GROUP_INVALID": {
       "public": true,
       "params": []
+    },
+    "DELIVERY_NOTE_ALREADY_BOOKED": {
+      "public": true,
+      "params": [
+        "reference",
+        "quantity",
+        "bookedAt",
+        "bookedBy"
+      ],
+      "nullableParams": [
+        "bookedBy"
+      ]
     },
     "DEMO_ACTION_FORBIDDEN": {
       "public": true,
@@ -3271,6 +3299,13 @@
         "itemId"
       ]
     },
+    "INVENTORY_ITEM_SKU_SIMILAR": {
+      "public": true,
+      "params": [
+        "sku",
+        "itemId"
+      ]
+    },
     "INVENTORY_MUTATION_FORBIDDEN": {
       "public": true,
       "params": []
@@ -4479,6 +4514,10 @@
         "field_issues"
       ]
     },
+    "PASS_THROUGH_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
     "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -5185,6 +5224,46 @@
     },
     "RECIPIENT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "REGISTER_PAYMENT_ALREADY_CORRECTED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_ALREADY_FINISHED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_CUSTOMER_MIXED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_NOT_CORRECTABLE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_TSE_ENVIRONMENT": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_TSE_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_CONSENT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_EMAIL_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_RECEIPT_NOT_AVAILABLE": {
+      "public": true,
       "params": []
     },
     "REGISTRATION_EXTRACTION_UNAVAILABLE": {
@@ -6995,6 +7074,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_DISCOUNT_ON_PASS_THROUGH": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_DISCOUNT_TOO_HIGH": {
       "public": true,
       "params": []
@@ -7069,6 +7152,14 @@
         "customerName",
         "returnDate"
       ]
+    },
+    "VEHICLE_SALE_PASS_THROUGH_E_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_PASS_THROUGH_UNCONFIRMED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_PRICE_FROM_LINES": {
       "public": true,
@@ -7611,6 +7702,18 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_DEDUCTION_ACCOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_DEDUCTION_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_DEDUCTION_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_DURATION_TOO_LONG": {
       "public": true,
       "params": []
@@ -7685,6 +7788,10 @@
       ]
     },
     "WORKSHOP_INVALID_CATALOG_ITEM": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INVOICE_BELOW_ZERO": {
       "public": true,
       "params": []
     },

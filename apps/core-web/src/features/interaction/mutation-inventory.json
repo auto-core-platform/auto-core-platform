@@ -1443,6 +1443,34 @@
       "serverConfirmedReason": "Confirming a returned direct debit checks the optimistic version lock, reverses the original payment, reopens the invoice and settles both bank transactions on the server."
     },
     {
+      "operationId": "bankReconciliation.fileMoney",
+      "owningHook": "useFileBankMoney",
+      "sourceFile": "api/useBankCustomerMoney.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Filing money without an invoice books customer credit, a down payment invoice or a supplier bonus on the server under a version lock."
+    },
+    {
+      "operationId": "bankReconciliation.changeIgnoreRule",
+      "owningHook": "useChangeBankIgnoreRule",
+      "sourceFile": "api/useBankCustomerMoney.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "An ignore rule steers later imports; the list changes only once the server has stored it."
+    },
+    {
+      "operationId": "customerAdvance.payBack",
+      "owningHook": "usePayBackCustomerAdvance",
+      "sourceFile": "api/useCustomerAdvances.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Paying credit back is a money record that checks the fiscal lock and the open amount on the server."
+    },
+    {
+      "operationId": "customerAdvance.offset",
+      "owningHook": "useOffsetCustomerAdvance",
+      "sourceFile": "api/useCustomerAdvances.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Offsetting credit books a payment on the invoice; the server decides the open amounts."
+    },
+    {
       "operationId": "bankReconciliation.fileLegacy",
       "owningHook": "useFileBankLegacyItem",
       "sourceFile": "api/useBankReconciliation.ts",
@@ -1854,6 +1882,27 @@
       "sourceFile": "api/receivables.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Paying back is money leaving the dealer. The server checks role, site and that the deposit is still kept as credit; the list changes only after the server confirmed it."
+    },
+    {
+      "operationId": "register.payment.pay",
+      "owningHook": "usePayRegisterPayment",
+      "sourceFile": "api/register-payments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Money is taken and signed by the TSE. The receipt, its number and the invoice status exist only after the server confirmed it."
+    },
+    {
+      "operationId": "register.payment.correct",
+      "owningHook": "useCorrectRegisterPayment",
+      "sourceFile": "api/register-payments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A signed counter entry reverses money. The server checks role, state and that there is no earlier correction."
+    },
+    {
+      "operationId": "register.receipt.offer",
+      "owningHook": "useOfferRegisterReceipt",
+      "sourceFile": "api/register-payments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "How the receipt was handed over is a record the step may only finish with once the server stored it (an e-mail is really sent)."
     },
     {
       "operationId": "invoice.transfer.record",

@@ -3,8 +3,12 @@ import { InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../../invoices/invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
+import { isPassThroughAllocation } from '../accounting-profile/pass-through-allocation.js';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
-import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
+import type {
+  AccountingExportAllocationRules,
+  AccountingExportRuleIssue,
+} from './accounting-export-allocation-rules.js';
 import {
   isCreditedDownPaymentLine,
   buildMarginBookingRows,
@@ -41,6 +45,35 @@ export function parseAllocation(
     return null;
   }
   return allocation;
+}
+
+/**
+ * AUT-4550: money paid for the customer books to its own account with an empty tax code, never as 0 % revenue.
+ * A candidate without that account is blocked, so the placeholder never reaches a file.
+ */
+function contraAccount(
+  allocation: ResolvedAccountingAllocation,
+  rules: AccountingExportAllocationRules,
+): Pick<AccountingExportBookingRow, 'revenueAccount' | 'roundingSteuercode'> {
+  return isPassThroughAllocation(allocation)
+    ? {
+        revenueAccount: rules.passThroughAccount ?? allocation.revenueAccount,
+        roundingSteuercode: '',
+      }
+    : { revenueAccount: allocation.revenueAccount };
+}
+
+/** The blocker of a line of money paid for the customer; its rate needs no tax code. */
+export function passThroughIssue(
+  rules: AccountingExportAllocationRules,
+): AccountingExportRuleIssue | null {
+  return rules.passThroughAccount
+    ? null
+    : {
+        code: 'PASS_THROUGH_ACCOUNT_MISSING',
+        message:
+          'The export profile is missing the account for money paid for customers (pass-through account).',
+      };
 }
 
 function rowTaxCase(allocation: ResolvedAccountingAllocation) {
@@ -265,7 +298,7 @@ export function buildInvoiceRows(
       taxRate: allocation.taxRate,
       gross,
       debtorAccount: allocation.debtorAccount,
-      revenueAccount: allocation.revenueAccount,
+      ...contraAccount(allocation, rules),
       buKey: allocation.taxTreatment === 'manual_bu' ? allocation.buKey : null,
       ...rowTaxCase(allocation),
       bookingText: buildBookingText({
@@ -342,7 +375,7 @@ function creditLineRows(
       taxRate: margin ? '0.00' : allocation.taxRate,
       gross: item.gross,
       debtorAccount: allocation.debtorAccount,
-      revenueAccount: allocation.revenueAccount,
+      ...contraAccount(allocation, rules),
       buKey: manualBu ? allocation.buKey : null,
       ...(margin ? {} : rowTaxCase(allocation)),
     },
