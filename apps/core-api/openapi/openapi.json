@@ -7295,6 +7295,36 @@
         ]
       }
     },
+    "/api/invoices/workshop-orders/{orderId}/payer-options": {
+      "get": {
+        "operationId": "InvoicesController_getWarrantyPayerOptions",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyPayerOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/invoices/drafts": {
       "post": {
         "operationId": "InvoicesController_createDraft",
@@ -55443,6 +55473,9 @@
           "show_parts_discount": {
             "type": "boolean"
           },
+          "is_warranty_payer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -57303,6 +57336,109 @@
           "recall_tasks_without_payer"
         ]
       },
+      "PayerProposalDto": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "cost_bearer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "payer_customer_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when no payer is found."
+          },
+          "payer_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "VEHICLE_WARRANTY",
+              "SETTING"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "cost_bearer",
+          "payer_customer_id",
+          "payer_name",
+          "source"
+        ]
+      },
+      "TaskPayerDto": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "payer_customer_id": {
+            "type": "string"
+          },
+          "payer_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "payer_customer_id",
+          "payer_name"
+        ]
+      },
+      "PossiblePayerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "WarrantyPayerOptionsDto": {
+        "type": "object",
+        "properties": {
+          "task_proposals": {
+            "description": "Per task, who its warranty and goodwill lines are proposed to be billed to.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayerProposalDto"
+            }
+          },
+          "task_payers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskPayerDto"
+            }
+          },
+          "possible_payers": {
+            "description": "Customers marked as possible payers, offered first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PossiblePayerDto"
+            }
+          }
+        },
+        "required": [
+          "task_proposals",
+          "task_payers",
+          "possible_payers"
+        ]
+      },
       "CreateDraftInvoiceDto": {
         "type": "object",
         "properties": {
@@ -58392,6 +58528,10 @@
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
           },
+          "is_warranty_payer": {
+            "type": "boolean",
+            "description": "AUT-4587: offered first as payer of warranty and goodwill work."
+          },
           "requires_order_number": {
             "type": "boolean",
             "description": "As payer, this customer wants an order number (AUT-4588)."
@@ -59047,6 +59187,9 @@
           "show_parts_discount": {
             "type": "boolean"
           },
+          "is_warranty_payer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -59211,6 +59354,10 @@
           "show_parts_discount": {
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
+          },
+          "is_warranty_payer": {
+            "type": "boolean",
+            "description": "AUT-4587: offered first as payer of warranty and goodwill work."
           },
           "requires_order_number": {
             "type": "boolean",
@@ -61107,6 +61254,10 @@
             "type": "number",
             "nullable": true
           },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true
+          },
           "payer_customer_id": {
             "type": "string"
           },
@@ -61127,6 +61278,7 @@
           "id",
           "cost_bearer",
           "brand_id",
+          "legal_entity_id",
           "payer_customer_id",
           "payer_name",
           "labor_price_group_id",
@@ -61147,6 +61299,11 @@
             "type": "number",
             "nullable": true,
             "description": "Vehicle make (brand). Omitted = default payer for all makes."
+          },
+          "legal_entity_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Company (legal entity). Omitted = every company."
           },
           "payer_customer_id": {
             "type": "string",
@@ -69878,6 +70035,9 @@
           "show_parts_discount": {
             "type": "boolean"
           },
+          "is_warranty_payer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -73085,6 +73245,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Warranty claim of the order this task belongs to."
+          },
+          "payerCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "AUT-4587: payer of the warranty or goodwill lines of this task; null = the proposal."
           },
           "estimateOverrideReason": {
             "type": "string",

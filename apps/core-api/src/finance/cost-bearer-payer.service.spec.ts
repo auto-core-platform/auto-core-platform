@@ -66,6 +66,7 @@ describe('CostBearerPayerService', () => {
           tenant_id: 'tenant-1',
           cost_bearer: CostBearer.WARRANTY,
           brand_id: 7,
+          legal_entity_id: null,
           payer_customer_id: 'c1',
           labor_price_group_id: 'g1',
         },
@@ -86,12 +87,44 @@ describe('CostBearerPayerService', () => {
           tenant_id: 'tenant-1',
           cost_bearer: CostBearer.GOODWILL,
           brand_id: null,
+          legal_entity_id: null,
         },
       }),
     );
     expect(prisma.costBearerPayer.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'p9' } }),
     );
+    expect(prisma.costBearerPayer.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps one payer per company and make apart from the all-company one', async () => {
+    const { prisma, service } = build({
+      legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-2' }) },
+    });
+    await service.upsert({
+      cost_bearer: CostBearer.WARRANTY,
+      brand_id: 7,
+      legal_entity_id: 'le-2',
+      payer_customer_id: 'c1',
+    });
+    expect(prisma.costBearerPayer.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ brand_id: 7, legal_entity_id: 'le-2' }),
+      }),
+    );
+  });
+
+  it('404s a company of another tenant', async () => {
+    const { prisma, service } = build({
+      legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
+    });
+    await expect(
+      service.upsert({
+        cost_bearer: CostBearer.WARRANTY,
+        legal_entity_id: 'foreign',
+        payer_customer_id: 'c1',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(prisma.costBearerPayer.create).not.toHaveBeenCalled();
   });
 

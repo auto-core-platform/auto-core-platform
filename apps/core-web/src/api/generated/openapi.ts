@@ -2445,6 +2445,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/workshop-orders/{orderId}/payer-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_getWarrantyPayerOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/drafts": {
         parameters: {
             query?: never;
@@ -17797,6 +17813,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            is_warranty_payer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             address_street?: string | null;
@@ -18419,6 +18436,31 @@ export interface components {
             /** @description AUT-4590: recall tasks whose cost bearer has no payer set up. */
             recall_tasks_without_payer: string[];
         };
+        PayerProposalDto: {
+            task_id: string;
+            cost_bearer: components["schemas"]["CostBearer"];
+            /** @description Null when no payer is found. */
+            payer_customer_id: string | null;
+            payer_name: string | null;
+            /** @enum {string|null} */
+            source: "VEHICLE_WARRANTY" | "SETTING" | null;
+        };
+        TaskPayerDto: {
+            task_id: string;
+            payer_customer_id: string;
+            payer_name: string;
+        };
+        PossiblePayerDto: {
+            id: string;
+            name: string;
+        };
+        WarrantyPayerOptionsDto: {
+            /** @description Per task, who its warranty and goodwill lines are proposed to be billed to. */
+            task_proposals: components["schemas"]["PayerProposalDto"][];
+            task_payers: components["schemas"]["TaskPayerDto"][];
+            /** @description Customers marked as possible payers, offered first. */
+            possible_payers: components["schemas"]["PossiblePayerDto"][];
+        };
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
@@ -18749,6 +18791,8 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description AUT-4587: offered first as payer of warranty and goodwill work. */
+            is_warranty_payer?: boolean;
             /** @description As payer, this customer wants an order number (AUT-4588). */
             requires_order_number?: boolean;
             /** @description As payer, this customer wants an approval (AUT-4588). */
@@ -18911,6 +18955,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            is_warranty_payer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             custom_fields?: {
@@ -18960,6 +19005,8 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description AUT-4587: offered first as payer of warranty and goodwill work. */
+            is_warranty_payer?: boolean;
             /** @description As payer, this customer wants an order number (AUT-4588). */
             requires_order_number?: boolean;
             /** @description As payer, this customer wants an approval (AUT-4588). */
@@ -19501,6 +19548,7 @@ export interface components {
             /** @enum {string} */
             cost_bearer: "WARRANTY" | "GOODWILL";
             brand_id: number | null;
+            legal_entity_id: string | null;
             payer_customer_id: string;
             payer_name: string | null;
             labor_price_group_id: string | null;
@@ -19511,6 +19559,8 @@ export interface components {
             cost_bearer: "WARRANTY" | "GOODWILL";
             /** @description Vehicle make (brand). Omitted = default payer for all makes. */
             brand_id?: number | null;
+            /** @description Company (legal entity). Omitted = every company. */
+            legal_entity_id?: string | null;
             /** @description Customer record of the importer/manufacturer. */
             payer_customer_id: string;
             /** @description Labor price group (e.g. warranty rate) applied to the lines. */
@@ -22133,6 +22183,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            is_warranty_payer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             address_street?: string | null;
@@ -23131,6 +23182,11 @@ export interface components {
              * @description Warranty claim of the order this task belongs to.
              */
             warrantyClaimId?: string | null;
+            /**
+             * Format: uuid
+             * @description AUT-4587: payer of the warranty or goodwill lines of this task; null = the proposal.
+             */
+            payerCustomerId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
@@ -38671,6 +38727,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderCostBearerSummaryDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_getWarrantyPayerOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyPayerOptionsDto"];
                 };
             };
         };

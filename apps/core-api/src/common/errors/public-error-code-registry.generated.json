@@ -3111,6 +3111,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DRAFT_PAYER_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_DRAFT_STALE": {
       "public": true,
       "params": []
@@ -7613,6 +7617,10 @@
       "params": [
         "parts"
       ]
+    },
+    "WORKSHOP_TASK_PAYER_INVOICED": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_TIMEZONE_INVALID": {
       "public": true,
