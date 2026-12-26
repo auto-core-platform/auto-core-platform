@@ -15,7 +15,8 @@ import { blockReason, toPayload, type DraftJob, type DraftLine, type LineChoices
 export function useDirectReceiptForm() {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
-  const [vendorId, setVendorId] = useState('')
+  const [supplier, setSupplier] = useState({ id: '', hasBrands: false })
+  const vendorId = supplier.id
   const [deliveryNoteNumber, setDeliveryNoteNumber] = useState('')
   const [receivedOn, setReceivedOn] = useState(() => todayInputValue())
   const [job, setJob] = useState<DraftJob | null>(null)
@@ -25,7 +26,6 @@ export function useDirectReceiptForm() {
   const check = useCheckDirectReceipt()
   const create = useCreateDirectReceipt()
   const otherBrand = useOtherBrandConfirm()
-  const [vendorHasBrands, setVendorHasBrands] = useState(false)
   // One key per content: a retry after a lost answer is booked once, a changed receipt is a new one.
   const sent = useRef<{ content: string; key: string } | null>(null)
 
@@ -86,8 +86,7 @@ export function useDirectReceiptForm() {
     pickVendor: (vendor: Vendor) => {
       rememberVendorId(vendor.id)
       if (vendor.id !== vendorId) setLines([])
-      setVendorHasBrands((vendor.supportedBrands ?? []).length > 0)
-      setVendorId(vendor.id)
+      setSupplier({ id: vendor.id, hasBrands: Boolean(vendor.supportedBrands?.length) })
     },
     deliveryNoteNumber,
     setDeliveryNoteNumber,
@@ -103,7 +102,7 @@ export function useDirectReceiptForm() {
       setLines((current) => current.filter((l) => l.catalogItemId !== catalogItemId)),
     warehouse,
     otherBrand,
-    vendorHasBrands,
+    vendorHasBrands: supplier.hasBrands,
     reason,
     isBusy: check.isPending || create.isPending,
     submit,
