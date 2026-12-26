@@ -2126,6 +2126,19 @@
       "public": true,
       "params": []
     },
+    "IMPORT_CSV_COLUMN_COUNT": {
+      "public": true,
+      "params": [
+        "actual",
+        "expected"
+      ]
+    },
+    "IMPORT_CSV_UNCLOSED_QUOTE": {
+      "public": true,
+      "params": [
+        "line"
+      ]
+    },
     "IMPORT_CUSTOMER_ANONYMIZED": {
       "public": true,
       "params": []
