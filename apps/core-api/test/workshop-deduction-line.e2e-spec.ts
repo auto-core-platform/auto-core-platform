@@ -22,6 +22,7 @@ import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
+import { asBinary } from './support/binary-response.js';
 import {
   cleanupTestTenantGraph,
   cleanupTestUsers,
@@ -31,6 +32,7 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { workshopOrderRequests } from './workshop-order-test-utils.js';
 
 const DEDUCTION_ACCOUNT_NUMBER = '8736';
 
@@ -47,53 +49,21 @@ describe('Deduction line on a workshop order (AUT-4378, e2e)', () => {
   const userIds: string[] = [];
   const writerFlag = process.env.INVOICE_BRANDING_WRITER_ENABLED;
 
-  const api = () => request(app.getHttpServer());
-  const asAdmin = (req: request.Test) =>
-    req.set('Authorization', `Bearer ${token}`);
-
-  async function orderWithTask() {
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
-        make: 'VW',
-        model: 'Golf',
-        year: 2022,
-        customer_id: customerId,
-      },
-    });
-    const order = await asAdmin(api().post('/api/workshop/orders'))
-      .send({
-        customerId,
-        vehicleId: vehicle.id,
-        odometer: 1000,
-        fuelLevel: 50,
-      })
-      .expect(201);
-    const orderId = order.body.id as string;
-    const task = await asAdmin(
-      api().post(`/api/workshop/orders/${orderId}/tasks`),
-    )
-      .send({ title: 'Service' })
-      .expect(201);
-    return { orderId, taskId: task.body.id as string };
-  }
-
-  const patchLines = (
-    orderId: string,
-    taskId: string,
-    expectedLineItemsVersion: number,
-    items: unknown[],
-  ) =>
-    asAdmin(
-      api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`),
-    ).send({ expectedLineItemsVersion, items });
-
-  const storedLines = (taskId: string) =>
-    prisma.workshopTaskLineItem.findMany({
-      where: { workshop_task_id: taskId },
-      orderBy: { item_no: 'asc' },
-    });
+  const {
+    api,
+    asAdmin,
+    orderWithTask,
+    patchLines,
+    storedLines,
+    completeTask,
+    createDraft,
+  } = workshopOrderRequests(() => ({
+    app,
+    prisma,
+    tenantId: tenant.tenantId,
+    token,
+    customerId,
+  }));
 
   const labor = (extra: Record<string, unknown> = {}) => ({
     type: 'LABOR',
@@ -114,16 +84,6 @@ describe('Deduction line on a workshop order (AUT-4378, e2e)', () => {
     revenueGroupId: accountId,
     ...extra,
   });
-
-  const completeTask = (orderId: string, taskId: string) =>
-    asAdmin(api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`))
-      .send({ status: 'DONE', estimateOverrideReason: 'Synthetic approval' })
-      .expect(200);
-
-  const createDraft = (orderId: string) =>
-    asAdmin(api().post('/api/invoices/drafts')).send({
-      workshopOrderId: orderId,
-    });
 
   beforeAll(async () => {
     process.env.INVOICE_BRANDING_WRITER_ENABLED = 'true';
@@ -254,14 +214,9 @@ describe('Deduction line on a workshop order (AUT-4378, e2e)', () => {
     expect(String(invoice.total_gross)).toBe('214.2');
 
     await asAdmin(api().post(`/api/invoices/${invoiceId}/pdf`)).expect(201);
-    const pdf = await asAdmin(api().get(`/api/invoices/${invoiceId}/pdf`))
-      .buffer(true)
-      .parse((response, callback) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('end', () => callback(null, Buffer.concat(chunks)));
-      })
-      .expect(200);
+    const pdf = await asBinary(
+      asAdmin(api().get(`/api/invoices/${invoiceId}/pdf`)),
+    ).expect(200);
     const text = (await textRuns(pdf.body as Buffer))
       .map((run) => run.text)
       .join(' ');

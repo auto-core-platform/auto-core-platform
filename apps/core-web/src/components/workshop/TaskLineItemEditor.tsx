@@ -521,6 +521,31 @@ function QtyCell({ item, readOnly, tw, lineError, popped, updateLineItemQuantity
   )
 }
 
+interface PriceCellProps {
+  item: TaskLineItem
+  readOnly: boolean
+  tw: TFunction<'workshop'>
+  lineError: ReturnType<typeof useLineItemFieldError>
+  updateLineItemUnitPrice: (id: string, price: number) => void
+}
+
+function PriceCell({ item, readOnly, tw, lineError, updateLineItemUnitPrice }: PriceCellProps) {
+  if (readOnly) return formatCurrency(item.unitPrice)
+  return (
+    <LineNumberInput
+      key={`${item.id}-${item.unitPrice}`}
+      kind='price'
+      value={item.unitPrice}
+      ariaLabel={tw('taskLineEditor.unitPriceAria', { name: lineName(item) })}
+      className='w-32'
+      onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
+      serverError={lineError.fieldError(item.id, 'unitPrice')}
+      refusedValue={lineError.refusedValue(item.id, 'unitPrice')}
+      onRevert={lineError.dismiss}
+    />
+  )
+}
+
 /** Discount and price group of a part line. */
 function LinePriceDetails({
   item,
@@ -584,7 +609,7 @@ function TaskLineItemRow({
   updateLineItemVat,
 }: TaskLineItemRowProps) {
   // Amount of a deduction is changed by removing and adding it again.
-  const isDeduction = Boolean(item.deductionReason)
+  const amountReadOnly = readOnly || Boolean(item.deductionReason)
   return (
     <TableRow
       key={item.id}
@@ -636,7 +661,7 @@ function TaskLineItemRow({
       <TableCell className={LINE_CELL_QTY} data-label={tw('taskLineEditor.colQty')}>
         <QtyCell
           item={item}
-          readOnly={readOnly || isDeduction}
+          readOnly={amountReadOnly}
           tw={tw}
           lineError={lineError}
           popped={poppedQtyRowId === item.id}
@@ -644,21 +669,13 @@ function TaskLineItemRow({
         />
       </TableCell>
       <TableCell className={LINE_CELL_PRICE} data-label={tw('taskLineEditor.colUnitPrice')}>
-        {readOnly || isDeduction ? (
-          formatCurrency(item.unitPrice)
-        ) : (
-          <LineNumberInput
-            key={`${item.id}-${item.unitPrice}`}
-            kind='price'
-            value={item.unitPrice}
-            ariaLabel={tw('taskLineEditor.unitPriceAria', { name: lineName(item) })}
-            className='w-32'
-            onCommit={(price) => price !== null && updateLineItemUnitPrice(item.id, price)}
-            serverError={lineError.fieldError(item.id, 'unitPrice')}
-            refusedValue={lineError.refusedValue(item.id, 'unitPrice')}
-            onRevert={lineError.dismiss}
-          />
-        )}
+        <PriceCell
+          item={item}
+          readOnly={amountReadOnly}
+          tw={tw}
+          lineError={lineError}
+          updateLineItemUnitPrice={updateLineItemUnitPrice}
+        />
       </TableCell>
       {!readOnly && (
         <TableCell className={LINE_CELL_DELETE}>
