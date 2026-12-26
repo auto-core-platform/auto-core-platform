@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
+import { getLegalEntityChoice } from '../legal-entity-choice'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { generateId } from '@/lib/id'
@@ -11,7 +11,6 @@ import {
   useCreatePurchaseInvoice,
   useDeletePurchaseInvoiceLine,
   usePostPurchaseInvoice,
-  useUnbilledReceipts,
   useUpdatePurchaseInvoice,
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
@@ -32,7 +31,6 @@ import {
   serverBillTotals,
   taxDefaultsForVendor,
   type LineTaxDefaults,
-  groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
   calculateTotalDifference,
   formatDocumentTotalInput,
@@ -45,6 +43,7 @@ import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
+import { useBillReceipts } from './useBillReceipts'
 import { usePresetReceipt } from './usePresetReceipt'
 import { useVendorTermsLoader, type LoadVendorTerms } from './useVendorTermsLoader'
 
@@ -501,15 +500,7 @@ export function usePurchaseBillVendorData(
   debouncedSearchQuery: string,
   receiptFilter: string,
 ) {
-  // A saved bill has its own company on the server; a new one asks for the picked company (AUT-4592).
-  const legalEntityChoice = useLegalEntityChoice()
-  const {
-    data: unbilledItems = [],
-    isLoading: isUnbilledLoading,
-    isSuccess: isUnbilledLoaded,
-  } = useUnbilledReceipts(vendorId || undefined, initialDataId, {
-    legalEntityId: initialDataId ? undefined : legalEntityChoice || undefined,
-  })
+  const receipts = useBillReceipts(vendorId, initialDataId, receiptFilter)
   const { data: selectedVendor } = useVendor(vendorId || '')
   const loadVendorTerms = useVendorTermsLoader(selectedVendor)
   const vendorBrandNames = useMemo(
@@ -526,16 +517,6 @@ export function usePurchaseBillVendorData(
     { enabled: shouldSearchInventory },
   )
 
-  const receiptSummaries = useMemo(
-    () => groupReceiptSummaries(unbilledItems),
-    [unbilledItems],
-  )
-  const filteredReceiptSummaries = useMemo(() => {
-    const query = receiptFilter.trim().toLowerCase()
-    if (!query) return receiptSummaries
-    return receiptSummaries.filter((receipt) => receipt.number.toLowerCase().includes(query))
-  }, [receiptFilter, receiptSummaries])
-
   const { vendorBrandItems: filteredInventory, otherItems: otherInventory } = useMemo(
     () => splitInventoryByBrand(shouldSearchInventory ? inventoryResponse?.data ?? [] : [], vendorBrandNames),
     [inventoryResponse?.data, shouldSearchInventory, vendorBrandNames],
@@ -544,11 +525,7 @@ export function usePurchaseBillVendorData(
   return {
     selectedVendor,
     loadVendorTerms,
-    unbilledItems,
-    isUnbilledLoading,
-    isUnbilledLoaded,
-    receiptSummaries,
-    filteredReceiptSummaries,
+    ...receipts,
     filteredInventory,
     otherInventory,
     isInventoryFetching: shouldSearchInventory && isInventoryFetching,

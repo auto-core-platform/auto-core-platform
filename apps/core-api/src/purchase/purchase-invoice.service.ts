@@ -122,8 +122,13 @@ export class PurchaseInvoiceService {
     }
     if (scope.legalEntityId) return scope.legalEntityId;
     if (scope.purchaseOrderId) {
+      const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
       const order = await this.prisma.purchaseOrder.findFirst({
-        where: { id: scope.purchaseOrderId, tenant_id: tenantId },
+        where: {
+          id: scope.purchaseOrderId,
+          tenant_id: tenantId,
+          site_id: { in: authorizedSiteIds },
+        },
         select: { site: { select: { legal_entity_id: true } } },
       });
       if (order?.site) return order.site.legal_entity_id;

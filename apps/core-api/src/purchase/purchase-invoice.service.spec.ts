@@ -89,6 +89,7 @@ describe('PurchaseInvoiceService', () => {
     mockSiteContext = {
       getSiteId: jest.fn().mockResolvedValue('site-1'),
       tryGetSite: jest.fn().mockResolvedValue(null),
+      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -205,6 +206,10 @@ describe('PurchaseInvoiceService', () => {
       });
       await service.getUnbilledReceipts('vendor-1', undefined, undefined, 'po');
       expect(orderWhere().OR).toEqual(companyFilter('le-order'));
+      // An order of a site the user may not see decides nothing.
+      expect(mockPrisma.purchaseOrder.findFirst.mock.calls[0][0].where).toEqual(
+        { id: 'po', tenant_id: 'tenant-1', site_id: { in: ['site-1'] } },
+      );
 
       mockPrisma.purchaseOrderItem.findMany.mockClear();
       mockPrisma.purchaseOrder.findFirst.mockResolvedValueOnce({ site: null });
