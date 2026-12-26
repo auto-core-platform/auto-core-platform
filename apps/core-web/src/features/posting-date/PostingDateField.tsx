@@ -32,7 +32,10 @@ export function PostingDateField({ documentDate, choice, lockDay: knownLockDay, 
     return (
         <div className="space-y-2">
             <Label htmlFor={id}>{t('postingDate.label')}</Label>
+            {/* A new default starts a new field: the old text must not be checked against the new minimum, which
+                would report an invalid date for one render and stop the running autosave. */}
             <DateField
+                key={fallback}
                 id={id}
                 className={className}
                 value={value}
