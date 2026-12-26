@@ -111,15 +111,25 @@ export function VehicleSaleTitle({
 function finalizeBlockReason(
   t: TFunction<'vehicleStock'>,
   { isDraft, isCancelled }: { isDraft: boolean; isCancelled: boolean },
-  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock, openInternalOrder, contractDateMissing }: FinalizeBlockers,
+  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock, openInternalOrder }: FinalizeBlockers,
 ) {
   if (isCancelled) return t('sale.cancel.finalizeBlocked')
   if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
   if (purchasePriceMissing) return t('sale.purchasePriceMissing')
   if (isDraft && openInternalOrder) return t('sale.lines.internalOrder.finalizeBlocked', { number: openInternalOrder })
-  if (taxBlock === 'unconfirmed') return t('sale.blockedTaxUnconfirmed')
-  return isDraft && contractDateMissing ? t('sale.contractDateMissing') : null
+  return taxBlock === 'unconfirmed' ? t('sale.blockedTaxUnconfirmed') : null
+}
+
+/** The missing contract date is named once nothing else blocks the invoice (AUT-3582). */
+function invoiceButtonReason(
+  t: TFunction<'vehicleStock'>,
+  status: { isDraft: boolean; isCancelled: boolean },
+  blockers: FinalizeBlockers,
+) {
+  const reason = finalizeBlockReason(t, status, blockers)
+  if (reason) return reason
+  return status.isDraft && blockers.contractDateMissing ? t('sale.contractDateMissing') : null
 }
 
 function SaveStatusLabel({ status }: { status: SaveStatus }) {
@@ -216,7 +226,7 @@ export function VehicleSaleActions({
     [navigate, onDownload, onFinalize, onCancel],
   )
   const reasonId = useId()
-  const reason = finalizeBlockReason(t, { isDraft, isCancelled }, blockers)
+  const reason = invoiceButtonReason(t, { isDraft, isCancelled }, blockers)
   return (
     <div className="flex flex-wrap items-start gap-3">
       <SaveStatusLabel status={saveStatus} />

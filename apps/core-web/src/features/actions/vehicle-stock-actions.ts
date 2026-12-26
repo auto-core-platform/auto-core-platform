@@ -335,6 +335,18 @@ export function vehicleSaleBackLabel(
   return vehicleId ? t('sale.backToVehicleAria') : t('sale.backAria')
 }
 
+/** A fact of the sale that keeps it from being invoiced. */
+function hasInvoiceBlocker(record: VehicleSaleActionRecord): boolean {
+  return [
+    record.buyerBlocked,
+    record.purchasePriceMissing,
+    record.taxBlocked,
+    record.vehicleOnLoan,
+    record.internalOrderOpen,
+    record.contractDateMissing,
+  ].some(Boolean)
+}
+
 export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
   const back: EntityActionDefinition<VehicleSaleActionRecord, VehicleSaleActionContext> = {
     id: ENTITY_ACTION_IDS.vehicleSaleBack,
@@ -383,12 +395,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
       record.isDraft &&
       !record.isFinalizing &&
       !record.isSaving &&
-      !record.buyerBlocked &&
-      !record.purchasePriceMissing &&
-      !record.taxBlocked &&
-      !record.vehicleOnLoan &&
-      !record.internalOrderOpen &&
-      !record.contractDateMissing,
+      !hasInvoiceBlocker(record),
     whenUnavailable: 'disable',
     confirm: (record) => ({
       title: t('sale.confirm.title'),

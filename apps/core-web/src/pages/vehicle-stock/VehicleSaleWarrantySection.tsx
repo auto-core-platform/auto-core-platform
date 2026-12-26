@@ -115,6 +115,23 @@ function FirstRegistrationField({
   )
 }
 
+/** Required before the invoice (AUT-3582): without it no period starts and there is no Kaufvertrag. */
+function ContractDateField({ form, locked }: { form: VehicleSaleForm; locked: boolean }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <label className="block space-y-1 text-sm">
+      <span className={`text-muted-foreground ${locked ? '' : REQUIRED_LABEL_CLASS}`}>{t('sale.contractDate')}</span>
+      <DateField
+        aria-label={t('sale.contractDate')}
+        required={!locked}
+        disabled={locked}
+        value={form.contractDate}
+        onChange={form.setContractDate}
+      />
+    </label>
+  )
+}
+
 /** The optional Garantie the dealer gives on top of the statutory Gewährleistung. */
 function GarantieFields({ form, locked }: { form: VehicleSaleForm; locked: boolean }) {
   const { t } = useTranslation('vehicleStock')
@@ -197,16 +214,7 @@ export function VehicleSaleWarrantySection({
       </div>
       {sale?.gewaehrleistung_ends_on ? <GewaehrleistungFristen sale={sale} /> : null}
       <VehicleSaleWarrantyCorrection sale={sale} onCorrected={onCorrected} />
-      <label className="block space-y-1 text-sm">
-        <span className={`text-muted-foreground ${locked ? '' : REQUIRED_LABEL_CLASS}`}>{t('sale.contractDate')}</span>
-        <DateField
-          aria-label={t('sale.contractDate')}
-          required={!locked}
-          disabled={locked}
-          value={form.contractDate}
-          onChange={form.setContractDate}
-        />
-      </label>
+      <ContractDateField form={form} locked={locked} />
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.handoverDate')}</span>
         <DateField

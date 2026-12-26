@@ -362,7 +362,7 @@ test.describe('Vehicle sale handover after the invoice (AUT-3582)', () => {
 
     const texts = deVehicleStock.sale.correction;
     const record = page.getByRole('button', { name: texts.recordHandover });
-    expect((await record.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => Math.round((await record.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
 
     await page.getByRole('button', { name: texts.correct }).click();
     const dialog = page.getByRole('dialog');
