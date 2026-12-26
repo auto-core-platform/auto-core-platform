@@ -7,6 +7,7 @@ import { heightOf } from './utils/height-of'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 // AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
@@ -165,6 +166,60 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
+  })
+
+  test('AUT-4593: removing a line that is on order asks what should happen to the part', async ({ page }, testInfo) => {
+    const patches: Patch[] = []
+    const wishes: unknown[] = []
+    const errors = collectErrors(page)
+    await mockOrder(page, {
+      overrides: { status: 'DRAFT' },
+      lines: [line('line-1', 'Bremsscheibe', 1, 80), line('line-2', 'Bremsbelag', 2, 30)],
+      patches,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/on-order'), (route) =>
+      route.fulfill({
+        json: [
+          {
+            purchaseOrderItemId: 'po-item-1',
+            workshopLineItemId: null,
+            salesOrderItemId: 'line-2',
+            partName: 'Bremsbelag',
+            sku: 'BB-1',
+            vendorName: 'Teile Nord',
+            state: 'ORDERED',
+            expectedDate: null,
+            quantity: '2',
+            unit: 'pcs',
+          },
+        ],
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/wish'), async (route) => {
+      wishes.push(route.request().postDataJSON())
+      await route.fulfill({ status: 204 })
+    })
+
+    const onOrder = page.waitForResponse((res) => res.url().includes('/api/part-cancellations/on-order'))
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await onOrder
+    await expect(page.locator('input[id$="-description"]')).toHaveCount(2)
+
+    await page.getByRole('button', { name: /Bremsbelag.*entfernen/ }).click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('Teile Nord')
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('part-on-order-remove-line-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+
+    const removed = page.waitForResponse(isPatch)
+    await dialog.getByRole('button', { name: deFinance.partCancellation.removeLine }).click()
+    await removed
+    expect(patches[0].items).toHaveLength(1)
+    await expect.poll(() => wishes).toEqual([{ purchaseOrderItemIds: ['po-item-1'], wish: 'CANCEL' }])
+    expect(errors).toEqual([])
   })
 
   test('draft without invoice: remove a line and change the price, reload keeps it', async ({ page }, testInfo) => {

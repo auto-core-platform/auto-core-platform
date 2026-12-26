@@ -569,6 +569,7 @@
       "KEEP_STOCK": "Fürs Lager",
       "RETURN_TO_VENDOR": "Zurücksenden"
     },
-    "lineCancelled": "Position storniert"
+    "lineCancelled": "Position storniert",
+    "requestCancellation": "Storno anfragen"
   }
 }

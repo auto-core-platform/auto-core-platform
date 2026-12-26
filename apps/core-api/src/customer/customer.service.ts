@@ -159,6 +159,9 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'StaffTask',
   'TyreSet',
   'VehicleDeposit',
+  'VehicleOrder',
+  'VehicleOrderCustomerChange',
+  'VehicleOrderDocument',
   'VehicleParty',
   'VehicleSale',
   'VehicleSaleFinancing',
@@ -235,6 +238,8 @@ async function getCustomerReferenceCounts(
     privacyReceipts,
     dunningNotices,
     vehicleDeposits,
+    vehicleOrders,
+    approverOrders,
     leasingDrives,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
@@ -286,6 +291,22 @@ async function getCustomerReferenceCounts(
     prisma.dunningNotice.count({ where: tenantScoped }),
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehicleDeposit.count({ where: tenantScoped }),
+    // AUT-4548: orders of the customer, also ones the customer withdrew from (every document has such an entry).
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.vehicleOrder.count({
+      where: {
+        tenant_id: tenantId,
+        OR: [
+          { customer_id: customerId },
+          { customer_changes: { some: { customer_id: customerId } } },
+        ],
+      },
+    }),
+    // AUT-4588: orders that name the customer as approver keep the record, too.
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.workshopOrder.count({
+      where: { tenant_id: tenantId, approver_customer_id: customerId },
+    }),
     prisma.vehicleSaleFinancing.count({
       where: { tenant_id: tenantId, driver_customer_id: customerId },
     }),
@@ -293,7 +314,7 @@ async function getCustomerReferenceCounts(
   return {
     salesOrders,
     invoices,
-    workshopOrders,
+    workshopOrders: workshopOrders + approverOrders,
     vehicles,
     vehiclePurchases,
     vehicleSales,
@@ -310,6 +331,7 @@ async function getCustomerReferenceCounts(
     privacyReceipts,
     dunningNotices,
     vehicleDeposits,
+    vehicleOrders,
     leasingDrives,
   };
 }
@@ -773,6 +795,7 @@ export class CustomerService {
       counts.workshopOrders,
       counts.vehiclePurchases,
       counts.vehicleSales,
+      counts.vehicleOrders,
       counts.loanerBookings,
       counts.tyreSets,
       counts.legacyDocuments,

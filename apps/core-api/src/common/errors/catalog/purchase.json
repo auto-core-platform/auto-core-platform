@@ -69,6 +69,26 @@
     "de": "Der Nummernkreis für Kurz-Bestellnummern ist aufgebraucht.",
     "public": true
   },
+  "PART_CANCELLATION_ARRIVED": {
+    "en": "The goods already arrived.",
+    "de": "Die Ware ist schon da.",
+    "public": true
+  },
+  "PART_CANCELLATION_CONTACT_REQUIRED": {
+    "en": "Enter who you spoke with.",
+    "de": "Bitte angeben, mit wem Sie gesprochen haben.",
+    "public": true
+  },
+  "PART_CANCELLATION_JOB_NOT_WAITING": {
+    "en": "This job no longer waits for the part.",
+    "de": "Dieser Auftrag wartet nicht mehr auf das Teil.",
+    "public": true
+  },
+  "PART_CANCELLATION_NOTHING_OPEN": {
+    "en": "Nothing left to decide. Please reload.",
+    "de": "Hier ist nichts mehr zu entscheiden. Bitte neu laden.",
+    "public": true
+  },
   "PURCHASE_DOCUMENT_LOCKED": {
     "en": "Document can only change on a draft; posted bills are locked.",
     "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",
@@ -363,6 +383,11 @@
   "PURCHASE_PAYMENT_ALREADY_CANCELLED": {
     "en": "The payment is already cancelled.",
     "de": "Die Zahlung wurde bereits storniert.",
+    "public": true
+  },
+  "PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT": {
+    "en": "This payment is part of a bank debit for several bills or credits. Undo the whole debit in the bank reconciliation.",
+    "de": "Diese Zahlung gehört zu einer Abbuchung über mehrere Rechnungen oder Gutschriften. Bitte im Bankabgleich die ganze Abbuchung rückgängig machen.",
     "public": true
   },
   "PURCHASE_PAYMENT_AMOUNT_INVALID": {

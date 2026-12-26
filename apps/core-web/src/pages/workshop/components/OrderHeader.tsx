@@ -41,6 +41,7 @@ import { OrderNextStep } from './OrderNextStep'
 import { OrderLoanerActions } from './OrderLoanerActions'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
+import { OrderPayerApproval } from './OrderPayerApproval'
 
 type WorkshopMechanicOption = {
   id: string
@@ -406,6 +407,7 @@ export function CustomerVehicleInfo({
             <div className='text-muted-foreground'>{order.customer?.email}</div>
           </div>
           <OrderBillToField order={order} />
+          <OrderPayerApproval order={order} />
           <div>
             <div className='text-muted-foreground'>{t('orderHeader.phone')}</div>
             <div className='font-medium'>{customerPhone || na}</div>

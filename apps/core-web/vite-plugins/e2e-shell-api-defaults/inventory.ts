@@ -9,5 +9,7 @@ export const inventoryDefaults: Readonly<Record<string, unknown>> = {
     emailSentAt: null,
   },
   '/api/counter-parts/pickups': [],
+  '/api/part-cancellations': [],
+  '/api/part-cancellations/on-order': [],
   '/api/parts-requisitions/shortages': { data: [], meta: { total: 0, page: 1, pageSize: 1, pageCount: 1 } },
 }

@@ -465,6 +465,56 @@
     "de": "Die Zahlung ist bereits storniert.",
     "public": true
   },
+  "VEHICLE_ORDER_ALREADY_SIGNED": {
+    "en": "The order is signed. Change it with a reason first.",
+    "de": "Die Bestellung ist unterschrieben. Zuerst mit Begründung ändern.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CUSTOMER_ERASED": {
+    "en": "This customer was erased.",
+    "de": "Dieser Kunde wurde gelöscht.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CUSTOMER_MISSING": {
+    "en": "The order has no customer.",
+    "de": "Die Bestellung hat keinen Kunden.",
+    "public": true
+  },
+  "VEHICLE_ORDER_CUSTOMER_SET": {
+    "en": "The order belongs to another customer. Record the withdrawal first.",
+    "de": "Die Bestellung gehört einem anderen Kunden. Zuerst den Rücktritt erfassen.",
+    "public": true
+  },
+  "VEHICLE_ORDER_DEPOSIT_UNCHECKED": {
+    "en": "Check the noted deposit first.",
+    "de": "Bitte zuerst die notierte Anzahlung prüfen.",
+    "public": true
+  },
+  "VEHICLE_ORDER_DOCUMENT_NOT_PDF": {
+    "en": "The signed order must be a PDF.",
+    "de": "Die unterschriebene Bestellung muss ein PDF sein.",
+    "public": true
+  },
+  "VEHICLE_ORDER_NOT_SIGNED": {
+    "en": "The order is not signed.",
+    "de": "Die Bestellung ist nicht unterschrieben.",
+    "public": true
+  },
+  "VEHICLE_ORDER_PRICE_REQUIRED": {
+    "en": "A customer order needs the agreed price.",
+    "de": "Eine Kundenbestellung braucht den vereinbarten Preis.",
+    "public": true
+  },
+  "VEHICLE_ORDER_SIGNED_LOCKED": {
+    "en": "The order is signed. Change it with a reason first.",
+    "de": "Die Bestellung ist unterschrieben. Zuerst mit Begründung ändern.",
+    "public": true
+  },
+  "VEHICLE_ORDER_SIGNING_DATE_IN_FUTURE": {
+    "en": "The signing date must not be in the future.",
+    "de": "Das Unterschriftsdatum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
   "VEHICLE_ORDER_CHANGED": {
     "en": "The order was changed in the meantime. Please reload.",
     "de": "Die Bestellung wurde inzwischen geändert. Bitte neu laden.",
@@ -535,6 +585,41 @@
     "de": "Für eine Befreiung ist eine Begründung erforderlich.",
     "public": true
   },
+  "VEHICLE_BILL_ALREADY_SUPPLIER_BILL": {
+    "en": "This bill is already booked as a supplier bill.",
+    "de": "Diese Rechnung ist schon als Lieferantenrechnung gebucht.",
+    "public": true
+  },
+  "VEHICLE_BILL_AMOUNT_INVALID": {
+    "en": "The bill amounts are not valid.",
+    "de": "Die Rechnungsbeträge sind ungültig.",
+    "public": true
+  },
+  "VEHICLE_BILL_DATE_INVALID": {
+    "en": "The bill date must not be in the future.",
+    "de": "Das Rechnungsdatum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "VEHICLE_BILL_DOCUMENT_NOT_PDF": {
+    "en": "The bill must be a PDF file.",
+    "de": "Die Rechnung muss eine PDF-Datei sein.",
+    "public": true
+  },
+  "VEHICLE_BILL_VAT_INVALID": {
+    "en": "The VAT of the bill does not match the tax type of the purchase.",
+    "de": "Die USt der Rechnung passt nicht zur Steuerart des Ankaufs.",
+    "public": true
+  },
+  "VEHICLE_BILL_EXISTS": {
+    "en": "The bill of this purchase is already entered.",
+    "de": "Die Rechnung zu diesem Ankauf ist schon erfasst.",
+    "public": true
+  },
+  "VEHICLE_BILL_NOT_ELIGIBLE": {
+    "en": "This purchase takes no supplier bill.",
+    "de": "Zu diesem Ankauf gibt es keine Lieferantenrechnung.",
+    "public": true
+  },
   "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": {
     "en": "The bank cannot pay more than the price.",
     "de": "Die Bank kann nicht mehr als den Preis zahlen.",
@@ -563,6 +648,36 @@
   "VEHICLE_SALE_FINANCING_TRADE_IN_SELLER": {
     "en": "Remove the trade-in first.",
     "de": "Zuerst die Inzahlungnahme entfernen.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_CAR_SOLD": {
+    "en": "The traded-in car is already sold. Book the difference by hand.",
+    "de": "Der Gebrauchte ist bereits verkauft. Differenz bitte von Hand buchen.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_FILE_UNSUPPORTED": {
+    "en": "Please use a JPG or PNG photo, or a signed PDF.",
+    "de": "Bitte ein JPG- oder PNG-Foto oder ein unterschriebenes PDF verwenden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_PROPOSAL_STALE": {
+    "en": "The trade-in changed meanwhile. Reload and try again.",
+    "de": "Die Inzahlungnahme wurde inzwischen geändert. Bitte neu laden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
+    "en": "The new value needs the customer's signature.",
+    "de": "Der neue Wert braucht die Unterschrift des Kunden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE": {
+    "en": "The trade-in value of this sale can no longer be changed.",
+    "de": "Der Wert der Inzahlungnahme kann nicht mehr geändert werden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_VALUE_NOT_LOWER": {
+    "en": "The new value must be above zero and below the current one.",
+    "de": "Der neue Wert muss über null und unter dem bisherigen liegen.",
     "public": true
   }
 }

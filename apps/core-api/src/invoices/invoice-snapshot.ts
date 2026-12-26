@@ -1,3 +1,4 @@
+import type { InvoicePayerReference } from './invoice-payer-reference.helpers.js';
 import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import {
   CustomerType,
@@ -55,6 +56,7 @@ export type InvoiceSnapshot = {
   };
 
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
+  payer_reference?: InvoicePayerReference;
 
   /** AUT-3583: trade-in car taken as part payment, printed below the total. */
   in_kind_offset?: { description: string; amount: string };

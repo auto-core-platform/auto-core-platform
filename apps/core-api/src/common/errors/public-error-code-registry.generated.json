@@ -336,6 +336,40 @@
       "public": true,
       "params": []
     },
+    "BANK_COLLECTIVE_BILL_CHANGED": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_CREDIT_CHANGED": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_ONE_PARTIAL": {
+      "public": true,
+      "params": []
+    },
+    "BANK_COLLECTIVE_OTHER_PARTY": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_REST_REASON_REQUIRED": {
+      "public": true,
+      "params": [
+        "difference"
+      ]
+    },
+    "BANK_COLLECTIVE_SUM_MISMATCH": {
+      "public": true,
+      "params": [
+        "difference"
+      ]
+    },
     "BANK_DUPLICATE_MANUAL_PAYMENT": {
       "public": true,
       "params": []
@@ -4178,6 +4212,22 @@
       "public": true,
       "params": []
     },
+    "PART_CANCELLATION_ARRIVED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_CONTACT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_JOB_NOT_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_NOTHING_OPEN": {
+      "public": true,
+      "params": []
+    },
     "PART_NOT_AVAILABLE": {
       "public": false,
       "params": []
@@ -4723,6 +4773,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": {
       "public": true,
       "params": []
@@ -5151,6 +5205,10 @@
       "params": []
     },
     "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_CANCEL_REQUEST_NEEDED": {
       "public": true,
       "params": []
     },
@@ -6147,6 +6205,34 @@
         "ownerCustomerId"
       ]
     },
+    "VEHICLE_BILL_ALREADY_SUPPLIER_BILL": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_DOCUMENT_NOT_PDF": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_BILL_VAT_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
       "params": []
@@ -6321,6 +6407,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ORDER_ALREADY_SIGNED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ORDER_CHANGED": {
       "public": true,
       "params": []
@@ -6329,11 +6419,47 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ORDER_CUSTOMER_ERASED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_CUSTOMER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_CUSTOMER_SET": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ORDER_DATE_INVALID": {
       "public": true,
       "params": []
     },
     "VEHICLE_ORDER_DATE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_DEPOSIT_UNCHECKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_DOCUMENT_NOT_PDF": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_NOT_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_PRICE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_SIGNED_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_SIGNING_DATE_IN_FUTURE": {
       "public": true,
       "params": []
     },
@@ -6700,6 +6826,30 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_TRADE_IN_CAR_SOLD": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_FILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_PROPOSAL_STALE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_VALUE_NOT_LOWER": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_VALIDATION_FAILED": {
       "public": true,
       "params": [],
@@ -6841,6 +6991,42 @@
       "params": []
     },
     "WARRANTY_ANSWER_FILE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_ANSWER_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_CLAIM_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_DEALER_NEEDS_REFUSAL": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_LINE_NOT_ON_ORDER": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NOT_ANSWERED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NOT_APPROVED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_NO_DONE_LINES": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_APPROVAL_REPLACED": {
       "public": true,
       "params": []
     },
@@ -7237,6 +7423,22 @@
       "params": []
     },
     "WORKSHOP_PART_RETURN_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_APPROVAL_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_APPROVAL_PDF_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_REFERENCE_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_REFERENCE_OVERRIDE_FORBIDDEN": {
       "public": true,
       "params": []
     },

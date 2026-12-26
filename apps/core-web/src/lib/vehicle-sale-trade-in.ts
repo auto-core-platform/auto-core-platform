@@ -13,6 +13,8 @@ export type TradeInDraft = {
   firstRegistrationDate: string
   plate: string
   color: string
+  agreedCondition: string
+  validUntil: string
 }
 
 export const EMPTY_TRADE_IN_DRAFT: TradeInDraft = {
@@ -25,6 +27,8 @@ export const EMPTY_TRADE_IN_DRAFT: TradeInDraft = {
   firstRegistrationDate: '',
   plate: '',
   color: '',
+  agreedCondition: '',
+  validUntil: '',
 }
 
 export function tradeInDraftFromPurchase(purchase: VehicleSaleTradeInPurchase | null | undefined): TradeInDraft {
@@ -39,16 +43,26 @@ export function tradeInDraftFromPurchase(purchase: VehicleSaleTradeInPurchase | 
     firstRegistrationDate: purchase.first_registration_date?.slice(0, 10) ?? '',
     plate: purchase.plate ?? '',
     color: purchase.color ?? '',
+    agreedCondition: purchase.agreed_condition ?? '',
+    validUntil: purchase.valid_until?.slice(0, 10) ?? '',
   }
 }
 
 /** The draft field an invalid result is about, so the form can mark that input invalid. */
-export type TradeInField = Exclude<keyof TradeInDraft, 'plate' | 'color'>
+export type TradeInField = Exclude<keyof TradeInDraft, 'plate' | 'color' | 'agreedCondition' | 'validUntil'>
 
 export type TradeInDraftResult =
   | { status: 'empty' }
   | { status: 'invalid'; field: TradeInField; message: string }
   | { status: 'valid'; input: VehicleSaleTradeInInput }
+
+/** What the contract says about the car's state and how long the valuation counts; both optional. */
+function contractFacts(draft: TradeInDraft) {
+  return {
+    agreed_condition: draft.agreedCondition.trim() || undefined,
+    valid_until: draft.validUntil.trim() || undefined,
+  }
+}
 
 /**
  * Validates the trade-in form the same way the backend does, so the autosave only sends
@@ -113,6 +127,7 @@ export function buildTradeInInput(draft: TradeInDraft, salePrice: number, today:
       first_registration_date: firstRegistration || undefined,
       plate: draft.plate.trim() || undefined,
       color: draft.color.trim() || undefined,
+      ...contractFacts(draft),
     },
   }
 }

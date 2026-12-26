@@ -699,6 +699,7 @@
       "OPEN_WORKSHOP_ORDER": "Offener Werkstattauftrag",
       "OPEN_SALES_ORDER": "Offener Verkaufsauftrag",
       "OPEN_WARRANTY_CLAIM": "Offener Gewährleistungsfall",
+      "OPEN_VEHICLE_ORDER": "Offene Fahrzeugbestellung",
       "STORED_TYRE_SET": "Reifensatz im Lager",
       "LOANER_OUT": "Ersatzwagen beim Kunden",
       "OPEN_LOANER_FEE": "Leihkosten noch zu verrechnen"
@@ -821,5 +822,13 @@
     "paymentTermsKept": "Die Zielakte behält ihre Werte.",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage"
+  },
+  "payerRequirements": {
+    "title": "Rechnung an diesen Kunden",
+    "orderNumber": "Bestellnummer verlangt",
+    "approval": "Freigabe verlangt",
+    "save": "Speichern",
+    "saved": "Gespeichert",
+    "saveFailed": "Speichern fehlgeschlagen"
   }
 }

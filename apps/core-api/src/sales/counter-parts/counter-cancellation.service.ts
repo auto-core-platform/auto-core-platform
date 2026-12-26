@@ -5,21 +5,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  PartCancellationStatus,
   PurchaseOrderStatus,
   SalesPartCancelDecision,
   type Prisma,
 } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { executeCancelPurchaseOrder } from '../../purchase/purchase-order-cancel.helpers.js';
 import {
   executeDeleteItemFromPurchaseOrder,
   executeRemovePurchaseOrder,
 } from '../../purchase/purchase-order-mutation.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { isAbandonedSupplierLine } from './counter-parts.helpers.js';
-
-const CANCEL_REASON = 'Customer order cancelled';
 
 /** The clerk's answer for a supplier line whose sales order line was cancelled (AUT-4512). */
 @Injectable()
@@ -70,7 +68,10 @@ export class CounterCancellationService {
       }
       // The decision first: it claims the line, a second request finds nothing to decide.
       await this.record(tx, tenantId, item.id, decision);
-      if (decision !== SalesPartCancelDecision.CANCEL_ORDER) return;
+      if (decision !== SalesPartCancelDecision.CANCEL_ORDER) {
+        await this.closeCancellation(tx, tenantId, item.id, decision);
+        return;
+      }
       if (item.quantity_received.gt(0)) {
         throw new ConflictException({
           code: 'SALES_PART_ALREADY_RECEIVED',
@@ -79,6 +80,14 @@ export class CounterCancellationService {
         });
       }
       const order = item.purchase_order;
+      // The supplier knows of it: two steps through the parts list, never a silent change.
+      if (order.status !== PurchaseOrderStatus.DRAFT || order.sent_at) {
+        throw new ConflictException({
+          code: 'SALES_PART_CANCEL_REQUEST_NEEDED',
+          message:
+            'Already ordered. Request the cancellation from the parts list.',
+        });
+      }
       if (order._count.items > 1) {
         await executeDeleteItemFromPurchaseOrder(
           tx,
@@ -89,17 +98,29 @@ export class CounterCancellationService {
         );
         return;
       }
-      if (order.status === PurchaseOrderStatus.DRAFT && !order.sent_at) {
-        await executeRemovePurchaseOrder(tx, order.id, tenantId, siteId);
-        return;
-      }
-      await executeCancelPurchaseOrder(
-        tx,
-        order.id,
-        tenantId,
-        siteId,
-        CANCEL_REASON,
-      );
+      await executeRemovePurchaseOrder(tx, order.id, tenantId, siteId);
+    });
+  }
+
+  /** The parts list must not ask again, or cancel with the supplier what the clerk keeps (AUT-4593). */
+  private async closeCancellation(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    decision: SalesPartCancelDecision,
+  ): Promise<void> {
+    await tx.partCancellation.updateMany({
+      where: {
+        tenant_id: tenantId,
+        purchase_order_item_id: itemId,
+        status: PartCancellationStatus.OPEN,
+      },
+      data: {
+        status:
+          decision === SalesPartCancelDecision.KEEP_STOCK
+            ? PartCancellationStatus.KEEP_STOCK
+            : PartCancellationStatus.RETURN_AFTER_ARRIVAL,
+      },
     });
   }
 

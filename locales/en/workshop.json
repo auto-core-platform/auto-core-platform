@@ -1168,7 +1168,8 @@
         "customer": "One customer",
         "vehicle": "One vehicle",
         "other": "Filter: {{value}}"
-      }
+      },
+      "approvalExpired": "Approval expired"
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -1365,6 +1366,75 @@
         "labour": "Labour above the maximum: {{amount}} over {{limit}}",
         "external": "External work above the maximum: {{amount}} over {{limit}}",
         "total": "Claimed {{amount}}, expected at most {{limit}}"
+      }
+    },
+    "approval": {
+      "title": "Manufacturer approval",
+      "empty": "No request to the manufacturer yet.",
+      "loadError": "Failed to load the requests",
+      "failed": "That did not work",
+      "applied": "Lines updated",
+      "open": "View requests",
+      "replaced": "Replaced",
+      "expired": "Expired",
+      "status": {
+        "ASKED": "Asked",
+        "APPROVED": "Approved",
+        "APPROVED_IN_PART": "Approved in part",
+        "REFUSED": "Refused"
+      },
+      "askedOn": "Asked {{date}}",
+      "number": "No. {{number}}",
+      "validUntil": "valid until {{date}}",
+      "follows": "Follows the request of {{date}}",
+      "hint": {
+        "AWAITING_ANSWER": "No answer yet",
+        "WORK_STARTED_WITHOUT_ANSWER": "Work runs without an answer",
+        "ENDS_SOON": "Approval ends on {{date}}",
+        "EXPIRED": "Approval expired on {{date}}",
+        "OVER_MAXIMUM": "{{amount}} above the approved maximum"
+      },
+      "proposal": "Manufacturer {{manufacturer}} · Customer/dealer {{rest}}",
+      "proposalSplit": "Parts {{parts}} · Labour {{labor}} · Work value {{work}}",
+      "tellCustomer": "Tell the customer before work starts.",
+      "splitOff": "Split invoicing is switched off.",
+      "dealerSplitOff": "\"To dealer\" needs split invoicing (finance settings).",
+      "action": {
+        "answer": "Record answer",
+        "applyShares": "Apply shares",
+        "toCustomer": "To customer",
+        "toDealer": "To dealer",
+        "createClaim": "Create claim",
+        "askMore": "Ask for more",
+        "openClaim": "Open claim"
+      },
+      "ask": {
+        "title": "Ask for approval",
+        "moreTitle": "Ask for a higher amount",
+        "reason": "Reason",
+        "lines": "Planned lines",
+        "noLines": "This order has no lines yet.",
+        "amount": "Planned amount (net)",
+        "amountPlaceholder": "Sum of the lines",
+        "askedOn": "Asked on",
+        "save": "Save request",
+        "needReason": "Enter the reason.",
+        "needLines": "Select a line.",
+        "badAmount": "Correct the amount."
+      },
+      "answer": {
+        "title": "Manufacturer's answer",
+        "outcome": "Outcome",
+        "number": "Approval number",
+        "validUntil": "Valid until",
+        "partsShare": "Parts share %",
+        "laborShare": "Labour share %",
+        "maximum": "Maximum amount (net)",
+        "save": "Save answer",
+        "needNumber": "Enter the approval number.",
+        "needValidUntil": "Enter the last valid day.",
+        "needShares": "Enter shares from 0 to 100.",
+        "badMaximum": "Correct the maximum."
       }
     }
   },
@@ -3720,7 +3790,14 @@
     "bookingRequestHoldSet": "Set legal hold: {{request}}",
     "bookingRequestHoldLift": "Lift legal hold: {{request}}",
     "warrantyTransferFile": "Download claim file",
-    "warrantyImportAnswer": "Read answer file"
+    "warrantyImportAnswer": "Read answer file",
+    "askWarrantyApproval": "Ask for approval",
+    "warrantyApprovalAnswer": "Record manufacturer answer",
+    "warrantyApprovalAskMore": "Ask for a higher amount",
+    "warrantyApprovalBillCustomer": "Approval: customer pays the rest",
+    "warrantyApprovalBillDealer": "Refusal: dealer pays",
+    "warrantyApprovalCreateClaim": "Create claim from approval",
+    "warrantyApprovalOption": "Request of {{date}}"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -4421,5 +4498,36 @@
       "newWork": "New work without consent",
       "action": "Inform the customer now"
     }
+  },
+  "payerApproval": {
+    "approver": "Who approves?",
+    "approverCustomer": "Customer",
+    "approverPayer": "Bill-to party",
+    "approverContact": "Another contact",
+    "noContact": "Choose contact",
+    "orderNumber": "Order number",
+    "approval": "Approval",
+    "record": "Record approval",
+    "number": "Approval number",
+    "limit": "Gross limit (€)",
+    "date": "Date",
+    "name": "Name",
+    "file": "PDF (optional)",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saved": "Saved",
+    "saveFailed": "Could not save",
+    "invalidAmount": "Enter an amount like 500.00",
+    "missingFields": "Date and name are missing",
+    "openDocument": "Approval PDF",
+    "openFailed": "Could not load the PDF",
+    "within": "Limit {{limit}} · within",
+    "exceeded": "Limit {{limit}} · {{missing}} missing",
+    "missingOrderNumber": "Order number missing",
+    "missingApproval": "Approval number missing",
+    "toOrder": "Go to order",
+    "overrideReason": "Reason to issue anyway",
+    "ownerAdminOnly": "Only owner or admin can skip it",
+    "issueDisabled": "Payer number is missing"
   }
 }
