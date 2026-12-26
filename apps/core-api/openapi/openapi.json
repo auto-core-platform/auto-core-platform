@@ -42364,6 +42364,79 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/{registerId}/data-export": {
+      "get": {
+        "operationId": "CashRegisterController_downloadRegisterExport",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "required": true,
+            "in": "query",
+            "description": "The data log (DEP), or the receipt contents with line texts.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "log",
+                "receipts"
+              ]
+            }
+          },
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-03-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: data log or receipt contents of a period, for an auditor (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/sites/{siteId}/cash-registers/{registerId}/receipts/{receiptId}/printed": {
       "post": {
         "operationId": "CashRegisterController_markRegisterReceiptPrinted",
@@ -106205,6 +106278,100 @@
           "idempotencyKey"
         ]
       },
+      "AnnualReceiptDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number",
+            "example": 2026
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "MISSING",
+              "PENDING",
+              "FAILED",
+              "OK"
+            ],
+            "description": "The receipt and its FinanzOnline check."
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "From 15 January until the check is positive."
+          }
+        },
+        "required": [
+          "year",
+          "check",
+          "overdue"
+        ]
+      },
+      "RegisterDutiesDto": {
+        "type": "object",
+        "properties": {
+          "annualReceipt": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnnualReceiptDto"
+              }
+            ]
+          },
+          "missingMonths": {
+            "example": [
+              "2026-03"
+            ],
+            "description": "Past months without a monthly receipt.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "receiptFailure": {
+            "type": "string",
+            "enum": [
+              "PROVIDER",
+              "REJECTED",
+              "OUTAGE",
+              "WAITING",
+              "NO_CLOSE",
+              "MISMATCH"
+            ],
+            "nullable": true
+          },
+          "receiptFailedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "exportFailure": {
+            "type": "string",
+            "enum": [
+              "PROVIDER",
+              "REJECTED",
+              "OUTAGE",
+              "WAITING",
+              "NO_CLOSE",
+              "MISMATCH"
+            ],
+            "nullable": true
+          },
+          "exportFailedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "annualReceipt",
+          "missingMonths",
+          "receiptFailure",
+          "receiptFailedAt",
+          "exportFailure",
+          "exportFailedAt"
+        ]
+      },
       "CashRegisterDto": {
         "type": "object",
         "properties": {
@@ -106250,6 +106417,14 @@
             ],
             "nullable": true,
             "description": "Austria: FinanzOnline check of the start receipt; null before it exists."
+          },
+          "duties": {
+            "description": "Austria: period receipts and archive of a register in use.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RegisterDutiesDto"
+              }
+            ]
           }
         },
         "required": [

@@ -23,23 +23,57 @@ export function createFakeFiskalyAt() {
       to?: string;
     },
     fonCheck: 'SUCCESS' as 'SUCCESS' | 'ERROR' | null,
+    /** Switched off: the provider signs but closes no period. */
+    createsCloses: true,
+    /** Every SIGN AT call fails, like a provider that cannot be reached. */
+    unreachable: false,
     /** Refuses the FinanzOnline user with a message that repeats what was sent. */
     rejectFinanzOnline: false,
     keys: 0,
   };
 
-  const addReceipt = (registerId: string, type: string) => {
+  /** The signed text of a receipt, as in the data log and the QR code. */
+  const signedText = (type: string, number: number, gross: string) =>
+    `_R1-AT1_FAKE_${number}_${new Date().toISOString().slice(0, 19)}_0,00_0,00_0,00_${gross}_0,00_counter_${type.replaceAll('_', '-')}_chain`;
+
+  const addReceipt = (
+    registerId: string,
+    type: string,
+    extra: Body = {},
+    id = `${registerId}-${type}-${receipts.get(registerId)?.length ?? 0}`,
+  ) => {
     const list = receipts.get(registerId) ?? [];
+    const number = list.length + 1;
     list.push({
-      _id: `${registerId}-${type}`,
+      _id: id,
       receipt_type: type,
-      receipt_number: list.length + 1,
+      receipt_number: number,
       time_signature: Math.floor(Date.now() / 1000),
-      qr_code_data: `_R1-AT1_${type}`,
+      qr_code_data: `${signedText(type, number, '0,00')}_signature`,
       fon_validations: [],
+      ...extra,
     });
     receipts.set(registerId, list);
   };
+
+  /** Like the provider: the first receipt of a new month or year closes the one before. */
+  function signRoute(registerId: string, id: string, body: Body) {
+    const list = receipts.get(registerId) ?? [];
+    const found = list.find((receipt) => receipt._id === id);
+    if (found) return [200, found];
+    const last = list.at(-1);
+    if (last && state.createsCloses) {
+      const before = new Date(Number(last.time_signature) * 1000);
+      const now = new Date();
+      if (now.getUTCFullYear() > before.getUTCFullYear()) {
+        addReceipt(registerId, 'YEARLY_CLOSE');
+      } else if (now.getUTCMonth() > before.getUTCMonth()) {
+        addReceipt(registerId, 'MONTHLY_CLOSE');
+      }
+    }
+    addReceipt(registerId, 'NORMAL', body, id);
+    return [200, receipts.get(registerId)!.at(-1)!];
+  }
 
   /** The check is read at the time of the request, like a result that arrives later. */
   const withCheck = (receipt: Body) => ({
@@ -114,15 +148,32 @@ export function createFakeFiskalyAt() {
 
   function receiptList(registerId: string, url: URL): [number, Body] {
     const type = url.searchParams.get('receipt_types');
+    const offset = Number(url.searchParams.get('offset') ?? 0);
     const list = (receipts.get(registerId) ?? []).filter(
-      (receipt) => receipt.receipt_type === type,
+      (receipt) => !type || receipt.receipt_type === type,
     );
-    return [200, { data: list.map(withCheck) }];
+    return [200, { data: list.slice(offset, offset + 100).map(withCheck) }];
+  }
+
+  function dataLog(registerId: string, url: URL): [number, Body] {
+    const from = Number(url.searchParams.get('start_time_signature') ?? 0);
+    const to = Number(url.searchParams.get('end_time_signature') ?? Infinity);
+    const compact = (receipts.get(registerId) ?? [])
+      .filter((receipt) => {
+        const time = Number(receipt.time_signature);
+        return time >= from && time <= to;
+      })
+      .map((receipt) => {
+        const qr = receipt.qr_code_data as string;
+        const payload = qr.slice(0, qr.lastIndexOf('_'));
+        return `header.${Buffer.from(payload).toString('base64url')}.signature`;
+      });
+    return [200, { 'Belege-Gruppe': [{ 'Belege-kompakt': compact }] }];
   }
 
   function route(method: string, url: URL, body?: Body): [number, Body] {
     const path = url.pathname.replace(/^\/api\/v[01]/, '');
-    const [, root, id, child] = path.split('/');
+    const [, root, id, child, receiptId] = path.split('/');
     if (root === 'auth') {
       return [200, { access_token: 'fake-access-token' }];
     }
@@ -139,10 +190,12 @@ export function createFakeFiskalyAt() {
     if (root === 'signature-creation-unit') {
       return unitRoute(method, id, body) as [number, Body];
     }
-    if (child === 'receipt') return receiptList(id, url);
-    if (child === 'export') {
-      return [200, { 'Belege-Gruppe': [{ register: id }] }];
+    if (child === 'receipt') {
+      return receiptId
+        ? (signRoute(id, receiptId, body!) as [number, Body])
+        : receiptList(id, url);
     }
+    if (child === 'export') return dataLog(id, url);
     return registerRoute(method, id, body) as [number, Body];
   }
 
@@ -153,6 +206,9 @@ export function createFakeFiskalyAt() {
       ? (JSON.parse(init.body as string) as Body)
       : undefined;
     calls.push({ method, path: url.pathname, body });
+    if (state.unreachable && url.pathname.includes('/cash-register/')) {
+      return Promise.reject(new TypeError('fetch failed'));
+    }
     const [status, answer] = route(method, url, body);
     const lose = state.loseAnswerTo;
     if (

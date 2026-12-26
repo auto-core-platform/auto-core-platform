@@ -17,6 +17,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { DisabledReason } from '@/components/ui/disabled-reason'
 import { getErrorMessage } from '@/lib/error-utils'
+import { RegisterDutyWarnings } from './register-duty-warnings'
+import { RegisterExportDialog } from './register-export-dialog'
 import { RegisterReceiptsDialog } from './register-receipts-dialog'
 
 type Props = { siteId: string; register: CashRegisterRecord; userVerified: boolean }
@@ -95,6 +97,7 @@ export function AustrianRegisterActions(props: Props) {
   const pending = register.state === 'PENDING_SETUP'
   return (
     <div className="space-y-2">
+      {register.duties ? <RegisterDutyWarnings duties={register.duties} /> : null}
       {pending && register.startCheck ? (
         <p role="status" className="text-sm text-destructive">
           {t(`cashRegisters.startCheck.${register.startCheck === 'FAILED' ? 'failed' : 'pending'}`)}
@@ -104,6 +107,9 @@ export function AustrianRegisterActions(props: Props) {
         {pending ? <SetUpButton {...props} /> : null}
         {register.startCheck ? (
           <RegisterReceiptsDialog siteId={siteId} registerId={register.id} registerName={register.name} />
+        ) : null}
+        {register.serialNumber ? (
+          <RegisterExportDialog siteId={siteId} registerId={register.id} registerName={register.name} />
         ) : null}
         {register.state !== 'DECOMMISSIONED' ? <DecommissionButton {...props} /> : null}
       </div>
