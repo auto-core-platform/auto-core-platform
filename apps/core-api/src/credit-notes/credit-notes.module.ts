@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { CommonModule } from '../common/index.js';
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
@@ -40,6 +41,7 @@ import { CreditNotesService } from './credit-notes.service.js';
     CreditNotePdfService,
     CreditNoteReversalService,
     InvoicePdfRenderer,
+    EInvoiceArchiveReader,
   ],
   exports: [CreditNotesService],
 })

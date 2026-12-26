@@ -38,6 +38,7 @@ import { WarrantyPayerOptionsDto } from './dto/warranty-payer-options.dto.js';
 import { OrderCostBearerSummaryDto } from './dto/order-cost-bearer-summary.dto.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+import { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
 
 interface InvoicePdfPayload {
   filename: string;
@@ -87,6 +88,7 @@ export class InvoicesController {
     private readonly invoicePreviewService: InvoicePreviewService,
     private readonly costBearerSummaryService: OrderCostBearerSummaryService,
     private readonly payerOptionsService: WarrantyPayerOptionsService,
+    private readonly eInvoiceArchive: EInvoiceArchiveReader,
   ) {}
 
   @Get('workshop-orders/:orderId/cost-bearers')
@@ -175,7 +177,10 @@ export class InvoicesController {
     },
   })
   async getPdf(@Param('id', ResourceIdPipe) id: string) {
-    const pdf = await this.invoicePdfService.getPdf(id);
+    // AUT-4300: the legal PDF of a structured document is its verified archive generation.
+    const pdf =
+      (await this.eInvoiceArchive.legalPdf({ invoiceId: id })) ??
+      (await this.invoicePdfService.getPdf(id));
     return toPdfStreamableFile(pdf);
   }
 

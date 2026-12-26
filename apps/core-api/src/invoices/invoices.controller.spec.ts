@@ -33,6 +33,8 @@ const { WarrantyPayerOptionsService } =
   await import('./warranty-payer-options.service.js');
 const { TenantContextService } =
   await import('../common/services/tenant-context.service.js');
+const { EInvoiceArchiveReader } =
+  await import('../e-invoice/e-invoice-archive.reader.js');
 
 describe('InvoicesController', () => {
   let controller: InstanceType<typeof InvoicesController>;
@@ -92,6 +94,10 @@ describe('InvoicesController', () => {
           useValue: { setTenantIdForWorker: jest.fn() },
         },
         { provide: PermissionResolver, useValue: {} },
+        {
+          provide: EInvoiceArchiveReader,
+          useValue: { legalPdf: jest.fn(async () => null) },
+        },
       ],
     })
       .overrideGuard(InvoicePreviewThrottlerGuard)

@@ -1,5 +1,6 @@
 import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
 import { Module } from '@nestjs/common';
+import { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
 import { InvoicesController } from './invoices.controller.js';
 import { InvoicesService } from './invoices.service.js';
 import { CommonModule } from '../common/index.js';
@@ -38,6 +39,7 @@ import { EInvoiceValidator } from '../e-invoice/e-invoice-validator.js';
     InvoiceWorkshopDraftProposeService,
     EInvoiceIssuanceService,
     EInvoiceValidator,
+    EInvoiceArchiveReader,
   ],
   exports: [
     InvoicesService,

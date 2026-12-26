@@ -261,6 +261,14 @@ Both use `TTMMJJJJ`. A later reduction is taxed in the period in which it happen
 - **Tax & account mapping**: No fixed tax code (`BU-Schlüssel` stays empty). `serializerParams.stockAdjustmentAccount` is unmapped by default so the workshop sets the Bestandsveränderung account with its Steuerberater; exports still succeed when unmapped.
 - **Reversals**: Both the original adjustment and its Gegenbuchung are exported with reversal pointers in `Buchungstext` (`rev:<id>` / `revBy:<id>`).
 
+## Customer Payments (AUT-4531)
+
+Bank transfers (`CUSTOMER_PAYMENT`), credit refunds (`CUSTOMER_REFUND`) and credit offsets (`CUSTOMER_OFFSET`) are booked against the frozen debtor account of the invoice, with the invoice number as reference. A reversal is its own counter entry; booking and reversal are each written once. An offset is two rows against a clearing account, so both invoice numbers appear. Cash and card belong to the register closing and are not read.
+
+Profile parameters: `customerPaymentSource` (`ACP` or `BANK_STATEMENT`, no default), `customerPaymentAccount` (bank or transit account, needed for `ACP`), `customerOffsetAccount`. With `BANK_STATEMENT` payments and refunds are left out; offsets are still exported. A period with such events blocks until the source and the needed account are set.
+
+A booking belongs to its value day. If a run had already written that day when the payment was recorded, it belongs to the day of recording. `payments.export_booked_account` keeps the account written, and a counter entry uses it whatever the profile says later. A payment on an invoice without a debtor account that cannot be repaired is left out (`LEGACY_DOCUMENT_UNSUPPORTED`); if lines can still get an account, the readiness row offers that repair.
+
 ## References
 
 - [[legal-invoicing-and-credit-notes]]; [[2026-09-20-legal-invoicing-and-accounting-export]]; [[2026-04-12-fiscal-lock-date]]; [[2026-04-12-invoice-snapshotting]]; [[2026-08-31-site-operational-scope]].

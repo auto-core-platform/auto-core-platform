@@ -38,7 +38,12 @@ export function configureHttpCors(
     credentials: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     // AUT-4434: the web app waits this long after a 429, also when it calls the API cross-origin.
-    exposedHeaders: ['Retry-After'],
+    // AUT-4579: the order file's name and its signal file travel in headers.
+    exposedHeaders: [
+      'Retry-After',
+      'Content-Disposition',
+      'X-Order-Signal-File',
+    ],
   });
 
   app.use((req: Request, res: Response, next: NextFunction) => {

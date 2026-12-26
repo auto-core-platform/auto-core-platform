@@ -3725,6 +3725,459 @@
         ]
       }
     },
+    "/api/purchase-orders/{id}/order-files": {
+      "get": {
+        "operationId": "OrderFileController_overview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFilesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Order files of a purchase order per supplier setting",
+        "tags": [
+          "OrderFile"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/order-files/order-type": {
+      "put": {
+        "operationId": "OrderFileController_setOrderType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOrderTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFilesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderFile"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/order-files/{settingId}/download": {
+      "post": {
+        "operationId": "OrderFileController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "settingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DownloadOrderFileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download one order file; the download is stored",
+        "tags": [
+          "OrderFile"
+        ]
+      }
+    },
+    "/api/purchase-orders/{id}/order-files/{settingId}/confirm": {
+      "post": {
+        "operationId": "OrderFileController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "settingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmOrderUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFilesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm the upload; the order is sent once all files are",
+        "tags": [
+          "OrderFile"
+        ]
+      }
+    },
+    "/api/order-setup/formats": {
+      "get": {
+        "operationId": "OrderSetupController_listFormats",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderFormatResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      },
+      "post": {
+        "operationId": "OrderSetupController_createFormat",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrderFormatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFormatResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/formats/{id}": {
+      "put": {
+        "operationId": "OrderSetupController_updateFormat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrderFormatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderFormatResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      },
+      "delete": {
+        "operationId": "OrderSetupController_removeFormat",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/preview": {
+      "post": {
+        "operationId": "OrderSetupController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewOrderFormatDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/preview-orders": {
+      "get": {
+        "operationId": "OrderSetupController_previewOrders",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderPreviewSourceDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/vendors/{vendorId}/settings": {
+      "get": {
+        "operationId": "OrderSetupController_listSettings",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderSettingResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      },
+      "put": {
+        "operationId": "OrderSetupController_saveSetting",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrderSettingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderSettingResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
+    "/api/order-setup/vendors/{vendorId}/settings/{id}": {
+      "delete": {
+        "operationId": "OrderSetupController_removeSetting",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "OrderSetup"
+        ]
+      }
+    },
     "/api/parts-reservations": {
       "post": {
         "operationId": "PartsRequisitionController_createReservation",
@@ -10549,7 +11002,10 @@
                 "VEHICLE_PURCHASE",
                 "VEHICLE_PURCHASE_OFFSET",
                 "VEHICLE_PREPARATION_COST",
-                "VEHICLE_COST_OF_SALE"
+                "VEHICLE_COST_OF_SALE",
+                "CUSTOMER_PAYMENT",
+                "CUSTOMER_REFUND",
+                "CUSTOMER_OFFSET"
               ]
             }
           },
@@ -10622,6 +11078,9 @@
                 "VEHICLE_WORK_ACCOUNT_MISSING",
                 "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
                 "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+                "CUSTOMER_PAYMENT_SOURCE_MISSING",
+                "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+                "CUSTOMER_OFFSET_ACCOUNT_MISSING",
                 "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
@@ -20423,6 +20882,39 @@
         ]
       }
     },
+    "/api/vehicle-sales/{id}/cancel": {
+      "post": {
+        "operationId": "VehicleSaleController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehicleSaleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
     "/api/vehicle-sales/{id}/reversal": {
       "get": {
         "operationId": "VehicleSaleController_getReversalStatus",
@@ -24117,6 +24609,260 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceEInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice": {
+      "get": {
+        "operationId": "InvoiceEInvoiceController_getStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice/artifacts/{kind}": {
+      "get": {
+        "operationId": "InvoiceEInvoiceController_getArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "xml",
+                "hybrid"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice/deliveries": {
+      "post": {
+        "operationId": "InvoiceEInvoiceController_createDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEInvoiceDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceDeliveryAcceptedDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice": {
+      "get": {
+        "operationId": "CreditNoteEInvoiceController_getStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice/artifacts/{kind}": {
+      "get": {
+        "operationId": "CreditNoteEInvoiceController_getArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "xml",
+                "hybrid"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice/deliveries": {
+      "post": {
+        "operationId": "CreditNoteEInvoiceController_createDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEInvoiceDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceDeliveryAcceptedDto"
                 }
               }
             }
@@ -29757,6 +30503,39 @@
           }
         },
         "summary": "Get absences, holidays and scheduled working days per employee and local day (OWNER/ADMIN/ACCOUNTING, max 31 days)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/attendance/home-sites": {
+      "get": {
+        "operationId": "HrController_attendanceHomeSites",
+        "parameters": [
+          {
+            "name": "day",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "example": "2026-08-01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceHomeSitesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the active sites and the home site of every employee on a day (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "HR"
         ]
@@ -46553,6 +47332,636 @@
           "amount"
         ]
       },
+      "OrderFileLineDto": {
+        "type": "object",
+        "properties": {
+          "lineNumber": {
+            "type": "number"
+          },
+          "partNumber": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineNumber",
+          "partNumber",
+          "quantity",
+          "description"
+        ]
+      },
+      "OrderFileIssueDto": {
+        "type": "object",
+        "properties": {
+          "line": {
+            "type": "number"
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "customerNumber",
+              "orderNumber",
+              "lineNumber",
+              "partNumber",
+              "quantity",
+              "unit",
+              "orderType",
+              "wantedDate",
+              "reference",
+              "description",
+              "fixed",
+              "orderDate",
+              "vin",
+              "storagePlace",
+              "backOrder",
+              "shortOrderNumber",
+              "lineCount",
+              "totalQuantity",
+              "fileCounter"
+            ]
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "field",
+          "code"
+        ]
+      },
+      "OrderFileGroupDto": {
+        "type": "object",
+        "properties": {
+          "settingId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "FILE",
+              "PORTAL"
+            ]
+          },
+          "brandNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "formatName": {
+            "type": "string",
+            "nullable": true
+          },
+          "portalUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileLineDto"
+            }
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileIssueDto"
+            }
+          },
+          "downloadCount": {
+            "type": "number"
+          },
+          "needsDownload": {
+            "type": "boolean",
+            "description": "The file of this setting was never downloaded."
+          },
+          "alreadyOrdered": {
+            "type": "boolean",
+            "description": "Some of these lines were already ordered."
+          },
+          "uploadedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "portalOrderNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Changed since it was uploaded."
+          }
+        },
+        "required": [
+          "settingId",
+          "method",
+          "brandNames",
+          "formatName",
+          "portalUrl",
+          "lines",
+          "issues",
+          "downloadCount",
+          "needsDownload",
+          "alreadyOrdered",
+          "uploadedAt",
+          "portalOrderNumber",
+          "changed"
+        ]
+      },
+      "OrderFilesResponseDto": {
+        "type": "object",
+        "properties": {
+          "perFile": {
+            "type": "boolean",
+            "description": "true: the order is confirmed file by file, not by send / mark as sent."
+          },
+          "orderType": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "backOrderAllowed": {
+            "type": "boolean"
+          },
+          "asksBackOrder": {
+            "type": "boolean",
+            "description": "A file of this order names the back order."
+          },
+          "missingBrands": {
+            "description": "Brands without a setting; an empty string stands for lines without a brand.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notAtSupplier": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileGroupDto"
+            }
+          }
+        },
+        "required": [
+          "perFile",
+          "orderType",
+          "orderTypes",
+          "backOrderAllowed",
+          "asksBackOrder",
+          "missingBrands",
+          "notAtSupplier",
+          "files"
+        ]
+      },
+      "SetOrderTypeDto": {
+        "type": "object",
+        "properties": {
+          "orderType": {
+            "type": "string",
+            "nullable": true
+          },
+          "backOrderAllowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DownloadOrderFileDto": {
+        "type": "object",
+        "properties": {
+          "acknowledgeRepeat": {
+            "type": "boolean",
+            "description": "Required once the file was downloaded before."
+          }
+        }
+      },
+      "ConfirmOrderUploadDto": {
+        "type": "object",
+        "properties": {
+          "portalOrderNumber": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "OrderFileColumnDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "customerNumber",
+              "orderNumber",
+              "lineNumber",
+              "partNumber",
+              "quantity",
+              "unit",
+              "orderType",
+              "wantedDate",
+              "reference",
+              "description",
+              "fixed",
+              "orderDate",
+              "vin",
+              "storagePlace",
+              "backOrder",
+              "shortOrderNumber",
+              "lineCount",
+              "totalQuantity",
+              "fileCounter"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "header": {
+            "type": "string"
+          },
+          "length": {
+            "type": "number"
+          },
+          "pad": {
+            "type": "string",
+            "enum": [
+              "none",
+              "left",
+              "right"
+            ]
+          },
+          "padChar": {
+            "type": "string",
+            "description": "One character, not = + - @."
+          },
+          "decimalSeparator": {
+            "type": "string",
+            "enum": [
+              ".",
+              ","
+            ]
+          },
+          "stripSeparators": {
+            "type": "boolean"
+          },
+          "dateFormat": {
+            "type": "string",
+            "enum": [
+              "DD.MM.YYYY",
+              "YYYY-MM-DD",
+              "YYYYMMDD"
+            ]
+          },
+          "factor": {
+            "type": "number"
+          },
+          "dropBrandPrefix": {
+            "type": "boolean"
+          },
+          "yesText": {
+            "type": "string"
+          },
+          "noText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ]
+      },
+      "OrderFileSpecDto": {
+        "type": "object",
+        "properties": {
+          "fileType": {
+            "type": "string",
+            "enum": [
+              "CSV",
+              "FIXED"
+            ]
+          },
+          "delimiter": {
+            "type": "string",
+            "enum": [
+              ";",
+              ",",
+              "|",
+              "\t"
+            ]
+          },
+          "charset": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "utf-8-bom",
+              "windows-1252",
+              "iso-8859-1"
+            ]
+          },
+          "lineEnd": {
+            "type": "string",
+            "enum": [
+              "CRLF",
+              "LF"
+            ]
+          },
+          "header": {
+            "type": "boolean"
+          },
+          "wholeQuantities": {
+            "type": "boolean"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileColumnDto"
+            }
+          },
+          "headerRecord": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileColumnDto"
+            }
+          },
+          "trailerRecord": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileColumnDto"
+            }
+          },
+          "fileName": {
+            "type": "string",
+            "description": "Placeholders {order} {brand} {customer} {date} {counter} {short}."
+          },
+          "signalFile": {
+            "type": "string",
+            "description": "Empty companion file; also knows {name}."
+          }
+        },
+        "required": [
+          "fileType",
+          "delimiter",
+          "charset",
+          "lineEnd",
+          "header",
+          "wholeQuantities",
+          "columns"
+        ]
+      },
+      "OrderFormatResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/OrderFileSpecDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "spec"
+        ]
+      },
+      "SaveOrderFormatDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/OrderFileSpecDto"
+          }
+        },
+        "required": [
+          "name",
+          "spec"
+        ]
+      },
+      "PreviewOrderFormatDto": {
+        "type": "object",
+        "properties": {
+          "spec": {
+            "$ref": "#/components/schemas/OrderFileSpecDto"
+          },
+          "purchaseOrderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spec",
+          "purchaseOrderId"
+        ]
+      },
+      "OrderPreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileIssueDto"
+            }
+          }
+        },
+        "required": [
+          "content",
+          "issues"
+        ]
+      },
+      "OrderPreviewSourceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber"
+        ]
+      },
+      "OrderTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ]
+      },
+      "OrderSettingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "FILE",
+              "PORTAL"
+            ]
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "portalUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTypeResponseDto"
+            }
+          },
+          "brandPrefix": {
+            "type": "string",
+            "nullable": true
+          },
+          "shortNumberFrom": {
+            "type": "number",
+            "nullable": true
+          },
+          "shortNumberTo": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "brandName",
+          "method",
+          "formatId",
+          "portalUrl",
+          "customerNumber",
+          "orderTypes",
+          "brandPrefix",
+          "shortNumberFrom",
+          "shortNumberTo"
+        ]
+      },
+      "OrderTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ]
+      },
+      "SaveOrderSettingDto": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "number",
+            "nullable": true,
+            "description": "null or missing: the default of the supplier."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "EMAIL",
+              "FILE",
+              "PORTAL"
+            ]
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "portalUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "orderTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTypeDto"
+            }
+          },
+          "brandPrefix": {
+            "type": "string",
+            "nullable": true
+          },
+          "shortNumberFrom": {
+            "type": "number",
+            "nullable": true
+          },
+          "shortNumberTo": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "method",
+          "orderTypes"
+        ]
+      },
       "CreatePartsReservationDto": {
         "type": "object",
         "properties": {
@@ -47586,6 +48995,25 @@
             "type": "string",
             "nullable": true,
             "description": "Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default."
+          },
+          "customerPaymentSource": {
+            "type": "string",
+            "enum": [
+              "ACP",
+              "BANK_STATEMENT"
+            ],
+            "nullable": true,
+            "description": "Where customer bank payments are booked from (AUT-4531). No default."
+          },
+          "customerPaymentAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bank or transit account of customer payments and refunds (AUT-4531). 1 to 9 digits."
+          },
+          "customerOffsetAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits."
           },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
@@ -51182,6 +52610,10 @@
             "type": "string",
             "example": "RE-D-1042"
           },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
+          },
           "status": {
             "allOf": [
               {
@@ -51640,6 +53072,10 @@
           "draft_number": {
             "type": "string",
             "example": "RE-D-1042"
+          },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "status": {
             "allOf": [
@@ -52104,6 +53540,10 @@
           "draft_number": {
             "type": "string",
             "example": "RE-D-1042"
+          },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "status": {
             "allOf": [
@@ -57387,7 +58827,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -57481,6 +58924,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "invoiceId": {
+            "type": "string",
+            "description": "Invoice of the line, when the blocked document is a payment."
           }
         },
         "required": [
@@ -57514,7 +58961,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "documentNumber": {
@@ -57549,7 +58999,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -57905,7 +59358,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -58135,7 +59591,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "documentCount": {
@@ -58184,6 +59643,9 @@
               "VEHICLE_WORK_ACCOUNT_MISSING",
               "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
               "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+              "CUSTOMER_PAYMENT_SOURCE_MISSING",
+              "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+              "CUSTOMER_OFFSET_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -58291,6 +59753,9 @@
               "VEHICLE_WORK_ACCOUNT_MISSING",
               "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
               "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+              "CUSTOMER_PAYMENT_SOURCE_MISSING",
+              "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+              "CUSTOMER_OFFSET_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -58329,7 +59794,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -73527,6 +74995,26 @@
           }
         }
       },
+      "CancelVehicleSaleDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the sale draft is cancelled (mandatory).",
+            "maxLength": 500
+          },
+          "reservation_deposit_resolution": {
+            "type": "string",
+            "enum": [
+              "PAID_BACK",
+              "CUSTOMER_CREDIT"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "VehicleSaleStatus": {
         "type": "string",
         "enum": [
@@ -77987,6 +79475,112 @@
           }
         }
       },
+      "EInvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "rule_id",
+          "created_at"
+        ]
+      },
+      "EInvoiceStatusDto": {
+        "type": "object",
+        "properties": {
+          "structured": {
+            "type": "boolean"
+          },
+          "profile_code": {
+            "type": "string"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verified_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "delivery_blocker": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipient_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipient_email": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EInvoiceDeliveryDto"
+            }
+          }
+        },
+        "required": [
+          "structured"
+        ]
+      },
+      "CreateEInvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL"
+            ]
+          },
+          "recipient_customer_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "recipient_customer_id"
+        ]
+      },
+      "EInvoiceDeliveryAcceptedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ]
+      },
       "CreditNoteStatus": {
         "type": "string",
         "enum": [
@@ -78067,6 +79661,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "hasEInvoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "originalInvoiceId": {
             "type": "string"
@@ -85353,6 +86951,68 @@
           "absences",
           "holidayName",
           "expectedWork"
+        ]
+      },
+      "AttendanceSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Wien"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "AttendanceHomeSiteDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "employeeId",
+          "siteId",
+          "siteName"
+        ]
+      },
+      "AttendanceHomeSitesDto": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "description": "Active sites of the tenant",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceSiteDto"
+            }
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceHomeSiteDto"
+            }
+          }
+        },
+        "required": [
+          "sites",
+          "employees"
         ]
       },
       "CreateHrAttendanceDto": {

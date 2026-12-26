@@ -32,6 +32,27 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+describe('purchase order palette record data (AUT-4579)', () => {
+  it('WHEN the order is sent by file THEN the record says so', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) =>
+      new Response(
+        JSON.stringify(
+          String(url).endsWith('/order-files')
+            ? { perFile: true }
+            : String(url).includes('unbilled')
+              ? []
+              : { id: 'po-1', order_number: 'B-1', vendor_id: 'vendor-1', items: [] },
+        ),
+      ),
+    )
+    const { result } = renderHook(
+      () => useGlobalSearchRecordData({ entity: 'purchase_order', id: 'po-1' }, true, undefined, false),
+      { wrapper },
+    )
+    await waitFor(() => expect(result.current.purchaseOrder?.perFile).toBe(true))
+  })
+})
+
 describe('tyre set palette record data', () => {
   it('fetches the active tyre set and includes its loading state and response', async () => {
     const record = {

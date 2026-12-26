@@ -690,6 +690,12 @@
       "serverConfirmedReason": "Taking a vehicle back changes sale status, stock status, cost basis and the ledger; authoritative on the server."
     },
     {
+      "operationId": "vehicle-stock.sale.cancel",
+      "owningHook": "useCancelVehicleSale",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
+    },
+    {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
       "owningHook": "useUpsertVehicleSaleTradeIn",
       "classification": "server-confirmed",
@@ -861,6 +867,13 @@
       "sourceFile": "api/useTransferPayments.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks role, reason and period lock; the card marks it only after the server confirmed it."
+    },
+    {
+      "operationId": "e-invoice.document.send",
+      "owningHook": "useSendEInvoice",
+      "sourceFile": "api/e-invoice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending a legal invoice leaves the system. The server checks site, approvals and recipient and reports the delivery state."
     },
     {
       "operationId": "purchase-invoice.create",
@@ -1831,6 +1844,34 @@
       "sourceFile": "api/useAccountingExportNotExported.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
+    },
+    {
+      "operationId": "purchase-order.orderType.set",
+      "owningHook": "useSetOrderType",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The order type decides the content of the order file; the server checks that the supplier still accepts a change."
+    },
+    {
+      "operationId": "purchase-order.orderFile.download",
+      "owningHook": "useDownloadOrderFile",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server builds the file, checks every line and records the download with checksum and user."
+    },
+    {
+      "operationId": "purchase-order.orderFile.confirm",
+      "owningHook": "useConfirmOrderUpload",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming the upload marks the order as sent once all files are confirmed; only the server can decide that."
+    },
+    {
+      "operationId": "order-setup.manage",
+      "owningHook": "useOrderSetupMutations",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving, deleting and previewing formats and ordering settings are validated by the server."
     }
   ]
 }

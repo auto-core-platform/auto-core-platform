@@ -50,6 +50,7 @@ import { MyAttendanceSection } from '@/components/hr/MyAttendanceSection'
 import { MyAttendanceRequests } from '@/components/hr/MyAttendanceRequests'
 import { PendingAttendanceRequests } from '@/components/hr/PendingAttendanceRequests'
 import { TeamAttendanceOverview } from '@/components/hr/TeamAttendanceOverview'
+import { useHomeSiteFilter } from '@/components/hr/useHomeSiteFilter'
 import { DataTable } from '@/components/data-table/DataTable'
 import { getAttendanceCsvFileName } from './attendance-csv-file-name'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -84,6 +85,7 @@ type AttendanceTableRow = {
   id: string
   employee: string
   day: string
+  site: string
   time: string
   event: AttendanceEventType
   source: AttendanceEvent['source']
@@ -302,18 +304,21 @@ function AttendanceDetailSection({
 }) {
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
 
+  const { siteName, ready: sitesReady } = useHomeSiteFilter(selectedDay)
+
   const attendanceRows = useMemo<AttendanceTableRow[]>(
     () => dayEvents.map((event) => ({
       id: event.id,
       employee: employeeNames.get(event.employeeId) ?? '',
       day: getEventDay(event.occurredAt, timezone) ?? selectedDay,
+      site: siteName(event.employeeId),
       time: formatEventTime(event.occurredAt, timezone),
       event: event.type,
       source: event.source,
       note: event.note ?? '',
       record: event,
     })),
-    [dayEvents, timezone, employeeNames, selectedDay],
+    [dayEvents, timezone, employeeNames, selectedDay, siteName],
   )
 
   const { pagedRows, pageCount } = useAttendanceTablePage(attendanceRows, queryParams, setPagination)
@@ -366,6 +371,11 @@ function AttendanceDetailSection({
         cell: ({ row }) => <EventNote row={row.original} reviewLabel={reviewNotes.get(row.original.id)} timezone={timezone} t={t} />,
       },
       {
+        accessorKey: 'site',
+        meta: { label: t('clock.site.label'), mobile: 'hidden', defaultHidden: true, alwaysExport: true },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('clock.site.label')} />,
+      },
+      {
         id: 'actions',
         header: () => <span className='sr-only'>{t('clock.actions')}</span>,
         cell: ({ row }) => <EntryRowActions t={t} record={row.original.record} dayEvents={dayEvents} onAction={onAction} />,
@@ -384,6 +394,8 @@ function AttendanceDetailSection({
         pageCount={pageCount}
         isLoading={isLoading}
         searchPlaceholder={t('clock.searchPlaceholder')}
+        // The CSV names each home site, and an empty cell means "none": no export until the sites are there.
+        enableCsvExport={sitesReady}
         csvFileName={getAttendanceCsvFileName(employeeNames.get(selectedEmployeeId), selectedDay)}
         setPagination={setPagination}
         {...tableState}

@@ -37,6 +37,43 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  // AUT-4300: download and e-mail delivery of archived e-invoices.
+  'InvoiceEInvoiceController.getStatus': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'InvoiceEInvoiceController.getArtifact': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'InvoiceEInvoiceController.createDelivery': op(
+    'invoice.einvoice.send',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'CreditNoteEInvoiceController.getStatus': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CreditNoteEInvoiceController.getArtifact': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CreditNoteEInvoiceController.createDelivery': op(
+    'credit_note.einvoice.send',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'SalesController.updateDraft': op('invoice.draft.edit', BACK_OFFICE, 'site', [
     'business_state',
   ]),
