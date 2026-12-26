@@ -22283,6 +22283,8 @@ export interface components {
              * @description Set while the customer has the car (AUT-4621).
              */
             car_with_customer_since?: string | null;
+            /** @description The car has left with the customer at least once (AUT-4621). */
+            has_car_visits?: boolean;
             vehicle_handed_over_by?: string | null;
             mechanic_id?: string | null;
             /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */

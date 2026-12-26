@@ -22,20 +22,28 @@ import { CarAwayVisitList } from './CarAwayVisitList'
 import { PlanNextVisitDialog } from './PlanNextVisitDialog'
 import { TakeCarAwayDialog } from './TakeCarAwayDialog'
 
-/** Statuses in which an order can have visits; others never ask the server. */
+/** Statuses in which the block can show; a cancelled or merely planned order has no visits. */
 const VISIT_STATUSES = ['IN_PROGRESS', 'INTAKE', 'COMPLETED', 'INVOICED']
+
+/** An order in work offers the action; any other only shows the visits it has. */
+function canShow(order: WorkshopOrder): boolean {
+  if (!VISIT_STATUSES.includes(order.status)) return false
+  return order.status === 'IN_PROGRESS' || Boolean(order.car_with_customer_since || order.has_car_visits)
+}
 
 function useOrderCarAway(order: WorkshopOrder) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const navigate = useNavigate()
   const [step, setStep] = useState<CarAwayStep | null>(null)
-  const shown = canUpdateWorkshopOrder(access) && VISIT_STATUSES.includes(order.status)
-  const { data: state } = useCarAwayState(order.id, shown)
+  const shown = canUpdateWorkshopOrder(access) && canShow(order)
+  // Most orders never had a second visit: read only then, or when a dialog needs the loan car (no request otherwise).
+  const reads = shown && Boolean(order.car_with_customer_since || order.has_car_visits || step)
+  const { data: state } = useCarAwayState(order.id, reads)
   const undo = useUndoCarAway(order.id)
   const { mutate: undoAway } = undo
   const actions = useMemo(() => createWorkOrderCarAwayActions(t), [t])
-  const since = state?.carWithCustomerSince ?? order.car_with_customer_since
+  const since = state ? state.carWithCustomerSince : order.car_with_customer_since
   const record = useMemo<WorkOrderCarAwayActionRecord>(
     () => ({ orderId: order.id, orderStatus: order.status, carWithCustomerSince: since }),
     [order.id, order.status, since],
@@ -68,11 +76,12 @@ export function OrderCarAway({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
   const view = useOrderCarAway(order)
   const { state, record, since, step, close } = view
-  if (!view.shown || !state?.visits) return null
+  if (!view.shown) return null
   const available = view.actions.filter((action) => action.isEnabled(record))
-  const lastOdometer = state.visits.at(-1)?.leftOdometer ?? null
+  const visits = state?.visits ?? []
+  const lastOdometer = visits.at(-1)?.leftOdometer ?? null
   const nextVisit = (order.scheduledStartAt ?? order.scheduled_start_at) || null
-  if (available.length === 0 && state.visits.length === 0) return null
+  if (available.length === 0 && visits.length === 0) return null
   return (
     <div className="space-y-2" data-testid="order-car-away">
       {since ? (
@@ -80,7 +89,7 @@ export function OrderCarAway({ order }: { order: WorkshopOrder }) {
           {t('carAway.mark', { when: formatDateTime(String(since)) })}
         </p>
       ) : null}
-      {state.callCustomer ? (
+      {state?.callCustomer ? (
         <p className="text-sm font-medium text-warning" data-testid="order-call-customer">
           {t('carAway.callCustomer')}
         </p>
@@ -99,8 +108,8 @@ export function OrderCarAway({ order }: { order: WorkshopOrder }) {
           />
         ))}
       </div>
-      <CarAwayVisitList visits={state.visits} nextVisit={since ? nextVisit : null} />
-      {step === 'take' ? (
+      <CarAwayVisitList visits={visits} nextVisit={since ? nextVisit : null} />
+      {step === 'take' && state ? (
         <TakeCarAwayDialog
           orderId={order.id}
           customerName={order.customer ? formatCustomerName(order.customer) : ''}

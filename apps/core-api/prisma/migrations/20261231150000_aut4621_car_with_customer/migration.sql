@@ -6,6 +6,7 @@ CREATE TYPE "WorkshopCarAwayReason" AS ENUM ('PART_MISSING', 'CUSTOMER_NEEDS_CAR
 
 -- AlterTable
 ALTER TABLE "workshop_orders" ADD COLUMN     "car_with_customer_since" TIMESTAMP(3);
+ALTER TABLE "workshop_orders" ADD COLUMN "has_car_visits" BOOLEAN NOT NULL DEFAULT false;
 
 -- CreateTable
 CREATE TABLE "workshop_order_visits" (

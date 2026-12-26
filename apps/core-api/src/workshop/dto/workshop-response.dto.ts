@@ -183,6 +183,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   car_with_customer_since?: string | Date | null;
 
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description: 'The car has left with the customer at least once (AUT-4621).',
+  })
+  has_car_visits?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   vehicle_handed_over_by?: string | null;
 

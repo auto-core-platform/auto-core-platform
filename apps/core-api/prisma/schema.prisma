@@ -7036,6 +7036,8 @@ model WorkshopOrder {
   vehicle_handed_over_by          String?
   /// AUT-4621: set while the customer has taken the car although the order stays open.
   car_with_customer_since         DateTime?
+  /// AUT-4621: the order has at least one ended visit; the order page only then reads them.
+  has_car_visits Boolean @default(false)
   visits                          WorkshopOrderVisit[]
   inspections                     WorkshopInspection[]
   media                           WorkshopMedia[]

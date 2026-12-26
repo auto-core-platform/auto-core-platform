@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   take: vi.fn(),
   arrival: vi.fn(),
   undo: vi.fn(),
+  reads: vi.fn(),
 }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => ({ ready: true }) }))
@@ -19,7 +20,10 @@ vi.mock('@/features/actions/action-role-predicates', async (original) => ({
   canUpdateWorkshopOrder: () => api.allowed,
 }))
 vi.mock('@/api/workshop', () => ({
-  useCarAwayState: () => ({ data: api.state }),
+  useCarAwayState: (_orderId: string, enabled: boolean) => {
+    api.reads(enabled)
+    return { data: enabled ? api.state : undefined }
+  },
   useTakeCarAway: () => ({ mutate: api.take, isPending: false, error: null }),
   useCarArrival: () => ({ mutate: api.arrival, isPending: false, error: null }),
   useUndoCarAway: () => ({ mutate: api.undo, isPending: false }),
@@ -57,10 +61,10 @@ const visit: CarAwayVisit = {
 const here: CarAwayState = { carWithCustomerSince: null, loanerOut: false, callCustomer: false, visits: [] }
 const away: CarAwayState = { ...here, carWithCustomerSince: new Date().toISOString(), callCustomer: true, visits: [visit] }
 
-const renderControl = () =>
+const renderControl = (extra: Partial<WorkshopOrder> = {}) =>
   render(
     <MemoryRouter>
-      <OrderCarAway order={order} />
+      <OrderCarAway order={{ ...order, ...extra }} />
     </MemoryRouter>,
   )
 
@@ -77,6 +81,11 @@ describe('OrderCarAway (AUT-4621)', () => {
     expect(screen.queryByTestId('order-car-away')).toBeNull()
   })
 
+  it('asks the server nothing about an order that never left until a dialog opens', () => {
+    renderControl()
+    expect(api.reads).not.toHaveBeenCalledWith(true)
+  })
+
   it('says why the car cannot be handed over yet', () => {
     renderControl()
     fireEvent.click(screen.getByRole('button', { name: 'Kunde nimmt das Auto mit' }))
@@ -87,7 +96,7 @@ describe('OrderCarAway (AUT-4621)', () => {
 
   it('shows that the car is away, who to call and the visits', () => {
     api.state = away
-    renderControl()
+    renderControl({ car_with_customer_since: away.carWithCustomerSince, has_car_visits: true })
     expect(screen.getByTestId('order-car-with-customer')).toHaveTextContent('Auto beim Kunden seit')
     expect(screen.getByTestId('order-call-customer')).toHaveTextContent('Kunden anrufen und Termin machen')
     expect(screen.getByTestId('order-visits')).toHaveTextContent('Bühne 1')
@@ -97,7 +106,7 @@ describe('OrderCarAway (AUT-4621)', () => {
 
   it('wants a reason before it records a lower mileage on arrival', () => {
     api.state = away
-    renderControl()
+    renderControl({ car_with_customer_since: away.carWithCustomerSince, has_car_visits: true })
     fireEvent.click(screen.getByRole('button', { name: 'Auto ist wieder da' }))
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Kilometerstand'), { target: { value: '900' } })
@@ -115,7 +124,7 @@ describe('OrderCarAway (AUT-4621)', () => {
 
   it('undoes the departure', () => {
     api.state = away
-    renderControl()
+    renderControl({ car_with_customer_since: away.carWithCustomerSince, has_car_visits: true })
     fireEvent.click(screen.getByRole('button', { name: 'Mitnahme zurücknehmen' }))
     expect(api.undo).toHaveBeenCalledWith(undefined, expect.objectContaining({ onSuccess: expect.any(Function) }))
   })

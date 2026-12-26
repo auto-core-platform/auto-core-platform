@@ -234,6 +234,7 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
       .expect(200);
     expect(detail.body.status).toBe('IN_PROGRESS');
     expect(detail.body.car_with_customer_since).toEqual(expect.any(String));
+    expect(detail.body.has_car_visits).toBe(true);
   });
 
   it('plans the second visit and shows it in the planner', async () => {
@@ -380,6 +381,7 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
     });
     expect(restored.bay_id).toBe(free.bayId);
     expect(restored.car_with_customer_since).toBeNull();
+    expect(restored.has_car_visits).toBe(false);
 
     const taken = await runningOrder();
     await take(taken.orderId).expect(200);

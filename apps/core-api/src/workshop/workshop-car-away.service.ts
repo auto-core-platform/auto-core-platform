@@ -286,6 +286,13 @@ export class WorkshopCarAwayService {
       await tx.workshopOrderVisit.deleteMany({
         where: { id: visit.id, tenant_id: scope.tenantId },
       });
+      const visitsLeft = await tx.workshopOrderVisit.count({
+        where: { tenant_id: scope.tenantId, workshop_order_id: orderId },
+      });
+      await tx.workshopOrder.updateMany({
+        where: this.orderWhere(scope, orderId),
+        data: { has_car_visits: visitsLeft > 0 },
+      });
       await this.recordMove(tx, scope, orderId, order, {
         bayId,
         startAt: visit.planned_start_at,
@@ -318,6 +325,7 @@ export class WorkshopCarAwayService {
       },
       data: {
         car_with_customer_since: leftAt,
+        has_car_visits: true,
         bay_id: null,
         mechanic_id: null,
         scheduled_start_at: null,

@@ -70620,6 +70620,10 @@
             "nullable": true,
             "description": "Set while the customer has the car (AUT-4621)."
           },
+          "has_car_visits": {
+            "type": "boolean",
+            "description": "The car has left with the customer at least once (AUT-4621)."
+          },
           "vehicle_handed_over_by": {
             "type": "string",
             "nullable": true
