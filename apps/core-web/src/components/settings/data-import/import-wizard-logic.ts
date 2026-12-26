@@ -10,6 +10,7 @@ export const DEFAULT_IMPORT_OPTIONS: ImportWizardOptions = {
   invalid_vat_as_error: false,
   create_new_catalog_items: false,
   use_as_part_price: false,
+  rrp_is_net: false,
   include_returned_history: false,
 }
 
@@ -39,6 +40,7 @@ export function isDryRunStale(params: {
     Boolean(jobOptions.invalid_vat_as_error) !== params.options.invalid_vat_as_error ||
     Boolean(jobOptions.create_new_catalog_items) !== Boolean(params.options.create_new_catalog_items) ||
     Boolean(jobOptions.use_as_part_price) !== Boolean(params.options.use_as_part_price) ||
+    Boolean(jobOptions.rrp_is_net) !== Boolean(params.options.rrp_is_net) ||
     Boolean(jobOptions.include_returned_history) !== Boolean(params.options.include_returned_history) ||
     (jobOptions.vendor_id ?? '') !== (params.options.vendor_id ?? '')
   )

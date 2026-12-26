@@ -183,7 +183,7 @@ describe('AUT-3481: German template headers and old English ones', () => {
     [
       'PART',
       PART_IMPORT_FIELDS,
-      'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis;Verkaufspreis;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
+      'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis netto;Verkaufspreis netto;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
       'external_id;sku;name;unit;cost_price;retail_price;ean;make;revenue_group_code;vendor_external_id;vendor_part_no;superseded_by_external_id;core_charge_net;is_core_part',
     ],
     [
@@ -208,5 +208,14 @@ describe('AUT-3481: German template headers and old English ones', () => {
       expect(Object.values(mapping)).toHaveLength(headers.length)
       expect(validateRequiredMappings(mapping, fields)).toEqual([])
     }
+  })
+})
+
+describe('AUT-3495: price headings without "netto" still map', () => {
+  it('maps the former parts template headings', () => {
+    expect(suggestColumnMapping(['Einkaufspreis', 'Verkaufspreis'], 'PART', PART_IMPORT_FIELDS)).toEqual({
+      cost_price: 'Einkaufspreis',
+      retail_price: 'Verkaufspreis',
+    })
   })
 })

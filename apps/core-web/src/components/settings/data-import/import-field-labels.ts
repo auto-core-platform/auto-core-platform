@@ -331,6 +331,7 @@ export const SUPPLIER_PRICE_LIST_IMPORT_FIELDS: ImportFieldDefinition[] = [
     required: true,
     headerAliases: [
       'einkaufspreis (netto)',
+      'einkaufspreis netto',
       'einkaufspreis',
       'ek',
       'ek netto',
@@ -424,8 +425,8 @@ export const PART_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'sku', required: true, headerAliases: ['sku', 'artikelnummer'] },
   { key: 'name', required: true, headerAliases: ['name', 'bezeichnung'] },
   { key: 'unit', required: true, headerAliases: ['unit', 'einheit'] },
-  { key: 'cost_price', required: false, headerAliases: ['cost_price', 'einkaufspreis'] },
-  { key: 'retail_price', required: true, headerAliases: ['retail_price', 'verkaufspreis'] },
+  { key: 'cost_price', required: false, headerAliases: ['cost_price', 'einkaufspreis', 'einkaufspreis netto'] },
+  { key: 'retail_price', required: true, headerAliases: ['retail_price', 'verkaufspreis', 'verkaufspreis netto'] },
   { key: 'ean', required: false, headerAliases: ['ean'] },
   { key: 'make', required: false, headerAliases: ['make', 'marke'] },
   { key: 'revenue_group_code', required: false, headerAliases: ['revenue_group_code', 'erlösgruppe'] },
