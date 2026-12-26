@@ -5827,6 +5827,24 @@
         "max"
       ]
     },
+    "STOCK_RECEIPT_REVERSAL_CONSUMED": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_RECEIPT_REVERSAL_NOT_MANUAL": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_RECEIPT_REVERSAL_PURCHASE_ORDER": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
+    "STOCK_RECEIPT_REVERSAL_RESERVED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_TRANSFER_ACCEPT_BIN_REQUIRED": {
       "public": true,
       "params": [
