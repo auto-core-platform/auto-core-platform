@@ -185,8 +185,8 @@
     "public": true
   },
   "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": {
-    "en": "This order has a down payment. Only an admin or accounting can cancel it.",
-    "de": "Dieser Auftrag hat eine Anzahlung. Stornieren dürfen nur Admin oder Buchhaltung.",
+    "en": "This order has a down payment. Only an owner or admin can cancel it.",
+    "de": "Dieser Auftrag hat eine Anzahlung. Stornieren dürfen ihn nur Inhaber oder Admin.",
     "public": true
   }
 }

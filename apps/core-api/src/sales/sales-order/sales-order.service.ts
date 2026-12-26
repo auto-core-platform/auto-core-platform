@@ -71,15 +71,15 @@ import { AuditService } from '../../audit/audit.service.js';
 import { assertSalesOrderCreditAcknowledged } from '../../customer/credit-limit/credit-limit-check.js';
 import { findActorUserId } from '../../workshop/workshop-estimate-scope.js';
 import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
+import {
+  DownPaymentCancellationService,
+  type DownPaymentResolution,
+} from '../../credit-notes/down-payment-cancellation.service.js';
 
 /** Optional on purpose: an idempotent replay returns the stored order without it. */
 function priceChangedFlag(changed: boolean): { price_changed?: boolean } {
   return { price_changed: changed };
 }
-import {
-  DownPaymentCancellationService,
-  type DownPaymentResolution,
-} from '../../credit-notes/down-payment-cancellation.service.js';
 
 @Injectable()
 export class SalesOrderService {

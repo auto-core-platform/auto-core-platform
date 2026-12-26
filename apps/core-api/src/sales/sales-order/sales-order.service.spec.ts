@@ -19,6 +19,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { SalesOrderService } from './sales-order.service.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { AuditService } from '../../audit/audit.service.js';
+import { DownPaymentCancellationService } from '../../credit-notes/down-payment-cancellation.service.js';
 
 type FoundSalesOrder = Awaited<ReturnType<SalesOrderService['findOne']>>;
 
@@ -95,7 +96,6 @@ function foundSalesOrder(
     ...overrides,
   };
 }
-import { DownPaymentCancellationService } from '../../credit-notes/down-payment-cancellation.service.js';
 
 describe('SalesOrderService', () => {
   let service: SalesOrderService;

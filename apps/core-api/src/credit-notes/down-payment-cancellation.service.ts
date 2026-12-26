@@ -106,7 +106,7 @@ export class DownPaymentCancellationService {
     throw new ForbiddenException({
       code: DOWN_PAYMENT_CREDIT_NOT_ALLOWED,
       message:
-        'This order has a down payment. Only an admin or accounting can cancel it.',
+        'This order has a down payment. Only an owner or admin can cancel it.',
     });
   }
 

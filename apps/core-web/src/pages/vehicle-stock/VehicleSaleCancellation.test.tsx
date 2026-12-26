@@ -110,6 +110,23 @@ describe('VehicleSaleCancellation', () => {
     })
   })
 
+  it('asks once when a down payment invoice took the deposit over (AUT-4689)', async () => {
+    downPayments.value = [{ status: 'PAID', received: '1000.00' }]
+    renderCancellation({ ...draftSale, reservation_deposit_held: false })
+    typeReason('Kunde springt ab')
+
+    expect(screen.queryByTestId('vehicle-sale-cancel-deposit')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('group')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('radio', { name: 'Gutschreiben und zurückzahlen' }))
+    await submit()
+
+    expect(cancelSale).toHaveBeenCalledWith({
+      id: 'sale-1',
+      reason: 'Kunde springt ab',
+      down_payment_resolution: 'PAY_BACK',
+    })
+  })
+
   it('asks nothing for an unpaid down payment (AUT-4689)', async () => {
     downPayments.value = [{ status: 'OPEN', received: '0.00' }]
     renderCancellation(plainSale)
@@ -128,7 +145,7 @@ describe('VehicleSaleCancellation', () => {
     typeReason('Kunde springt ab')
 
     expect(downPaymentReason()).toBeDisabled()
-    expect(downPaymentReason()).toHaveAccessibleDescription('Stornieren nur durch Admin oder Buchhaltung')
+    expect(downPaymentReason()).toHaveAccessibleDescription('Stornieren nur durch Inhaber oder Admin')
   })
 
   it('reloads the down payments when money arrived meanwhile (AUT-4689)', async () => {

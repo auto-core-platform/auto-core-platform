@@ -503,6 +503,45 @@ describe('Down payments (e2e)', () => {
     expect(final.total_gross.toFixed(2)).toBe('4500.00');
   });
 
+  it('cancels a sale whose deposit was taken over with the down payment answer alone (AUT-4689)', async () => {
+    const vehicleId = await stockVehicle('WVWAUT33380000003');
+    await api()
+      .patch(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', owner)
+      .send({
+        reserved_for_customer_id: customerId,
+        reservation_deposit: 300,
+        reservation_deposit_method: 'BANK_TRANSFER',
+      })
+      .expect(200);
+    const saleId = await draftSale(vehicleId);
+    const taken = await post('/down-payments', {
+      vehicleSaleId: saleId,
+    }).expect(201);
+    const invoiceId = taken.body.invoiceId as string;
+    const view = await api()
+      .get(`/api/vehicle-sales/${saleId}`)
+      .set('Authorization', owner)
+      .expect(200);
+    expect(view.body.reservation_deposit_held).toBe(false);
+
+    await post(`/vehicle-sales/${saleId}/cancel`, {
+      reason: 'Customer withdrew',
+      down_payment_resolution: 'PAY_BACK',
+    }).expect(201);
+
+    expect(
+      await prisma.creditNote.count({
+        where: { original_invoice_id: invoiceId },
+      }),
+    ).toBe(1);
+    expect(
+      await prisma.invoiceDownPayment.count({
+        where: { invoice_id: invoiceId, payout_requested_at: { not: null } },
+      }),
+    ).toBe(1);
+  });
+
   /** AUT-4689: cancelling the order with its down payment. */
   describe('cancelled order', () => {
     let vins = 0;
@@ -649,6 +688,9 @@ describe('Down payments (e2e)', () => {
       const refused = await cancelSale(saleId, undefined, sales).expect(403);
 
       expect(refused.body.code).toBe('DOWN_PAYMENT_CREDIT_NOT_ALLOWED');
+      expect(
+        await prisma.vehicleSale.findFirstOrThrow({ where: { id: saleId } }),
+      ).toMatchObject({ status: 'DRAFT' });
       expect(await creditNotesOf(invoiceId)).toEqual([]);
     });
   });

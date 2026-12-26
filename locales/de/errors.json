@@ -345,7 +345,7 @@
     "DIRECT_RECEIPT_ORDER_LINE_INVALID": "Die gewählte Bestellposition hat sich geändert. Bitte neu laden.",
     "DOWN_PAYMENT_ALREADY_DEDUCTED": "Diese Anzahlung ist auf einer Schlussrechnung abgezogen. Stornieren Sie zuerst die Schlussrechnung.",
     "DOWN_PAYMENT_AMOUNT_INVALID": "Geben Sie einen Betrag oder Prozentsatz über null ein.",
-    "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": "Dieser Auftrag hat eine Anzahlung. Stornieren dürfen nur Admin oder Buchhaltung.",
+    "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": "Dieser Auftrag hat eine Anzahlung. Stornieren dürfen ihn nur Inhaber oder Admin.",
     "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": "Eine Anzahlung dieser Rechnung ist auf einer neueren Rechnung abgezogen. Die Gutschrift kann nicht storniert werden.",
     "DOWN_PAYMENT_EXCEEDS_TOTAL": "Die Anzahlungen wären höher als Auftrag oder Rechnung.",
     "DOWN_PAYMENT_E_INVOICE_UNSUPPORTED": "Eine Rechnung mit Anzahlung kann noch nicht als E-Rechnung erstellt werden.",

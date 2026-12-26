@@ -25,6 +25,7 @@ import {
 import { toSplitDto } from './loan/vehicle-loan.mapper.js';
 import { netAmountDue } from './vehicle-trade-in.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
+import { findHeldDeposit } from './vehicle-deposit.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
 import {
@@ -273,6 +274,7 @@ export class VehicleSaleService {
       open_internal_order: await this.findOpenInternalOrder(sale, tenantId),
       total_gross: amountToPay,
       reservation_deposit: saleReservationDeposit(sale),
+      reservation_deposit_held: await this.isDepositHeld(sale, tenantId),
       // AUT-4601: with a loan only the seller's part of the trade-in comes off the price.
       amount_due_preview: netAmountDue(
         amountToPay,
@@ -285,6 +287,18 @@ export class VehicleSaleService {
         sale.vehicle_id,
       ),
     };
+  }
+
+  /** AUT-4689: false once a down payment invoice took the draft's deposit over: cancelling then asks only there. */
+  private async isDepositHeld(
+    sale: Parameters<typeof saleReservationDeposit>[0] & {
+      vehicle_id: string;
+    },
+    tenantId: string,
+  ) {
+    if (sale.status !== VehicleSaleStatus.DRAFT) return false;
+    if (!saleReservationDeposit(sale)) return false;
+    return !!(await findHeldDeposit(this.prisma, tenantId, sale.vehicle_id));
   }
 
   /** AUT-4600: before the invoice, the trade-in and the deposit settle the customer's part. */

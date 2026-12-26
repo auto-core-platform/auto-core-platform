@@ -633,7 +633,7 @@
     "cancel": {
       "legend": "Down payment received: {{amount}}",
       "choose": "Choose: pay back or keep as credit",
-      "notAllowed": "Only an admin or accounting can cancel",
+      "notAllowed": "Only an owner or admin can cancel",
       "options": {
         "PAY_BACK": "Credit and pay back",
         "KEEP_AS_CREDIT": "Keep as credit"

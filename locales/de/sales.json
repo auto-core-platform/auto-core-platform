@@ -633,7 +633,7 @@
     "cancel": {
       "legend": "Anzahlung erhalten: {{amount}}",
       "choose": "Wählen: zurückzahlen oder Guthaben",
-      "notAllowed": "Stornieren nur durch Admin oder Buchhaltung",
+      "notAllowed": "Stornieren nur durch Inhaber oder Admin",
       "options": {
         "PAY_BACK": "Gutschreiben und zurückzahlen",
         "KEEP_AS_CREDIT": "Als Guthaben behalten"

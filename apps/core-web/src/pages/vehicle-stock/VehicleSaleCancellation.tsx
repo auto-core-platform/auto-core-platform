@@ -90,6 +90,11 @@ function cancelAnswers(
   }
 }
 
+/** A deposit a down payment invoice took over is asked about there, not a second time (AUT-4689). */
+function heldDeposit({ reservation_deposit: amount, reservation_deposit_held: held }: VehicleSale) {
+  return held !== false && Number(amount ?? 0) > 0 ? String(amount) : null
+}
+
 /** Mounted only while the dialog is open, so the reason starts empty each time. */
 function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: Props & { sale: VehicleSale }) {
   const { t } = useTranslation('vehicleStock')
@@ -100,7 +105,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
   const [internalOrder, setInternalOrder] = useState<InternalOrderResolution | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const cancel = useCancelVehicleSale()
-  const deposit = Number(sale.reservation_deposit ?? 0) > 0 ? String(sale.reservation_deposit) : null
+  const deposit = heldDeposit(sale)
   const orderNumber = openOrderNumber(sale.lines)
   const downPayment = useDownPaymentCancel({ vehicleSaleId: sale.id })
   const blockedReason =

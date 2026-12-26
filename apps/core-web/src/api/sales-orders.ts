@@ -7,6 +7,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { invoiceKeys } from './sales'
 import { throwIfSalesResponseNotOk } from './sales-api-errors'
+import { refreshAfterOrderCancel } from './receivables-refresh'
 import type { Invoice } from './types'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
@@ -294,6 +295,7 @@ export function useCancelSalesOrder() {
             })
             await throwIfSalesResponseNotOk(response, 'Failed to cancel sales order')
         },
+        onSuccess: () => refreshAfterOrderCancel(queryClient),
         // Also after a refusal: the order may have been invoiced or cancelled meanwhile.
         // Cursor lists never refetch (ADR-0035): write the new status into their rows.
         onSettled: (_data, _error, { orderId }) => {
