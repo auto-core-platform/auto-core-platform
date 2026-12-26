@@ -599,5 +599,35 @@
       "amount",
       "paidOn"
     ]
+  },
+  "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": {
+    "en": "The bank cannot pay more than the price.",
+    "de": "Die Bank kann nicht mehr als den Preis zahlen.",
+    "public": true
+  },
+  "VEHICLE_SALE_FINANCING_BANK_REQUIRED": {
+    "en": "Enter the bank and the amount it pays.",
+    "de": "Bank und Betrag der Bank angeben.",
+    "public": true
+  },
+  "VEHICLE_SALE_FINANCING_CLOSED": {
+    "en": "The financing of this sale can no longer be changed.",
+    "de": "Die Finanzierung dieses Verkaufs ist nicht mehr änderbar.",
+    "public": true
+  },
+  "VEHICLE_SALE_FINANCING_DRIVER_REQUIRED": {
+    "en": "Leasing needs a company and a different driver.",
+    "de": "Leasing braucht eine Firma und einen anderen Fahrer.",
+    "public": true
+  },
+  "VEHICLE_SALE_FINANCING_INVOICE_ISSUED": {
+    "en": "The invoice is issued. Credit it first.",
+    "de": "Rechnung ausgestellt. Zuerst gutschreiben.",
+    "public": true
+  },
+  "VEHICLE_SALE_FINANCING_TRADE_IN_SELLER": {
+    "en": "Remove the trade-in first.",
+    "de": "Zuerst die Inzahlungnahme entfernen.",
+    "public": true
   }
 }

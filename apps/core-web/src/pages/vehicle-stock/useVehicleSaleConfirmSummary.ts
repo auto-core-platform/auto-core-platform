@@ -8,13 +8,13 @@ import { buildVehicleSaleConfirmSummary, type VehicleSaleConfirmInput } from './
 /** The text of the finalize confirmation for the sale as it is on the form right now. */
 export function useVehicleSaleConfirmSummary(
   form: ReturnType<typeof useVehicleSaleForm>,
-  sale: Pick<VehicleSaleConfirmInput, 'price' | 'tradeIn' | 'tradeInBank' | 'deposit' | 'openNotices' | 'taxScheme'> & {
+  sale: Pick<VehicleSaleConfirmInput, 'price' | 'tradeIn' | 'tradeInBank' | 'deposit' | 'openNotices' | 'taxScheme' | 'financing'> & {
     vehicle: VehicleSaleConfirmInput['vehicle'] & Parameters<typeof selectSaleLoan>[0]
   },
 ): string {
   const { t } = useTranslation('vehicleStock')
   const invoiceDay = useSiteDay()
-  const { vehicle, price, tradeIn, tradeInBank, deposit, openNotices, taxScheme } = sale
+  const { vehicle, price, tradeIn, tradeInBank, deposit, openNotices, taxScheme, financing } = sale
   return useMemo(
     () =>
       buildVehicleSaleConfirmSummary(t, {
@@ -30,8 +30,9 @@ export function useVehicleSaleConfirmSummary(
         deposit,
         openNotices,
         taxScheme,
+        financing,
         loanerReservations: selectSaleLoan(vehicle).reservations,
       }),
-    [t, taxScheme, vehicle, openNotices, form.customer, price, form.handoverDate, invoiceDay, form.buyerIsConsumer, form.garantie.value, tradeIn, tradeInBank, deposit],
+    [t, taxScheme, financing, vehicle, openNotices, form.customer, price, form.handoverDate, invoiceDay, form.buyerIsConsumer, form.garantie.value, tradeIn, tradeInBank, deposit],
   )
 }

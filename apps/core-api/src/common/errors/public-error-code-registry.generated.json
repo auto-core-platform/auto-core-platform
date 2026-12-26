@@ -5030,6 +5030,10 @@
         "field_issues"
       ]
     },
+    "REVERSAL_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "REVIEW_REQUIRED": {
       "public": true,
       "params": []
@@ -6566,6 +6570,30 @@
       "params": []
     },
     "VEHICLE_SALE_DRAFT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_BANK_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_DRIVER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_INVOICE_ISSUED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_FINANCING_TRADE_IN_SELLER": {
       "public": true,
       "params": []
     },

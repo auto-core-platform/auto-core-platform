@@ -46,6 +46,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),
 }))
+vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
 // The open financing has its own component tests (AUT-4601).
 vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ VehicleLoanSection: () => null }))

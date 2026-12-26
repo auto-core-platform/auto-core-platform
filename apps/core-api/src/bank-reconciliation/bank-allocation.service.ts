@@ -18,8 +18,11 @@ import { createHash } from 'node:crypto';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   lockFinanceSettings,
+  isInLockedFiscalPeriod,
   lockFinanceSettingsAndAssertOpen,
 } from '../finance/fiscal-lock.helpers.js';
+import { loadLegalEntityLockDate } from '../finance/legal-entity-finance-settings.helpers.js';
+import { resolveReversalDay } from '../finance/reversal-day.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hasUnfinishedPayment } from '../settlement/settlement-provider.helpers.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
@@ -74,6 +77,7 @@ import {
   reverseLegacyFiling,
 } from './bank-legacy-filing.js';
 import { isReturnTarget } from './bank-return-debit.js';
+import { isFinancerTransfer } from './bank-financer.js';
 import {
   BankPayableService,
   isSupplierDebit,
@@ -255,6 +259,8 @@ async function assertBookingDayOpen(
   );
 }
 
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
 async function assertUndoPeriodOpen(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -274,6 +280,50 @@ async function assertUndoPeriodOpen(
     }
     throw error;
   }
+}
+
+/**
+ * AUT-4612: the booking day of new allocations when it is not the statement day. A line that was corrected (an earlier
+ * allocation reversed) and whose statement day is locked is booked on the day of that correction. Null otherwise.
+ */
+async function correctionBookingDay(
+  tx: Prisma.TransactionClient,
+  transfer: BankTransaction,
+): Promise<Date | null> {
+  const reversal = await tx.payment.findFirst({
+    where: {
+      tenant_id: transfer.tenant_id,
+      bank_transaction_id: transfer.id,
+      status: PaymentStatus.REVERSED,
+      reversed_on: { not: null },
+    },
+    orderBy: { bank_reversed_at: 'desc' },
+    select: { reversed_on: true },
+  });
+  if (!reversal?.reversed_on) return null;
+  const lockDate = await loadLegalEntityLockDate(
+    tx,
+    transfer.tenant_id,
+    transfer.legal_entity_id,
+  );
+  return isInLockedFiscalPeriod(transfer.booking_date, lockDate)
+    ? reversal.reversed_on
+    : null;
+}
+
+/**
+ * Asserts the booking day of new allocations is open: `day` is the statement day, or the correction day (AUT-4612),
+ * which `bookedOn` then stores on the payment.
+ */
+async function assertAllocationDayOpen(
+  tx: Prisma.TransactionClient,
+  transfer: BankTransaction,
+): Promise<{ bookedOn: Date | null; day: Date }> {
+  const bookedOn = await correctionBookingDay(tx, transfer);
+  const assertOpen = bookedOn ? assertUndoPeriodOpen : assertBookingDayOpen;
+  const day = bookedOn ?? transfer.booking_date;
+  await assertOpen(tx, transfer.tenant_id, transfer.legal_entity_id, day);
+  return { bookedOn, day };
 }
 
 function debitResponse(context: ActionContext): BankTransactionActionDto {
@@ -397,6 +447,38 @@ type UndoFinish = {
   after: Prisma.InputJsonObject;
 };
 
+type ReverseOptions = {
+  all?: boolean;
+  finish?: UndoFinish;
+  /** AUT-4612: the day the user entered for a correction; today if omitted. */
+  reversalDate?: string;
+  /** AUT-4612: booking day of a returned direct debit, taken from the bank statement. */
+  returnDay?: Date;
+};
+
+/** AUT-4612: the reversal's own booking day, refused when its period is locked. */
+async function openReversalDay(
+  { tx, access, transfer }: ActionContext,
+  booked: Payment[],
+  { returnDay, reversalDate }: ReverseOptions,
+): Promise<Date> {
+  const day =
+    returnDay ??
+    resolveReversalDay(
+      reversalDate,
+      booked.map((payment) =>
+        isoDay(payment.booked_on ?? transfer.booking_date),
+      ),
+    );
+  await assertUndoPeriodOpen(
+    tx,
+    access.tenantId,
+    transfer.legal_entity_id,
+    day,
+  );
+  return day;
+}
+
 // A plain undo reopens or keeps the transfer; a returned direct debit settles it as given.
 function undoOutcome(
   selected: Payment[],
@@ -464,7 +546,9 @@ export class BankAllocationService {
           event: 'bank_reconciliation.restore',
         });
       }
-      return this.reverse(context, dto.allocationId);
+      return this.reverse(context, dto.allocationId, {
+        reversalDate: dto.reversalDate,
+      });
     });
   }
 
@@ -609,6 +693,8 @@ export class BankAllocationService {
       undefined,
       {
         all: true,
+        // AUT-4612: the return is booked on its own statement day; the original month may be locked.
+        returnDay: transfer.booking_date,
         finish: {
           status: BankTransactionStatus.IGNORED,
           after: {
@@ -680,12 +766,7 @@ export class BankAllocationService {
         if (recorded) throw bankDuplicateManualPayment();
       }
     }
-    await assertBookingDayOpen(
-      tx,
-      access.tenantId,
-      transfer.legal_entity_id,
-      transfer.booking_date,
-    );
+    const { bookedOn, day } = await assertAllocationDayOpen(tx, transfer);
     const evidence = await invoiceMatchEvidence(
       tx,
       {
@@ -713,13 +794,13 @@ export class BankAllocationService {
         throw bankSettlementPending();
       }
       const writeOff = writeOffs.get(line.invoice.id);
-      const payment = await this.createPayment(context, command, {
+      const payment = await this.createPayment(context, command, bookedOn, {
         ...line,
         balance: balanceAfterWriteOff(line.balance, writeOff),
       });
       await recordWriteOff(tx, {
         payment,
-        bookingDate: transfer.booking_date,
+        bookingDate: day,
         writeOff,
       });
       created.push(payment);
@@ -900,6 +981,7 @@ export class BankAllocationService {
   private async createPayment(
     context: ActionContext,
     command: ConfirmCommand,
+    bookedOn: Date | null,
     line: ReturnType<typeof buildAllocationPlan>[number],
   ) {
     const { tx, transfer, access } = context;
@@ -923,10 +1005,15 @@ export class BankAllocationService {
         amount,
         idempotency_key: `bank:${transfer.id}:${command.version}:${invoice.id}`,
         request_hash: command.hash,
+        from_financer: isFinancerTransfer(
+          invoice.vehicle_sale?.financing,
+          transfer,
+        ),
         bank_transaction_id: transfer.id,
         bank_confirm_version: command.version + 1,
         bank_invoice_revision: invoiceRevision(updated),
         bank_reopen_status: invoice.status,
+        booked_on: bookedOn,
       },
     });
   }
@@ -934,7 +1021,7 @@ export class BankAllocationService {
   private async reverse(
     context: ActionContext,
     allocationId?: string,
-    options: { all?: boolean; finish?: UndoFinish } = {},
+    options: ReverseOptions = {},
   ) {
     const { tx, payments, access, transfer } = context;
     if (!payments.length) throw bankMatchConflict();
@@ -950,14 +1037,20 @@ export class BankAllocationService {
     const booked = selected.filter(
       (payment) => !isLinkedRecordedTransfer(payment),
     );
-    await assertUndoPeriodOpen(
-      tx,
-      access.tenantId,
-      transfer.legal_entity_id,
-      transfer.booking_date,
-    );
+    // Removing a link changes the payment's day back, so it keeps the lock of the statement day.
+    if (linked.length) {
+      await assertUndoPeriodOpen(
+        tx,
+        access.tenantId,
+        transfer.legal_entity_id,
+        transfer.booking_date,
+      );
+    }
+    const day = booked.length
+      ? await openReversalDay(context, booked, options)
+      : null;
     for (const payment of linked) await this.unlink(context, payment);
-    await this.reverseBooked(context, booked, selected);
+    if (day) await this.reverseBooked(context, booked, selected, day);
 
     const ids = selected.map(({ id }) => id);
     const remaining = payments.filter((payment) => !ids.includes(payment.id));
@@ -970,7 +1063,7 @@ export class BankAllocationService {
     return this.commitAction(
       { ...context, payments: remaining },
       outcome.status,
-      outcome.after,
+      day ? { ...outcome.after, reversalDate: isoDay(day) } : outcome.after,
     );
   }
 
@@ -994,8 +1087,8 @@ export class BankAllocationService {
     context: ActionContext,
     booked: Payment[],
     selected: Payment[],
+    day: Date,
   ) {
-    if (!booked.length) return;
     const { tx, access, transfer } = context;
     const invoices = await loadBankInvoices(tx, context, {
       ids: booked.map(({ invoice_id }) => invoice_id),
@@ -1043,13 +1136,18 @@ export class BankAllocationService {
         id: { in: booked.map(({ id }) => id) },
         status: PaymentStatus.SETTLED,
       },
-      data: { status: PaymentStatus.REVERSED, bank_reversed_at: new Date() },
+      data: {
+        status: PaymentStatus.REVERSED,
+        bank_reversed_at: new Date(),
+        reversed_on: day,
+      },
     });
     if (reversed.count !== booked.length) throw bankMatchConflict();
     await reverseWriteOffs(
       tx,
       access.tenantId,
       booked.map(({ id }) => id),
+      day,
     );
   }
 

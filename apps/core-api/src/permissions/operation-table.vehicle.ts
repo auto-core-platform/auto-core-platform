@@ -670,6 +670,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'VehicleSaleController.setFinancing': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleSaleController.removeFinancing': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'VehicleSaleController.finalize': op(
     'vehicle_sale.finalize',
     BACK_OFFICE,

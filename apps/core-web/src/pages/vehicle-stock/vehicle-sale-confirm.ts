@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { Customer } from '@/api/types'
+import type { VehicleSaleFinancing } from '@/api/vehicle-sale-financing'
 import type { ConfirmedVehicleSale, VehicleLoanerBooking, VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import type { TradeInSummary } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import type { VehicleNotice } from '@/api/vehicle-notices'
@@ -30,6 +31,15 @@ export type VehicleSaleConfirmInput = {
   taxScheme: SaleTaxScheme
   /** Open loaner reservations of the car: the confirmation warns, it does not block. */
   loanerReservations?: readonly VehicleLoanerBooking[]
+  /** AUT-4600: a loan or leasing that is not agreed or not paid yet; the confirmation warns, it does not block. */
+  financing?: Pick<VehicleSaleFinancing, 'state' | 'kind'> | null
+}
+
+/** The question before the car goes out: the approval or the money of the bank is still missing. */
+function financingWarnings(t: TFunction<'vehicleStock'>, financing: VehicleSaleConfirmInput['financing']): string[] {
+  if (!financing || financing.state === 'PAID_OUT') return []
+  const approved = financing.state === 'APPROVED' || financing.state === 'PAPERS_SENT'
+  return [t(approved ? 'sale.confirm.financingNotPaid' : 'sale.confirm.financingNotApproved')]
 }
 
 /** The handover date is printed as date of supply, so say when it is missing or in another month. */
@@ -112,6 +122,7 @@ export function buildVehicleSaleConfirmSummary(
     const label = [formatVehicleNoticeType(notice.type), notice.external_ref].filter(Boolean).join(' ')
     lines.push(t('sale.confirm.openNotice', { label, title: notice.title }))
   }
+  lines.push(...financingWarnings(t, input.financing))
   lines.push(...loanerReservationLines(t, input.loanerReservations))
   lines.push(t('sale.confirm.irreversible'))
   return lines.join('\n')

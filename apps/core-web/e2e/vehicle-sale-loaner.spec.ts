@@ -132,3 +132,22 @@ test('WHEN the car was lent out meanwhile THEN the server refusal shows in Germa
   await expect(page.getByText(message)).toBeVisible()
   await shot(page, testInfo, 'vehicle-sale-on-loan-server-refusal-de-1280')
 })
+
+test.describe('Sale paid with a loan (375)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN bank and amount are filled THEN the financing dialog can be saved on a phone', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    await openSale(page, [])
+
+    await page.getByRole('button', { name: t.financing.edit }).click()
+    const dialog = page.getByTestId('vehicle-sale-financing-dialog')
+    await dialog.getByLabel(t.financing.bank, { exact: true }).fill('Demo Autobank')
+    await dialog.getByLabel(t.financing.amount).fill('9000')
+
+    await expect(dialog.getByRole('button', { name: t.financing.save })).toBeEnabled()
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await shot(page, testInfo, 'vehicle-sale-financing-dialog-de-375')
+  })
+})

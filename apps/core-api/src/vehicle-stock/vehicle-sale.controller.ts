@@ -51,6 +51,8 @@ import { ReverseVehicleSaleDto } from './dto/reverse-vehicle-sale.dto.js';
 import { VehicleSaleReversalStatusDto } from './dto/vehicle-sale-reversal-status.dto.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
+import { VehicleSaleFinancingService } from './financing/vehicle-sale-financing.service.js';
+import { UpsertVehicleSaleFinancingDto } from './dto/vehicle-sale-financing.dto.js';
 import { SetVehicleSaleMarginWaiverDto } from './dto/set-vehicle-sale-margin-waiver.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
@@ -93,6 +95,7 @@ export class VehicleSaleController {
     private readonly tax: VehicleSaleTaxService,
     private readonly cancellation: VehicleSaleCancelService,
     private readonly lines: VehicleSaleLineService,
+    private readonly financing: VehicleSaleFinancingService,
     private readonly internalOrders: VehicleSaleInternalOrderService,
     private readonly accessories: VehicleSaleAccessoryService,
   ) {}
@@ -169,6 +172,19 @@ export class VehicleSaleController {
     return this.costVisibility.project(
       this.tax.setMarginWaiver(id, dto.waived),
     );
+  }
+
+  @Put(':id/financing')
+  setFinancing(
+    @Param('id') id: string,
+    @Body() dto: UpsertVehicleSaleFinancingDto,
+  ) {
+    return this.costVisibility.project(this.financing.upsert(id, dto));
+  }
+
+  @Delete(':id/financing')
+  removeFinancing(@Param('id') id: string) {
+    return this.costVisibility.project(this.financing.remove(id));
   }
 
   @Post(':id/finalize')

@@ -36,6 +36,7 @@ const {
   employees: { list: [] as Array<{ id: string; name: string; isActive: boolean; userId: string | null }> },
 }))
 
+vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
 // The open financing has its own component tests (AUT-4601).
 vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ VehicleLoanSection: () => null }))

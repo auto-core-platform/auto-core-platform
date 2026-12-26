@@ -154,7 +154,7 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
     const payment = await paymentOf(invoiceId);
     await post(
       `/api/invoices/${invoiceId}/transfer-payments/${payment.id}/reverse`,
-      { reason: 'Wrong invoice' },
+      { reason: 'Wrong invoice', reversalDate: on },
     );
     await prisma.payment.update({
       where: { id: payment.id },
@@ -213,6 +213,27 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
         };
       });
   }
+
+  it('AUT-4612: a reversal after the month was locked is exported in its own month, payment and reversal once each', async () => {
+    await fromAcp();
+    const paid = await invoice('RE-EXP-LOCKED');
+    await pay(paid.id, '120.00');
+    const booked = await exportMonth(EARLIER);
+    // The month of the payment stays locked while it is reversed.
+    await closeFinancePeriod(base, tenantId, pastDay(LATEST, 0));
+    const payment = await paymentOf(paid.id);
+    await post(
+      `/api/invoices/${paid.id}/transfer-payments/${payment.id}/reverse`,
+      { reason: 'Wrong invoice', reversalDate: pastDay(LATEST, 5) },
+    );
+
+    const countered = await exportMonth(LATEST);
+
+    expect(booked).toHaveLength(1);
+    expect(countered).toHaveLength(1);
+    expect(countered[0]).toMatchObject({ reference: 'RE-EXP-LOCKED' });
+    expect(balanceOf([...booked, ...countered])).toBe(0);
+  });
 
   it('books one transfer for two invoices with both references, once, and clears each account', async () => {
     await fromAcp();

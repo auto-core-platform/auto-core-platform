@@ -45,6 +45,8 @@ import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
+import { VehicleSaleFinancingSection } from './VehicleSaleFinancingSection'
+import { privateParty } from './vehicle-sale-financing-form'
 import { VehicleSaleCancellation, useCancelDialog } from './VehicleSaleCancellation'
 import {
   VehicleSaleDepositNotice,
@@ -275,16 +277,18 @@ function VehicleSaleView({
   const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, existing, reloadSale, onReloaded })
   // The car as typed plus the stored further positions: what the buyer pays.
   const total = saleTotal(existing, form.priceNumber)
+  // AUT-4600: on a leasing sale the driver, not the company, reserved the car and hands in the trade-in.
+  const person = privateParty(existing, form.customer)
   const deposit = saleDeposit({
     sale: existing,
     vehicle,
-    buyerId: form.customer?.id,
+    buyerId: person?.id,
     price: total,
     tradeInAllowance: tradeInAllowanceAfterBank(currentTradeIn, existing),
   })
   const { taxScheme, taxBlock } = saleTax(existing, vehicle)
   const openInternalOrder = existing?.open_internal_order?.order_number
-  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: existing?.trade_in_loan?.bank_amount, deposit, openNotices, taxScheme })
+  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: existing?.trade_in_loan?.bank_amount, deposit, openNotices, taxScheme, financing: existing?.financing })
 
   useVehicleSaleRegistryActions({
     t,
@@ -381,14 +385,14 @@ function VehicleSaleView({
             salePrice={total}
             purchase={tradeInPurchase}
             editable={!locked}
-            customer={form.customer}
+            customer={person}
             bankAmount={existing?.trade_in_loan?.bank_amount}
             onCurrentChange={setCurrentTradeIn}
           />
           <VehicleLoanSection purchaseId={tradeInPurchase?.id} />
         </div>
         <div className="space-y-4">
-          <label className="space-y-1 text-sm">
+          <label className="block space-y-1 text-sm">
             <span className="text-muted-foreground">{t('sale.salePriceGross')}</span>
             <NumberField
               kind="amount"
@@ -406,6 +410,13 @@ function VehicleSaleView({
             beforeChange={draft.saveIfChanged}
           />
           <VehicleSaleDepositNotice deposit={deposit} />
+          <VehicleSaleFinancingSection
+            sale={existing}
+            buyer={form.customer}
+            price={total}
+            beforeSave={draft.saveIfChanged}
+            onSaved={onRefresh}
+          />
           <VehicleSaleWarrantySection
             form={form}
             sale={existing}
