@@ -1798,6 +1798,9 @@
       "AMOUNT_EXACT": "Betrag {{value}}",
       "CONTRACT_NO_IN_REFERENCE": "Vertrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
+      "INVOICE_NO_AMBIGUOUS": "Unklar {{value}}",
+      "PLATE_IN_REFERENCE": "KFZ {{value}}",
+      "ORDER_NO_IN_REFERENCE": "Auftrag {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",
       "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
@@ -1858,7 +1861,7 @@
     "manual": {
       "heading": "Andere Rechnung suchen",
       "searchLabel": "Rechnung suchen",
-      "placeholder": "Nummer, Kunde oder Betrag",
+      "placeholder": "Nummer, Kunde, Kennzeichen, Betrag",
       "searching": "Suche läuft…",
       "noResults": "Keine offene Rechnung gefunden.",
       "searchFailed": "Suche fehlgeschlagen.",
