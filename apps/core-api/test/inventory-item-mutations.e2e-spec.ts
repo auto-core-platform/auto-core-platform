@@ -1542,7 +1542,7 @@ describe('Inventory item mutations (e2e)', () => {
           .expect(200)
       ).body as Record<string, unknown>;
 
-    it('stores them on create, finds the article by EAN and shows them in the detail', async () => {
+    it('stores them on create, finds the article by OE number and shows them in the detail', async () => {
       const created = await create({
         sku: 'NEW-EAN',
         ean: ` ${EAN} `,

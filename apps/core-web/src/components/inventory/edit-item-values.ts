@@ -41,12 +41,12 @@ export function editItemValues(item: InventoryItemDetail): EditItemValues {
   }
 }
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
 /**
  * Moves the typed values onto newer stored ones: untouched fields take the current value, typed ones stay.
  * `overwrites` lists the typed fields that someone else changed to something different.
  */
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-
 export function rebaseEditItemValues(base: EditItemValues, typed: EditItemValues, current: EditItemValues) {
   const fields = Object.keys(base) as EditItemField[]
   const untouched = fields.filter((field) => same(typed[field], base[field]))

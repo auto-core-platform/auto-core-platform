@@ -22,15 +22,20 @@ function searchResult(rows: Array<{ id: string; sku: string; name: string }>, is
 }
 
 function renderDialog(draft?: AddItemDraft) {
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const dialog = (next?: AddItemDraft) => (
+    <QueryClientProvider client={client}>
       <MemoryRouter>
-        <AddItemDialog onCreate={onCreate} draft={draft} />
+        <AddItemDialog onCreate={onCreate} draft={next} />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
-  if (!draft) fireEvent.click(screen.getByRole('button'))
+  const view = render(dialog(draft))
+  if (!draft) open()
+  return { reopen: (next: AddItemDraft) => view.rerender(dialog(next)) }
 }
+
+const open = () => fireEvent.click(screen.getByRole('button'))
 
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const submit = () => fireEvent.click(screen.getByRole('button', { name: deInventory.addItemDialog.submit }))
@@ -119,6 +124,26 @@ describe('AddItemDialog further numbers (AUT-3132)', () => {
     expect(screen.getByText('A1')).toBeInTheDocument()
     type(t.ean, '40063813339')
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('WHEN another part is submitted before the refused one is edited again THEN its successor is still sent', async () => {
+    searchResult([{ id: 'next-1', sku: 'OF-2000', name: 'Ölfilter neu' }])
+    const view = renderDialog()
+    fillRequired()
+    type(t.ean, '4006381333931')
+    type(t.successor, 'OF-2')
+    fireEvent.click(await screen.findByRole('button', { name: /OF-2000/ }))
+    submit()
+    const refused = onCreate.mock.calls[0]![0]
+    open()
+    fillRequired()
+    submit()
+
+    view.reopen({ payload: refused, errors: {}, eanConflict: { ean: '4006381333931', sku: 'OF-1001', itemId: 'item-7' } })
+    expect(await screen.findByText('OF-2000')).toBeInTheDocument()
+    type(t.ean, '40063813339')
+    submit()
+    expect(onCreate).toHaveBeenLastCalledWith(expect.objectContaining({ ean: '40063813339', superseded_by_id: 'next-1' }))
   })
 
   it('WHEN the server refuses a taken EAN THEN the part number is not marked as taken', () => {
