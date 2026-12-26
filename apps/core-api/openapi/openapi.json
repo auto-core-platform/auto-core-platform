@@ -38235,6 +38235,15 @@
         "operationId": "CashRegisterActionsController_listApprovals",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor of the previous page: the older requests.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "registerId",
             "required": true,
             "in": "path",
@@ -38257,10 +38266,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CashApprovalDto"
-                  }
+                  "$ref": "#/components/schemas/CashApprovalPageDto"
                 }
               }
             }
@@ -94999,11 +95005,19 @@
             "items": {
               "$ref": "#/components/schemas/CashRegisterUserDto"
             }
+          },
+          "ineligible": {
+            "description": "Listed users who may no longer use a register. They stay on the list until removed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashRegisterUserDto"
+            }
           }
         },
         "required": [
           "userIds",
-          "candidates"
+          "candidates",
+          "ineligible"
         ]
       },
       "SetCashRegisterUsersDto": {
@@ -95106,6 +95120,26 @@
           "requestedByName",
           "confirmedByName",
           "confirmedAt"
+        ]
+      },
+      "CashApprovalPageDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashApprovalDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor"
         ]
       },
       "SearchResultDto": {

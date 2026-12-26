@@ -52,11 +52,11 @@ export class CashRegisterSettingsService {
       siteId,
       registerId,
     );
-    const candidates = await this.candidates(tenantId, siteId);
-    return {
-      userIds: register.users.map((entry) => entry.user_id),
-      candidates,
-    };
+    return this.usersView(
+      tenantId,
+      register.users.map((entry) => entry.user_id),
+      await this.candidates(tenantId, siteId),
+    );
   }
 
   async setUsers(
@@ -64,10 +64,17 @@ export class CashRegisterSettingsService {
     registerId: string,
     userIds: readonly string[],
   ): Promise<CashRegisterUsersDto> {
-    const { tenantId } = await this.sites.loadRegister(siteId, registerId);
+    const { tenantId, register } = await this.sites.loadRegister(
+      siteId,
+      registerId,
+    );
     const candidates = await this.candidates(tenantId, siteId);
-    const eligible = new Set(candidates.map((candidate) => candidate.id));
-    if (!userIds.every((id) => eligible.has(id))) {
+    // Someone already listed may stay: dropping them silently could open the register to everyone.
+    const accepted = new Set([
+      ...candidates.map((candidate) => candidate.id),
+      ...register.users.map((entry) => entry.user_id),
+    ]);
+    if (!userIds.every((id) => accepted.has(id))) {
       throw new UnprocessableEntityException({
         code: CASH_REGISTER_ERROR_CODES.USER_NOT_ELIGIBLE,
         message: 'Only users of this site with the right role can be selected.',
@@ -85,7 +92,33 @@ export class CashRegisterSettingsService {
         })),
       }),
     ]);
-    return { userIds: [...userIds], candidates };
+    return this.usersView(tenantId, [...userIds], candidates);
+  }
+
+  private async usersView(
+    tenantId: string,
+    userIds: string[],
+    candidates: CashRegisterUsersDto['candidates'],
+  ): Promise<CashRegisterUsersDto> {
+    const eligible = new Set(candidates.map((candidate) => candidate.id));
+    const others = userIds.filter((id) => !eligible.has(id));
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: others } },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        employees: {
+          where: { tenant_id: tenantId },
+          select: { tenant_id: true, name: true },
+        },
+      },
+    });
+    const ineligible = users.map((user) => ({
+      id: user.id,
+      name: resolveActorLabel(user, tenantId),
+    }));
+    return { userIds, candidates, ineligible };
   }
 
   /** Members whose role may take payments and who work at the site; owners and admins work everywhere. */

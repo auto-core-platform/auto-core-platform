@@ -63,13 +63,13 @@ Applies to Austria too (AUT-4575). The columns are the tenant roles; "Sales" als
 | Private movement | yes | no | no |
 | Set up a register, change limits | yes | no | no |
 
-- Each register has a list of users who may use it. Empty means: all users of the site with the right role. A list that is not empty applies to every role, also to owners.
+- Each register has a list of users who may use it. Empty means: all users of the site with the right role. A list that is not empty applies to every role, also to owners. A listed user who loses eligibility (deactivated, other role, no longer at the site) stays on the list, marked as such, until removed; emptying the list needs an explicit confirmation.
 - Limits per company (legal entity): small expense (default 100.00) and count difference (default 10.00). Exactly the limit needs no second person.
 - Above a limit ACP does not only refuse: another allowed person confirms in their own session. Both names are stored. Nobody confirms their own request.
 - Every action is its own operation in the permission table. Technicians, the demo user and agents have none of them.
 - "Same day" is the calendar day in the time zone of the register's country.
 
-Each action asks `POST /sites/{siteId}/cash-registers/{registerId}/clearances/{action}` or the service behind it. The answer is "allowed", a refusal, or an `approvalId` that waits in `.../approvals` for the second person. The slices that book money (3 to 5) call this before they book; they must also bind the confirmed approval to their movement or closing and use it only once.
+Each action asks `POST /sites/{siteId}/cash-registers/{registerId}/clearances/{action}` or the service behind it. The answer is "allowed", a refusal, or an `approvalId` that waits in `.../approvals` for the second person (newest first, 50 per page, `cursor`). The slices that book money (3 to 5) call this before they book; they must also bind the confirmed approval to their movement or closing and use it only once.
 
 ## Slice 1: Mode and Data Model
 

@@ -153,14 +153,18 @@ describe('Cash register: who may do what (AUT-4575, e2e)', () => {
     call(person, 'post', `/${registerId}/approvals/${approvalId}/confirm`, {});
 
   /** A payment as AUT-4489 will book it: only the columns the correction rule reads. */
-  async function payment(by: Person, startedAt = new Date()) {
+  async function payment(
+    by: Person,
+    startedAt = new Date(),
+    atRegister = registerId,
+  ) {
     const db = createTenantAwarePrisma(prisma, tenant.tenantId);
     const number = (await db.cashMovement.count()) + 1;
     const movement = await db.cashMovement.create({
       data: {
         tenant_id: tenant.tenantId,
         site_id: siteId,
-        register_id: registerId,
+        register_id: atRegister,
         country: 'DE',
         number,
         user_id: by.userId,
@@ -256,6 +260,36 @@ describe('Cash register: who may do what (AUT-4575, e2e)', () => {
       }).expect(422);
       expect(refused.body.code).toBe('CASH_REGISTER_USER_NOT_ELIGIBLE');
     });
+
+    it('keeps a listed user who lost eligibility on the list, so the register stays restricted', async () => {
+      const userIds = [people.SALES.userId];
+      await call(people.OWNER, 'put', `/${registerId}/users`, {
+        userIds,
+      }).expect(200);
+      await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).tenantMember.updateMany({
+        where: { tenant_id: tenant.tenantId, user_id: people.SALES.userId },
+        data: { role: 'TECH' },
+      });
+
+      const list = await call(
+        people.OWNER,
+        'get',
+        `/${registerId}/users`,
+      ).expect(200);
+      expect(list.body).toMatchObject({
+        userIds,
+        ineligible: [{ id: people.SALES.userId, name: 'SALES' }],
+      });
+      const saved = await call(people.OWNER, 'put', `/${registerId}/users`, {
+        userIds,
+      }).expect(200);
+      expect(saved.body.userIds).toEqual(userIds);
+      const refused = await clear(people.ACCOUNTING, 'payment').expect(403);
+      expect(refused.body.code).toBe('CASH_REGISTER_USER_NOT_LISTED');
+    });
   });
 
   describe('correcting a payment', () => {
@@ -315,13 +349,31 @@ describe('Cash register: who may do what (AUT-4575, e2e)', () => {
         }),
       );
 
-      await clear(people.SALES, 'correction', { movementId }).expect(403);
+      const refused = await clear(people.SALES, 'correction', {
+        movementId,
+      }).expect(403);
+      expect(refused.body.code).toBe('CASH_CORRECTION_NOT_ALLOWED');
     });
 
     it('does not find a movement of another register', async () => {
-      await clear(people.SALES, 'correction', {
-        movementId: randomUUID(),
-      }).expect(404);
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const first = await db.cashRegister.findFirstOrThrow({
+        where: { id: registerId, tenant_id: tenant.tenantId },
+      });
+      const second = await db.cashRegister.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          legal_entity_id: first.legal_entity_id,
+          country: 'DE',
+          name: 'Theke',
+          serial_number: `ACP-${randomUUID().replaceAll('-', '')}`,
+          env: 'TEST',
+        },
+      });
+      const movementId = await payment(people.SALES, new Date(), second.id);
+
+      await clear(people.SALES, 'correction', { movementId }).expect(404);
     });
   });
 
@@ -391,7 +443,7 @@ describe('Cash register: who may do what (AUT-4575, e2e)', () => {
         'get',
         `/${registerId}/approvals`,
       ).expect(200);
-      expect(waiting.body).toEqual([
+      expect(waiting.body.data).toEqual([
         expect.objectContaining({
           id: asked.body.approvalId,
           action: 'CLOSING',
@@ -400,6 +452,7 @@ describe('Cash register: who may do what (AUT-4575, e2e)', () => {
           confirmedAt: null,
         }),
       ]);
+      expect(waiting.body.nextCursor).toBeNull();
 
       const confirmed = await confirm(
         people.ACCOUNTING,
@@ -414,6 +467,43 @@ describe('Cash register: who may do what (AUT-4575, e2e)', () => {
         409,
       );
       expect(again.body.code).toBe('CASH_APPROVAL_ALREADY_CONFIRMED');
+    });
+
+    it('lists a new request first while more than one page of older ones is open', async () => {
+      await createTenantAwarePrisma(
+        prisma,
+        tenant.tenantId,
+      ).cashApproval.createMany({
+        data: Array.from({ length: 50 }, () => ({
+          tenant_id: tenant.tenantId,
+          register_id: registerId,
+          action: 'EXPENSE' as const,
+          amount: 150,
+          requested_by_user_id: people.SALES.userId,
+          requested_at: new Date(Date.now() - 60_000),
+        })),
+      });
+      const asked = await clear(people.SALES, 'expense', {
+        amount: 151,
+      }).expect(200);
+      const list = (query = '') =>
+        call(
+          people.ACCOUNTING,
+          'get',
+          `/${registerId}/approvals${query}`,
+        ).expect(200);
+
+      const first = await list();
+      const second = await list(`?cursor=${first.body.nextCursor}`);
+
+      expect(first.body.data).toHaveLength(50);
+      expect(first.body.data[0].id).toBe(asked.body.approvalId);
+      expect(second.body.data).toHaveLength(1);
+      expect(second.body.nextCursor).toBeNull();
+      const ids = [...first.body.data, ...second.body.data].map(
+        (approval: { id: string }) => approval.id,
+      );
+      expect(new Set(ids).size).toBe(51);
     });
 
     it('refuses the same person confirming the own action', async () => {

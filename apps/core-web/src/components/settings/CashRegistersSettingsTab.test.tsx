@@ -60,7 +60,7 @@ describe('CashRegistersSettingsTab (AUT-4488)', () => {
     state.role = 'ADMIN'
     state.users = {
       isLoading: false,
-      data: { userIds: ['u1'], candidates: [{ id: 'u1', name: 'Anna Berger' }, { id: 'u2', name: 'Ben Huber' }] },
+      data: { userIds: ['u1'], candidates: [{ id: 'u1', name: 'Anna Berger' }, { id: 'u2', name: 'Ben Huber' }], ineligible: [] },
     }
     state.setUsers.mockReset().mockResolvedValue({})
     state.setLimits.mockReset().mockResolvedValue({})
@@ -151,7 +151,7 @@ describe('cash limits and register users (AUT-4575)', () => {
     answer([REGISTER])
     state.users = {
       isLoading: false,
-      data: { userIds: ['u1'], candidates: [{ id: 'u1', name: 'Anna Berger' }, { id: 'u2', name: 'Ben Huber' }] },
+      data: { userIds: ['u1'], candidates: [{ id: 'u1', name: 'Anna Berger' }, { id: 'u2', name: 'Ben Huber' }], ineligible: [] },
     }
     state.setUsers.mockReset().mockResolvedValue({})
     state.setLimits.mockReset().mockResolvedValue({})
@@ -197,7 +197,7 @@ describe('cash limits and register users (AUT-4575)', () => {
   it('saves who may use a register', async () => {
     show()
     fireEvent.click(usersButton()!)
-    expect(screen.getByText(t.users.allHint)).toBeTruthy()
+    expect(screen.queryByText(t.users.allHint)).toBeNull()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ben Huber' }))
     fireEvent.click(screen.getByRole('button', { name: t.users.save }))
 
@@ -205,8 +205,50 @@ describe('cash limits and register users (AUT-4575)', () => {
     expect(state.setUsers).toHaveBeenCalledWith(['u1', 'u2'])
   })
 
+  const onlyIneligible = () => {
+    state.users = {
+      isLoading: false,
+      data: { userIds: ['gone'], candidates: [{ id: 'u2', name: 'Ben Huber' }], ineligible: [{ id: 'gone', name: 'Carla Maier' }] },
+    }
+    show()
+    fireEvent.click(usersButton()!)
+  }
+  const carla = () => screen.getByRole('checkbox', { name: `Carla Maier ${t.users.ineligible}` })
+  const saveUsers = () => screen.getByRole<HTMLButtonElement>('button', { name: t.users.save })
+
+  it('keeps a listed user who is no longer eligible, and does not call the register open', async () => {
+    onlyIneligible()
+
+    expect(carla().getAttribute('aria-checked')).toBe('true')
+    expect(screen.queryByText(t.users.allHint)).toBeNull()
+    fireEvent.click(saveUsers())
+
+    await waitFor(() => expect(state.setUsers).toHaveBeenCalledWith(['gone']))
+  })
+
+  it('opens a restricted register to everyone only after an explicit choice', async () => {
+    onlyIneligible()
+    fireEvent.click(carla())
+
+    expect(saveUsers().disabled).toBe(true)
+    expect(screen.getByText(t.users.openToAllRequired)).toBeTruthy()
+    fireEvent.click(screen.getByRole('checkbox', { name: t.users.openToAll }))
+    fireEvent.click(saveUsers())
+
+    await waitFor(() => expect(state.setUsers).toHaveBeenCalledWith([]))
+  })
+
+  it('says that an empty list admits everyone', () => {
+    state.users = { isLoading: false, data: { userIds: [], candidates: [{ id: 'u2', name: 'Ben Huber' }], ineligible: [] } }
+    show()
+    fireEvent.click(usersButton()!)
+
+    expect(screen.getByText(t.users.allHint)).toBeTruthy()
+    expect(saveUsers().disabled).toBe(false)
+  })
+
   it('says when no user can be chosen', () => {
-    state.users = { isLoading: false, data: { userIds: [], candidates: [] } }
+    state.users = { isLoading: false, data: { userIds: [], candidates: [], ineligible: [] } }
     show()
     fireEvent.click(usersButton()!)
 

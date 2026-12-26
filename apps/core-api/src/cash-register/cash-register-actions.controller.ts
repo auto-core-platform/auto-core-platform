@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -13,6 +14,8 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { CashAuthorizationService } from './cash-authorization.service.js';
 import {
   CashApprovalDto,
+  CashApprovalListQueryDto,
+  CashApprovalPageDto,
   CashClearanceDto,
   CashClosingDifferenceDto,
   CashCorrectionDto,
@@ -126,12 +129,13 @@ export class CashRegisterActionsController {
 
   @Get('approvals')
   @ApiOperation({ summary: 'Requests waiting for a second person' })
-  @ApiOkResponse({ type: [CashApprovalDto] })
+  @ApiOkResponse({ type: CashApprovalPageDto })
   listApprovals(
     @Param('siteId') siteId: string,
     @Param('registerId') registerId: string,
+    @Query() query: CashApprovalListQueryDto,
   ) {
-    return this.authorization.listPending(siteId, registerId);
+    return this.authorization.listPending(siteId, registerId, query.cursor);
   }
 
   @Post('approvals/:approvalId/confirm')

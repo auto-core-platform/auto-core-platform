@@ -12,9 +12,11 @@ import { loadCashLimits } from './cash-register-limits.js';
 import { CASH_REGISTER_ERROR_CODES } from './cash-register.errors.js';
 import type {
   CashApprovalDto,
+  CashApprovalPageDto,
   CashClearanceDto,
 } from './dto/cash-access.dto.js';
 
+const APPROVAL_PAGE_SIZE = 50;
 const ALLOWED: CashClearanceDto = { approvalId: null };
 
 function toDto(approval: CashApproval): CashApprovalDto {
@@ -115,22 +117,52 @@ export class CashAuthorizationService {
     return ALLOWED;
   }
 
-  /** Requests that still wait, for the second person in their own session. */
+  /**
+   * Requests that still wait, for the second person in their own session. Newest first: requests nobody
+   * confirms stay open, and must not hide the ones asked now.
+   */
   async listPending(
     siteId: string,
     registerId: string,
-  ): Promise<CashApprovalDto[]> {
+    cursor?: string,
+  ): Promise<CashApprovalPageDto> {
     const actor = await this.actors.atRegister(siteId, registerId);
-    const approvals = await this.prisma.cashApproval.findMany({
+    const where = { tenant_id: actor.tenantId, register_id: registerId };
+    const rows = await this.prisma.cashApproval.findMany({
       where: {
-        tenant_id: actor.tenantId,
-        register_id: registerId,
+        ...where,
         confirmed_at: null,
+        ...(cursor ? await this.olderThan(where, cursor) : {}),
       },
-      orderBy: { requested_at: 'asc' },
-      take: 100,
+      orderBy: [{ requested_at: 'desc' }, { id: 'desc' }],
+      take: APPROVAL_PAGE_SIZE + 1,
     });
-    return approvals.map(toDto);
+    const page = rows.slice(0, APPROVAL_PAGE_SIZE);
+    return {
+      data: page.map(toDto),
+      nextCursor:
+        rows.length > APPROVAL_PAGE_SIZE ? page[page.length - 1].id : null,
+    };
+  }
+
+  /** The keyset after the cursor row, which may have been confirmed meanwhile. */
+  private async olderThan(
+    where: { tenant_id: string; register_id: string },
+    cursor: string,
+  ): Promise<Prisma.CashApprovalWhereInput> {
+    const last = await this.prisma.cashApproval.findFirst({
+      where: { ...where, id: cursor },
+      select: { id: true, requested_at: true },
+    });
+    if (!last) {
+      throw new NotFoundException('Approval not found');
+    }
+    return {
+      OR: [
+        { requested_at: { lt: last.requested_at } },
+        { requested_at: last.requested_at, id: { lt: last.id } },
+      ],
+    };
   }
 
   async confirm(

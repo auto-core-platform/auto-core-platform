@@ -86,6 +86,7 @@ test.describe('Cash registers setup (AUT-4488)', () => {
             { id: 'user-1', name: 'Anna Berger' },
             { id: 'user-2', name: 'Maximilian Obermaier-Hinterseer' },
           ],
+          ineligible: [],
         },
       }),
     )

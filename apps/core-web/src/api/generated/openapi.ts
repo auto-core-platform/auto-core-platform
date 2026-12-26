@@ -29694,6 +29694,8 @@ export interface components {
             userIds: string[];
             /** @description Users of the site whose role may use a register. */
             candidates: components["schemas"]["CashRegisterUserDto"][];
+            /** @description Listed users who may no longer use a register. They stay on the list until removed. */
+            ineligible: components["schemas"]["CashRegisterUserDto"][];
         };
         SetCashRegisterUsersDto: {
             userIds: string[];
@@ -29723,6 +29725,11 @@ export interface components {
             confirmedByName: string | null;
             /** Format: date-time */
             confirmedAt: string | null;
+        };
+        CashApprovalPageDto: {
+            /** @description Newest first. */
+            data: components["schemas"]["CashApprovalDto"][];
+            nextCursor: string | null;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -53726,7 +53733,10 @@ export interface operations {
     };
     CashRegisterActionsController_listApprovals: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description nextCursor of the previous page: the older requests. */
+                cursor?: string;
+            };
             header?: never;
             path: {
                 registerId: string;
@@ -53741,7 +53751,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CashApprovalDto"][];
+                    "application/json": components["schemas"]["CashApprovalPageDto"];
                 };
             };
         };

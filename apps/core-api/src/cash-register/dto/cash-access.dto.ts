@@ -1,9 +1,10 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsNumber,
+  IsOptional,
   IsUUID,
   Max,
   Min,
@@ -31,6 +32,13 @@ export class CashRegisterUsersDto {
     description: 'Users of the site whose role may use a register.',
   })
   candidates!: CashRegisterUserDto[];
+
+  @ApiProperty({
+    type: [CashRegisterUserDto],
+    description:
+      'Listed users who may no longer use a register. They stay on the list until removed.',
+  })
+  ineligible!: CashRegisterUserDto[];
 }
 
 export class SetCashRegisterUsersDto {
@@ -74,6 +82,15 @@ export class CashClearanceDto {
   approvalId!: string | null;
 }
 
+export class CashApprovalListQueryDto {
+  @ApiPropertyOptional({
+    description: 'nextCursor of the previous page: the older requests.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  cursor?: string;
+}
+
 export class CashApprovalDto {
   @ApiProperty()
   id!: string;
@@ -92,4 +109,12 @@ export class CashApprovalDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   confirmedAt!: string | null;
+}
+
+export class CashApprovalPageDto {
+  @ApiProperty({ type: [CashApprovalDto], description: 'Newest first.' })
+  data!: CashApprovalDto[];
+
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor!: string | null;
 }
