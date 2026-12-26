@@ -38,6 +38,8 @@ export type LegalEntityRecord = {
   shop_supplies_base: ShopSuppliesBase
   shop_supplies_cap_net: string | null
   shop_supplies_revenue_group: string | null
+  /** AUT-644: AT only, off by default. */
+  at_core_value_taxation: boolean
   seller_readiness: LegalEntitySellerReadiness
   rksv_mode: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV' | 'REQUIRED_ACP_TSE'
   vat_taxation?: 'AGREED' | 'RECEIVED' | null
@@ -64,6 +66,8 @@ export type UpdateLegalEntityPayload = {
   paymentTermsDays?: number
   paymentTermsText?: string | null
   shopSuppliesEnabled?: boolean
+  /** AUT-644: AT only. */
+  atCoreValueTaxation?: boolean
   shopSuppliesPercent?: number | null
   shopSuppliesBase?: ShopSuppliesBase
   shopSuppliesCapNet?: number | null
@@ -166,6 +170,7 @@ export type AccountingProfileReadiness = {
 }
 
 export type AccountingSerializerParams = {
+  bookingRowsPerLine?: boolean | null
   /** Expense account for incoming bills (DATEV and RZL), 1 to 9 digits. */
   purchaseExpenseAccount?: string | null
   /** AUT-3274: expense account per cost type of bill lines. */
@@ -200,6 +205,10 @@ export type AccountingSerializerParams = {
       vat20?: string | null
       vat13?: string | null
       vat10?: string | null
+      icSupply?: string | null
+      reverseCharge?: string | null
+      export?: string | null
+      thirdCountryService?: string | null
     }
   }
   datev?: {

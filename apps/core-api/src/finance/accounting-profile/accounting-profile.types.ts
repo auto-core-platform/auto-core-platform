@@ -7,7 +7,36 @@ export const FIXED_SOURCE_CATEGORY_KEYS = {
   LABOR: 'labor',
   MANUAL_LINE: 'manual_line',
   VEHICLE_MARGIN: 'vehicle_margin',
+  /** AUT-644: core charge and battery deposit, their refund and the VAT on the old part (DE). */
+  CORE_CHARGE: 'core_charge',
+  CORE_REFUND: 'core_refund',
+  ALTTEIL_VAT: 'altteil_vat',
 } as const;
+
+/** AUT-3330: revenue category of a tax-free or not taxable invoice; one mapping per case, at 0 %. */
+export const TAX_CASE_CATEGORY_LABELS = {
+  IC_SUPPLY: 'Innergemeinschaftliche Lieferung',
+  REVERSE_CHARGE: 'Reverse Charge',
+  EXPORT: 'Ausfuhr Drittland',
+  THIRD_COUNTRY_SERVICE: 'Leistung an Firma im Drittland',
+} as const;
+
+export type TaxFreeCase = keyof typeof TAX_CASE_CATEGORY_LABELS;
+
+const TAX_CASE_KEY_PREFIX = 'tax_case:';
+
+export function taxCaseSourceCategoryKey(taxCase: TaxFreeCase): string {
+  return `${TAX_CASE_KEY_PREFIX}${taxCase}`;
+}
+
+export function taxCaseOfSourceCategoryKey(key: string): TaxFreeCase | null {
+  // Old allocations carry no category key.
+  if (!key?.startsWith(TAX_CASE_KEY_PREFIX)) return null;
+  const taxCase = key.slice(TAX_CASE_KEY_PREFIX.length);
+  return Object.hasOwn(TAX_CASE_CATEGORY_LABELS, taxCase)
+    ? (taxCase as TaxFreeCase)
+    : null;
+}
 
 export type AccountingTaxMode = 'STANDARD' | 'MARGIN_SCHEME';
 

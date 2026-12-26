@@ -1,10 +1,11 @@
 import { Prisma } from '@prisma/client';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 
 /** A task with its LABOR positions only; its own mechanic overrides the order's (ADR-0014 §2.2). */
 export type MechanicTask = {
   mechanic_id?: string | null;
   mechanic?: { name: string } | null;
-  line_items: { quantity: Prisma.Decimal }[];
+  line_items: Parameters<typeof laborLineHours>[0][];
 };
 
 export type MechanicHours = {
@@ -19,7 +20,10 @@ const NONE = new Prisma.Decimal(0);
 export function laborHoursOf(tasks: MechanicTask[]): Prisma.Decimal {
   return tasks.reduce(
     (total, task) =>
-      task.line_items.reduce((sum, item) => sum.plus(item.quantity), total),
+      task.line_items.reduce(
+        (sum, item) => sum.plus(laborLineHours(item)),
+        total,
+      ),
     NONE,
   );
 }

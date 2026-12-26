@@ -18,7 +18,10 @@ import {
   buildMakeBrandWhere,
   loadFitmentsByOperation,
   pickLaborTime,
+  fixedPriceField,
 } from '../labor/labor-resolve.helpers.js';
+import { catalogCodeWhere } from '../inventory/catalog-code-match.js';
+import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 import { withStandardHours } from '../labor/labor-time-hours.js';
 
 const SEARCH_LIMIT = 20;
@@ -39,13 +42,11 @@ function buildLaborTextSearchFilter(
   };
 }
 
-function buildCatalogItemTextSearchFilter(
+/** Stock articles match like in the warehouse list: name, SKU with or without separators, brand, EAN, OEM. */
+function buildCatalogItemSearchFilter(
   query: string,
 ): Prisma.CatalogItemWhereInput {
-  const text = buildInsensitiveContainsFilter(query);
-  return {
-    OR: [{ sku: text }, { name: text }, { brand: { name: text } }],
-  };
+  return { OR: [inventoryTermWhere(query), ...catalogCodeWhere(query)] };
 }
 
 function buildFitmentFilter(
@@ -143,6 +144,7 @@ export class CatalogService {
           description: operation.description,
           ...time,
           hourlyRate: Number(operation.hourly_rate),
+          ...fixedPriceField(operation),
           categoryName: operation.category?.name ?? null,
         };
       })
@@ -258,6 +260,8 @@ export class CatalogService {
           description: true,
           standard_aw: true,
           hourly_rate: true,
+          fixed_price_net: true,
+          fixed_price_follows_price_group: true,
           category: { select: { name: true } },
         },
         orderBy: [{ code: 'asc' }],
@@ -308,7 +312,7 @@ export class CatalogService {
       this.prisma.catalogItem.findMany({
         where: {
           tenant_id: tenantId,
-          ...buildCatalogItemTextSearchFilter(query),
+          ...buildCatalogItemSearchFilter(query),
         },
         select: {
           id: true,

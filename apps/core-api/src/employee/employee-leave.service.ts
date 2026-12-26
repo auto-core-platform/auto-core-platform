@@ -127,6 +127,8 @@ export class EmployeeLeaveService {
         select: {
           employee_id: true,
           effective_from: true,
+          site_id: true,
+          site: { select: { name: true } },
           days: {
             select: {
               is_working: true,
@@ -166,7 +168,8 @@ export class EmployeeLeaveService {
       const carryoverMinutes = balance?.carryover_minutes ?? 0;
       const booked = bookedMinutesByEmployee.get(employee.id) ?? 0;
 
-      const days = currentSchedules.get(employee.id)?.days;
+      const schedule = currentSchedules.get(employee.id);
+      const days = schedule?.days;
 
       return mapEmployee(
         employee,
@@ -179,6 +182,7 @@ export class EmployeeLeaveService {
             ? averageExpectedMinutesPerWorkday(days)
             : FALLBACK_AVG_WORKDAY_MINUTES,
           leaveCountry: country,
+          ...homeSiteOf(schedule),
           leaveEntitlementMonths: leaveEntitlementMonths(
             employee.hired_on,
             year,
@@ -207,12 +211,14 @@ export class EmployeeLeaveService {
     effectiveFrom: Date,
     requestedAnnualLeaveMinutes?: number,
     requestedAnnualLeaveDays?: number,
+    siteId?: string,
   ): Promise<number> {
     const schedule = await this.scheduleService.seedInitialSchedule(
       transaction,
       tenantId,
       employeeId,
       effectiveFrom,
+      siteId,
     );
     const avgMinutes = averageExpectedMinutesPerWorkday(schedule.days);
     if (requestedAnnualLeaveMinutes !== undefined) {
@@ -256,6 +262,16 @@ export class EmployeeLeaveService {
       },
     });
   }
+}
+
+function homeSiteOf(
+  schedule:
+    { site_id: string | null; site: { name: string } | null } | undefined,
+) {
+  return {
+    homeSiteId: schedule?.site_id,
+    homeSiteName: schedule?.site?.name,
+  };
 }
 
 /**

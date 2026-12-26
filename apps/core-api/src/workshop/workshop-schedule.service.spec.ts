@@ -1127,7 +1127,12 @@ describe('WorkshopScheduleService', () => {
                 select: {
                   line_items: {
                     where: { tenant_id: TENANT_ID, type: 'LABOR' },
-                    select: { type: true, quantity: true },
+                    select: {
+                      type: true,
+                      quantity: true,
+                      is_fixed_price: true,
+                      standard_aw: true,
+                    },
                   },
                 },
               },

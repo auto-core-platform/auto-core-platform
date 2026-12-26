@@ -342,6 +342,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.addCoreLine': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.setCoreValue': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderPdfController.generatePdf': op(
     'workshop.order.pdf.generate',
     BACK_OFFICE_DEMO,

@@ -1,4 +1,5 @@
 import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
+import { DEPOSIT_LINE_KINDS } from './core-lines.js';
 import {
   BadRequestException,
   ConflictException,
@@ -9,6 +10,8 @@ import {
   CustomerType,
   type CustomerSalutation,
   DiscountType,
+  InvoiceLineKind,
+  InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -28,6 +31,8 @@ import {
 } from '../finance/accounting-profile/accounting-profile.resolver.js';
 import {
   FIXED_SOURCE_CATEGORY_KEYS,
+  TAX_CASE_CATEGORY_LABELS,
+  taxCaseSourceCategoryKey,
   type AccountingTaxMode,
   type ResolvedAccountingAllocation,
 } from '../finance/accounting-profile/accounting-profile.types.js';
@@ -785,6 +790,59 @@ type LineCategoryParams = {
   workshopLineType?: string | null;
 };
 
+/** AUT-644: deposits and Altteil VAT have their own accounts, whatever revenue group the part has. */
+const CORE_LINE_CATEGORIES: Partial<
+  Record<
+    InvoiceLineKind,
+    { sourceCategoryKey: string; sourceCategoryLabel: string }
+  >
+> = {
+  CORE_CHARGE: {
+    sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.CORE_CHARGE,
+    sourceCategoryLabel: 'Altteilpfand',
+  },
+  BATTERY_DEPOSIT: {
+    sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.CORE_CHARGE,
+    sourceCategoryLabel: 'Altteilpfand',
+  },
+  ALTTEIL_VAT: {
+    sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.ALTTEIL_VAT,
+    sourceCategoryLabel: 'Umsatzsteuer auf Altteile',
+  },
+};
+
+function coreLineCategory(kind: InvoiceLineKind | null | undefined) {
+  return kind ? CORE_LINE_CATEGORIES[kind] : undefined;
+}
+
+function taxFreeCaseOf({ invoice }: LineCategoryParams) {
+  return invoice.tax_case && invoice.tax_case !== InvoiceTaxCase.DOMESTIC
+    ? invoice.tax_case
+    : undefined;
+}
+
+/** The account a later refund of a deposit line is booked to, frozen with the invoice. */
+export function resolveRefundAllocation(
+  params: LineCategoryParams & {
+    profile: LegalEntityAccountingProfile;
+    seller: LegalEntity;
+  },
+): ResolvedAccountingAllocation | null | undefined {
+  const { line_kind: kind } = params.item;
+  if (!kind || !DEPOSIT_LINE_KINDS.has(kind)) return undefined;
+  // A tax-free refund goes back to the account and tax code of the charge (AUT-3330).
+  if (taxFreeCaseOf(params)) return undefined;
+  return resolveAccountingAllocation(
+    params.profile,
+    params.seller.country_iso,
+    {
+      ...resolveLineCategory(params),
+      sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.CORE_REFUND,
+      sourceCategoryLabel: 'Altteilpfand Rückzahlung',
+    },
+  );
+}
+
 /** Source category, tax mode and rate of an invoice line: what a mapping rule is looked up by. */
 export function resolveLineCategory(
   params: LineCategoryParams,
@@ -795,6 +853,17 @@ export function resolveLineCategory(
       : 'STANDARD';
   const taxRate = params.item.tax_rate.toFixed(2);
 
+  // AUT-3330: one revenue account per tax case, whatever the revenue group of the line.
+  const taxFreeCase = taxFreeCaseOf(params);
+  if (taxFreeCase) {
+    return {
+      sourceCategoryKey: taxCaseSourceCategoryKey(taxFreeCase),
+      sourceCategoryLabel: TAX_CASE_CATEGORY_LABELS[taxFreeCase],
+      taxMode,
+      taxRate: '0.00',
+    };
+  }
+
   if (taxMode === 'MARGIN_SCHEME') {
     return {
       sourceCategoryKey: FIXED_SOURCE_CATEGORY_KEYS.VEHICLE_MARGIN,
@@ -802,6 +871,11 @@ export function resolveLineCategory(
       taxMode,
       taxRate: '0.00',
     };
+  }
+
+  const coreCategory = coreLineCategory(params.item.line_kind);
+  if (coreCategory) {
+    return { ...coreCategory, taxMode, taxRate };
   }
 
   if (params.catalogItem?.revenue_group) {
@@ -934,6 +1008,7 @@ function itemReferences(
     workshopDescription: line?.description ?? null,
     saleLineType: saleLine?.saleLineType ?? null,
     shopSupplies: item.is_shop_supplies,
+    fixedPrice: item.is_fixed_price,
     quantityReplaced: line
       ? isQuantityReplacedByGoodwillSplit(item.quantity, line)
       : false,
@@ -955,11 +1030,16 @@ export async function resolveInvoiceLineAllocations(
     grossUnitPrice: Prisma.Decimal | null;
     taxRate: Prisma.Decimal;
     taxReason: string | null;
+    isFixedPrice?: boolean;
     lineDiscountType: DiscountType | null;
     lineDiscountValue: Prisma.Decimal | null;
     lineDiscountGross: Prisma.Decimal | null;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
+    lineKind?: InvoiceLineKind | null;
+    linkedLineId?: string | null;
+    coreValueNet?: Prisma.Decimal | null;
+    refundAllocation?: ResolvedAccountingAllocation;
     references: InvoiceLineReferences;
   }>
 > {
@@ -973,14 +1053,16 @@ export async function resolveInvoiceLineAllocations(
 
   return invoice.items.map((item, index) => {
     const sources = sourcesOf(item);
-    const allocation = resolveLineAllocation({
+    const categoryParams = {
       invoice,
       item,
       profile,
       seller,
       ...sources,
-    });
-    if (!allocation) {
+    };
+    const allocation = resolveLineAllocation(categoryParams);
+    const refundAllocation = resolveRefundAllocation(categoryParams);
+    if (!allocation || refundAllocation === null) {
       const taxRate = item.tax_rate.toFixed(2);
       throw new UnprocessableEntityException({
         code: 'ACCOUNTING_MAPPING_INCOMPLETE',
@@ -1000,11 +1082,16 @@ export async function resolveInvoiceLineAllocations(
       grossUnitPrice: item.gross_unit_price,
       taxRate: item.tax_rate,
       taxReason: item.tax_reason,
+      ...(item.is_fixed_price ? { isFixedPrice: true } : {}),
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
       lineDiscountGross: item.line_discount_gross,
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
+      lineKind: item.line_kind,
+      linkedLineId: item.linked_line_id,
+      coreValueNet: item.core_value_net,
+      ...(refundAllocation ? { refundAllocation } : {}),
       references: itemReferences(item, sources, saleLineAt(item.position)),
     };
   });

@@ -1,3 +1,8 @@
+import { InvoiceTaxCaseService } from './tax-case/invoice-tax-case.service.js';
+import {
+  InvoiceTaxCaseViewDto,
+  SetInvoiceTaxCaseDto,
+} from './tax-case/dto/tax-case.dto.js';
 import {
   Body,
   Controller,
@@ -11,6 +16,7 @@ import {
   Post,
   StreamableFile,
   UseGuards,
+  Put,
 } from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
@@ -90,6 +96,7 @@ export class InvoicesController {
     private readonly costBearerSummaryService: OrderCostBearerSummaryService,
     private readonly payerOptionsService: WarrantyPayerOptionsService,
     private readonly eInvoiceArchive: EInvoiceArchiveReader,
+    private readonly taxCases: InvoiceTaxCaseService,
   ) {}
 
   @Get('workshop-orders/:orderId/cost-bearers')
@@ -121,6 +128,21 @@ export class InvoicesController {
     @Body() dto: UpdateInvoiceDiscountsDto,
   ) {
     return this.invoicesService.updateDiscounts(id, dto);
+  }
+
+  @Get(':id/tax-case')
+  @ApiOkResponse({ type: InvoiceTaxCaseViewDto })
+  getTaxCase(@Param('id', ResourceIdPipe) id: string) {
+    return this.taxCases.get(id);
+  }
+
+  @Put(':id/tax-case')
+  @ApiOkResponse({ type: InvoiceTaxCaseViewDto })
+  setTaxCase(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: SetInvoiceTaxCaseDto,
+  ) {
+    return this.taxCases.set(id, dto);
   }
 
   @Patch(':id/regenerate')

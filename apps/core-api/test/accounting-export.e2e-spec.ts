@@ -256,6 +256,7 @@ describe('Accounting export (e2e)', () => {
     unitPrice = 100,
     invoiceDate = '2026-01-15',
     siteId = deSiteId,
+    lineCount = 1,
   ) {
     await prisma.user.update({
       where: { id: userId },
@@ -270,6 +271,7 @@ describe('Accounting export (e2e)', () => {
         invoiceDate,
         siteId,
         legalEntityId: siteId === deEntity2SiteId ? deEntity2Id : deEntityId,
+        lineCount,
       },
     );
   }
@@ -865,6 +867,72 @@ describe('Accounting export (e2e)', () => {
         .update(downloadOnce.body as Buffer)
         .digest('hex'),
     ).toBe(generated.body.sha256);
+  });
+
+  it('AUT-2904: books equal lines of an invoice and its credit note as one row each, and per line when the profile asks', async () => {
+    // A month of its own, long closed, so no other document of this suite falls into it.
+    const month = new Date();
+    month.setUTCDate(1);
+    month.setUTCMonth(month.getUTCMonth() - 20);
+    const prefix = month.toISOString().slice(0, 7);
+    const day = `${prefix}-10`;
+    const lastDay = `${prefix}-28`;
+    await openFinancePeriod();
+    const invoice = await finalizeSalesInvoice(1, 100, day, deSiteId, 3);
+    const credit = await createDraftCredit(invoice.id, day);
+    await finalizeCredit(credit.id);
+    await closeFinancePeriod(prisma, tenantA.tenantId, lastDay);
+
+    const exportMonth = async () => {
+      const range = {
+        legalEntityId: deEntityId,
+        dateFrom: `${prefix}-01`,
+        dateTo: lastDay,
+      };
+      const preview = await previewExport(range).expect(200);
+      const run = await generateExport({
+        ...range,
+        previewHash: preview.body.previewHash,
+        profileVersion: preview.body.profileVersion,
+        idempotencyKey: `aut2904-${randomUUID()}`,
+        acknowledgeOverlap: true,
+      }).expect(201);
+      const csv = decodeDatevCsv(
+        (await downloadExport(run.body.id)).body as Buffer,
+      );
+      const amounts = csv
+        .trimEnd()
+        .split('\r\n')
+        .slice(2)
+        .map((line) => line.split(';').slice(0, 2).join(' '));
+      const detail = await request(app.getHttpServer())
+        .get(`/api/finance/accounting-exports/${run.body.id}`)
+        .set('Authorization', `Bearer ${authTokenA}`)
+        .expect(200);
+      const lineCounts = (
+        detail.body.documentManifest as { lineIds: string[] }[]
+      ).map((document) => document.lineIds.length);
+      return { preview: preview.body, amounts, lineCounts };
+    };
+
+    const grouped = await exportMonth();
+    expect(grouped.amounts.sort()).toEqual(['357,00 "H"', '357,00 "S"']);
+    expect(grouped.preview.rowCount).toBe(2);
+    expect(grouped.lineCounts).toEqual([3, 3]);
+
+    await request(app.getHttpServer())
+      .patch(`/api/legal-entities/${deEntityId}/accounting-profile`)
+      .set('Authorization', `Bearer ${authTokenA}`)
+      .send({
+        expectedVersion: grouped.preview.profileVersion,
+        serializerParams: { bookingRowsPerLine: true },
+      })
+      .expect(200);
+
+    const perLine = await exportMonth();
+    expect(perLine.amounts).toHaveLength(6);
+    expect(perLine.preview.rowCount).toBe(6);
+    expect(perLine.preview.totals).toEqual(grouped.preview.totals);
   });
 
   it('EX-12: lists and downloads legacy runs with null profileCode snapshots', async () => {

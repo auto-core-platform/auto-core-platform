@@ -146,4 +146,39 @@ describe('LaborOperationsSection', () => {
       expect(mocks.save).toHaveBeenCalledWith({ id: 'o1', data: expect.objectContaining({ internalCost: 45.5 }) }),
     );
   });
+
+  it('AUT-4352: WHEN operations have a fixed price THEN the list says fixed price or free of charge', () => {
+    mocks.operations = [
+      { ...op, fixedPriceNet: 49 },
+      { ...op, id: 'o2', code: 'BRK-004', fixedPriceNet: 0 },
+    ];
+    render(<LaborOperationsSection />);
+    const rows = screen.getAllByTestId('labor-operation-row');
+    expect(rows[0]).toHaveTextContent('Festpreis € 49,00');
+    expect(rows[1]).toHaveTextContent(t.freeOfCharge);
+  });
+
+  it('AUT-4352: WHEN a fixed price is entered THEN the price group switch appears and both are saved', async () => {
+    mocks.save.mockResolvedValue({});
+    render(<LaborOperationsSection />);
+    fireEvent.click(screen.getAllByRole('button', { name: t.editAria.replace('{{code}}', 'BRK-003') })[0]);
+    expect(screen.queryByLabelText(t.fixedFollowsGroup)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(t.fixedPrice), { target: { value: '49' } });
+    fireEvent.click(screen.getByLabelText(t.fixedFollowsGroup));
+    fireEvent.click(screen.getByRole('button', { name: t.save }));
+    await waitFor(() =>
+      expect(mocks.save).toHaveBeenCalledWith({
+        id: 'o1',
+        data: expect.objectContaining({ fixedPriceNet: 49, fixedPriceFollowsPriceGroup: true }),
+      }),
+    );
+  });
+
+  it('AUT-4352: WHEN the hourly rate is changed for all THEN the preview says how many fixed prices are skipped', () => {
+    mocks.bulkData = { applied: false, count: 5, changedCount: 3, skippedFixedPriceCount: 2 };
+    render(<LaborOperationsSection />);
+    fireEvent.click(screen.getByRole('button', { name: t.bulk.open }));
+    fireEvent.change(screen.getByLabelText(t.bulk.rate), { target: { value: '110' } });
+    expect(screen.getByTestId('labor-bulk-preview')).toHaveTextContent('2 Festpreise übersprungen');
+  });
 });

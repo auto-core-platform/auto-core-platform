@@ -4,7 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  InvoiceLineKind,
   InvoiceStatus,
+  InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
   type Customer,
@@ -35,6 +37,15 @@ import {
   type InvoiceSnapshotV2,
   type InvoiceSnapshotV2Margin,
 } from './invoice-snapshot-v2.js';
+import {
+  assertNoDownPaymentOnTaxCase,
+  assertViesConfirmed,
+  buildSnapshotTaxCase,
+  parseTaxCaseEvidence,
+  withTaxCaseRates,
+} from './tax-case/tax-case.js';
+import { loadTaxCaseContext } from './tax-case/tax-case-context.js';
+import { createMissingProofTask } from './tax-case/tax-case-proof-task.js';
 import {
   lockInvoiceSource,
   resolveInvoiceOwnershipFromSource,
@@ -90,6 +101,7 @@ export type PreparedInvoiceSnapshot = {
   supplyFrom: Date;
   supplyTo: Date;
   logoAssetId: string | null;
+  customerId: string;
 };
 
 export async function lockInvoiceRowForUpdate(
@@ -267,6 +279,9 @@ export class InvoiceSnapshotCommitService {
       tenantId,
       ownership.legalEntityId,
     );
+    const taxCase = await resolveSnapshotTaxCase(tx, tenantId, invoice, seller);
+    assertNoDownPaymentOnTaxCase(taxCase, input.downPayments);
+    invoice = withTaxCaseRates(invoice, invoice.tax_case);
     const lineAllocations = await resolveInvoiceLineAllocations(
       tx,
       tenantId,
@@ -332,6 +347,7 @@ export class InvoiceSnapshotCommitService {
       committedAt,
       documentLocale,
       timeZone,
+      taxCase,
     });
 
     return {
@@ -341,6 +357,7 @@ export class InvoiceSnapshotCommitService {
       supplyFrom,
       supplyTo,
       logoAssetId: branding.logo?.asset_id ?? null,
+      customerId: invoice.customer_id,
     };
   }
 
@@ -351,6 +368,8 @@ export class InvoiceSnapshotCommitService {
     prepared: PreparedInvoiceSnapshot,
   ): Promise<void> {
     assertInvoiceTextRenderable(tenantId, invoiceId, prepared.snapshot);
+    const taxCase = prepared.snapshot.tax_case;
+    if (taxCase) assertViesConfirmed(taxCase);
     const isMarginScheme =
       prepared.snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME;
     await tx.invoice.updateMany({
@@ -387,7 +406,24 @@ export class InvoiceSnapshotCommitService {
           tenant_id: tenantId,
           invoice_id: invoiceId,
         },
-        data: { accounting_snapshot: items[0].accounting_allocation },
+        data: {
+          accounting_snapshot: items[0].accounting_allocation,
+          // AUT-3330: the draft lines keep the domestic rate until here.
+          ...(taxCase
+            ? { tax_rate: 0, tax_reason: null, gross_unit_price: null }
+            : {}),
+        },
+      });
+    }
+
+    // AUT-644: a tax-free document has no Altteil VAT line (see withTaxCaseRates), so it is not issued with one.
+    if (taxCase) {
+      await tx.invoiceItem.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          invoice_id: invoiceId,
+          line_kind: InvoiceLineKind.ALTTEIL_VAT,
+        },
       });
     }
 
@@ -399,6 +435,17 @@ export class InvoiceSnapshotCommitService {
           invoice_id: invoiceId,
           asset_id: prepared.logoAssetId,
         },
+      });
+    }
+
+    if (taxCase) {
+      await createMissingProofTask(tx, {
+        tenantId,
+        siteId: prepared.ownership.siteId,
+        invoiceId,
+        customerId: prepared.customerId,
+        supplyDate: prepared.supplyTo,
+        taxCase,
       });
     }
   }
@@ -415,6 +462,23 @@ export class InvoiceSnapshotCommitService {
     );
     return prepared.snapshot;
   }
+}
+
+/** The frozen tax-case block; refuses a case whose conditions are not met any more. */
+async function resolveSnapshotTaxCase(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: InvoiceWithRelations,
+  seller: Parameters<typeof loadTaxCaseContext>[3],
+) {
+  if (!invoice.tax_case || invoice.tax_case === InvoiceTaxCase.DOMESTIC) {
+    return undefined;
+  }
+  return buildSnapshotTaxCase(
+    invoice.tax_case,
+    await loadTaxCaseContext(tx, tenantId, invoice, seller, invoice.date),
+    parseTaxCaseEvidence(invoice.tax_case_evidence, invoice.customer.vat_id),
+  );
 }
 
 /**

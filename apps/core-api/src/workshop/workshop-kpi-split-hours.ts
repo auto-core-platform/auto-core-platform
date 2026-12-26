@@ -4,6 +4,7 @@ import {
   InvoiceStatus,
   Prisma,
 } from '@prisma/client';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
 
@@ -27,6 +28,9 @@ type SplitOrder = {
       id: string;
       type: string;
       quantity: Prisma.Decimal;
+      // Required, so a caller cannot forget to select them (AUT-4352).
+      is_fixed_price: boolean;
+      standard_aw: Prisma.Decimal | null;
       cost_bearer?: CostBearer | null;
       customer_share_pct?: Prisma.Decimal | null;
     }>;
@@ -85,7 +89,7 @@ function splitLineHours(orders: SplitOrder[]): Map<string, Prisma.Decimal> {
   for (const task of orders.flatMap((order) => order.tasks)) {
     for (const line of task.line_items) {
       if (line.type === 'LABOR' && isSplitBetweenPayers(task, line)) {
-        hours.set(line.id, line.quantity);
+        hours.set(line.id, laborLineHours(line));
       }
     }
   }

@@ -17,6 +17,8 @@ import {
   chosenLaborTime,
   isStagedLaborLoading,
   laborQtyText,
+  stagedLaborPrice,
+  stagedLaborQtyText,
   laborStandardHours,
   needsLaborTimeChoice,
   stagedLaborTime,
@@ -47,6 +49,7 @@ import { ADD_REASON_ID, QuickEntryStatus } from './QuickEntryStatus'
 import { useQuickEntryQty } from './useQuickEntryQty'
 import { FreeTextLineOptions } from './FreeTextLineOptions'
 import { LinePriceHint } from './LinePriceHint'
+import { CoreLineControls } from './CoreLineControls'
 import { QuickEntryPrice } from './QuickEntryPrice'
 import { useFreeTextPrice } from './useFreeTextPrice'
 import { StagedLaborHint } from './StagedLaborHint'
@@ -115,6 +118,8 @@ export interface TaskLineItem {
   standardAw?: number | null
   standardTimeSource?: LaborStandardTimeSource | null
   standardTimeFitmentId?: string | null
+  /** AUT-4352: the unit price is the operation's fixed price; `standardAw` is the time of one unit. */
+  isFixedPrice?: boolean
   actualHours?: number | null
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
@@ -143,6 +148,11 @@ export interface TaskLineItem {
   priceSource?: PriceSource
   priceGroupCode?: string | null
   priceRuleName?: string
+  /** AUT-644: core, deposit and exchange-part lines. */
+  lineKind?: string | null
+  linkedLineId?: string | null
+  coreValueNet?: number | null
+  starterBattery?: boolean
 }
 
 export interface TaskLineItemEditorProps {
@@ -171,6 +181,7 @@ interface StagedLineItemDraft {
   standardAw?: number | null
   standardTimeSource?: LaborStandardTimeSource
   standardTimeFitmentId?: string
+  isFixedPrice?: boolean
   timeCandidates?: LaborTimeCandidate[]
   timeReason?: StagedLaborTime['timeReason']
   hint?: LaborResolvedHint | null
@@ -419,6 +430,16 @@ interface TaskLineItemRowProps {
   updateLineItemVat: (id: string, vat: LineVat) => void
 }
 
+/** AUT-4352: says that the line has a fixed price, or is free of charge. */
+function FixedPriceBadge({ item, tw }: { item: TaskLineItem; tw: TFunction<'workshop'> }) {
+  if (!item.isFixedPrice) return null
+  return (
+    <Badge variant='outline' className='text-xs'>
+      {tw(item.unitPrice === 0 ? 'taskLineEditor.freeOfCharge' : 'taskLineEditor.fixedPrice')}
+    </Badge>
+  )
+}
+
 interface LaborLineDetailsProps {
   item: TaskLineItem
   readOnly: boolean
@@ -436,6 +457,7 @@ function LaborLineDetails({ item, readOnly, tw, lineError, updateLaborActualHour
           {tw('taskLineEditor.standardAw', { hours: formatHours(standardHours) })}
         </Badge>
         <LaborTimeSourceBadge source={item.standardTimeSource} />
+        <FixedPriceBadge item={item} tw={tw} />
         {readOnly ? (
           <Badge variant='outline' className='text-xs'>
             {tw('taskLineEditor.actualHours')} {formatHours(item.actualHours)}
@@ -613,6 +635,7 @@ function TaskLineItemRow({
             readOnly={readOnly}
             onChange={(vat) => updateLineItemVat(item.id, vat)}
           />
+          <CoreLineControls item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           {item.type === 'LABOR' && (
             <LaborLineDetails
@@ -843,7 +866,7 @@ export function TaskLineItemEditor({
       type: 'LABOR',
       itemNo: operation.code,
       description: operation.description,
-      unitPrice: operation.hourlyRate,
+      ...stagedLaborPrice(operation),
       label: `${operation.code} · ${operation.description}`,
       laborOperationId: operation.id,
       ...stagedLaborTime(operation),
@@ -851,7 +874,7 @@ export function TaskLineItemEditor({
     void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
-    resetQty(laborQtyText(operation.standardHours))
+    resetQty(stagedLaborQtyText(operation))
     requestAnimationFrame(() => {
       qtyInputRef.current?.focus()
       qtyInputRef.current?.select()
@@ -860,7 +883,7 @@ export function TaskLineItemEditor({
 
   function chooseLaborTime(candidate: LaborTimeCandidate) {
     setStagedLineItem((draft) => (draft ? { ...draft, ...chosenLaborTime(candidate) } : draft))
-    resetQty(laborQtyText(candidate.standardHours))
+    if (!stagedLineItem?.isFixedPrice) resetQty(laborQtyText(candidate.standardHours))
   }
 
   function stagePart(part: CatalogPartSearchItem) {

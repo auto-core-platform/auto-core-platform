@@ -68,6 +68,8 @@ const LABOR_LIST_SELECT = {
   description: true,
   hourly_rate: true,
   standard_aw: true,
+  fixed_price_net: true,
+  fixed_price_follows_price_group: true,
   make_brand_id: true,
 } as const;
 

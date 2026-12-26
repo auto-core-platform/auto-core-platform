@@ -26,6 +26,7 @@ import { WorkshopInvoiceService } from './workshop-invoice.service.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import { WorkshopPdfService } from './workshop-pdf.service.js';
 import { WorkshopLaborEntryService } from './workshop-labor-entry.service.js';
+import { WorkshopCoreLineService } from './workshop-core-line.service.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
@@ -198,6 +199,7 @@ describe('WorkshopOrderTasksController', () => {
         { provide: WorkshopLaborEntryService, useValue: {} },
         { provide: WorkshopPartRequestsService, useValue: {} },
         { provide: WorkshopPartLineActionsService, useValue: {} },
+        { provide: WorkshopCoreLineService, useValue: {} },
       ],
     })
       .overrideGuard(PermissionGuard)

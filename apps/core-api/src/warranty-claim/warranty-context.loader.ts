@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma, WorkshopTaskStatus } from '@prisma/client';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import type {
   WarrantyClaimData,
@@ -22,6 +23,8 @@ export function warrantyContextInclude(tenantId: string) {
       include: {
         workshop_task_line_item: {
           select: {
+            is_fixed_price: true,
+            standard_aw: true,
             workshop_task: {
               select: {
                 id: true,
@@ -173,6 +176,15 @@ export async function buildWarrantyContext(
       itemNo: line.item_no,
       description: line.description,
       quantity: line.quantity,
+      // AUT-4352: a fixed-price labour line counts units; the claim reports its hours.
+      ...(line.workshop_task_line_item?.is_fixed_price
+        ? {
+            hours: laborLineHours({
+              ...line.workshop_task_line_item,
+              quantity: line.quantity,
+            }),
+          }
+        : {}),
       netAmount: line.net_amount,
     })),
     causingPartLineItemId: row.causing_part_line_item_id,

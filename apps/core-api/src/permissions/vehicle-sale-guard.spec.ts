@@ -26,6 +26,7 @@ const WRITES: ReadonlyArray<[Controller, string]> = [
   [VehicleSaleController, 'generateKaufvertragPdf'],
   [VehicleSaleController, 'reverse'],
   [VehicleSaleController, 'setMarginWaiver'],
+  [VehicleSaleController, 'setTaxCase'],
   [VehicleListingController, 'create'],
   [VehicleListingController, 'patch'],
   [VehicleListingController, 'patchChannel'],
@@ -36,6 +37,7 @@ const WRITES: ReadonlyArray<[Controller, string]> = [
 ];
 const READS: ReadonlyArray<[Controller, string]> = [
   [VehicleSaleController, 'findOne'],
+  [VehicleSaleController, 'getTaxCase'],
   [VehicleSaleController, 'getKaufvertragPdf'],
   [VehicleSaleController, 'getReversalStatus'],
   [TradeInRevaluationController, 'getState'],

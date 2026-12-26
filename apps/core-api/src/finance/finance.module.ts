@@ -17,24 +17,42 @@ import { DunningProposalController } from './dunning/proposal/dunning-proposal.c
 import { DunningProposalService } from './dunning/proposal/dunning-proposal.service.js';
 import { DunningApprovalController } from './dunning/notice/dunning-approval.controller.js';
 import { DunningApprovalService } from './dunning/notice/dunning-approval.service.js';
+import { DunningNoticeStatusController } from './dunning/notice/dunning-notice-status.controller.js';
+import { DunningNoticeStatusService } from './dunning/notice/dunning-notice-status.service.js';
 import { PaymentJournalController } from './payment-journal/payment-journal.controller.js';
 import { PaymentJournalService } from './payment-journal/payment-journal.service.js';
+import { RecapitulativeStatementController } from './recapitulative-statement/recapitulative-statement.controller.js';
+import { RecapitulativeStatementService } from './recapitulative-statement/recapitulative-statement.service.js';
+import { DunningNoticePdfController } from './dunning/notice/pdf/dunning-notice-pdf.controller.js';
+import { DunningNoticePdfRenderer } from './dunning/notice/pdf/dunning-notice-pdf.renderer.js';
+import { DunningNoticePdfService } from './dunning/notice/pdf/dunning-notice-pdf.service.js';
+import { CommonModule } from '../common/common.module.js';
+import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { AccountingExportModule } from './accounting-export/accounting-export.module.js';
 import { DashboardRevenueController } from './dashboard-revenue/dashboard-revenue.controller.js';
 import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.service.js';
 
 @Global()
 @Module({
-  imports: [PrismaModule, AccountingExportModule, AuditModule],
+  imports: [
+    PrismaModule,
+    AccountingExportModule,
+    AuditModule,
+    CommonModule,
+    DocumentBrandingModule,
+  ],
   controllers: [
     FinanceController,
     FiscalPeriodUnlockController,
     DunningSettingsController,
     DunningProposalController,
     DunningApprovalController,
+    DunningNoticeStatusController,
+    DunningNoticePdfController,
     ReceivablesController,
     DashboardRevenueController,
     PaymentJournalController,
+    RecapitulativeStatementController,
   ],
   providers: [
     FinanceService,
@@ -44,11 +62,15 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     DunningSettingsService,
     DunningProposalService,
     DunningApprovalService,
+    DunningNoticeStatusService,
+    DunningNoticePdfRenderer,
+    DunningNoticePdfService,
     DunningEnabledGuard,
     ReceivablesService,
     VehicleDepositsService,
     DashboardRevenueService,
     PaymentJournalService,
+    RecapitulativeStatementService,
   ],
   exports: [FinanceService, AccountingExportModule],
 })

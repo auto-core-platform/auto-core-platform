@@ -17,6 +17,8 @@ export type McpCatalogItemType = (typeof MCP_CATALOG_ITEM_TYPES)[number];
 
 /** A labor operation is priced per hour. */
 const LABOR_UNIT = 'h';
+/** AUT-4352: a fixed-price operation is billed once, not per hour. */
+const FIXED_PRICE_UNIT = 'pcs';
 /** Supplier article numbers in a catalog item detail. */
 const MAX_OEM_NUMBERS = 20;
 /** Price history rows in a catalog item detail. */
@@ -161,19 +163,29 @@ export function toMcpLaborListRow(
     code: string;
     description: string;
     hourly_rate: Decimal;
+    standard_aw?: Decimal;
+    fixed_price_net?: Decimal | null;
     make_brand_id: number | null;
   },
   resolved?: ResolvedLaborValues,
 ): McpCatalogListRow {
+  // AUT-4352: a resolved row already decided whether the price group replaces the fixed price.
+  const fixedPrice = resolved
+    ? resolved.fixedPriceNet
+    : (record.fixed_price_net ?? undefined);
   return {
     id: record.id,
     sku: record.code,
     name: record.description,
     type: 'labor',
-    unit: LABOR_UNIT,
-    price_net: resolved
-      ? resolved.hourlyRate.toFixed(2)
-      : toDecimalString(record.hourly_rate),
+    ...(fixedPrice === undefined
+      ? {
+          unit: LABOR_UNIT,
+          price_net: resolved
+            ? resolved.hourlyRate.toFixed(2)
+            : toDecimalString(record.hourly_rate),
+        }
+      : { unit: FIXED_PRICE_UNIT, price_net: Number(fixedPrice).toFixed(2) }),
     make_brand_id: record.make_brand_id,
     ...(resolved
       ? {

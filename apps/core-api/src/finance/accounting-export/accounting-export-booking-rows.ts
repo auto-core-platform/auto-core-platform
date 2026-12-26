@@ -1,3 +1,4 @@
+import { taxCaseOfSourceCategoryKey } from '../accounting-profile/accounting-profile.types.js';
 import { InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../../invoices/invoice-snapshot-v2.js';
@@ -42,6 +43,11 @@ export function parseAllocation(
   return allocation;
 }
 
+function rowTaxCase(allocation: ResolvedAccountingAllocation) {
+  const taxCase = taxCaseOfSourceCategoryKey(allocation.sourceCategoryKey);
+  return taxCase ? { taxCase } : {};
+}
+
 function buildBookingText(input: {
   documentKind: 'INVOICE' | 'CREDIT_NOTE';
   documentNumber: string;
@@ -56,6 +62,9 @@ function buildBookingText(input: {
   return base.slice(0, 60);
 }
 
+const isTaxOnlyRow = (row: AccountingExportBookingRow) =>
+  Number(row.net) === 0 && Number(row.tax) !== 0;
+
 function reconcileRowsWithTaxBreakdown(
   rows: AccountingExportBookingRow[],
   taxBreakdown: readonly InvoiceSnapshotV2TaxBucket[] | undefined,
@@ -65,22 +74,24 @@ function reconcileRowsWithTaxBreakdown(
   }
 
   const adjusted = rows.map((row) => ({ ...row }));
+  // AUT-644: an Altteil VAT row (tax without net) is exact and takes no part in the rounding.
   const bucketTaxByRate = new Map<string, Prisma.Decimal>(
     taxBreakdown.map((bucket) => [
       new Prisma.Decimal(bucket.rate).toFixed(2),
-      new Prisma.Decimal(bucket.tax),
+      new Prisma.Decimal(bucket.tax).sub(bucket.core_tax ?? 0),
     ]),
   );
 
   const indicesByRate = new Map<string, number[]>();
   adjusted.forEach((row, index) => {
+    if (isTaxOnlyRow(row)) return;
     const rateKey = new Prisma.Decimal(row.taxRate).toFixed(2);
     indicesByRate.set(rateKey, [...(indicesByRate.get(rateKey) ?? []), index]);
   });
 
   for (const [rateKey, indices] of indicesByRate.entries()) {
     const targetTax = bucketTaxByRate.get(rateKey);
-    if (!targetTax) continue;
+    if (targetTax === undefined) continue;
 
     const currentTax = indices.reduce(
       (sum, idx) => sum.add(new Prisma.Decimal(adjusted[idx].tax)),
@@ -256,6 +267,7 @@ export function buildInvoiceRows(
       debtorAccount: allocation.debtorAccount,
       revenueAccount: allocation.revenueAccount,
       buKey: allocation.taxTreatment === 'manual_bu' ? allocation.buKey : null,
+      ...rowTaxCase(allocation),
       bookingText: buildBookingText({
         documentKind: 'INVOICE',
         documentNumber: invoice.invoice_number,
@@ -332,6 +344,7 @@ function creditLineRows(
       debtorAccount: allocation.debtorAccount,
       revenueAccount: allocation.revenueAccount,
       buKey: manualBu ? allocation.buKey : null,
+      ...(margin ? {} : rowTaxCase(allocation)),
     },
   ];
 }

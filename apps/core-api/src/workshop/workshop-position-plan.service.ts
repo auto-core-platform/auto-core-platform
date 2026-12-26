@@ -6,6 +6,7 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
+import { appliedFixedPrice } from '../labor/labor-resolve.helpers.js';
 import {
   awToHours,
   DEFAULT_AW_MINUTES,
@@ -40,6 +41,7 @@ import {
   laborNetCents,
   partNetCents,
 } from './workshop-position-plan.math.js';
+import { proposeCoreLines } from './workshop-core-lines.js';
 
 type RawPlanLine = Record<string, unknown>;
 
@@ -55,6 +57,48 @@ export type ResolvePlanOptions = {
   /** Re-resolve caller intent for apply stale checks (position_lines first). */
   forApplyStaleCheck?: boolean;
 };
+
+/** AUT-4352: unit of a LABOR plan line that carries a fixed price instead of hours. */
+const FIXED_PRICE_LINE_UNIT = 'pcs';
+
+function plannedLineHours(
+  line: ResolvedPositionPlanLine,
+  isFixedPrice: boolean,
+): Prisma.Decimal {
+  return isFixedPrice
+    ? new Prisma.Decimal(line.durationMinutes ?? 0).div(60).toDecimalPlaces(2)
+    : new Prisma.Decimal(line.quantity);
+}
+
+/** AUT-4352: a fixed price is billed once (unit 'pcs'); the time stays in durationMinutes. */
+function laborLinePricing(
+  labor: {
+    standard_aw: Prisma.Decimal;
+    hourly_rate: Prisma.Decimal;
+    fixed_price_net?: Prisma.Decimal | null;
+  },
+  hours: number,
+) {
+  const fixedPrice = appliedFixedPrice(labor);
+  const unitPriceCents = new Prisma.Decimal(fixedPrice ?? labor.hourly_rate)
+    .mul(100)
+    .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
+    .toNumber();
+  if (fixedPrice !== undefined) {
+    return {
+      quantity: formatQuantityString(1),
+      unit: FIXED_PRICE_LINE_UNIT,
+      unitPriceCents,
+      netCents: unitPriceCents,
+    };
+  }
+  return {
+    quantity: formatQuantityString(hours),
+    unit: 'h',
+    unitPriceCents,
+    netCents: laborNetCents(hours * 60, unitPriceCents),
+  };
+}
 
 @Injectable()
 export class WorkshopPositionPlanService {
@@ -307,6 +351,7 @@ export class WorkshopPositionPlanService {
       });
 
       const isLabor = line.kind === 'LABOR';
+      const isFixedPrice = isLabor && line.unit === FIXED_PRICE_LINE_UNIT;
       const lineItem = await tx.workshopTaskLineItem.create({
         data: {
           tenant_id: tenantId,
@@ -330,14 +375,19 @@ export class WorkshopPositionPlanService {
                 line.catalogItemId,
               )
             : {}),
-          standard_aw: isLabor ? new Prisma.Decimal(line.quantity) : null,
-          hourly_rate_snapshot: isLabor
-            ? new Prisma.Decimal(line.unitPriceCents / 100)
-            : null,
+          is_fixed_price: isFixedPrice,
+          standard_aw: isLabor ? plannedLineHours(line, isFixedPrice) : null,
+          hourly_rate_snapshot:
+            isLabor && !isFixedPrice
+              ? new Prisma.Decimal(line.unitPriceCents / 100)
+              : null,
           deferred_part_reservation:
             !isLabor && line.reservation === 'unbooked',
         },
       });
+      if (!isLabor && line.catalogItemId) {
+        await proposeCoreLines(tx, { tenantId, lineIds: [lineItem.id] });
+      }
 
       if (
         !isLabor &&
@@ -683,6 +733,7 @@ export class WorkshopPositionPlanService {
         description: string;
         standard_aw: Prisma.Decimal;
         hourly_rate: Prisma.Decimal;
+        fixed_price_net?: Prisma.Decimal | null;
       }
     >,
     catalogById: Map<
@@ -737,11 +788,7 @@ export class WorkshopPositionPlanService {
           : awToHours(labor.standard_aw, awMinutes).toNumber();
       const durationMinutes =
         preset?.duration_minutes ?? hoursToDurationMinutes(hours);
-      const unitPriceCents = new Prisma.Decimal(labor.hourly_rate)
-        .mul(100)
-        .toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP)
-        .toNumber();
-      const netCents = laborNetCents(hours * 60, unitPriceCents);
+      const pricing = laborLinePricing(labor, hours);
       return {
         line: {
           presetKey,
@@ -749,10 +796,7 @@ export class WorkshopPositionPlanService {
           laborOperationId: laborId,
           catalogItemId: null,
           description: labor.description,
-          quantity: formatQuantityString(hours),
-          unit: 'h',
-          unitPriceCents,
-          netCents,
+          ...pricing,
           reservation: 'not_applicable',
           durationMinutes,
         },

@@ -9,6 +9,7 @@ import {
   type Customer,
   type Vehicle,
 } from '@prisma/client';
+import { withoutLinesOfCancelledParts } from '../workshop/workshop-core-lines.js';
 import {
   loadDefaultRevenueGroups,
   revenueGroupColumns,
@@ -16,6 +17,7 @@ import {
 } from '../finance/default-revenue-groups.helpers.js';
 import type { DownPaymentSource } from '../invoices/down-payment-settlement.js';
 import type { InvoiceSnapshotV2Margin } from '../invoices/invoice-snapshot-v2.js';
+import { orderPayerRecordOf } from '../invoices/payer/order-payer.js';
 import {
   buildFinalizeFigures,
   findFinalizeLedgerEntries,
@@ -109,7 +111,7 @@ async function workshopOrder(
       tasks: { include: { line_items: true } },
     },
   });
-  const payer = order?.bill_to_customer ?? order?.customer;
+  const payer = order && orderPayerRecordOf(order);
   if (!order || !payer) throw new NotFoundException('Workshop order not found');
   if (
     order.status === WorkshopOrderStatus.INVOICED ||
@@ -118,7 +120,8 @@ async function workshopOrder(
     throw orderClosed();
   }
   const lines = order.tasks.flatMap((task) =>
-    task.line_items
+    // AUT-644: a cancelled part's deposit is not billed, so it is no part of the base.
+    withoutLinesOfCancelledParts(task.line_items)
       .filter(
         (line) =>
           (line.cost_bearer ?? task.cost_bearer) === CostBearer.CUSTOMER,

@@ -116,6 +116,21 @@ Historical AUT-629 documents use `CUSTOMER`, `WARRANTY`, `GOODWILL`, `INTERNAL` 
 
 Off preserves existing single-payer generation for orders that never entered split mode. Enabling requires schema/contract deployment, successful synthetic end-to-end evidence, accountant-approved country/scenario fixtures, and Dejan's demo invoice check. Disabling blocks entry of new split plans but does not hide or mutate existing multi-payer financial history. Existing frozen split orders retain authorized completion/read/credit paths; reject attempts to send them through the legacy single-invoice route. The toggle must warn about active split work and audit its disposition. Once [ADR-0052](../../01-ADR/2026-12-21-controlling-dimensions.md) is implemented, disabling is refused with `422` while any legal entity of the tenant uses cost objects (`cost_object_mode` other than `DISABLED`). No migration/cutover approval follows from this document or from an enabled flag alone.
 
+## Who pays: one rule (AUT-4641)
+
+The cost bearer says why, the payer says who. Code asks `apps/core-api/src/invoices/payer/` and gets the payer with its source; `payer-rule.guard.spec.ts` fails on a hand-written "bill-to, else customer" outside it. Manufacturer, warranty insurer and goodwill never fall back to the driver: without a payer the answer is `MISSING`.
+
+| Question | Cost bearer | Order (first that applies) | Source |
+| --- | --- | --- | --- |
+| Proposal for a new order | Customer | chosen by the user; valid payer of the car on that day (bill-to, else leasing); default payer of the customer; the customer | `EXPLICIT`, `VEHICLE`, `CUSTOMER_DEFAULT`, `CUSTOMER` |
+| Proposal for new work | Warranty, goodwill | running warranty of the car (not for recall or approved work); setting (company and brand, brand, company, general) | `VEHICLE_WARRANTY`, `SETTING` |
+| Fixed payer of a line or task | Warranty, goodwill | payer chosen on the task; the proposal above; nobody | `TASK`, `VEHICLE_WARRANTY`, `SETTING`, `MISSING` |
+| Fixed payer of an order | Customer | stored bill-to of the order; the customer of the order | `ORDER_BILL_TO`, `ORDER_CUSTOMER` |
+| Fixed payer | Internal | nobody, no invoice | `INTERNAL` |
+| Loan car fee without an order | Customer | the customer of the booking | `BOOKING_CUSTOMER` |
+
+A line has no payer of its own: its cost bearer (else the task's) picks the row. Price list, block check, credit limit and invoice draft use the order's fixed payer; one exception is older than this rule: creating an estimate checks the block of the order's customer only, not of its payer. Payment terms come from the invoice's customer. The payer of an issued invoice is read from the invoice and never calculated again. A line ACP adds by itself states its cost bearer: storage fee and booking loan car `CUSTOMER`, loan car return cost the booking's bearer, shop supplies the customer group; a standard fee follows the task of its trigger.
+
 ## Database Impact
 
 ### New Tables / Columns (target design, not present capability)

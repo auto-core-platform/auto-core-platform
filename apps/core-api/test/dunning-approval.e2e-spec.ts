@@ -142,6 +142,11 @@ describe('Dunning approval (e2e)', () => {
     today = viennaToday();
     await fixture.enable(false);
     await setDunning(true);
+    // Approval needs somewhere to pay to (AUT-1084).
+    await prisma.legalEntity.update({
+      where: { id: fixture.ownership.legal_entity_id },
+      data: { iban: fixture.receivingIban },
+    });
   });
 
   afterAll(async () => {
@@ -318,7 +323,8 @@ describe('Dunning approval (e2e)', () => {
     const result = await approved(
       [blocked, pending, changed].map((row) => ({
         invoiceId: row.id,
-        level: 1,
+        // Level 2 is reached by days, but without a sent level 1 the proposal stays at 1.
+        level: row === changed ? 2 : 1,
       })),
     );
 
@@ -387,7 +393,7 @@ describe('Dunning approval (e2e)', () => {
         service.approve(
           {
             legalEntityId: fixture.ownership.legal_entity_id,
-            positions: [{ invoiceId: row.id, level: 3 }],
+            positions: [{ invoiceId: row.id, level: 1 }],
           },
           randomUUID(),
           new Date(instant),
@@ -436,8 +442,24 @@ describe('Dunning approval (e2e)', () => {
       },
     });
 
-    const second = (await approved([{ invoiceId: row.id, level: 2 }]))
-      .notices[0];
+    // AUT-1083: level 2 follows only after level 1 is sent and its deadline has passed.
+    await request(app.getHttpServer())
+      .post(`/api/finance/dunning/notices/${first.id}/send`)
+      .set('Authorization', admin)
+      .send({ channel: 'POST' })
+      .expect(200);
+    const second = (
+      await runWithTenantContext(tenantId, () =>
+        app.get(DunningApprovalService).approve(
+          {
+            legalEntityId: fixture.ownership.legal_entity_id,
+            positions: [{ invoiceId: row.id, level: 2 }],
+          },
+          randomUUID(),
+          new Date(`${addDays(today, 9)}T12:00:00.000Z`),
+        ),
+      )
+    ).notices[0];
     expect(second.fee).toBeNull();
     expect(second.total).toBe('100.00');
     // The database refuses a second holder, whatever the service does.

@@ -7,6 +7,7 @@ import {
   type Vehicle,
   type WorkshopCommandPreset,
 } from '@prisma/client';
+import { appliedFixedPrice } from '../labor/labor-resolve.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LoanerVehiclesAuthorization } from '../loaner-vehicles/loaner-vehicles.authorization.js';
 import {
@@ -64,6 +65,8 @@ type ResolvedPreset = {
   unitPriceCents: number;
   unit: string;
   quantityMilli: number | null;
+  /** AUT-4352: LABOR priced once with the operation's fixed price. */
+  isFixedPrice?: boolean;
 };
 
 type ClarificationPayload = {
@@ -178,13 +181,17 @@ function buildLaborPreset(
     ? context.laborById.get(preset.labor_operation_id)
     : undefined;
   if (!operation || !operation.is_active) return { missingKey: key };
+  const fixedPrice = appliedFixedPrice(operation);
   return {
     preset,
     description: operation.description,
     durationMinutes: preset.duration_minutes,
-    unitPriceCents: Math.round(Number(operation.hourly_rate) * 100),
-    unit: 'h',
+    unitPriceCents: Math.round(
+      Number(fixedPrice ?? operation.hourly_rate) * 100,
+    ),
+    unit: fixedPrice === undefined ? 'h' : 'pcs',
     quantityMilli: null,
+    isFixedPrice: fixedPrice !== undefined,
   };
 }
 
@@ -1210,10 +1217,12 @@ export class WorkshopCommandResolver {
           labor_operation_id: item.preset.labor_operation_id,
           catalog_item_id: null,
           description: item.description,
-          quantity: (duration / 60).toFixed(3),
+          quantity: (item.isFixedPrice ? 1 : duration / 60).toFixed(3),
           unit: item.unit,
           unit_price_cents: item.unitPriceCents,
-          net_cents: Math.round((duration * item.unitPriceCents) / 60),
+          net_cents: item.isFixedPrice
+            ? item.unitPriceCents
+            : Math.round((duration * item.unitPriceCents) / 60),
           reservation: 'not_applicable',
         };
       }

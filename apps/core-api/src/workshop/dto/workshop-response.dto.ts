@@ -1,4 +1,7 @@
-import { PAYER_SOURCES, type PayerSource } from '../workshop-order-payer.js';
+import {
+  PAYER_SOURCES,
+  type PayerSource,
+} from '../../invoices/payer/order-payer.js';
 export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';
@@ -101,6 +104,17 @@ export class WorkshopApprovalLimitCheckDto {
 
   @ApiProperty({ description: 'Gross amount above the limit, "0.00" within.' })
   missing_gross!: string;
+}
+
+export class WorkshopCoreLineSettingsDto {
+  @ApiProperty({ enum: ['AT', 'DE'] })
+  country!: 'AT' | 'DE';
+
+  @ApiProperty()
+  coreValueAt!: boolean;
+
+  @ApiProperty()
+  flatRateFarmer!: boolean;
 }
 
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
@@ -361,6 +375,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'VAT rates a line of this order may carry, by the country of its site (order detail).',
   })
   allowedTaxRates?: number[];
+
+  @ApiProperty({
+    required: false,
+    type: () => WorkshopCoreLineSettingsDto,
+    description: 'AUT-644: which core and Altteil lines the order may offer.',
+  })
+  coreLineSettings?: WorkshopCoreLineSettingsDto;
 
   @ApiProperty({ required: false, type: () => WorkshopInvoiceSummaryDto })
   invoice?: WorkshopInvoiceSummaryDto | null;

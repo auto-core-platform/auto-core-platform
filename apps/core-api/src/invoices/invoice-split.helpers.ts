@@ -1,26 +1,15 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { discountedLineNet } from './line-net.js';
-import { CostBearer, Prisma } from '@prisma/client';
+import { CostBearer, InvoiceLineKind, Prisma } from '@prisma/client';
+import { altteilCoreValue } from './core-lines.js';
 import type { DraftInvoiceLineItemInput } from './invoice-creation.helpers.js';
-import {
-  toIsoDate,
-  validRateSelect,
-} from '../labor/labor-price-group-rate.helpers.js';
+import type { LinePayerChoice } from './payer/third-party-payer.js';
 
 /** AUT-640: a workshop line as the split planner sees it. */
 type SplitSourceLine = DraftInvoiceLineItemInput & {
   id: string;
   customer_share_pct?: Prisma.Decimal | number | string | null;
 };
-
-/** AUT-4587: who a warranty or goodwill line is billed to. `error` = nobody can be picked. */
-export interface LinePayerChoice {
-  payerCustomerId: string | null;
-  laborHourlyRate: Prisma.Decimal | null;
-  /** The payer was chosen on the task, not proposed. */
-  chosen: boolean;
-  error?: ConflictException;
-}
 
 /** Lines of one invoice-to-be: one cost bearer and payer, one warranty claim at most. */
 export interface CostBearerLineGroup {
@@ -76,11 +65,16 @@ function shareFraction(
   return pct.div(100);
 }
 
-/** Hourly labor the payer's price group re-prices (packages keep their price). */
+/** Hourly labor the payer's price group re-prices (packages and fixed prices keep their price). */
 function isHourlyLabor(
-  line: Pick<DraftInvoiceLineItemInput, 'type' | 'package_group_id'>,
+  line: Pick<
+    DraftInvoiceLineItemInput,
+    'type' | 'package_group_id' | 'is_fixed_price'
+  >,
 ) {
-  return line.type === 'LABOR' && !line.package_group_id;
+  return (
+    line.type === 'LABOR' && !line.package_group_id && !line.is_fixed_price
+  );
 }
 
 /**
@@ -130,9 +124,38 @@ export function splitGoodwillLine<T extends SplitSourceLine>(
       customer_share_pct: null,
     };
   };
-  return {
+  return withSharedCoreValue(line, fraction, {
     customer: part(customerNet, CostBearer.CUSTOMER),
     goodwill: part(goodwillNet, CostBearer.GOODWILL),
+  });
+}
+
+/**
+ * AUT-644: the Altteil base belongs to the whole part line, so it is worked out once and split by the same
+ * share; the goodwill part takes the remainder.
+ */
+function withSharedCoreValue<T extends SplitSourceLine>(
+  line: T,
+  fraction: Prisma.Decimal,
+  parts: { customer: T | null; goodwill: T | null },
+): { customer: T | null; goodwill: T | null } {
+  const { customer, goodwill } = parts;
+  if (line.line_kind !== InvoiceLineKind.PART_EXCHANGE) return parts;
+  if (!customer || !goodwill) return parts;
+  const { coreValue } = altteilCoreValue({
+    actualCoreValue:
+      line.core_value_net == null
+        ? null
+        : new Prisma.Decimal(line.core_value_net),
+    listUnitPrice:
+      line.catalog_item?.retail_price ??
+      new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0),
+    quantity: new Prisma.Decimal(line.quantity),
+  });
+  const share = coreValue.mul(fraction).toDecimalPlaces(CENTS, ROUND);
+  return {
+    customer: { ...customer, core_value_net: share },
+    goodwill: { ...goodwill, core_value_net: coreValue.sub(share) },
   };
 }
 
@@ -214,88 +237,6 @@ export function splitLinesByCostBearer(
     ),
     internalLines,
   };
-}
-
-export interface CostBearerPayerResolution {
-  payerCustomerId: string;
-  laborHourlyRate: Prisma.Decimal | null;
-}
-
-type PriceGroupRow = {
-  hourly_rate: Prisma.Decimal;
-  is_active: boolean;
-  rates?: { hourly_rate: Prisma.Decimal }[];
-} | null;
-
-export type PayerRow = {
-  brand_id: number | null;
-  /** AUT-4587: null or absent = every company. */
-  legal_entity_id?: string | null;
-  payer_customer_id: string;
-  labor_price_group: PriceGroupRow;
-};
-
-export function laborRateOf(group: PriceGroupRow): Prisma.Decimal | null {
-  return group?.is_active
-    ? (group.rates?.[0]?.hourly_rate ?? group.hourly_rate)
-    : null;
-}
-
-/** Company and brand (3), brand (2), company (1), general (0): the rows of the most exact level. */
-export function mostExactPayerRows<
-  T extends Pick<PayerRow, 'brand_id' | 'legal_entity_id'>,
->(rows: T[], vehicleBrandId: number | null, legalEntityId: string | null): T[] {
-  const rank = (row: T) =>
-    (row.brand_id === null ? 0 : 2) + (row.legal_entity_id ? 1 : 0);
-  const fitting = rows.filter(
-    (row) =>
-      (row.brand_id === null || row.brand_id === vehicleBrandId) &&
-      (!row.legal_entity_id || row.legal_entity_id === legalEntityId),
-  );
-  const best = Math.max(...fitting.map(rank));
-  return fitting.filter((row) => rank(row) === best);
-}
-
-/** The most exact configured payer wins; none = blocked, never guessed. */
-export function pickCostBearerPayer(
-  rows: PayerRow[],
-  bearer: CostBearer,
-  vehicleBrandId: number | null,
-  legalEntityId: string | null = null,
-): CostBearerPayerResolution {
-  const candidates = mostExactPayerRows(rows, vehicleBrandId, legalEntityId);
-  if (candidates.length === 0) {
-    throw new ConflictException({
-      code: 'COST_BEARER_PAYER_MISSING',
-      message: `No payer is configured for cost bearer ${bearer}. Configure a payer before invoicing.`,
-    });
-  }
-  if (candidates.length > 1) {
-    throw new ConflictException({
-      code: 'COST_BEARER_PAYER_AMBIGUOUS',
-      message: `Several payers are configured for cost bearer ${bearer}.`,
-    });
-  }
-  const [payer] = candidates;
-  return {
-    payerCustomerId: payer.payer_customer_id,
-    laborHourlyRate: laborRateOf(payer.labor_price_group),
-  };
-}
-
-export function payerRowSelect() {
-  return {
-    brand_id: true,
-    legal_entity_id: true,
-    payer_customer_id: true,
-    labor_price_group: {
-      select: {
-        hourly_rate: true,
-        is_active: true,
-        rates: validRateSelect(toIsoDate(new Date())),
-      },
-    },
-  } as const;
 }
 
 /** Payer price group (e.g. warranty rate) replaces the hourly price of hourly labor lines. */

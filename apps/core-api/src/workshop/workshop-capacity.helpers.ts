@@ -29,6 +29,7 @@ import {
   openSegments,
   type TimeWindow,
 } from './workshop-planner.window.js';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 
 export const CAPACITY_DAY_COUNT = 7;
 
@@ -805,10 +806,7 @@ export function plannedLaborHoursOnDay(
     tasks: {
       status?: string;
       mechanic_id?: string | null;
-      line_items: {
-        type: string;
-        quantity: Prisma.Decimal | number | string;
-      }[];
+      line_items: CapacityLine[];
     }[];
   },
   week: Pick<CapacityWindow, 'timezone' | 'today' | 'hoursFor'>,
@@ -865,18 +863,21 @@ export function plannedLaborHoursOnDay(
   };
 }
 
+type CapacityLine = Parameters<typeof laborLineHours>[0] & { type: string };
+
+/** LABOR hours per line, under `quantity` as the capacity rows read them. */
 function laborQuantities(
-  lineItems: { type: string; quantity: Prisma.Decimal | number | string }[],
+  lineItems: CapacityLine[],
 ): { quantity: Prisma.Decimal }[] {
   return lineItems
     .filter((item) => item.type === 'LABOR')
-    .map((item) => ({ quantity: new Prisma.Decimal(item.quantity) }));
+    .map((item) => ({ quantity: laborLineHours(item) }));
 }
 
 /** Total LABOR hours of an order's tasks, as the capacity grid counts them (one source). */
 export function plannedLaborHoursOf(
   tasks: {
-    line_items: { type: string; quantity: Prisma.Decimal | number | string }[];
+    line_items: CapacityLine[];
   }[],
 ): number {
   return roundHours(

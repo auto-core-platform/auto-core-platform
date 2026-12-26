@@ -15,7 +15,11 @@ import {
   usePendingLeave,
   useUpdateLeaveSettings,
 } from '@/api/hr'
+import type { LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
+import { LeavePendingDetails } from '@/components/hr/LeavePendingDetails'
+import type { EmployeeRemainingLeave } from '@/components/hr/TeamLeaveRest'
+import { type PendingLeaveContext, usePendingLeaveContext } from '@/components/hr/usePendingLeaveContext'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { canManageHr } from '@/features/actions/action-role-predicates'
@@ -34,19 +38,29 @@ import { formatIsoDateOnly } from '@/lib/format'
 type LeavePendingRequestsProps = {
   /** Average workday minutes per employee (days instead of minutes). */
   averageWorkdayMinutes: (employeeId: string) => number
+  /** Current remaining leave per employee; unknown without figures. */
+  remainingLeave: (employeeId: string) => EmployeeRemainingLeave | undefined
+  timezone: string
+  /** True until the employee list (source of the remaining leave) has settled. */
+  employeesLoading: boolean
+  /** Shows the given date in the team calendar. */
+  onShowPeriod: (startOn: string) => void
 }
 
-type LeavePendingSectionProps = {
-  employees: readonly { id: string; averageWorkdayMinutes?: number }[]
+type LeavePendingSectionProps = Pick<LeavePendingRequestsProps, 'timezone' | 'employeesLoading' | 'onShowPeriod'> & {
+  employees: readonly Pick<LeaveEmployee, 'id' | 'averageWorkdayMinutes' | 'remainingLeave'>[]
 }
 
 /** The approval section for managers only; other roles never load the open requests. */
-export function LeavePendingSection({ employees }: LeavePendingSectionProps) {
+export function LeavePendingSection({ employees, ...props }: LeavePendingSectionProps) {
   const access = useAccess()
   if (!canManageHr(access)) return null
+  const find = (employeeId: string) => employees.find((employee) => employee.id === employeeId)
   return (
     <LeavePendingRequests
-      averageWorkdayMinutes={(employeeId) => employees.find((employee) => employee.id === employeeId)?.averageWorkdayMinutes ?? 0}
+      {...props}
+      averageWorkdayMinutes={(employeeId) => find(employeeId)?.averageWorkdayMinutes ?? 0}
+      remainingLeave={(employeeId) => find(employeeId)?.remainingLeave}
     />
   )
 }
@@ -62,16 +76,24 @@ function toRecord(request: LeaveRequest): HrLeaveDecisionRecord {
 function PendingRow({
   request,
   avgMinutes,
+  remaining,
+  facts,
+  onShowPeriod,
   context,
   actions,
 }: {
   request: LeaveRequest
   avgMinutes: number
+  remaining: EmployeeRemainingLeave | undefined
+  facts: PendingLeaveContext
+  onShowPeriod: (startOn: string) => void
   context: HrLeaveDecisionContext
   actions: ReturnType<typeof useDecisionActions>
 }) {
+  const { t } = useTranslation('hr')
   const access = useAccess()
   const record = toRecord(request)
+  const period = `${formatIsoDateOnly(request.startOn)}–${formatIsoDateOnly(request.endOn)}`
   return (
     <li
       data-testid={`leave-pending-${request.id}`}
@@ -79,14 +101,23 @@ function PendingRow({
       data-row-id={request.id}
       className='flex flex-wrap items-center justify-between gap-3 rounded-md border p-3'
     >
-      <div className='min-w-0 space-y-0.5'>
+      <div className='min-w-0 grow basis-64 space-y-0.5'>
         <p className='truncate text-sm font-medium'>{request.employee?.name}</p>
         <p className='text-sm text-muted-foreground'>
-          {formatIsoDateOnly(request.startOn)}–{formatIsoDateOnly(request.endOn)}
+          <button
+            type='button'
+            data-action-exempt='ui-state'
+            className='inline-flex min-h-11 items-center text-foreground underline underline-offset-4'
+            aria-label={t('leave.pending.showInCalendar', { period })}
+            onClick={() => onShowPeriod(request.startOn)}
+          >
+            {period}
+          </button>
           {' · '}
           <LeaveMinutesSummary minutes={request.minutesCharged ?? 0} avgMinutesPerWorkday={avgMinutes} />
         </p>
         {request.note ? <p className='truncate text-sm text-muted-foreground'>{request.note}</p> : null}
+        <LeavePendingDetails request={request} context={facts} remaining={remaining} avgMinutes={avgMinutes} />
       </div>
       <div className='flex gap-2 max-sm:w-full max-sm:[&_button]:min-h-11 max-sm:[&_button]:flex-1'>
         <RegistryActionButton action={actions.approve} record={record} runContext={context} access={access} size='sm' showIcon={false} />
@@ -172,37 +203,42 @@ function LeaveApprovalToggle() {
   )
 }
 
-function LeavePendingList({
-  pending,
-  averageWorkdayMinutes,
-  context,
-  actions,
-}: {
+type LeavePendingListProps = LeavePendingRequestsProps & {
   pending: LeaveRequest[]
-  averageWorkdayMinutes: (employeeId: string) => number
   context: HrLeaveDecisionContext
   actions: ReturnType<typeof useDecisionActions>
-}) {
+}
+
+function LeavePendingRows({ pending, timezone, employeesLoading, averageWorkdayMinutes, remainingLeave, ...rowProps }: LeavePendingListProps) {
+  const facts = usePendingLeaveContext(pending, timezone, employeesLoading)
+  return (
+    <ul className='space-y-2'>
+      {pending.map((request) => (
+        <PendingRow
+          key={request.id}
+          request={request}
+          avgMinutes={averageWorkdayMinutes(request.employeeId)}
+          remaining={remainingLeave(request.employeeId)}
+          facts={facts}
+          {...rowProps}
+        />
+      ))}
+    </ul>
+  )
+}
+
+function LeavePendingList(props: LeavePendingListProps) {
   const { t } = useTranslation('hr')
-  if (pending.length === 0) return null
+  const count = props.pending.length
+  if (count === 0) return null
 
   return (
     <div className='space-y-3' data-testid='leave-pending-list'>
       <div>
-        <h3 className='text-lg font-semibold'>{t('leave.pending.title', { count: pending.length })}</h3>
+        <h3 className='text-lg font-semibold'>{t('leave.pending.title', { count })}</h3>
         <SiteScopeNote href={APP_ROUTE_PATHS.hrLeave} />
       </div>
-      <ul className='space-y-2'>
-        {pending.map((request) => (
-          <PendingRow
-            key={request.id}
-            request={request}
-            avgMinutes={averageWorkdayMinutes(request.employeeId)}
-            context={context}
-            actions={actions}
-          />
-        ))}
-      </ul>
+      <LeavePendingRows {...props} />
     </div>
   )
 }
@@ -263,7 +299,7 @@ function LeaveManagerNoticesList() {
  * Manager section: the tenant setting "Urlaub braucht Freigabe" and, only while requests are open, "N offene Anträge"
  * with approve/reject (registry actions, also in Cmd+K), plus unread employee cancellations of approved leave.
  */
-export function LeavePendingRequests({ averageWorkdayMinutes }: LeavePendingRequestsProps) {
+export function LeavePendingRequests(props: LeavePendingRequestsProps) {
   const { t } = useTranslation('hr')
   const access = useAccess()
   const pendingQuery = usePendingLeave(true)
@@ -294,8 +330,8 @@ export function LeavePendingRequests({ averageWorkdayMinutes }: LeavePendingRequ
     <section className='space-y-4' aria-label={t('leave.pending.sectionLabel')} data-testid='leave-pending-section'>
       <LeaveApprovalToggle />
       <LeavePendingList
+        {...props}
         pending={pending}
-        averageWorkdayMinutes={averageWorkdayMinutes}
         context={context}
         actions={actions}
       />

@@ -11,7 +11,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 export const PACKAGE_ITEM_GRID = 'grid grid-cols-2 gap-2 sm:grid-cols-[8rem_1fr_6rem_6rem_auto]'
 const TYPES: readonly PackageItemType[] = ['LABOR', 'PART', 'TEXT']
 
-type OperationHit = { id: string; code: string; description: string; hourlyRate: number }
+type OperationHit = { id: string; code: string; description: string; hourlyRate: number; fixedPriceNet?: number | null }
 
 function OperationHitList({ id, rows, value, onPick }: { id: string; rows: OperationHit[]; value: string; onPick: (op: OperationHit) => void }) {
   const { t } = useTranslation('settings')
@@ -58,9 +58,9 @@ function OperationSearchInput({ value, label, invalid, errorId, onChange }: { va
         value={value}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        onChange={(e) => onChange({ ref: e.target.value, masterPrice: '' })}
+        onChange={(e) => onChange({ ref: e.target.value, masterPrice: '', masterPriceIsFixed: false })}
       />
-      {showList ? <OperationHitList id={listId} rows={rows} value={value} onPick={(op) => { onChange({ ref: op.code, masterPrice: String(op.hourlyRate) }); setOpen(false) }} /> : null}
+      {showList ? <OperationHitList id={listId} rows={rows} value={value} onPick={(op) => { onChange({ ref: op.code, masterPrice: String(op.fixedPriceNet ?? op.hourlyRate), masterPriceIsFixed: op.fixedPriceNet != null }); setOpen(false) }} /> : null}
     </div>
   )
 }

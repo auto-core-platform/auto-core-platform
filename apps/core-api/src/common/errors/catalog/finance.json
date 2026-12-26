@@ -50,11 +50,35 @@
     "public": true,
     "note": "AUT-2595: a default revenue group must be an active group of the tenant."
   },
+  "DUNNING_BANK_DETAILS_MISSING": {
+    "en": "Add the legal entity's bank details (IBAN) before approving dunning notices.",
+    "de": "Vor der Freigabe die Bankverbindung (IBAN) der Gesellschaft hinterlegen.",
+    "public": true,
+    "note": "AUT-1084."
+  },
   "DUNNING_BLOCK_REASON_REQUIRED": {
     "en": "A dunning block requires a reason.",
     "de": "Für eine Mahnsperre ist ein Grund erforderlich.",
     "public": true,
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
+  },
+  "DUNNING_NOTICE_ALREADY_SENT": {
+    "en": "This dunning notice is already marked as sent.",
+    "de": "Diese Mahnung ist bereits als versendet markiert.",
+    "public": true,
+    "note": "AUT-1083."
+  },
+  "DUNNING_NOTICE_CANCELLED": {
+    "en": "This dunning notice is cancelled.",
+    "de": "Diese Mahnung ist storniert.",
+    "public": true,
+    "note": "AUT-1083."
+  },
+  "DUNNING_NOTICE_HAS_LATER": {
+    "en": "Cancel the later dunning notice first.",
+    "de": "Zuerst die spätere Mahnung stornieren.",
+    "public": true,
+    "note": "AUT-1083."
   },
   "EXPORT_AMOUNT_UNWRITABLE": {
     "en": "A document amount cannot be written to the export file.",

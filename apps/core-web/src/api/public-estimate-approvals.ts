@@ -67,6 +67,8 @@ export interface PublicEstimateView {
     net: string
     tax: string
     gross: string
+    /** AUT-4352: a labor line at a fixed price; its quantity is not hours. */
+    is_fixed_price?: boolean
   }>
   totals: {
     total_net: string

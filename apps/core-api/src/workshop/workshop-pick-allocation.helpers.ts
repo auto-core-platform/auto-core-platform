@@ -339,6 +339,10 @@ export async function findLatestInboundCosts(
           item_id: pair.item_id,
           location_id: pair.location_id,
           type: TransactionType.PURCHASE_RECEIPT,
+          // Neither a counter-booking nor a reversed receipt (e.g. a typo price) sets the cost.
+          quantity: { gt: 0 },
+          reversal_of_transaction_id: null,
+          reversed_by: { none: {} },
         },
         {
           item_id: pair.item_id,

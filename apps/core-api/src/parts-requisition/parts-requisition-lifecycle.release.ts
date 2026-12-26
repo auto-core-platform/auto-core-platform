@@ -1,3 +1,4 @@
+import { syncLinkedCoreLines } from '../workshop/workshop-core-lines.js';
 import {
   ConflictException,
   NotFoundException,
@@ -349,6 +350,7 @@ export async function syncLineItemStatusAfterRelease(
     )?.workshop_task_id;
 
   if (taskId) {
+    await syncLinkedCoreLines(tx, tenantId, taskId);
     const versionUpdate = await tx.workshopTask.updateMany({
       where: { id: taskId, tenant_id: tenantId },
       data: { line_items_version: { increment: 1 } },

@@ -1744,7 +1744,8 @@
         "aw": "AW ab 0 angeben",
         "rate": "Stundensatz über 0 angeben",
         "duplicate": "Code bereits vergeben",
-        "internalCost": "Kostensatz ab 0 angeben"
+        "internalCost": "Kostensatz ab 0 angeben",
+        "fixedPrice": "Festpreis ungültig"
       },
       "bulk": {
         "open": "Stundensatz ändern",
@@ -1754,7 +1755,9 @@
         "apply": "Anwenden",
         "applied": "Stundensatz geändert",
         "note": "Gilt für aktive Werte im Filter. Bestehende Auftragspositionen behalten ihren Satz.",
-        "noteAria": "Hinweis zur Sammeländerung"
+        "noteAria": "Hinweis zur Sammeländerung",
+        "skippedFixed_one": "{{count}} Festpreis übersprungen",
+        "skippedFixed_other": "{{count}} Festpreise übersprungen"
       },
       "toast": {
         "saved": "Arbeitswert gespeichert",
@@ -1762,7 +1765,11 @@
         "loadFailed": "Arbeitswerte nicht geladen",
         "bulkFailed": "Stundensatz nicht geändert"
       },
-      "internalCost": "Interner Kostensatz (€/h)"
+      "internalCost": "Interner Kostensatz (€/h)",
+      "fixedPrice": "Festpreis netto (0 = kostenlos)",
+      "fixedFollowsGroup": "Preisgruppe gilt statt Festpreis",
+      "freeOfCharge": "Kostenlos",
+      "fixedPriceValue": "Festpreis {{price}}"
     },
     "priceGroups": {
       "title": "Preisgruppen",
@@ -2311,6 +2318,10 @@
           "info": "Schreibt Leistungsdatum und Steuerperiode von Rechnungen und Gutschriften in die DATEV-Datei. Rechnungen zählen im Leistungsmonat, Gutschriften in ihrem Belegmonat. Vorher einen Testimport machen."
         }
       },
+      "bookingRows": {
+        "label": "Je Position buchen",
+        "note": "Aus: eine Zeile je Beleg, Konto und Steuersatz."
+      },
       "rzl": {
         "title": "RZL-Exportkonfiguration",
         "useSuggested": "Vorgeschlagene Codes 20 / 13 / 10 verwenden",
@@ -2339,6 +2350,12 @@
             "openItemMode": "OP_MODUS: E offen, M vermindert",
             "costCenter": "KOSTENSTELLE: immer leer"
           }
+        },
+        "taxCaseSteuercodes": {
+          "icSupply": "Steuercode ig. Lieferung",
+          "reverseCharge": "Steuercode Reverse Charge",
+          "export": "Steuercode Ausfuhr",
+          "thirdCountryService": "Steuercode Drittland-Leistung"
         }
       },
       "mappings": {
@@ -2359,7 +2376,14 @@
         "fixedCategories": {
           "labor": "Arbeitswerte / Werkstattleistungen",
           "manual_line": "Freie Rechnungspositionen",
-          "vehicle_margin": "Differenzbesteuerung Fahrzeuge"
+          "vehicle_margin": "Differenzbesteuerung Fahrzeuge",
+          "core_charge": "Altteilpfand",
+          "core_refund": "Altteilpfand Rückzahlung",
+          "altteil_vat": "Umsatzsteuer auf Altteile",
+          "taxCaseIcSupply": "Innergemeinschaftliche Lieferung",
+          "taxCaseReverseCharge": "Reverse Charge",
+          "taxCaseExport": "Ausfuhr Drittland",
+          "taxCaseThirdCountryService": "Leistung an Firma im Drittland"
         },
         "missingNamed_one": "Erlöskonto bei {{count}} Gruppe",
         "missingNamed_other": "Erlöskonten bei {{count}} Gruppen",
@@ -2552,6 +2576,13 @@
         "price": "Preis fehlt oder ist ungültig",
         "sitePrice": "Standortpreis ist ungültig"
       }
+    },
+    "coreValue": {
+      "enabled": "Wert des Altteils besteuern",
+      "infoLabel": "Hinweis zum Wert des Altteils",
+      "info": "Ermöglicht in Werkstattaufträgen die manuelle steuerpflichtige Zeile „Wert Altteil (Tausch)“. Der Wert wird immer selbst eingegeben. Ob diese Besteuerung für Ihren Betrieb richtig ist, klärt Ihre Steuerberatung.",
+      "saved": "Einstellung gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
     }
   },
   "accountingExport": {

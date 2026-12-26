@@ -9,6 +9,7 @@ import {
   mockEmptyPlanner,
   mockHrLeave,
   ME_ID,
+  OTHER_ID,
   trackErrors,
   type HrLeaveMockState,
 } from './fixtures/hr-leave'
@@ -159,6 +160,67 @@ test('WHEN a decision was already made elsewhere THEN the DE error shows and the
   await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
   expect(state.decided).toBeNull()
   await testInfo.attach('leave-decide-conflict-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-3087: WHEN a manager reads an open request THEN absences, orders and rest show and the period opens its week (390px)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const state = await setup(page, 'team')
+  const { startOn, endOn } = state.pending[0]!
+  const colleague = (id: string, name: string, status = 'BOOKED') => ({
+    ...leaveBooking('team', startOn, status),
+    id,
+    employeeId: id,
+    endOn,
+    employee: { id, name },
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) =>
+    route.fulfill(json([...state.pending, colleague('emp-b', 'Stefan Wallner'), colleague('emp-c', 'Anna Berger', 'REQUESTED')])),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([{ id: 'site-1', name: 'Wien' }])))
+  await mockEmptyPlanner(page, [
+    {
+      orderId: 'order-61',
+      orderNumber: 'WO-2026-0061',
+      occupancyKind: 'BOOKING',
+      mechanicId: OTHER_ID,
+      mechanicName: 'Florian Brandl',
+      scheduledStartAt: `${endOn}T08:00:00.000Z`,
+    },
+  ])
+  await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+    route.fulfill(
+      json({
+        data: [
+          {
+            id: OTHER_ID,
+            name: 'Florian Brandl',
+            role: 'MECHANIC',
+            isActive: true,
+            averageWorkdayMinutes: 480,
+            remainingLeaveMinutes: 9360,
+            leaveBalanceYear: Number(startOn.slice(0, 4)),
+          },
+        ],
+        meta: { total: 1, page: 1, limit: 100, totalPages: 1 },
+      }),
+    ),
+  )
+  await new AutoCorePage(page, '').navigate('/hr/leave')
+
+  const row = page.getByTestId(`leave-pending-${BOOKING_ID}`)
+  await expect(row).toContainText('Gleichzeitig weg: Stefan Wallner')
+  await expect(row).toContainText('Ebenfalls beantragt: Anna Berger')
+  await expect(row.getByRole('link', { name: /WO-2026-0061/ })).toHaveAttribute('href', `/workshop/planner?date=${endOn}`)
+  await expect(row).toContainText('Rest danach: 19,5 Tage')
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await testInfo.attach('leave-pending-decision-facts-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await row.getByRole('button', { name: /im Teamkalender zeigen/ }).click()
+  await expect(page).toHaveURL(new RegExp(`month=${startOn.slice(0, 7)}`))
+  await expect(page.getByTestId(`leave-head-${startOn}`)).toBeInViewport()
+  await testInfo.attach('leave-pending-period-in-calendar-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors).toEqual([])
 })
 
 test('WHEN a manager switches "Urlaub braucht Freigabe" THEN the tenant setting is saved', async ({ page }, testInfo) => {

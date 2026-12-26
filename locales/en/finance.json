@@ -1798,6 +1798,9 @@
       "AMOUNT_EXACT": "Amount {{value}}",
       "CONTRACT_NO_IN_REFERENCE": "Contract {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
+      "INVOICE_NO_AMBIGUOUS": "Unclear {{value}}",
+      "PLATE_IN_REFERENCE": "Plate {{value}}",
+      "ORDER_NO_IN_REFERENCE": "Order {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",
       "IBAN_MATCHES_VENDOR": "IBAN {{value}}",
@@ -1858,7 +1861,7 @@
     "manual": {
       "heading": "Search another invoice",
       "searchLabel": "Search invoice",
-      "placeholder": "Number, customer or amount",
+      "placeholder": "Number, customer, plate, amount",
       "searching": "Searching…",
       "noResults": "No open invoice found.",
       "searchFailed": "Search failed.",
@@ -2925,6 +2928,25 @@
     },
     "loadFailed": "Cancellations could not be loaded.",
     "saveFailed": "Could not be saved."
+  },
+  "recapitulativeStatement": {
+    "title": "EC sales list",
+    "hintLabel": "About the EC sales list",
+    "info": "Tax-free intra-community supplies and reverse-charge services per VAT ID, net, less credit notes. Period by document date.",
+    "from": "From month",
+    "to": "To month",
+    "empty": "Nothing to report.",
+    "failed": "The list could not be loaded.",
+    "export": "Download CSV",
+    "sellerUid": "Own VAT ID",
+    "customerUid": "Customer VAT ID",
+    "customer": "Customer",
+    "kindLabel": "Kind",
+    "amount": "Net amount EUR",
+    "kind": {
+      "SUPPLY": "Goods",
+      "SERVICE": "Service"
+    }
   },
   "otherBrand": {
     "title": "Brand not assigned",

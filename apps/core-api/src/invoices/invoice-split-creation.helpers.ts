@@ -8,7 +8,8 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import {
   assertOrderInvoiceable,
-  buildDraftInvoiceLineItem,
+  altteilContext,
+  buildDraftInvoiceItems,
   buildDraftInvoiceLinesFromOrder,
   calculateInvoiceTotals,
   type DraftInvoiceLineItemInput,
@@ -32,12 +33,13 @@ import {
   loadPayerBook,
   paidFromSettings,
   PAID_BY_THIRD_PARTY,
-} from './warranty-payer.helpers.js';
+} from './payer/third-party-payer.js';
 import {
   loadLineTaxContext,
   withLineTaxRates,
   type LineTaxContext,
 } from './line-tax-rate.js';
+import { withAltteilVatLines } from './core-lines.js';
 import {
   loadShopSuppliesSettings,
   withShopSupplies,
@@ -52,6 +54,8 @@ import {
   billedLineFilter,
   invoicesOfCurrentRound,
 } from './invoice-billing-rounds.helpers.js';
+import { orderPayerOf } from './payer/order-payer.js';
+import { fixedLinePayer } from './payer/who-pays.js';
 
 export const INVOICE_DRAFT_PAYER_CHANGED_CODE = 'INVOICE_DRAFT_PAYER_CHANGED';
 
@@ -111,11 +115,13 @@ async function taggedBillableLines(
       _warrantyClaimId: task.warranty_claim_id ?? null,
     };
     if (!book || !PAID_BY_THIRD_PARTY.includes(bearer)) return tagged;
-    const _payer = book.resolve(
+    const { choice: _payer } = fixedLinePayer({
       bearer,
-      task.payer_customer_id ?? null,
-      paidFromSettings(task, line, approved),
-    );
+      order,
+      taskPayerId: task.payer_customer_id ?? null,
+      book,
+      fromSettings: paidFromSettings(task, line, approved),
+    });
     return { ...tagged, _payer };
   });
 }
@@ -244,7 +250,7 @@ function payerOfGroup(params: SplitParams, group: CostBearerLineGroup) {
   const { order } = params;
   if (group.costBearer === CostBearer.CUSTOMER) {
     return {
-      payerCustomerId: (order.bill_to_customer_id ?? order.customer_id)!,
+      payerCustomerId: orderPayerOf(order).customerId!,
       laborHourlyRate: null,
     };
   }
@@ -265,7 +271,15 @@ function groupLinesAndPayer(params: SplitParams, group: CostBearerLineGroup) {
     group.costBearer === CostBearer.GOODWILL
       ? billable
       : applyPayerLaborRate(billable, payer.laborHourlyRate);
-  return { payer, lines: withLineTaxRates(lines, params.tax) };
+  // AUT-644: only the order's own payer can be a § 24 farmer.
+  const altteil = altteilContext(
+    group.costBearer === CostBearer.CUSTOMER ? params.order : {},
+    params.tax,
+  );
+  return {
+    payer,
+    lines: withAltteilVatLines(withLineTaxRates(lines, params.tax), altteil),
+  };
 }
 
 async function createDraftForGroup(
@@ -277,9 +291,7 @@ async function createDraftForGroup(
   const { payer, lines } = groupLinesAndPayer(params, group);
   return persistDraftInvoice(tx, {
     order,
-    itemsData: lines.map((line, index) =>
-      buildDraftInvoiceLineItem(line, index, tenantId, params.tax.defaults),
-    ),
+    itemsData: buildDraftInvoiceItems(lines, tenantId, params.tax.defaults),
     totals: calculateInvoiceTotals(lines),
     tenantId,
     orderSiteId,

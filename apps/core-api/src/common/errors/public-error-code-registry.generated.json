@@ -136,6 +136,10 @@
       "public": true,
       "params": []
     },
+    "ALTTEIL_VAT_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "ANNAHME_CHECK": {
       "public": false,
       "params": []
@@ -941,6 +945,22 @@
       "public": true,
       "params": []
     },
+    "CORE_AMOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CORE_LINE_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "CORE_LINE_NOT_EXCHANGE_PART": {
+      "public": true,
+      "params": []
+    },
+    "CORE_VALUE_AT_NOT_ENABLED": {
+      "public": true,
+      "params": []
+    },
     "COST_BEARER_PAYER_AMBIGUOUS": {
       "public": true,
       "params": []
@@ -1325,6 +1345,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOM_FIELD_KEY_RESERVED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOM_FIELD_LIMIT_EXCEEDED": {
       "public": true,
       "params": []
@@ -1443,7 +1467,23 @@
       "public": true,
       "params": []
     },
+    "DUNNING_BANK_DETAILS_MISSING": {
+      "public": true,
+      "params": []
+    },
     "DUNNING_BLOCK_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_ALREADY_SENT": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_HAS_LATER": {
       "public": true,
       "params": []
     },
@@ -1464,6 +1504,16 @@
       "params": [
         "employeeName"
       ]
+    },
+    "EMPLOYEE_HANDOVER_MECHANIC_NOT_AT_SITE": {
+      "public": true,
+      "params": [
+        "siteName"
+      ]
+    },
+    "EMPLOYEE_HANDOVER_SITES_CHANGED": {
+      "public": true,
+      "params": []
     },
     "EMPLOYEE_HAS_HR_RECORDS": {
       "public": true,
@@ -1493,9 +1543,22 @@
         "count"
       ]
     },
+    "EMPLOYEE_LABOR_RUNNING": {
+      "public": true,
+      "params": [
+        "employeeName"
+      ]
+    },
     "EMPLOYEE_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED": {
+      "public": true,
+      "params": [
+        "employeeName",
+        "count"
+      ]
     },
     "EMPLOYEE_USER_ALREADY_LINKED": {
       "public": true,
@@ -2338,6 +2401,10 @@
       "params": []
     },
     "IMPORT_INVALID_ENTITY_TYPE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_FIXED_PRICE": {
       "public": true,
       "params": []
     },
@@ -3355,6 +3422,14 @@
       "public": true,
       "params": []
     },
+    "INVOICE_TAX_CASE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_TAX_CASE_VIES_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_TOTAL_NEGATIVE": {
       "public": true,
       "params": []
@@ -3382,6 +3457,10 @@
       "params": []
     },
     "LABOR_FITMENT_STANDARD_AW_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_FIXED_PRICE_DIFFERS": {
       "public": false,
       "params": []
     },
@@ -3953,6 +4032,10 @@
       "params": []
     },
     "MARGIN_RULE_PRIORITY_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
+    "MARGIN_SCHEME_CORE_LINE": {
       "public": true,
       "params": []
     },
@@ -5743,6 +5826,24 @@
       "params": [
         "max"
       ]
+    },
+    "STOCK_RECEIPT_REVERSAL_CONSUMED": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_RECEIPT_REVERSAL_NOT_MANUAL": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_RECEIPT_REVERSAL_PURCHASE_ORDER": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
+    "STOCK_RECEIPT_REVERSAL_RESERVED": {
+      "public": true,
+      "params": []
     },
     "STOCK_TRANSFER_ACCEPT_BIN_REQUIRED": {
       "public": true,

@@ -202,7 +202,16 @@ describe('dunning proposal build', () => {
     it('groups per customer with the highest position level', () => {
       const notices = groupNotices(
         entries(
-          [invoice('a', '2026-06-01'), invoice('b', '2026-05-10')],
+          [
+            invoice('a', '2026-06-01'),
+            invoice('b', '2026-05-10', {
+              dunning_state: {
+                current_level: 1,
+                blocked: false,
+                block_until: null,
+              },
+            }),
+          ],
           ctx('2026-06-29'),
         ),
         LEVELS,
@@ -211,7 +220,8 @@ describe('dunning proposal build', () => {
       expect(notices[0].level).toBe(2);
       expect(notices[0].positions.map((p) => p.level).sort()).toEqual([1, 2]);
       expect(notices[0].outstandingTotal.toFixed(2)).toBe('240.00');
-      expect(notices[0].feeTotal.toFixed(2)).toBe('80.00');
+      // Only the first fee-bearing notice of an invoice carries the flat fee.
+      expect(notices[0].feeTotal.toFixed(2)).toBe('40.00');
     });
 
     it('gives a level-0 reminder no fee, private or company', () => {

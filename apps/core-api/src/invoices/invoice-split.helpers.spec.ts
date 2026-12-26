@@ -5,10 +5,10 @@ import {
   buildInternalSettlementSummary,
   effectiveLineCostBearer,
   hasNonCustomerCostBearer,
-  pickCostBearerPayer,
   splitGoodwillLine,
   splitLinesByCostBearer,
 } from './invoice-split.helpers.js';
+import { pickCostBearerPayer } from './payer/third-party-payer.js';
 import { calculateInvoiceTotals } from './invoice-creation.helpers.js';
 
 type SplitLine = Parameters<typeof splitGoodwillLine>[0];
@@ -106,6 +106,23 @@ describe('invoice-split.helpers', () => {
       );
       expect(full.goodwill).toBeNull();
       expect(full.customer).not.toBeNull();
+    });
+
+    it('works out the Altteil base once per part line and splits it by the share', () => {
+      const exchange = line('x', {
+        type: 'PART',
+        line_kind: 'PART_EXCHANGE',
+        cost_bearer: CostBearer.GOODWILL,
+        customer_share_pct: 30,
+        quantity: new Prisma.Decimal(1),
+        unit_price: new Prisma.Decimal(400),
+        catalog_item: { retail_price: new Prisma.Decimal('500.00') },
+      }) as SplitLine;
+
+      const { customer, goodwill } = splitGoodwillLine(exchange);
+
+      expect(customer!.core_value_net?.toString()).toBe('15');
+      expect(goodwill!.core_value_net?.toString()).toBe('35');
     });
 
     it('rejects a share outside 0..100', () => {
@@ -299,6 +316,14 @@ describe('invoice-split.helpers', () => {
       const totals = calculateInvoiceTotals([out]);
       expect(totals.totalNet.toFixed(2)).toBe('80.00');
       expect(totals.totalGross.toFixed(2)).toBe('96.00');
+    });
+
+    it('AUT-4352: keeps a fixed price against the payer rate', () => {
+      const [out] = applyPayerLaborRate(
+        [line('fixed', { is_fixed_price: true })],
+        new Prisma.Decimal(80),
+      );
+      expect(new Prisma.Decimal(out.unit_price!).eq(100)).toBe(true);
     });
 
     it('is a no-op without a payer rate', () => {

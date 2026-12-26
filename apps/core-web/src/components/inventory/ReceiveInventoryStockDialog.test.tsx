@@ -78,6 +78,33 @@ describe('ReceiveInventoryStockDialog (AUT-1473)', () => {
   })
 })
 
+describe('ReceiveInventoryStockDialog unit cost warning (AUT-3127)', () => {
+  beforeEach(() => mutateAsync.mockReset().mockResolvedValue(undefined))
+
+  const typeCost = async (value: string) => {
+    await openAndPickBin()
+    fireEvent.change(screen.getByLabelText(/Einstandspreis/), { target: { value } })
+  }
+
+  it('warns about a price far above the average and still books it', async () => {
+    await typeCost('170')
+    expect(screen.getByRole('status')).toHaveTextContent(/Einstandspreis ist 10-mal so hoch wie bisher \(.*17,00.*\)/)
+    expect(screen.getByLabelText(/Einstandspreis/)).toHaveAccessibleDescription(/10-mal/)
+    fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ locationId: 'bin-1', quantity: 4, unitCost: 170 }))
+  })
+
+  it('warns about a price far below the average', async () => {
+    await typeCost('1,7')
+    expect(screen.getByRole('status')).toHaveTextContent('viel niedriger als bisher')
+  })
+
+  it.each(['', '17', '30', '9'])('shows no warning for the price "%s"', async (value) => {
+    await typeCost(value)
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+})
+
 describe('ReceiveInventoryStockDialog customer return (AUT-2949)', () => {
   beforeEach(() => mutateAsync.mockReset().mockResolvedValue(undefined))
 

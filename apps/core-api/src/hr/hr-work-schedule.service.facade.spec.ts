@@ -72,6 +72,7 @@ describe('HrWorkScheduleService facade', () => {
       'tenant-1',
       'employee-1',
       effectiveFrom,
+      undefined,
     );
   });
 

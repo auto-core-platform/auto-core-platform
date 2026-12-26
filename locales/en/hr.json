@@ -32,7 +32,9 @@
       "statusInactive": "Inactive",
       "statusAll": "All",
       "role": "Role",
-      "roleAll": "All roles"
+      "roleAll": "All roles",
+      "site": "Site",
+      "siteAll": "All sites"
     },
     "loadFailed": "Employees could not be loaded",
     "searchPlaceholder": "Search employees...",
@@ -48,6 +50,7 @@
     "columns": {
       "name": "Name",
       "role": "Role",
+      "site": "Site",
       "motherLanguage": "Mother Language",
       "active": "Active",
       "sortOrder": "Planner position",
@@ -61,6 +64,7 @@
       "name": "Name",
       "namePlaceholder": "Employee name",
       "role": "Role",
+      "site": "Site",
       "sortOrder": "Planner position",
       "motherLanguage": "Mother Language",
       "hireDate": "Hire date",
@@ -163,6 +167,9 @@
       "loading": "Loading orders …",
       "loadFailed": "Could not load open orders.",
       "handover": "Hand orders over to",
+      "handoverSite": "Hand over to – {{site}} ({{count}})",
+      "noSite": "No site",
+      "noSiteMechanic": "No mechanic at this site.",
       "unassign": "Remove assignment",
       "confirm": "Deactivate",
       "lockLogin": "Also lock access for {{email}}",
@@ -177,6 +184,10 @@
         "INTAKE": "Intake",
         "IN_PROGRESS": "In progress"
       }
+    },
+    "roleChangeDialog": {
+      "title": "Change role of {{name}}?",
+      "confirm": "Change role"
     },
     "activateDialog": {
       "title": "Activate {{name}}?",
@@ -576,6 +587,20 @@
       "rejectReasonPlaceholder": "e.g. workshop staffing",
       "palette": "Leave request",
       "sectionLabel": "Leave approval",
+      "away": "Also away: {{names}}",
+      "alsoRequested": "Also requested: {{names}}",
+      "nobodyAway": "Nobody else away",
+      "absencesFailed": "Absences not loaded",
+      "orders_one": "{{count}} planned order",
+      "orders_other": "{{count}} planned orders",
+      "noOrders": "No orders planned",
+      "ordersHere_one": "{{count}} planned order at this site",
+      "ordersHere_other": "{{count}} planned orders at this site",
+      "noOrdersHere": "No orders at this site",
+      "ordersFailed": "Orders not loaded",
+      "restAfter": "Left after approval: {{amount}}",
+      "restFailed": "Remaining leave not loaded",
+      "showInCalendar": "Show {{period}} in team calendar",
       "reserved": "Reserved: {{amount}}"
     },
     "dashboard": {
@@ -673,6 +698,9 @@
       "cancelEdit": "Cancel",
       "updateFailed": "Failed to update leave booking",
       "editDescription": "Change the leave booking.",
+      "editTitle": "Edit booking: {{name}}",
+      "halfDayLost": "Half day is lost: each day counts in full.",
+      "updated": "Saved: {{name}}, {{range}}",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} planned order in this period",
         "title_other": "{{name}}: {{count}} planned orders in this period",
