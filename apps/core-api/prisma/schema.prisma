@@ -63,6 +63,8 @@ model Tenant {
   public_api_write_enabled  Boolean                      @default(false)
   /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
   leave_requires_approval   Boolean                      @default(false)
+  /// AUT-4498: a test tenant may take payments on a TEST cash register in a production environment.
+  is_test_tenant            Boolean                      @default(false)
   /// AUT-3010 per-tenant working time hint limits (adult and youth profile); null = country default.
   attendance_rules          Json?
   /// AUT-4520: payment mode of new customers. "sofort" for new companies; companies from before got ON_ACCOUNT.
@@ -329,6 +331,9 @@ model Tenant {
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
   eInvoiceArtifacts EInvoiceArtifact[]
+  fiscal_provider_accounts FiscalProviderAccount[]
+  register_receipts RegisterReceipt[]
+  register_exports RegisterExport[]
   vehicle_sale_lines               VehicleSaleLine[]
   dunningApprovals DunningApproval[]
   dunningNotices DunningNotice[]
@@ -766,6 +771,23 @@ enum RegisterOutageKind {
   TSE
   ACP
   PRINTER
+  /// Austria: the signing provider is not reachable (AUT-4498).
+  PROVIDER
+}
+
+/// AUT-4498: receipts the Austrian provider creates itself.
+enum RegisterReceiptType {
+  INITIALIZATION
+  MONTHLY_CLOSE
+  YEARLY_CLOSE
+  DECOMMISSION
+  SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE
+}
+
+enum RegisterReceiptCheck {
+  PENDING
+  OK
+  FAILED
 }
 
 enum FiscalRegisterEnv {
@@ -903,6 +925,7 @@ model LegalEntity {
   eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
+  fiscal_provider_accounts FiscalProviderAccount[]
   dunningNotices DunningNotice[]
 
   @@unique([tenant_id, id])
@@ -1311,6 +1334,8 @@ model CashRegister {
   movements            CashMovement[]
   closings             CashClosing[]
   outages              RegisterOutage[]
+  receipts             RegisterReceipt[]
+  exports              RegisterExport[]
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -1511,6 +1536,70 @@ model RegisterOutage {
   @@unique([tenant_id, id])
   @@index([tenant_id, register_id, started_at])
   @@map("register_outages")
+}
+
+/// AUT-4498: the managed organization at the Austrian provider, one per legal entity, with its one signature unit.
+/// The FinanzOnline user is sent to the provider and never stored.
+model FiscalProviderAccount {
+  id                       String      @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id          String
+  legal_entity             LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  provider_organization_id String?
+  /// Envelope-encrypted API key and secret of the organization (common/crypto/secret-envelope).
+  api_credentials_envelope String?
+  finanzonline_verified_at DateTime?
+  /// Chosen by ACP before the first call, so a lost answer is repeated with the same id.
+  provider_unit_id         String?
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id])
+  @@map("fiscal_provider_accounts")
+}
+
+/// AUT-4498: a receipt the provider created itself, with the result of the FinanzOnline check.
+model RegisterReceipt {
+  id                  String               @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id             String
+  register_id         String
+  register            CashRegister         @relation(fields: [tenant_id, site_id, register_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  provider_receipt_id String
+  receipt_number      String
+  receipt_type        RegisterReceiptType
+  signed_at           DateTime
+  answer              Json
+  check_result        RegisterReceiptCheck @default(PENDING)
+  checked_at          DateTime?
+  printed_at          DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, register_id, provider_receipt_id])
+  @@index([tenant_id, register_id, signed_at])
+  @@map("register_receipts")
+}
+
+/// AUT-4498: the data log (DEP) exported when a register was taken out of use.
+model RegisterExport {
+  id          String       @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant       @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  register_id String
+  register    CashRegister @relation(fields: [tenant_id, site_id, register_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  content     String
+  sha256      String
+  createdAt   DateTime     @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, register_id])
+  @@map("register_exports")
 }
 
 enum DocumentBrandAssetPurpose {

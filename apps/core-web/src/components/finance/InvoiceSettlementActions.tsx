@@ -5,6 +5,7 @@ import { can, type Access } from '@/access/access'
 import {
   useCancelFiscalReceipt,
   useInvoiceSettlement,
+  type FiscalisationBlocker,
   useReconcileSettlement,
 } from '@/api/useInvoiceSettlement'
 import type { ComponentProps } from 'react'
@@ -240,7 +241,7 @@ function SettlementAdminOnlyNotice() {
   )
 }
 
-function SettlementBlockedNotice({ blocker }: { blocker: 'ACP_COUNTRY' | 'ACP_VAT_RATE' }) {
+function SettlementBlockedNotice({ blocker }: { blocker: FiscalisationBlocker }) {
   const { t } = useTranslation('finance')
   return (
     <p className="max-w-sm text-right text-sm text-muted-foreground max-sm:max-w-none max-sm:text-left">

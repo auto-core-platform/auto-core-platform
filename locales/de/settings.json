@@ -3954,7 +3954,7 @@
     "empty": "Noch keine Kasse.",
     "noSites": "Noch kein Standort.",
     "serial": "Seriennummer",
-    "blockedCountry": "Für österreichische Standorte folgt die Einrichtung.",
+    "blockedCountry": "Für dieses Land gibt es noch keine ACP-Kasse.",
     "blockedMode": "Betriebsart des Rechtsträgers ist nicht „ACP mit TSE“.",
     "openLegalEntities": "Rechtsträger öffnen",
     "hintLabel": "Info zu Kassen",
@@ -3968,6 +3968,68 @@
     "env": {
       "TEST": "Testumgebung",
       "LIVE": "Echtbetrieb"
+    },
+    "blockedModeAustria": "Betriebsart des Rechtsträgers ist nicht „ACP RKSV“.",
+    "infoAustria": "Eine Kasse nimmt erst Zahlungen an, wenn FinanzOnline ihren Startbeleg geprüft hat. Testkassen erzeugen keine gültigen Belege.",
+    "setUp": "Einrichten",
+    "checkAgain": "Erneut prüfen",
+    "setupDone": "Kasse eingerichtet",
+    "setupFailed": "Kasse konnte nicht eingerichtet werden",
+    "userFirst": "Zuerst den FinanzOnline-Benutzer eingeben.",
+    "startCheck": {
+      "failed": "Startbeleg nicht bestätigt: keine Zahlung möglich.",
+      "pending": "Prüfung des Startbelegs offen: keine Zahlung möglich."
+    },
+    "decommission": "Außer Betrieb nehmen",
+    "decommissionTitle": "{{name}} außer Betrieb nehmen?",
+    "decommissionText": "Die Kasse erstellt den Schlussbeleg und den Datenexport. Das lässt sich nicht rückgängig machen.",
+    "decommissioned": "Kasse außer Betrieb",
+    "decommissionFailed": "Kasse konnte nicht außer Betrieb genommen werden",
+    "finanzOnline": {
+      "enter": "Benutzer eingeben",
+      "title": "FinanzOnline-Benutzer",
+      "hintLabel": "Info zum FinanzOnline-Benutzer",
+      "notStored": "Registrierkassen-Webservice-Benutzer, nicht der normale Login. ACP sendet ihn an den Signaturanbieter und speichert ihn nicht.",
+      "participantId": "Teilnehmer-ID",
+      "userId": "Benutzer-ID",
+      "pin": "PIN",
+      "send": "An Anbieter senden",
+      "saved": "FinanzOnline-Benutzer bestätigt",
+      "failed": "FinanzOnline-Benutzer konnte nicht geprüft werden",
+      "verified": "FinanzOnline-Benutzer bestätigt am {{date}}",
+      "missing": "Noch kein FinanzOnline-Benutzer bestätigt.",
+      "invalid": {
+        "participantId": "Teilnehmer-ID: 8 bis 12 Zeichen.",
+        "userId": "Benutzer-ID: 5 bis 12 Zeichen.",
+        "pin": "PIN: mindestens 5 Zeichen."
+      }
+    },
+    "receipt": {
+      "open": "Belege",
+      "title": "Belege · {{name}}",
+      "empty": "Noch kein Beleg.",
+      "loadFailed": "Belege konnten nicht geladen werden",
+      "print": "Drucken",
+      "printFailed": "Druck wurde nicht vermerkt",
+      "printedAt": "Gedruckt am {{date}}",
+      "company": "Unternehmen",
+      "register": "Kasse",
+      "registerNumber": "Kassennummer",
+      "receiptNumber": "Belegnummer",
+      "signedAt": "Signiert am",
+      "check": "FinanzOnline-Prüfung",
+      "result": {
+        "OK": "Erfolgreich",
+        "FAILED": "Fehlgeschlagen",
+        "PENDING": "Offen"
+      },
+      "type": {
+        "INITIALIZATION": "Startbeleg",
+        "MONTHLY_CLOSE": "Monatsbeleg",
+        "YEARLY_CLOSE": "Jahresbeleg",
+        "DECOMMISSION": "Schlussbeleg",
+        "SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE": "Beleg nach Ausfall"
+      }
     },
     "limits": {
       "title": "Kassenlimits",

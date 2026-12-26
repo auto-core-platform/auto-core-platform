@@ -30,8 +30,23 @@
     "public": true
   },
   "CASH_REGISTER_NOT_AVAILABLE": {
-    "en": "A register needs an active German site with fiscal mode ACP with TSE.",
-    "de": "Eine Kasse braucht einen aktiven deutschen Standort mit Betriebsart ACP mit TSE.",
+    "en": "A register needs an active site whose fiscal mode makes ACP the cash register.",
+    "de": "Eine Kasse braucht einen aktiven Standort, an dem ACP die Kasse ist.",
+    "public": true
+  },
+  "CASH_REGISTER_NOT_READY": {
+    "en": "No payment yet: the start receipt of the cash register has not passed the FinanzOnline check.",
+    "de": "Noch keine Zahlung möglich: Der Startbeleg der Kasse ist bei FinanzOnline noch nicht erfolgreich geprüft.",
+    "public": true
+  },
+  "CASH_REGISTER_RECEIPTS_WAITING": {
+    "en": "The register cannot be taken out of use while receipts wait for signing.",
+    "de": "Die Kasse kann nicht außer Betrieb genommen werden, solange Belege auf die Signatur warten.",
+    "public": true
+  },
+  "CASH_REGISTER_STATE_CONFLICT": {
+    "en": "The register is not in a state that allows this step.",
+    "de": "In diesem Zustand der Kasse ist dieser Schritt nicht möglich.",
     "public": true
   },
   "CASH_REGISTER_USER_NOT_ELIGIBLE": {
@@ -79,6 +94,21 @@
     "de": "Zu dieser Belegnummer wurde kein Beleg gespeichert.",
     "public": false
   },
+  "FINANZONLINE_LOGIN_REJECTED": {
+    "en": "FinanzOnline did not accept this register user.",
+    "de": "FinanzOnline hat diesen Registrierkassen-Benutzer nicht angenommen.",
+    "public": true
+  },
+  "FINANZONLINE_COMPANY_DATA_MISSING": {
+    "en": "The legal entity needs its address and a VAT ID or tax number first.",
+    "de": "Die Gesellschaft braucht zuerst Anschrift und UID oder Steuernummer.",
+    "public": true
+  },
+  "FINANZONLINE_USER_MISSING": {
+    "en": "Enter the FinanzOnline register user first.",
+    "de": "Zuerst den FinanzOnline-Registrierkassen-Benutzer eingeben.",
+    "public": true
+  },
   "FISCAL_MODE_NOT_AVAILABLE_FOR_COUNTRY": {
     "en": "This fiscal mode is not available for this country.",
     "de": "Diese Betriebsart gibt es für dieses Land nicht.",
@@ -117,6 +147,16 @@
   "FISCAL_REGISTER_MISSING": {
     "en": "Fiscal register missing.",
     "de": "Fiskalregister fehlt.",
+    "public": true
+  },
+  "FISCAL_REGISTER_NOT_LIVE": {
+    "en": "This is a test register. A production company cannot take payments with it.",
+    "de": "Das ist eine Testkasse. Ein produktiver Betrieb kann damit nicht kassieren.",
+    "public": true
+  },
+  "FISKALY_SETUP_REJECTED": {
+    "en": "The signing provider refused this step.",
+    "de": "Der Signaturanbieter hat diesen Schritt abgelehnt.",
     "public": true
   },
   "IDEMPOTENCY_MISMATCH": {

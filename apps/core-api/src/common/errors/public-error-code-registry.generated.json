@@ -747,6 +747,18 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NOT_READY": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_RECEIPTS_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_STATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_USER_NOT_ELIGIBLE": {
       "public": true,
       "params": []
@@ -1780,6 +1792,18 @@
       "public": false,
       "params": []
     },
+    "FINANZONLINE_COMPANY_DATA_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FINANZONLINE_LOGIN_REJECTED": {
+      "public": true,
+      "params": []
+    },
+    "FINANZONLINE_USER_MISSING": {
+      "public": true,
+      "params": []
+    },
     "FIRST_REGISTRATION_MISSING": {
       "public": false,
       "params": []
@@ -1835,6 +1859,14 @@
       "params": []
     },
     "FISCAL_REGISTER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_REGISTER_NOT_LIVE": {
+      "public": true,
+      "params": []
+    },
+    "FISKALY_SETUP_REJECTED": {
       "public": true,
       "params": []
     },
