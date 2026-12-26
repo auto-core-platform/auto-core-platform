@@ -6,6 +6,8 @@ import { parseHttpError } from '@/lib/error-utils'
 export type UpsertCostBearerPayerPayload = {
     cost_bearer: Extract<CostBearer, 'WARRANTY' | 'GOODWILL'>
     brand_id?: number | null
+    /** AUT-4587: omitted or null = every company. */
+    legal_entity_id?: string | null
     payer_customer_id: string
     labor_price_group_id?: string | null
     /** AUT-4354: prices the parts this payer is billed for; omitted keeps the stored group. */

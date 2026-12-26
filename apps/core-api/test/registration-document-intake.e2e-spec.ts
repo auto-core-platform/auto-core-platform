@@ -218,6 +218,20 @@ describe('Registration document intake (e2e)', () => {
     const pickupPromisedAt = new Date(Date.now() + 86_400_000).toISOString();
     const scheduledStartAt = new Date(Date.now() + 43_200_000).toISOString();
     const scheduledEndAt = new Date(Date.now() + 46_800_000).toISOString();
+    // AUT-4624: "other payer" is sent on this route too.
+    const payer = await tenantPrisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        type: 'COMPANY',
+        company_name: 'Synthetic Leasing GmbH',
+        first_name: 'Synthetic',
+        last_name: 'Leasing',
+        email: 'billing@leasing.example',
+        address_street: 'Leasingweg 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+      },
+    });
     const order = await request(app.getHttpServer())
       .post(`/api/workshop/registration-intakes/${create.body.id}/order`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -231,6 +245,7 @@ describe('Registration document intake (e2e)', () => {
         approvalLimitCents: 25_000,
         scheduledStartAt,
         scheduledEndAt,
+        billToCustomerId: payer.id,
       })
       .expect(200);
     expect(order.body.workshopOrderId).toBeTruthy();
@@ -240,6 +255,7 @@ describe('Registration document intake (e2e)', () => {
       }),
     ).toMatchObject({
       reported_issue: 'Brakes squeal',
+      bill_to_customer_id: payer.id,
       notes: 'Snap intake',
       pickup_promised_at: new Date(pickupPromisedAt),
       callback_phone: '+43 660 2222222',

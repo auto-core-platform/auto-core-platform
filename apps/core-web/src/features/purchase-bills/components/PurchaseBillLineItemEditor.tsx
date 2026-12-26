@@ -17,10 +17,10 @@ import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { useSuggestionKeyboard } from '../hooks/useSuggestionKeyboard'
 import { formatCurrency } from '@/lib/utils'
-import { InfoHint } from '@/components/ui/info-hint'
+import { missingByLine } from '../billed-goods'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getBillLineLimitError, getOverDelivery, lineNetAmount } from '../bill-utils'
+import { getBillLineLimitError, lineNetAmount } from '../bill-utils'
 import { isTotalNotPositive } from '../bill-line-signs'
 import { PurchaseBillQuantityInput } from './PurchaseBillQuantityInput'
 import { PurchaseBillUnitCostInput } from './PurchaseBillUnitCostInput'
@@ -55,6 +55,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
     }
   }
   const lineActions = usePurchaseBillLineActions(form, addStaged)
+  const missing = missingByLine(form.lines, form.unbilledItems)
 
   return (
     <div className="space-y-3">
@@ -153,7 +154,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
             {form.lines.map((line, index) => {
               const lineNet = lineNetAmount(line)
               const limitError = getBillLineLimitError(line)
-              const overDelivery = getOverDelivery(line)
+              const notDelivered = missing.get(line.tempId)
               return (
                 <TableRow
                   key={line.tempId}
@@ -180,26 +181,12 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   <TableCell data-label={t('columns.qty')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
                     <PurchaseBillQuantityInput
                       line={line}
-                      overDelivered={overDelivery !== null}
                       onChange={(updates) => form.updateLine(line.tempId, updates)}
                     />
-                    {typeof line.maxQuantity === 'number' && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {t('purchaseBills.form.ofDelivered', { max: formatNumber(line.maxQuantity) })}
+                    {notDelivered !== undefined && (
+                      <p className="mt-1 text-xs font-medium text-warning" data-testid="not-delivered">
+                        {t('purchaseBills.differences.notDelivered', { quantity: formatNumber(notDelivered) })}
                       </p>
-                    )}
-                    {overDelivery && (
-                      <div className="mt-1 flex items-center gap-1 text-xs font-medium text-destructive">
-                        <p role="alert" data-testid="over-delivery">
-                          {t('purchaseBills.form.overDelivery', {
-                            max: formatNumber(overDelivery.max),
-                            excess: formatNumber(overDelivery.excess),
-                          })}
-                        </p>
-                        <InfoHint label={t('purchaseBills.form.overDeliveryHintLabel')}>
-                          {t('purchaseBills.form.overDeliveryHint')}
-                        </InfoHint>
-                      </div>
                     )}
                   </TableCell>
                   <TableCell data-label={t('columns.unitCost')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">

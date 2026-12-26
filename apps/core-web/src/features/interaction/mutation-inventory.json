@@ -1007,6 +1007,13 @@
       "serverConfirmedReason": "Posting a purchase invoice is a posting. The status is server-authoritative."
     },
     {
+      "operationId": "purchase-invoice.return-to-vendor",
+      "owningHook": "useReturnPurchaseInvoice",
+      "sourceFile": "api/usePurchaseInvoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Returning a wrong bill closes the draft and releases order quantities. The server confirms the status."
+    },
+    {
       "operationId": "purchase-invoice.pay",
       "owningHook": "usePayPurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",

@@ -810,9 +810,11 @@ describe('GlobalSearch context actions', () => {
       } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
       vi.mocked(purchaseInvoicesApi.useUnbilledReceipts).mockReturnValue({
         data: [
-          { purchaseOrderNumber: 'PO-2026-0001' },
-          { purchaseOrderNumber: 'PO-2026-0001' },
-          { purchaseOrderNumber: 'PO-2026-9999' },
+          { purchaseOrderNumber: 'PO-2026-0001', quantityPending: 2 },
+          { purchaseOrderNumber: 'PO-2026-0001', quantityPending: 1 },
+          // Ordered but not delivered: offered on a bill, not counted here (AUT-4594).
+          { purchaseOrderNumber: 'PO-2026-0001', quantityPending: 0 },
+          { purchaseOrderNumber: 'PO-2026-9999', quantityPending: 4 },
         ],
       } as unknown as ReturnType<typeof purchaseInvoicesApi.useUnbilledReceipts>)
 

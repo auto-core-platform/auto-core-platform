@@ -945,6 +945,7 @@ model LegalEntity {
   fiscal_provider_accounts FiscalProviderAccount[]
   dunningNotices DunningNotice[]
 
+  cost_bearer_payers CostBearerPayer[]
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
   @@index([tenant_id])
@@ -3876,6 +3877,9 @@ model Customer {
   parts_price_group_id String?          @db.Uuid
   parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
   show_parts_discount  Boolean          @default(true)
+  /// AUT-4587: offered first when a warranty or goodwill payer is chosen.
+  is_warranty_payer    Boolean          @default(false)
+  warranty_payer_tasks WorkshopTask[]   @relation("WorkshopTaskPayer")
   vehicle_orders                 VehicleOrder[]
   vehicle_order_documents        VehicleOrderDocument[]
   vehicle_order_customer_changes VehicleOrderCustomerChange[]
@@ -6075,9 +6079,9 @@ model Invoice {
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
   @@unique([tenant_id, vehicle_sale_id])
   @@unique([tenant_id, legal_entity_id, id])
-  // AUT-640 (split-invoicing spec): at most one invoice per (order, cost bearer, payer) and billing round (AUT-4049);
-  // a cancelled invoice keeps its group, it is never recycled. NULL workshop_order_id (other sources) never collides.
-  @@unique([tenant_id, workshop_order_id, cost_bearer, customer_id, billing_round], map: "invoices_order_bearer_payer_round_key") // tenant-scoped
+  // AUT-640, AUT-4049: at most one DRAFT per (order, cost bearer, payer) and billing round: partial unique index
+  // `invoices_order_bearer_payer_round_draft_key` in migration SQL. After an issued invoice the payer can get
+  // another one for work that is still unbilled (AUT-4587).
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id, date])
@@ -6542,11 +6546,35 @@ model PurchaseInvoiceLine {
   export_tax_rate Decimal?        @db.Decimal(5, 2)
   line_total      Decimal         @db.Decimal(10, 2)
 
+  /// AUT-4594: billed above the delivered quantity when the bill was posted, and what the poster chose for it.
+  shortage_quantity Decimal                 @default(0) @db.Decimal(10, 3)
+  shortage_choice   PurchaseShortageChoice?
+  price_choice      PurchasePriceChoice?
+  /// Part of the shortage already complained about: at posting, or later when the order line was cut.
+  complaint_quantity Decimal                @default(0) @db.Decimal(10, 3)
+  /// Complained pieces that were cut from the order and will never come.
+  cancelled_quantity Decimal                @default(0) @db.Decimal(10, 3)
+  /// Complained pieces given back to the order line: they no longer count as billed or missing.
+  released_quantity  Decimal                @default(0) @db.Decimal(10, 3)
+  /// Gross amount the supplier still owes as a credit note after a complaint; 0 = none.
+  expected_credit   Decimal                 @default(0) @db.Decimal(10, 2)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([tenant_id])
+  @@index([tenant_id, purchase_order_item_id])
   @@map("purchase_invoice_lines")
+}
+
+enum PurchaseShortageChoice {
+  GOODS_FOLLOW
+  COMPLAINT
+}
+
+enum PurchasePriceChoice {
+  ACCEPTED
+  COMPLAINT
 }
 
 // =====================================================================// Workshop Intake
@@ -7681,6 +7709,13 @@ model LoanerBooking {
   status                 LoanerBookingStatus   @default(RESERVED)
   handed_over_at         DateTime?
   returned_at            DateTime?
+  /// AUT-4628: when the real time above was entered, by whom, and why it lies in the past.
+  handover_entered_at         DateTime?
+  handover_entered_by_user_id String?
+  handover_time_reason        LoanerTimeReason?
+  return_entered_at           DateTime?
+  return_entered_by_user_id   String?
+  return_time_reason          LoanerTimeReason?
   odometer_out           Int?
   odometer_in            Int?
   fuel_out               Int?
@@ -7714,6 +7749,12 @@ model LoanerBooking {
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
+}
+
+enum LoanerTimeReason {
+  KEY_BOX
+  FORGOTTEN
+  OTHER
 }
 
 enum LoanerDamageZone {
@@ -8304,6 +8345,9 @@ model WorkshopTask {
   cost_bearer       CostBearer     @default(CUSTOMER)
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4587: payer chosen for this WARRANTY/GOODWILL task; null = the proposal (vehicle warranty, settings).
+  payer_customer_id String?
+  payer_customer    Customer?      @relation("WorkshopTaskPayer", fields: [tenant_id, payer_customer_id], references: [tenant_id, id], onDelete: Restrict)
   /// AUT-4590: created from a recall or service campaign notice, so the manufacturer normally pays.
   from_recall       Boolean        @default(false)
 
@@ -8335,6 +8379,7 @@ model WorkshopTask {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, warranty_claim_id])
+  @@index([tenant_id, payer_customer_id])
   @@index([tenant_id, mechanic_id], map: "idx_workshop_tasks_tenant_id_mechanic_id")
   @@index([tenant_id, bay_id], map: "idx_workshop_tasks_tenant_id_bay_id")
   @@index([scheduled_date], map: "idx_workshop_tasks_scheduled_date")
@@ -9066,8 +9111,8 @@ enum CostBearer {
 }
 
 /// AUT-640: "warranty/goodwill of make X is billed to payer Y at labor price group Z".
-/// brand_id null = default payer for all makes of that cost bearer. Uniqueness per
-/// (tenant, cost_bearer, brand) is enforced by SQL partial unique indexes.
+/// brand_id null = default payer for all makes of that cost bearer; legal_entity_id null = for all
+/// companies. Uniqueness per (tenant, cost_bearer, brand, company) is enforced by SQL partial unique indexes.
 model CostBearerPayer {
   id                   String           @id @default(uuid())
   tenant_id            String
@@ -9075,6 +9120,9 @@ model CostBearerPayer {
   cost_bearer          CostBearer
   brand_id             Int?
   brand                Brand?           @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Cascade)
+  /// AUT-4587: null = every company (legal entity).
+  legal_entity_id      String?
+  legal_entity         LegalEntity?     @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
   payer_customer_id    String
   payer_customer       Customer         @relation(fields: [tenant_id, payer_customer_id], references: [tenant_id, id], onDelete: Restrict)
   labor_price_group_id String?          @db.Uuid

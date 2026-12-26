@@ -93,6 +93,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderAssignMechanic: 'workOrder.assignMechanic',
   workOrderTaskState: 'workOrder.taskState',
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',
+  workOrderTaskPayer: 'workOrder.taskPayer',
   workOrderTaskLaborCorrect: 'workOrder.taskLaborCorrect',
   workshopPartRequestAssign: 'workshopPartRequest.assign',
   workshopPartRequestCancel: 'workshopPartRequest.cancel',

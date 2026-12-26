@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useIsFetching } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -194,6 +194,33 @@ describe('PartCancellationsCard (AUT-4593)', () => {
     )
   })
 
+  it('offers the complaint when billed goods are cancelled and repeats the answer with it (AUT-4594)', async () => {
+    entries = [entry({ state: 'REQUESTED', channel: 'PHONE', contactName: 'Huber' })]
+    const base = fetchMock.getMockImplementation()!
+    let refused = false
+    fetchMock.mockImplementation((path: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && !refused) {
+        refused = true
+        return Promise.resolve(json({ code: 'PURCHASE_ORDER_BILLED_NOT_RECEIVED', params: { quantity: '4' } }, 409))
+      }
+      return base(path, init)
+    })
+    renderCard()
+    await screen.findByText(/Huber/)
+
+    click(text.confirmed)
+    click(text.save)
+    await screen.findByTestId('billed-goods-complaint')
+    click(deFinance.purchaseBills.differences.openComplaint)
+
+    await waitFor(() =>
+      expect(posted().at(-1)).toEqual([
+        '/api/part-cancellations/item-1/answer',
+        { answer: 'CONFIRMED', complaintForBilledGoods: true },
+      ]),
+    )
+  })
+
   it('refuses unreadable costs with a reason', async () => {
     entries = [entry({ state: 'REQUESTED', channel: 'EMAIL' })]
     renderCard()
@@ -246,9 +273,10 @@ const onOrderPart: OnOrderPart = {
 describe('removing a part line that is on order (AUT-4593)', () => {
   function Harness({ lineId, onRemove }: { lineId: string; onRemove: () => void }) {
     const removal = useOnOrderLineRemoval({ workshopOrderId: 'wo-1' }, true)
+    const fetching = useIsFetching()
     return (
       <>
-        <button type="button" onClick={() => removal.remove(lineId, onRemove)}>
+        <button type="button" disabled={fetching > 0} onClick={() => removal.remove(lineId, onRemove)}>
           remove
         </button>
         <OnOrderRemoveDialog {...removal.dialog} />
@@ -266,7 +294,8 @@ describe('removing a part line that is on order (AUT-4593)', () => {
     const onRemove = vi.fn()
     render(<Harness lineId={lineId} onRemove={onRemove} />, { wrapper: providers })
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    await act(async () => {})
+    // The click counts only once the on-order lines are there.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'remove' })).toBeEnabled())
     click('remove')
     return onRemove
   }
