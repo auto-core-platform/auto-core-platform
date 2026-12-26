@@ -747,6 +747,18 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NOT_READY": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_RECEIPTS_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_STATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_USER_NOT_ELIGIBLE": {
       "public": true,
       "params": []
@@ -1780,6 +1792,18 @@
       "public": false,
       "params": []
     },
+    "FINANZONLINE_COMPANY_DATA_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FINANZONLINE_LOGIN_REJECTED": {
+      "public": true,
+      "params": []
+    },
+    "FINANZONLINE_USER_MISSING": {
+      "public": true,
+      "params": []
+    },
     "FIRST_REGISTRATION_MISSING": {
       "public": false,
       "params": []
@@ -1835,6 +1859,14 @@
       "params": []
     },
     "FISCAL_REGISTER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_REGISTER_NOT_LIVE": {
+      "public": true,
+      "params": []
+    },
+    "FISKALY_SETUP_REJECTED": {
       "public": true,
       "params": []
     },
@@ -4494,6 +4526,12 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
+    },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": [
@@ -4760,6 +4798,10 @@
     },
     "READY_EMAIL_NO_CUSTOMER": {
       "public": false,
+      "params": []
+    },
+    "RECALL_BILLING_CONFIRMATION_REQUIRED": {
+      "public": true,
       "params": []
     },
     "RECEIPT_GENERAL_BIN_CONFLICT": {
@@ -5314,6 +5356,10 @@
       "params": []
     },
     "SPLIT_INVOICING_USE_APP": {
+      "public": true,
+      "params": []
+    },
+    "STAFF_TASK_ALREADY_TAKEN": {
       "public": true,
       "params": []
     },
@@ -6167,6 +6213,26 @@
       "params": []
     },
     "VEHICLE_NOVA_CLASS_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DOCUMENT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_PAID_DETAILS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_REASON_REQUIRED": {
       "public": true,
       "params": []
     },

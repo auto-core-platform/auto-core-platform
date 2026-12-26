@@ -1,9 +1,8 @@
-import { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
-import { AuthService } from '../src/auth/auth.service.js';
 import { GlobalExceptionFilter } from '../src/common/index.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
+  createSiteRoleBearers,
   createVehicleStockSuite,
   creditInvoiceInFull,
   disposeVehicleStockSuite,
@@ -11,7 +10,6 @@ import {
   vin,
   type VehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
-import { createMemberBearer } from './tenant-test-utils.js';
 
 /** AUT-3576: Einbuchen, Storno, check stock and journal. */
 describe('Vehicle purchase reversal (e2e)', () => {
@@ -23,37 +21,14 @@ describe('Vehicle purchase reversal (e2e)', () => {
     suite = await createVehicleStockSuite({
       configureApp: (app) => app.useGlobalFilters(new GlobalExceptionFilter()),
     });
-    const { basePrisma, prisma, tenantId } = suite;
-    const owner = await basePrisma.user.findFirstOrThrow({
-      where: { firebaseUid: `e2e-user-${tenantId}` },
-    });
-    for (const role of ['SALES', 'ADMIN', 'ACCOUNTING'] as const) {
-      bearers[role] = await createMemberBearer(
-        basePrisma,
-        suite.app.get(AuthService),
-        {
-          tenantId,
-          firebaseUid: owner.firebaseUid ?? '',
-          email: owner.email,
-          role: TenantMemberRole.OWNER,
-        },
-        role,
-      );
-      const member = await basePrisma.user.findFirstOrThrow({
-        where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
-      });
-      await basePrisma.user.update({
-        where: { id: member.id },
-        data: { active_site_id: owner.active_site_id },
-      });
-      await prisma.siteMembership.create({
-        data: {
-          tenant_id: tenantId,
-          user_id: member.id,
-          site_id: owner.active_site_id as string,
-        },
-      });
-    }
+    Object.assign(
+      bearers,
+      await createSiteRoleBearers(suite, [
+        'SALES',
+        'ADMIN',
+        'ACCOUNTING',
+      ] as const),
+    );
   });
 
   afterAll(async () => {

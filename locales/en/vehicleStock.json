@@ -290,7 +290,8 @@
       "save": "Save price",
       "priceSaved": "Purchase price saved",
       "priceFailed": "The purchase price could not be saved"
-    }
+    },
+    "containedNova": "Contained NoVA (optional)"
   },
   "seller": {
     "label": "Salesperson",
@@ -971,6 +972,41 @@
   "tax": {
     "margin": "Margin scheme",
     "standard": "Standard VAT"
+  },
+  "nova": {
+    "title": "NoVA",
+    "statusLabel": "NoVA status",
+    "status": {
+      "UNKNOWN": "Unknown",
+      "NOT_PAID": "Not paid",
+      "PAID": "Paid",
+      "EXEMPT": "Exempt"
+    },
+    "sources": {
+      "PURCHASE": "Purchase",
+      "OWN_SALE": "Own sale",
+      "DEALER_REGISTRATION": "Dealer registration",
+      "MANUAL": "Entered by hand"
+    },
+    "paidOn": "Paid on",
+    "amount": "Amount",
+    "source": "Source",
+    "reason": "Reason",
+    "document": "Document",
+    "openDocument": "Open document",
+    "history": "History",
+    "change": "Change NoVA",
+    "save": "Save NoVA",
+    "cancel": "Cancel",
+    "saved": "NoVA status saved",
+    "saveFailed": "NoVA status not saved",
+    "loadFailed": "NoVA status not loaded",
+    "unknownSaleHint": "NoVA status unknown – check before selling",
+    "gap": {
+      "paid": "Enter day and source",
+      "reason": "Enter a reason",
+      "values": "Check your entries"
+    }
   },
   "purchaseContract": {
     "title": "Purchase contract",

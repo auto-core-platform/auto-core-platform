@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
 import { createMockCustomer, createMockListResponse } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -53,6 +54,7 @@ async function openSale(page: Page, loanerBookings: ReturnType<typeof loaner>[])
     ['/api/customers', createMockListResponse([customer])],
     [`/api/customers/${customer.id}`, customer],
   ]
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   for (const [path, body] of bodies) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, body))
   }

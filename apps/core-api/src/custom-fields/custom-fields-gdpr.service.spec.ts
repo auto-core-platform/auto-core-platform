@@ -161,6 +161,10 @@ describe('CustomFieldsGdprService', () => {
             { id: 'inv-1', invoice_number: 'RE-2026-001', status: 'FINALIZED' },
           ]),
       },
+      staffTask: {
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn(),
+      },
       customerNote: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -337,6 +341,10 @@ describe('CustomFieldsGdprService', () => {
       },
       importJob: { findMany: jest.fn().mockResolvedValue([]) },
       importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      staffTask: {
+        findMany: jest.fn().mockResolvedValue([]),
+        deleteMany: jest.fn(),
+      },
       customerNote: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -441,6 +449,7 @@ describe('CustomFieldsGdprService', () => {
       customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       eInvoiceRecipientRequirement: { updateMany: jest.fn() },
       customerContactPoint: { updateMany: jest.fn() },
+      staffTask: { deleteMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue({ id: 'erasure-1' }) },
       $transaction: jest.fn(),
@@ -502,6 +511,7 @@ describe('CustomFieldsGdprService', () => {
       eInvoiceRecipientRequirement: { updateMany: jest.fn() },
       customerContactPoint: { updateMany: jest.fn() },
       customerCommunicationState: { updateMany: jest.fn() },
+      staffTask: { deleteMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: {
         findFirst: jest
@@ -542,6 +552,7 @@ describe('CustomFieldsGdprService', () => {
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
+      staffTask: { findMany: jest.fn().mockResolvedValue([]) },
       customerNote: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
       auditLog: { findMany: jest.fn().mockResolvedValue([]) },

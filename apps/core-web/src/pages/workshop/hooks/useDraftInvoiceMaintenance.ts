@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useDiscardDraftInvoice, useRegenerateDraftInvoice } from '@/api/invoices'
 import { draftNotApprovedToast } from '@/features/workshop/estimate-not-approved'
 import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
+import { RecallBillingCancelled } from '@/features/workshop/recall-billing'
 import { getErrorMessage } from '@/lib/error-utils'
 
 /** The invoice the checkout works on: the order's, or the draft just created before the order refetch links it. */
@@ -43,6 +44,7 @@ function useDraftInvoiceMaintenance(
         await regenerateAsync(invoiceId)
         toast.success(t('checkout.toast.draftRegenerated'))
       } catch (error: unknown) {
+        if (error instanceof RecallBillingCancelled) return
         // AUT-3871: declined or unconfirmed extra work is asked about first, then the draft is rebuilt.
         const conflict = orderId ? extraWorkConflictOf(error) : null
         if (orderId && conflict) {

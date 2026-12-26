@@ -52,7 +52,9 @@ import {
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
 } from './VehicleSalePreviews'
+import { NovaUnknownHint } from './NovaUnknownHint'
 import { hasInvalidDateText } from '@/components/ui/date-guard'
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 /** The sale from the route (`new` until it is created) and the stock vehicle it sells. */
 function useVehicleSaleRecord() {
@@ -403,6 +405,7 @@ function VehicleSaleView({
             }}
           />
           <CapabilityGate capability="nova">
+            <NovaUnknownHint vehicle={vehicle} isDraft={isDraft} />
             <VehicleSaleNovaPreview vehicle={vehicle} />
           </CapabilityGate>
         </div>
@@ -410,6 +413,7 @@ function VehicleSaleView({
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
+      <RecordTasksCard type="vehicle_sale" id={existing?.id} />
       <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>
   )

@@ -15,7 +15,8 @@ const SITE = {
 }
 
 test.describe('Cash registers setup (AUT-4488)', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
+  // Touch: a toast that opens under a resting mouse pointer never closes and covers the next button.
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
 
   test('WHEN an admin creates a register for a German site THEN it is listed as test register awaiting setup', async ({
     page,
@@ -105,6 +106,127 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     await page.getByRole('button', { name: t.limits.edit }).click()
     await expect(dialog.getByLabel(t.limits.smallExpense)).toHaveValue('100,00')
     await testInfo.attach('cash-limits-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN FinanzOnline does not confirm the start receipt THEN the register takes no payment and says why', async ({
+    page,
+  }, testInfo) => {
+    const register = {
+      id: 'register-1',
+      siteId: SITE.id,
+      name: 'Kassa Werkstatt',
+      country: 'AT',
+      env: 'TEST',
+      state: 'PENDING_SETUP',
+      serialNumber: null,
+      startCheck: null as string | null,
+      createdAt: new Date().toISOString(),
+    }
+    let finanzOnlineVerifiedAt: string | null = null
+    await page.addInitScript(() => {
+      window.print = () => {
+        document.body.dataset.printed = 'true'
+      }
+    })
+    await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/receipts/receipt-1/printed'), (route) =>
+      route.fulfill({ json: {} }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
+      route.fulfill({ json: [{ ...SITE, legal_entity: { ...SITE.legal_entity, country_iso: 'AT' } }] }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) =>
+      route.fulfill({
+        json: {
+          registers: [register],
+          blocker: null,
+          country: 'AT',
+          finanzOnlineVerifiedAt,
+          limits: { smallExpense: 100, countDifference: 10 },
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/finanzonline'), (route) => {
+      finanzOnlineVerifiedAt = new Date().toISOString()
+      return route.fulfill({ json: { verifiedAt: finanzOnlineVerifiedAt } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/setup'), (route) => {
+      register.startCheck = 'FAILED'
+      return route.fulfill({ json: register })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/receipts'), (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: 'receipt-1',
+            type: 'INITIALIZATION',
+            check: 'FAILED',
+            receiptNumber: '1',
+            signedAt: new Date().toISOString(),
+            companyName: 'Beispiel GmbH',
+            registerName: register.name,
+            registerNumber: 'ACP-0f8b1c2d3e4f5a6b7c8d9e0f1a2b3c4d',
+            qrCodeData: '_R1-AT1_ACP_1_2030-01-01T10:00:00_0,00_0,00_0,00_0,00_0,00_abc=_def_ghi=_jkl=',
+            printedAt: null,
+          },
+        ],
+      }),
+    )
+
+    await new AutoCorePage(page, '').navigate('/settings/cash-registers')
+    await expect(page.getByRole('button', { name: t.setUp })).toBeDisabled()
+    await page.getByRole('button', { name: t.finanzOnline.enter }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(t.finanzOnline.participantId).fill('123456789012')
+    await dialog.getByLabel(t.finanzOnline.userId).fill('kassauser')
+    await dialog.getByLabel(t.finanzOnline.pin).fill('geheim-pin')
+    await testInfo.attach('finanzonline-user-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: t.finanzOnline.send }).tap()
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('button', { name: t.setUp }).tap()
+    await expect(page.getByText(t.startCheck.failed)).toBeVisible()
+    await testInfo.attach('cash-register-at-check-failed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('button', { name: t.receipt.open }).tap()
+    await expect(dialog.getByText(t.receipt.type.INITIALIZATION)).toBeVisible()
+    await expect(dialog.getByText(t.receipt.result.FAILED)).toBeVisible()
+    await testInfo.attach('register-receipts-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await dialog.getByRole('button', { name: t.receipt.print }).tap()
+    await expect(page.locator('body')).toHaveAttribute('data-printed', 'true')
+    await page.emulateMedia({ media: 'print' })
+    const sheet = page.getByTestId('register-receipt-print')
+    await expect(sheet.getByText(t.receipt.result.FAILED)).toBeVisible()
+    await expect(sheet.locator('canvas')).toBeVisible()
+    // A canvas gets its width only once the QR code is drawn.
+    await expect(sheet.locator('canvas')).toHaveAttribute('width', /^\d+$/)
+    await expect(dialog).toBeHidden()
+    // The sheet starts at the top of the document; the screenshot shows only the scrolled viewport.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(sheet).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('register-receipt-print-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.emulateMedia({ media: 'screen' })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('button', { name: t.decommission }).tap()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await testInfo.attach('cash-register-decommission-dialog-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

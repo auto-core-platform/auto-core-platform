@@ -45,6 +45,9 @@ describe('CustomerService', () => {
   const pickerlContactLog = {
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
+  const staffTask = {
+    deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+  };
   const customerNote = {
     count: jest.fn(),
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -87,6 +90,7 @@ describe('CustomerService', () => {
     httpIdempotencyKey,
     pickerlContactLog,
     customerNote,
+    staffTask,
     signatureRequest,
     signatureRequestEvent,
     $transaction: jest.fn(
@@ -101,6 +105,7 @@ describe('CustomerService', () => {
           httpIdempotencyKey: typeof httpIdempotencyKey;
           pickerlContactLog: typeof pickerlContactLog;
           customerNote: typeof customerNote;
+          staffTask: typeof staffTask;
           signatureRequest: typeof signatureRequest;
           signatureRequestEvent: typeof signatureRequestEvent;
         }) => Promise<unknown>,
@@ -115,6 +120,7 @@ describe('CustomerService', () => {
           httpIdempotencyKey,
           pickerlContactLog,
           customerNote,
+          staffTask,
           signatureRequest,
           signatureRequestEvent,
         }),

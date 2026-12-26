@@ -629,7 +629,9 @@
     "fiscalOff": "Zahlung über Bankabgleich",
     "blocked": {
       "ACP_COUNTRY": "ACP-Kasse gibt es nur für Österreich.",
-      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen."
+      "ACP_VAT_RATE": "ACP-Kasse kann nur 20 % USt. buchen.",
+      "ACP_REGISTER_NOT_READY": "Keine Zahlung: Der Startbeleg der Kasse ist nicht bestätigt.",
+      "ACP_TEST_REGISTER": "Keine Zahlung: Testkasse in einem produktiven Betrieb."
     },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
@@ -1067,6 +1069,8 @@
       "checkingReceipts": "Gelieferte Ware wird geprüft…",
       "filterReceipts": "Nach Bestell-Nr. filtern",
       "receiptOrder": "Bestellung {{number}}",
+      "receiptNoSite": "Ohne Standort",
+      "otherCompanyLines": "Passt nicht zur Firma: {{lines}}",
       "receiptInBill_one": "{{count}} Position · in dieser Rechnung: {{qty}}",
       "receiptInBill_other": "{{count}} Positionen · in dieser Rechnung: {{qty}}",
       "receiptInBillMixed_one": "{{count}} Position · in dieser Rechnung",

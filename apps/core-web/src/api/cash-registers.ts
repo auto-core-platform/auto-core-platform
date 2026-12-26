@@ -5,6 +5,8 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 
 export type CashRegisterRecord = components['schemas']['CashRegisterDto']
+export type RegisterReceipt = components['schemas']['RegisterReceiptDto']
+export type FinanzOnlineUser = components['schemas']['FinanzOnlineUserDto']
 type SiteCashRegisters = components['schemas']['SiteCashRegistersDto']
 export type CashLimits = components['schemas']['CashLimitsDto']
 export type CashRegisterUsers = components['schemas']['CashRegisterUsersDto']
@@ -12,10 +14,20 @@ export type CashRegisterUsers = components['schemas']['CashRegisterUsersDto']
 const cashRegisterKeys = {
   all: ['cash-registers'] as const,
   site: (siteId: string) => ['cash-registers', siteId] as const,
+  receipts: (siteId: string, registerId: string) => ['cash-registers', siteId, registerId, 'receipts'] as const,
   users: (siteId: string, registerId: string) => ['cash-registers', siteId, registerId, 'users'] as const,
 }
 
 const path = (siteId: string) => `/api/sites/${siteId}/cash-registers`
+
+async function send<T>(url: string, method: 'POST' | 'PUT', fallback: string, body?: unknown): Promise<T> {
+  const response = await fetchWithAuth(url, {
+    method,
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  })
+  if (!response.ok) await throwHttpError(response, fallback)
+  return response.json()
+}
 
 export function useSiteCashRegisters(siteId: string | undefined) {
   return useQuery<SiteCashRegisters>({
@@ -29,21 +41,82 @@ export function useSiteCashRegisters(siteId: string | undefined) {
   })
 }
 
-export function useCreateCashRegister(siteId: string) {
+/** Refreshes the site's registers also after a failure: a provider step may already have happened. */
+function useRefreshRegisters(siteId: string) {
   const queryClient = useQueryClient()
+  return () => void queryClient.invalidateQueries({ queryKey: cashRegisterKeys.site(siteId) })
+}
+
+export function useCreateCashRegister(siteId: string) {
+  const refresh = useRefreshRegisters(siteId)
   return useMutation({
     mutationKey: ['cash-registers', 'create'],
-    mutationFn: async (name: string): Promise<CashRegisterRecord> => {
-      const response = await fetchWithAuth(path(siteId), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
-      })
-      if (!response.ok) await throwHttpError(response, i18n.t('settings:cashRegisters.createFailed'))
+    mutationFn: (name: string) =>
+      send<CashRegisterRecord>(path(siteId), 'POST', i18n.t('settings:cashRegisters.createFailed'), { name }),
+    onSuccess: refresh,
+  })
+}
+
+/** The variables hold the PIN: the mutation is dropped from the cache as soon as it is done. */
+export function useSaveFinanzOnlineUser(siteId: string) {
+  const refresh = useRefreshRegisters(siteId)
+  return useMutation({
+    mutationKey: ['cash-registers', 'finanzonline'],
+    gcTime: 0,
+    mutationFn: (user: FinanzOnlineUser) =>
+      send<unknown>(`${path(siteId)}/finanzonline`, 'PUT', i18n.t('settings:cashRegisters.finanzOnline.failed'), user),
+    onSuccess: refresh,
+  })
+}
+
+export function useSetUpCashRegister(siteId: string) {
+  const refresh = useRefreshRegisters(siteId)
+  return useMutation({
+    mutationKey: ['cash-registers', 'setup'],
+    mutationFn: (registerId: string) =>
+      send<CashRegisterRecord>(`${path(siteId)}/${registerId}/setup`, 'POST', i18n.t('settings:cashRegisters.setupFailed')),
+    onSettled: refresh,
+  })
+}
+
+export function useDecommissionCashRegister(siteId: string) {
+  const refresh = useRefreshRegisters(siteId)
+  return useMutation({
+    mutationKey: ['cash-registers', 'decommission'],
+    mutationFn: (registerId: string) =>
+      send<CashRegisterRecord>(
+        `${path(siteId)}/${registerId}/decommission`,
+        'POST',
+        i18n.t('settings:cashRegisters.decommissionFailed'),
+      ),
+    onSettled: refresh,
+  })
+}
+
+export function useRegisterReceipts(siteId: string, registerId: string, enabled: boolean) {
+  return useQuery<RegisterReceipt[]>({
+    queryKey: cashRegisterKeys.receipts(siteId, registerId),
+    enabled,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${path(siteId)}/${registerId}/receipts`)
+      if (!response.ok) await throwHttpError(response, i18n.t('settings:cashRegisters.receipt.loadFailed'))
       return response.json()
     },
+  })
+}
+
+export function useMarkReceiptPrinted(siteId: string, registerId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['cash-registers', 'receipt-printed'],
+    mutationFn: (receiptId: string) =>
+      send<RegisterReceipt>(
+        `${path(siteId)}/${registerId}/receipts/${receiptId}/printed`,
+        'POST',
+        i18n.t('settings:cashRegisters.receipt.printFailed'),
+      ),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: cashRegisterKeys.site(siteId) })
+      void queryClient.invalidateQueries({ queryKey: cashRegisterKeys.receipts(siteId, registerId) })
     },
   })
 }
