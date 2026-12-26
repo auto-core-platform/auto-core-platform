@@ -42,6 +42,7 @@
     "purge:tenant-vehicle-media": "tsx scripts/purge-tenant-vehicle-media-objects.ts",
     "inventory:report-fractional-stock": "tsx scripts/report-fractional-whole-unit-stock.ts",
     "purchase:report-mixed-company-bills": "tsx scripts/report-mixed-company-purchase-bills.ts",
+    "vehicle-stock:report-wrong-prep-cost": "tsx scripts/report-stock-prep-wrong-cost.ts",
     "companies:auto-created": "tsx scripts/auto-created-companies.ts",
     "audit:redact-history": "tsx scripts/redact-audit-log-history.ts",
     "audit:purge-empty-vehicle-updates": "tsx scripts/purge-empty-vehicle-update-audits.ts",

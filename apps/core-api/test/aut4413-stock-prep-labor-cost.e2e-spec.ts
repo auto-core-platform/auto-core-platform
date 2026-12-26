@@ -3,10 +3,10 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { GlobalExceptionFilter } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { startStockPrepOrder } from './helpers/stock-prep-order.js';
 import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
-  vin,
   type VehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
 import { createMemberBearer } from './tenant-test-utils.js';
@@ -81,30 +81,7 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
     return res.body.id as string;
   }
 
-  async function startPrep(tag: string) {
-    const { received } = await suite.createAndReceive({
-      vin: vin(tag),
-      sellerType: 'VENDOR',
-    });
-    const order = await api('post', '/api/workshop/orders')
-      .send({
-        vehicleId: received.vehicle_id,
-        purpose: 'STOCK_PREP',
-        odometer: 80000,
-      })
-      .expect(201);
-    const task = await api(
-      'post',
-      `/api/workshop/orders/${order.body.id}/tasks`,
-    )
-      .send({ title: 'Preparation' })
-      .expect(201);
-    return {
-      vehicleId: received.vehicle_id as string,
-      orderId: order.body.id as string,
-      taskId: task.body.id as string,
-    };
-  }
+  const startPrep = (tag: string) => startStockPrepOrder(suite, tag);
 
   const laborLine = (description: string, laborOperationId?: string) => ({
     type: 'LABOR',
