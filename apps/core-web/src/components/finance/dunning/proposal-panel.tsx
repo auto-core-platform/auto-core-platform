@@ -9,6 +9,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createDunningActions } from '@/features/actions/dunning-actions'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ProposalList } from './proposal-list'
@@ -94,13 +95,14 @@ export function ProposalPanel({ legalEntityId }: { legalEntityId: string }) {
   const selected = selectedCount(query.data, deselected)
   const entityReason = legalEntityId === '' ? t('dunning.proposal.noLegalEntity') : null
   const reason = query.data?.notices.length ? approveReason(t, selected) : null
-  const run = {
-    approve: () => {
-      if (query.data) void approval.start(query.data, deselected)
-    },
-  }
-  const record = { selected: reason ? 0 : selected }
-  usePublishPageActions([actions.approve], record, run, access)
+  const approve = useStableRun(() => {
+    if (query.data) void approval.start(query.data, deselected)
+  })
+  const run = useMemo(() => ({ approve }), [approve])
+  const enabledCount = reason ? 0 : selected
+  const record = useMemo(() => ({ selected: enabledCount }), [enabledCount])
+  const definitions = useMemo(() => [actions.approve], [actions])
+  usePublishPageActions(definitions, record, run, access)
 
   return (
     <div className='space-y-3'>

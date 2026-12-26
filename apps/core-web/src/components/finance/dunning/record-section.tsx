@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createDunningActions } from '@/features/actions/dunning-actions'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -53,7 +54,9 @@ function DunningCard({ subject }: { subject: DunningSubject }) {
       toast.error(getErrorMessage(error, t('dunning.block.saveFailed')))
     }
   }
-  const context = { openBlock: () => setEditing(true), clearBlock: () => void clear() }
+  const openBlock = useStableRun(() => setEditing(true))
+  const clearBlock = useStableRun(() => void clear())
+  const context = useMemo(() => ({ openBlock, clearBlock }), [openBlock, clearBlock])
   const record = useMemo(() => ({}), [])
   usePublishPageActions(definitions, record, context, access)
 
