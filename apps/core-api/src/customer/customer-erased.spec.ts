@@ -16,12 +16,11 @@ function prismaMock() {
     update: jest.fn(),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
-  const prisma = {
-    auditLog,
-    customer,
-    $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
+  const tables = { auditLog, customer };
+  return {
+    ...tables,
+    $transaction: jest.fn((fn: (tx: typeof tables) => unknown) => fn(tables)),
   };
-  return prisma;
 }
 
 const tenantContext = {
@@ -54,10 +53,22 @@ describe('writes to an erased customer (AUT-4698)', () => {
 
   it('refuses the flat AI agent update payload', async () => {
     const prisma = prismaMock();
+    const unused = {} as never;
     const service = new PendingActionExecutorService(
       prisma as never,
       tenantContext as never,
-      ...(Array(12).fill({}) as never[]),
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
     );
 
     await expect(
