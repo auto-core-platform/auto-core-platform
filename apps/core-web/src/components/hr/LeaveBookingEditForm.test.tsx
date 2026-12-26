@@ -181,15 +181,16 @@ describe('LeaveBookingEditForm', () => {
     expect(screen.getByText(sheet.noteVisibilityHint)).toBeInTheDocument()
   })
 
-  it('AUT-3104: changes vacation to sick leave and confirms person and range', async () => {
+  it('AUT-3104: changes vacation to sick leave and confirms person and new range', async () => {
     const onSaved = renderForm()
     setField(sheet.type, 'SICK')
+    setField(sheet.end, '2026-12-30')
     expect(screen.getByText(sheet.typeNoDeduction)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: sheet.save }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(mocks.update).toHaveBeenCalledWith({ id: 'leave-9', data: expect.objectContaining({ leaveType: 'SICK' }) })
-    expect(mocks.success).toHaveBeenCalledWith('Gespeichert: Lukas Hofer, 23.12.2026–28.12.2026')
+    expect(mocks.update).toHaveBeenCalledWith({ id: 'leave-9', data: expect.objectContaining({ leaveType: 'SICK', endOn: '2026-12-30' }) })
+    expect(mocks.success).toHaveBeenCalledWith('Gespeichert: Lukas Hofer, 23.12.2026–30.12.2026')
   })
 
   it('AUT-3104: changes the part of the day of a single-day booking', async () => {

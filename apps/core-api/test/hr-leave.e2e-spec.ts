@@ -706,6 +706,34 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       await patch('VACATION');
     });
 
+    it.each([
+      ['SALES', () => salesAuthToken],
+      ['TECH', () => techAuthToken],
+    ])(
+      'PATCH /api/hr/leave/:id returns 403 for %s and leaves the booking unchanged (AUT-3104)',
+      async (_role, token) => {
+        const booking = async () => {
+          const rows = await request(app.getHttpServer())
+            .get(`/api/hr/leave?employeeId=${deskEmployeeId}`)
+            .set('Authorization', `Bearer ${ownerAuthToken}`)
+            .expect(200);
+          return (rows.body as Array<{ id: string }>).find(
+            (row) => row.id === deskBookingId,
+          );
+        };
+        const before = await booking();
+        expect(before).toMatchObject({ leaveType: 'VACATION' });
+
+        await request(app.getHttpServer())
+          .patch(`/api/hr/leave/${deskBookingId}`)
+          .set('Authorization', `Bearer ${token()}`)
+          .send({ leaveType: 'SICK' })
+          .expect(403);
+
+        expect(await booking()).toEqual(before);
+      },
+    );
+
     it('books SICK leave whose type and note SALES sees on the own row, as OWNER does (AUT-1433)', async () => {
       const sickStart = addDays(bookingStart, 70);
       const sickEnd = addDays(sickStart, 1);

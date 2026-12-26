@@ -84,7 +84,7 @@ test('AUT-2390: WHEN the end is moved over New Year THEN "Aufteilen und speicher
   await testInfo.attach('hr-leave-edit-year-split-saved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('AUT-3104: WHEN type and range are changed and saved THEN the form previews the days and a toast names person and range', async ({ page }, testInfo) => {
+test('AUT-3104: WHEN the type is changed and saved THEN the form previews the days and a toast names person and range', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
   const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '' }
   const errors = trackErrors(page)
