@@ -220,6 +220,7 @@ export function useWorkshopEstimateQuoteTarget(customerId: string, vehicleId: st
     },
     enabled: enabled && Boolean(customerId && vehicleId),
     gcTime: 0,
+    staleTime: 0,
     retry: false,
   })
 }

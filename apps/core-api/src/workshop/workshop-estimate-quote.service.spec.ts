@@ -249,6 +249,32 @@ describe('WorkshopEstimateQuoteService', () => {
     );
   });
 
+  it('prefers the reusable order of the customer over a newer appointment (AUT-2843)', async () => {
+    const { service, prisma } = build();
+    prisma.workshopOrder.findFirst.mockImplementation(
+      ({ where }: { where: { customer_id?: string } }) =>
+        Promise.resolve(
+          where.customer_id
+            ? { id: 'oA', order_number: 'WO-A' }
+            : { id: 'oB', order_number: 'WO-B' },
+        ),
+    );
+    prisma.workshopOrder.findFirstOrThrow.mockResolvedValue({
+      status: WorkshopOrderStatus.INTAKE,
+      customer_id: CUSTOMER,
+      estimates: [],
+    });
+
+    await expect(service.target(dto)).resolves.toEqual({
+      target: 'OPEN_ORDER',
+      orderNumber: 'WO-A',
+    });
+    await expect(service.create(dto)).resolves.toMatchObject({
+      orderId: 'oA',
+      reused: true,
+    });
+  });
+
   it.each(['TECH', 'MECHANIC', null])(
     'refuses role %s before any write (403)',
     async (role) => {

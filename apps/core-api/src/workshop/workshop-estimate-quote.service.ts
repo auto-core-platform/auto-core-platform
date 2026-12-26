@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { WorkshopOrderStatus } from '@prisma/client';
+import { Prisma, WorkshopOrderStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -70,7 +70,7 @@ export class WorkshopEstimateQuoteService {
     dto: CreateWorkshopEstimateQuoteDto,
   ): Promise<WorkshopEstimateQuoteResponseDto> {
     const scope = await this.resolveScope();
-    const live = await this.findLiveOrder(scope, dto.vehicleId);
+    const live = await this.findLiveOrder(scope, dto.vehicleId, dto.customerId);
     if (live) {
       return this.reuseOpenOrder(live, scope.tenantId, dto);
     }
@@ -102,7 +102,11 @@ export class WorkshopEstimateQuoteService {
     query: WorkshopEstimateQuoteTargetQueryDto,
   ): Promise<WorkshopEstimateQuoteTargetResponseDto> {
     const scope = await this.resolveScope();
-    const live = await this.findLiveOrder(scope, query.vehicleId);
+    const live = await this.findLiveOrder(
+      scope,
+      query.vehicleId,
+      query.customerId,
+    );
     if (!live) {
       return { target: 'NEW_ORDER' };
     }
@@ -129,18 +133,32 @@ export class WorkshopEstimateQuoteService {
     });
   }
 
-  private findLiveOrder(scope: EstimateScope, vehicleId: string) {
-    return this.prisma.workshopOrder.findFirst({
-      where: {
-        tenant_id: scope.tenantId,
-        site_id: scope.siteId,
-        vehicle_id: vehicleId,
-        status: { in: LIVE_ORDER_STATUSES },
-      },
-      // Preview and create must pick the same order.
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, order_number: true },
-    });
+  /**
+   * A vehicle can have a started order next to a later appointment (AUT-3776): the order that can be reused wins,
+   * any other live order only answers the conflict. Preview and create share this pick.
+   */
+  private async findLiveOrder(
+    scope: EstimateScope,
+    vehicleId: string,
+    customerId: string,
+  ) {
+    const newest = (where: Prisma.WorkshopOrderWhereInput) =>
+      this.prisma.workshopOrder.findFirst({
+        where: {
+          ...where,
+          tenant_id: scope.tenantId,
+          site_id: scope.siteId,
+          vehicle_id: vehicleId,
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, order_number: true },
+      });
+    return (
+      (await newest({
+        customer_id: customerId,
+        status: { in: [...REUSABLE_STATUSES] },
+      })) ?? newest({ status: { in: LIVE_ORDER_STATUSES } })
+    );
   }
 
   private loadLiveOrder(orderId: string, tenantId: string) {
