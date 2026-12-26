@@ -122,6 +122,25 @@ describe('CustomerActivityTimeline old and new value (AUT-4447)', () => {
     expect(line).toHaveTextContent(deCustomers.detail.fieldLabels.custom_fields)
   })
 
+  it('shows old and new value of the payer requirements and the default payer', async () => {
+    renderTimeline([
+      change({
+        changed_fields: ['requires_order_number', 'requires_approval', 'default_bill_to_customer_id'],
+        values: {
+          requires_order_number: { from: false, to: true },
+          requires_approval: { from: true, to: false },
+          default_bill_to_customer_id: { from: null, to: 'Leasing GmbH' },
+        },
+      }),
+    ])
+
+    const labels = deCustomers.detail.fieldLabels
+    const line = await screen.findByText(/Leasing GmbH/)
+    expect(line).toHaveTextContent(`${labels.requires_order_number}: Nein → Ja`)
+    expect(line).toHaveTextContent(`${labels.requires_approval}: Ja → Nein`)
+    expect(line).toHaveTextContent(`${labels.default_bill_to_customer_id}: — → Leasing GmbH`)
+  })
+
   it('shows no value for an erased customer', async () => {
     renderTimeline([change({ changed_fields: ['phone'] })])
 

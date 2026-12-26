@@ -39,6 +39,8 @@ const HISTORY_FIELDS = [
   'is_warranty_payer',
   'requires_order_number',
   'requires_approval',
+  // Kept as the id: the name is looked up when the history is read, so an erasure of the payer covers it.
+  'default_bill_to_customer_id',
 ] as const;
 
 /** Older saves drop off; the history is a help for the desk, not an archive. */

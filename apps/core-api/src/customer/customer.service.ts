@@ -708,8 +708,10 @@ export class CustomerService {
     if (!existing) {
       throw customerNotFound();
     }
-    const { expected_values: expected, ...sent } = terms;
-    const write = withImpliedPaymentMode(sent, existing);
+    const { expected_values: expected, ...write } = withImpliedPaymentMode(
+      terms,
+      existing,
+    );
     const updated = await this.writeLocked(id, tenantId, {
       expected,
       buildData: () => ({

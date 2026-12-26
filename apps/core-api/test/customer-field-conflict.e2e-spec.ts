@@ -151,6 +151,52 @@ describe('Customer concurrent edit (e2e)', () => {
     expect((await stored(id)).payment_terms_days).toBe(14);
   });
 
+  it('keeps a payment mode changed meanwhile when the other person changes only the days', async () => {
+    const id = await create();
+    const save = (body: object) =>
+      call('patch', `/${id}/payment-terms`).send(body);
+    await save({ payment_terms_days: 14 }).expect(200);
+    await save({
+      payment_mode: 'IMMEDIATE',
+      expected_values: { payment_mode: 'ON_ACCOUNT' },
+    }).expect(200);
+
+    const res = await save({
+      payment_terms_days: 30,
+      payment_mode: 'ON_ACCOUNT',
+      expected_values: { payment_terms_days: 14, payment_mode: 'ON_ACCOUNT' },
+    }).expect(409);
+    expect(res.body.code).toBe('CUSTOMER_FIELD_CONFLICT');
+    // What the page sends next: without the mode the user did not touch.
+    await save({
+      payment_terms_days: 30,
+      expected_values: { payment_terms_days: 14 },
+    }).expect(200);
+
+    expect(await stored(id)).toMatchObject({
+      payment_mode: 'IMMEDIATE',
+      payment_terms_days: 30,
+    });
+  });
+
+  it('shows the payer requirements and the default payer by name in the history', async () => {
+    const id = await create();
+    const payer = await create();
+    await patch(id, {
+      requires_order_number: true,
+      requires_approval: true,
+      default_bill_to_customer_id: payer,
+    }).expect(200);
+
+    expect(await historyValues(id)).toEqual([
+      {
+        requires_order_number: { from: false, to: true },
+        requires_approval: { from: false, to: true },
+        default_bill_to_customer_id: { from: null, to: 'Max Mustermann' },
+      },
+    ]);
+  });
+
   it('shows old and new value in the history and returns the stored values nowhere else', async () => {
     const id = await create();
     await patch(id, { phone: '0664 2000002' }).expect(200);

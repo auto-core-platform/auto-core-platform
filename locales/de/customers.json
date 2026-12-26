@@ -309,7 +309,9 @@
       "privacy_objection": "DSGVO-Widerspruch",
       "parts_price_group_id": "Teilepreisgruppe",
       "show_parts_discount": "Teilerabatt auf Belegen zeigen",
-      "is_warranty_payer": "Möglicher Garantiezahler"
+      "is_warranty_payer": "Möglicher Garantiezahler",
+      "requires_order_number": "Bestellnummer verlangt",
+      "requires_approval": "Freigabe verlangt"
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
