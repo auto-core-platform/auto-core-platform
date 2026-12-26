@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useSetTaxCase, useTaxCase, type SetTaxCase, type TaxCase, type TaxCaseTarget, type TaxCaseView } from '@/api/tax-case'
@@ -31,6 +32,8 @@ type FieldsProps = { view: TaxCaseView; disabled: boolean; save: (patch: Partial
 function ViesFields({ view, disabled, save }: FieldsProps) {
   const { t } = useTranslation('sales')
   const dateId = React.useId()
+  // A check counts only with result and date; an invalid one cannot be confirmed away.
+  const unrecorded = view.viesResult !== 'INVALID' && !(view.viesResult && view.viesCheckedOn)
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <label className="space-y-1 text-sm">
@@ -53,11 +56,13 @@ function ViesFields({ view, disabled, save }: FieldsProps) {
             id={dateId}
             className="min-h-11"
             disabled={disabled}
+            maxDate={format(new Date(), 'yyyy-MM-dd')}
             value={view.viesCheckedOn ?? ''}
             onChange={(viesCheckedOn) => save({ viesCheckedOn: viesCheckedOn || null })}
           />
         </div>
-      ) : (
+      ) : null}
+      {unrecorded ? (
         <div className="space-y-1">
           <p role="status" className="text-sm text-destructive">{t('taxCase.viesWarning')}</p>
           <label className={CHECK_ROW}>
@@ -71,7 +76,7 @@ function ViesFields({ view, disabled, save }: FieldsProps) {
             {t('taxCase.viesConfirm')}
           </label>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

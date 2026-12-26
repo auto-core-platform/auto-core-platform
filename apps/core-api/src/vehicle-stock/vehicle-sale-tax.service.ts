@@ -1,3 +1,4 @@
+import { todayInViennaYmd } from '../vehicle/vehicle-valuation.util.js';
 import {
   ConflictException,
   Injectable,
@@ -12,6 +13,7 @@ import {
 import type { SetInvoiceTaxCaseDto } from '../invoices/tax-case/dto/tax-case.dto.js';
 import {
   assertTaxCaseAllowed,
+  assertViesDateNotFuture,
   parseTaxCaseEvidence,
   type TaxCaseContext,
 } from '../invoices/tax-case/tax-case.js';
@@ -146,15 +148,16 @@ export class VehicleSaleTaxService {
     return taxCaseView(
       sale.tax_case,
       context,
-      parseTaxCaseEvidence(sale.tax_case_evidence),
+      parseTaxCaseEvidence(sale.tax_case_evidence, context.customer.vat_id),
     );
   }
 
   async setTaxCase(id: string, dto: SetInvoiceTaxCaseDto) {
     await this.prisma.$transaction(async (tx) => {
       const { tenantId, sale, context } = await this.loadForTaxCase(tx, id);
-      const evidence = taxCaseEvidenceOf(dto);
-      assertTaxCaseAllowed(dto.taxCase, context, evidence);
+      assertTaxCaseAllowed(dto.taxCase, context, {});
+      assertViesDateNotFuture(dto.viesCheckedOn, todayInViennaYmd());
+      const evidence = taxCaseEvidenceOf(dto, context.customer.vat_id);
       const updated = await tx.vehicleSale.updateMany({
         where: { id, tenant_id: tenantId, status: VehicleSaleStatus.DRAFT },
         data: { tax_case: dto.taxCase, tax_case_evidence: evidence },

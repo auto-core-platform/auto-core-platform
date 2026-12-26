@@ -30,6 +30,7 @@ const view = (overrides: Partial<TaxCaseView> = {}): TaxCaseView => ({
   viesCheckedOn: null,
   viesMissingConfirmed: false,
   proofPresent: false,
+  draftUpdatedAt: null,
   ...overrides,
 })
 
@@ -69,6 +70,18 @@ describe('TaxCaseCard (AUT-3330)', () => {
     await waitFor(() => expect(savedBody()).toMatchObject({ taxCase: 'IC_SUPPLY' }))
   })
 
+  it.each([
+    ['a result without a date', { viesResult: 'VALID' as const }, true],
+    ['result and date', { viesResult: 'VALID' as const, viesCheckedOn: '2026-01-05' }, false],
+    ['an invalid result', { viesResult: 'INVALID' as const }, false],
+  ])('with %s asks to confirm a missing check: %#', async (_name, vies, asks) => {
+    vi.mocked(fetchWithAuth).mockImplementation(async () => respond(view({ taxCase: 'IC_SUPPLY', ...vies })))
+    card()
+    await select()
+
+    expect(screen.queryByRole('checkbox', { name: TEXT.viesConfirm }) !== null).toBe(asks)
+  })
+
   it('warns without a VIES check, takes the confirmation and notes that a missing proof becomes a task', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async () => respond(view({ taxCase: 'IC_SUPPLY' })))
     card()
@@ -83,7 +96,7 @@ describe('TaxCaseCard (AUT-3330)', () => {
 
   it('asks for the date of a recorded VIES check and for no confirmation', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async () =>
-      respond(view({ taxCase: 'REVERSE_CHARGE', viesResult: 'VALID' })),
+      respond(view({ taxCase: 'REVERSE_CHARGE', viesResult: 'VALID', viesCheckedOn: '2026-01-05' })),
     )
     card()
 

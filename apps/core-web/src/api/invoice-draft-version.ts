@@ -44,11 +44,11 @@ export function trackInvoiceDraftVersion(invoiceId: string, updatedAt: string | 
  * a user's own quick edits never conflict. A save aborted while it still waits is skipped; a sent one always
  * completes, because its new version is needed for the next save.
  */
-export function saveInvoiceDraftInOrder(
+export function saveInvoiceDraftInOrder<T extends Pick<Invoice, 'updatedAt'>>(
   invoiceId: string,
   signal: AbortSignal | undefined,
-  send: (expectedUpdatedAt: string | undefined) => Promise<Invoice>,
-): Promise<Invoice> {
+  send: (expectedUpdatedAt: string | undefined) => Promise<T>,
+): Promise<T> {
   const entry = entryFor(invoiceId)
   const run = entry.tail.then(async () => {
     signal?.throwIfAborted()

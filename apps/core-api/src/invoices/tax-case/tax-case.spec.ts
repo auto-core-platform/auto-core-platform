@@ -5,6 +5,8 @@ import {
   buildSnapshotTaxCase,
   isNewVehicle,
   missingTaxCaseConditions,
+  parseTaxCaseEvidence,
+  assertViesDateNotFuture,
   suggestTaxCase,
   withTaxCaseRates,
   type TaxCaseContext,
@@ -115,6 +117,15 @@ describe('invoice tax cases (AUT-3330)', () => {
     ).toEqual(['customer_not_company']);
     expect(
       missingTaxCaseConditions(
+        'EXPORT',
+        context({ customer: privateSwiss, kind: 'SALES' }),
+      ),
+    ).toEqual(['customer_not_company']);
+    expect(
+      suggestTaxCase(context({ customer: privateSwiss, kind: 'SALES' })),
+    ).toBe(InvoiceTaxCase.DOMESTIC);
+    expect(
+      missingTaxCaseConditions(
         'THIRD_COUNTRY_SERVICE',
         context({ customer: privateSwiss }),
       ),
@@ -148,9 +159,9 @@ describe('invoice tax cases (AUT-3330)', () => {
     expect(
       isNewVehicle({ ...old, first_registration_date: monthsAgo(5) }, NOW),
     ).toBe(true);
-    expect(
-      isNewVehicle({ ...old, first_registration_date: null }, NOW),
-    ).toBe(true);
+    expect(isNewVehicle({ ...old, first_registration_date: null }, NOW)).toBe(
+      true,
+    );
     expect(
       missingTaxCaseConditions(
         'IC_SUPPLY',
@@ -163,27 +174,34 @@ describe('invoice tax cases (AUT-3330)', () => {
   });
 
   it.each([
-    ['AT', 'ATU12345678', 'Übergang der Steuerschuld auf den Leistungsempfänger (Reverse Charge)'],
+    [
+      'AT',
+      'ATU12345678',
+      'Übergang der Steuerschuld auf den Leistungsempfänger (Reverse Charge)',
+    ],
     ['DE', 'DE999999999', 'Steuerschuldnerschaft des Leistungsempfängers'],
-  ] as const)('words reverse charge for a seller in %s', (country, vatId, text) => {
-    const snapshot = buildSnapshotTaxCase(
-      'REVERSE_CHARGE',
-      context({
-        seller: { country_iso: country, vat_id: vatId },
-        customer: {
-          type: 'COMPANY',
-          vat_id: 'FR 12 345678901',
-          address_country: 'FR',
-        },
-      }),
-      {},
-    );
-    expect(snapshot).toMatchObject({
-      legal_text: text,
-      seller_vat_id: vatId,
-      customer_vat_id: 'FR12345678901',
-    });
-  });
+  ] as const)(
+    'words reverse charge for a seller in %s',
+    (country, vatId, text) => {
+      const snapshot = buildSnapshotTaxCase(
+        'REVERSE_CHARGE',
+        context({
+          seller: { country_iso: country, vat_id: vatId },
+          customer: {
+            type: 'COMPANY',
+            vat_id: 'FR 12 345678901',
+            address_country: 'FR',
+          },
+        }),
+        {},
+      );
+      expect(snapshot).toMatchObject({
+        legal_text: text,
+        seller_vat_id: vatId,
+        customer_vat_id: 'FR12345678901',
+      });
+    },
+  );
 
   it('freezes nothing for a domestic invoice', () => {
     expect(buildSnapshotTaxCase('DOMESTIC', context(), {})).toBeUndefined();
@@ -218,5 +236,44 @@ describe('invoice tax cases (AUT-3330)', () => {
     const [line] = withTaxCaseRates(invoice, 'EXPORT').items;
     expect(line.tax_rate.toNumber()).toBe(0);
     expect(line.gross_unit_price).toBeNull();
+  });
+});
+
+describe('VIES check of a tax case (AUT-3330)', () => {
+  const snapshot = (viesCheckedOn: string | null) =>
+    buildSnapshotTaxCase('REVERSE_CHARGE', context(), {
+      viesResult: 'VALID',
+      viesCheckedOn,
+    })!;
+
+  it('counts a check only with result and date', () => {
+    expect(() => assertViesConfirmed(snapshot(null))).toThrow(
+      'Record the VIES check',
+    );
+    expect(() => assertViesConfirmed(snapshot('2026-01-05'))).not.toThrow();
+  });
+
+  it('refuses a check dated in the future', () => {
+    expect(() => assertViesDateNotFuture('2026-01-06', '2026-01-05')).toThrow(
+      'cannot be in the future',
+    );
+    expect(() =>
+      assertViesDateNotFuture('2026-01-05', '2026-01-05'),
+    ).not.toThrow();
+  });
+
+  it('drops the check and its confirmation when the UID changed', () => {
+    const stored = {
+      viesResult: 'VALID',
+      viesCheckedOn: '2026-01-05',
+      viesMissingConfirmed: true,
+      proofPresent: true,
+      viesVatId: 'DE123456789',
+    };
+
+    expect(parseTaxCaseEvidence(stored, 'DE 123 456 789')).toEqual(stored);
+    expect(parseTaxCaseEvidence(stored, 'DE999999999')).toEqual({
+      proofPresent: true,
+    });
   });
 });

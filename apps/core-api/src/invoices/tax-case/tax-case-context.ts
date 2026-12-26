@@ -12,7 +12,6 @@ type TaxCaseSource = {
   tax_mode: InvoiceTaxMode;
   customer: TaxCaseContext['customer'];
   vehicle?: TaxCaseContext['vehicle'];
-  items: Array<{ workshop_task_line_item_id: string | null }>;
 };
 
 async function documentKind(
@@ -22,18 +21,14 @@ async function documentKind(
 ): Promise<TaxCaseDocumentKind> {
   if (invoice.vehicle_sale_id) return 'VEHICLE_SALE';
   if (!invoice.workshop_order_id) return 'SALES';
-  const lineIds = invoice.items.flatMap((item) =>
-    item.workshop_task_line_item_id ? [item.workshop_task_line_item_id] : [],
-  );
-  const serviceLines = lineIds.length
-    ? await db.workshopTaskLineItem.count({
-        where: {
-          tenant_id: tenantId,
-          id: { in: lineIds },
-          type: { not: WorkshopLineItemType.PART },
-        },
-      })
-    : 0;
+  // The whole order decides: labour billed on another invoice of the order still makes it a repair.
+  const serviceLines = await db.workshopTaskLineItem.count({
+    where: {
+      tenant_id: tenantId,
+      type: { not: WorkshopLineItemType.PART },
+      workshop_task: { workshop_order_id: invoice.workshop_order_id },
+    },
+  });
   // A repair with parts is one service; parts without fitting are a supply.
   return serviceLines > 0 ? 'WORKSHOP_SERVICE' : 'WORKSHOP_PARTS';
 }

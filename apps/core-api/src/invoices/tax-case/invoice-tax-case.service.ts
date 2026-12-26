@@ -1,13 +1,18 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { AuditLogAction, InvoiceStatus, type Prisma } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
-import { invoiceNotDraft } from '../../common/errors/invoice-state-errors.js';
 import { RequestContextService } from '../../common/services/request-context.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { draftUpdateRefusal } from '../../sales/helpers/invoice-draft-staleness-check.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { todayInViennaYmd } from '../../vehicle/vehicle-valuation.util.js';
 import type { SetInvoiceTaxCaseDto } from './dto/tax-case.dto.js';
-import { assertTaxCaseAllowed, parseTaxCaseEvidence } from './tax-case.js';
+import {
+  assertTaxCaseAllowed,
+  assertViesDateNotFuture,
+  parseTaxCaseEvidence,
+} from './tax-case.js';
 import { loadTaxCaseContext } from './tax-case-context.js';
 import { taxCaseEvidenceOf, taxCaseView } from './tax-case-view.js';
 
@@ -52,20 +57,32 @@ export class InvoiceTaxCaseService {
     return taxCaseView(
       invoice.tax_case,
       context,
-      parseTaxCaseEvidence(invoice.tax_case_evidence),
+      parseTaxCaseEvidence(invoice.tax_case_evidence, context.customer.vat_id),
+      invoice.updatedAt,
     );
   }
 
   async set(id: string, dto: SetInvoiceTaxCaseDto) {
-    await this.prisma.$transaction(async (tx) => {
+    const saved = await this.prisma.$transaction(async (tx) => {
       const { tenantId, invoice, context } = await this.load(tx, id);
-      const evidence = taxCaseEvidenceOf(dto);
-      assertTaxCaseAllowed(dto.taxCase, context, evidence);
+      // An invalid VIES result is stored too; only issuing is refused for it.
+      assertTaxCaseAllowed(dto.taxCase, context, {});
+      assertViesDateNotFuture(dto.viesCheckedOn, todayInViennaYmd());
+      const evidence = taxCaseEvidenceOf(dto, context.customer.vat_id);
       const updated = await tx.invoice.updateMany({
-        where: { id, tenant_id: tenantId, status: InvoiceStatus.DRAFT },
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: InvoiceStatus.DRAFT,
+          ...(dto.expectedUpdatedAt
+            ? { updatedAt: new Date(dto.expectedUpdatedAt) }
+            : {}),
+        },
         data: { tax_case: dto.taxCase, tax_case_evidence: evidence },
       });
-      if (updated.count === 0) throw invoiceNotDraft();
+      if (updated.count === 0) {
+        throw await draftUpdateRefusal(tx, tenantId, id);
+      }
       const user = this.tenantContext.getAuthenticatedUser?.();
       const actor = user?.userId
         ? await tx.user.findFirst({
@@ -86,7 +103,15 @@ export class InvoiceTaxCaseService {
         },
         tx,
       );
+      return tx.invoice.findFirst({
+        where: { id, tenant_id: tenantId },
+        select: { updatedAt: true },
+      });
     });
-    return this.get(id);
+    return {
+      ...(await this.get(id)),
+      // The version this save produced, not one somebody else saved since.
+      draftUpdatedAt: saved?.updatedAt.toISOString() ?? null,
+    };
   }
 }

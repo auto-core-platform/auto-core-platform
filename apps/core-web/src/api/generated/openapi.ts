@@ -19026,6 +19026,11 @@ export interface components {
             viesCheckedOn: string | null;
             viesMissingConfirmed: boolean;
             proofPresent: boolean;
+            /**
+             * Format: date-time
+             * @description Invoice drafts only: the version of the draft after this read or save.
+             */
+            draftUpdatedAt: string | null;
         };
         SetInvoiceTaxCaseDto: {
             taxCase: components["schemas"]["InvoiceTaxCase"];
@@ -19035,6 +19040,11 @@ export interface components {
             viesCheckedOn?: string | null;
             viesMissingConfirmed?: boolean;
             proofPresent?: boolean;
+            /**
+             * Format: date-time
+             * @description Invoice drafts only: `updatedAt` of the edited draft. A newer draft is refused with 409 INVOICE_DRAFT_VERSION_STALE.
+             */
+            expectedUpdatedAt?: string;
         };
         ConfirmRecallBillingDto: {
             /** @description Bill recall work to the customer although the manufacturer normally pays. */

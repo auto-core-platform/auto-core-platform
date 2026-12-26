@@ -448,7 +448,7 @@ async function resolveSnapshotTaxCase(
   return buildSnapshotTaxCase(
     invoice.tax_case,
     await loadTaxCaseContext(tx, tenantId, invoice, seller, invoice.date),
-    parseTaxCaseEvidence(invoice.tax_case_evidence),
+    parseTaxCaseEvidence(invoice.tax_case_evidence, invoice.customer.vat_id),
   );
 }
 

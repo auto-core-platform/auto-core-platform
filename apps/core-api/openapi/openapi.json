@@ -59061,6 +59061,12 @@
           },
           "proofPresent": {
             "type": "boolean"
+          },
+          "draftUpdatedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "Invoice drafts only: the version of the draft after this read or save."
           }
         },
         "required": [
@@ -59072,7 +59078,8 @@
           "viesResult",
           "viesCheckedOn",
           "viesMissingConfirmed",
-          "proofPresent"
+          "proofPresent",
+          "draftUpdatedAt"
         ]
       },
       "SetInvoiceTaxCaseDto": {
@@ -59103,6 +59110,11 @@
           },
           "proofPresent": {
             "type": "boolean"
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Invoice drafts only: `updatedAt` of the edited draft. A newer draft is refused with 409 INVOICE_DRAFT_VERSION_STALE."
           }
         },
         "required": [

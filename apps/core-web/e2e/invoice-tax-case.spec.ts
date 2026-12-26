@@ -111,7 +111,7 @@ test('WHEN the recapitulative statement is opened on a phone THEN the rows downl
 
   await page.goto('/finance/recapitulative-statement')
   await expect(page.getByTestId('recapitulative-rows').getByRole('listitem')).toHaveCount(2)
-  const link = page.getByRole('link', { name: deFinance.recapitulativeStatement.export })
+  const link = page.getByRole('button', { name: deFinance.recapitulativeStatement.export })
   await expect.poll(heightOf(link)).toBeGreaterThanOrEqual(44)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   await testInfo.attach('recapitulative-statement-de-375', {

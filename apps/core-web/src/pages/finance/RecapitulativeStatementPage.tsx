@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRecapitulativeStatement, type RecapitulativeStatementRow } from '@/api/recapitulative-statement'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
+import { useAccess } from '@/access/use-access'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { createRecapitulativeStatementExportAction } from '@/features/actions/recapitulative-statement-actions'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { csvDecimal, serializeCsv } from '@/lib/csv'
+import { triggerBlobDownload } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatCurrency } from '@/lib/utils'
@@ -29,19 +34,33 @@ function StatementTable({ rows }: { rows: RecapitulativeStatementRow[] }) {
   )
 }
 
-/** A plain download link: the file is made from the rows on screen, nothing is sent or changed. */
-function CsvLink({ rows, fileName }: { rows: RecapitulativeStatementRow[]; fileName: string }) {
+/** The file is made from the rows on screen, nothing is sent or changed. */
+function CsvButton({ rows, fileName }: { rows: RecapitulativeStatementRow[]; fileName: string }) {
   const { t } = useTranslation('finance')
-  const csv = serializeCsv([
-    [t('recapitulativeStatement.sellerUid'), t('recapitulativeStatement.customerUid'), t('recapitulativeStatement.customer'), t('recapitulativeStatement.kindLabel'), t('recapitulativeStatement.amount')],
-    ...rows.map((row) => [row.sellerVatId, row.customerVatId, row.customerName, t(`recapitulativeStatement.kind.${row.kind}`), csvDecimal(row.netAmount)]),
-  ])
+  const access = useAccess()
+  const exportCsv = () => {
+    const csv = serializeCsv([
+      [t('recapitulativeStatement.sellerUid'), t('recapitulativeStatement.customerUid'), t('recapitulativeStatement.customer'), t('recapitulativeStatement.kindLabel'), t('recapitulativeStatement.amount')],
+      ...rows.map((row) => [row.sellerVatId, row.customerVatId, row.customerName, t(`recapitulativeStatement.kind.${row.kind}`), csvDecimal(row.netAmount)]),
+    ])
+    triggerBlobDownload(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), fileName)
+  }
+  const action = createRecapitulativeStatementExportAction(t)
+  const hasItems = rows.length > 0
+  // The palette opens the page first: the export waits for the rows.
+  useActionParamOpen(hasItems ? ENTITY_ACTION_IDS.recapitulativeStatementExportCsv : [], () => {
+    if (action.isAllowed(access)) exportCsv()
+  })
+  if (!hasItems) return null
   return (
-    <Button asChild variant="outline" className="min-h-11">
-      <a href={`data:text/csv;charset=utf-8,%EF%BB%BF${encodeURIComponent(csv)}`} download={fileName}>
-        {t('recapitulativeStatement.export')}
-      </a>
-    </Button>
+    <RegistryActionButton
+      className="min-h-11"
+      variant="outline"
+      action={action}
+      record={{ hasItems }}
+      runContext={{ exportCsv }}
+      access={access}
+    />
   )
 }
 
@@ -61,7 +80,7 @@ export default function RecapitulativeStatementPage() {
         className="mb-0"
         title={t('recapitulativeStatement.title')}
         badge={<InfoHint label={t('recapitulativeStatement.hintLabel')}>{t('recapitulativeStatement.info')}</InfoHint>}
-        actions={rows.length > 0 ? <CsvLink rows={rows} fileName={`zm-${fromMonth}-${toMonth}.csv`} /> : null}
+        actions={<CsvButton rows={rows} fileName={`zm-${fromMonth}-${toMonth}.csv`} />}
       />
       <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
         <label className="space-y-1 text-sm">

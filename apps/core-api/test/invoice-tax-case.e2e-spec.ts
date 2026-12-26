@@ -469,6 +469,143 @@ describe('Invoice tax case (e2e)', () => {
     await setTaxCase(id, { taxCase: 'DOMESTIC' }).expect(409);
   });
 
+  it('starts domestic again when the customer of a draft changes', async () => {
+    const id = await draftInvoice(customers.euCompany);
+    await setTaxCase(id, {
+      taxCase: 'IC_SUPPLY',
+      viesResult: 'VALID',
+      viesCheckedOn: new Date().toISOString().slice(0, 10),
+      proofPresent: true,
+    }).expect(200);
+
+    await request(http())
+      .patch(`/api/sales/invoices/${id}`)
+      .set('Authorization', auth())
+      .send({
+        customerId: customers.domestic,
+        items: [
+          {
+            description: 'Brake Pad',
+            quantity: 1,
+            unitPrice: 100,
+            taxRate: 20,
+          },
+        ],
+      })
+      .expect(200);
+
+    const invoice = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id },
+    });
+    expect(invoice.tax_case).toBe('DOMESTIC');
+    expect(invoice.tax_case_evidence).toBeNull();
+  });
+
+  it('saves a tax case against the draft version and keeps an invalid VIES result', async () => {
+    const id = await draftInvoice(customers.euCompany);
+    const view = await request(http())
+      .get(`/api/invoices/${id}/tax-case`)
+      .set('Authorization', auth())
+      .expect(200);
+    const saved = await setTaxCase(id, {
+      taxCase: 'REVERSE_CHARGE',
+      viesResult: 'INVALID',
+      viesCheckedOn: new Date().toISOString().slice(0, 10),
+      expectedUpdatedAt: view.body.draftUpdatedAt,
+    }).expect(200);
+    expect(saved.body.viesResult).toBe('INVALID');
+    const stale = await setTaxCase(id, {
+      taxCase: 'DOMESTIC',
+      expectedUpdatedAt: view.body.draftUpdatedAt,
+    }).expect(409);
+    expect(stale.body.code).toBe('INVOICE_DRAFT_VERSION_STALE');
+    const refused = await finalize(id).expect(422);
+    expect(refused.body.missingFields).toEqual(['vies_invalid']);
+
+    // The version of the save is the one the next draft save builds on.
+    await request(http())
+      .patch(`/api/sales/invoices/${id}`)
+      .set('Authorization', auth())
+      .send({
+        items: [
+          {
+            description: 'Brake Pad',
+            quantity: 2,
+            unitPrice: 100,
+            taxRate: 20,
+          },
+        ],
+        expectedUpdatedAt: saved.body.draftUpdatedAt,
+      })
+      .expect(200);
+    await setTaxCase(id, confirmed('REVERSE_CHARGE')).expect(200);
+    await finalize(id).expect(200);
+  });
+
+  it.each([
+    ['a repair with parts', true, 'REVERSE_CHARGE', 200],
+    ['parts without fitting', false, 'REVERSE_CHARGE', 422],
+  ])(
+    'decides %s on a workshop draft from the order',
+    async (_name, withLabour, taxCase, status) => {
+      const vehicle = await tenantPrisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
+          make: 'VW',
+          model: 'Golf',
+          year: 2022,
+          customer_id: customers.euCompany,
+        },
+      });
+      const post = (url: string, body: object) =>
+        request(http()).post(url).set('Authorization', auth()).send(body);
+      const patch = (url: string, body: object) =>
+        request(http()).patch(url).set('Authorization', auth()).send(body);
+      const order = await post('/api/workshop/orders', {
+        customerId: customers.euCompany,
+        vehicleId: vehicle.id,
+        odometer: 50000,
+        fuelLevel: 40,
+      }).expect(201);
+      const task = await post(`/api/workshop/orders/${order.body.id}/tasks`, {
+        title: 'Brakes',
+      }).expect(201);
+      const taskUrl = `/api/workshop/orders/${order.body.id}/tasks/${task.body.id}`;
+      const line = (type: 'PART' | 'LABOR') => ({
+        type,
+        itemNo: `A-${type}`,
+        description: type,
+        qty: 1,
+        unitPrice: 100,
+      });
+      await patch(`${taskUrl}/line-items`, {
+        expectedLineItemsVersion: 0,
+        items: [line('PART'), ...(withLabour ? [line('LABOR')] : [])],
+      }).expect(200);
+      await patch(taskUrl, {
+        status: 'DONE',
+        estimateOverrideReason: 'Synthetic approval',
+      }).expect(200);
+      const draft = await post('/api/invoices/drafts', {
+        workshopOrderId: order.body.id,
+      }).expect(201);
+
+      await setTaxCase(draft.body.id, confirmed(taxCase)).expect(status);
+      if (status !== 200) return;
+      await patch(`/api/invoices/${draft.body.id}/issue`, {}).expect(200);
+      const invoice = await tenantPrisma.invoice.findFirstOrThrow({
+        where: { id: draft.body.id },
+        include: { items: true },
+      });
+      expect(
+        (invoice.snapshot as { items: { tax_rate: string }[] }).items.map(
+          (item) => Number(item.tax_rate),
+        ),
+      ).toEqual([0, 0]);
+    },
+  );
+
   it('denies the recapitulative statement and tax case changes to a technician', async () => {
     const technician = await createMemberBearer(
       prisma,

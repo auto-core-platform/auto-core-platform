@@ -32,6 +32,15 @@ export class SetInvoiceTaxCaseDto {
   @IsOptional()
   @IsBoolean()
   proofPresent?: boolean;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Invoice drafts only: `updatedAt` of the edited draft. A newer draft is refused with 409 INVOICE_DRAFT_VERSION_STALE.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  expectedUpdatedAt?: string;
 }
 
 export class TaxCaseOptionDto {
@@ -69,4 +78,13 @@ export class InvoiceTaxCaseViewDto {
 
   @ApiProperty()
   proofPresent!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    format: 'date-time',
+    description:
+      'Invoice drafts only: the version of the draft after this read or save.',
+  })
+  draftUpdatedAt!: string | null;
 }

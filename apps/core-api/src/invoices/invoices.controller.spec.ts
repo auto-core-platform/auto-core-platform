@@ -193,6 +193,41 @@ describe('InvoicesController', () => {
         ForbiddenException,
       );
     });
+
+    it.each(['getTaxCase', 'setTaxCase'] as const)(
+      'denies a technician the tax case handler %s (403)',
+      async (handler) => {
+        const resolver = new PermissionResolver({
+          tenantMember: {
+            findFirst: jest
+              .fn<() => Promise<object | null>>()
+              .mockResolvedValue({
+                role: 'TECH',
+                demo_access_expires_at: null,
+              }),
+          },
+        } as never);
+        const context = {
+          getClass: () => InvoicesController,
+          getHandler: () => InvoicesController.prototype[handler],
+          switchToHttp: () => ({
+            getRequest: () => ({
+              user: {
+                userId: 'firebase-uid-1',
+                tenantId: 'tenant-1',
+                role: 'TECH',
+              },
+              method: handler === 'getTaxCase' ? 'GET' : 'PUT',
+              path: '/api/invoices/inv-123/tax-case',
+            }),
+          }),
+        } as unknown as ExecutionContext;
+
+        await expect(
+          new PermissionGuard(resolver).canActivate(context),
+        ).rejects.toThrow(ForbiddenException);
+      },
+    );
   });
 
   describe('issue', () => {

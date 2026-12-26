@@ -3,11 +3,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
+import { triggerBlobDownload } from '@/lib/download'
 import deFinance from '../../../../../locales/de/finance.json'
 import RecapitulativeStatementPage from './RecapitulativeStatementPage'
 import { previousMonth } from './recapitulative-statement-month'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => ({ role: 'ADMIN' }) }))
+vi.mock('@/lib/receivables-access', () => ({ canReadReceivables: () => true }))
 vi.mock('@/auth/use-scope-context-digest', () => ({
   // No digest: the offset read does not compare it with a scope client that this test does not start.
   useScopeContextDigest: () => undefined,
@@ -58,9 +62,10 @@ describe('RecapitulativeStatementPage (AUT-3330)', () => {
     expect(fetchWithAuth).toHaveBeenCalledWith(
       `/api/finance/recapitulative-statement?fromMonth=${month}&toMonth=${month}`,
     )
-    const link = screen.getByRole('link', { name: TEXT.export })
-    expect(link).toHaveAttribute('download', `zm-${month}-${month}.csv`)
-    expect(decodeURIComponent(link.getAttribute('href')!)).toContain('DE123456789')
+    fireEvent.click(screen.getByRole('button', { name: TEXT.export }))
+    const [blob, fileName] = vi.mocked(triggerBlobDownload).mock.calls[0]
+    expect(fileName).toBe(`zm-${month}-${month}.csv`)
+    expect(await blob.text()).toContain('DE123456789')
   })
 
   it('says when there is nothing to report and reads the chosen month again', async () => {
@@ -68,7 +73,7 @@ describe('RecapitulativeStatementPage (AUT-3330)', () => {
     renderPage()
 
     expect(await screen.findByText(TEXT.empty)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: TEXT.export })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: TEXT.export })).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(TEXT.from), { target: { value: '2026-01' } })
 

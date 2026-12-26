@@ -54,12 +54,20 @@ export type TaxCaseEvidence = {
   viesCheckedOn?: string | null;
   viesMissingConfirmed?: boolean;
   proofPresent?: boolean;
+  /** The customer UID the check and the confirmation were entered for. */
+  viesVatId?: string | null;
 };
 
-export function parseTaxCaseEvidence(value: unknown): TaxCaseEvidence {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value
-    : {};
+/** A VIES check belongs to one UID: after the customer's UID changed it no longer counts. */
+export function parseTaxCaseEvidence(
+  value: unknown,
+  customerVatId: string | null,
+): TaxCaseEvidence {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const evidence: TaxCaseEvidence = value;
+  return (evidence.viesVatId ?? '') === normalizeVatId(customerVatId)
+    ? evidence
+    : { proofPresent: evidence.proofPresent };
 }
 
 /** Art. 1 (9) UStG Binnenmarkt: at most 6 months old or at most 6000 km. */
@@ -133,12 +141,12 @@ const CONDITIONS: Record<
     return missing;
   },
   REVERSE_CHARGE: euUidConditions,
-  // No tourist export: a private customer's parts fitted or handed over in the workshop stay domestic.
+  // No tourist export: only a company gets parts tax-free; a private buyer's vehicle may leave the EU.
   EXPORT: (context) => [
     ...(isThirdCountry(customerCountry(context))
       ? []
       : ['customer_country_not_third' as const]),
-    ...(context.kind === 'WORKSHOP_PARTS' &&
+    ...(context.kind !== 'VEHICLE_SALE' &&
     context.customer.type !== CustomerType.COMPANY
       ? ['customer_not_company' as const]
       : []),
@@ -269,11 +277,23 @@ export function buildSnapshotTaxCase(
   };
 }
 
-/** Issuing an EU case without a recorded VIES check needs the user's confirmation. */
+export function assertViesDateNotFuture(
+  checkedOn: string | null | undefined,
+  today: string,
+): void {
+  if (!checkedOn || checkedOn <= today) return;
+  throw new UnprocessableEntityException({
+    code: 'INVOICE_TAX_CASE_NOT_ALLOWED',
+    message: 'The date of the VIES check cannot be in the future.',
+    missingFields: ['vies_date_future'],
+  });
+}
+
+/** Issuing an EU case without a VIES result and date needs the user's confirmation. */
 export function assertViesConfirmed(taxCase: SnapshotTaxCase): void {
   if (
     needsViesCheck(taxCase.code) &&
-    !taxCase.vies_result &&
+    !(taxCase.vies_result && taxCase.vies_checked_on) &&
     !taxCase.vies_missing_confirmed
   ) {
     throw new UnprocessableEntityException({
