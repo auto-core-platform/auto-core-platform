@@ -15,7 +15,6 @@ import {
   samePrice,
 } from './supplier-price-list-main-supplier.js';
 import {
-  applyRowBrand,
   pickSupplierLink,
   SUPPLIER_LINK_SELECT,
   writeSupplierLink,
@@ -72,6 +71,34 @@ function readSupplierPrices(payload: Record<string, unknown>): SupplierPrices {
     newRetail: Number(payload.retail_price),
     rrp: payload.rrp != null ? Number(payload.rrp) : null,
   };
+}
+
+/**
+ * Checks the part still has no other brand than the row and gives a part without one the
+ * confirmed brand. Returns the part's brand afterwards.
+ */
+async function applyRowBrand(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  item: { id: string; brand_id: number | null },
+  payload: Record<string, unknown>,
+): Promise<number | null> {
+  const rowBrandId =
+    typeof payload.row_brand_id === 'number' ? payload.row_brand_id : null;
+  if (rowBrandId === null) return item.brand_id;
+  if (item.brand_id !== null && item.brand_id !== rowBrandId) {
+    throw new ApplyRowStaleError(
+      'Marke des Teils wurde seit der Vorschau geändert',
+    );
+  }
+  if (item.brand_id !== null || payload.assign_brand_id !== rowBrandId) {
+    return item.brand_id;
+  }
+  await tx.catalogItem.update({
+    where: { id: item.id, tenant_id: tenantId },
+    data: { brand_id: rowBrandId },
+  });
+  return rowBrandId;
 }
 
 /** True when the catalog no longer holds the previewed price, nor already the new one. */

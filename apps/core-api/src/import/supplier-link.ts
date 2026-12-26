@@ -3,7 +3,6 @@
  * takes over only the link of the same part or brand and leaves another brand's link alone.
  */
 import type { Prisma } from '@prisma/client';
-import { ApplyRowStaleError } from './import-apply.errors.js';
 
 export const SUPPLIER_LINK_SELECT = {
   id: true,
@@ -84,32 +83,4 @@ export async function writeSupplierLink(
     });
   }
   return existing;
-}
-
-/**
- * Checks the part still has no other brand than the row and gives a part without one the
- * confirmed brand. Returns the part's brand afterwards.
- */
-export async function applyRowBrand(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  item: { id: string; brand_id: number | null },
-  payload: Record<string, unknown>,
-): Promise<number | null> {
-  const rowBrandId =
-    typeof payload.row_brand_id === 'number' ? payload.row_brand_id : null;
-  if (rowBrandId === null) return item.brand_id;
-  if (item.brand_id !== null && item.brand_id !== rowBrandId) {
-    throw new ApplyRowStaleError(
-      'Marke des Teils wurde seit der Vorschau geändert',
-    );
-  }
-  if (item.brand_id !== null || payload.assign_brand_id !== rowBrandId) {
-    return item.brand_id;
-  }
-  await tx.catalogItem.update({
-    where: { id: item.id, tenant_id: tenantId },
-    data: { brand_id: rowBrandId },
-  });
-  return rowBrandId;
 }
