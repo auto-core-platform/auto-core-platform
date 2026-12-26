@@ -515,11 +515,13 @@ describe.each([
         where: { workshop_order_id: openOrderId },
       });
       for (const { id } of tasks) {
-        await server()
+        // Nobody approved the estimate these cases read their totals from.
+        const done = await server()
           .patch(`${tasksPath()}/${id}`)
           .set(owner())
-          .send({ status: 'DONE' })
-          .expect(200);
+          .send({ status: 'DONE', estimateOverrideReason: 'Kunde vor Ort' });
+        expect(done.body).not.toHaveProperty('code');
+        expect(done.status).toBe(200);
       }
       const draft = await server()
         .post('/api/invoices/drafts')
