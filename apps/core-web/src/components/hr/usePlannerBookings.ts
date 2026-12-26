@@ -2,12 +2,7 @@ import { useQueries } from '@tanstack/react-query'
 
 import { fetchWorkshopPlanner, type PlannerBooking, workshopKeys } from '@/api/workshop'
 
-/** Bookings of several planner windows (each within the 8-day API limit); `null` until all loaded. */
-export function usePlannerBookings(windows: Array<{ from: string; to: string }>, enabled: boolean): PlannerBooking[] | null {
-  return usePlannerBookingsResult(windows, enabled).bookings
-}
-
-/** Like {@link usePlannerBookings}, but tells a failed load apart from one still running. */
+/** Bookings of several planner windows (each within the 8-day API limit); `null` until all loaded, `isError` when one failed. */
 export function usePlannerBookingsResult(windows: Array<{ from: string; to: string }>, enabled: boolean) {
   return useQueries({
     queries: windows.map(({ from, to }) => ({

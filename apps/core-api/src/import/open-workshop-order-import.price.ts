@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type { ImportRowIssue } from './import.types.js';
 import {
+  isDeductionRow,
   OPEN_ORDER_ISSUES,
   type OpenOrderLineRow,
 } from './open-workshop-order-import.types.js';
@@ -53,9 +54,11 @@ export function netIssue(
   members: OpenOrderLineRow[],
 ): ImportRowIssue | null {
   const net = wholeLineNet(row);
-  const expected = net.isNegative()
-    ? null
-    : allocateNet(net, members).get(row.external_id);
+  // AUT-4378: a deduction line has a negative net; the row check lets no other line through.
+  const expected =
+    net.isNegative() && !isDeductionRow(row)
+      ? null
+      : allocateNet(net, members).get(row.external_id);
   if (expected?.equals(row.net_amount)) return null;
   return {
     code: OPEN_ORDER_ISSUES.LINE_NET_MISMATCH,

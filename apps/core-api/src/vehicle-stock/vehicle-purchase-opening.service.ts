@@ -10,7 +10,6 @@ import {
   VehicleAcquisitionKind,
   VehicleLedgerEntryType,
   VehiclePurchaseStatus,
-  VehicleStockStatus,
   type Vehicle,
   type VehicleLedgerEntry,
   type VehiclePurchase,
@@ -26,6 +25,7 @@ import {
 } from '../site/document-retarget.helpers.js';
 import { costBasisOfCurrentCycle } from './vehicle-cost.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { isDealerStock } from './vehicle-in-stock.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import { deductibleInputVat } from './vehicle-tax.js';
@@ -45,8 +45,7 @@ function notPending(): ConflictException {
 function inOpeningCycle(purchase: VehiclePurchase, vehicle: Vehicle): boolean {
   return (
     purchase.acquisition_kind === VehicleAcquisitionKind.OPENING_BALANCE &&
-    vehicle.stock_status !== null &&
-    vehicle.stock_status !== VehicleStockStatus.SOLD &&
+    isDealerStock(vehicle) &&
     vehicle.stock_received_at?.getTime() === purchase.received_at?.getTime()
   );
 }

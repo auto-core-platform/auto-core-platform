@@ -92,6 +92,7 @@ vi.mock('@/features/actions/use-action-access', () => ({
 }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/locations', () => ({ useLocations: vi.fn() }))
+vi.mock('@/api/register-payments', () => ({ useRegisterPayments: () => ({ data: undefined }) }))
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('@/api/vehicle-stock-list', () => ({ useVehicleStockListState: vi.fn() }))
 vi.mock('@/api/purchase-invoice-list', () => ({ usePurchaseInvoiceListState: vi.fn() }))
