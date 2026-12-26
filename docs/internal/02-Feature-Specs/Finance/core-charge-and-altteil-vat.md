@@ -32,6 +32,8 @@ invoice, never the customer's.
   core value and proposes the core charge of the new one; undoing the replacement brings the old ones back.
 - Deposit lines follow the part quantity after line edits, staged returns, requisition releases, replacements and
   their undo, and after restoring the approved extra-work limit.
+- A cancelled part (full staged return, requisition release, replacement) marks its linked lines cancelled, so
+  estimates, checkout, invoice checks and the invoice draft all leave them out; reviving the part revives them.
 - A refund is only a correction document for the original invoice and its `CORE_CHARGE` line: negative, at the
   original rate, at most the open charged amount, titled "Rechnungskorrektur – Altteilrückgabe". A core returned
   without such a link does not reduce VAT.

@@ -10,6 +10,8 @@ import {
   returnStagedLineQuantity,
   WORKSHOP_PART_RETURN_QUANTITY_INVALID,
 } from './workshop-part-return-staged.js';
+import { assertNoLineMissingOnIssuedInvoices } from './workshop-billed-lines.js';
+import { collectEstimateSourceLines } from './workshop-estimate-lines.helpers.js';
 
 describe('returnStagedLineQuantity (AUT-3125)', () => {
   const tx = {
@@ -598,4 +600,106 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       });
     },
   );
+
+  // Last in the block: it replaces the line mocks with a small table.
+  it('cancels the deposit of a fully returned part for the estimate and the invoice checks (AUT-644)', async () => {
+    const line = (id: string, extra: Record<string, unknown> = {}) => ({
+      id,
+      description: id,
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal(50),
+      gross_unit_price: null,
+      tax_rate: new Prisma.Decimal(20),
+      cost_bearer: null,
+      customer_share_pct: null,
+      part_execution_status: null as WorkshopPartLineExecutionStatus | null,
+      linked_line_id: null as string | null,
+      ...extra,
+    });
+    const lines = [
+      line('labor-1'),
+      line('line-1', {
+        part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
+      }),
+      line('core-1', { line_kind: 'CORE_CHARGE', linked_line_id: 'line-1' }),
+    ];
+    tx.workshopTaskLineItem.updateMany.mockImplementation(async (args) => {
+      const { where, data } = args as {
+        where: { id: string };
+        data: Record<string, unknown>;
+      };
+      Object.assign(
+        lines.find((row) => row.id === where.id)!,
+        data,
+      );
+      return { count: 1 };
+    });
+    tx.workshopTaskLineItem.findMany.mockImplementation(async () => [
+      { ...lines[2], linked_line: lines[1] },
+    ]);
+    tx.partsReservation.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'res-1',
+          status: PartsReservationStatus.STAGED,
+          quantity: new Prisma.Decimal(1),
+          quantity_staged: new Prisma.Decimal(1),
+          quantity_consumed: new Prisma.Decimal(0),
+          quantity_returned: new Prisma.Decimal(0),
+          tote_cost_basis: new Prisma.Decimal(15),
+          purchase_order_item_id: null,
+          detached_at: null,
+          requisition_line: null,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          status: PartsReservationStatus.CANCELLED,
+          quantity: new Prisma.Decimal(1),
+          quantity_staged: new Prisma.Decimal(0),
+          quantity_consumed: new Prisma.Decimal(0),
+          quantity_returned: new Prisma.Decimal(1),
+        },
+      ]);
+
+    await returnStagedLineQuantity(tx as never, {
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      taskId: 'task-1',
+      lineItemId: 'line-1',
+      catalogItemId: 'cat-1',
+      stagingLocationId: 'tote-1',
+      lineQuantity: new Prisma.Decimal(1),
+      lineStatus: WorkshopPartLineExecutionStatus.STAGED,
+      returnLocationId: 'bin-1',
+      stillNeeded: false,
+      ledger: ledger as never,
+    });
+
+    expect(
+      collectEstimateSourceLines([{ line_items: lines as never }]).map(
+        (row) => row.id,
+      ),
+    ).toEqual(['labor-1']);
+    const issued = {
+      status: 'ISSUED',
+      cost_bearer: 'CUSTOMER',
+      billing_round: 0,
+      fully_credited_at: null,
+      workshop_order: { billing_round: 0 },
+      items: [{ workshop_task_line_item_id: 'labor-1' }],
+    };
+    await expect(
+      assertNoLineMissingOnIssuedInvoices(
+        { invoice: { findMany: async () => [issued] } } as never,
+        'tenant-1',
+        {
+          id: 'order-1',
+          billing_round: 0,
+          invoices: [issued as never],
+          tasks: [{ line_items: lines }],
+        },
+      ),
+    ).resolves.toBeUndefined();
+  });
 });

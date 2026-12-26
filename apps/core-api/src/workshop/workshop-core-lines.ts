@@ -124,7 +124,10 @@ export async function proposeCoreLines(
   }
 }
 
-/** Keeps linked lines on the quantity, VAT, payer and goodwill share of their part after an edit. */
+/**
+ * Keeps linked lines on the quantity, VAT, payer, goodwill share and cancelled state of their part. Readers of
+ * order lines check the state on the line itself, so every path that cancels or revives a part calls this.
+ */
 export async function syncLinkedCoreLines(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -141,7 +144,10 @@ export async function syncLinkedCoreLines(
   for (const line of linked) {
     const parent = line.linked_line;
     if (!parent) continue;
-    // A part cancelled down to 0 keeps its deposit's quantity: neither line is billed.
+    const cancelled =
+      parent.part_execution_status ===
+      WorkshopPartLineExecutionStatus.CANCELLED;
+    // A part cancelled down to 0 keeps its deposit's quantity, so reviving the part finds a billable line.
     const mirrorsQuantity =
       line.line_kind !== null &&
       DEPOSIT_LINE_KINDS.has(line.line_kind) &&
@@ -156,6 +162,9 @@ export async function syncLinkedCoreLines(
       data: {
         cost_bearer: parent.cost_bearer,
         customer_share_pct: parent.customer_share_pct,
+        part_execution_status: cancelled
+          ? WorkshopPartLineExecutionStatus.CANCELLED
+          : null,
         ...(mirrorsQuantity ? { quantity: parent.quantity } : {}),
         ...(followsTax
           ? { tax_rate: parent.tax_rate, tax_reason: parent.tax_reason }

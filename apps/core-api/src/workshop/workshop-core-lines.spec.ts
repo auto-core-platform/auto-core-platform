@@ -174,6 +174,33 @@ describe('AUT-644 writing core lines', () => {
     });
   });
 
+  it.each([
+    [
+      WorkshopPartLineExecutionStatus.CANCELLED,
+      WorkshopPartLineExecutionStatus.CANCELLED,
+    ],
+    [WorkshopPartLineExecutionStatus.PENDING_PICK, null],
+  ])(
+    'gives the deposit of a %s part the state %s',
+    async (partState, state) => {
+      const tx = fakeTx([
+        {
+          id: 'core-1',
+          line_kind: InvoiceLineKind.CORE_CHARGE,
+          tax_rate: d(20),
+          linked_line: { ...parent, part_execution_status: partState },
+        },
+      ]);
+
+      await syncLinkedCoreLines(tx as never, 'tenant-1', 'task-1');
+
+      expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+        where: { id: 'core-1', tenant_id: 'tenant-1' },
+        data: expect.objectContaining({ part_execution_status: state }),
+      });
+    },
+  );
+
   it('drops the submitted core line of a removed part', () => {
     const existing = [
       { id: 'part-1' },
