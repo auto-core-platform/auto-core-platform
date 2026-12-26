@@ -51,7 +51,12 @@ export type UndoSnapshot = {
   }>;
   /** What the job lines had reserved and staged right after the replacement (`reservationState`). */
   reservationState: string[];
-  reservations: Array<{ id: string; before: ReservationValues }>;
+  /** `after`: the units the reservation kept on its job line (0 once detached). */
+  reservations: Array<{
+    id: string;
+    before: ReservationValues;
+    after: string;
+  }>;
   createdReservationIds: string[];
   salesLines: Array<{
     id: string;

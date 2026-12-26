@@ -202,20 +202,24 @@ export class PurchaseReplacementService {
   async undo(orderId: string, replacementId: string): Promise<void> {
     const scope = await this.scope();
     await this.prisma.$transaction(async (tx) => {
-      const replacement = await tx.purchaseOrderReplacement.findFirst({
-        where: {
-          id: replacementId,
-          tenant_id: scope.tenantId,
-          purchase_order_id: orderId,
-        },
-        include: { lines: true },
-      });
+      const find = () =>
+        tx.purchaseOrderReplacement.findFirst({
+          where: {
+            id: replacementId,
+            tenant_id: scope.tenantId,
+            purchase_order_id: orderId,
+          },
+          include: { lines: true },
+        });
+      const found = await find();
       const order = await this.lockOrder(
         tx,
         scope,
         orderId,
-        replacement?.lines.flatMap((l) => [l.old_item_id, l.new_item_id]) ?? [],
+        found?.lines.flatMap((l) => [l.old_item_id, l.new_item_id]) ?? [],
       );
+      // Read again under the lock: a parallel undo may have taken it back while we waited.
+      const replacement = found && (await find());
       if (!replacement) {
         throw new NotFoundException({
           code: PURCHASE_ERROR_CODES.PURCHASE_REPLACEMENT_NOT_FOUND,

@@ -3,9 +3,12 @@ import {
   PartsReservationStatus,
   Prisma,
   SalesOrderStatus,
+  WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import { assertLinesNotBilled } from '../workshop/workshop-billed-line.guard.js';
 import { writeSalesOrderTotalFromLines } from '../sales/helpers/sales-order-update.helpers.js';
 import { openPickQuantity } from '../sales/sales-order/sales-pick.helpers.js';
+import { determineReceivedReservationStatus } from './purchase-receipt.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import type { UndoSnapshot } from './purchase-replacement.snapshot.js';
 
@@ -26,19 +29,31 @@ const jobLineIds = (snapshot: UndoSnapshot) => [
   ...snapshot.createdWorkshopLineIds,
 ];
 
+/** Job lines that still carry the old part: all of their units, or what the replacement left them. */
+const keptOldLineIds = (snapshot: UndoSnapshot) =>
+  new Set(
+    snapshot.workshopLines
+      .filter((l) => l.before.catalog_item_id === l.after.catalog_item_id)
+      .map((l) => l.id),
+  );
+
 /**
- * Per job line: units reserved on each order line, and units staged or used. Sums, so that a receipt and its
- * reversal (which may split a reservation) leave it as it was, while a pick or a release changes it.
+ * Per job line of the new part: units reserved on each order line, and units staged or used. Sums, so that a receipt
+ * and its reversal (which may split a reservation) leave it as it was, while a pick or a release changes it. Lines
+ * that kept the old part are left out: its goods keep arriving, and undo gives their units back as a difference.
  */
 export async function reservationState(
   tx: Tx,
   tenantId: string,
   snapshot: UndoSnapshot,
 ): Promise<string[]> {
+  const keptOld = keptOldLineIds(snapshot);
   const rows = await tx.partsReservation.findMany({
     where: {
       tenant_id: tenantId,
-      workshop_task_line_item_id: { in: jobLineIds(snapshot) },
+      workshop_task_line_item_id: {
+        in: jobLineIds(snapshot).filter((id) => !keptOld.has(id)),
+      },
     },
   });
   const sums = new Map<string, Decimal>();
@@ -186,19 +201,90 @@ async function assertUntouched(
   await assertLinesUnchanged(tx, tenantId, snapshot);
 }
 
-/** The new lines of the replacement and what hangs on them. */
+/**
+ * Reservations the replacement (or a receipt since) made for the new part. One the stock ledger names stays for that
+ * history, cancelled and empty, and so does its job line.
+ */
 async function removeCreated(
   tx: Tx,
   tenantId: string,
+  newItemIds: string[],
   snapshot: UndoSnapshot,
 ): Promise<void> {
-  const scoped = (ids: string[]) => ({
-    where: { tenant_id: tenantId, id: { in: ids } },
+  const rows = await tx.partsReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { notIn: snapshot.reservations.map((r) => r.id) },
+      OR: [
+        { purchase_order_item_id: { in: newItemIds } },
+        {
+          workshop_task_line_item_id: { in: snapshot.createdWorkshopLineIds },
+        },
+      ],
+    },
+    select: {
+      id: true,
+      workshop_task_line_item_id: true,
+      _count: { select: { inventory_transactions: true } },
+    },
   });
-  await tx.partsReservation.deleteMany(scoped(snapshot.createdReservationIds));
-  await tx.workshopTaskLineItem.deleteMany(
-    scoped(snapshot.createdWorkshopLineIds),
-  );
+  const named = rows.filter((r) => r._count.inventory_transactions > 0);
+  await tx.partsReservation.updateMany({
+    where: { tenant_id: tenantId, id: { in: named.map((r) => r.id) } },
+    data: {
+      quantity: 0,
+      status: PartsReservationStatus.CANCELLED,
+      detached_at: new Date(),
+      purchase_order_item_id: null,
+    },
+  });
+  await tx.partsReservation.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: rows.filter((r) => !named.includes(r)).map((r) => r.id) },
+    },
+  });
+  const keptLines = new Set(named.map((r) => r.workshop_task_line_item_id));
+  const created = snapshot.createdWorkshopLineIds;
+  await tx.workshopTaskLineItem.updateMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: created.filter((id) => keptLines.has(id)) },
+    },
+    data: {
+      part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
+    },
+  });
+  await tx.workshopTaskLineItem.deleteMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: created.filter((id) => !keptLines.has(id)) },
+    },
+  });
+}
+
+/** A reservation that stayed with the old part gets its units back on top of what arrived since. */
+async function giveUnitsBack(
+  tx: Tx,
+  tenantId: string,
+  { id, before, after }: UndoSnapshot['reservations'][number],
+): Promise<void> {
+  const row = await tx.partsReservation.findFirstOrThrow({
+    where: { id, tenant_id: tenantId },
+  });
+  const left = row.detached_at ? new Decimal(0) : row.quantity;
+  const quantity = left.add(before.quantity).sub(after);
+  await tx.partsReservation.updateMany({
+    where: { id, tenant_id: tenantId },
+    data: {
+      quantity,
+      status: row.quantity_received.gt(0)
+        ? determineReceivedReservationStatus(quantity, row.quantity_received)
+        : (before.status as PartsReservationStatus),
+      purchase_order_item_id: before.purchase_order_item_id,
+      detached_at: before.detached ? new Date() : null,
+    },
+  });
 }
 
 async function restoreReservations(
@@ -206,7 +292,21 @@ async function restoreReservations(
   tenantId: string,
   snapshot: UndoSnapshot,
 ): Promise<void> {
-  for (const { id, before } of snapshot.reservations) {
+  const keptOld = keptOldLineIds(snapshot);
+  const current = await tx.partsReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: snapshot.reservations.map((r) => r.id) },
+    },
+    select: { id: true, workshop_task_line_item_id: true },
+  });
+  for (const stored of snapshot.reservations) {
+    const line = current.find((r) => r.id === stored.id);
+    if (line && keptOld.has(line.workshop_task_line_item_id)) {
+      await giveUnitsBack(tx, tenantId, stored);
+      continue;
+    }
+    const { id, before } = stored;
     await tx.partsReservation.updateMany({
       where: { id, tenant_id: tenantId },
       data: {
@@ -260,21 +360,27 @@ async function restoreJobAndCounterLines(
 }
 
 /**
- * Removes the new order lines. A line a (reversed) goods receipt names stays for that history, with quantity 0.
+ * Removes the new order lines. A line that a (reversed) goods receipt, scanner receipt or putaway line names stays
+ * for that history, with quantity 0.
  */
 async function removeNewOrderLines(
   tx: Tx,
   tenantId: string,
   newItemIds: string[],
 ): Promise<void> {
-  const named = await tx.purchaseReceiptLine.findMany({
+  const args = {
     where: {
       tenant_id: tenantId,
       purchase_order_item_id: { in: newItemIds },
     },
     select: { purchase_order_item_id: true },
-  });
-  const kept = new Set(named.map((line) => line.purchase_order_item_id));
+  };
+  const named = await Promise.all([
+    tx.purchaseReceiptLine.findMany(args),
+    tx.scannerReceipt.findMany(args),
+    tx.putawayLine.findMany(args),
+  ]);
+  const kept = new Set(named.flat().map((line) => line.purchase_order_item_id));
   await tx.purchaseOrderItem.updateMany({
     where: { tenant_id: tenantId, id: { in: [...kept] } },
     data: { quantity: 0, sales_order_id: null, sales_order_item_id: null },
@@ -329,8 +435,10 @@ export async function undoReplacement(
   const { snapshot } = replacement;
   const newItemIds = [...new Set(replacement.newItemIds)];
   await assertUntouched(tx, tenantId, newItemIds, snapshot);
-  await removeCreated(tx, tenantId, snapshot);
+  await assertLinesNotBilled(tx, tenantId, jobLineIds(snapshot));
+  // First the old reservations move back, then what was made for the new part goes.
   await restoreReservations(tx, tenantId, snapshot);
+  await removeCreated(tx, tenantId, newItemIds, snapshot);
   await restoreJobAndCounterLines(tx, tenantId, snapshot);
   await tx.purchaseOrderReplacement.deleteMany({
     where: { id: replacement.id, tenant_id: tenantId },

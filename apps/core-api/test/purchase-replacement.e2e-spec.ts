@@ -28,7 +28,7 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
   let token: string;
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
     prisma = app.get(PrismaService);
     world = await seedAcceptingWorld(app, prisma, 'part-replacement');
     other = await createTestTenant(prisma, 'part-replacement-other');
@@ -432,7 +432,7 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
     expect(refused.body.code).toBe(
       'PURCHASE_REPLACEMENT_PRICE_CHOICE_REQUIRED',
     );
-    expect(refused.body).toMatchObject({
+    expect(refused.body.params).toEqual({
       oldPrice: '80.00',
       newPrice: '95.00',
     });
@@ -821,6 +821,109 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
       .tp()
       .salesOrderItem.findFirstOrThrow({ where: { id: salesItem.id } });
     expect(untouched.catalog_item_id).toBe(a.id);
+  });
+
+  it('undoes a partial job replacement after its receipt was reversed', async () => {
+    const { a, b, order, line, taskId } = await orderForJob(10);
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 6)],
+      newParts: [{ catalogItemId: b.id, quantity: 6 }],
+    }).expect(201);
+    const bLine = await lineFor(order.id, b.id);
+    await receive(order.id, [[bLine.id, 6]]);
+    await reverseReceipt(order.id);
+
+    await undo(order.id, bLine.replaces[0].replacementId).expect(204);
+
+    expect(await quantitiesOf(order.id)).toEqual(
+      expect.arrayContaining([
+        [a.id, 10, 0],
+        [b.id, 0, 0],
+      ]),
+    );
+    const lines = await jobLines(taskId);
+    const restored = lines.find((l) => l.id === line.id)!;
+    expect(Number(restored.quantity)).toBe(10);
+    expect(
+      restored.parts_reservations.map((r) => [
+        r.purchase_order_item_id,
+        Number(r.quantity),
+      ]),
+    ).toEqual([[order.itemIds[0], 10]]);
+    // The job line of B stays, cancelled: the stock ledger names its reservation.
+    expect(
+      lines.filter((l) => l.id !== line.id).map((l) => l.part_execution_status),
+    ).toEqual(['CANCELLED']);
+  });
+
+  it('undoes after a scanner receipt of the new part was reversed', async () => {
+    const { a, b, order } = await orderForJob();
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 1)],
+      newParts: [{ catalogItemId: b.id, quantity: 1 }],
+    }).expect(201);
+    const bLine = await lineFor(order.id, b.id);
+    for (const difference of ['1', '-1']) {
+      const result = await world.call('UpdateAcceptedArticleQuantity', {
+        ArticleAcceptingContainerNumber: order.number,
+        ArticleNumber: b.sku,
+        QuantityDifference: difference,
+      });
+      expect(result['StatusCode']).toBe('0');
+    }
+
+    await undo(order.id, bLine.replaces[0].replacementId).expect(204);
+
+    expect(await quantitiesOf(order.id)).toEqual(
+      expect.arrayContaining([
+        [a.id, 1, 0],
+        [b.id, 0, 0],
+      ]),
+    );
+  });
+
+  it('undoes after the rest of the old part arrived for the job', async () => {
+    const { a, order, line, b, taskId } = await orderForJob(10);
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 6)],
+      newParts: [{ catalogItemId: b.id, quantity: 6 }],
+    }).expect(201);
+    const { replacementId } = (await lineFor(order.id, b.id)).replaces[0];
+    await receive(order.id, [[order.itemIds[0], 4]]);
+
+    await undo(order.id, replacementId).expect(204);
+
+    expect(await quantitiesOf(order.id)).toEqual([[a.id, 10, 0]]);
+    const [jobLine] = await jobLines(taskId);
+    expect([jobLine.id, Number(jobLine.quantity)]).toEqual([line.id, 10]);
+    expect(
+      jobLine.parts_reservations.map((r) => [
+        r.status,
+        Number(r.quantity),
+        Number(r.quantity_received),
+      ]),
+    ).toEqual([['ORDERED', 10, 4]]);
+  });
+
+  it('gives the units back once when two users undo at the same moment', async () => {
+    const a = await seedArticle(world);
+    const b = await seedArticle(world);
+    const order = await seedPurchaseOrder(world, [
+      { itemId: a.id, quantity: 10 },
+    ]);
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 6)],
+      newParts: [{ catalogItemId: b.id, quantity: 6 }],
+    }).expect(201);
+    const { replacementId } = (await lineFor(order.id, b.id)).replaces[0];
+
+    const results = await Promise.all([
+      undo(order.id, replacementId),
+      undo(order.id, replacementId),
+    ]);
+
+    expect(results.map((r) => r.status).sort()).toEqual([204, 404]);
+    expect(await quantitiesOf(order.id)).toEqual([[a.id, 10, 0]]);
   });
 
   it('keeps a replaced line from being edited or deleted', async () => {

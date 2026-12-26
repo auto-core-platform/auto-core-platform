@@ -1,6 +1,5 @@
-import { hasReplacement } from "@/features/actions/purchase-replacement-predicates";
+import { hasReplacement, isEmptiedLine } from "@/features/actions/purchase-replacement-predicates";
 import { useTranslation } from "react-i18next";
-import { isEmptiedLine } from "@/features/actions/purchase-replacement-predicates";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
 import { useDeletePOItem } from "@/api/purchase-orders";

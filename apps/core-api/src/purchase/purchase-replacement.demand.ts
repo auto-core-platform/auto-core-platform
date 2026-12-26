@@ -235,12 +235,17 @@ async function shrinkReservation(
           ),
         },
   });
-  snapshotReservation(params.snapshot, reservation);
+  snapshotReservation(params.snapshot, reservation, Decimal.max(quantity, 0));
 }
 
-function snapshotReservation(snapshot: UndoSnapshot, reservation: Reservation) {
+function snapshotReservation(
+  snapshot: UndoSnapshot,
+  reservation: Reservation,
+  after: Decimal,
+) {
   snapshot.reservations.push({
     id: reservation.id,
+    after: after.toString(),
     before: {
       quantity: reservation.quantity.toString(),
       status: reservation.status,
@@ -433,7 +438,7 @@ async function reserveNewPart(
       where: { id: reservation.id, tenant_id: params.tenantId },
       data: { purchase_order_item_id: orderLineId, quantity },
     });
-    snapshotReservation(params.snapshot, reservation);
+    snapshotReservation(params.snapshot, reservation, quantity);
     return;
   }
   if (target.releasesReservation) {

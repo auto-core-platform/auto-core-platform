@@ -1,6 +1,5 @@
-import { hasReplacement } from "@/features/actions/purchase-replacement-predicates";
+import { hasReplacement, isEmptiedLine } from "@/features/actions/purchase-replacement-predicates";
 import { useTranslation } from "react-i18next";
-import { isEmptiedLine } from "@/features/actions/purchase-replacement-predicates";
 import type { PurchaseOrder } from "@/api/types";
 import { motionDurationClass } from "@/lib/motion-tokens";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
