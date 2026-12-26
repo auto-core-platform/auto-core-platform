@@ -21965,6 +21965,8 @@ export interface components {
             updatedAt: string;
             /** @description Ready-for-pickup email state when the order is COMPLETED (AUT-357). Null while the job is still open. */
             ready_email_notice?: components["schemas"]["WorkshopReadyEmailNoticeDto"] | null;
+            /** @description AUT-4624: customers whose current block was lifted for this order with a reason. Order detail only. */
+            block_exception_customer_ids?: string[];
         };
         WorkshopOrderCursorPageResponseDto: {
             data: components["schemas"]["WorkshopOrderResponseDto"][];
@@ -22047,6 +22049,9 @@ export interface components {
              * @description Payer; null clears it. Rejected once the order is invoiced.
              */
             billToCustomerId?: string | null;
+            /** @description Allows a blocked new payer; needs blockOverrideReason. */
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
             /** Format: uuid */
             siteId?: string;
             /** Format: uuid */

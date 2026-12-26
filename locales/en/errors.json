@@ -290,6 +290,7 @@
     "CUSTOMER_NOT_FOUND": "Customer not found.",
     "CUSTOMER_NO_CHANGES": "No changes to save.",
     "CUSTOMER_OFFSET_ACCOUNT_MISSING": "The clearing account for credit offsets is missing in the export profile.",
+    "CUSTOMER_PAYER_BLOCKED_ORDERS": "The payer {{name}} is fully blocked. Choose another payer.",
     "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "The bank or transit account for customer payments is missing in the export profile.",
     "CUSTOMER_PAYMENT_SOURCE_MISSING": "The export profile does not say where bank payments come from.",
     "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": "Only accounting, admins or owners change payment terms.",

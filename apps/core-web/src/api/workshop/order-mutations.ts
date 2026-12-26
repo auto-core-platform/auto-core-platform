@@ -105,6 +105,9 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt?: string
       /** The payer; null clears it. Refused once the order is invoiced. */
       billToCustomerId?: string | null
+      /** AUT-4624: exception for a blocked new payer. */
+      overrideCustomerBlock?: boolean
+      blockOverrideReason?: string
       /** Values taken at intake (AUT-3909); null removes the phone number or the approval limit. */
       callbackPhone?: string | null
       approvalLimitCents?: number | null

@@ -325,4 +325,12 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'Ready-for-pickup email state when the order is COMPLETED (AUT-357). Null while the job is still open.',
   })
   ready_email_notice?: WorkshopReadyEmailNoticeDto | null;
+
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'AUT-4624: customers whose current block was lifted for this order with a reason. Order detail only.',
+  })
+  block_exception_customer_ids?: string[];
 }

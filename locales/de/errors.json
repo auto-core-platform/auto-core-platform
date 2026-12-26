@@ -290,6 +290,7 @@
     "CUSTOMER_NOT_FOUND": "Kunde nicht gefunden.",
     "CUSTOMER_NO_CHANGES": "Die übermittelten Änderungen entsprechen den aktuellen Kundendaten.",
     "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Das Verrechnungskonto für Guthaben fehlt im Exportprofil.",
+    "CUSTOMER_PAYER_BLOCKED_ORDERS": "Der Rechnungsempfänger {{name}} hat eine Vollsperre. Bitte einen anderen Zahler wählen.",
     "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Das Bank- oder Geldtransitkonto für Kundenzahlungen fehlt im Exportprofil.",
     "CUSTOMER_PAYMENT_SOURCE_MISSING": "Im Exportprofil fehlt die Angabe, woher Bankzahlungen kommen.",
     "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": "Das Zahlungsziel ändern nur Buchhaltung, Admin oder Inhaber.",

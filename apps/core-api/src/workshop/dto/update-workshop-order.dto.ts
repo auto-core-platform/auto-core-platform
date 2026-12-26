@@ -152,6 +152,19 @@ export class UpdateWorkshopOrderDto {
   @IsUUID()
   billToCustomerId?: string | null;
 
+  @ApiPropertyOptional({
+    description: 'Allows a blocked new payer; needs blockOverrideReason.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  overrideCustomerBlock?: boolean;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  blockOverrideReason?: string;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()

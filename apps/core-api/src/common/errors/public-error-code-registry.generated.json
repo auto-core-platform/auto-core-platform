@@ -1208,6 +1208,13 @@
       "public": false,
       "params": []
     },
+    "CUSTOMER_PAYER_BLOCKED_ORDERS": {
+      "public": true,
+      "params": [
+        "name",
+        "blockReason"
+      ]
+    },
     "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
       "public": false,
       "params": []

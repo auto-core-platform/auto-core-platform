@@ -3696,7 +3696,15 @@
     "warrantyTransferFile": "Download claim file",
     "warrantyImportAnswer": "Read answer file"
   },
+  "orderBlock": {
+    "customer": "Ordering customer blocked: {{name}}",
+    "payer": "Payer blocked: {{name}}",
+    "exception": "Exception granted for this order"
+  },
   "orderParties": {
+    "otherPayer": "Other payer",
+    "choosePayer": "Choose payer",
+    "saveException": "Save with exception",
     "billToBlocked": "Bill-to blocked",
     "orderingCustomer": "Ordering customer",
     "billTo": "Bill-to customer",

@@ -42,6 +42,10 @@ const customerQuery = vi.hoisted(() => ({ data: { phone: '+43 660 1111111' } }))
 vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => (id ? customerQuery : { data: undefined }),
   useUpdateCustomer: vi.fn(),
+  useCustomers: () => ({
+    data: { data: [{ id: 'customer-2', type: 'COMPANY', company_name: 'Zahler Zwei GmbH' }] },
+    isLoading: false,
+  }),
 }))
 vi.mock('sonner', () => ({
   toast: {
@@ -1272,5 +1276,37 @@ describe('WorkshopOrderIntakeDialog', () => {
       expect(issueField()).toHaveValue('Heckscheibe und Wischer\nes klopft')
       expect(noteField()).toHaveValue('Neu: Leihwagen')
     })
+  })
+
+  // AUT-4624
+  it('names the blocked payer and sends the order again with another payer', async () => {
+    const createOrder = vi
+      .fn()
+      .mockRejectedValueOnce(
+        createHttpError('refused', 400, {
+          code: 'CUSTOMER_PAYER_BLOCKED_ORDERS',
+          params: { name: 'Leasing Beispiel GmbH', blockReason: 'Offene Rechnungen' },
+        }),
+      )
+      .mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    const notice = await screen.findByTestId('payer-block')
+    expect(within(notice).getByRole('alert')).toHaveTextContent('Leasing Beispiel GmbH')
+    expect(within(notice).getByRole('combobox', { name: deWorkshop.orderParties.otherPayer })).toBeInTheDocument()
+    expect(within(notice).getByText(deCustomers.block.overrideOwnerOnly)).toBeInTheDocument()
+    // The notice is the only place the refusal shows.
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+    fireEvent.click(within(notice).getByRole('combobox'))
+    fireEvent.click(await screen.findByText('Zahler Zwei GmbH'))
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() =>
+      expect(createOrder).toHaveBeenLastCalledWith(expect.objectContaining({ billToCustomerId: 'customer-2' })),
+    )
   })
 })

@@ -13,7 +13,8 @@ import {
   buildWorkshopCheckoutChrome,
   createWorkshopCheckoutEventHandlers,
 } from './useWorkshopCheckout.helpers'
-import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
+import { type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
+import { invoiceBlockOf } from '../order-block'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { buildIssueDialogProps, resolveIssueDialogTotals, useIssueConfirmState } from './useIssueConfirmState'
 import { getCheckoutBlockReason, getCheckoutCapabilities, hasCreditedInvoice } from './useWorkshopCheckout.logic'
@@ -146,7 +147,7 @@ export function useWorkshopCheckout({
     requestDiscountSave: discountSave.requestSave,
   })
 
-  const customerBlock = customerBlockOf(order?.customer)
+  const customerBlock = invoiceBlockOf(order)
   const { footerProps } = buildWorkshopCheckoutChrome({
     isCheckoutOpen,
     activeInvoiceId,

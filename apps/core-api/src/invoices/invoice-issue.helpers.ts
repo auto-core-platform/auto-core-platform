@@ -35,6 +35,7 @@ import {
   loadLockedOrderForDraft,
 } from './invoice-draft-staleness.helpers.js';
 import { assertNoLineMissingOnIssuedInvoices } from '../workshop/workshop-billed-lines.js';
+import { isBlockExceptedForOrder } from '../customer/customer-block-exception.helpers.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
 import {
@@ -207,7 +208,16 @@ export async function executeIssueInvoice(
   });
   await assertNoLineMissingOnIssuedInvoices(tx, tenantId, lockedOrder);
 
-  if (invoice.customer) {
+  if (
+    invoice.customer &&
+    !(await isBlockExceptedForOrder(
+      tx,
+      tenantId,
+      lockedOrder.id,
+      invoice.customer,
+      override,
+    ))
+  ) {
     await assertCustomerNotBlocked({
       customer: invoice.customer,
       action: 'INVOICING',

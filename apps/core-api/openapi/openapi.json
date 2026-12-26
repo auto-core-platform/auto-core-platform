@@ -69688,6 +69688,13 @@
                 "$ref": "#/components/schemas/WorkshopReadyEmailNoticeDto"
               }
             ]
+          },
+          "block_exception_customer_ids": {
+            "description": "AUT-4624: customers whose current block was lifted for this order with a reason. Order detail only.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -69927,6 +69934,14 @@
             "format": "uuid",
             "nullable": true,
             "description": "Payer; null clears it. Rejected once the order is invoiced."
+          },
+          "overrideCustomerBlock": {
+            "type": "boolean",
+            "description": "Allows a blocked new payer; needs blockOverrideReason."
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
           },
           "siteId": {
             "type": "string",

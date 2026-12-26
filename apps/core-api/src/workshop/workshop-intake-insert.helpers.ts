@@ -140,6 +140,11 @@ export async function tryPromoteScheduledOrder(
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...intakeCommitmentData(dto),
+      // AUT-4624: "other payer" chosen at check-in (the id was checked against the tenant before).
+      ...(dto.billToCustomerId !== undefined &&
+      dto.purpose !== WorkshopOrderPurpose.STOCK_PREP
+        ? { bill_to_customer_id: dto.billToCustomerId }
+        : {}),
     },
   });
 
