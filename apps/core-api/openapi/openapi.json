@@ -70639,6 +70639,13 @@
               }
             ]
           },
+          "active_orders": {
+            "description": "All live orders of the vehicle, `active_order` first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
+            }
+          },
           "last_visit": {
             "nullable": true,
             "type": "object",
@@ -70656,6 +70663,7 @@
           "year",
           "customer",
           "active_order",
+          "active_orders",
           "last_visit"
         ]
       },
@@ -70921,6 +70929,13 @@
               }
             ]
           },
+          "active_orders": {
+            "description": "All live orders of the vehicle, `active_order` first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSearchActiveOrderDto"
+            }
+          },
           "last_visit": {
             "nullable": true,
             "type": "object",
@@ -70937,6 +70952,7 @@
           "model",
           "year",
           "active_order",
+          "active_orders",
           "last_visit"
         ]
       },
@@ -71920,6 +71936,14 @@
           "createSeparate": {
             "type": "boolean",
             "description": "Intake only: create a new order and leave the scheduled appointments of the vehicle untouched."
+          },
+          "confirmedOpenOrderIds": {
+            "description": "Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "allowPastStart": {
             "type": "boolean",
@@ -84330,6 +84354,14 @@
           "createSeparate": {
             "type": "boolean",
             "description": "Intake only: create a new order and leave the scheduled appointments of the vehicle untouched."
+          },
+          "confirmedOpenOrderIds": {
+            "description": "Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },

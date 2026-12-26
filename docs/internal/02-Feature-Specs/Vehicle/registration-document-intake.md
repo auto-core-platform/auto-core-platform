@@ -299,7 +299,7 @@ A lost `updateMany` returns `409` `REGISTRATION_INTAKE_STATE_CHANGED: The intake
 
 The order route accepts only `APPLIED` with `applied_workshop_order_id` null. It calls `executeCreateWorkshopOrder` on the root client, with `expectedSiteId` equal to the stored site. Success stores `applied_workshop_order_id`. A later call with the same order already stored returns `200` and that id.
 
-If the vehicle already has a live order, `assertNoLiveOrderForVehicle` throws the existing `409` `VEHICLE_HAS_ACTIVE_ORDER` with `orderId` and `orderNumber`. The filter already forwards those two fields. The intake does not store that order id. The person opens the named order. A retry of this route does not attach it.
+If the vehicle already has a live order, `assertNoLiveOrderForVehicle` throws the existing `409` `VEHICLE_HAS_ACTIVE_ORDER` with `orderId` and `orderNumber`. The filter already forwards those two fields. The intake does not store that order id. The person opens the named order, or confirms a second order (AUT-4395): the retry sends `confirmedOpenOrderIds`. A retry of this route does not attach the named order.
 
 If the active site differs from the stored site, `resolveCreateSiteId` returns `422` `Select the site where this action was simulated before applying it`. The intake stays `APPLIED`, the order id stays null, and the document is not moved. The person switches back to the captured site and retries this route.
 

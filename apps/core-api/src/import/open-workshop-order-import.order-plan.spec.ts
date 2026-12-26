@@ -74,6 +74,7 @@ const appointment = (start: string, end = '') => ({
 });
 
 const live = (overrides: Partial<LiveOrder> = {}): LiveOrder => ({
+  id: 'live-1',
   site_id: 's-1',
   order_number: 'WO-1',
   status: 'INTAKE',
@@ -273,16 +274,35 @@ describe('planOpenOrderRow', () => {
     ]);
   });
 
-  it('reports the live order that stands against a new one at the same site only', () => {
+  it('takes a second order over and names the open one of the same site only (AUT-4395)', () => {
     const withLive = (order: LiveOrder) =>
       plan({}, context({ liveOrders: new Map([['v-1', [order]]]) }));
     expect(withLive(live())).toMatchObject({
-      action: 'ERROR',
+      action: 'CREATE',
       codes: ['VEHICLE_HAS_ACTIVE_ORDER'],
-      errors: [{ params: { orderNumber: 'WO-1' } }],
+      errors: [],
+      warnings: [{ params: { orderNumber: 'WO-1' } }],
+      normalized: { accepted_order_ids: ['live-1'] },
     });
-    expect(withLive(live({ site_id: 's-2' })).action).toBe('CREATE');
-    expect(withLive(live({ status: 'SCHEDULED' })).action).toBe('CREATE');
+    expect(withLive(live({ site_id: 's-2' })).codes).toEqual([]);
+    expect(withLive(live({ status: 'SCHEDULED' })).codes).toEqual([]);
+  });
+
+  it('warns once for every open order of the vehicle, also one of the file', () => {
+    const ctx = context({
+      liveOrders: new Map([
+        ['v-1', [live(), live({ id: 'live-2', order_number: 'WO-2' })]],
+      ]),
+    });
+    expect(plan({}, ctx).codes).toEqual([
+      'VEHICLE_HAS_ACTIVE_ORDER',
+      'VEHICLE_HAS_ACTIVE_ORDER',
+    ]);
+    const next = plan({ external_id: 'O002' }, ctx, 2);
+    expect(next.codes).toContain('IMPORT_ORDER_SECOND_FOR_VEHICLE');
+    expect(next.normalized).toMatchObject({
+      accepted_order_ids: ['live-1', 'live-2'],
+    });
   });
 
   it('allows appointments of one vehicle on different days, not on the same day', () => {

@@ -27,6 +27,7 @@ import {
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
 import { PayerBlockNotice } from '@/components/workshop/PayerBlockNotice'
+import { PlannerSecondOrderWarning } from '@/components/workshop/planner/PlannerSecondOrderWarning'
 import { PickerlOrderExistsError, usePlannerPickerlBooking } from '@/features/workshop/planner/usePlannerPickerlBooking'
 import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-plan'
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
@@ -151,6 +152,7 @@ export function PlannerCreateSheet({
     setHeldBay(null)
     setScheduleError(null)
     payerChoice.reset()
+    confirmation.secondOrder.reset()
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -205,6 +207,7 @@ export function PlannerCreateSheet({
 
     setHeldBay(null)
     setScheduleError(null)
+    confirmation.secondOrder.clear()
     try {
       const order = await createOrder.mutateAsync({
         customerId: selectedVehicle.customer.id,
@@ -220,6 +223,7 @@ export function PlannerCreateSheet({
         ...pickerl.payload,
         ...payerChoice.payload,
         ...confirmation.payer.payload,
+        ...confirmation.secondOrder.payload(),
       })
       await payerChoice.remember()
       pickerl.assertBooked(order, startAt)
@@ -229,11 +233,16 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       pickerl.leave(order.id, selectedVehicle.id)
     } catch (error) {
+      if (confirmation.secondOrder.capture(error)) return
       reportCreateFailure(confirmation.payer.capture, error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
   }
 
   const mechanics = resources?.mechanics ?? []
+  const confirmSecondOrder = () => {
+    confirmation.secondOrder.confirm()
+    void handleCreate()
+  }
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
@@ -336,6 +345,8 @@ export function PlannerCreateSheet({
           )}
 
           <PayerBlockNotice block={confirmation.payer} />
+
+          <PlannerSecondOrderWarning warning={confirmation.secondOrder.warning} pending={submitPending} onConfirm={confirmSecondOrder} />
 
           {heldBay && <PlannerHeldBayAlert requestId={heldBay.requestId} message={heldBay.message} />}
 

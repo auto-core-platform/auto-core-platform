@@ -482,16 +482,24 @@ describe('Open workshop order import: whole orders and changed data (e2e)', () =
       ],
     };
     const preview = await orders.dryRun([second]);
-    expect((await orders.rowsOf(preview.id))[0]).toMatchObject(refusal);
+    expect((await orders.rowsOf(preview.id))[0]).toMatchObject({
+      action: 'CREATE',
+      warnings: [{ code: 'IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER' }],
+    });
+    // Planned before O001 existed, so nobody was warned: applying it is refused.
     await orders.applyJob(planned.id);
     expect((await orders.rowsOf(planned.id))[0]).toMatchObject(refusal);
 
     await run(lines, [laborCells()]);
+    // AUT-4395: a preview that names the order takes the second one over.
     const filled = await orders.dryRun([second]);
     expect((await orders.rowsOf(filled.id))[0]).toMatchObject({
-      action: 'ERROR',
-      errors: [{ code: 'VEHICLE_HAS_ACTIVE_ORDER', params: { orderNumber } }],
+      action: 'CREATE',
+      errors: [],
+      warnings: [{ code: 'VEHICLE_HAS_ACTIVE_ORDER', params: { orderNumber } }],
     });
+    await orders.applyJob(filled.id);
+    expect(await suite.prisma.workshopOrder.count({ where: tenant() })).toBe(2);
   });
 
   it('keeps an order without lines on the list after it moved on in ACP, until it has lines or is cancelled', async () => {

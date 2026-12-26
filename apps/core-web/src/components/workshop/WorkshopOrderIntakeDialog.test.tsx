@@ -646,6 +646,36 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-live')
   })
 
+  it('creates a second order only after the warning is confirmed, naming the open order (AUT-4395)', async () => {
+    const refusal = (orderId: string, orderNumber: string) =>
+      Object.assign(new Error(`Vehicle already has active order ${orderNumber}`), {
+        status: 409,
+        data: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId, orderNumber },
+      })
+    const mutateAsync = vi.fn()
+      .mockRejectedValueOnce(refusal('order-live', 'WO-2026-0007'))
+      .mockRejectedValueOnce(refusal('order-other', 'WO-2026-0008'))
+      .mockResolvedValue({ id: 'order-new' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    expect(await screen.findByText(oi.activeOrderConflict.replace('{{orderNumber}}', 'WO-2026-0007'))).toBeInTheDocument()
+    expect(mutateAsync.mock.calls[0][0]).not.toHaveProperty('confirmedOpenOrderIds')
+
+    fireEvent.click(screen.getByRole('button', { name: oi.createSecondOrder }))
+    // Another open order gets its own warning; the first confirmation stays.
+    expect(await screen.findByText(oi.activeOrderConflict.replace('{{orderNumber}}', 'WO-2026-0008'))).toBeInTheDocument()
+    expect(mutateAsync.mock.calls[1][0]).toMatchObject({ confirmedOpenOrderIds: ['order-live'] })
+
+    fireEvent.click(screen.getByRole('button', { name: oi.createSecondOrder }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-new'))
+    expect(mutateAsync.mock.calls[2][0]).toMatchObject({ confirmedOpenOrderIds: ['order-live', 'order-other'] })
+  })
+
   it('keeps the list-mode dialog open and shows the live order when the create hits a 409', async () => {
     const onOpenChange = vi.fn()
     const mutateAsync = vi.fn().mockRejectedValue(

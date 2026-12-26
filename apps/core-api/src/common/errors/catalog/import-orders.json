@@ -261,8 +261,8 @@
     "note": "AUT-631: open workshop orders."
   },
   "IMPORT_ORDER_SECOND_FOR_VEHICLE": {
-    "en": "The file already has open order {{orderNumber}} for this vehicle. ACP allows one open order per vehicle.",
-    "de": "Die Datei enthält für dieses Fahrzeug schon den offenen Auftrag {{orderNumber}}. In ACP ist nur ein offener Auftrag pro Fahrzeug möglich.",
+    "en": "The file has a second open order for this vehicle ({{orderNumber}}). Both are imported.",
+    "de": "Die Datei enthält für dieses Fahrzeug einen weiteren offenen Auftrag ({{orderNumber}}). Beide werden übernommen.",
     "public": true,
     "params": [
       "orderNumber"
@@ -321,8 +321,8 @@
     "note": "AUT-631: open workshop orders."
   },
   "IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER": {
-    "en": "This vehicle already has the open order {{orderNumber}}. It was imported without lines. Complete or cancel it first.",
-    "de": "Für dieses Fahrzeug ist schon der Auftrag {{orderNumber}} offen. Er wurde ohne Positionen übernommen. Bitte ergänzen oder stornieren Sie ihn zuerst.",
+    "en": "This vehicle already has the open order {{orderNumber}}. It was imported without lines.",
+    "de": "Für dieses Fahrzeug ist schon der Auftrag {{orderNumber}} offen. Er wurde ohne Positionen übernommen.",
     "public": true,
     "params": [
       "orderNumber"

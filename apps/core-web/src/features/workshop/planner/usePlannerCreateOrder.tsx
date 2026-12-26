@@ -9,6 +9,7 @@ import {
 } from '@/features/workshop/planner/planner-confirmation'
 import { useOrderPayerChoice } from '@/features/workshop/use-order-payer-choice'
 import { usePayerBlock } from '@/features/workshop/use-payer-block'
+import { useSecondOrderWarning } from '@/features/workshop/second-order'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 
 /**
@@ -25,6 +26,7 @@ export function usePlannerCreateOrder(
 ) {
   const { t } = useTranslation('workshop')
   const createOrder = useCreateWorkshopOrder()
+  const secondOrder = useSecondOrderWarning(`${vehicle?.id}|${startAt}`)
   const payer = usePayerBlock(`${vehicle?.id}`, vehicle?.customer?.id)
   // Only a new appointment gets a payer. One picked after a refusal replaces the stored choice.
   const payerChoice = useOrderPayerChoice(scheduledOrderId || payer.otherPayer ? null : vehicle)
@@ -51,5 +53,5 @@ export function usePlannerCreateOrder(
     />
   )
 
-  return { createOrder, payer, payerChoice, option, notifyAfterCreate }
+  return { createOrder, payer, payerChoice, option, notifyAfterCreate, secondOrder }
 }

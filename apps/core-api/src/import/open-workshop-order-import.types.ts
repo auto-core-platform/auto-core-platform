@@ -145,6 +145,8 @@ export type OpenOrderPayload = OpenOrderRow & {
   odometer_supplied: boolean;
   /** The cancelled ACP order this one is imported again for; its mappings move to the new order. */
   replaces_entity_id?: string;
+  /** AUT-4395: open ACP orders of the vehicle the preview warned about; they do not stop the apply. */
+  accepted_order_ids?: string[];
 };
 
 /** One checked open_order_tasks.csv row. */

@@ -67,6 +67,7 @@ import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import { submitWorkshopIntakeOrder } from './workshop-order-intake-create'
+import { confirmedOrdersPayload } from '@/features/workshop/second-order'
 import { describeIntakeCreateError } from './intake-create-error'
 import { useIntakeCreateError } from './use-intake-create-error'
 import { useSingleFlight } from './use-single-flight'
@@ -189,6 +190,8 @@ export function WorkshopOrderIntakeDialog({
     activeCustomer: blockOverride.activeCustomer,
     newCustomer,
   })
+  // Kept across retries (another prompt may follow), so a confirmed warning is not asked again (AUT-4395).
+  const confirmedOpenOrdersRef = useRef<string[]>([])
   // Counts attempts and resets, so a request that finishes after the dialog was reset cannot store its conflict.
   const attemptRef = useRef(0)
   const initialVehicleQuery = useVehicle<ExistingVehicle>(initialVehicleId ?? '')
@@ -234,6 +237,7 @@ export function WorkshopOrderIntakeDialog({
 
   const resetDialogState = () => {
     attemptRef.current += 1
+    confirmedOpenOrdersRef.current = []
     setSearch('')
     setDebouncedSearch('')
     setSelectedVehicle(null)
@@ -336,7 +340,12 @@ export function WorkshopOrderIntakeDialog({
       customerMode,
       newVehicle,
       newCustomer,
-      orderPayload: { ...orderPayload, ...scheduledDecision, ...commitment },
+      orderPayload: {
+        ...orderPayload,
+        ...scheduledDecision,
+        ...commitment,
+        ...confirmedOrdersPayload(confirmedOpenOrdersRef.current),
+      },
       acceptedOrderMessage: (orderNumber) =>
         decision.takesOver ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
       pickerlMode,
@@ -390,6 +399,11 @@ export function WorkshopOrderIntakeDialog({
             )),
       },
     }))
+  }
+
+  function handleConfirmSecondOrder(confirmIds: string[]) {
+    confirmedOpenOrdersRef.current = confirmIds
+    void handleCreateOrder()
   }
 
   const activeConflict = visibleConflict(existingOrderConflict, {
@@ -558,7 +572,7 @@ export function WorkshopOrderIntakeDialog({
 
           <IntakeCreateErrorAlert error={createError} onRetry={() => handleCreateOrder(undefined, false)} />
 
-          {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} /> : null}
+          {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} pending={pending} onConfirm={handleConfirmSecondOrder} /> : null}
         </DialogBody>
 
         <IntakeDialogFooter

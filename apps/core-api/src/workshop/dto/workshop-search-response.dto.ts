@@ -37,6 +37,12 @@ export class WorkshopSearchVehicleDto extends VehicleResponseDto {
   active_order!: WorkshopSearchActiveOrderDto | null;
 
   @ApiProperty({
+    type: () => [WorkshopSearchActiveOrderDto],
+    description: 'All live orders of the vehicle, `active_order` first.',
+  })
+  active_orders!: WorkshopSearchActiveOrderDto[];
+
+  @ApiProperty({
     type: () => WorkshopSearchLastVisitDto,
     required: true,
     nullable: true,
@@ -58,6 +64,12 @@ export class WorkshopSearchCustomerVehicleDto extends VehicleResponseDto {
     nullable: true,
   })
   active_order!: WorkshopSearchActiveOrderDto | null;
+
+  @ApiProperty({
+    type: () => [WorkshopSearchActiveOrderDto],
+    description: 'All live orders of the vehicle, `active_order` first.',
+  })
+  active_orders!: WorkshopSearchActiveOrderDto[];
 
   @ApiProperty({
     type: () => WorkshopSearchLastVisitDto,

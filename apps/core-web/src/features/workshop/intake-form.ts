@@ -57,6 +57,8 @@ export interface ExistingOrderConflict {
   message: string
   orderId: string
   orderNumber?: string
+  /** What a confirmed retry sends: this order and those confirmed before it (AUT-4395). */
+  confirmIds: string[]
   vehicleId: string
   tab: IntakeTab
   /** The new-vehicle form the conflict came from; the alert hides once that form differs. */
@@ -213,7 +215,7 @@ export function buildRegisterPayload(
 /** The conflict to show for a failed attempt, or null when the error is not a live-order conflict for a known vehicle. */
 export function conflictFromError(
   error: unknown,
-  attempt: { vehicleId?: string; tab: IntakeTab; formSignature: string },
+  attempt: { vehicleId?: string; tab: IntakeTab; formSignature: string; confirmedOpenOrderIds?: string[] },
 ): ExistingOrderConflict | null {
   const body = getErrorBody(error)
   if (!attempt.vehicleId || getErrorCode(error) !== VEHICLE_HAS_ACTIVE_ORDER_CODE || !body?.orderId) {
@@ -223,6 +225,7 @@ export function conflictFromError(
     message: activeOrderConflictMessage(body.orderNumber),
     orderId: body.orderId,
     orderNumber: body.orderNumber,
+    confirmIds: [...(attempt.confirmedOpenOrderIds ?? []), body.orderId],
     vehicleId: attempt.vehicleId,
     tab: attempt.tab,
     formSignature: attempt.tab === 'new-vehicle' ? attempt.formSignature : undefined,

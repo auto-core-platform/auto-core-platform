@@ -22452,6 +22452,8 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            /** @description All live orders of the vehicle, `active_order` first. */
+            active_orders: components["schemas"]["WorkshopSearchActiveOrderDto"][];
             last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerVehicleDto: {
@@ -22530,6 +22532,8 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            /** @description All live orders of the vehicle, `active_order` first. */
+            active_orders: components["schemas"]["WorkshopSearchActiveOrderDto"][];
             last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerDto: {
@@ -22838,6 +22842,8 @@ export interface components {
             scheduledOrderId?: string;
             /** @description Intake only: create a new order and leave the scheduled appointments of the vehicle untouched. */
             createSeparate?: boolean;
+            /** @description Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create. */
+            confirmedOpenOrderIds?: string[];
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
         };
@@ -26462,6 +26468,8 @@ export interface components {
             scheduledOrderId?: string;
             /** @description Intake only: create a new order and leave the scheduled appointments of the vehicle untouched. */
             createSeparate?: boolean;
+            /** @description Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create. */
+            confirmedOpenOrderIds?: string[];
         };
         RecordFollowUpDto: {
             /** @enum {string} */
