@@ -6,7 +6,7 @@ import { useBankCollectiveOptions, useConfirmBankCollective, type BankCollective
 import type { BankTransactionItem } from '@/api/useBankReconciliation'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -303,12 +303,15 @@ export function BankCollectiveDialog({
   if (!transaction) return null
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto sm:max-w-xl">
+      <DialogContent
+        aria-describedby={undefined}
+        className="flex max-h-[90dvh] flex-col gap-3 overflow-y-auto sm:max-w-xl"
+      >
         <DialogHeader>
           <DialogTitle>{t('bankReconciliation.collective.title')}</DialogTitle>
-          <DialogDescription className="tabular-nums">
+          <p className="text-sm text-muted-foreground tabular-nums">
             {transaction.remitter_name ?? t('bankReconciliation.unknownPayee')} · {money(toCents(transaction.amount))}
-          </DialogDescription>
+          </p>
         </DialogHeader>
         <CollectiveBody key={transaction.id} transaction={transaction} onBooked={() => onOpenChange(false)} />
       </DialogContent>

@@ -6,17 +6,15 @@ import { i18n } from '@/lib/i18n'
 import { getErrorMessage, throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
-import { refreshAfterBankBatch } from './useBankReconciliation'
+import { bankReconciliationKeys, refreshAfterBankBatch } from './useBankReconciliation'
 
 export type BankCollectiveOptions = components['schemas']['BankCollectiveOptionsDto']
 export type BankCollectiveRequest = components['schemas']['ConfirmBankCollectiveDto']
 
-const collectiveKey = ['bank-reconciliation', 'collective'] as const
-
 export function useBankCollectiveOptions(transactionId: string, vendorId: string | null) {
   const scopeDigest = useScopeContextDigest()
   return useQuery({
-    queryKey: [...collectiveKey, transactionId, vendorId ?? 'suggested', scopeDigest ?? 'default'],
+    queryKey: bankReconciliationKeys.collective(scopeDigest, transactionId, vendorId),
     // Amounts must be the current ones: a stale cache would only end in a refusal.
     staleTime: 0,
     gcTime: 0,
@@ -52,7 +50,7 @@ export function useConfirmBankCollective(transactionId: string, onBooked: () => 
     onError: async (error) => {
       toast.error(getErrorMessage(error, i18n.t('finance:bankReconciliation.toast.confirmFailed')))
       // Somebody else changed a bill or the line: show the current amounts.
-      await queryClient.invalidateQueries({ queryKey: collectiveKey })
+      await queryClient.invalidateQueries({ queryKey: bankReconciliationKeys.collectiveAll() })
       await refreshAfterBankBatch(queryClient, scopeDigest, [{ transactionId, refused: true }])
     },
   })

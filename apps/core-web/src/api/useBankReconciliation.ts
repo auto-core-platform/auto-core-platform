@@ -109,6 +109,9 @@ export const bankReconciliationKeys = {
     [...bankReconciliationKeys.all, 'suggestions', transactionId ?? 'none', scopeDigest ?? 'default'] as const,
   returnSuggestions: (scopeDigest: string | undefined, transactionId: string | null) =>
     [...bankReconciliationKeys.all, 'return-suggestions', transactionId ?? 'none', scopeDigest ?? 'default'] as const,
+  collectiveAll: () => [...bankReconciliationKeys.all, 'collective'] as const,
+  collective: (scopeDigest: string | undefined, transactionId: string, vendorId: string | null) =>
+    [...bankReconciliationKeys.collectiveAll(), transactionId, vendorId ?? 'suggested', scopeDigest ?? 'default'] as const,
   candidates: (scopeDigest: string | undefined, transactionId: string | null, query: string) =>
     [...bankReconciliationKeys.all, 'candidates', transactionId ?? 'none', query, scopeDigest ?? 'default'] as const,
 }

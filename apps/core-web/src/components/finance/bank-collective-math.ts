@@ -65,19 +65,17 @@ type Line = {
   bill: BankCollectiveOptions['bills'][number]
   discount: number
   pay: number
-  typedAmount: boolean
   valid: boolean
 }
 
 function toLine(bill: BankCollectiveOptions['bills'][number], entry: CollectiveBillDraft): Line {
   const open = toCents(bill.openAmount)
   const discount = typedCents(entry.discount)
-  const typed = entry.amount.trim() ? typedCents(entry.amount) : null
-  const typedAmount = entry.amount.trim() !== ''
-  const pay = typedAmount ? (typed ?? 0) : open - (discount ?? 0)
-  const valid =
-    discount !== null && (!typedAmount || typed !== null) && pay > 0 && pay + (discount ?? 0) <= open
-  return { bill, discount: discount ?? 0, pay, typedAmount, valid }
+  const off = discount ?? 0
+  // An empty part amount pays what is left after the discount; unreadable text pays nothing and is invalid.
+  const pay = entry.amount.trim() ? (typedCents(entry.amount) ?? 0) : open - off
+  const valid = discount !== null && pay > 0 && pay + off <= open
+  return { bill, discount: off, pay, valid }
 }
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)

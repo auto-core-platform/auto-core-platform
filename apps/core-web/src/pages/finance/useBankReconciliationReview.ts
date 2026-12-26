@@ -93,6 +93,17 @@ function isBankTransactionUndoEligible(tx: BankTransactionItem | null): boolean 
   return tx.status === 'MATCHED' || isManuallyIgnored(tx)
 }
 
+/** What the dialog names: the latest allocation, or for a collective debit the whole line. */
+function undoSubject(tx: BankTransactionItem) {
+  const collective = isCollectiveDebit(tx)
+  const latest = tx.status === 'MATCHED' && !collective ? tx.latest_allocation_amount : null
+  return {
+    collective,
+    amount: latest ?? tx.amount,
+    invoiceNumber: latest ? (tx.latest_allocation_invoice_number ?? undefined) : undefined,
+  }
+}
+
 function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | null {
   if (tx.status !== 'MATCHED' && tx.status !== 'IGNORED') return null
   return {
@@ -100,13 +111,8 @@ function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | nul
     expectedVersion: tx.version,
     status: tx.status,
     remitterName: tx.remitter_name,
-    amount: tx.status === 'MATCHED' && !isCollectiveDebit(tx) ? (tx.latest_allocation_amount ?? tx.amount) : tx.amount,
+    ...undoSubject(tx),
     currency: tx.currency,
-    collective: isCollectiveDebit(tx),
-    invoiceNumber:
-      tx.status === 'MATCHED' && tx.latest_allocation_amount
-        ? (tx.latest_allocation_invoice_number ?? undefined)
-        : undefined,
     linked: allocationsOf(tx).length > 0 && allocationsOf(tx).every((allocation) => allocation.recorded_transfer),
   }
 }
