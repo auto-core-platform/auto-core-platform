@@ -387,6 +387,8 @@ export type VehiclePurchase = {
   plate: string | null
   color: string | null
   mileage: number | null
+  /** AUT-4568: NoVA contained in the purchase price (EUR). */
+  contained_nova_amount?: string | number | null
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date: string | null
@@ -527,6 +529,7 @@ export type CreateVehiclePurchaseInput = {
   plate?: string
   color?: string
   mileage?: number
+  contained_nova_amount?: number
   key_number?: string
   registration_certificate_no?: string
   first_registration_date?: string
@@ -551,6 +554,7 @@ type ClearablePurchaseField =
   | 'power_kw'
   | 'tax_basis'
   | 'seller_invoice_number'
+  | 'contained_nova_amount'
 
 export type PatchVehiclePurchaseInput = Partial<Omit<CreateVehiclePurchaseInput, ClearablePurchaseField>> & {
   [Field in ClearablePurchaseField]?: CreateVehiclePurchaseInput[Field] | null

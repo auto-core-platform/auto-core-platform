@@ -107,6 +107,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.partsRequisition.deleteMany(),
   },
   {
+    table: 'vehicle_nova_entries',
+    clean: (p) => p.vehicleNovaEntry.deleteMany(),
+  },
+  {
     table: 'vehicle_purchase_payments',
     clean: (p) => p.vehiclePurchasePayment.deleteMany(),
   },
@@ -335,6 +339,12 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'cash_register_users',
     clean: (p) => p.cashRegisterUser.deleteMany(),
+  },
+  { table: 'register_exports', clean: (p) => p.registerExport.deleteMany() },
+  { table: 'register_receipts', clean: (p) => p.registerReceipt.deleteMany() },
+  {
+    table: 'fiscal_provider_accounts',
+    clean: (p) => p.fiscalProviderAccount.deleteMany(),
   },
   { table: 'cash_registers', clean: (p) => p.cashRegister.deleteMany() },
   {

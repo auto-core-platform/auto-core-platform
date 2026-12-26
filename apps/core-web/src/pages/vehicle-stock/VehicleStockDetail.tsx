@@ -19,6 +19,8 @@ import { VehiclePhotoPanel } from '@/features/vehicle-stock/photos/VehiclePhotoP
 import { StockPrepHost } from './StockPrepDialog'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 import { StockPrepPanel } from './StockPrepPanel'
+import { NovaStatusPanel } from './NovaStatusPanel'
+import { CapabilityGate } from '@/components/CapabilityGate'
 import { StockDetailActions, StockUnavailableHint } from './StockDetailActions'
 import { StockKeyFigures, StockOriginPanel } from './stock-key-figures'
 
@@ -102,6 +104,9 @@ export default function VehicleStockDetail() {
         <div className="min-w-0 space-y-6">
           <StockPrepPanel vehicleId={vehicleId} />
           <StockOriginPanel purchases={vehicle.purchases} />
+          <CapabilityGate capability="nova">
+            <NovaStatusPanel vehicleId={vehicleId} />
+          </CapabilityGate>
           <StockLedgerPanel vehicleId={vehicleId} vehicle={vehicle} />
         </div>
       </div>

@@ -50,6 +50,7 @@ import {
   VehicleSaleTaxPreview,
   VehicleSaleTradeInSummary,
 } from './VehicleSalePreviews'
+import { NovaUnknownHint } from './NovaUnknownHint'
 import { hasInvalidDateText } from '@/components/ui/date-guard'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
@@ -393,6 +394,7 @@ function VehicleSaleView({
             }}
           />
           <CapabilityGate capability="nova">
+            <NovaUnknownHint vehicle={vehicle} isDraft={isDraft} />
             <VehicleSaleNovaPreview vehicle={vehicle} />
           </CapabilityGate>
         </div>

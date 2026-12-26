@@ -55,6 +55,10 @@ vi.mock('@/api/vehicle-notices', () => ({
   useVehicleNotices: vi.fn(() => ({ data: { data: [], open_count: 0 } })),
   useAddNoticeTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+const novaState = vi.hoisted(() => ({ value: undefined as { status: string } | undefined }))
+vi.mock('@/api/vehicle-nova-status', () => ({
+  useVehicleNovaStatus: (_id: string, enabled: boolean) => ({ data: enabled ? novaState.value : undefined }),
+}))
 vi.mock('@/api/nova', () => ({
   useNovaCalculate: () => ({ mutate: calculateNova, reset: resetNova, data: undefined, error: null, isPending: false }),
 }))
@@ -1453,6 +1457,25 @@ describe('VehicleSalePage new and demo vehicles', () => {
     expect(screen.getByText(deVehicleStock.sale.preview.taxMode).nextElementSibling).toHaveTextContent(
       deVehicleStock.tax.margin,
     )
+  })
+
+  it('WHEN a used car has an unknown NoVA status THEN the sale shows a hint and no block', () => {
+    novaState.value = { status: 'UNKNOWN' }
+    renderDirectLink('USED')
+
+    expect(screen.getByText(deVehicleStock.nova.unknownSaleHint)).toBeInTheDocument()
+    novaState.value = undefined
+  })
+
+  it.each([
+    ['USED', 'PAID'],
+    ['NEW', 'UNKNOWN'],
+  ])('WHEN a %s car has NoVA status %s THEN the sale shows no hint', (role, status) => {
+    novaState.value = { status }
+    renderDirectLink(role)
+
+    expect(screen.queryByText(deVehicleStock.nova.unknownSaleHint)).not.toBeInTheDocument()
+    novaState.value = undefined
   })
 })
 

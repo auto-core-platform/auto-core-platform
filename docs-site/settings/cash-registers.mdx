@@ -15,4 +15,24 @@ Unter **Einstellungen → Kassen** legen Sie die Kassen eines Standorts an. Nur 
   </Step>
 </Steps>
 
-Jede Kasse zeigt Seriennummer, Zustand (neu: **Nicht eingerichtet**) und Umgebung (**Testumgebung**). Für österreichische Standorte folgt die Einrichtung später.
+Jede Kasse zeigt Seriennummer, Zustand (neu: **Nicht eingerichtet**) und Umgebung (**Testumgebung**).
+
+## Österreich
+
+Die Betriebsart **ACP RKSV** ist noch nicht allgemein wählbar. Ist sie beim Rechtsträger gesetzt, richten Sie eine Kasse so ein:
+
+<Steps>
+  <Step title="FinanzOnline-Benutzer eingeben">
+    **Benutzer eingeben** und den **Registrierkassen-Webservice-Benutzer** angeben (nicht den normalen Login). ACP sendet ihn an den Signaturanbieter und speichert ihn nicht.
+  </Step>
+
+  <Step title="Kasse einrichten">
+    **Einrichten** wählen. Erst wenn FinanzOnline den **Startbeleg** bestätigt hat, ist die Kasse **Aktiv** und nimmt Zahlungen an. Sonst steht der Grund an der Kasse; **Erneut prüfen** wiederholt den Schritt, ohne eine zweite Kasse anzulegen.
+  </Step>
+
+  <Step title="Belege drucken">
+    Unter **Belege** stehen Startbeleg und Schlussbeleg zum Drucken.
+  </Step>
+</Steps>
+
+**Außer Betrieb nehmen** erstellt den Schlussbeleg und den Datenexport und lässt sich nicht rückgängig machen. Solange Belege auf die Signatur warten, geht das nicht. Eine Testkasse nimmt in einem Echtbetrieb keine Zahlungen an.

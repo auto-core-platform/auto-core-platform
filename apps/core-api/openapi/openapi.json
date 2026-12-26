@@ -21972,6 +21972,140 @@
         ]
       }
     },
+    "/api/vehicle-stock/{vehicleId}/nova-status": {
+      "get": {
+        "operationId": "VehicleNovaStatusController_get",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNovaStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "NoVA status and history of a stock car",
+        "tags": [
+          "vehicle-nova-status"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleNovaStatusController_record",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RecordVehicleNovaStatusDto"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "description": "PDF, JPG or PNG, at most 10 MB; only with PAID"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNovaStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-nova-status"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/nova-status/{entryId}/document": {
+      "get": {
+        "operationId": "VehicleNovaStatusController_downloadDocument",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-nova-status"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/photos": {
       "get": {
         "operationId": "VehicleMediaController_list",
@@ -38951,6 +39085,214 @@
           }
         },
         "summary": "Create a cash register for a site (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/finanzonline": {
+      "put": {
+        "operationId": "CashRegisterController_saveFinanzOnlineUser",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinanzOnlineUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanzOnlineStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: send the FinanzOnline register user to the provider (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/setup": {
+      "post": {
+        "operationId": "CashRegisterController_setUpCashRegister",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: set up the register at the provider and check the start receipt; safe to repeat (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/decommission": {
+      "post": {
+        "operationId": "CashRegisterController_decommissionCashRegister",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: take a register out of use for good (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/receipts": {
+      "get": {
+        "operationId": "CashRegisterController_listRegisterReceipts",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegisterReceiptDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: receipts the provider created for a register (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/receipts/{receiptId}/printed": {
+      "post": {
+        "operationId": "CashRegisterController_markRegisterReceiptPrinted",
+        "parameters": [
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterReceiptDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: record the print of a receipt (OWNER/ADMIN)",
         "tags": [
           "cash-registers"
         ]
@@ -74066,6 +74408,11 @@
             "nullable": true,
             "maxLength": 100
           },
+          "contained_nova_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT."
+          },
           "inventory_role": {
             "type": "string",
             "enum": [
@@ -74205,6 +74552,11 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          },
+          "contained_nova_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT."
           }
         }
       },
@@ -76387,6 +76739,131 @@
         "required": [
           "amount",
           "category"
+        ]
+      },
+      "VehicleNovaEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PURCHASE",
+              "OWN_SALE",
+              "DEALER_REGISTRATION",
+              "MANUAL"
+            ],
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_filename": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "paid_on",
+          "amount",
+          "source",
+          "reason",
+          "document_filename",
+          "created_at",
+          "created_by_name"
+        ]
+      },
+      "VehicleNovaStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "entries": {
+            "description": "Newest first; the first entry is the current status.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleNovaEntryDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "entries"
+        ]
+      },
+      "RecordVehicleNovaStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "paid_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PURCHASE",
+              "OWN_SALE",
+              "DEALER_REGISTRATION",
+              "MANUAL"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "VehicleMediaDto": {
@@ -97442,7 +97919,9 @@
             "type": "string",
             "enum": [
               "ACP_COUNTRY",
-              "ACP_VAT_RATE"
+              "ACP_VAT_RATE",
+              "ACP_REGISTER_NOT_READY",
+              "ACP_TEST_REGISTER"
             ],
             "nullable": true,
             "description": "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only."
@@ -97651,6 +98130,13 @@
           "name": {
             "type": "string"
           },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
           "serialNumber": {
             "type": "string",
             "nullable": true
@@ -97670,14 +98156,26 @@
               "OUTAGE",
               "DECOMMISSIONED"
             ]
+          },
+          "startCheck": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "OK",
+              "FAILED"
+            ],
+            "nullable": true,
+            "description": "Austria: FinanzOnline check of the start receipt; null before it exists."
           }
         },
         "required": [
           "id",
           "name",
+          "country",
           "serialNumber",
           "env",
-          "state"
+          "state",
+          "startCheck"
         ]
       },
       "CashLimitsDto": {
@@ -97707,7 +98205,20 @@
               "MODE"
             ],
             "nullable": true,
-            "description": "Why no register can be created: not a German site, or another fiscal mode."
+            "description": "Why no register can be created: no register for this country, or another fiscal mode."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "finanzOnlineVerifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Austria: when the provider last accepted the FinanzOnline register user."
           },
           "registers": {
             "type": "array",
@@ -97721,6 +98232,8 @@
         },
         "required": [
           "blocker",
+          "country",
+          "finanzOnlineVerifiedAt",
           "registers",
           "limits"
         ]
@@ -97736,6 +98249,108 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "FinanzOnlineUserDto": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Participant ID (8-12)"
+          },
+          "userId": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Web service user ID (5-12)"
+          },
+          "pin": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "PIN (5-128)"
+          }
+        },
+        "required": [
+          "participantId",
+          "userId",
+          "pin"
+        ]
+      },
+      "FinanzOnlineStatusDto": {
+        "type": "object",
+        "properties": {
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "verifiedAt"
+        ]
+      },
+      "RegisterReceiptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INITIALIZATION",
+              "MONTHLY_CLOSE",
+              "YEARLY_CLOSE",
+              "DECOMMISSION",
+              "SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE"
+            ]
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "registerNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiptNumber": {
+            "type": "string"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "OK",
+              "FAILED"
+            ]
+          },
+          "qrCodeData": {
+            "type": "string",
+            "nullable": true
+          },
+          "printedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "companyName",
+          "registerName",
+          "registerNumber",
+          "receiptNumber",
+          "signedAt",
+          "check",
+          "qrCodeData",
+          "printedAt"
         ]
       },
       "CashRegisterUserDto": {

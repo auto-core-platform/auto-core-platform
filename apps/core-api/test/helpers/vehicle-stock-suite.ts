@@ -1,12 +1,17 @@
 import { INestApplication } from '@nestjs/common';
+import { TenantMemberRole } from '@prisma/client';
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
+import { AuthService } from '../../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../../src/common/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { seedReadySellerAndAccountingProfile } from '../invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from '../test-lifecycle.js';
-import { cleanupTestTenantGraph } from '../tenant-test-utils.js';
+import {
+  cleanupTestTenantGraph,
+  createMemberBearer,
+} from '../tenant-test-utils.js';
 import { installFakeInvoiceArchiveStorage } from '../invoice-branding-archive-test-utils.js';
 import { createE2eTenant, deleteDocumentBrandRows } from './e2e-suite.js';
 
@@ -299,4 +304,53 @@ export async function creditInvoiceInFull(
     .set('Authorization', auth)
     .send({ expectedVersion: 1, idempotencyKey: `full-credit-${invoiceId}` })
     .expect(201);
+}
+
+/** One signed-in member per role, working at the owner's active site. */
+export async function createSiteRoleBearers<Role extends string>(
+  { app, basePrisma, prisma, tenantId }: VehicleStockSuite,
+  roles: readonly Role[],
+) {
+  const bearers = {} as Record<Role, string>;
+  const owner = await basePrisma.user.findFirstOrThrow({
+    where: { firebaseUid: `e2e-user-${tenantId}` },
+  });
+  for (const role of roles) {
+    bearers[role] = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      {
+        tenantId,
+        firebaseUid: owner.firebaseUid ?? '',
+        email: owner.email,
+        role: TenantMemberRole.OWNER,
+      },
+      role as Parameters<typeof createMemberBearer>[3],
+    );
+    const member = await basePrisma.user.findFirstOrThrow({
+      where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenantId}` },
+    });
+    await basePrisma.user.update({
+      where: { id: member.id },
+      data: { active_site_id: owner.active_site_id },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: member.id,
+        site_id: owner.active_site_id as string,
+      },
+    });
+  }
+  return bearers;
+}
+
+export function setSuiteCountry(
+  { prisma, tenantId }: VehicleStockSuite,
+  country_iso: 'AT' | 'DE',
+) {
+  return prisma.legalEntity.updateMany({
+    where: { tenant_id: tenantId },
+    data: { country_iso },
+  });
 }
