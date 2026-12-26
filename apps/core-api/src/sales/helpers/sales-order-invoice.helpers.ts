@@ -4,7 +4,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
+import {
+  InvoiceStatus,
+  Prisma,
+  SalesOrderStatus,
+  type SalesOrderItem,
+} from '@prisma/client';
 import {
   loadCatalogRevenueGroups,
   loadDefaultRevenueGroups,
@@ -35,6 +40,35 @@ export function orderHasNoItems() {
     code: 'SALES_ORDER_NO_ITEMS',
     message: 'Order has no items',
   });
+}
+
+type TotalledItem = Parameters<typeof loanerFeeGrossUnitPrices>[0][number] &
+  Pick<
+    SalesOrderItem,
+    | 'id'
+    | 'quantity'
+    | 'tax_rate'
+    | 'line_discount_type'
+    | 'line_discount_value'
+  >;
+
+/** The totals the invoice of the order gets (shared snapshot-parity calculation). */
+export function salesOrderTotals(
+  items: TotalledItem[],
+  loanerFeeCents: number | null | undefined,
+) {
+  const grossPrices = loanerFeeGrossUnitPrices(items, loanerFeeCents);
+  return computeStandardInvoiceTotals(
+    items.map((item, index) => ({
+      id: item.id,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      grossUnitPrice: grossPrices[index],
+      taxRate: item.tax_rate,
+      lineDiscountType: item.line_discount_type,
+      lineDiscountValue: item.line_discount_value,
+    })),
+  );
 }
 
 /**
@@ -81,7 +115,13 @@ export async function assertNotInvoicedMeanwhile(
 /** Locks the order, reads it, and writes the draft invoice from exactly that state. */
 export async function createDraftInvoiceFromOrder(
   tx: Prisma.TransactionClient,
-  params: { tenantId: string; siteId: string; orderId: string },
+  params: {
+    tenantId: string;
+    siteId: string;
+    orderId: string;
+    /** AUT-4520: runs while the invoice still skips the handover step of the order. */
+    assertCreditLimit: () => Promise<void>;
+  },
 ) {
   const { tenantId, siteId, orderId } = params;
   // The invoice insert needs the site row, so the site is locked before the order.
@@ -118,6 +158,9 @@ export async function createDraftInvoiceFromOrder(
   }
 
   await ensureSalesOrderInvoiceable(tx, tenantId, siteId, orderId);
+  if (order.status !== SalesOrderStatus.COMPLETED) {
+    await params.assertCreditLimit();
+  }
 
   // The line's revenue group: its catalog group, else the default group for manual lines (AUT-2595).
   const defaultGroups = await loadDefaultRevenueGroups(tx, tenantId);
@@ -155,17 +198,9 @@ export async function createDraftInvoiceFromOrder(
     position: index, // display order; legacy rows all carry position 0
   }));
 
-  // Totals use the shared snapshot-parity calculation.
-  const { totalNet, totalTax, totalGross } = computeStandardInvoiceTotals(
-    order.items.map((item, index) => ({
-      id: item.id,
-      quantity: item.quantity,
-      unitPrice: item.unit_price,
-      grossUnitPrice: grossPrices[index],
-      taxRate: item.tax_rate,
-      lineDiscountType: item.line_discount_type,
-      lineDiscountValue: item.line_discount_value,
-    })),
+  const { totalNet, totalTax, totalGross } = salesOrderTotals(
+    order.items,
+    order.loaner_fee_booking?.fee_unit_price_cents,
   );
 
   return tx.invoice.create({

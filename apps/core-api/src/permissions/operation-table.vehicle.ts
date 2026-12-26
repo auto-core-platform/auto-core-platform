@@ -526,6 +526,24 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'VehicleSaleController.addLine': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleSaleController.updateLine': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleSaleController.removeLine': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'VehicleSaleController.setMarginWaiver': op(
     'vehicle_sale.update',
     BACK_OFFICE,
@@ -537,6 +555,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehicleSaleController.cancel': op(
+    'vehicle_sale.cancel',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
   ),
   'VehicleSaleController.getReversalStatus': op(
     'vehicle_sale.read',

@@ -280,7 +280,9 @@
       "block_level": "Sperrstufe",
       "block_reason": "Sperrgrund",
       "payment_terms_days": "Zahlungsziel (Tage)",
-      "payment_terms_text": "Zahlungsbedingung"
+      "payment_terms_text": "Zahlungsbedingung",
+      "payment_mode": "Zahlung",
+      "credit_limit": "Kreditlimit"
     },
     "vehicle": {
       "external_id": "Fahrzeug-Nr",
@@ -720,6 +722,8 @@
     "letter_salutation": "Briefanrede",
     "payment_terms_days": "Zahlungsziel (Tage)",
     "payment_terms_text": "Zahlungsbedingungen",
+    "payment_mode": "Zahlung",
+    "credit_limit": "Kreditlimit",
     "default_bill_to_customer_id": "Standard-Rechnungsempfänger",
     "labor_price_group_id": "Preisgruppe Arbeit",
     "make": "Marke",

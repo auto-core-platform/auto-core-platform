@@ -1,3 +1,4 @@
+import { CustomerPaymentMode } from '@prisma/client';
 import {
   IsBoolean,
   IsInt,
@@ -9,6 +10,7 @@ import {
   MaxLength,
   ValidateIf,
   IsNumber,
+  IsEnum,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
@@ -127,6 +129,15 @@ export class UpdateFinanceSettingsDto {
   inventory_count_four_eyes?: boolean;
 
   @ApiPropertyOptional({
+    enum: CustomerPaymentMode,
+    enumName: 'CustomerPaymentMode',
+    description: 'AUT-4520: payment mode of new customers.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsEnum(CustomerPaymentMode)
+  default_customer_payment_mode?: CustomerPaymentMode;
+
+  @ApiPropertyOptional({
     type: Number,
     nullable: true,
     description:
@@ -165,6 +176,48 @@ export class UpdateFinanceSettingsDto {
   )
   @IsInt32(1)
   default_revenue_group_vehicle_margin_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-4545) for the car on a standard-VAT vehicle sale; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.default_revenue_group_vehicle_standard_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_vehicle_standard_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-4545) for accessories on a vehicle sale; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.default_revenue_group_accessory_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_accessory_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Default revenue group (AUT-4545) for the transfer on a vehicle sale; null clears it.',
+  })
+  @IsOptional()
+  @ValidateIf(
+    (o: Record<string, unknown>) =>
+      o.default_revenue_group_transfer_id !== null,
+  )
+  @IsInt32(1)
+  default_revenue_group_transfer_id?: number | null;
 
   @ApiPropertyOptional({
     type: Number,

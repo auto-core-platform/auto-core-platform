@@ -136,6 +136,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.purchaseOrderItem.deleteMany(),
   },
   { table: 'purchase_receipts', clean: (p) => p.purchaseReceipt.deleteMany() },
+  {
+    table: 'purchase_order_files',
+    clean: (p) => p.purchaseOrderFile.deleteMany(),
+  },
+  {
+    table: 'purchase_order_uploads',
+    clean: (p) => p.purchaseOrderUpload.deleteMany(),
+  },
   { table: 'purchase_orders', clean: (p) => p.purchaseOrder.deleteMany() },
   {
     table: 'purchase_order_sequences',
@@ -322,6 +330,12 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'cash_closings', clean: (p) => p.cashClosing.deleteMany() },
   { table: 'register_outages', clean: (p) => p.registerOutage.deleteMany() },
+  { table: 'cash_limits', clean: (p) => p.cashLimits.deleteMany() },
+  { table: 'cash_approvals', clean: (p) => p.cashApproval.deleteMany() },
+  {
+    table: 'cash_register_users',
+    clean: (p) => p.cashRegisterUser.deleteMany(),
+  },
   { table: 'cash_registers', clean: (p) => p.cashRegister.deleteMany() },
   {
     table: 'bank_legacy_filings',
@@ -665,6 +679,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     },
   },
   {
+    table: 'vehicle_sale_lines',
+    clean: (p) => p.vehicleSaleLine.deleteMany(),
+  },
+  {
     // ON DELETE RESTRICT on trade_in_purchase_id, vehicle_id and customer_id:
     // every sale has to go before its purchase, vehicle and customer.
     table: 'vehicle_sales',
@@ -877,6 +895,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       });
       await p.customer.deleteMany();
     },
+  },
+  {
+    table: 'vendor_order_settings',
+    clean: (p) => p.vendorOrderSetting.deleteMany(),
+  },
+  {
+    table: 'order_file_formats',
+    clean: (p) => p.orderFileFormat.deleteMany(),
   },
   {
     table: 'parts_price_groups',

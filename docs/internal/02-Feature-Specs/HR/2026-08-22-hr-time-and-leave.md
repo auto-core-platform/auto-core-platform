@@ -151,6 +151,8 @@ These are binding for implementation unless Product Owner overrides them in revi
     - **Data:** `AttendanceCorrectionRequest` (`attendance_correction_requests`), no delete; employee hard delete is blocked while rows exist.
     - **API:** `GET /api/hr/me/attendance?day=`, `GET|POST /api/hr/me/attendance-requests`, `GET /api/hr/attendance-requests`, `POST /api/hr/attendance-requests/:id/approve|reject`.
 
+25. **Home site and site filter (AUT-3027, product decision 2026-12-20: every employee has a home site).** The home site is the **site assignment** of the employee's work schedule (`EmployeeWorkSchedule.site_id`), the one the workshop board already checks (`WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE`); no second field, no site per punch. New employees get it with the seeded schedule; it is changed in the work schedule editor. `GET /api/hr/attendance/home-sites?day=` (report readers) returns the active sites and each employee's site from the version in force on that day (before the first version: that one). **Tag** and **Monat** (table, hints, both CSVs) filter by it, with **Alle**; preselected is the active site, kept in `?site=`. Tag uses the shown day, Monat the last day of the month (the running month: today). Someone without an assignment counts for every site, as on the board. Companies with one site see no filter and no column in the UI; the CSVs always end with **Standort**.
+
 ---
 
 ## Database Impact

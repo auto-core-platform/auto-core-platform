@@ -1024,7 +1024,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       const [start, end] = shift;
       const url = `/api/hr/attendance/${end.id}/confirm-review`;
       const flags = async () =>
-        (await listDay(-12)).body.map((e: { needsReview: boolean }) => e.needsReview);
+        (await listDay(-12)).body.map(
+          (e: { needsReview: boolean }) => e.needsReview,
+        );
       expect(await flags()).toEqual([true, true]);
 
       await post(techAuthToken, url, {}).expect(403);
@@ -1469,7 +1471,10 @@ describe('HR Attendance Clock & Management (e2e)', () => {
     ])(
       '%s gets only their own past day and totals',
       async (_role, token, employeeId, minutes) => {
-        const events = await get(token(), `/api/hr/me/attendance/events?${range}`);
+        const events = await get(
+          token(),
+          `/api/hr/me/attendance/events?${range}`,
+        );
         expect(events.status).toBe(200);
         expect(
           events.body.map((e: { employeeId: string }) => e.employeeId),
@@ -1501,7 +1506,9 @@ describe('HR Attendance Clock & Management (e2e)', () => {
 
     it('SALES receives 403 on the times of other people', async () => {
       await get(salesToken, `/api/hr/attendance?${range}`).expect(403);
-      await get(salesToken, `/api/hr/attendance/day-totals?${range}`).expect(403);
+      await get(salesToken, `/api/hr/attendance/day-totals?${range}`).expect(
+        403,
+      );
       await get(
         salesToken,
         `/api/hr/attendance/summary?employeeId=${techEmployeeId}&day=${day}`,
@@ -1519,7 +1526,10 @@ describe('HR Attendance Clock & Management (e2e)', () => {
         `/api/hr/me/attendance/day-totals?from=${empty}&to=${empty}`,
       ).expect(200);
       expect(res.body).toEqual([]);
-      await get(unlinkedTechToken, `/api/hr/me/attendance/events?${range}`).expect(403);
+      await get(
+        unlinkedTechToken,
+        `/api/hr/me/attendance/events?${range}`,
+      ).expect(403);
     });
   });
 
@@ -1532,6 +1542,7 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       `/api/hr/attendance/day-totals?from=${day}&to=${day}`,
       `/api/hr/attendance/calendar?from=${day}&to=${day}`,
       '/api/hr/attendance/report-context',
+      `/api/hr/attendance/home-sites?day=${day}`,
       `/api/hr/attendance/hints?from=${day}&to=${day}`,
     ];
 
@@ -1601,6 +1612,40 @@ describe('HR Attendance Clock & Management (e2e)', () => {
       expect(
         context.body.employees.map((e: { id: string }) => e.id),
       ).not.toContain(crossTenantEmployeeId);
+    });
+
+    it('home sites name the schedule site of the own tenant only (AUT-3027)', async () => {
+      const siteId = await runWithTenantContext(tenantId, async () => {
+        const site = await resolveTestMainSiteId(basePrisma, tenantId);
+        await basePrisma.employeeWorkSchedule.create({
+          data: {
+            tenant_id: tenantId,
+            employee_id: otherEmployeeId,
+            site_id: site,
+            effective_from: new Date(`${day}T00:00:00Z`),
+          },
+        });
+        return site;
+      });
+      const { body } = await get(
+        tokens.ACCOUNTING,
+        `/api/hr/attendance/home-sites?day=${day}`,
+      ).expect(200);
+      expect(body.sites.map((s: { id: string }) => s.id)).toContain(siteId);
+      expect(body.employees).toContainEqual({
+        employeeId: otherEmployeeId,
+        siteId,
+        siteName: expect.any(String),
+      });
+      expect(
+        body.employees.map((e: { employeeId: string }) => e.employeeId),
+      ).not.toContain(crossTenantEmployeeId);
+      // Later tests expect this employee without a work schedule.
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.employeeWorkSchedule.deleteMany({
+          where: { tenant_id: tenantId, employee_id: otherEmployeeId },
+        }),
+      );
     });
 
     it('ACCOUNTING sees the sick day and the punch, but no absence or entry texts', async () => {

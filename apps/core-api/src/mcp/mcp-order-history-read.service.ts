@@ -146,6 +146,8 @@ export class McpOrderHistoryReadService {
       block_reason: detail.block_reason,
       payment_terms_days: detail.payment_terms_days,
       payment_terms_text: detail.payment_terms_text,
+      payment_mode: detail.payment_mode,
+      credit_limit: detail.credit_limit && detail.credit_limit.toString(),
       default_bill_to_customer_id: detail.default_bill_to_customer_id,
       createdAt: detail.createdAt,
       updatedAt: detail.updatedAt,

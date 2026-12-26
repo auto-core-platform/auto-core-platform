@@ -17,6 +17,8 @@ export const ADMINS_ACCOUNTING: readonly LegacyRole[] = [
   'ACCOUNTING',
 ];
 export const BACK_OFFICE: readonly LegacyRole[] = ['OWNER', 'ADMIN', 'SALES'];
+/** Who works at a register (AUT-4575): sales, service and parts hold SALES. */
+export const CASHIERS: readonly LegacyRole[] = [...ADMINS_ACCOUNTING, 'SALES'];
 export const BACK_OFFICE_ACCOUNTING: readonly LegacyRole[] = [
   ...BACK_OFFICE,
   'ACCOUNTING',

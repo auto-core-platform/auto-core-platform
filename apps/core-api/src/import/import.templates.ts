@@ -33,11 +33,13 @@ export const CUSTOMER_TEMPLATE: ImportTemplateDefinition = {
       label_de: 'Zahlungsbedingung',
       required: false,
     },
+    { key: 'payment_mode', label_de: 'Zahlung', required: false },
+    { key: 'credit_limit', label_de: 'Kreditlimit', required: false },
   ],
   csv_header:
-    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung',
+    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung;Zahlung;Kreditlimit',
   example_row:
-    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;',
+    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;;;',
 };
 
 export const VEHICLE_TEMPLATE: ImportTemplateDefinition = {

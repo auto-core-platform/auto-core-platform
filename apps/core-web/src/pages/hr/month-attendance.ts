@@ -35,6 +35,8 @@ export type MonthDay = {
 export type MonthEmployeeRow = {
   employeeId: string
   name: string
+  /** Home site name, empty without one; set by the month view (AUT-3027). */
+  siteName?: string
   workMinutes: number
   pauseMinutes: number
   doctorMinutes: number

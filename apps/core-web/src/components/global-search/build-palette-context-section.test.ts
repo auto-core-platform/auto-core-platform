@@ -1464,3 +1464,38 @@ describe('customer privacy palette entry (AUT-2736)', () => {
     expect(customerSection(role).section?.items.some((item) => item.id.startsWith('customer.gdpr')) ?? false).toBe(false)
   })
 })
+
+describe('order file palette context (AUT-4579)', () => {
+  const ids = (entity: 'purchase_order' | 'vendor', records: object, navigate = vi.fn()) => {
+    const section = buildPaletteContextSection(
+      { entity, id: 'record-1' },
+      accessForRole('ADMIN'),
+      '',
+      records as never,
+      translations,
+      { [entity === 'vendor' ? 'vendor' : 'purchaseOrder']: { navigate, onDelete: vi.fn() } } as never,
+    )
+    return section?.items ?? []
+  }
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])('WHEN ordering by file is %s THEN send and mark as sent are offered: %s', (perFile, offered) => {
+    const purchaseOrder = { id: 'record-1', order_number: 'B-1', status: 'DRAFT', items: [{ id: 'i' }], unbilledCount: 0, perFile }
+    const listed = ids('purchase_order', { purchaseOrder }).map((item) => item.id)
+    expect(listed.includes(ENTITY_ACTION_IDS.purchaseOrderMarkAsSent)).toBe(offered)
+    expect(listed.includes(ENTITY_ACTION_IDS.purchaseOrderSend)).toBe(offered)
+  })
+
+  it('WHEN a supplier is open THEN adding a setting or format opens the ordering tab', () => {
+    const navigate = vi.fn()
+    const items = ids('vendor', { vendor: { id: 'record-1', name: 'Hella' } }, navigate)
+    items.find((item) => item.id === ENTITY_ACTION_IDS.vendorOrderSettingAdd)?.onSelect()
+    items.find((item) => item.id === ENTITY_ACTION_IDS.vendorOrderFormatAdd)?.onSelect()
+    expect(navigate.mock.calls).toEqual([
+      ['/vendors/record-1?tab=ordering&add=setting'],
+      ['/vendors/record-1?tab=ordering&add=format'],
+    ])
+  })
+})

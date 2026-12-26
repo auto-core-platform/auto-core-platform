@@ -1,5 +1,7 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { TenantContextService } from '../../../common/services/tenant-context.service.js';
+import { loadSalesOrderCreditExcess } from '../../../customer/credit-limit/credit-limit-check.js';
 import { NotFoundError } from '../../../common/errors/application-errors.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { SalesPickService } from '../../../sales/sales-order/sales-pick.service.js';
@@ -48,6 +50,7 @@ export class ScannerSalesOrderWriteService {
     private readonly prisma: PrismaService,
     private readonly read: ScannerOrderReadService,
     private readonly picks: SalesPickService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   /** `CONFIRMED → IN_PROGRESS`, guarded: any other status stays as it is. */
@@ -58,13 +61,30 @@ export class ScannerSalesOrderWriteService {
     });
   }
 
-  /** `IN_PROGRESS → COMPLETED` when every line is fully picked; otherwise the order stays in progress. */
+  /**
+   * `IN_PROGRESS → COMPLETED` when every line is fully picked; otherwise the order stays in progress. Above the
+   * credit limit of the payer it is refused and stays in progress: the web app asks for the reason (AUT-4520).
+   */
   async finish(order: ResolvedOrder, target: ScannerSiteTarget): Promise<void> {
     const view = await this.read.load(order, target);
     if (view.lines.every((line) => line.actual.gte(line.target))) {
-      await this.prisma.salesOrder.updateMany({
-        where: { id: order.id, status: 'IN_PROGRESS', invoice: null },
-        data: { status: 'COMPLETED' },
+      const tenantId = await this.tenantContext.getTenantId();
+      await this.prisma.$transaction(async (tx) => {
+        const completed = await tx.salesOrder.updateMany({
+          where: {
+            id: order.id,
+            tenant_id: tenantId,
+            status: 'IN_PROGRESS',
+            invoice: null,
+          },
+          data: { status: 'COMPLETED' },
+        });
+        if (
+          completed.count > 0 &&
+          (await loadSalesOrderCreditExcess(tx, tenantId, order.id))
+        ) {
+          throw orderRefusal('CREDIT_LIMIT');
+        }
       });
     }
   }

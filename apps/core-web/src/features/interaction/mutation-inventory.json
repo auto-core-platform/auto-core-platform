@@ -666,6 +666,12 @@
       "serverConfirmedReason": "Sale patches change price, discounts, tax treatment and warranty terms, which the server recalculates."
     },
     {
+      "operationId": "vehicle-stock.sale.line",
+      "owningHook": "useChangeVehicleSaleLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A sale position changes the price, VAT and discounts, which the server recalculates and checks."
+    },
+    {
       "operationId": "vehicle-stock.sale.margin-waiver",
       "owningHook": "useSetVehicleSaleMarginWaiver",
       "classification": "server-confirmed",
@@ -682,6 +688,12 @@
       "owningHook": "useReverseVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Taking a vehicle back changes sale status, stock status, cost basis and the ledger; authoritative on the server."
+    },
+    {
+      "operationId": "vehicle-stock.sale.cancel",
+      "owningHook": "useCancelVehicleSale",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
     },
     {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
@@ -1435,6 +1447,20 @@
       "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
     },
     {
+      "operationId": "settings.cashRegister.setLimits",
+      "owningHook": "useSetCashLimits",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The limits decide who needs a second person, so the dialog stays open until the server has stored them."
+    },
+    {
+      "operationId": "settings.cashRegister.setUsers",
+      "owningHook": "useSetCashRegisterUsers",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The user list controls who may use the register, so the dialog stays open until the server has checked and stored it."
+    },
+    {
       "operationId": "settings.cashRegister.create",
       "owningHook": "useCreateCashRegister",
       "sourceFile": "api/cash-registers.ts",
@@ -1832,6 +1858,34 @@
       "sourceFile": "api/warranty-brands.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Only the server can read the file and decide which claims change."
+    },
+    {
+      "operationId": "purchase-order.orderType.set",
+      "owningHook": "useSetOrderType",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The order type decides the content of the order file; the server checks that the supplier still accepts a change."
+    },
+    {
+      "operationId": "purchase-order.orderFile.download",
+      "owningHook": "useDownloadOrderFile",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server builds the file, checks every line and records the download with checksum and user."
+    },
+    {
+      "operationId": "purchase-order.orderFile.confirm",
+      "owningHook": "useConfirmOrderUpload",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming the upload marks the order as sent once all files are confirmed; only the server can decide that."
+    },
+    {
+      "operationId": "order-setup.manage",
+      "owningHook": "useOrderSetupMutations",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving, deleting and previewing formats and ordering settings are validated by the server."
     }
   ]
 }

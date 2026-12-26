@@ -18,10 +18,17 @@ import * as Sentry from '@sentry/node';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 import { PdfWorker } from '../common/pdf/index.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+import { VehicleSaleLineService } from './lines/vehicle-sale-line.service.js';
+import {
+  CreateVehicleSaleLineDto,
+  PatchVehicleSaleLineDto,
+} from './dto/vehicle-sale-line.dto.js';
 import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.js';
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
+import { VehicleSaleCancelService } from './vehicle-sale-cancel.service.js';
+import { CancelVehicleSaleDto } from './dto/cancel-vehicle-sale.dto.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
 import { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import { FinalizeVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
@@ -72,6 +79,8 @@ export class VehicleSaleController {
     private readonly kaufvertragPdf: VehicleSaleKaufvertragPdfService,
     private readonly costVisibility: VehicleCostVisibility,
     private readonly tax: VehicleSaleTaxService,
+    private readonly cancellation: VehicleSaleCancelService,
+    private readonly lines: VehicleSaleLineService,
   ) {}
 
   @Post()
@@ -89,6 +98,25 @@ export class VehicleSaleController {
     return this.costVisibility.project(this.transitions.updateDraft(id, dto));
   }
 
+  @Post(':id/lines')
+  addLine(@Param('id') id: string, @Body() dto: CreateVehicleSaleLineDto) {
+    return this.costVisibility.project(this.lines.add(id, dto));
+  }
+
+  @Patch(':id/lines/:lineId')
+  updateLine(
+    @Param('id') id: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: PatchVehicleSaleLineDto,
+  ) {
+    return this.costVisibility.project(this.lines.update(id, lineId, dto));
+  }
+
+  @Delete(':id/lines/:lineId')
+  removeLine(@Param('id') id: string, @Param('lineId') lineId: string) {
+    return this.costVisibility.project(this.lines.remove(id, lineId));
+  }
+
   @Put(':id/margin-waiver')
   setMarginWaiver(
     @Param('id') id: string,
@@ -103,6 +131,17 @@ export class VehicleSaleController {
   finalize(@Param('id') id: string, @Body() dto: FinalizeVehicleSaleDto) {
     return this.costVisibility.project(
       this.finalizer.finalize(id, dto.confirmed),
+    );
+  }
+
+  @Post(':id/cancel')
+  cancel(@Param('id') id: string, @Body() dto: CancelVehicleSaleDto) {
+    return this.costVisibility.project(
+      this.cancellation.cancel(
+        id,
+        dto.reason,
+        dto.reservation_deposit_resolution,
+      ),
     );
   }
 

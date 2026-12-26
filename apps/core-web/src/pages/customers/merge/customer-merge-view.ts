@@ -1,4 +1,5 @@
 import type { CustomerMergeFieldGroup, CustomerMergePreview } from '@/api/customer-merge'
+import { formatCurrency } from '@/lib/utils'
 
 type MergeCustomer = CustomerMergePreview['source']['customer']
 
@@ -10,7 +11,12 @@ const PARTS: Record<CustomerMergeFieldGroup, (customer: MergeCustomer, formatDay
   phone: (c) => [c.phone],
   address: (c) => [c.address_street, [c.address_zip, c.address_city].filter(Boolean).join(' ')],
   vatId: (c) => [c.vat_id],
-  paymentTerms: (c, formatDays) => [formatDays(c.payment_terms_days), c.payment_terms_text],
+  // AUT-4520: "sofort" shows as 0 days.
+  paymentTerms: (c, formatDays) => [
+    formatDays(c.payment_mode === 'IMMEDIATE' ? 0 : c.payment_terms_days),
+    c.payment_terms_text,
+    c.credit_limit ? formatCurrency(Number(c.credit_limit)) : null,
+  ],
   language: (c) => [c.preferred_language?.toString().toUpperCase()],
 }
 

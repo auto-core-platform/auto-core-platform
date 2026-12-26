@@ -227,7 +227,10 @@
         "labor": "Arbeit",
         "fee": "Nebenleistung",
         "vehicleMargin": "Fahrzeugverkauf (Marge)",
-        "manual": "Manuelle Positionen"
+        "manual": "Manuelle Positionen",
+        "vehicleStandard": "Fahrzeugverkauf (Regel)",
+        "accessory": "Zubehör beim Fahrzeugverkauf",
+        "transfer": "Überstellung"
       }
     },
     "estimateOverrun": {
@@ -314,6 +317,11 @@
         "amounts": "Anteile bis 100, Beträge ab 0",
         "answer": "Antwortspalten vollständig ausfüllen"
       }
+    },
+    "customerPayment": {
+      "title": "Zahlung neuer Kunden",
+      "label": "Neue Kunden zahlen",
+      "info": "Bestehende Kunden bleiben unverändert."
     }
   },
   "revenueGroups": {
@@ -3995,6 +4003,31 @@
     "env": {
       "TEST": "Testumgebung",
       "LIVE": "Echtbetrieb"
+    },
+    "limits": {
+      "title": "Kassenlimits",
+      "hintLabel": "Info zu Kassenlimits",
+      "info": "Gilt für alle Standorte des Rechtsträgers. Darüber muss eine zweite Person (Inhaber, Admin oder Buchhaltung) bestätigen.",
+      "smallExpense": "Kleinausgabe bis",
+      "countDifference": "Zähldifferenz bis",
+      "edit": "Limits ändern",
+      "save": "Speichern",
+      "saved": "Limits gespeichert",
+      "saveFailed": "Limits konnten nicht gespeichert werden",
+      "invalid": "Bitte zwei Beträge ab 0 eingeben."
+    },
+    "users": {
+      "button": "Benutzer",
+      "allHint": "Keine Auswahl: alle mit passender Rolle.",
+      "none": "Keine Benutzer mit passender Rolle.",
+      "ineligible": "nicht mehr berechtigt",
+      "openToAll": "Für alle mit passender Rolle öffnen",
+      "openToAllRequired": "Bitte das Öffnen für alle bestätigen.",
+      "unnamed": "Ohne Namen",
+      "save": "Speichern",
+      "saved": "Benutzer gespeichert",
+      "saveFailed": "Benutzer konnten nicht gespeichert werden",
+      "loadFailed": "Benutzer konnten nicht geladen werden"
     }
   },
   "purchaseContractText": {

@@ -165,3 +165,32 @@ test('WHEN a row is advanced from the list menu THEN the list shows the new stat
   expect(patches).toEqual([{ status: 'IN_PROGRESS' }])
   await testInfo.attach('sales-order-status-list-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+test('WHEN confirming exceeds the credit limit THEN a dialog shows the amounts and asks for a reason', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  await mockOrder(page, 'DRAFT')
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    await route.fulfill({
+      status: 409,
+      json: {
+        statusCode: 409,
+        code: 'CUSTOMER_CREDIT_LIMIT_EXCEEDED',
+        message: 'Credit limit exceeded',
+        params: { limit: 1500, used: 900, documentAmount: 2000, currency: 'EUR' },
+      },
+    })
+  })
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+
+  await page.getByRole('button', { name: deSales.orders.detail.advance.confirm, exact: true }).click()
+
+  const dialog = page.getByTestId('credit-limit-dialog')
+  await expect(dialog).toContainText('2.000,00')
+  const submit = dialog.getByRole('button', { name: deSales.orders.creditLimit.submit })
+  await expect(submit).toBeDisabled()
+  await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  expect(await pageOverflow(page)).toBe(0)
+  await testInfo.attach('sales-order-credit-limit-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})

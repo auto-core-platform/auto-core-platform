@@ -62,13 +62,13 @@ export function DayHints({ data, error }: Pick<ReturnType<typeof useAttendanceHi
 }
 
 /** Hints of the whole month, grouped by person. */
-export function MonthHints({ from, to, names }: { from: string; to: string; names: ReadonlyMap<string, string> }) {
+export function MonthHints({ from, to, names, include }: { from: string; to: string; names: ReadonlyMap<string, string>; include?: (employeeId: string) => boolean }) {
   const { t } = useTranslation('hr')
   const { data, error } = useAttendanceHints({ from, to })
   if (error) return <Unavailable />
   if (!data) return null
   const rows = data
-    .filter((row) => row.hints.length > 0)
+    .filter((row) => row.hints.length > 0 && (include?.(row.employeeId) ?? true))
     .map((row) => ({ ...row, name: names.get(row.employeeId) ?? t('clock.month.unknownEmployee') }))
     .sort((a, b) => a.name.localeCompare(b.name))
   return (

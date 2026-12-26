@@ -183,7 +183,7 @@ describe('withConfiguredShortBreaks (AUT-3010)', () => {
       incomplete: '', running: '', shortBreak: (pause, limit) => `${pause}/${limit}`, yes: 'ja', no: 'nein',
     }
     const csv = buildMonthDayCsvRows([result!], [], '2026-12-20', labels)
-    expect(csv[1]?.at(-1)).toBe('0:30/0:45')
+    expect(csv[1]?.at(-2)).toBe('0:30/0:45')
   })
 
   it('clears the fixed-rule flag when the limits raise no hint, and keeps it without hints data', () => {
