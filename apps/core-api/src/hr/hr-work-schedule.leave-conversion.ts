@@ -7,6 +7,7 @@ import {
   entitledAllowanceMinutes,
   lockEmployeeForLeave,
 } from './hr-leave.helpers.js';
+import { rescaleLeaveYearEndRecords } from './hr-leave-ledger.js';
 import {
   leaveEntitlementMonths,
   loadLeaveCountry,
@@ -324,6 +325,13 @@ export class HrWorkScheduleLeaveConversion {
         carryover_minutes: conversion.newCarryoverMinutes,
       },
     });
+    await rescaleLeaveYearEndRecords(
+      transaction,
+      tenantId,
+      employeeId,
+      conversion.year,
+      factor,
+    );
     await this.convertLaterYears(
       transaction,
       tenantId,

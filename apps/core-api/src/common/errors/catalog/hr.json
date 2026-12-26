@@ -232,11 +232,26 @@
     "public": true,
     "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
   },
+  "LEAVE_CARRYOVER_YEAR_INVALID": {
+    "en": "Carry-over is only possible for this or last year.",
+    "de": "Übertrag ist nur für das heurige oder das Vorjahr möglich.",
+    "public": true
+  },
   "LEAVE_END_BEFORE_START": {
     "en": "The end is before the start.",
     "de": "Ende liegt vor Beginn.",
     "public": true,
     "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_FORFEIT_ALREADY_REVERTED": {
+    "en": "This strike was already undone.",
+    "de": "Diese Streichung wurde bereits rückgängig gemacht.",
+    "public": true
+  },
+  "LEAVE_FORFEIT_EXCEEDS_REST": {
+    "en": "You cannot strike more than the open carried leave of that year.",
+    "de": "Es kann nicht mehr gestrichen werden, als vom übertragenen Urlaub dieses Jahres offen ist.",
+    "public": true
   },
   "LEAVE_INSUFFICIENT_BALANCE": {
     "en": "Not enough leave: {{requestedHours}} h needed, {{remainingHours}} h left.",
@@ -284,6 +299,11 @@
     "de": "Bitte einen Grund angeben.",
     "public": true,
     "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
+  },
+  "LEAVE_REMINDER_NOTHING_OPEN": {
+    "en": "There is no open leave to remind about.",
+    "de": "Es ist kein Urlaub offen, an den erinnert werden kann.",
+    "public": true
   },
   "LEAVE_SPANS_TWO_YEARS": {
     "en": "Spans two years – please split it.",

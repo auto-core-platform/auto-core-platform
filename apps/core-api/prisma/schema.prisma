@@ -197,6 +197,9 @@ model Tenant {
   workshopOpeningHours             WorkshopOpeningHour[]
   workshopHolidays                 WorkshopHoliday[]
   employeeLeaveBalances            EmployeeLeaveBalance[]
+  employeeLeaveCarryovers          EmployeeLeaveCarryover[]
+  employeeLeaveForfeitures         EmployeeLeaveForfeiture[]
+  employeeLeaveReminders           EmployeeLeaveReminder[]
   leaveRequests                    LeaveRequest[]
   supervisionTriageAcks            SupervisionTriageAck[]
   leaveNotices                     LeaveNotice[]
@@ -6810,6 +6813,9 @@ model Employee {
   workSchedules              EmployeeWorkSchedule[]
   productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]
+  leaveCarryovers            EmployeeLeaveCarryover[]
+  leaveForfeitures           EmployeeLeaveForfeiture[]
+  leaveReminders             EmployeeLeaveReminder[]
   leaveRequests              LeaveRequest[]
   leaveNotices               LeaveNotice[]
   attendanceEvents           AttendanceEvent[]
@@ -6911,6 +6917,69 @@ model EmployeeLeaveBalance {
   @@unique([tenant_id, employee_id, year])
   @@index([tenant_id])
   @@map("employee_leave_balances")
+}
+
+/// AUT-3093: confirmed year-end carry-over into `year`; `lots` keeps the origin year of each rest.
+model EmployeeLeaveCarryover {
+  id                   String   @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant   @relation(fields: [tenant_id], references: [id])
+  employee_id          String
+  employee             Employee @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  year                 Int
+  /// Confirmed minutes, before strikes.
+  minutes              Int
+  /// Rest of year - 1 at confirmation; a different rest today marks the carry-over as outdated.
+  source_minutes       Int
+  /// [{ originYear, minutes }]
+  lots                 Json
+  confirmed_by_user_id String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, employee_id, year])
+  @@index([tenant_id])
+  @@map("employee_leave_carryovers")
+}
+
+/// AUT-3093: leave struck by a person, with reason; reverting it gives the minutes back.
+model EmployeeLeaveForfeiture {
+  id                  String    @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant    @relation(fields: [tenant_id], references: [id])
+  employee_id         String
+  employee            Employee  @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  year                Int
+  origin_year         Int
+  minutes             Int
+  reason              String
+  created_by_user_id  String?
+  createdAt           DateTime  @default(now())
+  reverted_at         DateTime?
+  reverted_by_user_id String?
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, employee_id, year])
+  @@map("employee_leave_forfeitures")
+}
+
+/// AUT-3093: request to use up leave, shown to the employee; the date is the proof.
+model EmployeeLeaveReminder {
+  id              String    @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant    @relation(fields: [tenant_id], references: [id])
+  employee_id     String
+  employee        Employee  @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  year            Int
+  minutes         Int
+  expires_on      DateTime? @db.Date
+  sent_by_user_id String?
+  sent_at         DateTime  @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, employee_id, year])
+  @@map("employee_leave_reminders")
 }
 
 enum LeaveType {

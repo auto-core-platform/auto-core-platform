@@ -75,6 +75,7 @@ import {
   loadLeaveCountry,
   type LeaveCountry,
 } from './hr-leave.entitlement.js';
+import { loadLatestReminder } from './hr-leave-ledger.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
 function entitledBalance(
@@ -196,6 +197,7 @@ export class HrLeaveService {
       remainingMinutes,
       pendingMinutes,
       requiresApproval: await this.requiresApproval(tenantId),
+      reminder: await loadLatestReminder(this.prisma, tenantId, me.id, year),
       bookings: bookings.map((b) => toLeaveRequestDto(b)),
     };
   }

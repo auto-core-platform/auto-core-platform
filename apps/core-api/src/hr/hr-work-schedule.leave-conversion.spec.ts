@@ -134,6 +134,14 @@ describe('HrWorkScheduleLeaveConversion', () => {
         }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      employeeLeaveCarryover: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
+      employeeLeaveForfeiture: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn(),
+      },
       employeeLeaveBalance: {
         findFirst: jest.fn().mockResolvedValue({
           allowance_minutes: 12000,

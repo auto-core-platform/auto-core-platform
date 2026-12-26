@@ -35406,6 +35406,152 @@
         ]
       }
     },
+    "/api/hr/leave/year-end": {
+      "get": {
+        "operationId": "HrLeaveYearEndController_getLeaveYearEnd",
+        "parameters": [
+          {
+            "name": "fromYear",
+            "required": false,
+            "in": "query",
+            "description": "Year to carry over from",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveYearEndResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Year-end overview: rest, carry-over state, expiry hints (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
+    "/api/hr/leave/year-end/carryover": {
+      "post": {
+        "operationId": "HrLeaveYearEndController_applyLeaveCarryover",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyLeaveCarryoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveYearEndResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Carry over the open leave of several employees (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
+    "/api/hr/leave/year-end/{employeeId}/reminder": {
+      "post": {
+        "operationId": "HrLeaveYearEndController_sendLeaveReminder",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Ask an employee to use up leave (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
+    "/api/hr/leave/year-end/{employeeId}/forfeit": {
+      "post": {
+        "operationId": "HrLeaveYearEndController_forfeitLeave",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLeaveForfeitureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Strike carried leave with a reason (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
+    "/api/hr/leave/forfeitures/{id}/revert": {
+      "post": {
+        "operationId": "HrLeaveYearEndController_revertLeaveForfeiture",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Undo a strike (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
     "/api/employees/{employeeId}/inspection-evidence": {
       "get": {
         "operationId": "InspectorEvidenceController_list",
@@ -96920,6 +97066,31 @@
           "updatedAt"
         ]
       },
+      "MyLeaveReminderDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "expiresOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "year",
+          "minutes",
+          "expiresOn",
+          "sentAt"
+        ]
+      },
       "MyLeaveResponseDto": {
         "type": "object",
         "properties": {
@@ -96953,6 +97124,15 @@
             "items": {
               "$ref": "#/components/schemas/LeaveRequestResponseDto"
             }
+          },
+          "reminder": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyLeaveReminderDto"
+              }
+            ]
           }
         },
         "required": [
@@ -97796,6 +97976,219 @@
           "employeeId",
           "hints",
           "weeks"
+        ]
+      },
+      "LeaveYearEndLotDto": {
+        "type": "object",
+        "properties": {
+          "originYear": {
+            "type": "number"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "expiresOn": {
+            "type": "string",
+            "example": "2028-12-31"
+          },
+          "expiring": {
+            "type": "boolean",
+            "description": "Within six months of the expiry date"
+          },
+          "strikable": {
+            "type": "boolean",
+            "description": "Carried leave that may be struck"
+          }
+        },
+        "required": [
+          "originYear",
+          "minutes",
+          "expiresOn",
+          "expiring",
+          "strikable"
+        ]
+      },
+      "LeaveForfeitureDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "originYear": {
+            "type": "number"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "originYear",
+          "minutes",
+          "reason",
+          "createdAt"
+        ]
+      },
+      "LeaveYearEndEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "averageWorkdayMinutes": {
+            "type": "number"
+          },
+          "hasLogin": {
+            "type": "boolean",
+            "description": "Sees reminders in the app"
+          },
+          "restMinutes": {
+            "type": "number",
+            "description": "Rest of fromYear, may be negative"
+          },
+          "carryoverMinutes": {
+            "type": "number",
+            "description": "Carryover stored in the following year"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "DONE",
+              "OUTDATED",
+              "NONE"
+            ]
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveYearEndLotDto"
+            }
+          },
+          "forfeitures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveForfeitureDto"
+            }
+          },
+          "lastReminderAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "employeeId",
+          "name",
+          "averageWorkdayMinutes",
+          "hasLogin",
+          "restMinutes",
+          "carryoverMinutes",
+          "status",
+          "lots",
+          "forfeitures",
+          "lastReminderAt"
+        ]
+      },
+      "LeaveYearEndResponseDto": {
+        "type": "object",
+        "properties": {
+          "fromYear": {
+            "type": "number"
+          },
+          "toYear": {
+            "type": "number"
+          },
+          "currentYear": {
+            "type": "number"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveYearEndEmployeeDto"
+            }
+          }
+        },
+        "required": [
+          "fromYear",
+          "toYear",
+          "currentYear",
+          "country",
+          "employees"
+        ]
+      },
+      "LeaveCarryoverItemDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Changed value; without it the open rest is carried over"
+          }
+        },
+        "required": [
+          "employeeId"
+        ]
+      },
+      "ApplyLeaveCarryoverDto": {
+        "type": "object",
+        "properties": {
+          "fromYear": {
+            "type": "number",
+            "example": 2026
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveCarryoverItemDto"
+            }
+          }
+        },
+        "required": [
+          "fromYear",
+          "items"
+        ]
+      },
+      "CreateLeaveForfeitureDto": {
+        "type": "object",
+        "properties": {
+          "originYear": {
+            "type": "number",
+            "example": 2025
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "originYear",
+          "minutes",
+          "reason"
         ]
       },
       "InspectorEvidenceRevisionResponseDto": {

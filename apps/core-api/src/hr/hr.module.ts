@@ -14,6 +14,8 @@ import { HrAttendanceShiftService } from './hr-attendance-shift.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import { HrLeaveRecalcService } from './hr-leave-recalc.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
+import { HrLeaveYearEndController } from './hr-leave-year-end.controller.js';
+import { HrLeaveYearEndService } from './hr-leave-year-end.service.js';
 import { HrWorkScheduleReader } from './hr-work-schedule-reader.service.js';
 import { HrWorkScheduleSeeder } from './hr-work-schedule-seeder.service.js';
 import { HrWorkScheduleLeaveConversion } from './hr-work-schedule.leave-conversion.js';
@@ -24,7 +26,11 @@ import { HrController } from './hr.controller.js';
 
 @Module({
   imports: [PrismaModule, CommonModule, WorkshopModule, AuditModule],
-  controllers: [HrController, HrAttendanceRulesController],
+  controllers: [
+    HrController,
+    HrAttendanceRulesController,
+    HrLeaveYearEndController,
+  ],
   providers: [
     HrIdentityService,
     HrAttendanceService,
@@ -42,6 +48,7 @@ import { HrController } from './hr.controller.js';
     HrWorkdayService,
     HrLeaveService,
     HrLeaveRecalcService,
+    HrLeaveYearEndService,
   ],
   exports: [
     HrIdentityService,
