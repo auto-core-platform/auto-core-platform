@@ -106,36 +106,50 @@ type Context = {
   reason: string | null;
 };
 
-function notExportedPart(
+function legacyPart(
+  row: CreditRow,
+  filing: CreditRow['legacy_filings'][number],
+  names: Context['names'],
+): BankCredit['notExported'] {
+  return {
+    id: filing.id,
+    kind: 'LEGACY_OPEN_ITEM_PAYMENT',
+    amount: row.amount,
+    reference: filing.doc_no,
+    party: names.get(filing.legacy_document_id) || row.remitter_name,
+    reason: null,
+  };
+}
+
+/** An ignored credit, or the rest next to the booked part of a credit; an open credit stays as difference. */
+function restPart(
   row: CreditRow,
   settled: Prisma.Decimal,
-  { names, reason }: Context,
+  reason: string | null,
 ): BankCredit['notExported'] {
-  const reference = row.reference_text || row.bank_ref;
-  const filing = row.legacy_filings[0];
-  if (filing) {
-    return {
-      id: filing.id,
-      kind: 'LEGACY_OPEN_ITEM_PAYMENT',
-      amount: row.amount,
-      reference: filing.doc_no,
-      party: names.get(filing.legacy_document_id) || row.remitter_name,
-      reason: null,
-    };
-  }
-  const rest = row.amount.minus(settled);
   const ignored = row.status === 'IGNORED';
-  // A rest exists only next to a booked part; a credit with nothing booked stays as difference.
   const open = row.status === 'UNMATCHED' || (!ignored && !row.payments.length);
+  const rest = row.amount.minus(settled);
   if (open || rest.lte(0)) return null;
   return {
     id: row.id,
     kind: ignored ? 'IGNORED_CREDIT' : 'OVERPAYMENT_REST',
     amount: rest,
-    reference,
+    reference: row.reference_text || row.bank_ref,
     party: row.remitter_name,
     reason: ignored ? reason : null,
   };
+}
+
+function notExportedPart(
+  row: CreditRow,
+  settled: Prisma.Decimal,
+  { names, reason }: Context,
+): BankCredit['notExported'] {
+  const filing = row.legacy_filings[0];
+  return filing
+    ? legacyPart(row, filing, names)
+    : restPart(row, settled, reason);
 }
 
 function toBankCredit(row: CreditRow, context: Context): BankCredit {
