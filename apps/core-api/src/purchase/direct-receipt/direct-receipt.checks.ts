@@ -70,6 +70,9 @@ async function findOpenLines(
       catalog_item_id: true,
       quantity: true,
       quantity_received: true,
+      unit_cost: true,
+      sales_order_item_id: true,
+      sales_order: { select: { order_number: true } },
       purchase_order: { select: { id: true, order_number: true } },
       parts_reservation: {
         select: {
@@ -97,6 +100,10 @@ async function findOpenLines(
       jobOrderNumber:
         item.parts_reservation?.workshop_task_line_item.workshop_task
           .workshop_order.order_number ?? null,
+      salesOrderNumber: item.sales_order_item_id
+        ? (item.sales_order?.order_number ?? '')
+        : null,
+      unitCost: item.unit_cost?.toNumber() ?? null,
     }));
 }
 

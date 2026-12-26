@@ -237,6 +237,8 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
         purchaseOrderId: existing.body.id,
         openQuantity: 2,
         jobOrderNumber: null,
+        salesOrderNumber: null,
+        unitCost: 7,
       }),
     ]);
     const before = await prisma.purchaseOrder.count({
@@ -249,6 +251,8 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
         {
           catalogItemId: part.id,
           quantity: 2,
+          // The order line has a cost, so the typed one does not replace it.
+          unitCost: 9,
           purchaseOrderItemId: found.body.openLines[0].purchaseOrderItemId,
         },
       ],
@@ -260,7 +264,40 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
     expect(
       await prisma.purchaseOrder.count({ where: { tenant_id: tenantId } }),
     ).toBe(before);
-    expect(Number((await itemOf(existing.body.id)).quantity_received)).toBe(2);
+    const item = await itemOf(existing.body.id);
+    expect(Number(item.quantity_received)).toBe(2);
+    expect(Number(item.unit_cost)).toBe(7);
+  });
+
+  it('WHEN the chosen order line has no cost THEN the typed one is stored and booked', async () => {
+    const part = await createPart();
+    const existing = await api()
+      .post('/api/purchase-orders')
+      .set('Authorization', authorization)
+      .send({ vendorId, items: [{ catalogItemId: part.id, quantity: 1 }] })
+      .expect(201);
+    await prisma.purchaseOrderItem.updateMany({
+      where: { tenant_id: tenantId, purchase_order_id: existing.body.id },
+      data: { unit_cost: null },
+    });
+
+    await receipt({
+      deliveryNoteNumber: 'LS-1007',
+      lines: [
+        {
+          catalogItemId: part.id,
+          quantity: 1,
+          unitCost: 9.5,
+          purchaseOrderItemId: (await itemOf(existing.body.id)).id,
+        },
+      ],
+    }).expect(201);
+
+    expect(Number((await itemOf(existing.body.id)).unit_cost)).toBe(9.5);
+    const booked = await prisma.inventoryTransaction.findFirstOrThrow({
+      where: { tenant_id: tenantId, item_id: part.id },
+    });
+    expect(Number(booked.cost_basis)).toBe(9.5);
   });
 
   it('WHEN an open order line is chosen for a job THEN its part is reserved for the job, a part delivery is not', async () => {
@@ -308,6 +345,54 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
     });
     expect(reservations.map((r) => r.purchase_order_item_id)).toEqual([
       openLineOf(whole.id),
+    ]);
+  });
+
+  it('WHEN the open line belongs to a customer order THEN the check names that order', async () => {
+    const part = await createPart();
+    const customer = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Sam', last_name: 'Counter' },
+    });
+    const salesOrder = await prisma.salesOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        customer_id: customer.id,
+        order_number: 'SO-4595-1',
+        total_amount: 20,
+      },
+    });
+    const salesLine = await prisma.salesOrderItem.create({
+      data: {
+        tenant_id: tenantId,
+        sales_order_id: salesOrder.id,
+        catalog_item_id: part.id,
+        quantity: 1,
+        unit_price: 20,
+        total: 20,
+        description: 'Coolant hose',
+      },
+    });
+    const existing = await api()
+      .post('/api/purchase-orders')
+      .set('Authorization', authorization)
+      .send({
+        vendorId,
+        items: [{ catalogItemId: part.id, quantity: 1, unitCost: 7 }],
+      })
+      .expect(201);
+    await prisma.purchaseOrderItem.updateMany({
+      where: { tenant_id: tenantId, purchase_order_id: existing.body.id },
+      data: {
+        sales_order_id: salesOrder.id,
+        sales_order_item_id: salesLine.id,
+      },
+    });
+
+    const found = await check({ catalogItemIds: [part.id] }).expect(200);
+
+    expect(found.body.openLines).toEqual([
+      expect.objectContaining({ salesOrderNumber: 'SO-4595-1' }),
     ]);
   });
 

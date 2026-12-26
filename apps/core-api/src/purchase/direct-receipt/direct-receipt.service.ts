@@ -21,7 +21,11 @@ import { recordPurchaseCreateAudit } from '../purchase-order-audit.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from '../purchase-order-item-order.js';
 import { assertPurchaseOrderItemsWithinLimits } from '../purchase-order-limits.js';
 import { createPurchaseOrderWithAllocatedNumber } from '../purchase-order-number.util.js';
-import { claimReceiptKey } from '../purchase-receipt-idempotency.helpers.js';
+import {
+  claimReceiptKey,
+  PURCHASE_RECEIPT_IDEMPOTENCY_SCOPE,
+} from '../purchase-receipt-idempotency.helpers.js';
+import type { IncomingReceiptItem } from '../purchase-receipt.helpers.js';
 import { PurchaseReceiptService } from '../purchase-receipt.service.js';
 import { PURCHASE_ERROR_CODES } from '../purchase.constants.js';
 import {
@@ -52,7 +56,7 @@ interface BookingContext extends Scope {
 
 interface ExistingReceipt {
   orderId: string;
-  items: { itemId: string; quantity: number }[];
+  items: IncomingReceiptItem[];
   /** Lines the job can take over: unreserved, and this receipt brings their whole open rest. */
   forJob: JobPart[];
 }
@@ -89,7 +93,7 @@ type ChosenItem = Prisma.PurchaseOrderItemGetPayload<{
 function takeFromOpenLine(
   byOrder: Map<string, Omit<ExistingReceipt, 'orderId'>>,
   item: ChosenItem,
-  quantity: number,
+  { quantity, unitCost }: DirectReceiptLineDto,
 ): Prisma.Decimal {
   const open = item.quantity.sub(item.quantity_received);
   if (!open.gt(0)) throw orderLineInvalid();
@@ -99,7 +103,11 @@ function takeFromOpenLine(
     forJob: [],
   };
   byOrder.set(item.purchase_order_id, receipt);
-  receipt.items.push({ itemId: item.id, quantity: taken.toNumber() });
+  receipt.items.push({
+    itemId: item.id,
+    quantity: taken.toNumber(),
+    unitCostIfMissing: unitCost,
+  });
   // A reservation on only a part of the rest would take later deliveries of the line into the job too.
   if (!item.parts_reservation && !item.sales_order_item_id && taken.eq(open)) {
     receipt.forJob.push({
@@ -108,7 +116,9 @@ function takeFromOpenLine(
       sku: item.catalog_item.sku,
       name: item.catalog_item.name,
       quantity: taken,
-      unitCost: item.unit_cost,
+      unitCost:
+        item.unit_cost ??
+        (unitCost === undefined ? null : new Prisma.Decimal(unitCost)),
     });
   }
   return new Prisma.Decimal(quantity).sub(taken);
@@ -193,7 +203,11 @@ export class DirectReceiptService {
     );
     if (fresh) return null;
     const stored = await tx.httpIdempotencyKey.findFirst({
-      where: { tenant_id: scope.tenantId, key },
+      where: {
+        tenant_id: scope.tenantId,
+        scope: PURCHASE_RECEIPT_IDEMPOTENCY_SCOPE,
+        key,
+      },
       select: { resource_id: true },
     });
     const orders = await tx.purchaseOrder.findMany({
@@ -218,7 +232,11 @@ export class DirectReceiptService {
   ): Promise<void> {
     if (key === undefined) return;
     await tx.httpIdempotencyKey.updateMany({
-      where: { tenant_id: scope.tenantId, key },
+      where: {
+        tenant_id: scope.tenantId,
+        scope: PURCHASE_RECEIPT_IDEMPOTENCY_SCOPE,
+        key,
+      },
       data: { resource_id: result.orders.map((o) => o.id).join(',') },
     });
   }
@@ -231,13 +249,28 @@ export class DirectReceiptService {
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
     await this.assertOrderable(tx, context);
     const split = await this.splitLines(tx, context);
-    const orders: DirectReceiptResponseDto['orders'] = [];
+    // All reservations before the first order header is locked (lock order: tasks before purchase orders).
+    const created = split.fresh.length
+      ? await this.createOrder(tx, context, split.fresh)
+      : null;
     for (const receipt of split.existing) {
       await this.reserve(tx, context, receipt.forJob);
-      orders.push(await this.receive(tx, context, receipt));
     }
-    if (split.fresh.length > 0) {
-      orders.unshift(await this.createAndReceive(tx, context, split.fresh));
+    if (created) await this.reserve(tx, context, created.parts);
+    const orders: DirectReceiptResponseDto['orders'] = [];
+    if (created) {
+      orders.push(
+        await this.receive(tx, context, {
+          orderId: created.order.id,
+          items: created.order.items.map((item) => ({
+            itemId: item.id,
+            quantity: item.quantity.toNumber(),
+          })),
+        }),
+      );
+    }
+    for (const receipt of split.existing) {
+      orders.push(await this.receive(tx, context, receipt));
     }
     return { orders };
   }
@@ -283,7 +316,7 @@ export class DirectReceiptService {
       if (!item || item.catalog_item_id !== line.catalogItemId) {
         throw orderLineInvalid();
       }
-      const rest = takeFromOpenLine(byOrder, item, line.quantity);
+      const rest = takeFromOpenLine(byOrder, item, line);
       if (rest.gt(0)) {
         fresh.push({ ...line, quantity: rest.toNumber() });
       }
@@ -341,22 +374,6 @@ export class DirectReceiptService {
     );
     context.pushRowIds.push(...pushRowIds);
     return { id: order.id, orderNumber: order.order_number };
-  }
-
-  private async createAndReceive(
-    tx: Prisma.TransactionClient,
-    context: BookingContext,
-    lines: DirectReceiptLineDto[],
-  ): Promise<DirectReceiptResponseDto['orders'][number]> {
-    const { order, parts } = await this.createOrder(tx, context, lines);
-    await this.reserve(tx, context, parts);
-    return this.receive(tx, context, {
-      orderId: order.id,
-      items: order.items.map((item) => ({
-        itemId: item.id,
-        quantity: item.quantity.toNumber(),
-      })),
-    });
   }
 
   private async reserve(

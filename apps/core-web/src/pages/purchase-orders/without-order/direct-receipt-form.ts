@@ -48,8 +48,16 @@ export function blockReason(input: {
 
 /** Whether booking on this open line also puts the part aside for the chosen job (mirrors the API rule). */
 export function reservesForJob(openLine: DirectReceiptOpenLine, line: DraftLine, job: DraftJob): boolean {
+  // Goods of a customer order's line are set aside for that order.
+  if (openLine.salesOrderNumber !== null) return false
   if (openLine.jobOrderNumber !== null) return openLine.jobOrderNumber === job.orderNumber
   return (lineQuantity(line).value ?? 0) >= openLine.openQuantity
+}
+
+/** The order line's own cost, when the typed one differs from it and is therefore not used. */
+export function keptOrderCost(openLine: DirectReceiptOpenLine, line: DraftLine): number | null {
+  const typed = linePrice(line)
+  return openLine.unitCost !== null && typeof typed === 'number' && typed !== openLine.unitCost ? openLine.unitCost : null
 }
 
 /** The first open line is proposed; with a job only one that serves the job, else a new order. */

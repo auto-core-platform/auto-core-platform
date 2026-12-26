@@ -4,8 +4,8 @@ import type { DirectReceiptCheck, DirectReceiptOpenLine } from '@/api/direct-rec
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { formatDate, formatNumber } from '@/lib/format'
-import { defaultChoices, reservesForJob, type DraftJob, type DraftLine, type LineChoices } from './direct-receipt-form'
+import { formatCurrency, formatDate, formatNumber } from '@/lib/format'
+import { defaultChoices, keptOrderCost, reservesForJob, type DraftJob, type DraftLine, type LineChoices } from './direct-receipt-form'
 
 interface MatchDialogProps {
   match: DirectReceiptCheck
@@ -53,12 +53,20 @@ function PartChoice({
             option.jobOrderNumber
               ? t('purchaseOrders.withoutOrder.match.forJob', { number: option.jobOrderNumber })
               : null,
+            option.salesOrderNumber === null
+              ? null
+              : t('purchaseOrders.withoutOrder.match.forCustomerOrder', { number: option.salesOrderNumber }),
           ]
             .filter(Boolean)
             .join(' · '),
         ),
       )}
       {radio('', t('purchaseOrders.withoutOrder.match.newOrder'))}
+      {chosen && keptOrderCost(chosen, line) !== null ? (
+        <p className="text-sm text-warning">
+          {t('purchaseOrders.withoutOrder.match.orderPrice', { price: formatCurrency(keptOrderCost(chosen, line) ?? 0) })}
+        </p>
+      ) : null}
       {job && chosen && !reservesForJob(chosen, line, job) ? (
         <p className="text-sm text-warning">{t('purchaseOrders.withoutOrder.match.notReserved')}</p>
       ) : null}

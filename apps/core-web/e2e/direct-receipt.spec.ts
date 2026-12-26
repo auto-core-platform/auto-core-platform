@@ -37,7 +37,21 @@ async function mockFlow(page: Page) {
   await api(`/api/purchase-orders/${order.id}`, order)
   await api(`/api/purchase-orders/${order.id}/receipts`, [])
   await api(`/api/vendors/${vendor.id}/unbilled-receipts`, [])
-  await api('/api/purchase-orders/direct-receipt/check', { duplicate: null, openLines: [] })
+  await api('/api/purchase-orders/direct-receipt/check', {
+    duplicate: null,
+    openLines: [
+      {
+        catalogItemId: hose.id,
+        purchaseOrderItemId: 'poi-open',
+        purchaseOrderId: 'po-open',
+        orderNumber: 'PO-2026-0040',
+        openQuantity: 2,
+        jobOrderNumber: null,
+        salesOrderNumber: null,
+        unitCost: 7,
+      },
+    ],
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/direct-receipt'), async (route) => {
     bookings.push(route.request().postDataJSON())
     await json({ orders: [{ id: order.id, orderNumber: order.order_number }] }, 201)(route)
@@ -66,6 +80,14 @@ test.describe('AUT-4595: goods without a purchase order', () => {
     })
 
     await book.click()
+    const dialog = page.getByRole('dialog', { name: 'Gehört das zu einer Bestellung?' })
+    await expect(dialog.getByRole('radio', { name: 'Neue Bestellung' })).toBeChecked()
+    await dialog.getByText('PO-2026-0040 · offen 2').click()
+    await expect(dialog.getByText('Wird nicht für den Auftrag reserviert')).toBeVisible()
+    await testInfo.attach('direct-receipt-match-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByText('Neue Bestellung').click()
+    await dialog.getByRole('button', { name: 'Ware buchen' }).click()
+
     await expect(page).toHaveURL(/\/purchase-orders\/po-direct/)
     await expect(page.getByText('Ohne Bestellung')).toBeVisible()
     expect(bookings).toEqual([

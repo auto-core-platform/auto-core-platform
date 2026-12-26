@@ -10,6 +10,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   Max,
   Min,
@@ -65,6 +66,7 @@ export class CreateDirectReceiptDto {
   @ApiProperty({ maxLength: 100 })
   @IsString()
   @IsNotEmpty()
+  @Matches(/\S/)
   @MaxLength(100)
   deliveryNoteNumber!: string;
 
@@ -147,6 +149,22 @@ export class DirectReceiptOpenLineDto {
     description: 'Workshop order the open line is already reserved for.',
   })
   jobOrderNumber!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Customer (sales) order the open line was ordered for. Its goods are set aside for that order, not for a job.',
+  })
+  salesOrderNumber!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Net unit cost of the order line. It applies when set; a typed cost only fills a line without one.',
+  })
+  unitCost!: number | null;
 }
 
 export class CheckDirectReceiptResponseDto {

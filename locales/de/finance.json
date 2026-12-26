@@ -1025,7 +1025,9 @@
         "order": "{{number}} · offen {{qty}}",
         "forJob": "für Auftrag {{number}}",
         "newOrder": "Neue Bestellung",
-        "notReserved": "Wird nicht für den Auftrag reserviert"
+        "notReserved": "Wird nicht für den Auftrag reserviert",
+        "forCustomerOrder": "Kundenauftrag {{number}}",
+        "orderPrice": "Es gilt der Bestellpreis {{price}}"
       }
     }
   },

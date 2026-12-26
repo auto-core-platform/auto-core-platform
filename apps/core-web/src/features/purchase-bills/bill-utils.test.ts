@@ -598,3 +598,26 @@ describe('amount input (AUT-3252)', () => {
     expect(unitCostInputValue({ ...manualLine, unitCost: 0 })).toBe('')
   })
 })
+
+describe('groupReceiptSummaries delivery notes (AUT-4595)', () => {
+  const line = (purchaseOrderItemId: string, deliveryNoteNumbers: string[]): UnbilledReceiptItem => ({
+    purchaseOrderItemId,
+    purchaseOrderId: 'po-a',
+    purchaseOrderNumber: 'PO-1',
+    siteName: null,
+    catalogItemId: `cat-${purchaseOrderItemId}`,
+    catalogItemName: 'Hose',
+    quantityReceived: 1,
+    quantityInvoiced: 0,
+    quantityPending: 1,
+    lastUnitCost: 5,
+    unit: 'pcs',
+    priceEstimated: false,
+    deliveryNoteNumbers,
+  })
+
+  it('collects the delivery notes of all lines of an order once', () => {
+    const [summary] = groupReceiptSummaries([line('1', ['LS-A']), line('2', ['LS-B', 'LS-A'])])
+    expect(summary.deliveryNoteNumbers).toEqual(['LS-A', 'LS-B'])
+  })
+})

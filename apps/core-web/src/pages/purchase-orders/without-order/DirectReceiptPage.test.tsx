@@ -35,6 +35,8 @@ const openLine = {
   orderNumber: 'PO-1',
   openQuantity: 1,
   jobOrderNumber: null,
+  salesOrderNumber: null,
+  unitCost: null,
 }
 
 const checkMutate = vi.fn()
@@ -147,6 +149,27 @@ describe('DirectReceiptPage', () => {
     expect(screen.getByRole('radio', { name: 'Neue Bestellung' })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: 'PO-1 · offen 1 · für Auftrag WO-1' }))
     expect(screen.getByText('Wird nicht für den Auftrag reserviert')).toBeInTheDocument()
+  })
+
+  it('proposes a new order instead of a line for a customer order, and names that order', async () => {
+    answerCheck({ openLines: [{ ...openLine, salesOrderNumber: 'SO-3' }] })
+    renderPage('/purchase-orders/without-order?workshopOrderId=ws-1')
+    await screen.findByTestId('direct-job')
+    fillReceipt()
+    fireEvent.click(submitButton())
+
+    expect(screen.getByRole('radio', { name: 'Neue Bestellung' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: 'PO-1 · offen 1 · Kundenauftrag SO-3' }))
+    expect(screen.getByText('Wird nicht für den Auftrag reserviert')).toBeInTheDocument()
+  })
+
+  it('says that the order price applies when the typed one differs', () => {
+    answerCheck({ openLines: [{ ...openLine, unitCost: 7 }] })
+    renderPage()
+    fillReceipt()
+    fireEvent.change(screen.getByLabelText('EK netto, optional'), { target: { value: '9,50' } })
+    fireEvent.click(submitButton())
+    expect(screen.getByText(/Es gilt der Bestellpreis/)).toHaveTextContent('7,00')
   })
 
   it('warns about a delivery note that was booked before and books nothing when cancelled', async () => {

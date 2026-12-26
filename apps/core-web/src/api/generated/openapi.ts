@@ -14976,6 +14976,10 @@ export interface components {
             openQuantity: number;
             /** @description Workshop order the open line is already reserved for. */
             jobOrderNumber: string | null;
+            /** @description Customer (sales) order the open line was ordered for. Its goods are set aside for that order, not for a job. */
+            salesOrderNumber: string | null;
+            /** @description Net unit cost of the order line. It applies when set; a typed cost only fills a line without one. */
+            unitCost: number | null;
         };
         CheckDirectReceiptResponseDto: {
             duplicate: components["schemas"]["DirectReceiptDuplicateDto"] | null;
