@@ -8,6 +8,8 @@ export interface SalesOrderItemForm {
   /** Server id of the stored line, set after the first save so later saves update the same row. */
   order_item_id?: string
   catalog_item_id?: string
+  /** AUT-4369: labor line, quantity is hours. */
+  is_labor?: boolean
   description: string
   quantity: number
   unit_price: number
@@ -36,6 +38,7 @@ export type SalesOrderPayload = {
   items: Array<{
     id?: string
     catalog_item_id?: string
+    is_labor?: boolean
     description: string
     quantity: number
     unit_price: number
@@ -130,6 +133,7 @@ export function orderItemsToForm(
   items: Array<{
     id: string
     catalog_item_id?: string | null
+    is_labor?: boolean
     description: string
     quantity: number | string
     unit_price: number | string
@@ -141,6 +145,7 @@ export function orderItemsToForm(
   return items.map((item) => ({
     order_item_id: item.id,
     ...(item.catalog_item_id ? { catalog_item_id: item.catalog_item_id } : {}),
+    ...(item.is_labor ? { is_labor: true } : {}),
     description: item.description,
     quantity: Number(item.quantity),
     unit_price: Number(item.unit_price),

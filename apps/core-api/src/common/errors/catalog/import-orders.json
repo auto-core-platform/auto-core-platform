@@ -321,8 +321,8 @@
     "note": "AUT-631: open workshop orders."
   },
   "IMPORT_ORDER_VEHICLE_MISSING": {
-    "en": "The file names no vehicle. Add the vehicle number.",
-    "de": "In der Datei ist kein Fahrzeug angegeben. Bitte ergänzen Sie die Fahrzeugnummer.",
+    "en": "The file names no vehicle. Add its number, or enter work without a vehicle as a sales order with labor lines.",
+    "de": "In der Datei ist kein Fahrzeug angegeben. Ergänzen Sie die Fahrzeugnummer oder erfassen Sie Arbeit ohne Fahrzeug als Kundenauftrag mit Arbeitspositionen.",
     "public": true,
     "note": "AUT-631: open workshop orders."
   },

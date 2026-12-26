@@ -5970,6 +5970,9 @@ model SalesOrderItem {
   /// AUT-4581: list price of the replacement while the agreed customer price stayed.
   replacement_list_price Decimal? @db.Decimal(10, 2)
 
+  /// AUT-4369: work without a vehicle; quantity is hours, billed to the labor revenue group.
+  is_labor Boolean @default(false)
+
   description String
   quantity    Decimal @db.Decimal(10, 3)
   unit_price  Decimal @db.Decimal(10, 2)

@@ -619,7 +619,7 @@
     "IMPORT_ORDER_SPLIT_UNSUPPORTED": "Diese Kostenteilung ist in ACP nicht möglich. Erlaubt ist nur eine Teilung zwischen Kunde und Kulanz.",
     "IMPORT_ORDER_TOO_MANY_LINES": "Der Auftrag hat {{lines}} Positionen in der Datei. Übernommen werden höchstens {{max}}. Bitte fassen Sie Positionen zusammen oder schließen Sie den Auftrag im alten System ab.",
     "IMPORT_ORDER_VEHICLE_HAS_EMPTY_ORDER": "Für dieses Fahrzeug ist schon der Auftrag {{orderNumber}} offen. Er wurde ohne Positionen übernommen. Bitte ergänzen oder stornieren Sie ihn zuerst.",
-    "IMPORT_ORDER_VEHICLE_MISSING": "In der Datei ist kein Fahrzeug angegeben. Bitte ergänzen Sie die Fahrzeugnummer.",
+    "IMPORT_ORDER_VEHICLE_MISSING": "In der Datei ist kein Fahrzeug angegeben. Ergänzen Sie die Fahrzeugnummer oder erfassen Sie Arbeit ohne Fahrzeug als Kundenauftrag mit Arbeitspositionen.",
     "IMPORT_ORDER_VIN_MISMATCH": "Die FIN im Auftrag passt nicht zum Fahrzeug. Bitte prüfen Sie die Fahrzeugnummer.",
     "IMPORT_ORDER_WRITE_TIMEOUT": "Die Positionen des Auftrags konnten nicht rechtzeitig gespeichert werden, zum Beispiel weil ihn jemand gerade bearbeitet. Bitte importieren Sie die Datei noch einmal.",
     "IMPORT_OWNER_CONTACT_CONFLICT": "Die Halterzuordnung widerspricht dem Hauptkontakt des Fahrzeugs. Bitte prüfen Sie den Halter und den Gültigkeitszeitraum.",

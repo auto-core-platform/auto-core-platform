@@ -375,15 +375,42 @@ describe('SalesOrderCreate autosave', () => {
     await waitFor(() => expect(price).toHaveFocus())
   })
 
+  it('WHEN labor is added for work without a vehicle THEN the line is saved as labor in hours (AUT-4369)', async () => {
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', order_number: 'SO-2026-0001' })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.change(await screen.findByPlaceholderText(deSales.orders.create.searchPartsBySku), {
+      target: { value: 'Felge richten' },
+    })
+    fireEvent.click(await screen.findByText(deSales.orders.create.laborLine))
+
+    expect(await screen.findByDisplayValue('Felge richten')).toBeInTheDocument()
+    expect(screen.getByText(deSales.orders.create.laborMark)).toBeInTheDocument()
+    await waitFor(() => expect(document.getElementById('line-0-quantity')).toHaveFocus())
+    await waitFor(
+      () =>
+        expect(createMutation).toHaveBeenCalledWith(
+          expect.objectContaining({
+            vehicle_id: null,
+            items: [expect.objectContaining({ is_labor: true, description: 'Felge richten', quantity: 1 })],
+          }),
+        ),
+      { timeout: 2000 },
+    )
+  })
+
   it('keeps the free line below the hits and reachable with the keyboard', async () => {
     asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     await addLine()
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
     // Scoped to the search list: the discount type select of the existing line has options too.
     const options = await within(await screen.findByRole('listbox')).findAllByRole('option')
-    expect(options).toHaveLength(2)
+    expect(options).toHaveLength(3)
     expect(options[0]).toHaveTextContent('OIL-1')
     expect(options[1]).toHaveTextContent(deSales.orders.create.freeLine)
+    expect(options[2]).toHaveTextContent(deSales.orders.create.laborLine)
   })
 
   it('offers a free line without search text and keeps it empty for entry', async () => {

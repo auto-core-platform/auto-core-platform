@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
 import { priceNoteFor, usePartLinePrices, type StoredPriceReasons } from './usePartLinePrices'
 import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
+import { LaborLineMark } from './LaborLineMark'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
@@ -175,6 +176,7 @@ function LineRow({
               <CardLabel htmlFor={`${id}-description`} at={at}>{t('orders.create.columns.description')}</CardLabel>
               <Input {...field} id={`${id}-description`} aria-label={fieldLabel('description')} className="min-h-11" aria-invalid={Boolean(errors.description)} />
               {fieldError('description')}
+              <LaborLineMark isLabor={form.getValues(`items.${index}.is_labor`)} />
               {sku ? (
                 <p className="mt-1 text-xs text-muted-foreground" data-testid={`sales-order-line-sku-${index}`}>
                   {sku}
@@ -390,11 +392,17 @@ export function SalesOrderLinesCard({
       { focusName: `items.${fields.length}.unit_price` },
     )
 
+  const addLaborLine = (description: string) =>
+    append(
+      { is_labor: true, description, quantity: 1, unit_price: 0, ...EMPTY_LINE_DISCOUNT },
+      { focusName: description ? `items.${fields.length}.quantity` : `items.${fields.length}.description` },
+    )
+
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch orderId={orderId} onPick={addItem} onPickFree={addFreeLine} />
+        <SalesOrderItemSearch orderId={orderId} onPick={addItem} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>

@@ -52,6 +52,7 @@ export type SalesOrderItemCreateData = {
   tenant_id: string;
   /** Null for a free line (no stock article). */
   catalog_item_id: string | null;
+  is_labor: boolean;
   description: string;
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
@@ -253,6 +254,7 @@ export function formatSalesOrderItem(
   return {
     tenant_id: tenantId,
     catalog_item_id: item.catalog_item_id ?? null,
+    is_labor: !item.catalog_item_id && item.is_labor === true,
     description: item.description,
     quantity,
     unit_price: unitPrice,
@@ -319,6 +321,7 @@ export const noopSalesOrderLineRelease: SalesOrderLineReleaseCallback = () =>
 function isUnchangedLine(
   stored: {
     catalog_item_id: string | null;
+    is_labor: boolean;
     description: string;
     quantity: Prisma.Decimal;
     unit_price: Prisma.Decimal;
@@ -330,6 +333,7 @@ function isUnchangedLine(
 ): boolean {
   return (
     stored.catalog_item_id === next.catalog_item_id &&
+    stored.is_labor === next.is_labor &&
     stored.description === next.description &&
     stored.quantity.equals(next.quantity) &&
     stored.unit_price.equals(next.unit_price) &&
@@ -376,6 +380,7 @@ async function updateReconciledLines(
         ? { position: item.position }
         : {
             catalog_item_id: item.catalog_item_id,
+            is_labor: item.is_labor,
             description: item.description,
             quantity: item.quantity,
             unit_price: item.unit_price,
@@ -414,6 +419,7 @@ export async function reconcileSalesOrderItems(
       id: true,
       position: true,
       catalog_item_id: true,
+      is_labor: true,
       description: true,
       quantity: true,
       unit_price: true,
@@ -486,6 +492,7 @@ export async function reconcileSalesOrderItems(
         id: item.id,
         tenant_id: item.tenant_id,
         catalog_item_id: item.catalog_item_id,
+        is_labor: item.is_labor,
         description: item.description,
         quantity: item.quantity,
         unit_price: item.unit_price,

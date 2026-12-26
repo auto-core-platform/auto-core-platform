@@ -372,6 +372,8 @@
       "partSearchFailed": "Teilesuche fehlgeschlagen.",
       "freeLine": "Freie Position hinzufügen",
       "freeLineNamed": "Freie Position „{{text}}“ hinzufügen",
+      "laborLine": "Arbeit hinzufügen",
+      "laborMark": "Arbeit · Menge in Stunden",
       "lineLabel": "Position {{index}}",
       "lineNamed": "{{description}} (Position {{index}})",
       "columns": {

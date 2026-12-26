@@ -67362,6 +67362,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
+          },
           "description": {
             "type": "string",
             "description": "Line description; trimmed, must not be blank."
@@ -67460,6 +67464,10 @@
             "type": "string",
             "nullable": true
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours."
+          },
           "catalog_item": {
             "nullable": true,
             "type": "object",
@@ -67532,6 +67540,7 @@
         },
         "required": [
           "id",
+          "is_labor",
           "description",
           "quantity",
           "unit_price",
@@ -67715,6 +67724,10 @@
           "catalog_item_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
           },
           "description": {
             "type": "string",
