@@ -436,11 +436,17 @@ describe('Warranty claim fields per brand (AUT-4583, e2e)', () => {
         role: 'MECHANIC',
       },
     });
-    // The technician is assigned to the order only, and the order was booked before the check-in.
+    // The technician is assigned to the order only, and the order was booked before the work started.
+    const daysAgo = (days: number) => {
+      const at = new Date(Date.now() - days * 86_400_000);
+      at.setUTCHours(9, 0, 0, 0);
+      return at;
+    };
     await prisma.workshopOrder.update({
       where: { id: order.orderId },
-      data: { mechanic_id: employee.id, createdAt: new Date('2020-01-02') },
+      data: { mechanic_id: employee.id, createdAt: daysAgo(30) },
     });
+    const started = daysAgo(2);
     const value = async () =>
       Object.fromEntries(
         (await fields(order.orderId, claimId)).values.map(
@@ -458,8 +464,8 @@ describe('Warranty claim fields per brand (AUT-4583, e2e)', () => {
         tenant_id: tenant.tenantId,
         workshop_task_id: order.taskId,
         employee_id: employee.id,
-        started_at: new Date('2020-02-03T09:00:00.000Z'),
-        ended_at: new Date('2020-02-03T10:00:00.000Z'),
+        started_at: started,
+        ended_at: new Date(started.getTime() + 3_600_000),
       },
     });
     await prisma.workshopTask.update({
@@ -467,7 +473,7 @@ describe('Warranty claim fields per brand (AUT-4583, e2e)', () => {
       data: { status: 'DONE' },
     });
     const worked = await value();
-    expect(worked.repairStart).toBe('2020-02-03');
+    expect(worked.repairStart).toBe(started.toISOString().slice(0, 10));
     expect(worked.repairEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(worked).toHaveProperty('advisor');
   });
