@@ -84,17 +84,20 @@ async function scrollFullyAboveNav(locator: Locator) {
   await assertFullyOnScreen(locator)
 }
 
-/** Put the call link just under the sticky header and grow the 375px frame until the pencil is fully on screen. */
+/** Put the upper of the two just under the sticky header and grow the 375px frame until both are fully on screen. */
 async function frameCallAndPencil(page: Page, call: Locator, pencil: Locator) {
-  await call.evaluate((element) => {
+  // Where the pencil sits above the call link, scrolling to the link would push the pencil out on a long page.
+  // Both boxes without scrolling in between, so that they share one viewport.
+  const [callAt, pencilAt] = [await call.boundingBox(), await pencil.boundingBox()]
+  const upper = pencilAt!.y < callAt!.y ? pencil : call
+  await upper.evaluate((element) => {
     const header = document.querySelector('#main-content > header')
     const headerHeight = header ? header.getBoundingClientRect().height : 0
     element.style.scrollMarginTop = `${headerHeight + 8}px`
-    element.scrollIntoView({ block: 'start', inline: 'nearest' })
   })
   for (const height of [812, 1000, 1200, 1400, 2000, 2800]) {
     await page.setViewportSize({ width: PHONE.width, height })
-    await call.evaluate((element) => element.scrollIntoView({ block: 'start', inline: 'nearest' }))
+    await upper.evaluate((element) => element.scrollIntoView({ block: 'start', inline: 'nearest' }))
     const callFrame = await visibleFrame(call)
     const pencilFrame = await visibleFrame(pencil)
     const painted = (frame: { opacity: number; ancestorOpacity: number }) => frame.opacity * frame.ancestorOpacity

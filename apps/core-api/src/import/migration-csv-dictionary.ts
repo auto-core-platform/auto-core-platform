@@ -451,6 +451,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('summary_text', false),
       col('pdf_asset_name', false),
       col('legal_hold', true),
+      { ...col('corrected_doc_no', false), omittable: true },
     ],
   },
   'legacy_document_lines.csv': {

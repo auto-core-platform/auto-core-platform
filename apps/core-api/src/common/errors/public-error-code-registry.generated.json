@@ -1021,6 +1021,14 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -1165,6 +1173,10 @@
       "params": []
     },
     "CUSTOMER_ERASURE_REPLY_PENDING": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_FIELD_CONFLICT": {
       "public": true,
       "params": []
     },
@@ -1388,6 +1400,40 @@
     "DIRECT_RECEIPT_ORDER_LINE_INVALID": {
       "public": true,
       "params": []
+    },
+    "DOWN_PAYMENT_ALREADY_DEDUCTED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_EXCEEDS_TOTAL": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_E_INVOICE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_UNPAID": {
+      "public": true,
+      "params": [
+        "number"
+      ]
     },
     "DRY_RUN_FLAG_INVALID": {
       "public": true,
@@ -1920,6 +1966,10 @@
       "public": true,
       "params": []
     },
+    "GEWAEHRLEISTUNG_EXCLUSION_REQUIRES_BUSINESS": {
+      "public": true,
+      "params": []
+    },
     "GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED": {
       "public": true,
       "params": []
@@ -2073,6 +2123,10 @@
       "params": []
     },
     "IMPLAUSIBLE_MEASUREMENT": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_AMBIGUOUS_CORRECTED_DOCUMENT": {
       "public": true,
       "params": []
     },
@@ -2827,6 +2881,10 @@
       "params": []
     },
     "IMPORT_UNKNOWN_BRAND": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_CORRECTED_DOCUMENT": {
       "public": true,
       "params": []
     },
@@ -7862,6 +7920,10 @@
       "params": [
         "mechanicName"
       ]
+    },
+    "WORKSHOP_TASK_NOTES_STALE": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_TASK_ORDER_INVOICED": {
       "public": true,

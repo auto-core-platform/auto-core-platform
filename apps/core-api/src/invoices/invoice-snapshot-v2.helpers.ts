@@ -41,6 +41,13 @@ import {
   type InvoiceSnapshotV2Seller,
   type InvoiceSnapshotV2TaxBucket,
 } from './invoice-snapshot-v2.js';
+import {
+  invoiceLineReferences,
+  isQuantityReplacedByGoodwillSplit,
+  loadSaleLineReferences,
+  type InvoiceLineReferences,
+  type SaleLineReference,
+} from './invoice-document-references.helpers.js';
 import type { ResolvedInvoiceOwnership } from './invoice-ownership.resolver.js';
 import {
   addCalendarDays,
@@ -881,11 +888,19 @@ export async function loadLineCategorySources(
     workshopLineIds.length > 0
       ? await tx.workshopTaskLineItem.findMany({
           where: { tenant_id: tenantId, id: { in: workshopLineIds } },
-          select: { id: true, type: true },
+          select: {
+            id: true,
+            type: true,
+            item_no: true,
+            description: true,
+            quantity: true,
+            cost_bearer: true,
+            workshop_task: { select: { cost_bearer: true } },
+          },
         })
       : [];
-  const workshopTypeById = new Map(
-    workshopLines.map((line) => [line.id, line.type]),
+  const workshopLineById = new Map(
+    workshopLines.map((line) => [line.id, line]),
   );
 
   return (item: InvoiceItem) => ({
@@ -893,8 +908,36 @@ export async function loadLineCategorySources(
       ? (catalogItemMap.get(item.catalog_item_id) ?? null)
       : null,
     workshopLineType: item.workshop_task_line_item_id
-      ? (workshopTypeById.get(item.workshop_task_line_item_id) ?? null)
+      ? (workshopLineById.get(item.workshop_task_line_item_id)?.type ?? null)
       : null,
+    workshopLine: item.workshop_task_line_item_id
+      ? (workshopLineById.get(item.workshop_task_line_item_id) ?? null)
+      : null,
+  });
+}
+
+type LineSources = ReturnType<
+  Awaited<ReturnType<typeof loadLineCategorySources>>
+>;
+
+/** AUT-4423: unit and part number of one invoice item. */
+function itemReferences(
+  item: InvoiceItem,
+  sources: LineSources,
+  saleLine: SaleLineReference | null,
+): InvoiceLineReferences {
+  const line = sources.workshopLine;
+  return invoiceLineReferences({
+    catalogItem: saleLine ? saleLine.catalogItem : sources.catalogItem,
+    workshopLineType: sources.workshopLineType,
+    workshopItemNo: line?.item_no ?? null,
+    workshopDescription: line?.description ?? null,
+    saleLineType: saleLine?.saleLineType ?? null,
+    shopSupplies: item.is_shop_supplies,
+    fixedPrice: item.is_fixed_price,
+    quantityReplaced: line
+      ? isQuantityReplacedByGoodwillSplit(item.quantity, line)
+      : false,
   });
 }
 
@@ -919,17 +962,25 @@ export async function resolveInvoiceLineAllocations(
     lineDiscountGross: Prisma.Decimal | null;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
+    references: InvoiceLineReferences;
   }>
 > {
   const sourcesOf = await loadLineCategorySources(tx, tenantId, invoice.items);
 
+  const saleLineAt = await loadSaleLineReferences(
+    tx,
+    tenantId,
+    invoice.vehicle_sale_id,
+  );
+
   return invoice.items.map((item, index) => {
+    const sources = sourcesOf(item);
     const allocation = resolveLineAllocation({
       invoice,
       item,
       profile,
       seller,
-      ...sourcesOf(item),
+      ...sources,
     });
     if (!allocation) {
       const taxRate = item.tax_rate.toFixed(2);
@@ -957,6 +1008,7 @@ export async function resolveInvoiceLineAllocations(
       lineDiscountGross: item.line_discount_gross,
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
+      references: itemReferences(item, sources, saleLineAt(item.position)),
     };
   });
 }

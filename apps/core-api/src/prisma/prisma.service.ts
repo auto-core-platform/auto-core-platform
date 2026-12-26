@@ -138,13 +138,15 @@ export class PrismaService
     super({
       adapter,
       log: ['info', 'warn', 'error'],
-      // AUT-2819: the erasure request columns are only returned where a query selects them.
+      // AUT-2819: these columns are only returned where a query selects them.
       omit: {
         customer: {
           erasure_requested_at: true,
           erasure_requested_by_user_id: true,
           erasure_response_due_at: true,
           erasure_response_completed_at: true,
+          // AUT-4447: old values are only returned to the history and the Art. 15 export.
+          field_history: true,
         },
       },
     });

@@ -39,7 +39,17 @@ export const PURCHASE_PRICE_MISSING_CODE =
   'VEHICLE_SALE_PURCHASE_PRICE_MISSING';
 
 export type FinalizeSale = Prisma.VehicleSaleGetPayload<{
-  include: { vehicle: true; customer: true; financing: true };
+  include: {
+    vehicle: true;
+    customer: true;
+    financing: true;
+    site: {
+      select: {
+        address_city: true;
+        legal_entity: { select: { country_iso: true; address_city: true } };
+      };
+    };
+  };
 }>;
 
 type LedgerEntries = Awaited<
@@ -61,7 +71,17 @@ export async function findSaleForFinalize(
       vehicle: { is: { tenant_id: tenantId, site_id: siteId } },
       customer: { is: { tenant_id: tenantId } },
     },
-    include: { vehicle: true, customer: true, financing: true },
+    include: {
+      vehicle: true,
+      customer: true,
+      financing: true,
+      site: {
+        select: {
+          address_city: true,
+          legal_entity: { select: { country_iso: true, address_city: true } },
+        },
+      },
+    },
   });
   if (!sale) {
     throw new NotFoundException(`Vehicle sale ${id} not found`);
@@ -95,7 +115,17 @@ export async function findLockedDraftForFinalize(
       vehicle: { is: { tenant_id: tenantId, site_id: lockSiteId } },
       customer: { is: { tenant_id: tenantId } },
     },
-    include: { vehicle: true, customer: true, financing: true },
+    include: {
+      vehicle: true,
+      customer: true,
+      financing: true,
+      site: {
+        select: {
+          address_city: true,
+          legal_entity: { select: { country_iso: true, address_city: true } },
+        },
+      },
+    },
   });
   if (!lockedSale) {
     throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);

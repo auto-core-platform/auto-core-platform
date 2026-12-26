@@ -364,6 +364,7 @@
       }
     },
     "taskDetail": {
+      "notesUnsaved": "Notes not saved. Open the task again.",
       "loading": "Loading task…",
       "notFound": "Task not found or access denied.",
       "backToQueue": "Back to Queue",
@@ -1584,7 +1585,8 @@
       "notes": "Internal notes",
       "reportedIssue": "Reported issue",
       "priority": "Priority",
-      "pickupPromisedAt": "Pickup promised"
+      "pickupPromisedAt": "Pickup promised",
+      "mechanicNotes": "Mechanic notes"
     },
     "undoNotes": {
       "action": "Undo"

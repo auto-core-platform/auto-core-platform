@@ -26,6 +26,7 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { createVehicleStockReservationActions } from '@/features/actions/vehicle-stock-actions'
 import { Badge } from '@/components/ui/badge'
 import { formatCurrency } from '@/lib/utils'
+import { viennaToday } from '@/lib/remaining-days'
 import {
   formatReservationDay,
   hasDeposit,
@@ -184,7 +185,7 @@ function ReservationHistory({ entries }: { entries: NonNullable<VehicleStockDeta
       <ul className="space-y-0.5 text-xs" data-testid="stock-reservation-history">
         {entries.slice(0, 5).map((entry) => (
           <li key={entry.id}>
-            {formatReservationDay(entry.occurred_at)} ·{' '}
+            {formatReservationDay(viennaToday(new Date(entry.occurred_at)))} ·{' '}
             {entry.event ? eventLabels(entry)[entry.event] : ''}
             {depositHistory(entry, t)}
             {entry.reserved_until ? ` ${t('reservation.untilShort', { date: formatReservationDay(entry.reserved_until) })}` : ''}

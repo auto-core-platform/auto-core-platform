@@ -324,6 +324,18 @@ describe('TyreSetDetailPage', () => {
     expect(screen.queryByText(/Lagerort/)).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['CHECK_OUT', 'ON_VEHICLE', '2026-01-31T23:30:00Z', 'Ausgelagert am: 01.02.2026'],
+    ['CHECK_OUT', 'ON_VEHICLE', '2026-06-30T22:30:00Z', 'Ausgelagert am: 01.07.2026'],
+    ['DISPOSED', 'DISPOSED', '2026-06-30T22:30:00Z', 'Entsorgt am: 01.07.2026'],
+  ] as const)('shows the local day of a %s event at 00:30 (%s, %s) (AUT-4469)', async (eventType, status, occurredAt, text) => {
+    withStoredFixture()
+    state.tyreSet.status = status
+    state.tyreSet.events = [{ id: 'event-1', eventType, occurredAt }]
+    renderPage()
+    expect(await screen.findByText(text)).toBeVisible()
+  })
+
   it('shows no storage rows and no dates for a NEW set (AUT-1115)', async () => {
     withStoredFixture()
     state.tyreSet.status = 'NEW'

@@ -195,6 +195,12 @@ function supplyRows(parts: Parts): TypstField[] {
       ];
 }
 
+function orderNumberRows({ snapshot, copy }: Parts): TypstField[] {
+  return snapshot.order_number
+    ? [field(copy.t('invoice.orderNumberLabel'), snapshot.order_number)]
+    : [];
+}
+
 /** AUT-4588: without these numbers many payers send the invoice back. */
 function payerReferenceRows(parts: Parts): TypstField[] {
   const { snapshot, copy } = parts;
@@ -244,6 +250,7 @@ function metaBlock(parts: Parts): TypstBlock {
             ),
           ]),
       ...supplyRows(parts),
+      ...orderNumberRows(parts),
       ...payerReferenceRows(parts),
       ...(terms ? [field(copy.t('invoice.paymentTermsLabel'), terms)] : []),
     ],
@@ -262,7 +269,19 @@ function addressBlocks(parts: Parts): TypstBlock[] {
   return dach ? [columns, ...recipientBlocks(parts)] : [columns];
 }
 
-function vehicleBlocks({ snapshot, copy }: Parts): TypstBlock[] {
+function vehicleHistoryLines(parts: Parts) {
+  const { snapshot, copy, numbers } = parts;
+  const { mileage, first_registration_date: registered } = snapshot;
+  return [
+    mileage != null &&
+      `${copy.t('invoice.mileageLabel')}: ${numbers.formatQuantity(String(mileage))} km`,
+    registered &&
+      `${copy.t('invoice.firstRegistrationLabel')}: ${day(parts, registered)}`,
+  ].filter((line): line is string => Boolean(line));
+}
+
+function vehicleBlocks(parts: Parts): TypstBlock[] {
+  const { snapshot, copy } = parts;
   const vehicle = snapshot.vehicle;
   if (!vehicle) return [];
   return [
@@ -275,6 +294,7 @@ function vehicleBlocks({ snapshot, copy }: Parts): TypstBlock[] {
     ...textLines([
       vehicle.plate && `${copy.t('invoice.plateLabel')}: ${vehicle.plate}`,
       vehicle.vin && `${copy.t('invoice.vinLabel')}: ${vehicle.vin}`,
+      ...vehicleHistoryLines(parts),
     ]),
   ];
 }
@@ -310,6 +330,27 @@ function fixedPriceSuffix(
   return ` (${copy.t(key)})`;
 }
 
+/** An unknown catalog unit is printed as it is stored. */
+function quantityText(
+  { copy, numbers }: Parts,
+  { quantity, unit }: InvoiceSnapshot['items'][number],
+): string {
+  const value = numbers.formatQuantity(quantity);
+  return unit
+    ? `${value} ${copy.t(`invoice.units.${unit}`, { defaultValue: unit })}`
+    : value;
+}
+
+function descriptionText(
+  parts: Parts,
+  item: InvoiceSnapshot['items'][number],
+): string {
+  const text = `${item.description}${fixedPriceSuffix(parts, item)}${discountSuffix(parts, item)}`;
+  return item.part_number
+    ? `${text}\n${parts.copy.t('invoice.partNumberLabel')}: ${item.part_number}`
+    : text;
+}
+
 function itemsTable(parts: Parts): TypstBlock {
   const { snapshot, copy, numbers } = parts;
   return {
@@ -320,7 +361,7 @@ function itemsTable(parts: Parts): TypstBlock {
         width_mm: null,
         align: 'left',
       },
-      { label: copy.t('invoice.quantityHeader'), width_mm: 18, align: 'right' },
+      { label: copy.t('invoice.quantityHeader'), width_mm: 22, align: 'right' },
       {
         label: copy.t('invoice.unitPriceHeader'),
         width_mm: 28,
@@ -330,8 +371,8 @@ function itemsTable(parts: Parts): TypstBlock {
     ],
     rows: snapshot.items.map((item) => ({
       cells: [
-        `${item.description}${fixedPriceSuffix(parts, item)}${discountSuffix(parts, item)}`,
-        numbers.formatQuantity(item.quantity),
+        descriptionText(parts, item),
+        quantityText(parts, item),
         numbers.formatUnitPrice(item.unit_price),
         numbers.formatAmount(item.line_total),
       ],

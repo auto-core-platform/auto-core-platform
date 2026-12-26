@@ -758,7 +758,8 @@
       "from": "From",
       "to": "To"
     },
-    "retiredOption": "{{value}} (no longer selectable)"
+    "retiredOption": "{{value}} (no longer selectable)",
+    "kept": "Not overwritten."
   },
   "legacyHistory": {
     "banner": "Legacy document from previous system, not created in ACP",
@@ -768,6 +769,8 @@
     "emptyCustomer": "No legacy documents (open items: see above)",
     "loadError": "Could not load legacy documents",
     "openAria": "Open legacy document {{number}}",
+    "corrects": "Corrects invoice",
+    "creditedBy": "Credited by",
     "priorSystem": "From prior system",
     "date": "Date",
     "dueDate": "Due date",

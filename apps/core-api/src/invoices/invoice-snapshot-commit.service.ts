@@ -25,6 +25,7 @@ import {
 import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
+import { loadInvoiceDocumentReferences } from './invoice-document-references.helpers.js';
 import {
   payerReferenceOf,
   type PayerReferenceOrder,
@@ -38,6 +39,7 @@ import {
   lockInvoiceSource,
   resolveInvoiceOwnershipFromSource,
 } from './invoice-ownership.resolver.js';
+import type { DeductedDownPayment } from './down-payment-settlement.js';
 import {
   loadTenantDefaultLocale,
   resolveCustomerDocumentLanguage,
@@ -211,6 +213,10 @@ export class InvoiceSnapshotCommitService {
       inKindOffset?: { description: string; amount: Prisma.Decimal };
       /** Reservation deposit already received; frozen on the snapshot, the total stays. */
       depositPaid?: { amount: Prisma.Decimal; receivedOn: Date };
+      /** AUT-3338: the invoice is a down payment invoice. */
+      downPaymentDocument?: boolean;
+      /** AUT-3338: down payments its negative lines deduct. */
+      downPayments?: DeductedDownPayment[];
       /** False for read-only callers (the preview): the brand logo row is read, not locked. */
       lockLogo?: boolean;
       /** AUT-3315: issue the draft with today's date; ignored when `commitmentContext` is passed. */
@@ -296,8 +302,15 @@ export class InvoiceSnapshotCommitService {
       tenantDefaultLocale,
     );
     const orderingCustomer = await loadOrderingCustomer(tx, tenantId, invoice);
+    const documentReferences = await loadInvoiceDocumentReferences(
+      tx,
+      tenantId,
+      commitmentContext.authorizedSiteIds,
+      invoice,
+    );
     const snapshot = buildInvoiceSnapshotV2({
       orderingCustomer,
+      documentReferences,
       payerReference: payerReferenceOf(invoice),
       invoice: {
         ...invoice,
@@ -313,6 +326,8 @@ export class InvoiceSnapshotCommitService {
       margin,
       inKindOffset,
       depositPaid: input.depositPaid,
+      downPaymentDocument: input.downPaymentDocument,
+      downPayments: input.downPayments,
       branding,
       committedAt,
       documentLocale,
