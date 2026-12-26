@@ -1456,6 +1456,7 @@
     "VEHICLE_SALE_LINE_INVALID": "The position is invalid.",
     "VEHICLE_SALE_LINE_NOT_FOUND": "Position not found.",
     "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": "Vehicle sale margin waiver not applicable.",
+    "VEHICLE_SALE_NOT_DRAFT": "Only a draft sale can be cancelled. An invoiced sale is taken back with a credit note.",
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Only vehicles from dealer stock can be sold.",
     "VEHICLE_SALE_ON_LOAN": "The car is on loan to {{customerName}} (return {{returnDate}}). Take it back before selling.",
     "VEHICLE_SALE_PRICE_FROM_LINES": "This sale has several positions. Reload the page and change prices there.",

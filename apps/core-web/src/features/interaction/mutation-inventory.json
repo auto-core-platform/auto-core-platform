@@ -690,6 +690,12 @@
       "serverConfirmedReason": "Taking a vehicle back changes sale status, stock status, cost basis and the ledger; authoritative on the server."
     },
     {
+      "operationId": "vehicle-stock.sale.cancel",
+      "owningHook": "useCancelVehicleSale",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
+    },
+    {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
       "owningHook": "useUpsertVehicleSaleTradeIn",
       "classification": "server-confirmed",

@@ -4,13 +4,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
-  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
+import { teardownVehicleSaleSuite } from './helpers/vehicle-sale-teardown.js';
 import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
 
 const TRADE_IN_VIN = 'TRDNB000000000001';
@@ -93,21 +92,9 @@ describe('Vehicle sale trade-in (e2e)', () => {
     });
   });
 
-  afterAll(async () => {
-    if (tenantId) {
-      await basePrisma.$executeRawUnsafe(
-        'DELETE FROM "invoice_brand_asset_references" WHERE "tenant_id" = $1',
-        tenantId,
-      );
-      await prisma.documentBrandProfile.deleteMany();
-      await prisma.documentBrandAsset.deleteMany();
-      await cleanupTestTenantGraph(basePrisma, tenantId);
-    }
-    if (otherTenantId) {
-      await cleanupTestTenantGraph(basePrisma, otherTenantId);
-    }
-    await teardownTestApp(app, basePrisma);
-  });
+  afterAll(() =>
+    teardownVehicleSaleSuite(app, basePrisma, tenantId, otherTenantId),
+  );
 
   async function receiveStockVehicle(
     vin: string,
@@ -345,9 +332,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
 
       // The private buyer's car enters stock under the margin scheme.
       const received = await request(app.getHttpServer())
-        .post(
-          `/api/vehicle-purchases/${set.body.trade_in_purchase.id}/receive`,
-        )
+        .post(`/api/vehicle-purchases/${set.body.trade_in_purchase.id}/receive`)
         .set('Authorization', `Bearer ${authToken}`)
         .expect(201);
       expect(received.body.tax_basis).toBe('PRIVATE_SELLER');

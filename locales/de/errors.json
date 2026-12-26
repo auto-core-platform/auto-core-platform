@@ -1456,6 +1456,7 @@
     "VEHICLE_SALE_LINE_INVALID": "Die Position ist ungültig.",
     "VEHICLE_SALE_LINE_NOT_FOUND": "Die Position wurde nicht gefunden.",
     "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": "Dieses Fahrzeug ist nicht differenzbesteuert.",
+    "VEHICLE_SALE_NOT_DRAFT": "Nur ein Verkaufsentwurf kann storniert werden. Einen abgerechneten Verkauf nimmt eine Gutschrift zurück.",
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": "Nur Fahrzeuge aus dem Händlerbestand können verkauft werden.",
     "VEHICLE_SALE_ON_LOAN": "Der Wagen ist an {{customerName}} verliehen (Rückgabe {{returnDate}}). Erst zurücknehmen, dann verkaufen.",
     "VEHICLE_SALE_PRICE_FROM_LINES": "Dieser Verkauf hat mehrere Positionen. Seite neu laden und Preise dort ändern.",

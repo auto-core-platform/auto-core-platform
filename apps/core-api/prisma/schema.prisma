@@ -4400,6 +4400,9 @@ model VehicleSale {
   kaufvertrag_generation_error         String?
   trade_in_purchase_id                 String?
   trade_in_purchase                    VehiclePurchase?      @relation("VehicleSaleTradeIn", fields: [tenant_id, trade_in_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4543: why and when a draft was cancelled; both set together with status CANCELLED.
+  cancel_reason                        String?
+  cancelled_at                         DateTime?
   invoice                              Invoice?
   ledger_entries                       VehicleLedgerEntry[]
   /// AUT-4545: sum of all lines of the sale; null for sales without lines (read as `sale_price`).
