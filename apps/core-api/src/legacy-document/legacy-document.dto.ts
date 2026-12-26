@@ -122,6 +122,8 @@ export class LegacyDocumentVatBucketDto {
 export class LegacyDocumentDetailDto extends LegacyDocumentSummaryDto {
   @ApiProperty({ type: String, nullable: true, format: 'uuid' })
   bill_to_customer_id!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'date' })
+  due_date!: string | null;
   @ApiProperty() source_system!: string;
   @ApiProperty() payload_sha256!: string;
   @ApiProperty({ type: String, nullable: true }) file_sha256!: string | null;
