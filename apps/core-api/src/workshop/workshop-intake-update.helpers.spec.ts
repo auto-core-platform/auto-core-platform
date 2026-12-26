@@ -35,6 +35,8 @@ const persistedOrder = {
 function buildServices(existing: unknown, activeSiteId = 'site-1') {
   const updatedOrder = { id: 'wo-1', site_id: 'site-1' };
   const tx = {
+    site: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
     workshopOrder: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findFirstOrThrow: jest.fn().mockResolvedValue(updatedOrder),

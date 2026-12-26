@@ -150,6 +150,97 @@ describe('EmployeeService', () => {
     );
   });
 
+  describe('colleague view (AUT-3057)', () => {
+    const colleague = { ...baseEmployee, id: 'emp-2', user_id: 'pg-user-2' };
+    const own = { ...baseEmployee, id: 'emp-1', user_id: 'pg-user-1' };
+    const hidden = {
+      userId: null,
+      userEmail: null,
+      userDisplayName: null,
+      loginActive: null,
+      motherLanguageCode: null,
+      hiredOn: null,
+      leaveServiceFrom: null,
+      leaveEntitlementMonths: null,
+      leaveRaiseMinutes: null,
+      annualLeaveMinutes: null,
+      carryoverMinutes: null,
+      remainingLeaveMinutes: null,
+      entitledLeaveMinutes: null,
+      averageWorkdayMinutes: null,
+    };
+
+    const signInAs = (role: string) =>
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'user-1',
+        email: 'user@example.com',
+        tenantId: 'tenant-1',
+        role,
+      });
+
+    beforeEach(() => {
+      mockPrisma.employee.findMany.mockResolvedValue([own, colleague]);
+      mockPrisma.employee.count.mockResolvedValue(2);
+      // The lookup of the caller's own employee record.
+      mockPrisma.employee.findFirst.mockResolvedValue({ id: 'emp-1' });
+    });
+
+    it('lists a colleague to SALES with only name, role and status', async () => {
+      signInAs('SALES');
+
+      const [mine, other] = (await service.findAll({})).data;
+
+      expect(other).toMatchObject({
+        id: 'emp-2',
+        name: 'Jane Doe',
+        role: EmployeeRole.MECHANIC,
+        isActive: true,
+        ...hidden,
+      });
+      expect(mine).toMatchObject({
+        userId: 'pg-user-1',
+        hiredOn: '2024-03-01',
+        annualLeaveMinutes: 12875,
+      });
+    });
+
+    it('looks up the own record inside the tenant only', async () => {
+      signInAs('SALES');
+
+      await service.findAll({});
+
+      expect(mockPrisma.employee.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 'tenant-1' }),
+        }),
+      );
+    });
+
+    it('blanks the colleague on the detail read of SALES', async () => {
+      signInAs('SALES');
+      mockPrisma.employee.findFirst
+        .mockResolvedValueOnce(colleague)
+        .mockResolvedValueOnce(null);
+
+      await expect(service.findOne('emp-2')).resolves.toMatchObject(hidden);
+    });
+
+    it.each(['OWNER', 'ADMIN', 'DEMO'])(
+      'keeps every field for %s',
+      async (role) => {
+        signInAs(role);
+
+        const [, other] = (await service.findAll({})).data;
+
+        expect(other).toMatchObject({
+          userId: 'pg-user-2',
+          hiredOn: '2024-03-01',
+          annualLeaveMinutes: 12875,
+        });
+      },
+    );
+  });
+
   it('lists active employees by default', async () => {
     mockPrisma.employee.findMany.mockResolvedValue([baseEmployee]);
     mockPrisma.employee.count.mockResolvedValue(1);

@@ -373,6 +373,11 @@ export function canManagePrivacyTemplates(access: Access | null | undefined): bo
   return can(access, 'settings.integrations.autosign.manage') && canManageCustomerConsent(access)
 }
 
+/** Without `employee.details.read` a colleague is only name, role and status (AUT-3057). */
+export function canReadEmployeeDetails(access: Access | null | undefined): boolean {
+  return can(access, 'employee.details.read')
+}
+
 /** Creating an employee follows `employee.create`, independent of leave management. */
 export function canCreateEmployee(access: Access | null | undefined): boolean {
   return can(access, 'employee.create')
@@ -389,7 +394,7 @@ export function canManageHr(access: Access | null | undefined): boolean {
 
 /** Team leave calendar and month navigation are visible to OWNER, ADMIN, and SALES. */
 export function canViewTeamLeave(access: Access | null | undefined): boolean {
-  return can(access, 'hr.schedule.read')
+  return can(access, 'hr.leave.read') && can(access, 'hr.self.leave.create')
 }
 
 /** The employee list endpoint (GET /employees) needs `employee.read`; other roles must not call it. */

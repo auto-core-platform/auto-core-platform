@@ -63,7 +63,18 @@ tags:
 2. **`POSTED`**: Locked and pushed to accounting/finance. Modifying requires a credit note.
 3. **`PAID`**: Marking the payable cycle as complete.
 
-*Invariant:* When moving from `DRAFT` to `POSTED`, the transaction date is checked against `FinanceSettings.lock_date`.
+*Invariant:* When moving from `DRAFT` to `POSTED`, the **posting date** is checked against the lock date (the latest one of the bill's legal entities).
+
+### Posting date of bills and supplier credits (AUT-4613)
+
+`posting_date` (day) exists on `PurchaseInvoice` and `VendorCreditNote`. Rows without it (older records) are read as dated on the bill or credit date.
+
+- Default: the bill date; if that is locked, the first open day, shown with a note ("Jänner ist abgeschlossen, Buchung am 01.02."). Another open day can be chosen. A posting through the API without a posting date gets the same default.
+- Never before the bill date (400 `PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE`); never a locked day (422 `FISCAL_PERIOD_LOCKED`).
+- Lock date and the period of the accounting export follow the posting date. Due date, cash discount and duplicate check follow the bill date.
+- Cancelling a bill in a locked period keeps the counter-entry in an open period.
+- Input VAT: ACP uses the posting month (§ 15 (1) no. 1 UStG DE, § 12 (1) no. 1 UStG AT). This is a tax question for the adviser review (AUT-4493).
+- `GET /api/purchase-invoices/posting-lock` returns the lock day the form uses.
 
 ---
 
@@ -117,7 +128,7 @@ tags:
 - [ ] Happy-path: Create PO → Add items → Send → Receive partial → Receive remaining → Verify status transitions (`DRAFT → SENT → PARTIAL → COMPLETED`).
 - [ ] Each receipt creates a `RECEIPT`-type `InventoryTransaction` and increments stock.
 - [ ] Cannot delete PO outside `DRAFT` status.
-- [ ] PurchaseInvoice `DRAFT → POSTED` validates against fiscal lock date (ADR-0003).
+- [ ] PurchaseInvoice `DRAFT → POSTED` validates its posting date against the fiscal lock date (ADR-0003, AUT-4613).
 - [ ] PurchaseInvoice line items snapshot `unit_cost` and `item_name` (ADR-0004).
 
 ### Frontend
@@ -137,7 +148,7 @@ tags:
 ## References
 
 - ADR-0002: Ledger-Based Inventory — `RECEIPT`-type transactions for goods receipt
-- ADR-0003: Fiscal Lock Date — `PurchaseInvoice.invoice_date` validated on `DRAFT → POSTED`
+- ADR-0003: Fiscal Lock Date — `PurchaseInvoice.posting_date` validated on `DRAFT → POSTED`
 - ADR-0004: Invoice Snapshotting — `PurchaseInvoiceLine` snapshots `unit_cost` and `item_name`
 - ADR-0005: Deletion Policy — Draft-only for PO, Forbidden for PurchaseInvoice
 - ADR-0006: Form Auto-Save — debounced auto-save for PurchaseBillForm

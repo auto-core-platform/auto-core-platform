@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CostBearer } from '@prisma/client';
-import { IsEnum, IsInt, IsOptional, IsUUID, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 /** AUT-640: payer of WARRANTY/GOODWILL lines, optionally per vehicle make (brand). */
 export const PAYER_COST_BEARERS = [
@@ -22,6 +30,16 @@ export class UpsertCostBearerPayerDto {
   @IsInt()
   @Min(1)
   brand_id?: number | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Company (legal entity). Omitted = every company.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  legal_entity_id?: string | null;
 
   @ApiProperty({ description: 'Customer record of the importer/manufacturer.' })
   @IsUUID()
@@ -56,6 +74,9 @@ export class CostBearerPayerResponseDto {
 
   @ApiProperty({ type: Number, nullable: true })
   brand_id!: number | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  legal_entity_id!: string | null;
 
   @ApiProperty()
   payer_customer_id!: string;

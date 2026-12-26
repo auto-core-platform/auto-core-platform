@@ -39,7 +39,9 @@ import {
   appendWorkshopOrderScheduledDomainEvent,
   appendWorkshopOrderStatusChangedDomainEvent,
 } from './workshop-domain-event.helpers.js';
+import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
+import { planNewOrderBringTime } from './workshop-bring-plan.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -76,6 +78,7 @@ export interface InsertWorkshopOrderParams {
     | null;
   orderNumber: string;
   billToCustomerId?: string | null;
+  bringColumns?: Awaited<ReturnType<typeof planNewOrderBringTime>>;
 }
 
 export async function assertNoLiveOrderForVehicle(
@@ -112,6 +115,30 @@ export function intakeCommitmentData(dto: CreateWorkshopOrderDto) {
   };
 }
 
+/**
+ * AUT-4624: "other payer" chosen at check-in (the id was checked against the tenant before). A payer who really changes
+ * starts without the previous payer's order number and approval, as on an order update.
+ */
+async function checkInPayerData(
+  tx: Prisma.TransactionClient,
+  order: { id: string; tenantId: string; siteId: string },
+  { billToCustomerId, purpose }: CreateWorkshopOrderDto,
+): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
+  if (
+    billToCustomerId === undefined ||
+    purpose === WorkshopOrderPurpose.STOCK_PREP
+  ) {
+    return {};
+  }
+  const booked = await tx.workshopOrder.findFirst({
+    where: { id: order.id, tenant_id: order.tenantId, site_id: order.siteId },
+    select: { bill_to_customer_id: true },
+  });
+  return booked?.bill_to_customer_id === billToCustomerId
+    ? {}
+    : payerUpdateData({ billToCustomerId });
+}
+
 export async function tryPromoteScheduledOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -123,6 +150,11 @@ export async function tryPromoteScheduledOrder(
   if (!target) {
     return null;
   }
+  const payerChange = await checkInPayerData(
+    tx,
+    { id: target.id, tenantId, siteId },
+    dto,
+  );
   const promoted = await tx.workshopOrder.updateMany({
     where: {
       id: target.id,
@@ -140,6 +172,7 @@ export async function tryPromoteScheduledOrder(
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...intakeCommitmentData(dto),
+      ...payerChange,
     },
   });
 
@@ -328,6 +361,7 @@ export async function insertWorkshopOrder(
       notes: dto.notes,
       ...intakeCommitmentData(dto),
       ...resolveOrderScheduleFields(booked, dto),
+      ...params.bringColumns,
     },
     include: ORDER_WITH_RELATIONS,
   });
@@ -452,6 +486,15 @@ export async function executeCreateOrder(
     ? await resolveScheduledSlot(tx, tenantId, siteId, dto, scheduleService)
     : null;
 
+  const bringColumns = await planNewOrderBringTime({
+    tx,
+    tenantId,
+    siteId,
+    purpose,
+    booked,
+    request: dto,
+  });
+
   const orderNumber = await generateOrderNumber(tx);
   const order = await insertWorkshopOrder({
     tx,
@@ -462,6 +505,7 @@ export async function executeCreateOrder(
     booked,
     orderNumber,
     billToCustomerId,
+    bringColumns,
   });
   if (!isScheduled) {
     await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);

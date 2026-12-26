@@ -3685,7 +3685,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await dialog.getByRole('radio', { name: '¾' }).click()
       await dialog.getByLabel('Grund *').fill('Eine Null zu viel')
       await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
-      await expect(dialog.getByText('Die Leihkosten bleiben unverändert.')).toBeVisible()
+      await expect(dialog.getByText('Neue Zeiten rechnen offene Kosten neu. Rechnungen bleiben.')).toBeVisible()
       await save.scrollIntoViewIfNeeded()
       await shot(page, testInfo, 'loaner-correction-filled-de-375')
       await mockLastOdometer(page, { odometer: 10100, recordedAt: lastReturn.returnedAt })

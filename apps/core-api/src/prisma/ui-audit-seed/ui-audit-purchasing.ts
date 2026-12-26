@@ -146,7 +146,10 @@ async function seedPurchaseBills(ctx: UiAuditSeedContext) {
     });
     const vendorId = vendorIds[index % Math.max(vendorIds.length, 1)];
     if (existing || !vendorId) continue;
-    const receipt = (await bills.getUnbilledReceipts(vendorId))[0];
+    // Delivered quantities only: a line billed before its goods would need a choice at posting.
+    const receipt = (await bills.getUnbilledReceipts(vendorId)).find(
+      (row) => row.quantityPending > 0,
+    );
     const bill = await bills.create({
       vendorId,
       vendorInvoiceNumber: spec.number,

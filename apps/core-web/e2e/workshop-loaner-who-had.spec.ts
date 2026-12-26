@@ -134,7 +134,7 @@ test.describe('Who had the loaner (AUT-3984)', () => {
     await setup(page, [])
     await page.goto(whoHadUrl(daysAgo(30, 14).day))
 
-    await expect(page.getByText('Der Wagen war nicht verliehen.')).toBeVisible()
+    await expect(page.getByText('Am Hof – kein Fahrer.')).toBeVisible()
     for (const name of ['Suchen', 'Antwort drucken', 'Verlauf als CSV']) {
       await expect.poll(heightOf(page.getByRole('button', { name }))).toBeGreaterThanOrEqual(44)
     }
@@ -150,7 +150,7 @@ test.describe('Who had the loaner (AUT-3984)', () => {
     await page.goto(whoHadUrl(daysAgo(5, 14).day).replace('loaner-1', 'loaner-other-site'))
 
     await expect(page.getByRole('alert')).toHaveText('Wagen gehört nicht zu diesem Standort.')
-    await expect(page.getByText('Der Wagen war nicht verliehen.')).toHaveCount(0)
+    await expect(page.getByText('Am Hof – kein Fahrer.')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Antwort drucken' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Suchen' })).toBeDisabled()
     await attach(page, 'loaner-who-had-unknown-car-de-375')
@@ -167,7 +167,7 @@ test.describe('Who had the loaner (AUT-3984)', () => {
 
     await page.goto(whoHadUrl(daysAgo(-2, 14).day))
     await expect(page.getByTestId('disabled-reason')).toHaveText('Zeitpunkt liegt in der Zukunft')
-    await expect(page.getByText('Der Wagen war nicht verliehen.')).toHaveCount(0)
+    await expect(page.getByText('Am Hof – kein Fahrer.')).toHaveCount(0)
     await attach(page, 'loaner-who-had-future-de-375')
   })
 
@@ -176,7 +176,7 @@ test.describe('Who had the loaner (AUT-3984)', () => {
     await page.goto(whoHadUrl(daysAgo(5, 14).day))
 
     await expect(page.getByRole('alert').filter({ hasText: 'Abfrage fehlgeschlagen.' })).toBeVisible({ timeout: 15000 })
-    await expect(page.getByText('Der Wagen war nicht verliehen.')).toHaveCount(0)
+    await expect(page.getByText('Am Hof – kein Fahrer.')).toHaveCount(0)
     await attach(page, 'loaner-who-had-error-de-1280')
   })
 

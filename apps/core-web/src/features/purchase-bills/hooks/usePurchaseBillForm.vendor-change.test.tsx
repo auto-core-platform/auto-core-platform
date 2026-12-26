@@ -36,6 +36,7 @@ vi.mock('@/api/usePurchaseInvoices', () => ({
   useUpdatePurchaseInvoice: () => ({ mutateAsync: updateMock }),
   usePostPurchaseInvoice: () => ({ mutateAsync: postMock }),
   useDeletePurchaseInvoiceLine: () => ({ mutateAsync: vi.fn() }),
+  useReturnPurchaseInvoice: () => ({ mutateAsync: vi.fn() }),
 }))
 
 const draft = {

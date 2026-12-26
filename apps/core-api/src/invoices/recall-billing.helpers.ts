@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { DraftInvoiceLineItemInput } from './invoice-creation.helpers.js';
-import { resolveCostBearerPayer } from './invoice-split.helpers.js';
+import { loadPayerBook } from './warranty-payer.helpers.js';
 
 export const RECALL_BILLING_CONFIRMATION_REQUIRED_CODE =
   'RECALL_BILLING_CONFIRMATION_REQUIRED';
@@ -50,16 +50,22 @@ export async function assertRecallBillingConfirmed(
   });
 }
 
-/** AUT-4590: recall tasks billed to a manufacturer or goodwill payer that nobody has set up yet. */
+/**
+ * AUT-4590: recall tasks billed to a manufacturer or goodwill payer nobody can name yet. AUT-4587: a payer
+ * chosen on the task counts, else the proposal that invoicing uses.
+ */
 export async function findRecallTasksWithoutPayer(
   tx: Prisma.TransactionClient,
   tenantId: string,
   order: {
+    site_id: string | null;
+    vehicle_id?: string | null;
     vehicle?: { make_brand_id: number | null } | null;
     tasks?: Array<{
       id: string;
       from_recall?: boolean;
       cost_bearer?: CostBearer;
+      payer_customer_id?: string | null;
     }>;
   },
 ): Promise<string[]> {
@@ -69,19 +75,18 @@ export async function findRecallTasksWithoutPayer(
       (task.cost_bearer === CostBearer.WARRANTY ||
         task.cost_bearer === CostBearer.GOODWILL),
   );
-  const missing: string[] = [];
-  for (const task of recallTasks) {
-    try {
-      await resolveCostBearerPayer(
-        tx,
-        tenantId,
-        task.cost_bearer!,
-        order.vehicle?.make_brand_id ?? null,
-      );
-    } catch (error) {
-      if (!(error instanceof ConflictException)) throw error;
-      missing.push(task.id);
-    }
-  }
-  return missing;
+  if (recallTasks.length === 0) return [];
+  const book = await loadPayerBook(tx, {
+    tenantId,
+    siteId: order.site_id!,
+    vehicleId: order.vehicle_id ?? null,
+    brandId: order.vehicle?.make_brand_id ?? null,
+  });
+  return recallTasks
+    .filter(
+      (task) =>
+        !book.resolve(task.cost_bearer!, task.payer_customer_id ?? null, true)
+          .payerCustomerId,
+    )
+    .map((task) => task.id);
 }

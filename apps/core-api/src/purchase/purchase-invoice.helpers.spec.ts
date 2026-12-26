@@ -1,7 +1,6 @@
 import {
   NotFoundException,
   BadRequestException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import { LegalEntityCountry, Prisma } from '@prisma/client';
 import { readFileSync } from 'node:fs';
@@ -13,7 +12,7 @@ import {
   purchaseTaxPolicyForCountry,
   resolvePurchaseTaxPolicy,
   sumLineTotals,
-  validatePoItemsAvailability,
+  assertPoItemsOfVendor,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
 
@@ -291,7 +290,9 @@ describe('purchase-invoice.helpers', () => {
         'tenant-1',
         DE_POLICY,
       );
-      expect(deResult.linesData.map((l) => [l.tax_rate, l.export_tax_rate])).toEqual([
+      expect(
+        deResult.linesData.map((l) => [l.tax_rate, l.export_tax_rate]),
+      ).toEqual([
         [0, 19],
         [0, 7],
         [0, null],
@@ -485,106 +486,32 @@ describe('purchase-invoice.helpers', () => {
     });
   });
 
-  describe('validatePoItemsAvailability', () => {
-    const mockPoItemsById = new Map<string, PoItemWithOrderVendor>([
-      [
-        'poi-1',
-        {
-          id: 'poi-1',
-          quantity_received: 10,
-          quantity_invoiced: 4,
-          purchase_order: { vendor_id: 'vendor-1' },
-        },
-      ],
-      [
-        'poi-2',
-        {
-          id: 'poi-2',
-          quantity_received: 5,
-          quantity_invoiced: 0,
-          purchase_order: { vendor_id: 'vendor-2' },
-        },
-      ],
+  describe('assertPoItemsOfVendor', () => {
+    const items = new Map<string, PoItemWithOrderVendor>([
+      ['poi-1', { id: 'poi-1', purchase_order: { vendor_id: 'vendor-1' } }],
+      ['poi-2', { id: 'poi-2', purchase_order: { vendor_id: 'vendor-2' } }],
     ]);
 
-    it('should pass when requested quantity is within pending amount and vendor matches', () => {
-      const requested = new Map<string, number>([['poi-1', 6]]); // 10 - 4 = 6 pending
-
-      expect(() => {
-        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
-      }).not.toThrow();
+    it('accepts a quantity above the delivered one: the paper counts (AUT-4594)', () => {
+      expect(() =>
+        assertPoItemsOfVendor(items, new Map([['poi-1', 9999]]), 'vendor-1'),
+      ).not.toThrow();
     });
 
-    it('should throw NotFoundException if a PO item is not found in the map', () => {
-      const requested = new Map<string, number>([['poi-unknown', 1]]);
-
-      expect(() => {
-        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
-      }).toThrow(NotFoundException);
-    });
-
-    it('should throw 404 without the IDs if PO item vendor does not match invoice vendor', () => {
-      expect.assertions(2);
-      const requested = new Map<string, number>([['poi-2', 1]]);
-
-      expect(() => {
-        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1'); // belongs to vendor-2
-      }).toThrow(NotFoundException);
-      try {
-        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
-      } catch (e) {
-        expect(
-          JSON.stringify((e as NotFoundException).getResponse()),
-        ).not.toMatch(/poi-2|vendor-1|vendor-2/);
-      }
-    });
-
-    it('should throw 422 PURCHASE_INVOICE_QTY_EXCEEDS_PENDING with params if requested quantity exceeds pending quantity', () => {
-      expect.assertions(3);
-      const requested = new Map<string, number>([['poi-1', 7]]); // only 6 pending
-
-      expect(() => {
-        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
-      }).toThrow(UnprocessableEntityException);
-      try {
-        validatePoItemsAvailability(mockPoItemsById, requested, 'vendor-1');
-      } catch (e) {
-        expect((e as UnprocessableEntityException).getResponse()).toMatchObject(
-          {
-            code: 'PURCHASE_INVOICE_QTY_EXCEEDS_PENDING',
-            requested: '7',
-            pending: '6',
-          },
-        );
-        expect(
-          JSON.stringify((e as UnprocessableEntityException).getResponse()),
-        ).not.toContain('poi-1');
-      }
-    });
-
-    it('should compare decimal pending quantities without Number() precision loss', () => {
-      const decimalPoItems = new Map<string, PoItemWithOrderVendor>([
-        [
-          'poi-decimal',
-          {
-            id: 'poi-decimal',
-            quantity_received: new Prisma.Decimal('1.3'),
-            quantity_invoiced: new Prisma.Decimal('0.1'),
-            purchase_order: { vendor_id: 'vendor-1' },
-          },
-        ],
-      ]);
-      const withinPending = new Map<string, number>([['poi-decimal', 1.2]]);
-      const exceedsPending = new Map<string, number>([['poi-decimal', 1.2001]]);
-
-      expect(() => {
-        validatePoItemsAvailability(decimalPoItems, withinPending, 'vendor-1');
-      }).not.toThrow();
-
-      expect(() => {
-        validatePoItemsAvailability(decimalPoItems, exceedsPending, 'vendor-1');
-      }).toThrow(UnprocessableEntityException);
-    });
+    it.each(['poi-unknown', 'poi-2'])(
+      'answers 404 without ids for %s',
+      (id) => {
+        expect.assertions(2);
+        try {
+          assertPoItemsOfVendor(items, new Map([[id, 1]]), 'vendor-1');
+        } catch (error) {
+          expect(error).toBeInstanceOf(NotFoundException);
+          expect(
+            JSON.stringify((error as NotFoundException).getResponse()),
+          ).not.toMatch(/poi-|vendor-/);
+        }
+      },
+    );
   });
 
   describe('one calculation: lines rounded, total = sum of lines (AUT-2571)', () => {
@@ -762,7 +689,11 @@ describe('carryOverExportTaxRates (AUT-2885)', () => {
 
   it('keeps the rate of duplicates that all agree, whatever was deleted or reordered', () => {
     const other = { ...stored[0], description: 'Other' };
-    const lines = [duplicate(7), { ...other, export_tax_rate: null }, duplicate(7)];
+    const lines = [
+      duplicate(7),
+      { ...other, export_tax_rate: null },
+      duplicate(7),
+    ];
     expect(
       carryOverExportTaxRates(
         [{ ...item, description: 'Other' }, item],

@@ -297,6 +297,7 @@ async function mockFinance(page: Page, invoices: typeof INVOICE_ROWS, finance: F
   }
   // AUT-2779: the payables page, which the bill card opens, also lists the open supplier credit.
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => route.fulfill(json(NO_VENDOR_CREDITS)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes/expected'), (route) => route.fulfill(json({ data: [] })))
   const list = await mockCursorList(page, {
     path: '/api/finance/receivables',
     rows,

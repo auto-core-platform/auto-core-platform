@@ -154,6 +154,7 @@ export function buildMergedCustomerData(
       target.labor_price_group_id ?? source.labor_price_group_id,
     parts_price_group_id:
       target.parts_price_group_id ?? source.parts_price_group_id,
+    is_warranty_payer: target.is_warranty_payer || source.is_warranty_payer,
     default_bill_to_customer_id: defaultBillTo(source, target),
     requires_order_number:
       target.requires_order_number || source.requires_order_number,

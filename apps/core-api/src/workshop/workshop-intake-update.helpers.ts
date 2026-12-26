@@ -1,3 +1,4 @@
+import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import type { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderStatus, type Prisma } from '@prisma/client';
@@ -23,6 +24,7 @@ import {
   type RescheduleNoticeSubject,
 } from './workshop-reschedule-notice.helpers.js';
 import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import { planBringTime, type BringExisting } from './workshop-bring-plan.js';
 import {
   assertHandoverConfirmed,
   findRunningBoardWork,
@@ -97,10 +99,12 @@ export interface ExecuteRescheduleOrderParams {
     scheduled_start_at: Date | null;
     scheduled_end_at: Date | null;
     status: WorkshopOrderStatus;
+    car_with_customer_since?: Date | null;
   } & Pick<
     RescheduleNoticeSubject,
     'purpose' | 'customer_id' | 'reschedule_notice_from_start_at'
-  >;
+  > &
+    Omit<BringExisting, 'scheduled_start_at'>;
   dto: UpdateWorkshopOrderDto;
 }
 
@@ -131,8 +135,10 @@ export function buildWorkshopOrderScheduleUpdateData(
     end: Date;
   },
   rescheduleNoticeFrom?: Date | null,
+  bringColumns?: Awaited<ReturnType<typeof planBringTime>>,
 ): Prisma.WorkshopOrderUncheckedUpdateManyInput {
   return {
+    ...bringColumns,
     reported_issue: dto.reportedIssue,
     priority: dto.priority,
     notes: dto.notes,
@@ -173,10 +179,22 @@ export async function executeRescheduleOrder(
         scheduled_start_at: existing.scheduled_start_at,
         scheduled_end_at: existing.scheduled_end_at,
         status: existing.status,
+        car_with_customer_since: existing.car_with_customer_since,
       },
       dto,
       tx,
     );
+
+    const bringColumns = await planBringTime({
+      tx,
+      tenantId,
+      siteId,
+      orderId: id,
+      purpose: existing.purpose,
+      start: scheduleData.start,
+      existing,
+      request: dto,
+    });
 
     const updateResult = await tx.workshopOrder.updateMany({
       where: {
@@ -189,7 +207,14 @@ export async function executeRescheduleOrder(
       data: buildWorkshopOrderScheduleUpdateData(
         dto,
         scheduleData,
-        resolveRescheduleNoticeMarker(existing, scheduleData.start),
+        resolveRescheduleNoticeMarker(
+          existing,
+          scheduleData.start,
+          'bring_at' in bringColumns
+            ? bringColumns.bring_at
+            : existing.bring_at,
+        ),
+        bringColumns,
       ),
     });
     if (updateResult.count === 0) {
@@ -334,12 +359,22 @@ export function assertExpectedSiteMatch(
   }
 }
 
+function hasBringUpdateFields(dto: UpdateWorkshopOrderDto): boolean {
+  return (
+    dto.bringAt !== undefined ||
+    dto.restoreBringAt !== undefined ||
+    dto.customerWaits !== undefined ||
+    dto.keyDrop !== undefined
+  );
+}
+
 export function hasScheduleUpdateFields(dto: UpdateWorkshopOrderDto): boolean {
   return (
     dto.bayId !== undefined ||
     dto.scheduledStartAt !== undefined ||
     dto.scheduledEndAt !== undefined ||
-    dto.mechanicId !== undefined
+    dto.mechanicId !== undefined ||
+    hasBringUpdateFields(dto)
   );
 }
 
@@ -376,6 +411,57 @@ export async function executeUpdateOrder(
   const isRetargeting = isOrderRetargeting(dto, persistedSiteId);
   assertActiveSiteMatch(isRetargeting, persistedSiteId, activeSiteId, id);
   assertExpectedSiteMatch(dto.expectedSiteId, persistedSiteId);
+
+  // AUT-4624: whoever pays after the change is checked, also the ordering customer once the payer is removed.
+  const recordPayerException = await checkPayerBlock({
+    db: services.prisma,
+    tenantId,
+    // An unchanged payer was dropped from the dto above.
+    payerId:
+      dto.billToCustomerId === undefined
+        ? null
+        : (dto.billToCustomerId ?? existing.customer_id),
+    orderId: id,
+    override: dto,
+    getUser: () => services.tenantContext.getAuthenticatedUser(),
+  });
+  const updated = await applyOrderUpdate({
+    services,
+    tenantId,
+    id,
+    dto,
+    existing,
+    persistedSiteId,
+    isRetargeting,
+  });
+  await recordPayerException({
+    orderId: id,
+    auditService: services.auditService,
+  });
+  return updated;
+}
+
+async function applyOrderUpdate(params: {
+  services: WorkshopIntakeServices;
+  tenantId: string;
+  id: string;
+  dto: UpdateWorkshopOrderDto;
+  existing: Parameters<typeof executeUpdateOrderRetargeting>[0]['existing'] &
+    Parameters<typeof executeRescheduleOrder>[0]['existing'] & {
+      mechanic_id: string | null;
+    };
+  persistedSiteId: string;
+  isRetargeting: boolean;
+}): Promise<WorkshopOrderWithRelations> {
+  const {
+    services,
+    tenantId,
+    id,
+    dto,
+    existing,
+    persistedSiteId,
+    isRetargeting,
+  } = params;
 
   if (hasIntakeValueFields(dto)) {
     return executeIntakeValuesUpdate({

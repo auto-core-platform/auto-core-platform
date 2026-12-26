@@ -13,11 +13,22 @@ type SplitSourceLine = DraftInvoiceLineItemInput & {
   customer_share_pct?: Prisma.Decimal | number | string | null;
 };
 
-/** Lines of one invoice-to-be: one cost bearer, one warranty claim at most. */
+/** AUT-4587: who a warranty or goodwill line is billed to. `error` = nobody can be picked. */
+export interface LinePayerChoice {
+  payerCustomerId: string | null;
+  laborHourlyRate: Prisma.Decimal | null;
+  /** The payer was chosen on the task, not proposed. */
+  chosen: boolean;
+  error?: ConflictException;
+}
+
+/** Lines of one invoice-to-be: one cost bearer and payer, one warranty claim at most. */
 export interface CostBearerLineGroup {
   costBearer: CostBearer;
   lines: DraftInvoiceLineItemInput[];
   warrantyClaimId: string | null;
+  /** Absent for the customer, whose payer is the order's bill-to. */
+  payer?: LinePayerChoice;
 }
 
 interface CostBearerSplit {
@@ -125,47 +136,72 @@ export function splitGoodwillLine<T extends SplitSourceLine>(
   };
 }
 
-/** Groups the billable lines by effective cost bearer; GOODWILL lines are split by customer share. */
+/** A group counts as chosen once one of its tasks names the payer. */
+function keepChoice(group: CostBearerLineGroup, payer?: LinePayerChoice) {
+  if (group.payer && payer?.chosen) {
+    group.payer = { ...group.payer, chosen: true };
+  }
+}
+
+/** Groups the billable lines by cost bearer and payer; GOODWILL lines are split by customer share. */
 export function splitLinesByCostBearer(
   lines: Array<
-    DraftInvoiceLineItemInput & { _warrantyClaimId?: string | null }
+    DraftInvoiceLineItemInput & {
+      _warrantyClaimId?: string | null;
+      _payer?: LinePayerChoice;
+    }
   >,
   options: { goodwillLaborRate?: Prisma.Decimal | null } = {},
 ): CostBearerSplit {
-  const byBearer = new Map<CostBearer, CostBearerLineGroup>();
+  const byPayer = new Map<string, CostBearerLineGroup>();
   const internalLines: DraftInvoiceLineItemInput[] = [];
   const push = (
     bearer: CostBearer,
     line: DraftInvoiceLineItemInput,
     claimId: string | null,
+    payer?: LinePayerChoice,
   ) => {
     if (bearer === CostBearer.INTERNAL) {
       internalLines.push(line);
       return;
     }
-    const group = byBearer.get(bearer) ?? {
+    const key = `${bearer}:${payer?.payerCustomerId ?? ''}`;
+    const group: CostBearerLineGroup = byPayer.get(key) ?? {
       costBearer: bearer,
       lines: [],
       warrantyClaimId: null,
+      ...(payer ? { payer } : {}),
     };
     group.lines.push(line);
     group.warrantyClaimId ??= claimId;
-    byBearer.set(bearer, group);
+    keepChoice(group, payer);
+    byPayer.set(key, group);
   };
 
   for (const raw of lines) {
-    const { _warrantyClaimId: claimId = null, ...line } = raw;
+    const { _warrantyClaimId: claimId = null, _payer: payer, ...line } = raw;
     const bearer = line.cost_bearer ?? CostBearer.CUSTOMER;
     if (bearer === CostBearer.GOODWILL) {
       const parts = splitGoodwillLine(
         line as SplitSourceLine & DraftInvoiceLineItemInput,
-        options,
+        {
+          goodwillLaborRate: payer
+            ? payer.laborHourlyRate
+            : options.goodwillLaborRate,
+        },
       );
       if (parts.customer) push(CostBearer.CUSTOMER, parts.customer, claimId);
-      if (parts.goodwill) push(CostBearer.GOODWILL, parts.goodwill, claimId);
+      if (parts.goodwill) {
+        push(CostBearer.GOODWILL, parts.goodwill, claimId, payer);
+      }
       continue;
     }
-    push(bearer, line, claimId);
+    push(
+      bearer,
+      line,
+      claimId,
+      bearer === CostBearer.CUSTOMER ? undefined : payer,
+    );
   }
   const order: CostBearer[] = [
     CostBearer.CUSTOMER,
@@ -173,7 +209,9 @@ export function splitLinesByCostBearer(
     CostBearer.GOODWILL,
   ];
   return {
-    groups: order.flatMap((bearer) => byBearer.get(bearer) ?? []),
+    groups: order.flatMap((bearer) =>
+      [...byPayer.values()].filter((group) => group.costBearer === bearer),
+    ),
     internalLines,
   };
 }
@@ -183,28 +221,49 @@ export interface CostBearerPayerResolution {
   laborHourlyRate: Prisma.Decimal | null;
 }
 
-type PayerRow = {
+type PriceGroupRow = {
+  hourly_rate: Prisma.Decimal;
+  is_active: boolean;
+  rates?: { hourly_rate: Prisma.Decimal }[];
+} | null;
+
+export type PayerRow = {
   brand_id: number | null;
+  /** AUT-4587: null or absent = every company. */
+  legal_entity_id?: string | null;
   payer_customer_id: string;
-  labor_price_group: {
-    hourly_rate: Prisma.Decimal;
-    is_active: boolean;
-    rates?: { hourly_rate: Prisma.Decimal }[];
-  } | null;
+  labor_price_group: PriceGroupRow;
 };
 
-/** Brand-specific payer wins over the default (brand-less) payer; none = blocked, never guessed. */
+export function laborRateOf(group: PriceGroupRow): Prisma.Decimal | null {
+  return group?.is_active
+    ? (group.rates?.[0]?.hourly_rate ?? group.hourly_rate)
+    : null;
+}
+
+/** Company and brand (3), brand (2), company (1), general (0): the rows of the most exact level. */
+export function mostExactPayerRows<
+  T extends Pick<PayerRow, 'brand_id' | 'legal_entity_id'>,
+>(rows: T[], vehicleBrandId: number | null, legalEntityId: string | null): T[] {
+  const rank = (row: T) =>
+    (row.brand_id === null ? 0 : 2) + (row.legal_entity_id ? 1 : 0);
+  const fitting = rows.filter(
+    (row) =>
+      (row.brand_id === null || row.brand_id === vehicleBrandId) &&
+      (!row.legal_entity_id || row.legal_entity_id === legalEntityId),
+  );
+  const best = Math.max(...fitting.map(rank));
+  return fitting.filter((row) => rank(row) === best);
+}
+
+/** The most exact configured payer wins; none = blocked, never guessed. */
 export function pickCostBearerPayer(
   rows: PayerRow[],
   bearer: CostBearer,
   vehicleBrandId: number | null,
+  legalEntityId: string | null = null,
 ): CostBearerPayerResolution {
-  const specific =
-    vehicleBrandId == null
-      ? []
-      : rows.filter((row) => row.brand_id === vehicleBrandId);
-  const candidates =
-    specific.length > 0 ? specific : rows.filter((r) => r.brand_id === null);
+  const candidates = mostExactPayerRows(rows, vehicleBrandId, legalEntityId);
   if (candidates.length === 0) {
     throw new ConflictException({
       code: 'COST_BEARER_PAYER_MISSING',
@@ -218,43 +277,25 @@ export function pickCostBearerPayer(
     });
   }
   const [payer] = candidates;
-  const group = payer.labor_price_group;
   return {
     payerCustomerId: payer.payer_customer_id,
-    laborHourlyRate: group?.is_active
-      ? (group.rates?.[0]?.hourly_rate ?? group.hourly_rate)
-      : null,
+    laborHourlyRate: laborRateOf(payer.labor_price_group),
   };
 }
 
-export async function resolveCostBearerPayer(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  bearer: CostBearer,
-  vehicleBrandId: number | null,
-): Promise<CostBearerPayerResolution> {
-  const rows = await tx.costBearerPayer.findMany({
-    where: {
-      tenant_id: tenantId,
-      cost_bearer: bearer,
-      OR: [
-        { brand_id: null },
-        ...(vehicleBrandId == null ? [] : [{ brand_id: vehicleBrandId }]),
-      ],
-    },
-    select: {
-      brand_id: true,
-      payer_customer_id: true,
-      labor_price_group: {
-        select: {
-          hourly_rate: true,
-          is_active: true,
-          rates: validRateSelect(toIsoDate(new Date())),
-        },
+export function payerRowSelect() {
+  return {
+    brand_id: true,
+    legal_entity_id: true,
+    payer_customer_id: true,
+    labor_price_group: {
+      select: {
+        hourly_rate: true,
+        is_active: true,
+        rates: validRateSelect(toIsoDate(new Date())),
       },
     },
-  });
-  return pickCostBearerPayer(rows, bearer, vehicleBrandId);
+  } as const;
 }
 
 /** Payer price group (e.g. warranty rate) replaces the hourly price of hourly labor lines. */

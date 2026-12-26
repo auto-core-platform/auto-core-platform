@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   AuditLogAction,
   Prisma,
@@ -15,7 +11,6 @@ import { lockFinanceSettingsAndAssertOpen } from '../../finance/fiscal-lock.help
 import { viennaToday } from '../../finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { requireCancelReason } from '../../purchase/purchase-invoice-payment.helpers.js';
-import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../../site/site.authorization.js';
 import {
@@ -48,6 +43,7 @@ import {
   isBookedAsBill,
   loadBilledSellerInvoiceKeys,
   loadPayablePurchases,
+  lockPurchaseRow,
   type PayablePurchase,
 } from './vehicle-payable.queries.js';
 
@@ -72,6 +68,35 @@ export class VehiclePayableService {
       this.siteContext.listAuthorizedSiteIds(),
     ]);
     return { tenantId, siteIds };
+  }
+
+  /** The scope of a write and the active user who does it. */
+  private async actor() {
+    const scope = await this.scope();
+    const { id: userId } = await requireActiveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      scope.tenantId,
+    );
+    return { scope, userId };
+  }
+
+  /** One write on a payable: a transaction that holds the lock of its purchase. */
+  private async writeLocked(
+    id: string,
+    now: Date,
+    apply: (write: {
+      tx: Prisma.TransactionClient;
+      scope: Scope;
+      userId: string;
+      purchase: PayablePurchase;
+    }) => Promise<void>,
+  ): Promise<void> {
+    const { scope, userId } = await this.actor();
+    await this.prisma.$transaction(async (tx) => {
+      const purchase = await this.lock(tx, scope, id, now);
+      await apply({ tx, scope, userId, purchase });
+    });
   }
 
   async list(
@@ -133,7 +158,7 @@ export class VehiclePayableService {
     const row = toPayableRow(purchase, bookedAsBill, now);
     const methods = await this.methodsFor(scope.tenantId, purchase);
     const offsetScope =
-      row.status === 'OPEN' && methods.includes('OFFSET')
+      Number(row.seller_open_amount) > 0 && methods.includes('OFFSET')
         ? await this.offsetScope(this.prisma, scope, purchase)
         : null;
     const canEnterBill =
@@ -144,7 +169,7 @@ export class VehiclePayableService {
       offset_invoices: offsetScope
         ? await listOffsetInvoices(this.prisma, offsetScope)
         : [],
-      methods: row.status === 'OPEN' ? methods : [],
+      methods: Number(row.seller_open_amount) > 0 ? methods : [],
       contract: toPayableContract(purchase),
       bill: toPayableBill(purchase),
       can_enter_bill: canEnterBill,
@@ -172,14 +197,7 @@ export class VehiclePayableService {
   }
 
   async record(id: string, request: PaymentRequest, now = new Date()) {
-    const scope = await this.scope();
-    const { id: userId } = await requireActiveCurrentUser(
-      this.prisma,
-      this.tenantContext,
-      scope.tenantId,
-    );
-    await this.prisma.$transaction(async (tx) => {
-      const purchase = await this.lock(tx, scope, id, now);
+    await this.writeLocked(id, now, async ({ tx, scope, userId, purchase }) => {
       const keys = await loadBilledSellerInvoiceKeys(tx, scope.tenantId, [
         purchase,
       ]);
@@ -194,8 +212,15 @@ export class VehiclePayableService {
           'This purchase has no open amount.',
         );
       }
+      if (summary.amountUnknown) {
+        rejectPayment(
+          VEHICLE_PAYABLE_ERROR_CODES.LOAN_AMOUNT_UNKNOWN,
+          'The loan amount of the bank is not known yet.',
+        );
+      }
+      // AUT-4601: the seller gets at most their own part; the loan goes to the bank.
       const payment = resolvePayment(request, {
-        open: summary.open,
+        open: summary.sellerOpen,
         allowed: await this.methodsFor(scope.tenantId, purchase, tx),
         today: viennaToday(now),
       });
@@ -237,6 +262,66 @@ export class VehiclePayableService {
     return this.findOne(id, now);
   }
 
+  /** AUT-4601: the payment to the bank, entered by hand. ACP moves no money. */
+  async payBank(id: string, paidAt: string, now = new Date()) {
+    await this.writeLocked(id, now, async ({ tx, scope, userId, purchase }) => {
+      const { loan } = purchase;
+      if (!loan?.amount) {
+        rejectPayment(
+          VEHICLE_PAYABLE_ERROR_CODES.LOAN_NOT_RECORDED,
+          'Record the open financing with its amount first.',
+        );
+      }
+      if (
+        purchase.payments.some((entry) => entry.to_bank && !entry.cancelled_at)
+      ) {
+        rejectPayment(
+          VEHICLE_PAYABLE_ERROR_CODES.BANK_ALREADY_PAID,
+          'The bank is already paid.',
+        );
+      }
+      if (purchase.payable_cancelled_at) {
+        rejectPayment(
+          VEHICLE_PAYABLE_ERROR_CODES.NOT_PAYABLE,
+          'This purchase has no open amount.',
+        );
+      }
+      const day = paidAt.slice(0, 10);
+      if (day > viennaToday(now)) {
+        rejectPayment(
+          VEHICLE_PAYABLE_ERROR_CODES.DATE_INVALID,
+          'The payment date must not be in the future.',
+        );
+      }
+      const date = new Date(`${day}T00:00:00.000Z`);
+      const { legalEntityId } = await this.offsetScope(tx, scope, purchase);
+      await lockFinanceSettingsAndAssertOpen(
+        tx,
+        scope.tenantId,
+        date,
+        legalEntityId,
+      );
+      const created = await tx.vehiclePurchasePayment.create({
+        data: {
+          tenant_id: scope.tenantId,
+          vehicle_purchase_id: purchase.id,
+          paid_at: date,
+          method: VehiclePurchasePaymentMethod.BANK_TRANSFER,
+          to_bank: true,
+          amount: loan.amount,
+          note: `${loan.bank}, ${loan.contract_number}`,
+          recorded_by_user_id: userId,
+        },
+      });
+      await this.recordAudit(tx, AuditLogAction.CREATE, userId, purchase.id, {
+        payment_id: created.id,
+        to_bank: true,
+        amount: loan.amount.toFixed(2),
+      });
+    });
+    return this.findOne(id, now);
+  }
+
   async cancelPayment(
     id: string,
     paymentId: string,
@@ -244,12 +329,7 @@ export class VehiclePayableService {
     now = new Date(),
   ) {
     const trimmed = requireCancelReason(reason);
-    const scope = await this.scope();
-    const { id: userId } = await requireActiveCurrentUser(
-      this.prisma,
-      this.tenantContext,
-      scope.tenantId,
-    );
+    const { scope, userId } = await this.actor();
     await this.prisma.$transaction(async (tx) => {
       const purchase = await this.lock(tx, scope, id, now);
       const payment = purchase.payments.find((entry) => entry.id === paymentId);
@@ -313,14 +393,7 @@ export class VehiclePayableService {
     now: Date,
   ): Promise<PayablePurchase> {
     const found = await this.load(tx, scope, id);
-    await lockSitesAndAssertActive(tx, scope.tenantId, [found.site_id!]);
-    const locked = await tx.vehiclePurchase.updateMany({
-      where: { id, tenant_id: scope.tenantId },
-      data: { updatedAt: now },
-    });
-    if (locked.count !== 1) {
-      throw new ConflictException('Vehicle purchase changed; please retry');
-    }
+    await lockPurchaseRow(tx, scope.tenantId, found, now);
     return this.load(tx, scope, id);
   }
 

@@ -11,6 +11,7 @@ import {
   lockPurchaseOrderItems,
 } from './purchase-lock.helpers.js';
 import { recomputeLinkedRequisitions } from './purchase-order-mutation.helpers.js';
+import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
 import { releaseUndeliveredReservations } from './purchase-order-cancel-reservations.js';
 import { assertPurchaseOrderIsNotCompleted } from './purchase-order-guards.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
@@ -45,6 +46,7 @@ export async function executeCancelPurchaseOrder(
   tenantId: string,
   siteId: string,
   reason: string,
+  complaintForBilledGoods = false,
 ) {
   await lockPurchaseOrderHeader(tx, tenantId, id);
   const order = await tx.purchaseOrder.findFirst({
@@ -76,6 +78,12 @@ export async function executeCancelPurchaseOrder(
     tx,
     tenantId,
     order.items.map((item) => item.id),
+  );
+  await complainAboutCancelledGoods(
+    tx,
+    tenantId,
+    order.items.map((item) => ({ itemId: item.id, stillExpected: 0 })),
+    complaintForBilledGoods,
   );
   const linked = order.items
     .map((item) => item.parts_reservation)

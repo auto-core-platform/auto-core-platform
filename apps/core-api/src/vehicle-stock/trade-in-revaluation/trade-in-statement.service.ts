@@ -51,7 +51,11 @@ export class TradeInStatementService {
         invoiced: true,
       },
       orderBy: [{ applied_at: 'desc' }, { id: 'desc' }],
-      include: { vehicle_purchase: true },
+      include: {
+        vehicle_purchase: {
+          include: { loan: { select: { bank: true, amount: true } } },
+        },
+      },
     });
     const invoice = await this.findInvoice(scope.tenantId, sale.invoice?.id);
     const snapshot = invoice?.snapshot;

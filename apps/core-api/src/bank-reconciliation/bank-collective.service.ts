@@ -12,6 +12,7 @@ import {
   openAmount,
   skontoViolatesTerms,
 } from '../purchase/purchase-invoice-payment.helpers.js';
+import { releaseSettledGoods } from '../purchase/purchase-billed-goods.release.js';
 import { assertBillPeriodOpen } from '../purchase/purchase-invoice-period.js';
 import {
   assertSkontoOverride,
@@ -306,6 +307,11 @@ export class BankCollectiveService {
         where: { id: credit.id, tenant_id: context.access.tenantId },
         data: { remaining_amount: 0 },
       });
+    }
+    // AUT-4594: a deducted credit may settle a complaint, so the complained goods stop counting as billed.
+    const credited = rows.flatMap((r) => (r.creditNoteId ? [r.invoiceId] : []));
+    for (const billId of new Set(credited)) {
+      await releaseSettledGoods(context.tx, context.access.tenantId, billId);
     }
     return {
       // Credit offsets moved no money, so they are no allocation of the debit.

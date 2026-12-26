@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  CostBearer,
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
@@ -118,6 +119,64 @@ export function planStorageFee(params: {
   };
 }
 
+/** A wheel change in a task title or labor text; ACP has no structured marker for it. */
+const WHEEL_CHANGE_TEXT =
+  /(?<![a-zäöüß])(?:(?:winter|sommer)[\s-]*)?(?:(?:räder|reifen|rad)[\s-]*(?:um)?(?:wechs|steck)|(?:wheel|tyre|tire)s?[\s-]*(?:change|swap))/i;
+
+type FeeTaskCandidate = {
+  id: string;
+  title: string;
+  cost_bearer: CostBearer;
+  line_items: Array<{ description: string }>;
+};
+
+/** The wheel-change task, else the first task the customer pays; `tasks` in order. */
+export function pickStorageFeeTask(
+  tasks: FeeTaskCandidate[],
+): FeeTaskCandidate | undefined {
+  return (
+    tasks.find((task) =>
+      [task.title, ...task.line_items.map((line) => line.description)].some(
+        (text) => WHEEL_CHANGE_TEXT.test(text),
+      ),
+    ) ?? tasks.find((task) => task.cost_bearer === CostBearer.CUSTOMER)
+  );
+}
+
+/** The task that takes the fee; an own task when no task of the order fits. */
+async function findOrCreateStorageFeeTask(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<{ id: string }> {
+  const tasks = await tx.workshopTask.findMany({
+    where: { tenant_id: tenantId, workshop_order_id: orderId },
+    orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
+    select: {
+      id: true,
+      title: true,
+      sequence: true,
+      cost_bearer: true,
+      line_items: {
+        where: { type: WorkshopLineItemType.LABOR },
+        select: { description: true },
+      },
+    },
+  });
+  return (
+    pickStorageFeeTask(tasks) ??
+    tx.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        title: STORAGE_FEE_DEFAULT_DESCRIPTION,
+        sequence: Math.max(0, ...tasks.map((task) => task.sequence)) + 1,
+      },
+      select: { id: true },
+    })
+  );
+}
+
 /**
  * Locks the set row, so parallel requests (double click) queue here, and refuses a second valid fee
  * for the season or a set that is not in storage.
@@ -153,7 +212,7 @@ async function claimStorageFee(
   }
 }
 
-/** Puts the fee on the order as a FEE line (first task, created when missing) and remembers season and line on the set. No plan, no change. */
+/** Puts the fee on the order as a FEE line paid by the customer and remembers season and line on the set. No plan, no change. */
 export async function applyStorageFee(
   tx: Prisma.TransactionClient,
   scope: { tenantId: string; siteId: string; tyreSetId: string },
@@ -174,20 +233,7 @@ export async function applyStorageFee(
   ) {
     throw new UnprocessableEntityException({ code: 'TYRE_FEE_ORDER_NOT_OPEN' });
   }
-  const task =
-    (await tx.workshopTask.findFirst({
-      where: { tenant_id: tenantId, workshop_order_id: plan.orderId },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true },
-    })) ??
-    (await tx.workshopTask.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_order_id: plan.orderId,
-        title: 'General Service',
-      },
-      select: { id: true },
-    }));
+  const task = await findOrCreateStorageFeeTask(tx, tenantId, plan.orderId);
   // The fee is a line change: an editor still holding the old version must get the conflict, not drop the line.
   await tx.workshopTask.updateMany({
     where: {
@@ -198,9 +244,12 @@ export async function applyStorageFee(
     data: { line_items_version: { increment: 1 } },
   });
   // After the update above, which locks the task row.
-  await assertNewLineNotBilled(tx, tenantId, task.id);
+  // The line names its payer: a warranty or internal task must not pass its own on.
+  const payer = { cost_bearer: CostBearer.CUSTOMER };
+  await assertNewLineNotBilled(tx, tenantId, task.id, payer);
   const line = await tx.workshopTaskLineItem.create({
     data: {
+      ...payer,
       tenant_id: tenantId,
       workshop_task_id: task.id,
       type: WorkshopLineItemType.FEE,

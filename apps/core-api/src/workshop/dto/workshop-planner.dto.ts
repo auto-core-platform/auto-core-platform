@@ -211,6 +211,21 @@ export class PlannerBookingDto {
   @ApiProperty()
   scheduledEndAt!: string;
 
+  @ApiPropertyOptional({
+    description:
+      'When the customer brings the car; absent when that is the start of the work (AUT-4622).',
+  })
+  bringAt?: string;
+
+  @ApiPropertyOptional({ description: 'The bring time was typed by hand.' })
+  bringAtManual?: boolean;
+
+  @ApiPropertyOptional({ description: 'The customer waits (AUT-4622).' })
+  customerWaits?: boolean;
+
+  @ApiPropertyOptional({ description: 'Key drop (AUT-4622).' })
+  keyDrop?: boolean;
+
   @ApiPropertyOptional({ type: PlannerCustomerDto, nullable: true })
   customer!: PlannerCustomerDto | null;
 
@@ -222,6 +237,12 @@ export class PlannerBookingDto {
       'True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise.',
   })
   customerNotInformed?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'True while the customer has the car although the order stays open (AUT-4621); absent otherwise.',
+  })
+  carWithCustomer?: boolean;
 
   @ApiPropertyOptional({
     type: String,
@@ -266,11 +287,23 @@ export class PlannerUnassignedOrderDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   scheduledEndAt!: string | null;
 
+  @ApiPropertyOptional({
+    description:
+      'When the customer brings the car; absent when that is the start of the work (AUT-4622).',
+  })
+  bringAt?: string;
+
   @ApiPropertyOptional({ type: PlannerCustomerDto, nullable: true })
   customer!: PlannerCustomerDto | null;
 
   @ApiPropertyOptional({ type: PlannerVehicleDto, nullable: true })
   vehicle!: PlannerVehicleDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'True while the customer has the car although the order stays open (AUT-4621); absent otherwise.',
+  })
+  carWithCustomer?: boolean;
 }
 
 export class PlannerGridResponseDto {

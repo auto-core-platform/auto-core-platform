@@ -180,3 +180,35 @@ describe('planned orders without a bay (AUT-2836)', () => {
     expect(hasHiddenIntakeAppointments(undefined)).toBe(false)
   })
 })
+
+describe('bring time (AUT-4622)', () => {
+  // Work starts 11:00 in Vienna, the car was due 08:00; now is 08:30.
+  const due = at('due', '2026-12-10T10:00:00Z', { bringAt: '2026-12-10T07:00:00Z' })
+
+  it('is late after the bring time although the work starts later', () => {
+    const [row] = buildIntakeTodayRows([due], NOW, TZ, RANGE)
+    expect(row).toMatchObject({ time: '08:00', state: 'overdue' })
+  })
+
+  it('expects a car brought the evening before on that day, not on the day of the work', () => {
+    const evening = at('drop', '2026-12-11T08:00:00Z', { bringAt: '2026-12-10T17:00:00Z' })
+    expect(buildIntakeTodayRows([evening], NOW, TZ, RANGE)).toMatchObject([{ time: '18:00', state: 'expected' }])
+    const nextDay = { fromMs: RANGE.toMs, toMs: RANGE.toMs + 86_400_000 }
+    expect(buildIntakeTodayRows([evening], NOW, TZ, nextDay)).toEqual([])
+    expect(buildOverdueIntakeRows([evening], NOW, TZ, nextDay.fromMs)).toHaveLength(1)
+  })
+})
+
+describe('next visit of a car the customer took along (AUT-4621)', () => {
+  const second = at('second', '2026-12-10T10:00:00Z', { status: 'IN_PROGRESS', carWithCustomer: true })
+
+  it('lists it as expected today, not as accepted', () => {
+    const rows = buildIntakeTodayRows([second], NOW, TZ, RANGE)
+    expect(rows.map((row) => [row.state, row.secondVisit])).toEqual([['expected', true]])
+  })
+
+  it('keeps it as overdue when the customer did not come', () => {
+    const missed = at('missed', '2026-12-08T10:00:00Z', { status: 'IN_PROGRESS', carWithCustomer: true })
+    expect(buildOverdueIntakeRows([missed], NOW, TZ, RANGE.fromMs).map((row) => row.orderId)).toEqual(['missed'])
+  })
+})

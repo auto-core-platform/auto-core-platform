@@ -1,3 +1,4 @@
+import type { laborRateOf } from '../invoices/invoice-split.helpers.js';
 import type { CostBearer, LegalEntityCountry } from '@prisma/client';
 
 /** The three canonical files of one import type. */
@@ -101,6 +102,7 @@ export const OPEN_ORDER_ISSUES = {
   LINE_ISSUE_NOT_RETURNABLE: 'IMPORT_ORDER_LINE_ISSUE_NOT_RETURNABLE',
   LINE_REFERENCES_NOT_KEPT: 'IMPORT_ORDER_LINE_REFERENCES_NOT_KEPT',
   PAYER_MISMATCH: 'IMPORT_ORDER_PAYER_MISMATCH',
+  PAYER_INFERRED: 'IMPORT_ORDER_PAYER_INFERRED',
   SPLIT_UNSUPPORTED: 'IMPORT_ORDER_SPLIT_UNSUPPORTED',
   SPLIT_MERGED: 'IMPORT_ORDER_SPLIT_MERGED',
   SPLIT_ROUNDING: 'IMPORT_ORDER_SPLIT_ROUNDING',
@@ -214,6 +216,8 @@ export type LinePayer = Pick<
   'cost_bearer' | 'payer_customer_external_id'
 >;
 
+type LaborRateSource = Parameters<typeof laborRateOf>[0];
+
 /** An imported order as its tasks and lines see it. */
 export type ImportedOrder = {
   id: string;
@@ -223,6 +227,13 @@ export type ImportedOrder = {
   /** Customer the CUSTOMER share is billed to. */
   payer_id: string | null;
   vehicle_brand_id: number | null;
+  /** AUT-4587: company of the order's site; its payer settings count first. */
+  legal_entity_id?: string | null;
+  /** AUT-4587: the warranties running on the vehicle, with the price group of their customer. */
+  warranty_providers?: Array<{
+    customer_id: string;
+    customer?: { labor_price_group: LaborRateSource } | null;
+  }>;
   /** Country of the company the site belongs to; it decides which VAT rates exist. */
   tax_country: LegalEntityCountry | null;
 };

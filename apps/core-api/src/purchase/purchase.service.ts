@@ -142,7 +142,11 @@ export class PurchaseService {
   async updatePurchaseOrderItem(
     orderId: string,
     itemId: string,
-    updates: { quantity?: number; unitCost?: number },
+    updates: {
+      quantity?: number;
+      unitCost?: number;
+      complaintForBilledGoods?: boolean;
+    },
   ) {
     const [tenantId, siteId] = await this.getScope();
     return this.prisma.$transaction((tx) =>
@@ -157,7 +161,11 @@ export class PurchaseService {
     );
   }
 
-  async deleteItemFromPurchaseOrder(orderId: string, itemId: string) {
+  async deleteItemFromPurchaseOrder(
+    orderId: string,
+    itemId: string,
+    complaintForBilledGoods = false,
+  ) {
     const [tenantId, siteId] = await this.getScope();
     return this.prisma.$transaction((tx) =>
       helpers.executeDeleteItemFromPurchaseOrder(
@@ -166,6 +174,7 @@ export class PurchaseService {
         itemId,
         tenantId,
         siteId,
+        complaintForBilledGoods,
       ),
     );
   }
@@ -278,10 +287,17 @@ export class PurchaseService {
     );
   }
 
-  async cancel(id: string, reason: string) {
+  async cancel(id: string, reason: string, complaintForBilledGoods = false) {
     const [tenantId, siteId] = await this.getScope();
     return this.prisma.$transaction((tx) =>
-      executeCancelPurchaseOrder(tx, id, tenantId, siteId, reason),
+      executeCancelPurchaseOrder(
+        tx,
+        id,
+        tenantId,
+        siteId,
+        reason,
+        complaintForBilledGoods,
+      ),
     );
   }
 

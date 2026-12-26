@@ -11,7 +11,8 @@
   rect(width: 100%, height: 2mm, fill: fill, stroke: none)
 }
 
-// At most `max-lines` lines of `width`; the last line ends with an ellipsis when text is left over.
+// Lines of `width`, at most `max-lines` of them: the last one then ends with an ellipsis when text
+// is left over. `max-lines: none` keeps every line.
 #let bounded(value, width, max-lines) = context {
   let size = 8pt
   let fits(s) = measure(text(size: size, s)).width <= width
@@ -37,8 +38,9 @@
     }
     lines.push(line)
   }
-  let shown = lines.slice(0, calc.min(lines.len(), max-lines))
-  if lines.len() > max-lines {
+  let limit = if max-lines == none { lines.len() } else { max-lines }
+  let shown = lines.slice(0, calc.min(lines.len(), limit))
+  if lines.len() > limit {
     let rest = shown.pop().clusters()
     while rest.len() > 0 and not fits(rest.join() + "…") { let _ = rest.pop() }
     shown.push(rest.join("") + "…")
@@ -82,10 +84,12 @@
         v(1mm)
       }
       set text(size: 8pt, fill: rgb("#6b7280"))
+      // The footer text takes the width the number and page counter leave, and is never cut.
       grid(
-        columns: (100mm, 1fr),
+        columns: (1fr, auto),
+        column-gutter: 6mm,
         align: (left, right),
-        if letterhead { bounded(tokens.footer_text, 100mm, 1) } else { d.footer.label },
+        if letterhead { layout(cell => bounded(tokens.footer_text, cell.width, none)) } else { d.footer.label },
         {
           if letterhead { d.footer.label; linebreak() }
           if d.footer.page_numbers { page-counter(d.locale) }

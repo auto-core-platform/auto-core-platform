@@ -1,3 +1,4 @@
+import { PAYER_SOURCES, type PayerSource } from '../workshop-order-payer.js';
 export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';
@@ -146,6 +147,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   bill_to_customer_id?: string | null;
 
+  @ApiProperty({
+    enum: PAYER_SOURCES,
+    required: false,
+    description:
+      'Only in the answer to a create: where the payer came from. Absent when a taken-over appointment keeps its payer.',
+  })
+  bill_to_source?: PayerSource;
+
   @ApiProperty()
   vehicle_id!: string;
 
@@ -180,9 +189,43 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
     required: false,
     nullable: true,
     description:
+      'When the customer brings the car; null = start of the work (AUT-4622).',
+  })
+  bring_at?: string | Date | null;
+
+  @ApiProperty({ type: Boolean, required: false })
+  bring_at_manual?: boolean;
+
+  @ApiProperty({ type: Boolean, required: false })
+  customer_waits?: boolean;
+
+  @ApiProperty({ type: Boolean, required: false })
+  key_drop?: boolean;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
       'When the vehicle was handed to the customer; null = not handed over (AUT-2650).',
   })
   vehicle_handed_over_at?: string | Date | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description: 'Set while the customer has the car (AUT-4621).',
+  })
+  car_with_customer_since?: string | Date | null;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description: 'The car has left with the customer at least once (AUT-4621).',
+  })
+  has_car_visits?: boolean;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   vehicle_handed_over_by?: string | null;
@@ -382,4 +425,12 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'Ready-for-pickup email state when the order is COMPLETED (AUT-357). Null while the job is still open.',
   })
   ready_email_notice?: WorkshopReadyEmailNoticeDto | null;
+
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'AUT-4624: customers whose current block was lifted for this order with a reason. Order detail only.',
+  })
+  block_exception_customer_ids?: string[];
 }

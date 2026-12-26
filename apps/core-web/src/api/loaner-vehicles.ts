@@ -1,5 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { workshopKeys } from './workshop'
 
@@ -69,7 +69,7 @@ export const loanerKeys = {
     [...loanerKeys.all, 'damage-photo', vehicleId, damageId] as const,
   lastReturn: (id: string) => [...loanerKeys.all, 'last-return', id] as const,
   lastOdometer: (id: string) => [...loanerKeys.all, 'last-odometer', id] as const,
-  returnCost: (id: string) => [...loanerKeys.all, 'return-cost', id] as const,
+  returnCost: (id: string, returnedAt = '') => [...loanerKeys.all, 'return-cost', id, returnedAt] as const,
   overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
   notPickedUp: (asOf?: string) => [...loanerKeys.all, 'not-picked-up', asOf ?? ''] as const,
 }
@@ -229,14 +229,16 @@ export function useLoanerDamagePhoto(vehicleId: string, damageId: string, enable
   });
 }
 
-export function useLoanerReturnCostPreview(id: string | null) {
+export function useLoanerReturnCostPreview(id: string | null, returnedAt?: string) {
   return useQuery<LoanerReturnCostPreview>({
-    queryKey: loanerKeys.returnCost(id ?? ''),
+    queryKey: loanerKeys.returnCost(id ?? '', returnedAt),
     enabled: Boolean(id),
     gcTime: 0,
+    // Keeps the shown proposal while the one for another return time loads.
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       return fetchJsonWithAuth(
-        `${LOANER_BOOKINGS_API}/${id}/return-cost-preview`,
+        `${LOANER_BOOKINGS_API}/${id}/return-cost-preview${returnedAt ? `?${new URLSearchParams({ returnedAt })}` : ''}`,
         "Failed to fetch loaner return cost",
       );
     },

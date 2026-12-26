@@ -335,9 +335,9 @@ The owners must add exact columns, enum sets, signs, reference resolution, raw-b
               "year_month": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
               "doc_type": { "enum": ["INVOICE", "CREDIT_MEMO"] },
               "row_count": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
-              "net": { "$ref": "#/$defs/amount" },
-              "vat": { "$ref": "#/$defs/amount" },
-              "gross": { "$ref": "#/$defs/amount" }
+              "net": { "$ref": "#/$defs/signedAmount" },
+              "vat": { "$ref": "#/$defs/signedAmount" },
+              "gross": { "$ref": "#/$defs/signedAmount" }
             }
           }
         }
@@ -358,7 +358,7 @@ Cross-field checks, in addition to the schema:
 - `source_system == source_name + ':' + source_company_code`; context must match the approved company/legal-entity assignment. Unsupported format_version fails before row parsing. Rehearsals may be extracted before cutover; do not require extracted_at and cutover_date to coincide.
 - `files[].name` is unique. Actual file set equals that list. SHA-256 is lowercase hex over **exact received bytes**, including BOM/line endings if present, before decoding/normalization. No self-hash for manifest; persist a SHA-256 of its original bytes separately with the future migration run.
 - Parse each CSV with the contract rules; computed logical count must equal row_count. counts_by_type must contain exactly each listed CSV basename without `.csv`, and the corresponding count must equal row_count. Counts are **supplied rows before GDPR skips or target apply actions**, not CREATE counts. Document-type-specific row counts are carried separately in document_totals.
-- stock_value is null iff stock_opening.csv is absent; otherwise it is a string including `0.00` for an empty file. Recompute with the row-rounding rule above. open_items follows the same null/absence rule and uses signed outstanding receivables (credit balances negative). Historical INVOICE and CREDIT_MEMO document totals are separate positive-magnitude buckets by original document year-month; credits are not negated twice. For each bucket gross = net + vat. Only original source amounts are totaled; do not recompute historical VAT from today's rates.
+- stock_value is null iff stock_opening.csv is absent; otherwise it is a string including `0.00` for an empty file. Recompute with the row-rounding rule above. open_items follows the same null/absence rule and uses signed outstanding receivables (credit balances negative). Historical INVOICE and CREDIT_MEMO document totals are separate signed (normally positive) buckets by original document year-month; credits are not negated twice. For each bucket gross = net + vat. Only original source amounts are totaled; do not recompute historical VAT from today's rates.
 - document_totals must be empty if legacy_documents.csv is absent or contains no INVOICE/CREDIT_MEMO rows. Otherwise there must be exactly one bucket per present `(year_month, doc_type)`, with its exact count and sums; no missing, duplicate or extra bucket. History/open-item validation is enabled only when the owning contracts are complete. No unsupported file can pass on the strength of declared totals alone.
 - Hash/count/enum/header/reference/control-total mismatch blocks dry-run acceptance/apply. Report expected and actual totals with no tolerance; currency is EUR throughout. Keep separate bundles if a source company has unsupported non-EUR balances; no implicit conversion or mixed-currency summation.
 

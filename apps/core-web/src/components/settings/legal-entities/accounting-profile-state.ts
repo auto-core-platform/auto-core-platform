@@ -1,3 +1,4 @@
+import { PURCHASE_COST_TYPES, type PurchaseCostType } from '@/features/purchase-bills/cost-type'
 import { RZL_PROFILE_CODE } from '../accounting-export-target-label'
 import {
   buildDatevSerializerParams,
@@ -37,6 +38,16 @@ export type CustomerPaymentFormValues = {
   customerOffsetAccount: string
 }
 
+export type CostTypeAccountValues = Record<PurchaseCostType, string>
+
+function toCostTypeAccountValues(
+  stored: AccountingSerializerParams['purchaseCostTypeAccounts'],
+): CostTypeAccountValues {
+  return Object.fromEntries(
+    PURCHASE_COST_TYPES.map((type) => [type, stored?.[type] ?? '']),
+  ) as CostTypeAccountValues
+}
+
 export type ProfileFormState = CustomerPaymentFormValues & {
   advisorNumber: string
   clientNumber: string
@@ -55,6 +66,7 @@ export type ProfileFormState = CustomerPaymentFormValues & {
   rzlSteuercodeVat10: string
   rzlTaxCaseSteuercodes: Partial<Record<TaxCaseSteuercodeKey, string>>
   purchaseExpenseAccount: string
+  purchaseCostTypeAccounts: CostTypeAccountValues
   vehiclePurchaseStockAccount: string
   vehiclePurchaseSellerAccount: string
   vehicleWorkAccount: string
@@ -91,6 +103,7 @@ function splitAccountParams(params: AccountingSerializerParams) {
   const rest = { ...params }
   delete rest.rzl
   delete rest.datev
+  delete rest.purchaseCostTypeAccounts
   const accounts = {
     purchaseExpenseAccount: '',
     vehiclePurchaseStockAccount: '',
@@ -122,6 +135,7 @@ export function toProfileFormState(profile: AccountingProfileRecord): ProfileFor
   return {
     ...accounts,
     serializerParamsRest,
+    purchaseCostTypeAccounts: toCostTypeAccountValues(profile.serializer_params.purchaseCostTypeAccounts),
     advisorNumber: profile.advisor_number ?? '',
     clientNumber: profile.client_number ?? '',
     accountLength:
@@ -178,6 +192,9 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
   const base: AccountingSerializerParams = {
     ...form.serializerParamsRest,
     purchaseExpenseAccount: blankToNull(form.purchaseExpenseAccount),
+    purchaseCostTypeAccounts: Object.fromEntries(
+      PURCHASE_COST_TYPES.map((type) => [type, blankToNull(form.purchaseCostTypeAccounts[type])]),
+    ),
     vehiclePurchaseStockAccount: blankToNull(form.vehiclePurchaseStockAccount),
     vehiclePurchaseSellerAccount: blankToNull(form.vehiclePurchaseSellerAccount),
     vehicleWorkAccount: blankToNull(form.vehicleWorkAccount),

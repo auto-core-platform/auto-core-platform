@@ -63,8 +63,10 @@ describe('PurchaseController', () => {
       bic: null,
       bank_confirmation_id: null,
       payment_term_days: null,
+      claim_follow_up_days: null,
       skonto_days: null,
       skonto_percent: null,
+      default_cost_type: null,
       phonetic_codes: [],
       phone: null,
       contacts: [],
@@ -390,6 +392,7 @@ describe('PurchaseController', () => {
       expect(service.deleteItemFromPurchaseOrder).toHaveBeenCalledWith(
         'po-1',
         'item-1',
+        false,
       );
     });
   });

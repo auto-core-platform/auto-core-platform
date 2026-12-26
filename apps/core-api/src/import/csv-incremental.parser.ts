@@ -1,4 +1,5 @@
 import { StringDecoder } from 'node:string_decoder';
+import { createCsvQuoteGuard } from './csv-quote-guard.js';
 import { csvRecordEnd } from './csv-record-bytes.js';
 import {
   detectDelimiterFromHeaderLine,
@@ -71,17 +72,21 @@ export class CsvIncrementalParser {
   private headerLineRaw = '';
   private headerInQuotes = false;
   private headers: string[] | null = null;
+  private readonly quoteGuard = createCsvQuoteGuard();
 
   feedChunk(chunk: Buffer): string[][] {
-    const text = this.decoder
-      .write(chunk)
-      .replace(/\r\n/g, '\n')
-      .replace(/\r/g, '\n');
+    const decoded = this.decoder.write(chunk);
+    this.quoteGuard.feed(decoded);
+    const text = decoded.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     return this.consumeText(text);
   }
 
+  /** Throws when the input ends inside a quoted cell. */
   finish(): string[][] {
-    const tail = this.decoder.end().replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    const decoded = this.decoder.end();
+    this.quoteGuard.feed(decoded);
+    this.quoteGuard.assertClosed();
+    const tail = decoded.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
     const rows = tail.length > 0 ? this.consumeText(tail) : [];
     if (
       this.walkState.currentCell.length > 0 ||

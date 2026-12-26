@@ -167,6 +167,17 @@ describe('WorkshopAppointmentConfirmationService.send', () => {
     );
   });
 
+  it('confirms the next visit of an order whose car is with the customer (AUT-4621)', async () => {
+    const { service, outbox } = build({
+      order: order({
+        status: 'IN_PROGRESS',
+        car_with_customer_since: new Date(),
+      }),
+    });
+    await service.send('order-1');
+    expect(outbox.enqueueInTx).toHaveBeenCalledTimes(1);
+  });
+
   it('answers 404 for an order outside the tenant or site', async () => {
     const { service, outbox } = build({ order: null });
     await expect(service.send('order-1')).rejects.toBeInstanceOf(

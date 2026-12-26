@@ -167,34 +167,38 @@ export function calculateTotalDifference(documentTotal: string, grandTotal: numb
   return (Math.round(entered * 100) - Math.round(grandTotal * 100)) / 100
 }
 
+/** An order line with nothing delivered and unbilled: it is billed before the goods (AUT-4594). */
+const isAwaitedOnly = (item: UnbilledReceiptItem) => item.quantityPending <= 0 && (item.quantityAwaited ?? 0) > 0
+
+/** Counts one order line into the summary of its order. */
+function addToSummary(summary: ReceiptSummary, item: UnbilledReceiptItem): void {
+  if (isAwaitedOnly(item)) summary.awaitedLineCount = (summary.awaitedLineCount ?? 0) + 1
+  else summary.lineCount += 1
+  summary.pendingQuantity += item.quantityPending
+  summary.pendingAmount += item.quantityPending * (item.lastUnitCost ?? 0)
+  summary.priceEstimated ||= Boolean(item.priceEstimated)
+  // Lines of one order can arrive on different delivery notes.
+  summary.deliveryNoteNumbers = [...new Set([...summary.deliveryNoteNumbers, ...(item.deliveryNoteNumbers ?? [])])]
+  if (!summary.units.includes(item.unit)) summary.units = [...summary.units, item.unit].sort()
+}
+
 export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): ReceiptSummary[] {
   const grouped = new Map<string, ReceiptSummary>()
 
   for (const item of unbilledItems) {
-    const existing = grouped.get(item.purchaseOrderId)
-    const pendingAmount = item.quantityPending * (item.lastUnitCost ?? 0)
-
-    if (existing) {
-      existing.lineCount += 1
-      existing.pendingQuantity += item.quantityPending
-      existing.pendingAmount += pendingAmount
-      existing.priceEstimated ||= Boolean(item.priceEstimated)
-      // Lines of one order can arrive on different delivery notes.
-      existing.deliveryNoteNumbers = [...new Set([...existing.deliveryNoteNumbers, ...(item.deliveryNoteNumbers ?? [])])]
-      if (!existing.units.includes(item.unit)) existing.units = [...existing.units, item.unit].sort()
-    } else {
-      grouped.set(item.purchaseOrderId, {
-        id: item.purchaseOrderId,
-        number: item.purchaseOrderNumber,
-        siteName: item.siteName ?? null,
-        lineCount: 1,
-        pendingQuantity: item.quantityPending,
-        pendingAmount,
-        units: [item.unit],
-        deliveryNoteNumbers: item.deliveryNoteNumbers ?? [],
-        priceEstimated: Boolean(item.priceEstimated),
-      })
+    const summary = grouped.get(item.purchaseOrderId) ?? {
+      id: item.purchaseOrderId,
+      number: item.purchaseOrderNumber,
+      siteName: item.siteName ?? null,
+      lineCount: 0,
+      pendingQuantity: 0,
+      pendingAmount: 0,
+      units: [],
+      deliveryNoteNumbers: [],
+      priceEstimated: false,
     }
+    addToSummary(summary, item)
+    grouped.set(item.purchaseOrderId, summary)
   }
 
   return Array.from(grouped.values()).sort((a, b) => a.number.localeCompare(b.number))
@@ -258,6 +262,7 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     taxRate: Number(line.tax_rate),
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
     ...exportTaxRateOf(line.export_tax_rate),
+    ...(line.cost_type === undefined ? {} : { costType: line.cost_type }),
   }))
 }
 
@@ -267,8 +272,12 @@ function exportTaxRateOf(value: unknown): Pick<BillLine, 'exportTaxRate'> {
   return rate === 19 || rate === 7 ? { exportTaxRate: rate } : {}
 }
 
-export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
-  return lines.map((line) => ({
+/** `supplierDefault` is what the form shows for a line without a choice; it is saved as shown. */
+export function buildInvoiceItems(
+  lines: BillLine[],
+  supplierDefault?: BillLine['costType'],
+): PurchaseInvoiceLineDto[] {
+  return lines.map(({ costType = supplierDefault, ...line }) => ({
     purchaseOrderItemId: line.purchaseOrderItemId,
     description: line.description.trim(),
     quantity: Number(line.quantity),
@@ -276,6 +285,8 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     taxRate: Number(line.taxRate),
     taxCode: line.taxCode,
     ...(line.exportTaxRate != null ? { exportTaxRate: line.exportTaxRate } : {}),
+    // Still unknown (supplier not loaded) is left out: the API then presets its default.
+    ...(costType === undefined ? {} : { costType }),
   }))
 }
 
@@ -311,16 +322,6 @@ export function appendFreeTextLine(
 /** True when both yyyy-MM-dd dates are set and the due date lies before the bill date. */
 export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): boolean {
   return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
-}
-
-/** Quantity above the delivered quantity of a receipt line (AUT-1547); null when within it. */
-export function getOverDelivery(line: BillLine): { max: number; excess: number } | null {
-  if (typeof line.maxQuantity !== 'number' || line.quantity <= line.maxQuantity) return null
-  return { max: line.maxQuantity, excess: line.quantity - line.maxQuantity }
-}
-
-export function hasOverDelivery(lines: BillLine[]): boolean {
-  return lines.some((line) => getOverDelivery(line) !== null)
 }
 
 /** A price must be typed in for manual lines and for receipt lines whose order line has no price (EK fehlt). */

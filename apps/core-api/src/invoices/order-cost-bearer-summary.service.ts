@@ -61,7 +61,10 @@ function countsNow(invoice: InvoiceRow, billingRound: number): boolean {
   );
 }
 
-/** A bearer's invoices win over the preview; cancelled ones are not counted. */
+/**
+ * A bearer's live invoices (cancelled ones are not counted) plus the preview of what has no invoice yet:
+ * the preview holds only lines a new draft would bill.
+ */
 export function buildCostBearerGroups(
   preview: PlannedGroup[],
   invoices: InvoiceRow[],
@@ -69,27 +72,24 @@ export function buildCostBearerGroups(
 ): OrderCostBearerGroupDto[] {
   const counting = invoices.filter((i) => countsNow(i, billingRound));
   return BEARER_ORDER.flatMap((bearer) => {
-    const planned = preview.find((group) => group.costBearer === bearer);
+    const open = preview.filter((group) => group.costBearer === bearer);
     const own = counting.filter((invoice) => invoice.cost_bearer === bearer);
-    if (!planned && own.length === 0) return [];
-    const live = own.filter((i) => i.status !== InvoiceStatus.CANCELLED);
-    const amounts =
-      live.length > 0 || !planned
-        ? live
-        : [
-            {
-              total_net: new Prisma.Decimal(planned.totals.totalNet),
-              total_tax: new Prisma.Decimal(planned.totals.totalTax),
-              total_gross: new Prisma.Decimal(planned.totals.totalGross),
-            },
-          ];
+    if (open.length === 0 && own.length === 0) return [];
+    const amounts = [
+      ...own.filter((i) => i.status !== InvoiceStatus.CANCELLED),
+      ...open.map(({ totals }) => ({
+        total_net: new Prisma.Decimal(totals.totalNet),
+        total_tax: new Prisma.Decimal(totals.totalTax),
+        total_gross: new Prisma.Decimal(totals.totalGross),
+      })),
+    ];
     return [
       {
         cost_bearer: bearer,
         total_net: sumMoney(amounts.map((a) => a.total_net)),
         total_tax: sumMoney(amounts.map((a) => a.total_tax)),
         total_gross: sumMoney(amounts.map((a) => a.total_gross)),
-        payer_missing: own.length === 0 && planned?.payerMissing === true,
+        payer_missing: open.some((group) => group.payerMissing),
       },
     ];
   });

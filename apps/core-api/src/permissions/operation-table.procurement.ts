@@ -287,6 +287,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'PurchaseInvoiceController.postingLock': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'PurchaseInvoiceController.duplicateCheck': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -338,6 +343,12 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     'site',
     ['fiscal_lock', 'business_state'],
   ),
+  'PurchaseInvoiceController.returnToVendor': op(
+    'purchase.invoice.post',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['business_state'],
+  ),
   'PurchaseInvoiceController.copyAsDraft': op(
     'purchase.invoice.create',
     BACK_OFFICE_ACCOUNTING,
@@ -369,6 +380,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
   ),
   // AUT-2779 supplier credit notes: recorded like bills, offset like payments.
   'VendorCreditNoteController.list': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'VendorCreditNoteController.expected': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',

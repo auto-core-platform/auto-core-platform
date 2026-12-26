@@ -186,6 +186,8 @@
       "toggleHint": "Pro Kostenträger und Empfänger entsteht eine eigene Rechnung mit eigener Nummer. Interne Arbeit bekommt keine Rechnung. Nur der Inhaber kann das ändern.",
       "ownerOnly": "Nur Inhaber",
       "payers": {
+        "company": "Firma",
+        "allCompanies": "Alle Firmen",
         "title": "Empfänger Garantie und Kulanz",
         "info": "Diesen Empfänger (z. B. Importeur) bekommen Garantie- und Kulanzpositionen. Eine Marke hat Vorrang vor „Alle Marken“. Ohne Empfänger ist die Rechnung gesperrt.",
         "bearer": "Kostenträger",
@@ -548,7 +550,7 @@
     "createButton": "Margenregel",
     "priceJump": {
       "title": "Schwellenwert für Preissprünge",
-      "infoText": "Warnung im Preislisten-Import, wenn sich der VK um mehr als diesen Wert ändert.",
+      "infoText": "Warnung im Preislisten-Import, wenn sich der VK netto um mehr als diesen Wert ändert.",
       "infoAria": "Hinweis zum Schwellenwert anzeigen",
       "label": "Schwellenwert (%)",
       "save": "Schwellenwert speichern",
@@ -559,7 +561,7 @@
       "title": "Regeln",
       "description": "Regeln werden von oben nach unten (niedrigste Priorität zuerst) ausgewertet. Die erste passende Regel greift.",
       "infoAria": "Auswertungsregel anzeigen",
-      "appliesTo": "Wirkt bei: Preislisten-Import, Artikel anlegen/bearbeiten, Lager-Wareneingang."
+      "appliesTo": "Wirkt bei: Preislisten-Import, Artikel anlegen/bearbeiten, Lager-Wareneingang. Gerundet wird der Bruttopreis; gespeichert wird der VK netto."
     },
     "columns": {
       "sortPriorityAria": "Priorität sortieren",
@@ -567,9 +569,9 @@
       "name": "Bezeichnung",
       "brand": "Marke",
       "revenueGroup": "Erlösgruppe",
-      "costRange": "EK-Bereich",
+      "costRange": "EK-Bereich netto",
       "markup": "Aufschlag",
-      "useRrp": "UVP verwenden",
+      "useRrp": "UVP verwenden (brutto/netto)",
       "rounding": "Rundung",
       "status": "Status",
       "actions": "Aktionen"
@@ -606,10 +608,10 @@
       "allBrands": "Alle Marken",
       "revenueGroup": "Erlösgruppe (optional)",
       "allRevenueGroups": "Alle Erlösgruppen",
-      "costMin": "Von (€)",
-      "costMax": "Bis unter (€)",
-      "rounding": "Rundungsstrategie",
-      "useSupplierRrp": "UVP des Lieferanten bevorzugen (falls vorhanden)",
+      "costMin": "EK netto von (€)",
+      "costMax": "EK netto bis unter (€)",
+      "rounding": "Rundung (Bruttopreis)",
+      "useSupplierRrp": "UVP des Lieferanten bevorzugen (brutto/netto laut Import)",
       "active": "Margenregel aktiv",
       "saveChanges": "Änderungen speichern",
       "create": "Regel erstellen",
@@ -628,7 +630,7 @@
       "WHOLE_EURO": "Voller Euro"
     },
     "zeroMarkup": {
-      "title": "0 % Aufschlag: Verkaufspreis = Einkaufspreis",
+      "title": "0 % Aufschlag: VK netto = EK netto",
       "confirm": "Mit 0 % speichern"
     },
     "toast": {
@@ -652,8 +654,8 @@
     },
     "preview": {
       "title": "Probe-Rechnung",
-      "cost": "Einkaufspreis (€)",
-      "rrp": "UVP (optional)",
+      "cost": "Einkaufspreis netto (€)",
+      "rrp": "UVP brutto (optional)",
       "brand": "Marke (optional)",
       "revenueGroup": "Erlösgruppe (optional)",
       "submit": "Berechnen",
@@ -664,8 +666,9 @@
       "resultLabel": "Ergebnis der Probe",
       "resultNoRule": "Keine Regel greift.",
       "resultNoPrice": "Regel „{{name}}“ greift – ohne UVP kein Preis.",
-      "resultMarkup": "Regel „{{name}}“ greift: {{cost}} × {{factor}} = {{raw}} → gerundet ({{rounding}}) {{retail}}",
-      "resultRrp": "Regel „{{name}}“ greift: UVP {{raw}} → gerundet ({{rounding}}) {{retail}}"
+      "resultMarkup": "Regel „{{name}}“ greift: {{cost}} × {{factor}} = {{raw}} netto, {{rawGross}} brutto ({{rate}} % USt)",
+      "resultRrp": "Regel „{{name}}“ greift: UVP {{rawGross}} brutto ({{rate}} % USt)",
+      "resultFinal": "Gerundet ({{rounding}}): {{gross}} brutto · VK {{retail}} netto"
     }
   },
   "apiKeys": {
@@ -674,6 +677,7 @@
     "searchPlaceholder": "API-Schlüssel suchen…",
     "emptyState": "Noch keine API-Schlüssel vorhanden. Legen Sie einen an, um eine Integration anzubinden.",
     "unknownCreator": "Unbekannter Ersteller",
+    "createdByLocked": "Angelegt von {{user}} (gesperrt)",
     "never": "Nie",
     "columns": {
       "name": "Name",
@@ -1554,13 +1558,18 @@
     "breakRemoveAria": "Pause entfernen {{day}}",
     "breakStartAria": "Pausenbeginn {{day}}",
     "breakEndAria": "Pausenende {{day}}",
-    "copyToWeekdays": "Mo auf Mo–Fr übernehmen"
+    "copyToWeekdays": "Mo auf Mo–Fr übernehmen",
+    "bringTimeDefault": "Bringzeit",
+    "bringTimeHint": "Leer = wie Arbeitsbeginn",
+    "bringLimit": "Autos je 15 Minuten",
+    "bringLimitHint": "Leer = kein Limit"
   },
   "labor": {
     "categories": {
       "title": "Arbeitskategorien",
       "loading": "Kategorien werden geladen…",
       "empty": "Keine Kategorien vorhanden. Mit Formular anlegen.",
+      "emptyReadOnly": "Keine Kategorien",
       "notSet": "Nicht festgelegt",
       "invalidRate": "Ungültiges Format für den Stundensatz",
       "invalidCostRate": "Ungültiges Format für den Kostensatz",
@@ -2058,6 +2067,12 @@
       "deactivate": "Mitglied deaktivieren",
       "reactivate": "Mitglied reaktivieren",
       "resendInvite": "Einladung erneut senden",
+      "apiKeys": {
+        "active_one": "Diese Person hat {{count}} aktiven API-Schlüssel angelegt.",
+        "active_other": "Diese Person hat {{count}} aktive API-Schlüssel angelegt.",
+        "loadFailed": "API-Schlüssel nicht prüfbar.",
+        "review": "Jetzt prüfen"
+      },
       "lock": {
         "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
         "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."
@@ -2407,6 +2422,19 @@
         },
         "paymentAccountLabel": "Bank- oder Geldtransitkonto",
         "offsetAccountLabel": "Verrechnungskonto Guthaben"
+      },
+      "costTypeAccounts": {
+        "title": "Konten je Kostenart",
+        "infoAria": "Info zu Kostenarten",
+        "info": "Der Export bucht jede Position auf das Konto ihrer Kostenart. Ohne Kostenart oder ohne Konto gilt das Aufwandskonto oben. Positionen mit Bestellung sind immer Ersatzteile.",
+        "fields": {
+          "PARTS": "Ersatzteile",
+          "FREIGHT": "Fracht",
+          "RENT": "Miete",
+          "ENERGY": "Energie",
+          "EXTERNAL_SERVICE": "Fremdleistung",
+          "OTHER": "Sonstiges"
+        }
       }
     },
     "shopSupplies": {
@@ -2841,7 +2869,10 @@
         "useAsPartPrice": "Auch als Teilepreis übernehmen",
         "useAsPartPriceHintLabel": "Zum Teilepreis",
         "useAsPartPriceHint": "Den Preis eines Teils ändert sonst nur die Liste des Lieferanten seiner Marke.",
-        "includeReturnedHistory": "Rückgaben (letzte 12 Monate)"
+        "includeReturnedHistory": "Rückgaben (letzte 12 Monate)",
+        "rrpBasis": "UVP in der Datei",
+        "rrpGross": "UVP ist brutto",
+        "rrpNet": "UVP ist netto"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
@@ -2931,7 +2962,7 @@
         "create": "Neu",
         "update": "Aktualisieren",
         "skip": "Überspringen",
-        "belowCost": "VK unter EK",
+        "belowCost": "VK netto unter EK netto",
         "noMarkup": "Ohne Aufschlag"
       },
       "errorRowsCsv": "Fehlerzeilen CSV",
@@ -3163,8 +3194,8 @@
       },
       "prices": {
         "title": "Preise",
-        "cost": "EK",
-        "retail": "VK",
+        "cost": "EK netto",
+        "retail": "VK netto",
         "removed": "Neuer Artikel wird entfernt"
       }
     }
@@ -3942,8 +3973,8 @@
       "any": "Alle",
       "choose": "Bitte wählen",
       "basis": "Basis",
-      "basisSales": "Verkaufspreis",
-      "basisCost": "Einkaufspreis",
+      "basisSales": "Verkaufspreis netto",
+      "basisCost": "Einkaufspreis netto",
       "basisList": "Preisliste",
       "priceList": "Preisliste",
       "markup": "Aufschlag %",
@@ -3960,7 +3991,7 @@
       "run": "Testen",
       "failed": "Teil nicht gefunden.",
       "result": "{{price}}, Rabatt {{discount}} % · {{rule}}",
-      "commonPrice": "Normaler Verkaufspreis",
+      "commonPrice": "Normaler Verkaufspreis netto",
       "belowCost": "Unter dem Einkaufspreis",
       "noPrice": "Das Teil hat keinen Preis.",
       "skipped": {

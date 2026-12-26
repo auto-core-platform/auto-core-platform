@@ -285,6 +285,15 @@ export class CreateCustomerDto {
   show_parts_discount?: boolean;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'AUT-4587: offered first as payer of warranty and goodwill work.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  is_warranty_payer?: boolean;
+
+  @ApiPropertyOptional({
     description: 'As payer, this customer wants an order number (AUT-4588).',
   })
   @ValidateIf((_, value) => value !== undefined)

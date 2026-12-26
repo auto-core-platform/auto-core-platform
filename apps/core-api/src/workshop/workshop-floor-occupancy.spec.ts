@@ -1,6 +1,6 @@
 import { WorkshopOrderStatus } from '@prisma/client';
 import { toCapacityOrderRows } from './workshop-capacity.helpers.js';
-import { floorOccupancy } from './workshop-floor-occupancy.js';
+import { floorOccupancy, isCarOnFloor } from './workshop-floor-occupancy.js';
 import {
   buildPlannerBookings,
   type PlannerBookableOrder,
@@ -106,6 +106,13 @@ describe('AUT-2409 floor occupancy', () => {
       const order = overdueOrder({ status: WorkshopOrderStatus.SCHEDULED });
       expect(floorOccupancy(order, TODAY_WINDOW, NOW)?.overdueSince).toBeNull();
     });
+  });
+
+  it('AUT-4621: a car the customer took along is not on the floor', () => {
+    expect(isCarOnFloor(overdueOrder())).toBe(true);
+    expect(isCarOnFloor(overdueOrder({ car_with_customer_since: NOW }))).toBe(
+      false,
+    );
   });
 
   describe('slot search', () => {

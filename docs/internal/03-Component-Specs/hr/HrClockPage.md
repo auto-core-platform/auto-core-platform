@@ -44,12 +44,12 @@ Reuse the Settings employees DataTable. Additional columns:
 
 | Column | Control |
 |--------|---------|
-| Hire date | Inline date, save-on-blur (`hiredOn`). OWNER/ADMIN only; SALES read-only. |
-| Leave allowance | Inline int ≥ 0 (`annualLeaveMinutes`). OWNER/ADMIN only; SALES read-only. |
+| Hire date | Inline date, save-on-blur (`hiredOn`). OWNER/ADMIN only; hidden from SALES (AUT-3057). |
+| Leave allowance | Inline int ≥ 0 (`annualLeaveMinutes`). OWNER/ADMIN only; hidden from SALES. |
 | Remaining | Read-only computed `remainingLeaveMinutes` (with an approximate day value when available) |
 | Login | Existing linked user (unchanged) |
 
-Search includes name, role, hire date, remaining. Row click opens a sheet with the same fields plus **Carryover (this year)** (minutes, OWNER/ADMIN, `PATCH /api/hr/employees/:id/leave-balance` `{ year: leaveBalanceYear, carryoverMinutes }`). Right-click Delete unchanged.
+Search includes name, role, hire date, remaining. Row click opens a sheet with the same fields plus **Carryover (this year)** (minutes, OWNER/ADMIN, `PATCH /api/hr/employees/:id/leave-balance` `{ year: leaveBalanceYear, carryoverMinutes }`). Right-click Delete unchanged. SALES sees only name, role and status, without the sheet (AUT-3057).
 
 Settings → Employees renders this same table so there is not a second roster.
 

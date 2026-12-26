@@ -1,7 +1,10 @@
+import { describe, expect, it, jest } from '@jest/globals';
 import { Prisma, PurchaseTaxCode } from '@prisma/client';
+import type { PrismaService } from '../../prisma/prisma.service.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import {
   buildVendorCreditNoteCandidate,
+  loadVendorCreditNoteCandidates,
   type ExportVendorCreditNote,
 } from './accounting-export-vendor-credit-notes.js';
 import { buildRzlFibuImportBookingFields } from './rzl-fibu-import.serializer.js';
@@ -22,6 +25,7 @@ function credit(
     id: 'vc-1',
     credit_number: 'GS-55',
     credit_date: new Date('2026-03-10T00:00:00.000Z'),
+    posting_date: null,
     total_amount: D('119.00'),
     tax_rate: D('19'),
     tax_code: PurchaseTaxCode.DOMESTIC,
@@ -34,6 +38,58 @@ function credit(
 }
 
 describe('supplier credit notes in the accounting export (AUT-2779)', () => {
+  it('keeps the credit date in the file and carries its own posting day (AUT-4613)', () => {
+    const late = credit({
+      posting_date: new Date('2026-04-01T00:00:00.000Z'),
+    });
+    const candidate = buildVendorCreditNoteCandidate(late, ['le-1'], DATEV);
+
+    expect(candidate).toMatchObject({
+      date: '2026-03-10',
+      periodDate: '2026-04-01',
+    });
+    expect(candidate.rows[0]).toMatchObject({
+      documentDate: '2026-03-10',
+      postingDate: '2026-04-01',
+    });
+  });
+
+  it('selects a credit by its posting day, without one by its date (AUT-4613)', async () => {
+    const findMany = jest.fn<(args: unknown) => Promise<unknown[]>>(
+      async () => [],
+    );
+    const prisma = {
+      vendorCreditNote: { findMany },
+      legalEntity: { findMany: jest.fn(async () => []) },
+    } as unknown as PrismaService;
+
+    await loadVendorCreditNoteCandidates(
+      prisma,
+      'tenant-1',
+      'le-1',
+      new Date('2026-04-01T00:00:00.000Z'),
+      new Date('2026-04-30T00:00:00.000Z'),
+      DATEV,
+    );
+
+    const april = {
+      gte: new Date('2026-04-01T00:00:00.000Z'),
+      lt: new Date('2026-05-01T00:00:00.000Z'),
+    };
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          AND: {
+            OR: [
+              { posting_date: april },
+              { posting_date: null, credit_date: april },
+            ],
+          },
+        }),
+      }),
+    );
+  });
+
   it('books its own row on the opposite side with the input tax key of the rate', () => {
     const candidate = buildVendorCreditNoteCandidate(credit(), ['le-1'], DATEV);
 

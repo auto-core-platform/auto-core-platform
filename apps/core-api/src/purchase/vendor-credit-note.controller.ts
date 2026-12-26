@@ -25,6 +25,7 @@ import { pipeline } from 'node:stream/promises';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   CreateVendorCreditNoteDto,
+  ExpectedSupplierCreditListDto,
   OffsetVendorCreditNoteDto,
   VendorCreditNoteListResponseDto,
   VendorCreditNoteResponseDto,
@@ -78,6 +79,16 @@ export class VendorCreditNoteController {
       page: positiveInt(page),
       pageSize: positiveInt(pageSize),
     });
+  }
+
+  @Get('expected')
+  @ApiOperation({
+    summary: 'Credits expected from complaints and not yet covered (AUT-4594)',
+  })
+  @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
+  @ApiOkResponse({ type: ExpectedSupplierCreditListDto })
+  expected(@Query('vendorId') vendorId?: string) {
+    return this.service.listExpected(single(vendorId));
   }
 
   @Post()

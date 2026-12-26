@@ -14,6 +14,7 @@ import { DocumentBrandingModule } from '../document-branding/document-branding.m
 import { InvoiceWorkshopDraftProposeService } from './invoice-workshop-draft-propose.service.js';
 import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
 import { InvoiceTaxCaseService } from './tax-case/invoice-tax-case.service.js';
+import { WarrantyPayerOptionsService } from './warranty-payer-options.service.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { EInvoiceValidator } from '../e-invoice/e-invoice-validator.js';
@@ -34,6 +35,7 @@ import { EInvoiceValidator } from '../e-invoice/e-invoice-validator.js';
     InvoicePreviewService,
     InvoicePreviewThrottlerGuard,
     OrderCostBearerSummaryService,
+    WarrantyPayerOptionsService,
     InvoiceSnapshotCommitService,
     InvoiceWorkshopDraftProposeService,
     InvoiceTaxCaseService,

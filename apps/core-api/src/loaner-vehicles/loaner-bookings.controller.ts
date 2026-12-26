@@ -26,6 +26,7 @@ import {
   LoanerBookingResponseDto,
   LoanerOverdueQueryDto,
   LoanerReturnCostPreviewDto,
+  LoanerReturnCostPreviewQueryDto,
   ReturnLoanerBookingDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
@@ -113,8 +114,11 @@ export class LoanerBookingsController {
 
   @Get(':id/return-cost-preview')
   @ApiOkResponse({ type: LoanerReturnCostPreviewDto })
-  returnCostPreview(@Param('id', ResourceIdPipe) id: string) {
-    return this.loanerService.getReturnCostPreview(id);
+  returnCostPreview(
+    @Param('id', ResourceIdPipe) id: string,
+    @Query() query: LoanerReturnCostPreviewQueryDto,
+  ) {
+    return this.loanerService.getReturnCostPreview(id, query.returnedAt);
   }
 
   @Post(':id/return')

@@ -248,7 +248,7 @@ describe('PurchaseOrderDetail behavior', () => {
   const setLocations = (rows: unknown[]) =>
     asMock(locationsApi.useLocations).mockReturnValue({ data: rows })
   const setUnbilled = (items: unknown[]) =>
-    asMock(purchaseInvoiceApi.useUnbilledReceipts).mockReturnValue({ data: items })
+    asMock(purchaseInvoiceApi.useUnbilledReceipts).mockReturnValue({ data: items.map((item) => ({ quantityPending: 1, ...(item as object) })) })
   const succeedWith = (mutate: ReturnType<typeof vi.fn>) =>
     mutate.mockImplementation((_vars, options) => options.onSuccess())
   const failWith = (mutate: ReturnType<typeof vi.fn>) =>

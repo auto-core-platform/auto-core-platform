@@ -55,6 +55,15 @@ export function draftPurchase(
   };
 }
 
+export const NO_LOAN = {
+  record: null,
+  declared: null,
+  split: null,
+  state: null,
+  bank_paid_on: null,
+  cancelled: false,
+};
+
 /** Sites, saved views, one vendor and the VIN pre-check (`vinInStockVehicleId` set = the VIN is dealer stock). */
 export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string | null = null) {
   for (const path of ['/api/me/sites', '/api/saved-views']) {
@@ -73,6 +82,10 @@ export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string |
       contentType: 'application/json',
       body: JSON.stringify(EMPTY_PURCHASE_CONTRACT),
     }),
+  );
+  // AUT-4601: every saved purchase reads its open financing; the default is a car without a loan.
+  await page.route(/\/api\/vehicle-purchases\/[^/]+\/loan$/, (route) =>
+    route.fulfill({ json: NO_LOAN }),
   );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/vin-check'), (route) =>
     route.fulfill({

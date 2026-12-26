@@ -6,11 +6,9 @@ import type { BillLine } from '../types'
 /** Quantity of a bill line, a text field so that "-1" and "2,5" stay as typed (AUT-3263). */
 export function PurchaseBillQuantityInput({
   line,
-  overDelivered,
   onChange,
 }: {
   line: BillLine
-  overDelivered: boolean
   onChange: (updates: Partial<BillLine>) => void
 }) {
   const { t } = useTranslation('finance')
@@ -25,7 +23,7 @@ export function PurchaseBillQuantityInput({
         aria-label={t('columns.qty')}
         aria-required
         value={quantityInputValue(line)}
-        aria-invalid={overDelivered || issue !== null}
+        aria-invalid={issue !== null}
         aria-describedby={issue ? errorId : undefined}
         className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
         onChange={(event) => onChange(quantityUpdates(event.target.value))}

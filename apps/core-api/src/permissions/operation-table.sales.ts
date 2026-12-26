@@ -164,6 +164,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoicesController.getWarrantyPayerOptions': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'InvoicesController.getPreview': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -520,17 +526,17 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'FinanceController.getRevenueGroupTaxRates': op(
     'finance.revenue_group.create',
-    BACK_OFFICE_ACCOUNTING,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'FinanceController.createRevenueGroup': op(
     'finance.revenue_group.create',
-    BACK_OFFICE_ACCOUNTING,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'FinanceController.updateRevenueGroup': op(
     'finance.revenue_group.update',
-    BACK_OFFICE_ACCOUNTING,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'DashboardRevenueController.summary': op(

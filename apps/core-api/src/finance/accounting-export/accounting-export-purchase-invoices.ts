@@ -1,4 +1,9 @@
-import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import {
+  Prisma,
+  PurchaseCostType,
+  PurchaseInvoiceStatus,
+  PurchaseTaxCode,
+} from '@prisma/client';
 import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import { DEFAULT_DATEV_PURCHASE_TAX_KEYS } from '../accounting-profile/accounting-profile.serializer-params.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
@@ -6,6 +11,7 @@ import type { AccountingExportAllocationRules } from './accounting-export-alloca
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import { billsPostedIn } from '../../purchase/purchase-posting-date.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -25,6 +31,7 @@ type PurchaseInvoiceLineFacts = {
   tax_code: PurchaseTaxCode;
   export_tax_rate?: Prisma.Decimal | null;
   line_total: Prisma.Decimal;
+  cost_type?: PurchaseCostType | null;
   purchase_order_item: {
     purchase_order: {
       site_id: string | null;
@@ -37,6 +44,8 @@ export type ExportPurchaseInvoice = {
   id: string;
   vendor_invoice_number: string;
   invoice_date: Date;
+  /** AUT-4613; absent or null = the bill date. */
+  posting_date?: Date | null;
   total_amount: Prisma.Decimal;
   legal_entity_id: string | null;
   vendor: { id: string; name: string; account_number: string | null };
@@ -99,12 +108,14 @@ export async function loadOwnedPurchaseInvoices(
       where: {
         tenant_id: tenantId,
         status: { in: EXPORTABLE_STATUSES },
-        invoice_date: buildExportDocumentDateFilter(dateFrom, dateTo),
+        // AUT-4613: the posting date decides which run holds the bill.
+        ...billsPostedIn(buildExportDocumentDateFilter(dateFrom, dateTo)),
       },
       select: {
         id: true,
         vendor_invoice_number: true,
         invoice_date: true,
+        posting_date: true,
         total_amount: true,
         legal_entity_id: true,
         vendor: { select: { id: true, name: true, account_number: true } },
@@ -117,6 +128,7 @@ export async function loadOwnedPurchaseInvoices(
             tax_code: true,
             export_tax_rate: true,
             line_total: true,
+            cost_type: true,
             purchase_order_item: {
               select: {
                 purchase_order: {
@@ -268,12 +280,27 @@ function resolveDatevThirdCountryTarget(
   return { expenseAccount: thirdCountryAccount, buKey: null, groupRate: rate };
 }
 
+/**
+ * AUT-3274: the account of the line's cost type, without one the profile's
+ * default. A line of a purchase order is parts, also on bills saved before.
+ */
+function lineExpenseAccount(
+  line: PurchaseInvoiceLineFacts,
+  rules: AccountingExportAllocationRules,
+): string {
+  const costType = line.purchase_order_item
+    ? PurchaseCostType.PARTS
+    : line.cost_type;
+  const account = costType && rules.purchaseCostTypeAccounts?.[costType];
+  return account || (rules.purchaseExpenseAccount ?? '');
+}
+
 function resolveDatevPurchaseLineTarget(
   line: PurchaseInvoiceLineFacts,
   rules: AccountingExportAllocationRules,
 ): ResolvedPurchaseLineTarget {
   const rate = line.tax_rate.toFixed(2);
-  const baseExpenseAccount = rules.purchaseExpenseAccount ?? '';
+  const baseExpenseAccount = lineExpenseAccount(line, rules);
   const keys = rules.datevPurchaseTaxKeys ?? DEFAULT_DATEV_PURCHASE_TAX_KEYS;
 
   if (line.tax_code === PurchaseTaxCode.DOMESTIC) {
@@ -328,6 +355,20 @@ function assumesExportTaxRate(
         line.export_tax_rate == null,
     )
   );
+}
+
+/** AUT-4613: the posting day of the candidate and its rows, only when it is not the document date. */
+function withPostingDate(
+  candidate: AccountingExportCandidate,
+  postingDate: Date | null | undefined,
+): AccountingExportCandidate {
+  const day = postingDate?.toISOString().slice(0, 10);
+  if (!day || day === candidate.date) return candidate;
+  return {
+    ...candidate,
+    periodDate: day,
+    rows: candidate.rows.map((row) => ({ ...row, postingDate: day })),
+  };
 }
 
 /**
@@ -407,13 +448,12 @@ function purchaseBookingText(
   return text.slice(0, room).concat(marker);
 }
 
-/** One credit row per VAT rate and tax code: creditor (Konto) against the expense account; negative sums are debit rows. */
+/** One credit row per VAT rate, tax code and expense account: creditor (Konto) against the expense account; negative sums are debit rows. */
 export function buildPurchaseInvoiceRows(
   invoice: ExportPurchaseInvoice,
   documentDate: string,
   rules: AccountingExportAllocationRules,
 ): AccountingExportBookingRow[] {
-  const fallbackExpenseAccount = rules.purchaseExpenseAccount ?? '';
   const buckets = new Map<
     string,
     {
@@ -432,7 +472,7 @@ export function buildPurchaseInvoiceRows(
       rules.countryIso === 'DE'
         ? resolveDatevPurchaseLineTarget(line, rules)
         : {
-            expenseAccount: fallbackExpenseAccount,
+            expenseAccount: lineExpenseAccount(line, rules),
             buKey: null,
             groupRate: rate,
           };
@@ -498,7 +538,7 @@ export function buildPurchaseInvoiceCandidate(
     );
   }
   const date = invoice.invoice_date.toISOString().slice(0, 10);
-  return {
+  const candidate: AccountingExportCandidate = {
     id: invoice.id,
     kind: 'PURCHASE_INVOICE',
     number: invoice.vendor_invoice_number,
@@ -517,6 +557,8 @@ export function buildPurchaseInvoiceCandidate(
         ...(line.export_tax_rate != null
           ? { exportRate: line.export_tax_rate.toFixed(2) }
           : {}),
+        // Only when set, so bills without one keep the hash they were exported with.
+        ...(line.cost_type ? { costType: line.cost_type } : {}),
         gross: line.line_total.toFixed(2),
       })),
     }),
@@ -531,6 +573,7 @@ export function buildPurchaseInvoiceCandidate(
     // Incoming bills reduce what the company earns; shown as a credit like credit notes.
     grossTotal: invoice.total_amount.neg().toFixed(2),
   };
+  return withPostingDate(candidate, invoice.posting_date);
 }
 
 /** Bills of one legal entity, plus bills without a legal entity: those are listed as blocked, never dropped (AUT-2882). */

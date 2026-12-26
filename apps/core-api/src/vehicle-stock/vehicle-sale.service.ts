@@ -18,6 +18,11 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import {
+  hasMissingLoanPapers,
+  loadTradeInLoanSplit,
+} from './loan/vehicle-loan.queries.js';
+import { toSplitDto } from './loan/vehicle-loan.mapper.js';
 import { netAmountDue } from './vehicle-trade-in.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
@@ -215,6 +220,11 @@ export class VehicleSaleService {
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
     const financing = await this.financingView(sale, tenantId, tradeIn);
     const figures = await this.previewFigures(sale, tenantId, entries);
+    const tradeInLoan = await loadTradeInLoanSplit(
+      this.prisma,
+      tenantId,
+      tradeIn,
+    );
     return {
       ...omitKaufvertragArchiveInternals(sale),
       ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
@@ -227,9 +237,16 @@ export class VehicleSaleService {
       open_internal_order: await this.findOpenInternalOrder(sale, tenantId),
       total_gross: sale.total_gross ?? sale.sale_price,
       reservation_deposit: saleReservationDeposit(sale),
+      // AUT-4601: with a loan only the seller's part of the trade-in comes off the price.
       amount_due_preview: netAmountDue(
         sale.sale_price,
-        tradeIn?.purchase_price ?? null,
+        tradeInLoan?.customerShare ?? tradeIn?.purchase_price ?? null,
+      ),
+      trade_in_loan: toSplitDto(tradeInLoan),
+      loan_papers_missing: await hasMissingLoanPapers(
+        this.prisma,
+        tenantId,
+        sale.vehicle_id,
       ),
     };
   }

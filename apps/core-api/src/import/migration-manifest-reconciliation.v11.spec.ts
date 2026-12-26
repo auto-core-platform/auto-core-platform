@@ -1,3 +1,7 @@
+import {
+  legacyDocRecord,
+  legacyLineRecord,
+} from './legacy-document-import.fixture.js';
 import { MIGRATION_MANIFEST_ERROR_CODES } from './migration-manifest.errors.js';
 import {
   headerOnlyCanonicalCsvBytes,
@@ -288,6 +292,105 @@ describe('validateMigrationManifestReconciliationV11', () => {
     expect(
       issues.some((issue) => issue.field === 'control_totals.document_totals'),
     ).toBe(true);
+  });
+
+  describe('negative legacy totals (AUT-4310)', () => {
+    // Written by hand: serializeCsv prefixes a minus with a quote character against CSV injection.
+    const csv = (
+      fileName: 'legacy_documents.csv' | 'legacy_document_lines.csv',
+      record: Record<string, string>,
+    ) => {
+      const header = headerOnlyCanonicalCsvBytes(fileName);
+      const cells = header
+        .toString('utf8')
+        .trim()
+        .split(',')
+        .map((name) => `"${(record[name] ?? '').replaceAll('"', '""')}"`);
+      return Buffer.concat([header, Buffer.from(`${cells.join(',')}\r\n`)]);
+    };
+
+    function validate(declaredNet: string) {
+      const documents = csv(
+        'legacy_documents.csv',
+        legacyDocRecord({
+          net_total: '-100.00',
+          vat_total: '-20.00',
+          gross_total: '-120.00',
+          vat_breakdown:
+            '[{"tax_code":"VAT20","vat_rate":"20.00","vat_note":null,"net":"-100.00","vat":"-20.00","gross":"-120.00"}]',
+        }),
+      );
+      const lines = csv(
+        'legacy_document_lines.csv',
+        legacyLineRecord({
+          quantity: '-1.000',
+          unit_price: '-100.00',
+          net: '-100.00',
+          vat: '-20.00',
+          gross: '-120.00',
+        }),
+      );
+      const files = {
+        'legacy_documents.csv': documents,
+        'legacy_document_lines.csv': lines,
+      };
+      const manifest = baseManifest({
+        files: Object.entries(files).map(([name, buffer]) => ({
+          name: name as keyof typeof files,
+          sha256: sha256Buffer(buffer),
+          row_count: 1,
+        })),
+        counts: { legacy_documents: 1, legacy_document_lines: 1 },
+        control_totals: {
+          counts_by_type: { legacy_documents: 1, legacy_document_lines: 1 },
+          stock_value: null,
+          open_items: null,
+          open_orders_net: null,
+          open_items_as_of: null,
+          document_totals: [
+            {
+              year_month: legacyDocRecord().doc_date.slice(0, 7),
+              doc_type: 'INVOICE',
+              row_count: 1,
+              net: declaredNet,
+              vat: '-20.00',
+              gross: '-120.00',
+            },
+          ],
+          domain_counts: {
+            vehicle_parties: null,
+            vehicle_due_dates: null,
+            vehicle_notices: null,
+            tyre_sets: null,
+            open_orders: null,
+            open_order_lines: null,
+            legacy_documents: {
+              INVOICE: 1,
+              CREDIT_MEMO: 0,
+              SERVICE_ORDER: 0,
+              QUOTE: 0,
+              WARRANTY_CLAIM: 0,
+              SERVICE_CONTRACT: 0,
+              TYRE_ORDER: 0,
+              VEHICLE_HISTORY_SUMMARY: 0,
+            },
+            open_items: null,
+          },
+        },
+      });
+      delete (manifest as Record<string, unknown>).counts;
+      return validateMigrationBundle({ manifest, files });
+    }
+
+    it('accepts signed control totals that match the source', () => {
+      expect(validate('-100.00')).toEqual([]);
+    });
+
+    it('rejects a control total with the wrong sign', () => {
+      expect(validate('100.00').map((issue) => issue.field)).toContain(
+        'control_totals.document_totals',
+      );
+    });
   });
 
   it('format 1.0 requires document_totals empty when legacy_documents.csv is absent', () => {

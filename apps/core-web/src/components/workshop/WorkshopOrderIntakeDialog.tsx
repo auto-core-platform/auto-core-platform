@@ -16,6 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { OrderPayerChoice } from './OrderPayerChoice'
+import { useIntakeOrderPayer } from '@/features/workshop/use-order-payer-choice'
 import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -69,6 +71,7 @@ import { describeIntakeCreateError } from './intake-create-error'
 import { useIntakeCreateError } from './use-intake-create-error'
 import { useSingleFlight } from './use-single-flight'
 import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
+import { PayerBlockNotice } from './PayerBlockNotice'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -177,6 +180,8 @@ export function WorkshopOrderIntakeDialog({
     customerMode,
     vehicleCustomer: orderVehicle?.customer,
     selectedCustomer,
+    orderVehicle,
+    scheduledOrderId,
   })
   const identity = useIntakeCustomerIdentity({
     activeTab,
@@ -246,6 +251,7 @@ export function WorkshopOrderIntakeDialog({
     identity.reset()
     noticeTasks.reset()
     loaner.setRequested(false)
+    payer.reset()
     commitments.reset()
     setExistingOrderConflict(null)
     clearCreateError()
@@ -289,7 +295,10 @@ export function WorkshopOrderIntakeDialog({
     navigate(`/workshop/orders/${orderId}`)
   }
 
+  const payer = useIntakeOrderPayer(activeTab, decision.takesOver, orderVehicle, blockOverride.payer.otherPayer)
+
   const orderPayload = {
+    ...payer.payload,
     ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
     ...plannedOrderPayload(planned),
     ...texts.payload,
@@ -356,6 +365,7 @@ export function WorkshopOrderIntakeDialog({
           decision.refetchOnDecisionRequired(error)
           throw error
         }
+        await payer.remember()
         await loaner.book(order.id, payload.customerId, t('orderIntake.loaner.bookFailed'))
         return order
       },
@@ -370,12 +380,14 @@ export function WorkshopOrderIntakeDialog({
         // An attempt the user cancelled must not leave its reason in a reopened dialog.
         onCreateFailed: (error) =>
           attempt === attemptRef.current &&
-          showCreateError(
-            describeIntakeCreateError(error, {
-              createFailed: t('orderIntake.toastCreateFailed'),
-              fuelLevel: t('orderIntake.errors.fuelLevel'),
-            }),
-          ),
+          // The blocked payer has its own notice.
+          (blockOverride.payer.capture(error) ||
+            showCreateError(
+              describeIntakeCreateError(error, {
+                createFailed: t('orderIntake.toastCreateFailed'),
+                fuelLevel: t('orderIntake.errors.fuelLevel'),
+              }),
+            )),
       },
     }))
   }
@@ -483,6 +495,8 @@ export function WorkshopOrderIntakeDialog({
 
           <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
 
+          <OrderPayerChoice state={payer} />
+
           <IntakeOrderFields
             t={t}
             odometerField={
@@ -521,6 +535,8 @@ export function WorkshopOrderIntakeDialog({
               onOverrideReasonChange={blockOverride.setOverrideReason}
             />
           ) : null}
+
+          <PayerBlockNotice block={blockOverride.payer} />
 
           <ScheduledOrderChoiceField decision={decision} />
 

@@ -1,6 +1,6 @@
 import type { LeaveRequest } from '@/api/hr'
 
-/** `ABSENT` is what everyone but OWNER/ADMIN sees for sick leave (privacy). */
+/** `ABSENT` is what roles without leave-management rights see for every colleague booking (privacy). */
 export type LeaveTypeValue = LeaveRequest['leaveType']
 
 export type BookableLeaveType = Exclude<LeaveTypeValue, 'ABSENT'>

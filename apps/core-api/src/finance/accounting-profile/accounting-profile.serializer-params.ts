@@ -1,5 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { TaxFreeCase } from './accounting-profile.types.js';
+import type { PurchaseCostType } from '@prisma/client';
+import { PURCHASE_COST_TYPES } from '../../purchase/purchase-cost-type.js';
 
 /** Steuercode per standard Austrian VAT rate. Values are configured per legal entity, never defaulted. */
 export type SteuercodesByRate = {
@@ -90,6 +92,8 @@ export type AccountingProfileSerializerParams = {
   stockAdjustmentAccount?: string;
   stockAdjustmentStockAccount?: string;
   purchaseExpenseAccount?: string;
+  /** AUT-3274: accounts per cost type of bill lines; a type without one books on purchaseExpenseAccount. */
+  purchaseCostTypeAccounts?: PurchaseCostTypeAccounts;
   /** AUT-4417: vehicle stock account and creditor account of private sellers. */
   vehiclePurchaseStockAccount?: string;
   vehiclePurchaseSellerAccount?: string;
@@ -103,6 +107,10 @@ export type AccountingProfileSerializerParams = {
   customerOffsetAccount?: string;
 };
 
+export type PurchaseCostTypeAccounts = Partial<
+  Record<PurchaseCostType, string | null>
+>;
+
 /** Request-side shape before parsing: a PATCH may send only some margin fields. */
 export type AccountingProfileSerializerParamsInput = {
   rzl?: RzlSerializerParams | null;
@@ -114,6 +122,7 @@ export type AccountingProfileSerializerParamsInput = {
   stockAdjustmentAccount?: string | null;
   stockAdjustmentStockAccount?: string | null;
   purchaseExpenseAccount?: string | null;
+  purchaseCostTypeAccounts?: PurchaseCostTypeAccounts | null;
   vehiclePurchaseStockAccount?: string | null;
   vehiclePurchaseSellerAccount?: string | null;
   vehicleWorkAccount?: string | null;
@@ -149,6 +158,7 @@ export function parseRoundingSerializerParams(
   | 'stockAdjustmentAccount'
   | 'stockAdjustmentStockAccount'
   | 'purchaseExpenseAccount'
+  | 'purchaseCostTypeAccounts'
   | 'vehiclePurchaseStockAccount'
   | 'vehiclePurchaseSellerAccount'
   | 'vehicleWorkAccount'
@@ -205,6 +215,7 @@ export function parseRoundingSerializerParams(
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
     ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
+    ...parsePurchaseCostTypeAccounts(value.purchaseCostTypeAccounts),
     ...(vehiclePurchaseStockAccount ? { vehiclePurchaseStockAccount } : {}),
     ...(vehiclePurchaseSellerAccount ? { vehiclePurchaseSellerAccount } : {}),
     ...(vehicleWorkAccount ? { vehicleWorkAccount } : {}),
@@ -296,6 +307,29 @@ function parseMarginTradeInAccount(
     'serializerParams.marginScheme.tradeInAccount',
   );
   return tradeInAccount ? { tradeInAccount } : {};
+}
+
+/** Unset types are left out, so an empty map is not stored at all. */
+function parsePurchaseCostTypeAccounts(
+  value: unknown,
+): Pick<AccountingProfileSerializerParams, 'purchaseCostTypeAccounts'> {
+  if (value === undefined || value === null) return {};
+  if (!isPlainObject(value)) {
+    throw new BadRequestException(
+      'serializerParams.purchaseCostTypeAccounts must be an object',
+    );
+  }
+  const accounts: PurchaseCostTypeAccounts = {};
+  for (const type of PURCHASE_COST_TYPES) {
+    const account = parseOptionalAccountDigitParam(
+      value[type],
+      `serializerParams.purchaseCostTypeAccounts.${type}`,
+    );
+    if (account) accounts[type] = account;
+  }
+  return Object.keys(accounts).length === 0
+    ? {}
+    : { purchaseCostTypeAccounts: accounts };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -672,6 +706,7 @@ function mergeAccountAndRoundingFields(
     'stockAdjustmentAccount',
     'stockAdjustmentStockAccount',
     'purchaseExpenseAccount',
+    'purchaseCostTypeAccounts',
     'vehiclePurchaseStockAccount',
     'vehiclePurchaseSellerAccount',
     'vehicleWorkAccount',

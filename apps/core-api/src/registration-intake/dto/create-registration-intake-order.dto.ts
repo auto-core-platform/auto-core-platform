@@ -21,6 +21,8 @@ export class CreateRegistrationIntakeOrderDto extends PickType(
     'scheduledEndAt',
     'scheduledOrderId',
     'createSeparate',
+    // AUT-4624: "other payer" after a refused one, on this tab too.
+    'billToCustomerId',
     'overrideCustomerBlock',
     'blockOverrideReason',
   ] as const,

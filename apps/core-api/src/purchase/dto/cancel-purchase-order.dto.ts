@@ -1,6 +1,12 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export const PURCHASE_ORDER_CANCEL_REASON_MAX = 500;
 
@@ -17,4 +23,12 @@ export class CancelPurchaseOrderDto {
   @IsNotEmpty()
   @MaxLength(PURCHASE_ORDER_CANCEL_REASON_MAX)
   reason!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Opens a complaint for goods a posted bill waits for and that are now cancelled.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  complaintForBilledGoods?: boolean;
 }

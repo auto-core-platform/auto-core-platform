@@ -98,14 +98,25 @@ export function loanSplit(
     loan_open: boolean | null;
     loan_bank: string | null;
     loan_amount: Prisma.Decimal | null;
+    /** AUT-4601: the recorded financing replaces what the seller declared. */
+    loan?: { bank: string; amount: Prisma.Decimal | null } | null;
   },
   value: Prisma.Decimal,
 ) {
-  if (!purchase.loan_open || !purchase.loan_amount) return null;
+  const open =
+    purchase.loan ?? (purchase.loan_open ? declared(purchase) : null);
+  if (!open?.amount) return null;
   return {
-    bank: purchase.loan_bank,
-    loan_amount: purchase.loan_amount.toFixed(2),
-    to_bank: Prisma.Decimal.min(purchase.loan_amount, value).toFixed(2),
-    remainder: value.sub(purchase.loan_amount).toFixed(2),
+    bank: open.bank,
+    loan_amount: open.amount.toFixed(2),
+    to_bank: Prisma.Decimal.min(open.amount, value).toFixed(2),
+    remainder: value.sub(open.amount).toFixed(2),
   };
+}
+
+function declared(purchase: {
+  loan_bank: string | null;
+  loan_amount: Prisma.Decimal | null;
+}) {
+  return { bank: purchase.loan_bank, amount: purchase.loan_amount };
 }

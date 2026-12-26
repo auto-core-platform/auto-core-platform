@@ -164,10 +164,9 @@ describe('TypstRenderer', () => {
     expect(text).not.toContain('root:x:');
   });
 
-  it('cuts decorative texts to their line limits with an ellipsis', async () => {
+  it('cuts the header text to its line limit with an ellipsis', async () => {
     const snapshot = buildSnapshot();
     snapshot.branding.tokens.header_text = `${'WWWWWWWW '.repeat(12)}ENDE`;
-    snapshot.branding.tokens.footer_text = `${'Fußzeile '.repeat(12)}ENDE`;
 
     const { pages } = await inspectPdf(
       await renderer.render({ tenantId: 'tenant-a', snapshot, logoPng }),
@@ -176,6 +175,54 @@ describe('TypstRenderer', () => {
     expect(pages[0]?.text).toContain('…');
     expect(pages[0]?.text).not.toContain('ENDE');
   });
+
+  const address =
+    'Drittfirma Linz GmbH · Landstraße 12 · 4020 Linz · UID ATU12345675';
+
+  it.each([
+    ['invoice', 'Rechnung RE2-2026-0001', `${address} · ${'x'.repeat(120)}`],
+    ['credit note', 'Stornorechnung GS2-2026-0001', `${address} · `.repeat(2)],
+    ['widest glyphs', 'Rechnung RE2-2026-0001', 'W'.repeat(120)],
+  ])(
+    'prints all 120 footer characters on every page of an %s without overlap',
+    async (_name, label, long) => {
+      const footerText = long.slice(0, 120);
+      const snapshot = buildSnapshot({
+        footer: { label, page_numbers: true },
+        blocks: [
+          itemTable(
+            Array.from({ length: 80 }, (_, index) => `Position ${index + 1}`),
+          ),
+        ],
+      });
+      snapshot.branding.tokens.footer_text = footerText;
+      const squash = (value: string) => value.replace(/\s+/g, '');
+
+      const pdf = await renderer.render({
+        tenantId: 'tenant-a',
+        snapshot,
+        logoPng,
+      });
+      const { pages } = await inspectPdf(pdf);
+      const runs = await textRuns(pdf);
+
+      expect(pages.length).toBeGreaterThan(1);
+      pages.forEach((page, index) => {
+        expect(squash(page.text)).toContain(squash(footerText));
+        expect(page.text).not.toContain('…');
+        expect(page.text).toContain(label);
+        expect(page.text).toContain(`Seite ${index + 1} von ${pages.length}`);
+        // The footer starts below the last body line and ends on the paper.
+        const onPage = runs.filter((run) => run.page === index + 1 && run.text);
+        const body = onPage.filter((run) => run.text.startsWith('Position'));
+        const footerTop = onPage.find((run) => run.text === label)?.y ?? 0;
+        expect(Math.min(...body.map((run) => run.y))).toBeGreaterThan(
+          footerTop,
+        );
+        expect(Math.min(...onPage.map((run) => run.y))).toBeGreaterThan(0);
+      });
+    },
+  );
 
   it("rejects another tenant's snapshot before any file is written", async () => {
     await expect(render({}, 'tenant-b')).rejects.toMatchObject({

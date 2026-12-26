@@ -9,7 +9,7 @@ afterEach(cleanup)
 describe('ReplacedPartNote', () => {
   it('names the ordered part and both prices when the customer price stayed', () => {
     render(<ReplacedPartNote replacesItemNo="A-1" listPrice="95.00" unitPrice={80} />)
-    expect(screen.getByTestId('replaced-part-note')).toHaveTextContent(/ersetzt A-1.*95,00.*Kunde zahlt.*80,00/)
+    expect(screen.getByTestId('replaced-part-note')).toHaveTextContent(/ersetzt A-1.*Listenpreis netto.*95,00.*VK netto.*80,00/)
   })
 
   it('renders nothing for an unchanged line', () => {

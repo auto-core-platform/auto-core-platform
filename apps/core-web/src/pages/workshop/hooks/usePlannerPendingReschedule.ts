@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { toast } from 'sonner'
-import type { PlannerMove } from '@/components/workshop/planner/planner-reschedule-notice'
+import type { PlannerMove, SavedTimes } from '@/components/workshop/planner/planner-reschedule-notice'
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
@@ -59,12 +59,22 @@ function plannerMove(input: {
   return { previousLabel: input.previousLabel, nextLabel: input.nextLabel, undo, announce }
 }
 
+/** AUT-4622: "Rückgängig" puts the bring time back as it was, without the rule or a question. */
+function bringBeforeMove(booking: PlannerBooking) {
+  return {
+    restoreBringAt: booking.bringAt ?? null,
+    restoreBringManual: Boolean(booking.bringAt && booking.bringAtManual),
+    customerWaits: booking.customerWaits ?? false,
+    keyDrop: booking.keyDrop ?? false,
+  }
+}
+
 export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: RescheduleContext) {
   const updateOrder = useUpdateWorkshopOrder()
   const [pendingMoves, setPendingMoves] = React.useState<ReadonlySet<string>>(new Set())
 
   const patchSlot = React.useCallback(
-    (orderId: string, slot: Slot, seen: SeenSlot | undefined) =>
+    (orderId: string, slot: Slot, seen: SeenSlot | undefined, bring?: ReturnType<typeof bringBeforeMove>) =>
       // mutateAsync, not mutate's callbacks: those only fire for the latest call of a hook instance.
       updateOrder.mutateAsync({
         id: orderId,
@@ -72,14 +82,15 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
         scheduledStartAt: slot.startIso,
         scheduledEndAt: slot.endIso,
         ...expectedSlotPayload(seen),
+        ...bring,
       }),
     [updateOrder],
   )
 
   const undoReschedule = React.useCallback(
-    (orderId: string, previous: Slot, moved: Slot): Promise<string | null> => {
+    (orderId: string, previous: Slot, moved: Slot, bring: ReturnType<typeof bringBeforeMove>): Promise<string | null> => {
       setPendingMoves((current) => new Set(current).add(orderId))
-      return patchSlot(orderId, previous, moved)
+      return patchSlot(orderId, previous, moved, bring)
         .then(() => {
           toast.success(t('planner.page.rescheduleUndone'))
           return null
@@ -108,7 +119,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       startIso: string,
       durationMs: number,
       /** Takes over the "moved" toast: the caller shows it via `move.announce()` once it is reachable. */
-      onMoved?: (move: PlannerMove) => void,
+      onMoved?: (move: PlannerMove, saved?: SavedTimes) => void,
       /** What the user saw when they started the change, if a dialog came in between (AUT-4121). */
       seen?: SeenSlot,
     ): Promise<boolean> => {
@@ -127,12 +138,12 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       setPendingMoves((current) => new Set(current).add(orderId))
 
       return patchSlot(orderId, next, seen ?? (before && seenSlot(before)))
-        .then(() => {
+        .then((saved) => {
           const target = slotLabel(next, context)
           const message = orderNumber
             ? t('planner.page.rescheduled', { orderNumber, target })
             : t('planner.page.rescheduledNoNumber', { target })
-          if (!previous) {
+          if (!before || !previous) {
             toast.success(message)
           } else {
             const move = plannerMove({
@@ -140,9 +151,9 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
               undoLabel: t('planner.page.undo'),
               previousLabel: slotLabel(previous, context),
               nextLabel: target,
-              revert: () => undoReschedule(orderId, previous, next),
+              revert: () => undoReschedule(orderId, previous, next, bringBeforeMove(before)),
             })
-            if (onMoved) onMoved(move)
+            if (onMoved) onMoved(move, saved)
             else move.announce()
           }
           return true

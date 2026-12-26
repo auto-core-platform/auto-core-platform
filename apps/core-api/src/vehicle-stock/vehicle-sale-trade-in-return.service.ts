@@ -8,6 +8,10 @@ import {
 } from '../finance/receivables/invoice-balance.js';
 import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
 import type { VehicleSaleTradeInReturnBlockedCode } from './dto/vehicle-sale-reversal-status.dto.js';
+import {
+  bankPaidException,
+  findBankPayment,
+} from './loan/vehicle-bank-payment.queries.js';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -28,6 +32,8 @@ const BLOCKED_MESSAGES: Record<VehicleSaleTradeInReturnBlockedCode, string> = {
     'Finish the stock preparation of the trade-in vehicle first.',
   VEHICLE_PURCHASE_REVERSAL_RESERVED:
     'Release the reservation of the trade-in vehicle first.',
+  VEHICLE_PURCHASE_REVERSAL_BANK_PAID:
+    'The bank of the trade-in vehicle was already paid.',
   FISCAL_PERIOD_LOCKED: 'The period of the trade-in receipt is locked.',
   VEHICLE_SALE_TRADE_IN_CREDIT_USED:
     'The trade-in value was already paid out or offset.',
@@ -63,6 +69,11 @@ export class VehicleSaleTradeInReturnService {
     return {
       vehicleLabel: `${purchase.year} ${purchase.make} ${purchase.model}`,
       returnBlockedCode,
+      ...(returnBlockedCode === 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID'
+        ? {
+            bankPayment: await findBankPayment(db, tenantId, purchase.id),
+          }
+        : {}),
     };
   }
 
@@ -78,6 +89,12 @@ export class VehicleSaleTradeInReturnService {
   ): Promise<() => Promise<void>> {
     const purchase = await this.loadPurchase(tx, sale, tenantId, siteIds);
     const blocked = await this.findBlock(tx, sale, purchase, tenantId);
+    if (blocked === 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID') {
+      throw bankPaidException(
+        blocked,
+        (await findBankPayment(tx, tenantId, purchase.id))!,
+      );
+    }
     if (blocked) {
       throw new ConflictException({
         code: blocked,

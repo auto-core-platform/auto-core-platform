@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next'
 import type { ParseKeys, TFunction } from 'i18next'
 import type { AccountingMappingRule } from '@/api/site-admin'
 import { getApiErrorBody, getBadRequestFields } from '@/api/api-error'
+import { PURCHASE_COST_TYPES, type PurchaseCostType } from '@/features/purchase-bills/cost-type'
 import type { DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
 import { getErrorStatus } from '@/lib/error-utils'
 import type { DatevPurchaseTaxFormValues } from './datev-purchase-tax-settings'
+import type { CostTypeAccountValues } from './legal-entities/accounting-profile-state'
 
 /** The text fields of the accounting profile form (AUT-2896). */
 type ProfileTextFields = {
@@ -35,6 +37,7 @@ type ProfileTextFields = {
 type ProfileValues = ProfileTextFields & {
   profileCode: string
   datevPurchaseTax: DatevPurchaseTaxFormValues
+  purchaseCostTypeAccounts: CostTypeAccountValues
   mappingRules: AccountingMappingRule[]
 }
 
@@ -78,6 +81,23 @@ function datevField(
     restore: (form, saved) => ({
       ...form,
       datevPurchaseTax: { ...form.datevPurchaseTax, [key]: saved.datevPurchaseTax[key] },
+    }),
+  }
+}
+
+export const costTypeAccountInputId = (type: PurchaseCostType) => `profile-cost-type-account-${type}`
+
+function costTypeField(type: PurchaseCostType): FieldSpec {
+  return {
+    id: costTypeAccountInputId(type),
+    path: `serializerParams.purchaseCostTypeAccounts.${type}`,
+    labelKey: `legalEntities.profile.costTypeAccounts.fields.${type}`,
+    rule: 'digits9',
+    shown: (form, countryIso) => showsPurchaseAccount!(form, countryIso),
+    read: (form) => form.purchaseCostTypeAccounts[type],
+    restore: (form, saved) => ({
+      ...form,
+      purchaseCostTypeAccounts: { ...form.purchaseCostTypeAccounts, [type]: saved.purchaseCostTypeAccounts[type] },
     }),
   }
 }
@@ -141,6 +161,7 @@ const FIELDS: readonly FieldSpec[] = [
   textField('rzlSteuercodeVat13', { id: 'profile-rzl-steuercode-13', path: 'serializerParams.rzl.steuercodes.vat13', labelKey: 'legalEntities.profile.rzl.steuercode13', rule: 'digits4', shown: showsRzl }),
   textField('rzlSteuercodeVat10', { id: 'profile-rzl-steuercode-10', path: 'serializerParams.rzl.steuercodes.vat10', labelKey: 'legalEntities.profile.rzl.steuercode10', rule: 'digits4', shown: showsRzl }),
   textField('purchaseExpenseAccount', { id: 'profile-purchase-expense-account', path: 'serializerParams.purchaseExpenseAccount', labelKey: 'legalEntities.profile.purchaseExpenseAccount.label', rule: 'digits9', shown: showsPurchaseAccount }),
+  ...PURCHASE_COST_TYPES.map(costTypeField),
   textField('vehiclePurchaseStockAccount', { id: 'profile-vehicle-stock-account', path: 'serializerParams.vehiclePurchaseStockAccount', labelKey: 'legalEntities.profile.vehicleAccounts.stockLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehiclePurchaseSellerAccount', { id: 'profile-vehicle-seller-account', path: 'serializerParams.vehiclePurchaseSellerAccount', labelKey: 'legalEntities.profile.vehicleAccounts.sellerLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehicleWorkAccount', { id: 'profile-vehicle-work-account', path: 'serializerParams.vehicleWorkAccount', labelKey: 'legalEntities.profile.vehicleAccounts.workLabel', rule: 'digits9', shown: showsStockAccounts }),

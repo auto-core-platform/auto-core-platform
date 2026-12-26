@@ -37,4 +37,15 @@ describe('PurchaseBillLinesTable tax code and export rate (AUT-2885)', () => {
     expect(row('Bauleistung')).not.toHaveTextContent('Export-Steuersatz')
     expect(row('Inlandsteil')).not.toHaveTextContent(/Export-Steuersatz|Ig\. Erwerb|Reverse Charge/)
   })
+
+  it('AUT-3274: names the cost type under the description of a line that has one', () => {
+    render(
+      <MemoryRouter>
+        <PurchaseBillLinesTable lines={[line('l-rent', 'Halle', { cost_type: 'RENT' }), line('l-none', 'Rest', {})] as unknown as PurchaseInvoice['lines']} totalAmount="240.00" />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Miete')).toBeInTheDocument()
+    expect(screen.queryByText('Ersatzteile')).not.toBeInTheDocument()
+  })
 })

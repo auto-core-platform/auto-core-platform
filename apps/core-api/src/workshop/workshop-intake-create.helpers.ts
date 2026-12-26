@@ -21,13 +21,14 @@ import {
 } from './workshop-intake-query.helpers.js';
 import { validateStockPrepVehicle } from './workshop-intake-vehicle.helpers.js';
 import { executeCreateOrder } from './workshop-intake-insert.helpers.js';
+import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import {
   assertCanCreatePickerlOrder,
   pickerlOrderMatch,
 } from './workshop-pickerl.helpers.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
 import { assertCustomerCompleteForOrder } from '../customer/customer-order-identity.js';
-import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
+import { resolveOrderPayer, type PayerSource } from './workshop-order-payer.js';
 import {
   assertCustomerNotBlocked,
   isCustomerBlockedForAction,
@@ -105,29 +106,6 @@ export async function validateCreatePrerequisites(
   }
 
   return { vehicle, customer };
-}
-
-/**
- * The payer of a new customer order: an explicit id (checked against the tenant), an explicit null for none, or,
- * when omitted, the customer's default bill-to.
- */
-export async function resolveCreateBillToCustomerId(
-  prisma: PrismaService | Prisma.TransactionClient,
-  tenantId: string,
-  dto: Pick<CreateWorkshopOrderDto, 'billToCustomerId'>,
-  customer: { default_bill_to_customer_id?: string | null } | null,
-): Promise<string | null> {
-  if (!customer) {
-    return null;
-  }
-  if (dto.billToCustomerId === undefined) {
-    return customer.default_bill_to_customer_id ?? null;
-  }
-  if (dto.billToCustomerId === null) {
-    return null;
-  }
-  await assertBillToCustomerInTenant(prisma, tenantId, dto.billToCustomerId);
-  return dto.billToCustomerId;
 }
 
 /**
@@ -294,7 +272,7 @@ export async function executeCreateWorkshopOrder(
   expectedSiteId?: string,
   omitIntakeValues = false,
   requireCompleteCustomer = true,
-): Promise<WorkshopOrderWithRelations> {
+): Promise<WorkshopOrderWithRelations & { bill_to_source?: PayerSource }> {
   const tenantId = await services.tenantContext.getTenantId();
   const siteId = await authorizeAndResolveCreateSite(
     services,
@@ -313,7 +291,7 @@ export async function executeCreateWorkshopOrder(
     requireCompleteCustomer,
   );
 
-  const billToCustomerId = await resolveCreateBillToCustomerId(
+  const payer = await resolveOrderPayer(
     services.prisma,
     tenantId,
     dto,
@@ -362,6 +340,8 @@ export async function executeCreateWorkshopOrder(
 
   await assertNoPickerlOrderAtOtherSite(services, tenantId, siteId, dto);
 
+  // A take-over keeps the payer of the appointment unless the request names one.
+  let tookOver = false;
   try {
     const traceId = services.requestContext.getTraceId();
     const positionPlan = services.positionPlan;
@@ -378,17 +358,27 @@ export async function executeCreateWorkshopOrder(
         generateOrderNumber,
         domainEventStore: services.domainEventStore,
         traceId,
-        billToCustomerId,
-        afterPromoteScheduledOrder: positionPlan
-          ? async (client, orderId) => {
-              await positionPlan.fulfillDeferredReservationsOnIntake(
-                client,
-                tenantId,
-                siteId,
-                orderId,
-              );
-            }
-          : undefined,
+        billToCustomerId: payer.billToCustomerId,
+        afterPromoteScheduledOrder: async (client, orderId) => {
+          tookOver = true;
+          await positionPlan?.fulfillDeferredReservationsOnIntake(
+            client,
+            tenantId,
+            siteId,
+            orderId,
+          );
+        },
+      });
+
+      // AUT-4624: covers a new order and a taken-over appointment; a refusal rolls both back.
+      const recordPayerException = await checkPayerBlock({
+        db: tx,
+        tenantId,
+        payerId: created.bill_to_customer_id,
+        customerId: created.customer_id,
+        orderId: created.id,
+        override: dto,
+        getUser: () => services.tenantContext.getAuthenticatedUser(),
       });
 
       await recordBlockedOrderOverride(
@@ -399,7 +389,15 @@ export async function executeCreateWorkshopOrder(
         created.id,
         tx,
       );
-      return created;
+      await recordPayerException({
+        orderId: created.id,
+        auditService: services.auditService,
+        tx,
+        action: AuditLogAction.CREATE,
+      });
+      return tookOver && payer.source !== 'EXPLICIT'
+        ? created
+        : { ...created, bill_to_source: payer.source };
     });
   } catch (error) {
     const duplicate = await findPickerlDuplicateAfterConflict(

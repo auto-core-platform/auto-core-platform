@@ -106,11 +106,11 @@ function exportSystemLabel(
 
 type AccountingExportSettingsTabProps = {
   canManageExports: boolean
-  /** True for roles without legal_entity.accounting_profile.read: no profile form, no profile call. */
+  /** True for roles without legal_entity.accounting_profile.update: no profile form, no profile call. */
   hideProfile?: boolean
 }
 
-/** The profile needs admin rights; export-only roles (ACCOUNTING) skip the call. */
+/** The profile form needs admin rights; export-only roles (ACCOUNTING) skip the call. */
 function profileEntityId(legalEntityId: string, hideProfile: boolean | undefined) {
   return hideProfile ? null : legalEntityId
 }

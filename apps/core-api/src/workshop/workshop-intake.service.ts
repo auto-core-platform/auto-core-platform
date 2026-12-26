@@ -1,3 +1,5 @@
+import { loadExceptedCustomerIds } from '../customer/customer-block-exception.helpers.js';
+import type { CustomerBlockSubject } from '../customer/customer-block.helpers.js';
 import { loadWorkshopOrderVatRates } from './workshop-order-vat-rates.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
@@ -20,6 +22,7 @@ import {
 } from '../import/import-external-id.store.js';
 import { originalOrderNumbers } from '../import/open-workshop-order-import.types.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { buildPayerProposal } from './workshop-payer-proposal.js';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
 import {
   computeWorkshopLaborSummary,
@@ -134,6 +137,12 @@ export class WorkshopIntakeService {
     return executeRegisterIntake(services.prisma, tenantId, dto);
   }
 
+  async payerProposal(vehicleId: string, customerId: string) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    return buildPayerProposal(services.prisma, tenantId, vehicleId, customerId);
+  }
+
   async create(dto: CreateWorkshopOrderDto) {
     const order = await executeCreateWorkshopOrder(
       this.getServices(),
@@ -226,8 +235,12 @@ export class WorkshopIntakeService {
       siteId,
       id,
     );
-    const { tasks, legacy_ids, approvalLimitCheck } =
-      await this.withDetailExtras(order);
+    const {
+      tasks,
+      legacy_ids,
+      approvalLimitCheck,
+      block_exception_customer_ids,
+    } = await this.withDetailExtras(order);
     return {
       ...order,
       tasks,
@@ -235,6 +248,7 @@ export class WorkshopIntakeService {
       approvalLimitCheck,
       labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
+      block_exception_customer_ids,
     };
   }
 
@@ -251,6 +265,8 @@ export class WorkshopIntakeService {
       payer_approval_date?: Date | null;
       payer_approval_limit_cents?: number | null;
       tasks?: Array<{ id: string }>;
+      customer?: CustomerBlockSubject | null;
+      bill_to_customer?: CustomerBlockSubject | null;
     },
   >(
     order: T,
@@ -258,6 +274,7 @@ export class WorkshopIntakeService {
     Omit<T, 'tasks'> & {
       approvalLimitCheck: ApprovalLimitCheck | null;
       legacy_ids: LegacyId[];
+      block_exception_customer_ids: string[];
       tasks: Array<NonNullable<T['tasks']>[number] & { trackedHours: number }>;
     }
   > {
@@ -287,6 +304,11 @@ export class WorkshopIntakeService {
     return {
       ...order,
       approvalLimitCheck,
+      block_exception_customer_ids: await loadExceptedCustomerIds(
+        services.prisma,
+        tenantId,
+        order,
+      ),
       legacy_ids: originalOrderNumbers(legacy_ids),
       tasks: orderTasks.map((task) => ({
         ...task,

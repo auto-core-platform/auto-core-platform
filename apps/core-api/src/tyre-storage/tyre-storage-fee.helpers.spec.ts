@@ -3,6 +3,7 @@ import {
   storageFeePeriod,
   feeOpenPeriod,
   planStorageFee,
+  pickStorageFeeTask,
 } from './tyre-storage-fee.helpers.js';
 
 const swap = {
@@ -104,5 +105,54 @@ describe('billedStorageFeePeriod', () => {
         storage_fee_line,
       }),
     ).toBe(expected);
+  });
+});
+
+describe('pickStorageFeeTask (AUT-4629)', () => {
+  const task = (
+    id: string,
+    cost_bearer: 'CUSTOMER' | 'WARRANTY' | 'INTERNAL' = 'CUSTOMER',
+    title = 'Service',
+    lines: string[] = [],
+  ) => ({
+    id,
+    cost_bearer,
+    title,
+    line_items: lines.map((description) => ({ description })),
+  });
+
+  it.each([
+    'Reifenwechsel',
+    'Radwechsel (Sommer/Winter)',
+    'Räder umstecken',
+    'Winterreifen-Wechsel',
+    'Reifen wechseln',
+    'Wheel change',
+    'Tyre swap',
+  ])('takes the task titled "%s" before an earlier customer task', (title) => {
+    const tasks = [task('first'), task('wheels', 'CUSTOMER', title)];
+    expect(pickStorageFeeTask(tasks)?.id).toBe('wheels');
+  });
+
+  it('finds the wheel change in a labor text', () => {
+    const tasks = [
+      task('first'),
+      task('second', 'WARRANTY', 'Service', ['Radwechsel']),
+    ];
+    expect(pickStorageFeeTask(tasks)?.id).toBe('second');
+  });
+
+  it('otherwise takes the first task the customer pays', () => {
+    const tasks = [
+      task('warranty', 'WARRANTY', 'Lenkrad wechseln'),
+      task('internal', 'INTERNAL', 'Zahnradwechsel'),
+      task('customer', 'CUSTOMER', 'Radlager wechseln'),
+    ];
+    expect(pickStorageFeeTask(tasks)?.id).toBe('customer');
+  });
+
+  it('takes none when the order has no wheel change and no customer task', () => {
+    expect(pickStorageFeeTask([task('warranty', 'WARRANTY')])).toBeUndefined();
+    expect(pickStorageFeeTask([])).toBeUndefined();
   });
 });

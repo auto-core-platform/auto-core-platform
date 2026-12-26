@@ -15,10 +15,15 @@ export interface IntakeTodayRow {
   plate: string
   vehicle: string
   state: IntakeTodayState
+  /** The customer comes back for the rest: arrival is checked in on the order, not accepted again (AUT-4621). */
+  secondVisit: boolean
 }
 
 /** What a day-list row is built from: a bay booking, or a timed order that has no bay yet. */
-export type IntakeAppointment = Pick<PlannerBooking, 'orderId' | 'orderNumber' | 'status' | 'occupancyKind' | 'scheduledStartAt' | 'overdueSince' | 'customer'> & {
+export type IntakeAppointment = Pick<
+  PlannerBooking,
+  'orderId' | 'orderNumber' | 'status' | 'occupancyKind' | 'scheduledStartAt' | 'bringAt' | 'overdueSince' | 'customer' | 'carWithCustomer'
+> & {
   vehicle: PlannerBooking['vehicle'] | null
 }
 
@@ -42,14 +47,24 @@ export function hasHiddenIntakeAppointments(planner: Pick<PlannerGridResponse, '
   return (planner?.unassignedTotal ?? 0) > listed.length && listed.every((order) => Boolean(order.scheduledStartAt))
 }
 
+/** Not on site yet: a new appointment, or the next visit of a car the customer took along (AUT-4621). */
+function awaitsArrival(booking: IntakeAppointment): boolean {
+  return booking.status === 'SCHEDULED' || Boolean(booking.carWithCustomer)
+}
+
+/** AUT-4622: when the customer is expected: the bring time, else the start. A floor card has a synthetic start. */
+function expectedAt(booking: IntakeAppointment): string {
+  return (booking.occupancyKind === 'BOOKING' && booking.bringAt) || booking.scheduledStartAt
+}
+
 /** Orders still waiting for check-in; every later status counts as accepted. */
 function stateOf(booking: IntakeAppointment, now: number): IntakeTodayState {
-  if (booking.status !== 'SCHEDULED') return 'accepted'
-  return Date.parse(booking.scheduledStartAt) < now ? 'overdue' : 'expected'
+  if (!awaitsArrival(booking)) return 'accepted'
+  return Date.parse(expectedAt(booking)) < now ? 'overdue' : 'expected'
 }
 
 function byStart(a: IntakeAppointment, b: IntakeAppointment): number {
-  return Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt)
+  return Date.parse(expectedAt(a)) - Date.parse(expectedAt(b))
 }
 
 function vehicleColumns(vehicle: IntakeAppointment['vehicle']): Pick<IntakeTodayRow, 'vehicleId' | 'plate' | 'vehicle'> {
@@ -61,12 +76,13 @@ function toRow(booking: IntakeAppointment, now: number, timeZone: string): Intak
   return {
     orderId: booking.orderId,
     orderNumber: booking.orderNumber,
-    time: formatTimeInZone(booking.scheduledStartAt, timeZone) ?? '',
-    date: formatDate(booking.scheduledStartAt, { timeZone }),
+    time: formatTimeInZone(expectedAt(booking), timeZone) ?? '',
+    date: formatDate(expectedAt(booking), { timeZone }),
     customerId: booking.customer?.id ?? null,
     customerName: booking.customer?.displayName ?? '',
     ...vehicleColumns(booking.vehicle),
     state: stateOf(booking, now),
+    secondVisit: Boolean(booking.carWithCustomer),
   }
 }
 
@@ -79,7 +95,7 @@ export function buildIntakeTodayRows(
 ): IntakeTodayRow[] {
   return bookings
     .filter((booking) => {
-      const start = Date.parse(booking.scheduledStartAt)
+      const start = Date.parse(expectedAt(booking))
       // An overdue running order planned today stays listed as accepted; one that ended on an earlier day has a synthetic start.
       const isToday = booking.occupancyKind === 'BOOKING' || (booking.occupancyKind === 'OVERDUE_ON_FLOOR' && Date.parse(booking.overdueSince ?? '') >= range.fromMs)
       return isToday && start >= range.fromMs && start < range.toMs
@@ -88,7 +104,7 @@ export function buildIntakeTodayRows(
     .map((booking) => toRow(booking, now, timeZone))
 }
 
-/** Still-open appointments (SCHEDULED) that started before `beforeMs`: overdue from an earlier day, oldest first. */
+/** Still-open appointments (not on site yet) expected before `beforeMs`: overdue from an earlier day, oldest first. */
 export function buildOverdueIntakeRows(
   bookings: IntakeAppointment[],
   now: number,
@@ -96,7 +112,7 @@ export function buildOverdueIntakeRows(
   beforeMs: number,
 ): IntakeTodayRow[] {
   return bookings
-    .filter((booking) => booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && Date.parse(booking.scheduledStartAt) < beforeMs)
+    .filter((booking) => awaitsArrival(booking) && booking.occupancyKind === 'BOOKING' && Date.parse(expectedAt(booking)) < beforeMs)
     .sort(byStart)
     .map((booking) => toRow(booking, now, timeZone))
 }

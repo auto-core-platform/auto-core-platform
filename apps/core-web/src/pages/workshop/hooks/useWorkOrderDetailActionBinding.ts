@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import type { WorkshopOrder } from '@/api/types'
 import { useAddNoticeTask, useVehicleNotices } from '@/api/vehicle-notices'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
-import { customerBlockOf } from '@/components/customers/CustomerBlockOverrideControl'
+import { invoiceBlockOf } from '../order-block'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { getErrorMessage } from '@/lib/error-utils'
 import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
@@ -114,7 +114,7 @@ export function useWorkOrderDetailActionBinding({
         },
         issueInvoice: () => {
           setIsCheckoutOpen(true)
-          const { blockLevel, blockReason } = customerBlockOf(order.customer)
+          const { blockLevel, blockReason } = invoiceBlockOf(order)
           if (isCustomerBlocked(blockLevel)) {
             toast.error(
               blockReason
@@ -151,7 +151,7 @@ export function useWorkOrderDetailActionBinding({
       handleDiscardDraft,
       handleReopenTask,
       navigate,
-      order.customer,
+      order,
       openFitmentSearch,
       openPackagePicker,
       requestDeleteTask,

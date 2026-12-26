@@ -324,16 +324,19 @@ export class LeaveRequestResponseDto {
   @ApiProperty({
     enum: [...Object.values(LeaveType), 'ABSENT'],
     description:
-      'Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy).',
+      'Kind of absence. In the team list, roles without leave-management rights see every colleague booking as ABSENT (privacy); their own bookings keep the type.',
   })
   leaveType!: LeaveType | 'ABSENT';
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
     example: 2850,
     description:
-      'Working minutes covered by the absence; deducted from the balance only for VACATION',
+      'Working minutes covered by the absence; deducted from the balance only for VACATION. ' +
+      "Null for a colleague's booking in the team list without leave-management rights.",
   })
-  minutesCharged!: number;
+  minutesCharged!: number | null;
 
   @ApiProperty({
     enum: LeaveDayPart,

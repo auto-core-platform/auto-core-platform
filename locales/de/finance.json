@@ -98,8 +98,8 @@
     "poNumber": "Bestell-Nr.",
     "vendorArticleNo": "Lieferanten-Artikelnr.",
     "catalogItem": "Katalogartikel",
-    "lastCost": "Letzter EK",
-    "lastRrp": "Letzter UVP",
+    "lastCost": "Letzter EK netto",
+    "lastRrp": "Letzte UVP brutto",
     "creditQty": "Gutschriftmenge",
     "taxCode": "Steuerkennz.",
     "exportTaxRate": "Export-Steuersatz",
@@ -420,7 +420,8 @@
             "inPrep": "Zuerst die Aufbereitung abschließen.",
             "reserved": "Zuerst die Reservierung aufheben.",
             "periodLocked": "Die Periode des Ankaufs ist gesperrt.",
-            "creditUsed": "Guthaben schon ausgezahlt oder verrechnet."
+            "creditUsed": "Guthaben schon ausgezahlt oder verrechnet.",
+            "bankPaid": "{{bank}} bekam {{amount}} am {{date}}. Zuerst stornieren."
           }
         }
       },
@@ -826,7 +827,7 @@
       "otherBrandHint": "Bestellbar bei {{vendors}}",
       "otherBrandNoVendor": "Kein Lieferant für {{brand}}",
       "partsGroup": "Teile",
-      "unitCostLabel": "EK {{price}}",
+      "unitCostLabel": "EK netto {{price}}",
       "unitCostMissing": "EK fehlt",
       "qtyPlaceholder": "Menge",
       "addButton": "+ Hinzufügen",
@@ -1059,11 +1060,11 @@
       "wrongHint": "Nicht als {{part}} buchen und zurücksenden. Die Position bleibt offen.",
       "units": "Menge {{part}}, die ersetzt wird",
       "perUnit": "Stück je altem Teil",
-      "unitCost": "EK-Preis",
+      "unitCost": "EK-Preis netto",
       "newArticle": "Neuer Artikel",
       "name": "Bezeichnung",
-      "listPrice": "Listenpreis",
-      "salesPrice": "VK-Preis",
+      "listPrice": "Listenpreis netto",
+      "salesPrice": "VK-Preis netto",
       "addPart": "Weiteres Teil",
       "alsoReplaces": "Ersetzt außerdem",
       "unitsOf": "Menge {{part}}",
@@ -1089,6 +1090,15 @@
         "salesPriceRequired": "VK- oder Listenpreis fehlt"
       }
     }
+  },
+  "postingDate": {
+    "label": "Buchungsdatum",
+    "unknown": "Sperre nicht geladen, Tag gilt ab Buchung",
+    "blocked": "Buchungsdatum korrigieren",
+    "monthClosed": "{{month}} ist abgeschlossen, Buchung am {{date}}",
+    "lockedUntil": "Bis {{lockDay}} gesperrt, Buchung am {{date}}",
+    "beforeDocument": "Liegt vor dem Belegdatum",
+    "locked": "Dieser Tag ist gesperrt"
   },
   "purchaseBills": {
     "list": {
@@ -1186,16 +1196,11 @@
         "depositReturn": "Pfand retour",
         "discount": "Rabatt"
       },
-      "suggestionCost": "EK {{amount}}",
+      "suggestionCost": "EK netto {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
-      "ofDelivered": "von {{max}}",
-      "overDeliveryBlocked": "Menge über Lieferung: Positionen prüfen, dann buchen",
-      "overDelivery": "+{{excess}} über Lieferung ({{max}})",
-      "overDeliveryHint": "Lieferant berechnet mehr als geliefert. Reklamation oder Wareneingang nachbuchen?",
-      "overDeliveryHintLabel": "Hinweis zur Mehrmenge",
       "lineLimit": {
         "qty": "Menge zu groß (max. {{max}})",
         "unitCost": "Preis zu hoch (max. {{max}})",
@@ -1215,7 +1220,7 @@
         "createFailedHint": "Bitte Eingaben prüfen und erneut versuchen.",
         "billPosted": "Eingangsrechnung erfolgreich gebucht",
         "postFailed": "Eingangsrechnung konnte nicht gebucht werden",
-        "periodLockedHint": "Rechnungsdatum im offenen Monat wählen.",
+        "periodLockedHint": "Buchungsdatum im offenen Monat wählen.",
         "invalidQuantity": "Ungültige Menge",
         "positiveQuantity": "Bitte geben Sie eine positive Zahl ein",
         "itemAdded": "Position zur Rechnung hinzugefügt",
@@ -1369,6 +1374,45 @@
       "question": "Entwurf {{number}} von {{vendor}} über {{amount}} löschen?",
       "menu": "Weitere Aktionen",
       "noNumber": "ohne Nummer"
+    },
+    "differences": {
+      "notDelivered": "{{quantity}} Stück noch nicht geliefert",
+      "priceAbove": "{{amount}} netto über Bestellpreis",
+      "goodsFollow": "Ware kommt noch",
+      "complaint": "Reklamation",
+      "wrongBill": "Falsche Rechnung",
+      "priceOk": "Preis in Ordnung",
+      "inputVat": "Vorsteuer vor Lieferung prüfen.",
+      "inputVatHintLabel": "Hinweis zur Vorsteuer",
+      "inputVatHint": "Für noch nicht gelieferte Ware kann der Vorsteuerabzug erst später zulässig sein. ACP rechnet hier nichts anders: Bitte mit der Buchhaltung klären.",
+      "returnReason": "Grund für die Rückgabe",
+      "returnBill": "Rechnung zurückgeben",
+      "returned": "Rechnung an den Lieferanten zurückgegeben",
+      "returnFailed": "Rechnung konnte nicht zurückgegeben werden",
+      "chooseFirst": "Für jede Abweichung eine Wahl treffen",
+      "reasonFirst": "Grund für die Rückgabe angeben",
+      "checking": "Abweichungen werden geprüft …",
+      "awaitedOrder_one": "Noch nicht geliefert · {{count}} Position",
+      "awaitedOrder_other": "Noch nicht geliefert · {{count}} Positionen",
+      "addAwaited_one": "{{count}} nicht gelieferte Position mit übernehmen",
+      "addAwaited_other": "{{count}} nicht gelieferte Positionen mit übernehmen",
+      "missingMark": "Ware fehlt",
+      "expectedCreditOpen": "Erwartete Gutschrift: {{amount}} offen",
+      "expectedCreditClosed": "Erwartete Gutschrift ist eingegangen",
+      "returnedBy": "An den Lieferanten zurückgegeben von {{user}} am {{date}}",
+      "complaintTitle": "Berechnete Ware fehlt noch",
+      "openComplaint": "Reklamation eröffnen",
+      "chooseComplaint": "Reklamation wählen"
+    },
+    "costType": {
+      "label": "Kostenart",
+      "none": "Keine Kostenart",
+      "PARTS": "Ersatzteile",
+      "FREIGHT": "Fracht",
+      "RENT": "Miete",
+      "ENERGY": "Energie",
+      "EXTERNAL_SERVICE": "Fremdleistung",
+      "OTHER": "Sonstiges"
     }
   },
   "vendors": {
@@ -1576,6 +1620,12 @@
         "loadFailed": "Neue Werte nicht geladen. Seite neu laden.",
         "mergedHint": "Zusammengeführt. Prüfen und erneut speichern.",
         "noChanges": "Keine Änderungen"
+      },
+      "costType": {
+        "title": "Standard-Kostenart",
+        "save": "Speichern",
+        "saved": "Kostenart gespeichert",
+        "saveFailed": "Kostenart nicht gespeichert"
       }
     },
     "dialog": {
@@ -2411,7 +2461,8 @@
       "saved": "Gutschrift verrechnet",
       "saveFailed": "Verrechnung fehlgeschlagen.",
       "max": "Betrag von 0,01 bis {{amount}} eingeben."
-    }
+    },
+    "expectedTitle": "Erwartete Gutschriften"
   },
   "revenue": {
     "title": "Umsatz",
@@ -2503,8 +2554,6 @@
     "showMore": "Mehr anzeigen"
   },
   "vehiclePayables": {
-    "loanUnknown": "unbekannt",
-    "openLoan": "Offener Kredit: {{bank}}, {{amount}}. Vor der Auszahlung mit der Bank klären.",
     "type": "Fahrzeugankauf",
     "typeLabel": "Art der Verbindlichkeit",
     "billsType": "Lieferantenrechnungen",
@@ -2549,6 +2598,7 @@
       "cancelPayment": "Zahlung stornieren",
       "uploadContract": "Vertrag hochladen",
       "openContract": "Vertrag öffnen",
+      "payBank": "Bankzahlung erfassen",
       "enterBill": "Rechnung abgleichen",
       "openBill": "Rechnung öffnen"
     },
@@ -2574,6 +2624,23 @@
         "receipt": "Belegnummer eingeben",
         "cancelReason": "Stornogrund eingeben"
       }
+    },
+    "bankPayment": "Bank",
+    "loan": {
+      "title": "Offene Finanzierung",
+      "declared": "Laut Verkäufer, noch nicht erfasst",
+      "bank": "Bank: {{bank}}",
+      "contract": "Vertrag {{number}}",
+      "bankAmount": "An die Bank",
+      "customer": "Anteil Kunde",
+      "owes": "Kunde schuldet",
+      "amountUnknown": "Betrag offen: keine Auszahlung",
+      "paidOn": "Bank bezahlt am {{date}}",
+      "date": "Zahlungsdatum",
+      "save": "Als bezahlt erfassen",
+      "saved": "Bankzahlung erfasst",
+      "info": "ACP überweist nichts. Zahlen Sie selbst bei Ihrer Bank.",
+      "infoLabel": "Info zur Bankzahlung"
     },
     "bill": {
       "missing": "Ohne Rechnung",

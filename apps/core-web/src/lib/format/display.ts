@@ -124,6 +124,21 @@ export function formatIsoDateOnlyLocalized(value: string | null | undefined, lan
   })
 }
 
+/** `01.02.` (de-AT) or `01/02` (en-GB) of a calendar ISO date. */
+export function formatDayMonth(value: string, language: string): string {
+  const [, month, day] = value.slice(0, 10).split('-')
+  return language.startsWith('en') ? `${day}/${month}` : `${day}.${month}.`
+}
+
+/** Month of a calendar ISO date: `Jänner` (de-AT) or `January`. */
+export function formatMonthName(value: string, language: string): string {
+  const { year, month } = parseIsoDateOnly(value.slice(0, 10))
+  return formatWithIntlDateTimeInLocale(new Date(Date.UTC(year, month - 1, 15)), language.startsWith('en') ? 'en-GB' : 'de-AT', {
+    month: 'long',
+    timeZone: 'UTC',
+  })
+}
+
 export function formatDate(
   value: Date | string | null | undefined,
   options?: { timeZone?: string },

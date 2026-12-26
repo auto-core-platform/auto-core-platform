@@ -1,3 +1,4 @@
+import { OrderPayerChoice } from '@/components/workshop/OrderPayerChoice'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -18,18 +19,22 @@ import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/p
 import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
 import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
 import {
+  isRunningOnSite,
   isTimeLockedOrder,
   useScheduleError,
   usePlannerScheduledOrder,
   usePlannerSheetLabels,
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
+import { PayerBlockNotice } from '@/components/workshop/PayerBlockNotice'
 import { PickerlOrderExistsError, usePlannerPickerlBooking } from '@/features/workshop/planner/usePlannerPickerlBooking'
 import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-plan'
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
 import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
+import { BringTimeFields } from '@/components/workshop/bring-time/BringTimeFields'
+import { useNewBookingInputs } from '@/features/workshop/bring-time/use-new-booking-inputs'
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
 import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
@@ -105,8 +110,9 @@ export function PlannerCreateSheet({
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
-  const [reportedIssue, setReportedIssue] = useState('')
-  const { createOrder, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
+  const inputs = useNewBookingInputs()
+  const { reportedIssue, setReportedIssue } = inputs
+  const { createOrder, payerChoice, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
   const pickerl = usePlannerPickerlBooking(prefill, open)
   const addPlannedNotice = usePlannerNoticeTask(prefill)
   const typeSelection = usePlannerAppointmentTypeSelection({
@@ -120,7 +126,7 @@ export function PlannerCreateSheet({
   useEffect(() => {
     if (!open || !prefill) return
     applyPlannerPrefill(prefill, { setBayId, setStartAt, setEndAt, setReportedIssue })
-  }, [open, prefill, setBayId])
+  }, [open, prefill, setBayId, setReportedIssue])
   usePlannerFreeTimeSuggestion({ open, prefill, bayId, baysLoading, startAt, endAt, setStartAt, setEndAt })
 
   const { order: scheduledOrder, mechanicId: orderMechanicId } = usePlannerScheduledOrder(scheduledOrderId, {
@@ -131,7 +137,7 @@ export function PlannerCreateSheet({
   })
 
   const timeLocked = isTimeLockedOrder(scheduledOrder)
-  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, scheduledOrder?.status === 'IN_PROGRESS')
+  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, isRunningOnSite(scheduledOrder))
   usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle, !!selectedVehicle)
 
   const resetState = () => {
@@ -141,9 +147,10 @@ export function PlannerCreateSheet({
     setMechanicId(null)
     setStartAt('')
     setEndAt('')
-    setReportedIssue('')
+    inputs.reset()
     setHeldBay(null)
     setScheduleError(null)
+    payerChoice.reset()
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -209,8 +216,12 @@ export function PlannerCreateSheet({
         scheduledEndAt: endAt,
         reportedIssue: reportedIssue || undefined,
         appointmentTypeId: typeSelection.payloadTypeId,
+        ...inputs.bringPayload,
         ...pickerl.payload,
+        ...payerChoice.payload,
+        ...confirmation.payer.payload,
       })
+      await payerChoice.remember()
       pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
       await addPlannedNotice(order.id, selectedVehicle.id)
@@ -218,7 +229,7 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       pickerl.leave(order.id, selectedVehicle.id)
     } catch (error) {
-      reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
+      reportCreateFailure(confirmation.payer.capture, error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
   }
 
@@ -247,6 +258,8 @@ export function PlannerCreateSheet({
           />
           )}
 
+          <OrderPayerChoice state={payerChoice} />
+
           <PlannerResourceFields
             bays={bookablePlannerBays(bays)}
             mechanics={mechanics}
@@ -272,6 +285,7 @@ export function PlannerCreateSheet({
             onStartChange={setStartAt}
             onEndChange={setEndAt}
           />
+          <BringTimeFields hidden={!!scheduledOrderId} {...inputs.bringProps} startAt={startAt} timezone={timezone} />
           <PlannerScheduleNotes
             timeLocked={timeLocked}
             error={scheduleError}
@@ -321,6 +335,8 @@ export function PlannerCreateSheet({
             </Alert>
           )}
 
+          <PayerBlockNotice block={confirmation.payer} />
+
           {heldBay && <PlannerHeldBayAlert requestId={heldBay.requestId} message={heldBay.message} />}
 
           {bayCollision && (
@@ -349,11 +365,13 @@ export function PlannerCreateSheet({
 
 /** A bay held by an online request shows the held-bay alert; every other failure is a toast. */
 function reportCreateFailure(
+  captureBlockedPayer: (error: unknown) => boolean,
   error: unknown,
   fallback: string,
   setHeldBay: (held: { requestId: string; message: string }) => void,
   setScheduleError: (message: string) => void,
 ) {
+  if (captureBlockedPayer(error)) return
   const fieldMessage = error instanceof PickerlOrderExistsError ? error.text : scheduleFieldErrorMessage(error, fallback)
   if (fieldMessage) {
     setScheduleError(fieldMessage)

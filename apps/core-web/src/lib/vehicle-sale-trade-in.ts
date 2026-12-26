@@ -131,3 +131,8 @@ export function buildTradeInInput(draft: TradeInDraft, salePrice: number, today:
     },
   }
 }
+
+/** AUT-4601: with a loan only the buyer's part of the trade-in value comes off the price. */
+export function tradeInCredit(allowance: number, bankAmount: string | null | undefined): number {
+  return bankAmount ? Math.max(allowance - Number(bankAmount), 0) : allowance
+}

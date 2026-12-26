@@ -188,6 +188,11 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
       .get(`/api/invoices/workshop-orders/${anyId}/cost-bearers`)
       .set('Authorization', tech)
       .expect(403);
+    // AUT-4587: who warranty and goodwill work is billed to needs the same permission.
+    await api()
+      .get(`/api/invoices/workshop-orders/${anyId}/payer-options`)
+      .set('Authorization', tech)
+      .expect(403);
     await api()
       .get('/api/finance/cost-bearer-payers')
       .set('Authorization', tech)
@@ -501,5 +506,323 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
 
     expect(after.hours - before.hours).toBeCloseTo(2, 2);
     expect(after.labor - before.labor).toBeCloseTo(100, 2);
+  });
+
+  describe('payer per task (AUT-4587)', () => {
+    let insurerId: string;
+
+    const payerOptions = (orderId: string) =>
+      asAdmin(
+        api().get(`/api/invoices/workshop-orders/${orderId}/payer-options`),
+      );
+    const putPayer = (body: Record<string, unknown>) =>
+      asAdmin(api().put('/api/finance/cost-bearer-payers'))
+        .send({ cost_bearer: 'WARRANTY', ...body })
+        .expect(200);
+    const patchTask = (orderId: string, taskId: string, body: object) =>
+      asAdmin(
+        api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`),
+      ).send(body);
+    const taskOf = (orderId: string, title: string) =>
+      prisma.workshopTask.findFirstOrThrow({
+        where: { workshop_order_id: orderId, title },
+      });
+    const issue = (invoiceId: string) =>
+      asAdmin(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
+    const warrantyInvoices = (orderId: string) =>
+      prisma.invoice.findMany({
+        where: { workshop_order_id: orderId, cost_bearer: 'WARRANTY' },
+        orderBy: { total_net: 'asc' },
+      });
+
+    async function runningInsurerWarranty(orderId: string) {
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      await prisma.vehicleParty.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: order.vehicle_id,
+          customer_id: insurerId,
+          role: 'WARRANTY_PROVIDER',
+        },
+      });
+    }
+
+    beforeAll(async () => {
+      const group = await prisma.laborPriceGroup.create({
+        data: {
+          tenant_id: tenantId,
+          code: 'INS',
+          name: 'Insurer rate',
+          hourly_rate: 150,
+        },
+      });
+      insurerId = (
+        await prisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            type: 'COMPANY',
+            company_name: 'Synthetic Warranty Insurer AG',
+            first_name: 'Synthetic',
+            last_name: 'Insurer',
+            email: `insurer-${randomUUID()}@insurer.example`,
+            address_street: 'Versichererweg 2',
+            address_zip: '1010',
+            address_city: 'Wien',
+            address_country: 'AT',
+            payment_terms_days: 14,
+            labor_price_group_id: group.id,
+          },
+        })
+      ).id;
+    });
+
+    beforeEach(async () => {
+      await setFlag(true);
+      await prisma.costBearerPayer.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+    });
+
+    it('proposes the insurer of the running vehicle warranty, not the manufacturer, and bills it at its rate', async () => {
+      await putPayer({ payer_customer_id: importerId });
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      await runningInsurerWarranty(orderId);
+
+      const options = await payerOptions(orderId).expect(200);
+      expect(options.body.task_proposals[0]).toEqual({
+        task_id: expect.any(String),
+        cost_bearer: 'WARRANTY',
+        payer_customer_id: insurerId,
+        payer_name: 'Synthetic Warranty Insurer AG',
+        source: 'VEHICLE_WARRANTY',
+      });
+      await createDraft(orderId).expect(201);
+      const [invoice] = await warrantyInvoices(orderId);
+      expect(invoice.customer_id).toBe(insurerId);
+      expect(Number(invoice.total_net)).toBe(150);
+    });
+
+    it('bills a manufacturer task and an insurer task on two invoices and fixes the payer once issued', async () => {
+      await putPayer({ payer_customer_id: importerId });
+      await asAdmin(api().patch(`/api/customers/${insurerId}`))
+        .send({ is_warranty_payer: true })
+        .expect(200);
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const insurerTask = await taskOf(orderId, 'Task 2');
+      await patchTask(orderId, insurerTask.id, {
+        payerCustomerId: insurerId,
+      }).expect(200);
+
+      const options = await payerOptions(orderId).expect(200);
+      expect(options.body.possible_payers).toEqual([
+        { id: insurerId, name: 'Synthetic Warranty Insurer AG' },
+      ]);
+      expect(options.body.task_payers).toEqual([
+        {
+          task_id: insurerTask.id,
+          payer_customer_id: insurerId,
+          payer_name: 'Synthetic Warranty Insurer AG',
+        },
+      ]);
+
+      await createDraft(orderId).expect(201);
+      const drafts = await warrantyInvoices(orderId);
+      expect(drafts.map((i) => [i.customer_id, Number(i.total_net)])).toEqual([
+        [importerId, 100],
+        [insurerId, 150],
+      ]);
+      const summary = await costBearers(orderId).expect(200);
+      expect(summary.body.groups).toMatchObject([
+        { cost_bearer: 'WARRANTY', total_net: '250.00', payer_missing: false },
+      ]);
+
+      await issue(drafts[0].id);
+      const manufacturerTask = await taskOf(orderId, 'Task 1');
+      const locked = await patchTask(orderId, manufacturerTask.id, {
+        payerCustomerId: insurerId,
+      });
+      expect(locked.status).toBe(409);
+      expect(locked.body.code).toBe('WORKSHOP_TASK_PAYER_INVOICED');
+      await issue(drafts[1].id);
+
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('INVOICED');
+    });
+
+    it('a draft is refused once another payer is chosen on the task', async () => {
+      await putPayer({ payer_customer_id: importerId });
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const draft = await createDraft(orderId).expect(201);
+      const task = await taskOf(orderId, 'Task 1');
+      await patchTask(orderId, task.id, {
+        payerCustomerId: insurerId,
+      }).expect(200);
+
+      const res = await asAdmin(
+        api().patch(`/api/invoices/${draft.body.id}/issue`),
+      );
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('INVOICE_DRAFT_PAYER_CHANGED');
+    });
+
+    /** Task 1 proposed (manufacturer), Task 2 with the insurer chosen; both drafts created. */
+    async function twoPayerDrafts() {
+      await putPayer({ payer_customer_id: importerId });
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const insurerTask = await taskOf(orderId, 'Task 2');
+      await patchTask(orderId, insurerTask.id, {
+        payerCustomerId: insurerId,
+      }).expect(200);
+      await createDraft(orderId).expect(201);
+      const [manufacturer, insurer] = await warrantyInvoices(orderId);
+      return { orderId, manufacturer, insurer };
+    }
+    const statusOf = async (orderId: string) =>
+      (await prisma.workshopOrder.findFirstOrThrow({ where: { id: orderId } }))
+        .status;
+
+    it('creates the discarded draft of the proposed payer again and issues both', async () => {
+      const { orderId, manufacturer, insurer } = await twoPayerDrafts();
+      await asAdmin(api().delete(`/api/invoices/${manufacturer.id}`)).expect(
+        200,
+      );
+
+      await createDraft(orderId).expect(201);
+      const [again] = await warrantyInvoices(orderId);
+      expect(again.customer_id).toBe(importerId);
+      await issue(again.id);
+      await issue(insurer.id);
+      expect(await statusOf(orderId)).toBe('INVOICED');
+    });
+
+    it('issues the second invoice after the setting changed once the first was issued', async () => {
+      const { orderId, manufacturer, insurer } = await twoPayerDrafts();
+      await issue(manufacturer.id);
+      await putPayer({ payer_customer_id: ordererId });
+
+      await issue(insurer.id);
+      expect(await statusOf(orderId)).toBe('INVOICED');
+    });
+
+    it('bills the open task to the already invoiced payer after its payer was reset', async () => {
+      const { orderId, manufacturer, insurer } = await twoPayerDrafts();
+      await issue(manufacturer.id);
+      const task = await taskOf(orderId, 'Task 2');
+      await patchTask(orderId, task.id, { payerCustomerId: null }).expect(200);
+      await asAdmin(api().delete(`/api/invoices/${insurer.id}`)).expect(200);
+
+      await createDraft(orderId).expect(201);
+      const invoices = await warrantyInvoices(orderId);
+      expect(invoices.map((i) => i.customer_id)).toEqual([
+        importerId,
+        importerId,
+      ]);
+      await issue(invoices.find((i) => i.id !== manufacturer.id)!.id);
+      expect(await statusOf(orderId)).toBe('INVOICED');
+    });
+
+    it('bills the open task to the insurer after a warranty moved the issued task to it too', async () => {
+      const { orderId, manufacturer, insurer } = await twoPayerDrafts();
+      await issue(manufacturer.id);
+      await runningInsurerWarranty(orderId);
+      await asAdmin(api().delete(`/api/invoices/${insurer.id}`)).expect(200);
+
+      await createDraft(orderId).expect(201);
+      const open = (await warrantyInvoices(orderId)).find(
+        (i) => i.status === 'DRAFT',
+      )!;
+      expect(open.customer_id).toBe(insurerId);
+      await issue(open.id);
+      expect(await statusOf(orderId)).toBe('INVOICED');
+    });
+
+    it('refuses a draft once a warranty is stored later', async () => {
+      await putPayer({ payer_customer_id: importerId });
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const draft = await createDraft(orderId).expect(201);
+      await runningInsurerWarranty(orderId);
+
+      for (const action of ['issue', 'regenerate']) {
+        const res = await asAdmin(
+          api().patch(`/api/invoices/${draft.body.id}/${action}`),
+        );
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('INVOICE_DRAFT_PAYER_CHANGED');
+      }
+    });
+
+    it('takes the company and brand setting before the brand setting', async () => {
+      const brand = await prisma.brand.create({
+        data: {
+          tenant_id: tenantId,
+          name: 'Synthetic Make',
+          normalized_name: 'synthetic make',
+          isVehicleMake: true,
+        },
+      });
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+        include: { site: true },
+      });
+      await prisma.vehicle.update({
+        where: { id: order.vehicle_id },
+        data: { make_brand_id: brand.id },
+      });
+      await putPayer({ brand_id: brand.id, payer_customer_id: importerId });
+      await putPayer({
+        legal_entity_id: order.site!.legal_entity_id,
+        payer_customer_id: ordererId,
+      });
+
+      const byBrand = await payerOptions(orderId).expect(200);
+      expect(byBrand.body.task_proposals[0].payer_customer_id).toBe(importerId);
+
+      await putPayer({
+        brand_id: brand.id,
+        legal_entity_id: order.site!.legal_entity_id,
+        payer_customer_id: insurerId,
+      });
+      const byCompany = await payerOptions(orderId).expect(200);
+      expect(byCompany.body.task_proposals[0]).toMatchObject({
+        payer_customer_id: insurerId,
+        source: 'SETTING',
+      });
+    });
+
+    it('says at the selection that no payer is found', async () => {
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const res = await payerOptions(orderId).expect(200);
+      expect(res.body.task_proposals).toEqual([
+        {
+          task_id: expect.any(String),
+          cost_bearer: 'WARRANTY',
+          payer_customer_id: null,
+          payer_name: null,
+          source: null,
+        },
+      ]);
+      await payerOptions(randomUUID()).expect(404);
+    });
   });
 });

@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { complainAboutCancelledGoods } from '../purchase-billed-goods.cancel.js';
 import { executeCancelPurchaseOrder } from '../purchase-order-cancel.helpers.js';
 import { releaseUndeliveredReservations } from '../purchase-order-cancel-reservations.js';
 import {
@@ -25,6 +26,8 @@ export async function removeOpenQuantity(
   tx: Prisma.TransactionClient,
   scope: Scope,
   item: CancellationItem,
+  /** AUT-4594: billed goods that will not come need the complaint. */
+  complaintForBilledGoods: boolean,
 ): Promise<void> {
   const { tenantId, siteId } = scope;
   const orderId = item.purchase_order_id;
@@ -44,6 +47,7 @@ export async function removeOpenQuantity(
         item.id,
         tenantId,
         siteId,
+        complaintForBilledGoods,
       );
     } else {
       await executeCancelPurchaseOrder(
@@ -52,10 +56,17 @@ export async function removeOpenQuantity(
         tenantId,
         siteId,
         CANCEL_REASON,
+        complaintForBilledGoods,
       );
     }
     return;
   }
+  await complainAboutCancelledGoods(
+    tx,
+    tenantId,
+    [{ itemId: item.id, stillExpected: 0 }],
+    complaintForBilledGoods,
+  );
   const changed = await releaseSlice(tx, tenantId, item);
   await tx.purchaseOrderItem.updateMany({
     where: { id: item.id, tenant_id: tenantId },
