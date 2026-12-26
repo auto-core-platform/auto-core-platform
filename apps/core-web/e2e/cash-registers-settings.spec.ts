@@ -213,6 +213,9 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     // A canvas gets its width only once the QR code is drawn.
     await expect(sheet.locator('canvas')).toHaveAttribute('width', /^\d+$/)
     await expect(dialog).toBeHidden()
+    // The sheet starts at the top of the document; the screenshot shows only the scrolled viewport.
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(sheet).toBeInViewport({ ratio: 1 })
     await testInfo.attach('register-receipt-print-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
