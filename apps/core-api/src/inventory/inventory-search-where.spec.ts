@@ -23,6 +23,13 @@ describe('inventoryTermWhere', () => {
       '"sku_search":{"contains":"of10"',
     );
   });
+
+  it('treats a word with an umlaut as a word, without the separator-free SKU match (AUT-3129)', () => {
+    const json = JSON.stringify(inventoryTermWhere('öl'));
+    expect(json).not.toContain('sku_search');
+    expect(json).toContain('"name":{"contains":"öl","mode":"insensitive"}');
+    expect(json).toContain('"sku":{"contains":"öl","mode":"insensitive"}');
+  });
 });
 
 describe('assertInventorySearchLength', () => {
