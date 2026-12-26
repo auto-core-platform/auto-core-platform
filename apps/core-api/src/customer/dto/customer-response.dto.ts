@@ -60,6 +60,9 @@ export class CustomerResponseDto extends DryRunMetaDto {
   is_warranty_payer?: boolean;
 
   @ApiProperty({ required: false })
+  vat_flat_rate_farmer?: boolean;
+
+  @ApiProperty({ required: false })
   requires_order_number?: boolean;
 
   @ApiProperty({ required: false })

@@ -254,6 +254,102 @@ describe('CustomFieldsService', () => {
     ).rejects.toThrow(UnprocessableEntityException);
   });
 
+  it.each([
+    'mail_stop',
+    'mail_stop_origin',
+    'mail_stop_at',
+    'mail_stop_by',
+    'mail_stop_removed_at',
+    'mail_stop_removed_by',
+    'mail_stop_removed_reason',
+    'mail_stop_removed_consent_id',
+    'privacy_objection',
+    'privacy_objection_origin',
+    'privacy_objection_at',
+    'privacy_objection_by',
+    'privacy_objection_removed_at',
+    'privacy_objection_removed_by',
+    'privacy_objection_removed_reason',
+    'privacy_objection_removed_consent_id',
+  ])('rejects creating a definition with the reserved key %s', async (key) => {
+    const { service, prisma } = makeMocks('ADMIN');
+
+    await expect(
+      service.createDefinition({
+        entity: CustomFieldEntity.CUSTOMER,
+        key,
+        label: 'Werbesperre',
+        type: CustomFieldType.BOOLEAN,
+        purpose: 'Test',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOM_FIELD_KEY_RESERVED' },
+    });
+    expect(prisma.customFieldDefinition.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a reserved key derived from the label', async () => {
+    const { service } = makeMocks('ADMIN');
+
+    await expect(
+      service.createDefinition({
+        entity: CustomFieldEntity.CUSTOMER,
+        label: 'Mail Stop',
+        type: CustomFieldType.BOOLEAN,
+        purpose: 'Test',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOM_FIELD_KEY_RESERVED' },
+    });
+  });
+
+  it('reports existing definitions that use a reserved key', async () => {
+    const { service, prisma } = makeMocks('ADMIN');
+    prisma.customFieldDefinition.findMany.mockResolvedValue([
+      { key: 'mail_stop' },
+      { key: 'flottennummer' },
+    ]);
+
+    await expect(service.listDefinitions()).resolves.toEqual([
+      { key: 'mail_stop', reserved_key: true },
+      { key: 'flottennummer', reserved_key: false },
+    ]);
+  });
+
+  it('never rewrites stored values under a reserved key when a SELECT option is replaced', async () => {
+    const { service, prisma } = makeMocks('ADMIN');
+    const customer = {
+      count: jest.fn().mockResolvedValue(1),
+      findMany: jest.fn().mockResolvedValue([{ id: 'c-1' }]),
+      updateMany: jest.fn(),
+    };
+    Object.assign(prisma, { customer });
+    const existing = {
+      id: 'def-1',
+      tenant_id: tenantId,
+      entity: CustomFieldEntity.CUSTOMER,
+      key: 'mail_stop_removed_reason',
+      label: 'Grund',
+      type: CustomFieldType.SELECT,
+      options: ['Alt', 'Neu'],
+      retired_options: null,
+      archived: false,
+    };
+    prisma.customFieldDefinition.findFirst.mockResolvedValue(existing);
+    prisma.customFieldDefinition.update.mockResolvedValue({
+      ...existing,
+      options: ['Neu'],
+    });
+
+    await service.updateDefinition('def-1', {
+      options: ['Neu'],
+      option_replacements: [{ from: 'Alt', to: 'Neu' }],
+    });
+
+    expect(customer.findMany).not.toHaveBeenCalled();
+    expect(customer.updateMany).not.toHaveBeenCalled();
+  });
+
   describe('reorderDefinitions', () => {
     const ids = [
       '11111111-1111-4111-8111-111111111111',

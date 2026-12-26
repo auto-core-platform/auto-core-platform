@@ -1,3 +1,5 @@
+import type { InvoiceLineKind } from '@prisma/client';
+
 /** What a confirmed replacement changed, stored as JSON so the undo can put it back. Decimals are strings. */
 export type LineValues = {
   catalog_item_id: string | null;
@@ -9,7 +11,13 @@ export type LineValues = {
   part_execution_status: string | null;
   replaces_item_no: string | null;
   replacement_list_price: string | null;
+  /** Stored for a job line that changes its article (AUT-644). */
+  line_kind?: InvoiceLineKind | null;
+  core_value_net?: string | null;
 };
+
+/** A deleted core or deposit line, column by column, so the undo can write it again. */
+export type StoredCoreLine = Record<string, string | number | boolean>;
 
 export type SalesLineValues = {
   catalog_item_id: string | null;
@@ -42,6 +50,8 @@ export type UndoSnapshot = {
     id: string;
     before: LineValues;
     after: Pick<LineValues, 'catalog_item_id' | 'quantity'>;
+    /** The linked lines of a retargeted line before the replacement. */
+    coreLines?: StoredCoreLine[];
   }>;
   createdWorkshopLineIds: string[];
   /** Created lines as they were written, so the undo notices an edit. */

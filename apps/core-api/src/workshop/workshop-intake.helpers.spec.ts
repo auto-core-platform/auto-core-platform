@@ -2104,7 +2104,14 @@ describe('workshop-intake.helpers', () => {
       expect(
         findFirst.mock.calls[0][0].include.tasks.include.line_items.include
           .catalog_item,
-      ).toEqual({ select: { ean: true, unit: true, cost_price: true } });
+      ).toEqual({
+        select: {
+          ean: true,
+          unit: true,
+          cost_price: true,
+          is_starter_battery: true,
+        },
+      });
     });
 
     it('findOne carries the mechanic name and the KVA-Stand for the peek (AUT-2035)', async () => {

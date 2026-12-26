@@ -24,6 +24,11 @@ import type {
 } from './purchase-replacement.snapshot.js';
 
 import Decimal = Prisma.Decimal;
+import {
+  proposeCoreLines,
+  syncLinkedCoreLines,
+} from '../workshop/workshop-core-lines.js';
+import { replaceCoreLines } from './purchase-replacement.core-lines.js';
 
 export const DEMAND_ITEM_INCLUDE = {
   parts_reservation: {
@@ -313,6 +318,11 @@ async function createWorkshopLine(
     },
     select: { id: true },
   });
+  // Undo deletes the new line; its core charge goes with it (cascade).
+  await proposeCoreLines(params.tx, {
+    tenantId: params.tenantId,
+    lineIds: [created.id],
+  });
   params.snapshot.createdWorkshopLineIds.push(created.id);
   params.snapshot.createdLines.push({
     id: created.id,
@@ -349,9 +359,15 @@ async function retargetWorkshopLine(
       replacement_list_price: price.listPrice,
     },
   });
+  const coreLines = await replaceCoreLines(params.tx, params.tenantId, line.id);
   params.snapshot.workshopLines.push({
     id: line.id,
-    before: lineValues(line),
+    before: {
+      ...lineValues(line),
+      line_kind: line.line_kind,
+      core_value_net: line.core_value_net?.toString() ?? null,
+    },
+    coreLines,
     after: {
       catalog_item_id: part.article.id,
       quantity: input.quantity.toString(),
@@ -509,6 +525,8 @@ export async function moveWorkshopDemand(
     );
   }
   for (const taskId of new Set(sources.map((s) => s.workshop_task_id))) {
+    // A part line that gave up units takes its core charge with it.
+    await syncLinkedCoreLines(params.tx, params.tenantId, taskId);
     await bumpTaskVersion(params.tx, params.tenantId, taskId);
   }
 }

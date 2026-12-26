@@ -11,6 +11,10 @@ import { openPickQuantity } from '../sales/sales-order/sales-pick.helpers.js';
 import { determineReceivedReservationStatus } from './purchase-receipt.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import type { UndoSnapshot } from './purchase-replacement.snapshot.js';
+import {
+  restoreCoreLines,
+  syncTaskCoreLines,
+} from './purchase-replacement.core-lines.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -343,6 +347,7 @@ async function restoreJobAndCounterLines(
   for (const id of snapshot.salesOrderIds) {
     await writeSalesOrderTotalFromLines(tx, { id, tenantId });
   }
+  await restoreCoreLines(tx, tenantId, snapshot);
   const tasks = await tx.workshopTaskLineItem.findMany({
     where: {
       tenant_id: tenantId,
@@ -350,6 +355,11 @@ async function restoreJobAndCounterLines(
     },
     select: { workshop_task_id: true },
   });
+  await syncTaskCoreLines(
+    tx,
+    tenantId,
+    tasks.map((t) => t.workshop_task_id),
+  );
   await tx.workshopTask.updateMany({
     where: {
       tenant_id: tenantId,

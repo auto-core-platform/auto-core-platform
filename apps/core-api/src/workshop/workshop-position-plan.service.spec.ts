@@ -59,9 +59,9 @@ describe('WorkshopPositionPlanService', () => {
       fingerprint: 'b',
       lines: [{ ...line, unitPriceCents: 9500, netCents: 14250 }],
     };
-    expect(() =>
-      service.assertStoredPlanMatches(stored, recomputed),
-    ).toThrow(ConflictException);
+    expect(() => service.assertStoredPlanMatches(stored, recomputed)).toThrow(
+      ConflictException,
+    );
   });
 
   it('requires a reviewed plan when recomputed lines exist but stored plan is missing', () => {
@@ -95,9 +95,14 @@ describe('WorkshopPositionPlanService', () => {
       position_plan: service.toPayloadPositionPlan(reviewed!),
     };
     const stored = service.parseStoredPlan(applyPayload);
-    const recomputed = await service.resolvePlan('tenant-1', 'site-1', applyPayload, {
-      forApplyStaleCheck: true,
-    });
+    const recomputed = await service.resolvePlan(
+      'tenant-1',
+      'site-1',
+      applyPayload,
+      {
+        forApplyStaleCheck: true,
+      },
+    );
     expect(stored?.lines[0].quantity).toBe('2.500');
     expect(() =>
       service.assertStoredPlanMatches(stored, recomputed),
@@ -173,12 +178,17 @@ describe('WorkshopPositionPlanService', () => {
       },
     ]);
     const stored = service.parseStoredPlan(payload);
-    const recomputed = await service.resolvePlan('tenant-1', 'site-1', payload, {
-      forApplyStaleCheck: true,
-    });
-    expect(() =>
-      service.assertStoredPlanMatches(stored, recomputed),
-    ).toThrow(ConflictException);
+    const recomputed = await service.resolvePlan(
+      'tenant-1',
+      'site-1',
+      payload,
+      {
+        forApplyStaleCheck: true,
+      },
+    );
+    expect(() => service.assertStoredPlanMatches(stored, recomputed)).toThrow(
+      ConflictException,
+    );
   });
 
   it('applies a two-line plan once and fulfills deferred parts on intake without duplicating tasks', async () => {
@@ -218,8 +228,8 @@ describe('WorkshopPositionPlanService', () => {
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
       catalogItem: {
         findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
-        Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
-      ),
+          Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
+        ),
       },
       standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopTask: {
@@ -234,14 +244,19 @@ describe('WorkshopPositionPlanService', () => {
           lineCreates.push(args);
           return { id: `line-${lineCreates.length}` };
         }),
-        findMany: jest.fn().mockResolvedValue([
-          {
-            id: 'line-2',
-            catalog_item_id: catalogId,
-            quantity: new Prisma.Decimal('1'),
-            parts_reservations: [],
-          },
-        ]),
+        // The core charge lookup (AUT-644) finds no exchange part here.
+        findMany: jest.fn(async (args: { where?: object }) =>
+          args.where && 'line_kind' in args.where
+            ? []
+            : [
+                {
+                  id: 'line-2',
+                  catalog_item_id: catalogId,
+                  quantity: new Prisma.Decimal('1'),
+                  parts_reservations: [],
+                },
+              ],
+        ),
         updateMany: jest.fn(),
       },
       inventoryStock: {
@@ -327,8 +342,8 @@ describe('WorkshopPositionPlanService', () => {
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
       catalogItem: {
         findMany: jest.fn((args?: { where?: { id?: { in?: string[] } } }) =>
-        Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
-      ),
+          Promise.resolve(pricedCatalogRows(args?.where, '10.00')),
+        ),
       },
       standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopTask: {
@@ -340,6 +355,7 @@ describe('WorkshopPositionPlanService', () => {
           .fn()
           .mockResolvedValueOnce({ id: 'line-1' })
           .mockResolvedValueOnce({ id: 'line-2' }),
+        findMany: jest.fn(async () => []),
       },
       inventoryStock: {
         findMany: jest.fn().mockResolvedValue([

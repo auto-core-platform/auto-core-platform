@@ -272,6 +272,12 @@ export class CustomFieldDefinitionResponseDto {
   @ApiProperty()
   show_as_column!: boolean;
 
+  @ApiProperty({
+    description:
+      'The key is reserved by the system: values are no longer saved, create a replacement field.',
+  })
+  reserved_key!: boolean;
+
   @ApiProperty()
   sort_order!: number;
 

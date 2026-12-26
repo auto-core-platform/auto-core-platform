@@ -3,10 +3,12 @@ import type {
   buildCustomerSnapshot,
   buildSellerSnapshot,
 } from '../../../invoices/invoice-snapshot-v2.helpers.js';
+import type { InvoiceSnapshotV2Branding } from '../../../invoices/invoice-snapshot-v2.js';
 import { addDays } from '../../receivables/receivables-bucket.js';
 import type { ProposalNotice } from '../proposal/dunning-proposal.build.js';
 import type { DunningLevelConfig } from '../proposal/dunning-proposal.load.js';
 
+/** Notices approved before AUT-1084 (schema 1) kept only this; they print without a letterhead. */
 export type DunningBrandingReference = {
   profile_id: string | null;
   profile_revision: number;
@@ -18,7 +20,7 @@ export type DunningBrandingReference = {
  * taxable. Amounts are decimal strings in EUR; `total` = outstanding + fee.
  */
 export type DunningNoticeSnapshot = {
-  schema_version: 1;
+  schema_version: 1 | 2;
   notice_number: string;
   notice_date: string;
   new_deadline: string;
@@ -27,7 +29,8 @@ export type DunningNoticeSnapshot = {
   text: string;
   customer: ReturnType<typeof buildCustomerSnapshot>;
   seller: ReturnType<typeof buildSellerSnapshot>;
-  branding: DunningBrandingReference;
+  /** Frozen at approval, so a later re-render prints the same letterhead. */
+  branding: InvoiceSnapshotV2Branding | DunningBrandingReference;
   positions: Array<{
     invoice_id: string;
     invoice_number: string | null;
@@ -54,11 +57,11 @@ export function buildNoticeSnapshot(input: {
   language: DisplayLanguage;
   customer: DunningNoticeSnapshot['customer'];
   seller: DunningNoticeSnapshot['seller'];
-  branding: DunningBrandingReference;
+  branding: InvoiceSnapshotV2Branding;
 }): DunningNoticeSnapshot {
   const { notice, level, language } = input;
   return {
-    schema_version: 1,
+    schema_version: 2,
     notice_number: input.noticeNumber,
     notice_date: input.noticeDay,
     new_deadline: addDays(input.noticeDay, level.payment_deadline_days),

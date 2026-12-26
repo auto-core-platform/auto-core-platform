@@ -89,6 +89,7 @@ import {
 } from './mechanic-diagnostics.helpers.js';
 import { assertNewLineNotBilled } from '../workshop/workshop-billed-lines.js';
 import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
+import { proposeCoreLines } from '../workshop/workshop-core-lines.js';
 
 @Injectable()
 export class MechanicExecutionService {
@@ -1111,6 +1112,9 @@ export class MechanicExecutionService {
           part_execution_status: true,
         },
       });
+      if (catalogItem) {
+        await proposeCoreLines(tx, { tenantId, lineIds: [created.id] });
+      }
       pushRowIds = await this.afterPartRequested(tx, {
         created,
         tenantId,
