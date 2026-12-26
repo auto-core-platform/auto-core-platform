@@ -126,6 +126,7 @@ export async function executeOrderShortages(
     {
       vendorId: dto.vendorId,
       purchaseOrderId: dto.purchaseOrderId,
+      confirmOtherBrands: dto.confirmOtherBrands,
       items: sheets.flatMap((sheet) =>
         sheet.lines.map((line) => ({
           reservationId: line.reservationId,

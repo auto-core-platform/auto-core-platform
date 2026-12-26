@@ -33,6 +33,10 @@ import {
   assertTradeInIsNotSoldVehicle,
   assertValidTradeInAllowance,
 } from './vehicle-trade-in.js';
+import {
+  actualValueToStore,
+  isActualValueCountry,
+} from './trade-in-actual-value.js';
 import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
 import type { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
 
@@ -89,7 +93,16 @@ export class VehicleSaleTradeInService {
     const purchaseNumber = existing
       ? null
       : await generateNextVehiclePurchaseNumber(this.prisma, tenantId);
-    const identity = buildTradeInIdentity(dto, allowance);
+    const identity = {
+      ...buildTradeInIdentity(dto, allowance),
+      trade_in_actual_value: (await isActualValueCountry(
+        this.prisma,
+        tenantId,
+        siteId,
+      ))
+        ? actualValueToStore(dto.actual_value, allowance)
+        : null,
+    };
 
     await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
@@ -357,6 +370,7 @@ export function tradeInAuditSnapshot(purchase: {
   mileage: number | null;
   first_registration_date: Date | null;
   purchase_price: Prisma.Decimal;
+  trade_in_actual_value?: Prisma.Decimal | null;
 }): Record<string, unknown> {
   return {
     trade_in_purchase_id: purchase.id,
@@ -370,5 +384,6 @@ export function tradeInAuditSnapshot(purchase: {
     first_registration_date:
       purchase.first_registration_date?.toISOString().slice(0, 10) ?? null,
     allowance: purchase.purchase_price.toFixed(2),
+    actual_value: purchase.trade_in_actual_value?.toFixed(2) ?? null,
   };
 }

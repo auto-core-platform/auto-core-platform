@@ -1,4 +1,5 @@
 import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
+import { splitTradeInValue } from './trade-in-actual-value.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import {
   BadRequestException,
@@ -934,6 +935,8 @@ export interface ExecuteReceivePurchaseParams {
     entryType: VehicleLedgerEntryType;
     amount: Prisma.Decimal;
     vehiclePurchaseId: string;
+    keepStockCost?: boolean;
+    notes?: string;
   }) => Promise<unknown>;
 }
 
@@ -998,12 +1001,28 @@ export async function executeReceivePurchaseTx(
     { ...purchase, mileage: purchase.arrival_mileage ?? purchase.mileage },
     params.confirmStockDataOverwrite,
   );
+  // AUT-4240: the excess over the actual value is cost of the car, but no purchase price for the margin VAT.
+  const value = splitTradeInValue(
+    purchase.purchase_price,
+    purchase.trade_in_actual_value,
+  );
   await params.appendLedger({
     vehicleId,
     entryType: VehicleLedgerEntryType.PURCHASE,
-    amount: purchase.purchase_price,
+    amount: value.taxPrice,
     vehiclePurchaseId: purchase.id,
   });
+  if (value.excess.gt(0)) {
+    await params.appendLedger({
+      vehicleId,
+      entryType: VehicleLedgerEntryType.ADJUSTMENT,
+      amount: value.excess,
+      vehiclePurchaseId: purchase.id,
+      // The stock cost already holds the agreed amount.
+      keepStockCost: true,
+      notes: 'Trade-in value above the actual value (AUT-4240)',
+    });
+  }
   return linkPurchaseToVehicleHelper({
     tx: params.tx,
     tenantId: params.tenantId,

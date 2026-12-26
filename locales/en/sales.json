@@ -372,6 +372,8 @@
       "partSearchFailed": "Part search failed.",
       "freeLine": "Add free line",
       "freeLineNamed": "Add free line “{{text}}”",
+      "laborLine": "Add labor",
+      "laborMark": "Labor · quantity in hours",
       "lineLabel": "line {{index}}",
       "lineNamed": "{{description}} (line {{index}})",
       "columns": {

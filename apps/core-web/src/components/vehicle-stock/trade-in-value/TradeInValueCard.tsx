@@ -27,15 +27,18 @@ export function tradeInControls(state: TradeInValueState, access: Access) {
   }
 }
 
+const BLOCKED_TEXT_KEYS = {
+  VEHICLE_TRADE_IN_CAR_SOLD: 'tradeInValue.blocked.carSold',
+  VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT: 'tradeInValue.blocked.inMarginVat',
+} as const
+
 function BlockedNotice({ code }: { code: string | null }) {
   const { t } = useTranslation('vehicleStock')
   if (!code) return null
   return (
     <Alert data-testid="trade-in-value-blocked">
       <AlertDescription>
-        {code === 'VEHICLE_TRADE_IN_CAR_SOLD'
-          ? t('tradeInValue.blocked.carSold')
-          : t('tradeInValue.blocked.notChangeable')}
+        {t(BLOCKED_TEXT_KEYS[code as keyof typeof BLOCKED_TEXT_KEYS] ?? 'tradeInValue.blocked.notChangeable')}
       </AlertDescription>
     </Alert>
   )

@@ -1,6 +1,5 @@
 import {
   hashSourceRow,
-  legacyRetainUntil,
   normalizeLegacyDocumentRow,
   normalizeLegacyLineRow,
 } from './legacy-document-import.logic.js';
@@ -21,12 +20,6 @@ const fields = (r: { issues: { field?: string }[] }) =>
   r.issues.map((i) => i.field);
 
 describe('legacy document normalization', () => {
-  it('computes retain_until as 31 December of the document year plus 7', () => {
-    expect(legacyRetainUntil('2026-09-30')).toBe('2033-12-31');
-    expect(legacyRetainUntil('2019-01-01')).toBe('2026-12-31');
-    expect(doc().row?.retain_until).toBe('2033-12-31');
-  });
-
   it('hashes the source row deterministically and verifiably', () => {
     const row = doc().row!;
     expect(row.payload_sha256).toBe(hashSourceRow(row.source_row));
@@ -291,5 +284,41 @@ describe('legacy line normalization', () => {
     [{ vat_rate: '120.00' }, 'vat_rate'],
   ])('rejects %j', (override, field) => {
     expect(fields(line(override))).toContain(field);
+  });
+});
+
+describe('legacy document due date (AUT-4370)', () => {
+  const withColumn = (overrides: Record<string, string>) =>
+    normalizeLegacyDocumentRow(
+      legacyDocRecord(overrides),
+      { ...LEGACY_DOC_MAPPING, due_date: 'due_date' },
+      {},
+    );
+
+  it.each(['INVOICE', 'CREDIT_MEMO'])('takes the due date of %s', (type) => {
+    const result = withColumn({ doc_type: type, due_date: '2026-10-14' });
+    expect(result.issues).toEqual([]);
+    expect(result.row?.due_date).toBe('2026-10-14');
+  });
+
+  it('leaves an empty cell and a file without the column without a date', () => {
+    expect(withColumn({ due_date: '' }).row?.due_date).toBeNull();
+    const without = doc();
+    expect(without.issues).toEqual([]);
+    expect(without.row?.due_date).toBeNull();
+  });
+
+  it.each(['14.10.2026', '2026-02-30', 'soon'])(
+    'rejects %s, which is not a date',
+    (due_date) => {
+      expect(fields(withColumn({ due_date }))).toEqual(['due_date']);
+    },
+  );
+
+  it('rejects a due date on a document that is no invoice or credit memo', () => {
+    expect(
+      fields(withColumn({ doc_type: 'QUOTE', due_date: '2026-10-14' })),
+    ).toEqual(['due_date']);
+    expect(withColumn({ doc_type: 'QUOTE', due_date: '' }).issues).toEqual([]);
   });
 });

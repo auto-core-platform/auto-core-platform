@@ -49473,6 +49473,10 @@
             "items": {
               "$ref": "#/components/schemas/DirectReceiptLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -49552,6 +49556,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -50520,6 +50528,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53592,6 +53604,10 @@
             "items": {
               "$ref": "#/components/schemas/OrderRequisitionShortageItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53630,6 +53646,10 @@
             "items": {
               "$ref": "#/components/schemas/RequisitionPurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -67862,6 +67882,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
+          },
           "description": {
             "type": "string",
             "description": "Line description; trimmed, must not be blank."
@@ -67960,6 +67984,10 @@
             "type": "string",
             "nullable": true
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours."
+          },
           "catalog_item": {
             "nullable": true,
             "type": "object",
@@ -68032,6 +68060,7 @@
         },
         "required": [
           "id",
+          "is_labor",
           "description",
           "quantity",
           "unit_price",
@@ -68215,6 +68244,10 @@
           "catalog_item_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
           },
           "description": {
             "type": "string",
@@ -68441,6 +68474,10 @@
             "items": {
               "$ref": "#/components/schemas/CounterOrderLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -82656,6 +82693,10 @@
             ],
             "nullable": true
           },
+          "correctByHand": {
+            "type": "boolean",
+            "description": "Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240)"
+          },
           "bankPayment": {
             "description": "Only when the bank was paid: that payment (AUT-4601)",
             "allOf": [
@@ -82667,7 +82708,8 @@
         },
         "required": [
           "vehicleLabel",
-          "returnBlockedCode"
+          "returnBlockedCode",
+          "correctByHand"
         ]
       },
       "VehicleSaleReversalStatusDto": {
@@ -82742,6 +82784,11 @@
           "allowance": {
             "type": "number",
             "description": "Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price.",
+            "minimum": 0.01
+          },
+          "actual_value": {
+            "type": "number",
+            "description": "AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE.",
             "minimum": 0.01
           },
           "vin": {
@@ -83009,7 +83056,8 @@
             "nullable": true,
             "enum": [
               "VEHICLE_TRADE_IN_CAR_SOLD",
-              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE"
+              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE",
+              "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT"
             ]
           },
           "invoice_number": {
@@ -94128,6 +94176,11 @@
             "nullable": true,
             "format": "uuid"
           },
+          "due_date": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
           "source_system": {
             "type": "string"
           },
@@ -94175,6 +94228,7 @@
           "has_pdf",
           "legal_hold",
           "bill_to_customer_id",
+          "due_date",
           "source_system",
           "payload_sha256",
           "file_sha256",

@@ -477,6 +477,10 @@
       "hintSaveFirst": "Save the sale first.",
       "hintSaveFirstAria": "Trade-in hint",
       "allowanceLabel": "Allowance (EUR)",
+      "actualValueLabel": "Actual value (EUR)",
+      "actualValueHintAria": "About the actual value",
+      "actualValueHint": "Change only if the trade-in is worth less than the allowance. The customer pays the same; margin VAT uses this value.",
+      "actualValueInvalid": "Actual value: more than 0, at most the allowance.",
       "vin": "VIN",
       "make": "Make",
       "model": "Model",
@@ -1461,6 +1465,7 @@
     },
     "blocked": {
       "carSold": "The traded-in car is already sold. Settle the difference by hand: bill the customer and correct it in accounting.",
+      "inMarginVat": "The margin VAT on the invoice depends on this value. To change it, credit the invoice and take the sale back.",
       "notChangeable": "The value can no longer be changed here."
     }
   }

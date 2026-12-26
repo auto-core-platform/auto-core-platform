@@ -102,6 +102,8 @@ describe('vendor matching by article brand (AUT-2757)', () => {
     expect(carriesAllBrands([1, 2], [1, 2])).toBe(true)
     expect(carriesAllBrands([1], [1, 2])).toBe(false)
     expect(carriesAllBrands([], [])).toBe(true)
+    // AUT-4351: a vendor without assigned brands is not restricted.
+    expect(carriesAllBrands([], [1, 2])).toBe(true)
   })
 
   it('collects the distinct article brands', () => {
@@ -184,6 +186,13 @@ describe('vendor proposal (AUT-2781)', () => {
     expect(withBranded.get('free')).toBe('b')
     expect(suggestVendors([line('free')], vendors).has('free')).toBe(false)
     expect(suggestVendors([line('free')], [vendor('a', [])]).get('free')).toBe('a')
+  })
+
+  it('AUT-4351: proposes by assigned brands first, a vendor without brands only when it is the only fit', () => {
+    const branded = [line('x', { catalogItemBrandId: 1 })]
+    expect(suggestVendors(branded, [vendor('a-open', []), vendor('b', [1])]).get('x')).toBe('b')
+    expect(suggestVendors(branded, [vendor('open', []), vendor('other', [2])]).get('x')).toBe('open')
+    expect(suggestVendors(branded, [vendor('open', []), vendor('open-2', [])]).has('x')).toBe(false)
   })
 
   it('proposes nothing for a brand no vendor carries or a line without article', () => {

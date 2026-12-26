@@ -770,6 +770,7 @@
     "openAria": "Altbeleg {{number}} öffnen",
     "priorSystem": "Aus Vorsystem",
     "date": "Datum",
+    "dueDate": "Fällig am",
     "total": "Brutto",
     "retainUntil": "Aufbewahren bis",
     "legalHold": "Rechtliche Sperre",

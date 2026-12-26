@@ -179,6 +179,8 @@ export function buildFinalizeFigures(
   entries: LedgerEntries,
   taxRate: Prisma.Decimal,
   tax: { standard: boolean; basis: VehiclePurchaseTaxBasis | null },
+  /** AUT-4240: the part of the price that the trade-in is not worth; margin sales only. */
+  tradeInExcess = new Prisma.Decimal(0),
 ) {
   const purchasePrice = taxPurchasePrice(entries);
   if (purchasePrice === null) {
@@ -196,7 +198,11 @@ export function buildFinalizeFigures(
       : taxRate;
   const vat = tax.standard
     ? vatInGross(sale.sale_price, salesTaxRate)
-    : marginVatGross(sale.sale_price, purchasePrice, taxRate);
+    : marginVatGross(
+        sale.sale_price.sub(tradeInExcess),
+        purchasePrice,
+        taxRate,
+      );
   return {
     standard: tax.standard,
     basis,
@@ -224,6 +230,9 @@ export function buildFinalizeFigures(
           margin_tax: vat.toFixed(2),
           tax_rate: taxRate.toFixed(2),
           calculation_profile: 'vehicle-margin-v2',
+          ...(tradeInExcess.gt(0)
+            ? { trade_in_excess: tradeInExcess.toFixed(2) }
+            : {}),
         },
   };
 }

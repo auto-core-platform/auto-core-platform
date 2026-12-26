@@ -2,39 +2,49 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, ChevronsUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Command, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { carriesAllBrands, type VendorChoice } from './shortage-groups'
 import { useFittingVendors, type ShortageVendor } from './use-shortage-vendor'
 
+function VendorOption({ vendor, supplier, onPicked }: { vendor: VendorChoice; supplier: ShortageVendor; onPicked: () => void }) {
+  return (
+    <CommandItem
+      value={vendor.id}
+      className="min-h-11"
+      onSelect={() => {
+        supplier.choose(vendor)
+        onPicked()
+      }}
+    >
+      <Check aria-hidden="true" className={supplier.vendor?.id === vendor.id ? 'mr-2 h-4 w-4 opacity-100' : 'mr-2 h-4 w-4 opacity-0'} />
+      {vendor.name}
+    </CommandItem>
+  )
+}
+
+/** Fitting vendors first; the others can be chosen too and are confirmed when ordering (AUT-4351). */
 function VendorSearch({ supplier, onPicked }: { supplier: ShortageVendor; onPicked: () => void }) {
   const { t } = useTranslation('finance')
   const [search, setSearch] = useState('')
-  const found = useFittingVendors(supplier.brandIds, useDebouncedValue(search.trim(), 250))
+  const term = useDebouncedValue(search.trim(), 250)
+  const found = useFittingVendors(supplier.brandIds, term)
+  const all = useFittingVendors([], term)
+  const others = all.matches.filter((vendor) => !carriesAllBrands(vendor.brandIds, supplier.brandIds))
+  const option = (vendor: VendorChoice) => <VendorOption key={vendor.id} vendor={vendor} supplier={supplier} onPicked={onPicked} />
   return (
     <Command shouldFilter={false}>
       <CommandInput className="max-sm:h-11" aria-label={t('shortages.vendorSearch')} placeholder={t('shortages.vendorSearch')} value={search} onValueChange={setSearch} />
       <CommandList>
         {found.failed ? <p className="py-4 text-center text-sm text-destructive">{t('shortages.vendorLoadFailed')}</p> : null}
-        {found.current && found.matches.length === 0 ? (
+        {found.current && found.matches.length === 0 && others.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">{t('shortages.vendorNoMatch')}</p>
         ) : null}
-        {found.matches.map((vendor) => (
-          <CommandItem
-            key={vendor.id}
-            value={vendor.id}
-            className="min-h-11"
-            onSelect={() => {
-              supplier.choose(vendor)
-              onPicked()
-            }}
-          >
-            <Check aria-hidden="true" className={supplier.vendor?.id === vendor.id ? 'mr-2 h-4 w-4 opacity-100' : 'mr-2 h-4 w-4 opacity-0'} />
-            {vendor.name}
-          </CommandItem>
-        ))}
+        {found.matches.map(option)}
+        {others.length > 0 ? <CommandGroup heading={t('shortages.otherBrandVendors')}>{others.map(option)}</CommandGroup> : null}
       </CommandList>
     </Command>
   )
@@ -48,7 +58,7 @@ export function ShortageVendorPicker({
 }: {
   supplier: ShortageVendor
   id: string
-  /** Replaces the generic "no vendor" line, e.g. with the parts no vendor carries. */
+  /** The parts no vendor carries: shown under the picker, or instead of the "no vendor" line. */
   emptyHint?: string
   required?: boolean
 }) {
@@ -74,6 +84,7 @@ export function ShortageVendorPicker({
           <VendorSearch supplier={supplier} onPicked={() => setOpen(false)} />
         </PopoverContent>
       </Popover>
+      {emptyHint ? <p className="text-sm text-warning sm:max-w-64" data-testid="no-vendor-hint">{emptyHint}</p> : null}
     </div>
   )
 }

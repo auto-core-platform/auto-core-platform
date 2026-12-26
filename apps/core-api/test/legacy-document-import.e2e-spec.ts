@@ -49,6 +49,13 @@ describe('Legacy document import and read API (e2e)', () => {
     auditEntityTypes: ['LegacyDocument'],
   });
 
+  const dueDateDocs = createImportTestClient(suite, {
+    entityType: 'LEGACY_INVOICE',
+    sourceSystem: SOURCE,
+    headers: [...Object.keys(LEGACY_DOC_MAPPING), 'due_date'],
+    auditEntityTypes: ['LegacyDocument'],
+  });
+
   beforeEach(async () => {
     for (const t of [suite.tenant, suite.otherTenant]) {
       await createTenantAwarePrisma(
@@ -144,6 +151,67 @@ describe('Legacy document import and read API (e2e)', () => {
         where: { tenant_id: suite.tenant.tenantId },
       }),
     ).toBe(0);
+  });
+
+  it('keeps the due date of the file and calculates none (AUT-4370)', async () => {
+    // Two weeks after the fixture's own document date.
+    const due = new Date(legacyDocRecord().doc_date);
+    due.setUTCDate(due.getUTCDate() + 14);
+    const dueDay = due.toISOString().slice(0, 10);
+    const job = await dueDateDocs.dryRun([
+      legacyDocRecord({ external_id: 'H-DUE', due_date: dueDay }),
+      legacyDocRecord({ external_id: 'H-EMPTY', due_date: '' }),
+      legacyDocRecord({ external_id: 'H-BAD', due_date: '14.10.2026' }),
+    ]);
+    expect(job.totals).toMatchObject({ create: 2, error: 1 });
+    await dueDateDocs.applyJob(job.id);
+    await docs.applyJob(
+      (await docs.dryRun([legacyDocRecord({ external_id: 'H-NOCOL' })])).id,
+    );
+
+    const stored = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      orderBy: { external_id: 'asc' },
+    });
+    const served = await Promise.all(
+      stored.map(async (row) => {
+        const response = await get(`/legacy-documents/${row.id}`).expect(200);
+        return [row.external_id, response.body.due_date];
+      }),
+    );
+    expect(served).toEqual([
+      ['H-DUE', dueDay],
+      ['H-EMPTY', null],
+      ['H-NOCOL', null],
+    ]);
+  });
+
+  it('WHEN the company is German THEN invoices are kept 8 and orders 6 years', async () => {
+    await suite.prisma.legalEntity.updateMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      data: { country_iso: 'DE' },
+    });
+    await docs.applyJob((await docs.dryRun([legacyDocRecord()])).id);
+    await serviceOrders.applyJob(
+      (
+        await serviceOrders.dryRun([
+          legacyDocRecord({
+            external_id: 'S001',
+            doc_no: 'ORD-001',
+            doc_type: 'SERVICE_ORDER',
+          }),
+        ])
+      ).id,
+    );
+    const stored = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      orderBy: { doc_no: 'asc' },
+    });
+    expect(
+      stored.map(
+        (d) => d.retain_until.getUTCFullYear() - d.doc_date.getUTCFullYear(),
+      ),
+    ).toEqual([8, 6]);
   });
 
   it('applies the limit 99999999.99 and reports larger totals as error rows', async () => {

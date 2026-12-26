@@ -15,6 +15,7 @@ import { formatCurrency } from "@/lib/utils";
 import { formatNumber } from "@/lib/format";
 import { fieldInvalidProps } from "@/components/ui/field-error";
 import { QuantityErrorMessage } from "./QuantityError";
+import { OtherBrandDialog } from "@/features/vendor-brand/OtherBrandDialog";
 import { resolvePurchaseUnitCost } from "./purchase-unit-cost";
 import type { OtherBrandSuggestion } from "./usePartSuggestions";
 import type { InventoryItem, OnOrderSource, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
@@ -55,9 +56,11 @@ function unitCostText(t: TFunction<"finance">, cost: number | null) {
 function OtherBrandGroup({
   suggestions,
   vendorName,
+  onSelect,
 }: {
   suggestions: OtherBrandSuggestion[];
   vendorName: string | undefined;
+  onSelect: (item: InventoryItem) => void;
 }) {
   const { t } = useTranslation("finance");
   return (
@@ -66,9 +69,9 @@ function OtherBrandGroup({
         <CommandItem
           key={item.id}
           value={`other ${item.sku} ${item.name}`}
-          disabled
+          onSelect={() => onSelect(item)}
           data-testid="po-other-brand-suggestion"
-          className="min-h-11 opacity-100 text-muted-foreground"
+          className="min-h-11 text-muted-foreground"
         >
           <div className="min-w-0">
             <div className="text-xs font-medium">{item.sku}</div>
@@ -165,7 +168,7 @@ function PartSuggestions({
             </CommandGroup>
           )}
           {otherBrandSuggestions.length > 0 && (
-            <OtherBrandGroup suggestions={otherBrandSuggestions} vendorName={vendorName} />
+            <OtherBrandGroup suggestions={otherBrandSuggestions} vendorName={vendorName} onSelect={onSelect} />
           )}
         </CommandList>
       </Command>
@@ -188,6 +191,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
     setShowSuggestions,
     filteredInventory,
     otherBrandSuggestions,
+    otherBrand,
     vendorName,
     hasVendorBrands,
     vendorId,
@@ -249,6 +253,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
       </div>
       <QuantityErrorMessage id="po-quick-add-qty-error" error={qtyError} className="text-right" />
       {stagedItem && <AlreadyOrderedHint sources={stagedItem.onOrderSources} />}
+      <OtherBrandDialog brand={otherBrand} actionId={ENTITY_ACTION_IDS.purchaseOrderQuickAdd} />
     </div>
   );
 }
