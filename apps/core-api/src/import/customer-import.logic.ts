@@ -50,14 +50,18 @@ export type CustomFieldsDryRunContext = {
   defsByKey: ReadonlyMap<string, CustomFieldDefinitionLike>;
 };
 
+type StoredEmailHolder = { id: string; record: Record<string, unknown> };
+
 export type CustomerMatchContext = {
+  /** Stored customers an earlier row of the file already matched by e-mail. */
+  matchedByEmailInFile?: Set<string>;
   mappingByExternalId: Map<string, string>;
-  customerByEmail: Map<string, { id: string; record: Record<string, unknown> }>;
+  /** Every stored customer per e-mail: an address may be shared (AUT-4311). */
+  customerByEmail: Map<string, StoredEmailHolder[]>;
   customerById: Map<string, Record<string, unknown>>;
   duplicateNameKeys: Set<string>;
   externalIdSeenInFile: Map<string, number>;
-  emailSeenInFile: Map<string, number>;
-  /** Name behind each e-mail a row of the file claims. */
+  /** Name behind each e-mail an earlier row of the file claims. */
   emailHoldersInFile: Map<string, EmailHolderInFile>;
   /** External id per customer id, to name the holder of an e-mail. */
   externalIdByEntityId?: ReadonlyMap<string, string>;
@@ -594,120 +598,154 @@ export function recordsEqual(
 }
 
 /**
- * The other customer that already holds the row's e-mail: an earlier row of the file or a customer of
- * another name. The customer number decides, so such a row never adopts that customer by itself.
+ * The stored customers the row may adopt by its e-mail: same name (or none) and not known under another
+ * customer number of the source, which always decides.
  */
-function findForeignEmailHolder(
+function adoptableHolders(
   row: NormalizedCustomerRow,
+  holders: StoredEmailHolder[],
   context: CustomerMatchContext,
-  mappedEntityId: string | undefined,
-): CustomerEmailMatch | null {
-  if (!row.email) {
-    return null;
+): StoredEmailHolder[] {
+  return holders.filter((holder) => {
+    const externalId = context.externalIdByEntityId?.get(holder.id);
+    return (
+      (!externalId || externalId === row.external_id) &&
+      !hasOtherName(holder.record as NormalizedCustomerRow, row)
+    );
+  });
+}
+
+/** The customer this row takes over by e-mail; several possible ones are never picked from (AUT-4311). */
+function matchByEmail(
+  row: NormalizedCustomerRow,
+  holders: StoredEmailHolder[],
+  context: CustomerMatchContext,
+): { entityId: string | null; ambiguous: boolean } {
+  const [first, ...others] = adoptableHolders(row, holders, context);
+  if (!first) {
+    return { entityId: null, ambiguous: false };
   }
-  const stored = context.customerByEmail.get(row.email);
-  if (stored) {
-    const holder = stored.record as NormalizedCustomerRow;
-    const isForeign = mappedEntityId
-      ? stored.id !== mappedEntityId
-      : hasOtherName(holder, row);
-    return isForeign
+  context.matchedByEmailInFile ??= new Set();
+  if (others.length > 0 || context.matchedByEmailInFile.has(first.id)) {
+    return { entityId: null, ambiguous: true };
+  }
+  context.matchedByEmailInFile.add(first.id);
+  return { entityId: first.id, ambiguous: false };
+}
+
+/**
+ * The one other customer the Inhaber may still declare the same as a new row: the only stored holder of
+ * the address. Without a stored one, an earlier row of another name is named for information.
+ */
+function findOtherEmailHolder(
+  row: NormalizedCustomerRow,
+  holders: StoredEmailHolder[],
+  context: CustomerMatchContext,
+): CustomerEmailMatch | null {
+  const [only, ...more] = holders;
+  if (only) {
+    const holder = only.record as NormalizedCustomerRow;
+    return more.length === 0 && hasOtherName(holder, row)
       ? {
           name: customerDisplayName(holder),
-          external_id: context.externalIdByEntityId?.get(stored.id) ?? null,
-          email: row.email,
-          customer_id: stored.id,
-          selectable: !mappedEntityId,
+          external_id: context.externalIdByEntityId?.get(only.id) ?? null,
+          email: row.email!,
+          customer_id: only.id,
+          selectable: true,
         }
       : null;
   }
-  const inFile = context.emailHoldersInFile.get(row.email);
+  const inFile = context.emailHoldersInFile.get(row.email!);
   return inFile && inFile.nameKey !== customerNameKey(row)
     ? {
         name: inFile.name,
         external_id: inFile.external_id,
-        email: row.email,
+        email: row.email!,
         customer_id: null,
         selectable: false,
       }
     : null;
 }
 
+/** A shared e-mail is kept and reported; a new row also carries who else holds it. */
+function sharedEmailFields(
+  row: NormalizedCustomerRow,
+  entityId: string | null,
+  holders: StoredEmailHolder[],
+  context: CustomerMatchContext,
+  warnings: ImportRowIssue[],
+): {
+  email_match?: CustomerEmailMatch;
+  name_change?: { from: string; to: string };
+} {
+  if (!row.email) {
+    return {};
+  }
+  const shared =
+    holders.some((holder) => holder.id !== entityId) ||
+    context.emailHoldersInFile.has(row.email);
+  if (!shared) {
+    return {};
+  }
+  warnings.push(emailInUseWarning());
+  const match = entityId ? null : findOtherEmailHolder(row, holders, context);
+  if (!match) {
+    return {};
+  }
+  return match.selectable
+    ? {
+        email_match: match,
+        name_change: { from: match.name, to: customerDisplayName(row) },
+      }
+    : { email_match: match };
+}
+
 function claimEmail(
-  rowNo: number,
-  row: NormalizedCustomerRow & { email?: string | null },
+  row: NormalizedCustomerRow,
   context: CustomerMatchContext,
 ): void {
-  const email = row.email!;
-  if (context.emailSeenInFile.has(email)) {
+  if (!row.email || context.emailHoldersInFile.has(row.email)) {
     return;
   }
-  context.emailSeenInFile.set(email, rowNo);
-  context.emailHoldersInFile.set(email, {
+  context.emailHoldersInFile.set(row.email, {
     nameKey: customerNameKey(row),
     name: customerDisplayName(row),
     external_id: row.external_id,
   });
 }
 
-/** Only an update that really writes the e-mail keeps a later row from taking it. */
-function claimWrittenEmail(
+function ambiguousMatchResult(
   rowNo: number,
+  row: NormalizedCustomerRow,
+  warnings: ImportRowIssue[],
+): DryRunRowResult {
+  return {
+    row_no: rowNo,
+    external_id: row.external_id,
+    action: ImportRowAction.ERROR,
+    entity_id: null,
+    errors: [
+      {
+        code: IMPORT_ERROR_CODES.CUSTOMER_MATCH_AMBIGUOUS,
+        message: 'Several customers match this e-mail address and name',
+        field: 'email',
+      },
+    ],
+    warnings,
+    normalized: null,
+  };
+}
+
+/** Only an update that really writes the e-mail makes a later row share it. */
+function claimWrittenEmail(
   row: NormalizedCustomerRow,
   existing: Record<string, unknown> | undefined,
   options: ImportJobOptions,
   context: CustomerMatchContext,
 ): void {
-  if (row.email && !(options.fill_empty_only && existing?.email)) {
-    claimEmail(rowNo, row, context);
+  if (!(options.fill_empty_only && existing?.email)) {
+    claimEmail(row, context);
   }
-}
-
-/** A foreign e-mail is not written; the row keeps who holds it for the report and the choice. */
-function sharedEmailFields(
-  row: NormalizedCustomerRow,
-  emailMatch: CustomerEmailMatch | null,
-  warnings: ImportRowIssue[],
-) {
-  if (!emailMatch) {
-    return {};
-  }
-  warnings.push(emailInUseWarning());
-  const nameChange = emailMatch.selectable
-    ? {
-        name_change: { from: emailMatch.name, to: customerDisplayName(row) },
-      }
-    : {};
-  return { email: null, email_match: emailMatch, ...nameChange };
-}
-
-/** Claims the e-mail of a new row; an earlier row of the same name with it is an error. */
-function claimNewEmail(
-  rowNo: number,
-  row: NormalizedCustomerRow,
-  context: CustomerMatchContext,
-  warnings: ImportRowIssue[],
-): DryRunRowResult | null {
-  const priorEmailRow = context.emailSeenInFile.get(row.email!);
-  if (priorEmailRow !== undefined && priorEmailRow !== rowNo) {
-    return {
-      row_no: rowNo,
-      external_id: row.external_id,
-      action: ImportRowAction.ERROR,
-      entity_id: null,
-      errors: [
-        {
-          code: IMPORT_ERROR_CODES.DUPLICATE_EMAIL_IN_FILE,
-          message: `Duplicate email in file (first seen on row ${priorEmailRow})`,
-          field: 'email',
-        },
-      ],
-      warnings,
-      normalized: null,
-    };
-  }
-  claimEmail(rowNo, row, context);
-  return null;
 }
 
 export function planCustomerDryRunRow(
@@ -759,29 +797,35 @@ export function planCustomerDryRunRow(
     ? 'external_id'
     : null;
 
-  const emailMatch = findForeignEmailHolder(row, context, mappingEntityId);
-  if (!entityId && row.email && !emailMatch) {
-    const sameName = context.customerByEmail.get(row.email);
-    if (sameName) {
-      entityId = sameName.id;
+  const holders = row.email
+    ? (context.customerByEmail.get(row.email) ?? [])
+    : [];
+  if (!entityId && row.email) {
+    const match = matchByEmail(row, holders, context);
+    if (match.ambiguous) {
+      return ambiguousMatchResult(rowNo, row, warnings);
+    }
+    if (match.entityId) {
+      entityId = match.entityId;
       matchedBy = 'email';
     }
   }
-  const sharedEmail = sharedEmailFields(row, emailMatch, warnings);
+  const sharedEmail = sharedEmailFields(
+    row,
+    entityId,
+    holders,
+    context,
+    warnings,
+  );
   if (!entityId) {
     const nameKey = customerNameKey(row);
-    if (!emailMatch && context.duplicateNameKeys.has(nameKey)) {
+    if (!sharedEmail.email_match && context.duplicateNameKeys.has(nameKey)) {
       warnings.push({
         code: 'IMPORT_POSSIBLE_DUPLICATE',
         message: 'A row or existing record may be a duplicate by name',
       });
     }
-    if (row.email && !emailMatch) {
-      const duplicate = claimNewEmail(rowNo, row, context, warnings);
-      if (duplicate) {
-        return duplicate;
-      }
-    }
+    claimEmail(row, context);
     return {
       row_no: rowNo,
       external_id: row.external_id,
@@ -797,19 +841,16 @@ export function planCustomerDryRunRow(
     };
   }
 
-  const written = { ...payload, ...sharedEmail };
-  const normalized = { ...written, external_id: row.external_id };
+  const normalized = { ...payload, external_id: row.external_id };
 
   const existing =
     context.customerById.get(entityId) ??
     (matchedBy === 'email'
-      ? context.customerByEmail.get(row.email!)?.record
+      ? holders.find((holder) => holder.id === entityId)?.record
       : undefined);
 
   const updateExisting = options.update_existing === true;
-  const comparablePayload = customerComparableForUpdate(
-    emailMatch ? { ...payload, email: null } : payload,
-  );
+  const comparablePayload = customerComparableForUpdate(payload);
 
   if (!updateExisting) {
     if (
@@ -850,9 +891,7 @@ export function planCustomerDryRunRow(
     }
   }
 
-  if (!emailMatch) {
-    claimWrittenEmail(rowNo, row, existing, options, context);
-  }
+  claimWrittenEmail(row, existing, options, context);
 
   return {
     row_no: rowNo,

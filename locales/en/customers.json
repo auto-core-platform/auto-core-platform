@@ -341,7 +341,7 @@
       "open": "Open this customer",
       "createAnyway": "Create anyway"
     },
-    "openExisting": "Open customer",
+    "emailUsedBy": "Address already used by {{name}}",
     "moreDetails": "More details",
     "requiredHint": "* Required",
     "errors": {

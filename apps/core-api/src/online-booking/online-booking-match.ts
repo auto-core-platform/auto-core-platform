@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { BookingRequestMatchResponseDto } from './dto/online-booking-requests.dto.js';
+import { pickEmailHolder } from '../customer/customer-shared-email.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -50,21 +51,29 @@ export function splitName(name: string): { first: string; last: string } {
   return { first: parts.join(' '), last };
 }
 
-/** Same e-mail (case-insensitive) is the exact match; everything else is a candidate list. */
+/**
+ * Same e-mail (case-insensitive) is the exact match; everything else is a candidate list. On a shared address
+ * only a unique name is exact, otherwise all holders are candidates (AUT-4311).
+ */
 export async function findCustomerMatch(
   client: Client,
   tenantId: string,
   request: MatchRequestFields,
 ): Promise<{ exact: CustomerMatchRow | null; candidates: CustomerMatchRow[] }> {
-  const exact = await client.customer.findFirst({
+  const holders = await client.customer.findMany({
     where: {
       tenant_id: tenantId,
       email: { equals: request.email_normalized, mode: 'insensitive' },
     },
     select: CUSTOMER_SELECT,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
+  const exact = pickEmailHolder(holders, request.customer_name);
   if (exact) {
     return { exact, candidates: [] };
+  }
+  if (holders.length > 0) {
+    return { exact: null, candidates: holders };
   }
   // A different e-mail must not silently create a duplicate: same phone, or same name + plate, means the
   // customer is probably known (blocked ones included).
@@ -235,6 +244,7 @@ export async function batchMatchStatuses(
         id: true,
         first_name: true,
         last_name: true,
+        company_name: true,
         email: true,
         phone_digits: true,
         vehicles: {
@@ -251,18 +261,21 @@ export async function batchMatchStatuses(
   ]);
   return requests.map((request) => {
     const email = request.email_normalized.toLowerCase();
-    const exact = customers.find((c) => c.email?.toLowerCase() === email);
+    const holders = customers.filter((c) => c.email?.toLowerCase() === email);
+    const exact = pickEmailHolder(holders, request.customer_name);
     const phone = normalizePhone(request.phone);
     const { first, last } = splitName(request.customer_name);
-    const hasCandidate = customers.some(
-      (c) =>
-        (phone !== null && phone !== '' && c.phone_digits === phone) ||
-        (c.first_name.toLowerCase() === first.toLowerCase() &&
-          c.last_name.toLowerCase() === last.toLowerCase() &&
-          c.vehicles.some(
-            (v) => v.plate_normalized === request.plate_normalized,
-          )),
-    );
+    const hasCandidate =
+      holders.length > 0 ||
+      customers.some(
+        (c) =>
+          (phone !== null && phone !== '' && c.phone_digits === phone) ||
+          (c.first_name.toLowerCase() === first.toLowerCase() &&
+            c.last_name.toLowerCase() === last.toLowerCase() &&
+            c.vehicles.some(
+              (v) => v.plate_normalized === request.plate_normalized,
+            )),
+      );
     const plateVehicles = vehicles.filter(
       (v) => v.plate_normalized === request.plate_normalized,
     );

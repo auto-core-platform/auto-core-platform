@@ -36,42 +36,21 @@ describe('QuickRegisterCustomerMatch', () => {
     expect(onChoose).toHaveBeenCalledWith({ customerId: 'c-max', updatePhone: '0699 1111111' })
   })
 
-  it('says the email is not saved before creating a new customer, without email by default', () => {
+  it('names the holder of a shared address and keeps the typed email for the new customer', () => {
     const onChoose = renderMatch({ email: 'max@example.at' })
+    expect(screen.getByTestId('customer-match-shared-email')).toHaveTextContent('Adresse schon bei Max Mustermann')
     fireEvent.click(screen.getByRole('button', { name: match.createNew }))
-    expect(onChoose).not.toHaveBeenCalled()
-    expect(screen.getByTestId('customer-match-new')).toHaveTextContent('Die E-Mail max@example.at gehört schon Max Mustermann und wird beim neuen Kunden nicht gespeichert.')
-    fireEvent.click(screen.getByRole('button', { name: match.createWithoutEmail }))
-    expect(onChoose).toHaveBeenCalledWith({ createNewCustomer: true, email: undefined })
-  })
-
-  it('does not claim the email is taken when the match came from phone or name', () => {
-    const onChoose = renderMatch({ email: 'susanne@example.at', phone: '+43 664 1234567' }, vi.fn(), { ...candidate, emailMatch: false })
-    fireEvent.click(screen.getByRole('button', { name: match.createNew }))
-    expect(screen.queryByTestId('customer-match-new')).toBeNull()
     expect(onChoose).toHaveBeenCalledWith({ createNewCustomer: true })
   })
 
-  it('creates the new customer with another email', () => {
-    const onChoose = renderMatch({ email: 'max@example.at' })
-    fireEvent.click(screen.getByRole('button', { name: match.createNew }))
-    fireEvent.change(screen.getByLabelText(match.otherEmail), { target: { value: ' susanne@example.at ' } })
-    fireEvent.click(screen.getByRole('button', { name: match.createWithEmail }))
-    expect(onChoose).toHaveBeenCalledWith({ createNewCustomer: true, email: 'susanne@example.at' })
+  it('does not claim the address is used when the match came from phone or name', () => {
+    renderMatch({ email: 'susanne@example.at' }, vi.fn(), { ...candidate, emailMatch: false })
+    expect(screen.queryByTestId('customer-match-shared-email')).toBeNull()
   })
 
-  it('rejects a malformed other email with a visible message', () => {
-    const onChoose = renderMatch({ email: 'max@example.at' })
-    fireEvent.click(screen.getByRole('button', { name: match.createNew }))
-    fireEvent.change(screen.getByLabelText(match.otherEmail), { target: { value: 'nope' } })
-    fireEvent.click(screen.getByRole('button', { name: match.createWithEmail }))
-    expect(onChoose).not.toHaveBeenCalled()
-    expect(screen.getByText(match.otherEmailInvalid)).toBeInTheDocument()
-  })
-
-  it('goes back to the choice from either step', () => {
-    renderMatch({ email: 'max@example.at' })
-    fireEvent.click(screen.getByRole('button', { name: match.createNew }))
+  it('goes back to the choice from the phone step', () => {
+    renderMatch({ phone: '0699 1111111' })
+    fireEvent.click(screen.getByRole('button', { name: match.useExisting }))
     fireEvent.click(screen.getByRole('button', { name: match.back }))
     expect(screen.getByRole('button', { name: match.useExisting })).toBeInTheDocument()
   })

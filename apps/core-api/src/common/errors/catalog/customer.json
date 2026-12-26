@@ -80,19 +80,9 @@
     "public": true
   },
   "CUSTOMER_EMAIL_IN_USE": {
-    "en": "The email already belongs to another customer. The row is created as its own customer without email.",
-    "de": "Die E-Mail gehört schon zu einem anderen Kunden. Die Zeile wird als eigener Kunde ohne E-Mail angelegt.",
+    "en": "The email is also used by another customer. The row is imported with the email.",
+    "de": "Die E-Mail nutzt auch ein anderer Kunde. Die Zeile wird mit E-Mail importiert.",
     "public": true
-  },
-  "CUSTOMER_EMAIL_TAKEN": {
-    "en": "This email already belongs to {{existingCustomerName}}.",
-    "de": "Diese E-Mail gehört bereits zu {{existingCustomerName}}.",
-    "public": true,
-    "params": [
-      "existingCustomerId",
-      "existingCustomerName"
-    ],
-    "note": "Names the customer of the same tenant that already uses the email (AUT-1238)."
   },
   "CUSTOMER_ERASE_LOANER_OUT": {
     "en": "Loaner {{plates}} is still with the customer.",

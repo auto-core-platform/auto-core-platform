@@ -223,6 +223,13 @@ export class ImportJobTotalsDto {
   @ApiPropertyOptional({ type: Number })
   flagged_jumps?: number;
 
+  @ApiPropertyOptional({
+    type: Number,
+    description:
+      'Customer dry run: rows whose e-mail another customer uses too; they keep it.',
+  })
+  shared_email?: number;
+
   @ApiPropertyOptional({ type: Number })
   price_below_cost?: number;
 

@@ -1114,7 +1114,7 @@ describe('workshop-intake.helpers', () => {
             .fn()
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
-        customer: { findFirst: jest.fn().mockResolvedValue(emailOwner) },
+        customer: { findMany: jest.fn().mockResolvedValue([emailOwner]) },
       } as any;
 
       const id = await computeCustomerId(
@@ -1127,12 +1127,14 @@ describe('workshop-intake.helpers', () => {
         }),
       );
       expect(id).toBe('c-email');
-      expect(prisma.customer.findFirst).toHaveBeenCalledWith({
-        where: {
-          tenant_id: 'tenant-1',
-          email: { equals: 'max@example.at', mode: 'insensitive' },
-        },
-      });
+      expect(prisma.customer.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            email: { equals: 'max@example.at', mode: 'insensitive' },
+          },
+        }),
+      );
     });
 
     it('409 with candidate when the email belongs to another name', async () => {
@@ -1143,7 +1145,7 @@ describe('workshop-intake.helpers', () => {
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(emailOwner),
+          findMany: jest.fn().mockResolvedValue([emailOwner]),
           create: jest.fn(),
         },
       } as any;
@@ -1169,7 +1171,7 @@ describe('workshop-intake.helpers', () => {
       expect(prisma.customer.create).not.toHaveBeenCalled();
     });
 
-    it('createNewCustomer creates the customer without the taken email', async () => {
+    it('createNewCustomer keeps the shared email (AUT-4311)', async () => {
       const prisma = {
         site: {
           findFirst: jest
@@ -1177,7 +1179,7 @@ describe('workshop-intake.helpers', () => {
             .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
         },
         customer: {
-          findFirst: jest.fn().mockResolvedValue(emailOwner),
+          findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([]),
           create: jest.fn().mockResolvedValue({ id: 'c-new' }),
         },
@@ -1196,7 +1198,7 @@ describe('workshop-intake.helpers', () => {
       );
       expect(id).toBe('c-new');
       const data = prisma.customer.create.mock.calls[0][0].data;
-      expect(data.email).toBeUndefined();
+      expect(data.email).toBe('max@example.at');
       expect(data.first_name).toBe('Susanne');
       expect(data.phone).toBe('0699 1111111');
     });
@@ -1230,6 +1232,44 @@ describe('workshop-intake.helpers', () => {
       );
     });
 
+    const family = [
+      emailOwner,
+      { ...emailOwner, id: 'c-erika', first_name: 'Erika' },
+    ];
+    const sharedPrisma = () =>
+      ({
+        customer: { findMany: jest.fn().mockResolvedValue(family) },
+      }) as any;
+
+    it('AUT-4311: takes the one holder of a shared address with the same name', async () => {
+      const id = await computeCustomerId(
+        sharedPrisma(),
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          email: 'max@example.at',
+          firstName: 'Erika',
+          lastName: 'Mustermann',
+        }),
+      );
+      expect(id).toBe('c-erika');
+    });
+
+    it('AUT-4311: asks when no holder of a shared address has the name', async () => {
+      await expect(
+        computeCustomerId(
+          sharedPrisma(),
+          'tenant-1',
+          asFake<RegisterIntakeDto>({
+            email: 'max@example.at',
+            firstName: 'Susanne',
+            lastName: 'Andere',
+          }),
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH' },
+      });
+    });
+
     const phoneOwner = {
       id: 'c-phone',
       first_name: 'Max',
@@ -1246,7 +1286,10 @@ describe('workshop-intake.helpers', () => {
         },
         customer: {
           findFirst: jest.fn().mockResolvedValue(null),
-          findMany: jest.fn().mockResolvedValue([phoneOwner]),
+          findMany: jest
+            .fn()
+            .mockResolvedValueOnce([])
+            .mockResolvedValue([phoneOwner]),
           create: jest.fn(),
         },
       } as any;
@@ -1271,7 +1314,7 @@ describe('workshop-intake.helpers', () => {
       expect((error as ConflictException).getResponse()).not.toHaveProperty(
         'candidateEmailMatch',
       );
-      expect(prisma.customer.findMany.mock.calls[0][0].where).toMatchObject({
+      expect(prisma.customer.findMany.mock.calls[1][0].where).toMatchObject({
         tenant_id: 'tenant-1',
       });
       expect(prisma.customer.create).not.toHaveBeenCalled();

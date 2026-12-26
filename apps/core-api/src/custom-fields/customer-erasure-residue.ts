@@ -1,4 +1,8 @@
 import { Prisma } from '@prisma/client';
+import {
+  findOtherEmailHolders,
+  isHolderName,
+} from '../customer/customer-shared-email.js';
 
 /** Placeholder for the NOT NULL e-mail columns of an anonymised booking request. */
 export const ERASED_BOOKING_EMAIL = 'anonymisiert@erased.invalid';
@@ -32,6 +36,13 @@ async function findBookingRequestIds(
     ),
   );
   // Requests from other people who share this address (a household mailbox) are erased too: over-erasing is safe.
+  // Not those of another customer on that address (AUT-4311).
+  const others = await findOtherEmailHolders(
+    tx,
+    tenantId,
+    customerId,
+    customerEmail,
+  );
   const normalizedEmail = customerEmail?.trim().toLowerCase();
   const matches = await tx.workshopBookingRequest.findMany({
     where: {
@@ -43,9 +54,21 @@ async function findBookingRequestIds(
         ...(normalizedEmail ? [{ email_normalized: normalizedEmail }] : []),
       ],
     },
-    select: { id: true },
+    select: {
+      id: true,
+      customer_name: true,
+      attached_order_id: true,
+      email_normalized: true,
+    },
   });
-  for (const match of matches) ids.add(match.id);
+  const ownOrderIds = new Set(orders.map((o) => o.id));
+  for (const match of matches) {
+    const own =
+      match.attached_order_id !== null &&
+      ownOrderIds.has(match.attached_order_id);
+    const another = others.some((o) => isHolderName(match.customer_name, o));
+    if (own || !another) ids.add(match.id);
+  }
   return [...ids];
 }
 

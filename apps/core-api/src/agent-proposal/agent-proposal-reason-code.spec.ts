@@ -1,4 +1,3 @@
-import { CUSTOMER_EMAIL_TAKEN_MESSAGE } from '../customer/customer-email-taken.js';
 import { STALE_PROPOSAL_TARGET_MESSAGE } from '../pending-action-executor/pending-action-executor.util.js';
 import {
   ORDER_CANCELLED_MESSAGE,
@@ -31,9 +30,8 @@ describe('agentProposalReasonCode (AUT-2323)', () => {
       'Import row changed since the suggestion was made',
       'AGENT_PROPOSAL_DATA_CHANGED',
     ],
-    [CUSTOMER_EMAIL_TAKEN_MESSAGE, 'AGENT_PROPOSAL_EMAIL_TAKEN'],
     [
-      'DUPLICATE_CUSTOMER: another customer already uses this e-mail address or UID (customer_id c-1). The customer data was not changed.',
+      'DUPLICATE_CUSTOMER: another customer already uses this UID (customer_id c-1). The customer data was not changed.',
       'AGENT_PROPOSAL_EMAIL_TAKEN',
     ],
     [

@@ -183,12 +183,6 @@ describe('submitWorkshopIntakeOrder', () => {
       expect(registerVehicle).toHaveBeenLastCalledWith(expect.objectContaining({ customerId: 'c-max' }))
     })
 
-    it('sends another email with createNewCustomer', async () => {
-      const registerVehicle = vi.fn().mockResolvedValue({ id: 'v-1', customer: { id: 'c-new' } })
-      await submitWorkshopIntakeOrder(newCustomerDeps({ registerVehicle, customerChoice: { createNewCustomer: true, email: 'susanne@example.at' } }))
-      expect(registerVehicle).toHaveBeenCalledWith(expect.objectContaining({ createNewCustomer: true, email: 'susanne@example.at' }))
-    })
-
     it('saves the confirmed phone on the existing customer, never sends it to register', async () => {
       const registerVehicle = vi.fn().mockResolvedValue({ id: 'v-1', customer: { id: 'c-max' } })
       const input = newCustomerDeps({ registerVehicle, customerChoice: { customerId: 'c-max', updatePhone: '0699 1111111' } })

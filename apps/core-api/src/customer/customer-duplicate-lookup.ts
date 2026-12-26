@@ -11,6 +11,7 @@ import type {
 } from './dto/customer-duplicate-check.dto.js';
 
 const WARNING_REASONS = new Set<CustomerMatchReason>([
+  CUSTOMER_MATCH_REASONS.email,
   CUSTOMER_MATCH_REASONS.phone,
   CUSTOMER_MATCH_REASONS.vatId,
 ]);
@@ -18,7 +19,8 @@ const MAX_HITS = 3;
 
 /**
  * The tenant customers the dialog warns about before it creates a new one
- * (AUT-2822): same phone number or same UID, through the shared matcher.
+ * (AUT-2822): same phone number, UID or e-mail (AUT-4311), through the shared
+ * matcher. `exclude_id` leaves out the customer being edited.
  */
 export async function lookupCustomerDuplicates(
   prisma: PrismaService,
@@ -34,7 +36,7 @@ export async function lookupCustomerDuplicates(
     const matched = candidate.match_reasons.filter((reason) =>
       WARNING_REASONS.has(reason),
     ) as CustomerDuplicateDto['match_reasons'];
-    if (matched.length > 0) {
+    if (matched.length > 0 && candidate.customer_id !== probe.exclude_id) {
       reasons.set(candidate.customer_id, matched);
     }
   }

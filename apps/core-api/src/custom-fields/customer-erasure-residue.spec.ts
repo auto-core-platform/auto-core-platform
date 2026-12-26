@@ -21,6 +21,7 @@ function makeTx() {
       findMany: jest.fn().mockResolvedValue([{ id: 'br-2' }, { id: 'br-1' }]),
       updateMany: jest.fn().mockResolvedValue({ count: 2 }),
     },
+    customer: { findMany: jest.fn().mockResolvedValue([]) },
     importJob: {
       findMany: jest
         .fn()
@@ -77,6 +78,37 @@ describe('customer erasure residue (AUT-2818)', () => {
       message: null,
       otp_hash: null,
     });
+  });
+
+  it('AUT-4311: keeps the requests of another customer on the same address', async () => {
+    const tx = makeTx();
+    tx.customer.findMany.mockResolvedValue([
+      { first_name: 'Erika', last_name: 'Muster', company_name: null },
+    ]);
+    const request = (id: string, customer_name: string) => ({
+      id,
+      customer_name,
+      attached_order_id: null,
+    });
+    tx.workshopBookingRequest.findMany.mockResolvedValue([
+      request('br-own', 'Max Muster'),
+      request('br-erika', 'Erika Muster'),
+      request('br-kid', 'Kind Muster'),
+    ]);
+
+    await anonymizeBookingRequests(
+      tx as never,
+      TENANT,
+      CUSTOMER,
+      'max@example.com',
+    );
+
+    expect(
+      tx.workshopBookingRequest.updateMany.mock.calls[0][0].where.id.in,
+    ).toEqual(expect.not.arrayContaining(['br-erika']));
+    expect(
+      tx.workshopBookingRequest.updateMany.mock.calls[0][0].where.id.in,
+    ).toEqual(expect.arrayContaining(['br-own', 'br-kid']));
   });
 
   it('writes nothing when the customer has no booking request', async () => {

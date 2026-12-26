@@ -12,8 +12,12 @@ const customer = {
 };
 
 /** One request on the customer's own order `order-1`. */
-async function exportRequest(request: Record<string, unknown>) {
+async function exportRequest(
+  request: Record<string, unknown>,
+  otherHolders: Array<{ first_name: string; last_name: string }> = [],
+) {
   const prisma = {
+    customer: { findMany: jest.fn().mockResolvedValue(otherHolders) },
     workshopOrder: {
       findMany: jest
         .fn()
@@ -148,5 +152,34 @@ describe('Art. 15 booking requests (AUT-4414)', () => {
     );
 
     expect(discloseOrder(own, customer, undefined)).toEqual(own);
+  });
+});
+
+describe('Art. 15 booking requests on a shared address (AUT-4311)', () => {
+  const erika = [{ first_name: 'Erika', last_name: 'Muster' }];
+  const orderless = { order: null, attached_order_id: null };
+
+  it('leaves out an order-less request under another name', async () => {
+    const result = await exportRequest(
+      { ...orderless, customer_name: 'Erika Muster' },
+      erika,
+    );
+
+    expect(result.exported).toEqual([]);
+    expect(result.sharedAddress).toBe(true);
+  });
+
+  it('needs the phone number when a namesake uses the address', async () => {
+    const result = await exportRequest(orderless, [
+      { first_name: 'Max', last_name: 'Muster' },
+    ]);
+
+    expect(result.fullIds).toEqual([]);
+  });
+
+  it('keeps the customer’s own request when the names differ', async () => {
+    const result = await exportRequest(orderless, erika);
+
+    expect(result.fullIds).toEqual(['request-1']);
   });
 });

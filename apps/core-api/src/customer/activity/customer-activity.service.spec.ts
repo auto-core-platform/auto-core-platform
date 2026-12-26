@@ -6,7 +6,10 @@ import type { SiteContextService } from '../../site/site-context.service.js';
 
 function createMockPrisma() {
   return {
-    customer: { findFirst: jest.fn() },
+    customer: {
+      findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     vehicle: { findMany: jest.fn().mockResolvedValue([]) },
     vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
     workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
@@ -422,4 +425,28 @@ describe('CustomerActivityService', () => {
       }),
     );
   });
+
+  it.each([
+    [[], true],
+    [[{ first_name: 'Eva', last_name: 'Mayr', company_name: null }], false],
+  ])(
+    'AUT-4311: matches mails by address only while nobody else uses it (%j)',
+    async (others, byAddress) => {
+      const prisma = createMockPrisma();
+      prisma.customer.findFirst.mockResolvedValue({
+        id: 'cust-1',
+        email: 'shared@example.com',
+      });
+      prisma.customer.findMany.mockResolvedValue(others);
+
+      await createService(prisma, 'SALES').getActivity('cust-1', {
+        types: 'email',
+      });
+
+      const where = JSON.stringify(
+        prisma.notificationOutbox.findMany.mock.calls[0][0],
+      );
+      expect(where.includes('shared@example.com')).toBe(byAddress);
+    },
+  );
 });

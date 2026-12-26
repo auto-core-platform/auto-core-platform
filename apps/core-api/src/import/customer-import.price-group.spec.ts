@@ -57,7 +57,6 @@ describe('customer import labor price group', () => {
       customerById: new Map(),
       duplicateNameKeys: new Set(),
       externalIdSeenInFile: new Map(),
-      emailSeenInFile: new Map(),
       emailHoldersInFile: new Map(),
     };
     const planned = planCustomerDryRunRow(1, row!, context, {}, warnings);

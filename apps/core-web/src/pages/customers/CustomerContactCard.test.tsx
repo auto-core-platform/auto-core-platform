@@ -339,25 +339,6 @@ describe('CustomerContactCard', () => {
       return mutateAsync
     }
 
-    it('keeps the e-mail editor open, names the existing customer with a link and sends one request without a toast', async () => {
-      const mutateAsync = await saveEmail(
-        apiError(409, {
-          code: 'CUSTOMER_EMAIL_TAKEN',
-          message: 'Another customer already uses this email address.',
-          existingCustomerId: 'c-max',
-          existingCustomerName: 'Max Mustermann',
-        }),
-        'max@example.at',
-      )
-
-      const alert = screen.getByRole('alert')
-      expect(alert).toHaveTextContent('Diese E-Mail gehört bereits zu Max Mustermann.')
-      expect(within(alert).getByRole('link', { name: deCustomers.dialog.openExisting })).toHaveAttribute('href', '/customers/c-max')
-      expect(screen.getByLabelText(deCustomers.detail.aria.email)).toHaveValue('max@example.at')
-      expect(mutateAsync).toHaveBeenCalledTimes(1)
-      expect(toast.error).not.toHaveBeenCalled()
-    })
-
     it('shows a German text at the e-mail field for a 400 on email, without the generic toast', async () => {
       const mutateAsync = await saveEmail(
         apiError(400, { statusCode: 400, message: ['email must be an email'], error: 'Bad Request' }),

@@ -11,7 +11,11 @@ import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createTenantAwarePrisma, createTestAuthToken, createTestTenant } from './tenant-test-utils.js';
+import {
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+} from './tenant-test-utils.js';
 import {
   createGlobalValidationPipe,
   GlobalExceptionFilter,
@@ -39,6 +43,18 @@ class ImportApplyConflictProbeController {
   @Post('no-lease')
   noLease(): never {
     throw applyInProgress();
+  }
+}
+
+/** Rethrows a unique violation the database really raised, unmapped by any service. */
+let databaseUniqueViolation: unknown;
+
+@Controller('database-unique-probe')
+class DatabaseUniqueProbeController {
+  @Public()
+  @Post()
+  rethrow(): never {
+    throw databaseUniqueViolation;
   }
 }
 
@@ -79,7 +95,11 @@ describe('GlobalExceptionFilter (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-      controllers: [ImportApplyConflictProbeController, MaskingProbeController],
+      controllers: [
+        ImportApplyConflictProbeController,
+        MaskingProbeController,
+        DatabaseUniqueProbeController,
+      ],
     }).compile();
 
     app = moduleFixture.createNestApplication();
@@ -101,30 +121,22 @@ describe('GlobalExceptionFilter (e2e)', () => {
   });
 
   it('should map Prisma P2002 (Unique Constraint) to 409 Conflict', async () => {
-    const email = `filter-test-${Date.now()}@example.com`;
+    const data = {
+      tenant_id: tenantId,
+      sku: `filter-test-${Date.now()}`,
+      name: 'Filter Test',
+      retail_price: 1,
+    };
+    await prisma.catalogItem.create({ data });
+    databaseUniqueViolation = await prisma.catalogItem
+      .create({ data })
+      .catch((error: unknown) => error);
+    expect(databaseUniqueViolation).toMatchObject({ code: 'P2002' });
 
-    // Create first customer
-    await prisma.customer.create({
-      data: {
-        tenant_id: tenantId,
-        first_name: 'Filter',
-        last_name: 'Test',
-        email,
-      },
-    });
+    const response = await request(app.getHttpServer()).post(
+      '/api/database-unique-probe',
+    );
 
-    // Try to create another with same email via API
-    const response = await request(app.getHttpServer())
-      .post('/api/customers')
-        .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        first_name: 'Duplicate',
-        last_name: 'User',
-        email,
-      });
-
-    // The service might already handle P2002 and throw ConflictException
-    // But if it didn't, the filter would catch it.
     expect(response.status).toBe(HttpStatus.CONFLICT);
     expect(response.body).toMatchObject({
       statusCode: HttpStatus.CONFLICT,
@@ -136,7 +148,7 @@ describe('GlobalExceptionFilter (e2e)', () => {
     const nonExistentId = '00000000-0000-0000-0000-000000000000';
     const response = await request(app.getHttpServer())
       .get(`/api/sales/invoices/${nonExistentId}`)
-        .set('Authorization', `Bearer ${authToken}`);
+      .set('Authorization', `Bearer ${authToken}`);
 
     expect(response.status).toBe(HttpStatus.NOT_FOUND);
     expect(response.body).toMatchObject({
@@ -148,7 +160,7 @@ describe('GlobalExceptionFilter (e2e)', () => {
   it('should keep standard error response shape for validation errors', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/customers')
-        .set('Authorization', `Bearer ${authToken}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send({}); // Missing required fields
 
     expect(response.status).toBe(HttpStatus.BAD_REQUEST);
