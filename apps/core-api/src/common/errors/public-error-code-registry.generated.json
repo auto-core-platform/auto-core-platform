@@ -2257,6 +2257,12 @@
       "public": true,
       "params": []
     },
+    "IMPORT_ARTICLE_NO_AMBIGUOUS": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
+    },
     "IMPORT_COLUMN_NOT_IMPORTED": {
       "public": true,
       "params": [
@@ -2397,6 +2403,14 @@
       "params": []
     },
     "IMPORT_EXTERNAL_ID_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_FILE_BRAND_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_FILE_BRAND_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2830,6 +2844,16 @@
       "public": true,
       "params": []
     },
+    "IMPORT_PART_BRAND_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PART_BRAND_UNKNOWN": {
+      "public": true,
+      "params": [
+        "brand"
+      ]
+    },
     "IMPORT_PART_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -2837,6 +2861,18 @@
     "IMPORT_PART_NAME_TOO_LONG": {
       "public": true,
       "params": []
+    },
+    "IMPORT_PART_NUMBER_TAKEN": {
+      "public": true,
+      "params": [
+        "sku"
+      ]
+    },
+    "IMPORT_PART_OTHER_BRAND": {
+      "public": true,
+      "params": [
+        "brand"
+      ]
     },
     "IMPORT_POSSIBLE_DUPLICATE": {
       "public": true,
@@ -2866,6 +2902,10 @@
         "unit",
         "quantity"
       ]
+    },
+    "IMPORT_ROW_BRAND_MISSING": {
+      "public": true,
+      "params": []
     },
     "IMPORT_ROW_LIMIT_EXCEEDED": {
       "public": true,

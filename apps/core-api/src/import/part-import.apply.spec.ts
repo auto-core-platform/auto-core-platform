@@ -25,7 +25,9 @@ function createTxMock() {
       upsert: jest.fn(),
     },
     vendorArticle: {
-      upsert: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(),
+      update: jest.fn(),
     },
     importJobRow: {
       update: jest.fn(),
@@ -110,9 +112,9 @@ describe('part-import.apply', () => {
         entity_id: 'item-1',
       }),
     });
-    expect(tx.vendorArticle.upsert).toHaveBeenCalledWith(
+    expect(tx.vendorArticle.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        create: expect.objectContaining({
+        data: expect.objectContaining({
           tenant_id: 'tenant-1',
           vendor_id: 'vendor-1',
           catalog_item_id: 'item-1',

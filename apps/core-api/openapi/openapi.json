@@ -105386,6 +105386,10 @@
             "type": "number",
             "description": "Supplier price list dry run: updated rows that change only the supplier's article, not the part's price."
           },
+          "brand_unconfirmed": {
+            "type": "number",
+            "description": "Supplier price list dry run: rows waiting until the brand of a part without one is confirmed."
+          },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
           },

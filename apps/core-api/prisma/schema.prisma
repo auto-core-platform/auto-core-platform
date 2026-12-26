@@ -9836,7 +9836,8 @@ model VendorArticle {
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
-  @@unique([tenant_id, vendor_id, vendor_article_no])
+  /// AUT-4668: one number per part, so two brands may share a supplier number.
+  @@unique([tenant_id, vendor_id, vendor_article_no, catalog_item_id])
   @@index([tenant_id, catalog_item_id])
   @@map("vendor_articles")
 }

@@ -534,7 +534,7 @@ describe('ImportService supplier price list (characterization)', () => {
       await dryRun(
         supplierCsv(
           supRow('ART-3', '10', { brand: 'bosch' }),
-          supRow('ART-2', '10', { brand: 'Unbekannt' }),
+          supRow('ART-2', '10'),
           supRow('ART-4', '10'),
         ),
         { create_new_catalog_items: true },
@@ -585,8 +585,6 @@ describe('ImportService supplier price list (characterization)', () => {
     });
 
     beforeEach(() => {
-      h.prisma.vendorArticle.findFirst.mockResolvedValue(null);
-      h.prisma.vendorArticle.upsert.mockResolvedValue({});
       h.prisma.catalogPriceHistory.create.mockResolvedValue({});
       h.prisma.catalogItem.create.mockResolvedValue({
         id: 'item-new',
@@ -641,9 +639,9 @@ describe('ImportService supplier price list (characterization)', () => {
           import_job_id: JOB_ID,
         },
       });
-      expect(h.prisma.vendorArticle.upsert).toHaveBeenCalledWith(
+      expect(h.prisma.vendorArticle.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          create: expect.objectContaining({
+          data: expect.objectContaining({
             vendor_id: VENDOR_ID,
             catalog_item_id: 'item-new',
             vendor_article_no: 'ART-200',
@@ -788,9 +786,14 @@ describe('ImportService supplier price list (characterization)', () => {
     });
 
     it('reuses the stored vendor article spelling when the article number differs only by case', async () => {
-      h.prisma.vendorArticle.findFirst.mockResolvedValue({
-        vendor_article_no: 'Art-100',
-      });
+      h.prisma.vendorArticle.findMany.mockResolvedValue([
+        {
+          id: 'va-1',
+          vendor_article_no: 'Art-100',
+          catalog_item_id: 'item-old',
+          catalog_item: { brand_id: null },
+        },
+      ]);
       arrangeApply(h, SUP_JOB, [
         jobRowRecord({
           row_no: 1,
@@ -807,16 +810,12 @@ describe('ImportService supplier price list (characterization)', () => {
 
       await h.service.applyJob(JOB_ID);
 
-      expect(h.prisma.vendorArticle.upsert).toHaveBeenCalledWith({
-        where: {
-          tenant_id_vendor_id_vendor_article_no: {
-            tenant_id: TENANT_ID,
-            vendor_id: VENDOR_ID,
-            vendor_article_no: 'Art-100',
-          },
-        },
-        create: expect.objectContaining({ vendor_article_no: 'Art-100' }),
-        update: expect.objectContaining({ catalog_item_id: 'item-new' }),
+      expect(h.prisma.vendorArticle.update).toHaveBeenCalledWith({
+        where: { id: 'va-1' },
+        data: expect.objectContaining({
+          catalog_item_id: 'item-new',
+          vendor_article_no: 'Art-100',
+        }),
       });
     });
 
@@ -1015,7 +1014,7 @@ describe('ImportService supplier price list (characterization)', () => {
 
       expect(h.prisma.catalogItem.create).not.toHaveBeenCalled();
       expect(h.prisma.catalogItem.update).not.toHaveBeenCalled();
-      expect(h.prisma.vendorArticle.upsert).not.toHaveBeenCalled();
+      expect(h.prisma.vendorArticle.create).not.toHaveBeenCalled();
       expect(h.prisma.catalogPriceHistory.create).not.toHaveBeenCalled();
       expect(result.totals).toMatchObject({
         rows: 2,
