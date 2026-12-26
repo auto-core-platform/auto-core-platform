@@ -2,23 +2,13 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useDecommissionCashRegister, useSetUpCashRegister, type CashRegisterRecord } from '@/api/cash-registers'
+import { useSetUpCashRegister, type CashRegisterRecord } from '@/api/cash-registers'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { DisabledReason } from '@/components/ui/disabled-reason'
 import { getErrorMessage } from '@/lib/error-utils'
+import { DecommissionButton } from './decommission-button'
 import { RegisterDutyWarnings } from './register-duty-warnings'
 import { RegisterExportDialog } from './register-export-dialog'
 import { RegisterReceiptsDialog } from './register-receipts-dialog'
@@ -52,46 +42,6 @@ function SetUpButton({ siteId, register, userVerified }: Props) {
   )
 }
 
-function DecommissionButton({ siteId, register }: Props) {
-  const { t } = useTranslation(['settings', 'common'])
-  const [open, setOpen] = React.useState(false)
-  const decommission = useDecommissionCashRegister(siteId)
-  const run = () =>
-    decommission.mutate(register.id, {
-      onSuccess: () => {
-        toast.success(t('cashRegisters.decommissioned'))
-        setOpen(false)
-      },
-      onError: (error) => toast.error(getErrorMessage(error, t('cashRegisters.decommissionFailed'))),
-    })
-  return (
-    <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>
-        <Button type="button" variant="outline" className="max-sm:min-h-11">{t('cashRegisters.decommission')}</Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('cashRegisters.decommissionTitle', { name: register.name })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('cashRegisters.decommissionText')}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="max-sm:min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
-          <AlertDialogAction
-            className="max-sm:min-h-11"
-            disabled={decommission.isPending}
-            onClick={(event) => {
-              event.preventDefault()
-              run()
-            }}
-          >
-            {t('cashRegisters.decommission')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  )
-}
-
 /** Why no payment is possible, and the next step of an Austrian register (AUT-4498). */
 export function AustrianRegisterActions(props: Props) {
   const { t } = useTranslation('settings')
@@ -114,7 +64,9 @@ export function AustrianRegisterActions(props: Props) {
         {register.serialNumber ? (
           <RegisterExportDialog siteId={siteId} registerId={register.id} registerName={register.name} />
         ) : null}
-        {canManage && register.state !== 'DECOMMISSIONED' ? <DecommissionButton {...props} /> : null}
+        {canManage && register.state !== 'DECOMMISSIONED' ? (
+          <DecommissionButton siteId={siteId} register={register} label={t('cashRegisters.decommission')} text={t('cashRegisters.decommissionText')} />
+        ) : null}
       </div>
     </div>
   )

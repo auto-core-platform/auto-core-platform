@@ -1,10 +1,16 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { useOpenVehicleDeposits, usePayBackVehicleDeposit, type OpenVehicleDeposit } from '@/api/receivables'
+import {
+  useOpenVehicleDeposits,
+  usePayBackVehicleDeposit,
+  type OpenVehicleDeposit,
+  type PayBackDepositInput,
+} from '@/api/receivables'
+import { PayBackDepositDialog } from '@/components/finance/pay-back-deposit-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -24,6 +30,10 @@ type PayBack = {
   record: VehicleDepositPayBackRecord
   context: VehicleDepositPayBackContext
   pendingId: string | undefined
+  /** The deposit the dialog is asking about. */
+  asked: OpenVehicleDeposit | null
+  close: () => void
+  confirm: (input: PayBackDepositInput) => void
 }
 
 /** Paying back a kept credit: the row buttons and Cmd+K run the same definition. */
@@ -31,26 +41,47 @@ function usePayBack(deposits: OpenVehicleDeposit[] | undefined): PayBack {
   const { t } = useTranslation('finance')
   const access = useAccess()
   const { mutateAsync, isPending, variables } = usePayBackVehicleDeposit()
+  const [askedId, setAskedId] = useState<string | null>(null)
   const definitions = useMemo(() => [createVehicleDepositPayBackAction(t)], [t])
   const record = useMemo(
     () => ({ deposits: (deposits ?? []).filter((deposit) => deposit.status === 'CUSTOMER_CREDIT') }),
     [deposits],
   )
-  const context = useMemo(
-    () => ({
-      payBack: async (depositId: string) => {
-        try {
-          await mutateAsync(depositId)
-          toast.success(t('receivables.deposits.paidBack'))
-        } catch (error) {
-          toast.error(getErrorMessage(error, t('receivables.deposits.payBackFailed')))
-        }
-      },
-    }),
-    [mutateAsync, t],
-  )
+  const context = useMemo(() => ({ ask: setAskedId }), [])
   usePublishPageActions(definitions, record, context, access)
-  return { definitions, record, context, pendingId: isPending ? variables : undefined }
+  const confirm = async (input: PayBackDepositInput) => {
+    setAskedId(null)
+    try {
+      await mutateAsync(input)
+      toast.success(t('receivables.deposits.paidBack'))
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('receivables.deposits.payBackFailed')))
+    }
+  }
+  const asked = deposits?.find((deposit) => deposit.id === askedId && deposit.status === 'CUSTOMER_CREDIT') ?? null
+  return {
+    definitions,
+    record,
+    context,
+    pendingId: isPending ? variables?.depositId : undefined,
+    asked,
+    close: () => setAskedId(null),
+    confirm: (input) => void confirm(input),
+  }
+}
+
+/** Whether the money is held or kept as credit and, for cash or card at an ACP register site, that no register has it. */
+function DepositBadges({ deposit }: { deposit: OpenVehicleDeposit }) {
+  const { t } = useTranslation('finance')
+  const credit = deposit.status === 'CUSTOMER_CREDIT'
+  return (
+    <>
+      {deposit.outsideRegister ? <Badge variant="secondary">{t('receivables.deposits.outsideRegister')}</Badge> : null}
+      <Badge variant={credit ? 'secondary' : 'outline'}>
+        {credit ? t('receivables.deposits.credit') : t('receivables.deposits.held')}
+      </Badge>
+    </>
+  )
 }
 
 function DepositRow({ deposit, linked, payBack }: { deposit: OpenVehicleDeposit; linked: boolean; payBack: PayBack }) {
@@ -82,9 +113,7 @@ function DepositRow({ deposit, linked, payBack }: { deposit: OpenVehicleDeposit;
         <p className="break-words text-muted-foreground">{facts.join(' · ')}</p>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Badge variant={deposit.status === 'CUSTOMER_CREDIT' ? 'secondary' : 'outline'}>
-          {deposit.status === 'CUSTOMER_CREDIT' ? t('receivables.deposits.credit') : t('receivables.deposits.held')}
-        </Badge>
+        <DepositBadges deposit={deposit} />
         <span className="font-medium tabular-nums">{formatCurrency(deposit.amount)}</span>
         {deposit.status === 'CUSTOMER_CREDIT' ? (
           <RegistryActionByIdButton
@@ -114,6 +143,7 @@ export function OpenVehicleDeposits() {
   const total = (data ?? []).reduce((sum, deposit) => sum + Number(deposit.amount), 0)
   return (
     <Card data-testid="open-vehicle-deposits">
+      <PayBackDepositDialog deposit={payBack.asked} onCancel={payBack.close} onConfirm={payBack.confirm} />
       <CardContent className="py-2 text-sm">
         {data?.length ? (
           <details>

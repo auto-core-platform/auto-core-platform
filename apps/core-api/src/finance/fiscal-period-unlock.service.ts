@@ -77,6 +77,7 @@ export class FiscalPeriodUnlockService {
       where: {
         tenant_id: tenantId,
         legal_entity_id: entityId,
+        withdrawn_at: null,
         date_from: { lte: current },
         ...(newLockDate && { date_to: { gt: startOfDay(newLockDate) } }),
       },

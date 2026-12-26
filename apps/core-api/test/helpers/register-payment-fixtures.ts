@@ -18,8 +18,7 @@ export function createRegisterTse() {
       ? Promise.reject(new DOMException('down', 'TimeoutError'))
       : fake.fetchImpl(input, init)) as typeof fetch;
   const adapter = new FiskalySignDeAdapter(
-    () =>
-      Promise.resolve({ apiKey: 'fake-api-key', apiSecret: 'fake-secret' }),
+    () => Promise.resolve({ apiKey: 'fake-api-key', apiSecret: 'fake-secret' }),
     fetchImpl,
     {
       FISKALY_SIGN_DE_ENABLED: 'true',
@@ -39,7 +38,7 @@ export function createRegisterTse() {
   };
 }
 
-/** A German register that is set up; there is no setup screen for it yet. */
+/** A German register that is already set up. */
 export function tseRegisterData(
   tenantId: string,
   site: { id: string; legal_entity_id: string },
@@ -74,6 +73,7 @@ export function deleteRegisterData(prisma: PrismaClient, tenantId: string) {
         where: { ...where, corrects_movement_id: { not: null } },
       });
       await tx.cashMovement.deleteMany({ where });
+      await tx.cashClosing.deleteMany({ where });
       await tx.registerOutage.deleteMany({ where });
       await tx.cashRegister.deleteMany({ where });
     }),

@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   partCostMissing,
+  resolveFeeCosts,
   resolveLaborCostRates,
   stockPrepLaborCost,
   stockPrepPartsCost,
@@ -159,7 +160,13 @@ export class VehicleLedgerService {
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
       include: {
         vehicle: true,
-        tasks: { include: { line_items: true } },
+        tasks: {
+          include: {
+            line_items: {
+              include: { catalog_item: { select: { cost_price: true } } },
+            },
+          },
+        },
       },
     });
     if (!order || order.purpose !== WorkshopOrderPurpose.STOCK_PREP) {
@@ -170,7 +177,12 @@ export class VehicleLedgerService {
       where: {
         tenant_id: tenantId,
         workshop_order_id: orderId,
-        entry_type: VehicleLedgerEntryType.WORKSHOP_COST,
+        entry_type: {
+          in: [
+            VehicleLedgerEntryType.WORKSHOP_COST,
+            VehicleLedgerEntryType.ADJUSTMENT,
+          ],
+        },
       },
     });
     if (alreadyPosted) {
@@ -216,6 +228,7 @@ export class VehicleLedgerService {
           WorkshopPartLineExecutionStatus.CANCELLED,
     );
     const ratedLines = await resolveLaborCostRates(tx, tenantId, laborLines);
+    const feeCosts = resolveFeeCosts(lines);
 
     const amount = stockPrepPartsCost(consumption).add(
       stockPrepLaborCost(ratedLines),
@@ -232,6 +245,7 @@ export class VehicleLedgerService {
         tx,
       );
     }
+    await this.bookFeeCosts(tx, order, feeCosts);
 
     const restoreStatus = order.vehicle?.reserved_for_customer_id
       ? VehicleStockStatus.RESERVED
@@ -244,5 +258,26 @@ export class VehicleLedgerService {
       },
       data: { stock_status: restoreStatus },
     });
+  }
+
+  /** External cost of the car, one row per fee line so it carries the line's text (AUT-4682). */
+  private async bookFeeCosts(
+    tx: Prisma.TransactionClient,
+    order: { id: string; vehicle_id: string },
+    feeCosts: ReturnType<typeof resolveFeeCosts>,
+  ): Promise<void> {
+    for (const fee of feeCosts) {
+      await this.append(
+        {
+          vehicleId: order.vehicle_id,
+          entryType: VehicleLedgerEntryType.ADJUSTMENT,
+          costCategory: VehicleCostCategory.OTHER,
+          amount: fee.cost,
+          notes: fee.description,
+          workshopOrderId: order.id,
+        },
+        tx,
+      );
+    }
   }
 }

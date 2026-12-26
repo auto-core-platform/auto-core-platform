@@ -8,6 +8,7 @@ import { i18n } from '@/lib/i18n'
 export type CashRegisterRecord = components['schemas']['CashRegisterDto']
 export type RegisterReceipt = components['schemas']['RegisterReceiptDto']
 export type FinanzOnlineUser = components['schemas']['FinanzOnlineUserDto']
+export type TseTaxReport = components['schemas']['TseTaxReportDto']
 type SiteCashRegisters = components['schemas']['SiteCashRegistersDto']
 export type CashLimits = components['schemas']['CashLimitsDto']
 export type CashRegisterUsers = components['schemas']['CashRegisterUsersDto']
@@ -16,6 +17,7 @@ const cashRegisterKeys = {
   all: ['cash-registers'] as const,
   site: (siteId: string) => ['cash-registers', siteId] as const,
   receipts: (siteId: string, registerId: string) => ['cash-registers', siteId, registerId, 'receipts'] as const,
+  taxReport: (siteId: string) => ['cash-registers', siteId, 'tax-report'] as const,
   users: (siteId: string, registerId: string) => ['cash-registers', siteId, registerId, 'users'] as const,
 }
 
@@ -37,6 +39,19 @@ export function useSiteCashRegisters(siteId: string | undefined) {
     queryFn: async () => {
       const response = await fetchWithAuth(path(siteId!))
       if (!response.ok) await throwHttpError(response, i18n.t('settings:cashRegisters.loadFailed'))
+      return response.json()
+    },
+  })
+}
+
+/** Germany: what the dealer reports to the tax office (AUT-4687). */
+export function useTseTaxReport(siteId: string, enabled: boolean) {
+  return useQuery<TseTaxReport>({
+    queryKey: cashRegisterKeys.taxReport(siteId),
+    enabled,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${path(siteId)}/tax-report`)
+      if (!response.ok) await throwHttpError(response, i18n.t('settings:cashRegisters.taxReport.loadFailed'))
       return response.json()
     },
   })

@@ -76,6 +76,14 @@ function setup(input: {
           ),
       ),
     },
+    employeeLeaveCarryover: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn(),
+    },
+    employeeLeaveForfeiture: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn(),
+    },
     employeeLeaveBalance: {
       findFirst: jest.fn(({ where }: { where: { year: number } }) =>
         Promise.resolve(balances.get(where.year) ?? null),

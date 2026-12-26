@@ -9,6 +9,7 @@ import {
 import {
   CashBusinessCase,
   CashMovementState,
+  CashRegisterState,
   CashTenderKind,
   PaymentStatus,
   Prisma,
@@ -390,6 +391,21 @@ export class RegisterPaymentService {
     const draft = await this.prisma.$transaction(async (tx) => {
       // One number at a time per register; a number is never used again.
       await lockSitesAndAssertActive(tx, actor.tenantId, [register.site_id]);
+      // Taking a register out of use holds the same lock (AUT-4687).
+      const usable = await tx.cashRegister.findFirst({
+        where: {
+          id: register.id,
+          tenant_id: actor.tenantId,
+          state: { not: CashRegisterState.DECOMMISSIONED },
+        },
+        select: { id: true },
+      });
+      if (!usable) {
+        throw invalid(
+          'REGISTER_PAYMENT_TSE_NOT_CONFIGURED',
+          'The TSE of this register is not set up.',
+        );
+      }
       const last = await tx.cashMovement.aggregate({
         where: { tenant_id: actor.tenantId, register_id: register.id },
         _max: { number: true },

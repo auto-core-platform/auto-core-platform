@@ -36,7 +36,11 @@ async function findOverlappingRuns(
   dateTo: Date,
 ) {
   const runs = await prisma.accountingExport.findMany({
-    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    where: {
+      tenant_id: tenantId,
+      legal_entity_id: legalEntityId,
+      withdrawn_at: null,
+    },
     select: {
       id: true,
       date_from: true,
@@ -104,7 +108,7 @@ async function loadCandidateData(
       authorizedSiteIds,
     ),
   ]);
-  // AUT-4417: a vehicle booking is written exactly once, also into an overlapping period.
+  // AUT-4672: whatever a file already holds is never written again, also into an overlapping period.
   const unwritten = candidates.filter(
     (candidate) => !candidate.alreadyExported,
   );

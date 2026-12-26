@@ -730,6 +730,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'AccountingExportController.withdraw': op(
+    'accounting_export.create',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'AccountingExportController.download': op(
     'accounting_export.download',
     ADMINS_ACCOUNTING,

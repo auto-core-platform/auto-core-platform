@@ -40,6 +40,7 @@ export async function postCostCounterEntries(
       cost_category: true,
       supplier: true,
       document_reference: true,
+      workshop_order_id: true,
     },
   });
   for (const cost of await withoutReversed(tx, cycle.tenantId, costs)) {
@@ -49,6 +50,7 @@ export async function postCostCounterEntries(
         entryType: cost.entry_type,
         amount: cost.amount.negated(),
         reversalOfId: cost.id,
+        workshopOrderId: cost.workshop_order_id ?? undefined,
         costCategory: cost.cost_category ?? undefined,
         supplier: cost.supplier ?? undefined,
         documentReference: cost.document_reference ?? undefined,
