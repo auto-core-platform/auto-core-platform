@@ -88,3 +88,9 @@ In the export profile, under **Customer payments**, choose an option for **Bank 
 Offsets are exported in both cases, against the **credit clearing account**. While a setting is missing, the export is blocked for periods with such events.
 
 If a payment is recorded after its month was already exported (for example a reservation deposit credited at the later sale), the next export books it on the day it was recorded. A counter entry for an exported payment is always written, even after the setting has changed. A payment on an invoice that can no longer get a customer account is left out and reported; book it by hand.
+
+## Money received that is not in the booking file
+
+The list **Not in the booking file** on the export readiness page also holds money the bank received: **Payment of an old open item** (with customer and old document number), **Ignored credit** (with the reason) and **Rest of an overpayment**.
+
+The **Bank control total** shows per bank account and month: received per bank, exported, not exported and difference. A difference is money that is in no booking file and not in the list yet, for example open lines in bank reconciliation or allocations before the next export. **Whole list (CSV)** holds every item of the period with the control totals, for your tax adviser.

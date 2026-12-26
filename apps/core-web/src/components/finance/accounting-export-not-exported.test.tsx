@@ -202,6 +202,15 @@ describe('AccountingExportNotExported', () => {
     ])
   })
 
+  it('says that the control total could not be loaded', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      url.includes('/control-sums') ? respond({ message: 'boom' }, 500) : respond(rows),
+    )
+    renderSection()
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('Kontrollsumme Bank')).not.toBeInTheDocument()
+  })
+
   it('has English texts', async () => {
     i18n.addResourceBundle('en', 'finance', enFinance, true, true)
     await i18n.changeLanguage('en')
