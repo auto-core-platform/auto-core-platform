@@ -5,10 +5,15 @@ import type { components } from './generated/openapi'
 
 export type PostingLockScope = { billId?: string; legalEntityId?: string }
 
+const POSTING_LOCK = 'purchase-posting-lock'
+export const postingLockKeys = {
+    scope: (billId: string, legalEntityId: string) => [POSTING_LOCK, billId, legalEntityId] as const,
+}
+
 /** AUT-4613: last locked day for the posting date of a supplier bill or credit; null when nothing is locked. */
 export function usePostingLock({ billId, legalEntityId }: PostingLockScope) {
     const { data } = useQuery({
-        queryKey: ['purchase-posting-lock', billId ?? '', legalEntityId ?? ''],
+        queryKey: postingLockKeys.scope(billId ?? '', legalEntityId ?? ''),
         queryFn: async () => {
             const search = new URLSearchParams()
             if (billId) search.set('billId', billId)
