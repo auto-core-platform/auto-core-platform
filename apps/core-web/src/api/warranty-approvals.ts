@@ -12,11 +12,14 @@ import type {
   WorkshopOrder,
 } from './types'
 import { warrantyClaimKeys } from './warranty-claims'
-import { workshopKeys } from './workshop'
+import { workshopKeys } from './workshop/keys'
 
 export const warrantyApprovalKeys = {
   /** Under the order detail, so whatever refreshes the order refreshes its requests too. */
   list: (orderId: string) => [...workshopKeys.order(orderId), 'warranty-approvals'] as const,
+  /** The requests as calculated from this state of the order. */
+  forOrder: (orderId: string, order: WorkshopOrder | undefined) =>
+    [...warrantyApprovalKeys.list(orderId), order ? orderRevision(order) : ''] as const,
 }
 
 /**
@@ -58,7 +61,7 @@ async function send<T>(url: string, fallback: string, method: string, body?: unk
 
 export function useWarrantyApprovals(orderId: string, order?: WorkshopOrder) {
   return useQuery({
-    queryKey: [...warrantyApprovalKeys.list(orderId), order ? orderRevision(order) : ''],
+    queryKey: warrantyApprovalKeys.forOrder(orderId, order),
     queryFn: async () => {
       const response = await fetchWithAuth(approvalsUrl(orderId))
       if (!response.ok) throw await parseHttpError(response, 'Failed to load approval requests')

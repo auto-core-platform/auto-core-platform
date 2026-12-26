@@ -8,8 +8,7 @@ import type { WorkshopOrder } from '@/api/types'
 import { useFinanceSettings } from '@/api/useFinance'
 import { useWarrantyApprovals } from '@/api/warranty-approvals'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { executeEntityAction, findEntityActionById } from '@/features/actions/entity-action'
-import { useActionParamDispatch, useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
   createWarrantyApprovalActions,
   type WarrantyApprovalPageHandlers,
@@ -22,6 +21,7 @@ import {
 import { ApprovalDialogs, type ApprovalDialogState } from './ApprovalDialogs'
 import { approvalLineOptions } from './approval-form'
 import { ApprovalList } from './ApprovalList'
+import { useApprovalActionDispatch } from './use-approval-action-dispatch'
 import { useApprovalCommands } from './use-approval-commands'
 
 type ApprovalsSectionProps = {
@@ -65,18 +65,14 @@ export function ApprovalsSection({ order, access, onClaimCreated }: ApprovalsSec
     page: { askWarrantyApproval: () => setDialog({ kind: 'ask', previousId: null }) },
   }
   useRegistryActionParam([askAction], order, askContext, access)
-  // From Cmd+K: `?action=warrantyApproval.<what>.<request>` runs the same handler as the card button.
   // Not on old data: the dialog for more takes over the covered lines only once, when it opens.
-  const loaded = query.data !== undefined && !query.isFetching
-  const dispatch = (actionId: string) => {
-    if (!loaded) return false
-    const context = { navigate, page }
-    const action = findEntityActionById(definitions, actionId, record, context)
-    if (!action || !action.isAllowed(access)) return false
-    executeEntityAction(action, record, context)
-    return true
-  }
-  useActionParamDispatch(dispatch)
+  useApprovalActionDispatch({
+    definitions,
+    record,
+    access,
+    context: { navigate, page },
+    ready: query.data !== undefined && !query.isFetching,
+  })
 
   return (
     <section className="space-y-3" aria-label={t('warranty.approval.title')}>
@@ -93,7 +89,7 @@ export function ApprovalsSection({ order, access, onClaimCreated }: ApprovalsSec
       <ApprovalList
         approvals={approvals}
         isLoading={query.isLoading}
-        error={query.isError ? query.error : null}
+        error={query.error}
         record={record}
         definitions={definitions}
         access={access}
