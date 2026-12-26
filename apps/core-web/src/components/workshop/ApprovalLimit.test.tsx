@@ -10,10 +10,10 @@ import { ApprovalLimitLine } from './ApprovalLimitLine'
 const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authRole.role) }))
 
-const over: ApprovalLimitCheck = { limit_cents: 30000, current_gross: '323.88', exceeded: true, covers_approval: false }
-const within: ApprovalLimitCheck = { limit_cents: 30000, current_gross: '247.32', exceeded: false, covers_approval: true }
+const over: ApprovalLimitCheck = { limit_cents: 30000, current_gross: '323.88', exceeded: true, covers_approval: false, source: 'INTAKE', missing_gross: '0.00' }
+const within: ApprovalLimitCheck = { limit_cents: 30000, current_gross: '247.32', exceeded: false, covers_approval: true, source: 'INTAKE', missing_gross: '0.00' }
 /** A KVA was sent: the limit no longer counts, but the order is not above it either. */
-const sent: ApprovalLimitCheck = { ...within, covers_approval: false }
+const sent: ApprovalLimitCheck = { ...within, covers_approval: false, source: 'INTAKE', missing_gross: '0.00' }
 
 function Line({ check, orderStatus }: { check: ApprovalLimitCheck | null; orderStatus: string }) {
   return (

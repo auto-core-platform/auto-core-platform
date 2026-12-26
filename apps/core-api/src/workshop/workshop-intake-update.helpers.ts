@@ -5,6 +5,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import type { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
+import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import type { WorkshopScheduleService } from './workshop-schedule.service.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import type { RequestContextService } from '../common/services/request-context.service.js';
@@ -119,9 +120,7 @@ function basicOrderUpdateData(dto: UpdateWorkshopOrderDto) {
     priority: dto.priority,
     notes: dto.notes,
     ...pickupPromisedData(dto),
-    ...(dto.billToCustomerId !== undefined
-      ? { bill_to_customer_id: dto.billToCustomerId }
-      : {}),
+    ...payerUpdateData(dto),
   };
 }
 
@@ -142,9 +141,7 @@ export function buildWorkshopOrderScheduleUpdateData(
     priority: dto.priority,
     notes: dto.notes,
     ...pickupPromisedData(dto),
-    ...(dto.billToCustomerId !== undefined
-      ? { bill_to_customer_id: dto.billToCustomerId }
-      : {}),
+    ...payerUpdateData(dto),
     bay_id: scheduleData.bayId,
     mechanic_id: scheduleData.mechanicId,
     scheduled_start_at: scheduleData.start,
@@ -394,12 +391,13 @@ export async function executeUpdateOrder(
     throw new NotFoundException(`Workshop order ${id} not found`);
   }
   assertOrderEditable(existing);
-  if (dto.billToCustomerId) {
-    await assertBillToCustomerInTenant(
-      services.prisma,
-      tenantId,
-      dto.billToCustomerId,
-    );
+  // AUT-4588: the same payer again is no change, so the numbers on the order stay.
+  if (dto.billToCustomerId === existing.bill_to_customer_id) {
+    delete dto.billToCustomerId;
+  }
+  for (const customerId of [dto.billToCustomerId, dto.approverCustomerId]) {
+    if (!customerId) continue;
+    await assertBillToCustomerInTenant(services.prisma, tenantId, customerId);
   }
   const persistedSiteId = assertPersistedSiteId(
     existing.site_id,

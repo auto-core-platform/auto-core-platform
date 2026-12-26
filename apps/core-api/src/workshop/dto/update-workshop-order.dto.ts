@@ -14,7 +14,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { WorkshopOrderPriority } from '@prisma/client';
+import { WorkshopApproverKind, WorkshopOrderPriority } from '@prisma/client';
 
 /** The stored texts have no own limit; this is about what the JSON body limit lets through. */
 const EXPECTED_TEXT_MAX_LENGTH = 100_000;
@@ -152,6 +152,36 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsOptional()
   @IsUUID()
   billToCustomerId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: WorkshopApproverKind,
+    description: 'AUT-4588: who approves and gets the estimate.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsEnum(WorkshopApproverKind)
+  approverKind?: WorkshopApproverKind;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'The other contact; required with approverKind CONTACT.',
+  })
+  @ValidateIf(
+    (dto: UpdateWorkshopOrderDto) =>
+      dto.approverKind === WorkshopApproverKind.CONTACT,
+  )
+  @IsUUID()
+  approverCustomerId?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    maxLength: 100,
+    description: "AUT-4588: the payer's order number; null clears it.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  payerOrderNumber?: string | null;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

@@ -29,7 +29,8 @@ import { reloadInvoiceForResponse } from './invoice-reload.helpers.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { extendEstimateRetentionForInvoicedOrder } from '../workshop/workshop-estimate-retention.helpers.js';
 import type { AuditService } from '../audit/audit.service.js';
-import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+import type { IssueInvoiceDto } from './dto/issue-invoice.dto.js';
+import { assertPayerReferencesPresent } from './invoice-payer-reference.helpers.js';
 import {
   assertDraftMatchesOrder,
   loadLockedOrderForDraft,
@@ -113,7 +114,7 @@ export async function executeIssueInvoice(
     tenantId: string;
     invoiceId: string;
     snapshotCommit: InvoiceSnapshotCommitService;
-    override?: CustomerBlockOverrideDto;
+    override?: IssueInvoiceDto;
     userRole?: string | null;
     userId?: string | null;
     auditService?: AuditService;
@@ -206,6 +207,15 @@ export async function executeIssueInvoice(
     orderId: lockedOrder.id,
   });
   await assertNoLineMissingOnIssuedInvoices(tx, tenantId, lockedOrder);
+  // AUT-4588: the payer's order number and approval, if the customer master asks for them.
+  await assertPayerReferencesPresent(tx, {
+    tenantId,
+    orderId: lockedOrder.id,
+    invoice,
+    overrideReason: override?.payerReferenceOverrideReason,
+    userId,
+    role: userRole,
+  });
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({

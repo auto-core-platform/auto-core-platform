@@ -3,6 +3,7 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { dropDetachedDraftLines } from '../purchase/part-cancellation/part-cancellation.draft-lines.js';
 import { randomUUID } from 'node:crypto';
 import {
   DiscountType,
@@ -590,6 +591,11 @@ export async function handleDeletedLineItems(
     deletedIds,
     reservationHistory,
   );
+  if (activeReservations.length > 0) {
+    await dropDetachedDraftLines(ctx.tx, ctx.tenantId, {
+      id: { in: deletedIds },
+    });
+  }
 
   assertConsumedLinesReleased(consumedIds, activeReservations.length);
   await recordStandardFeeDismissals(

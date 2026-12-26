@@ -996,6 +996,45 @@
       "filterOverdue": "Überfällig",
       "notSent": "Noch nicht gesendet"
     },
+    "withoutOrder": {
+      "title": "Ware ohne Bestellung",
+      "badge": "Ohne Bestellung",
+      "estimated": "geschätzt",
+      "vendor": "Lieferant",
+      "deliveryNote": "Lieferschein-Nr.",
+      "date": "Lieferdatum",
+      "job": "Werkstattauftrag (optional)",
+      "jobSearch": "Nummer, Kunde oder Kennzeichen",
+      "noJob": "Kein offener Auftrag gefunden",
+      "removeJob": "Auftrag entfernen",
+      "addPart": "Teil hinzufügen",
+      "partSearch": "Name oder Artikelnummer",
+      "noPart": "Kein passendes Teil",
+      "removePart": "{{name}} entfernen",
+      "quantity": "Menge",
+      "price": "EK netto, optional",
+      "submit": "Ware buchen",
+      "booked": "Gebucht: {{number}}",
+      "failed": "Ware konnte nicht gebucht werden",
+      "reason": {
+        "vendor": "Lieferant wählen",
+        "deliveryNote": "Lieferschein-Nr. eingeben",
+        "lines": "Teil hinzufügen",
+        "lineValues": "Menge oder Preis prüfen",
+        "warehouse": "Lager wählen"
+      },
+      "match": {
+        "title": "Gehört das zu einer Bestellung?",
+        "duplicateTitle": "Lieferschein schon gebucht?",
+        "duplicate": "Diese Lieferschein-Nr. wurde am {{date}} auf {{number}} gebucht.",
+        "order": "{{number}} · offen {{qty}}",
+        "forJob": "für Auftrag {{number}}",
+        "newOrder": "Neue Bestellung",
+        "notReserved": "Wird nicht für den Auftrag reserviert",
+        "forCustomerOrder": "Kundenauftrag {{number}}",
+        "orderPrice": "Es gilt der Bestellpreis {{price}}"
+      }
+    },
     "replacement": {
       "title": "Teil ersetzen",
       "undo": "Ersatz rückgängig",
@@ -1212,7 +1251,9 @@
           "percentTooHigh": "Höchstens 100 %",
           "totalNotPositive": "Summe muss größer als 0 sein"
         }
-      }
+      },
+      "receiptDeliveryNotes": "Lieferschein {{numbers}}",
+      "receiptPriceEstimated": "Preis geschätzt – laut Rechnung eingeben"
     },
     "payment": {
       "title": "Zahlung erfassen",
@@ -1243,7 +1284,9 @@
         "amountForSkonto": "Skonto braucht einen Betrag über 0.",
         "skontoNotAllowed": "Skonto über Satz oder nach Frist nicht erlaubt.",
         "noteRequired": "Abweichendes Skonto braucht eine Notiz.",
-        "reasonRequired": "Bitte einen Grund angeben."
+        "reasonRequired": "Bitte einen Grund angeben.",
+        "periodLocked": "{{month}} ist gesperrt (bis {{date}}). Offenen Tag wählen, echten Zahltag in die Notiz.",
+        "cancelPeriodLocked": "{{month}} ist gesperrt (bis {{date}}). Offenen Tag wählen."
       },
       "skonto": {
         "offer": "Skonto {{percent}} bis {{deadline}}: {{discount}} Abzug",
@@ -1252,7 +1295,8 @@
         "partial": "Teilzahlung: kein Skonto.",
         "without": "Ohne Skonto zahlen",
         "with": "Mit Skonto zahlen"
-      }
+      },
+      "cancelDate": "Stornodatum"
     },
     "taxCode": {
       "DOMESTIC": "Inland",
@@ -2468,7 +2512,9 @@
       "recordPayment": "Zahlung erfassen",
       "cancelPayment": "Zahlung stornieren",
       "uploadContract": "Vertrag hochladen",
-      "openContract": "Vertrag öffnen"
+      "openContract": "Vertrag öffnen",
+      "enterBill": "Rechnung abgleichen",
+      "openBill": "Rechnung öffnen"
     },
     "form": {
       "method": "Zahlungsart",
@@ -2492,6 +2538,39 @@
         "receipt": "Belegnummer eingeben",
         "cancelReason": "Stornogrund eingeben"
       }
+    },
+    "bill": {
+      "missing": "Ohne Rechnung",
+      "noneMissing": "Zu jedem Ankauf liegt die Rechnung vor",
+      "listFailed": "Liste konnte nicht geladen werden",
+      "age_one": "seit {{count}} Tag",
+      "age_other": "seit {{count}} Tagen",
+      "number": "Rechnungsnummer",
+      "date": "Rechnungsdatum",
+      "net": "Netto (€)",
+      "vat": "USt (€)",
+      "file": "Rechnung (PDF)",
+      "same": "Gleicher Betrag wie beim Ankauf",
+      "difference": "Unterschied zum Ankauf: {{amount}}",
+      "confirm": "Betrag bestätigen",
+      "saved": "Rechnung abgeglichen",
+      "choose": {
+        "ACCEPTED": "Unterschied übernehmen",
+        "COMPLAINT": "Beanstanden"
+      },
+      "reason": {
+        "number": "Rechnungsnummer eingeben",
+        "date": "Rechnungsdatum eingeben",
+        "amount": "Netto und USt eingeben",
+        "file": "PDF der Rechnung wählen"
+      },
+      "summary": "Rechnung {{number}} vom {{date}}: {{amount}}",
+      "result": {
+        "ACCEPTED": "Unterschied übernommen: {{amount}}",
+        "COMPLAINT": "Beanstandet, beim Lieferanten offen: {{amount}}"
+      },
+      "locked": "Monat gesperrt: gebucht am {{date}}",
+      "taxCheck": "Steuer prüfen: Das Auto ist schon mit Differenzbesteuerung verkauft. Die Steuer des Verkaufs bleibt unverändert."
     }
   },
   "orderFiles": {
@@ -2670,5 +2749,74 @@
     "shortNumberTo": "Kurz-Nr. bis",
     "typeFormat": "Format für Bestellart {{number}}",
     "sameFormat": "Wie oben"
+  },
+  "partCancellation": {
+    "onOrder": "Teile auf Bestellung",
+    "expected": "erwartet {{date}}",
+    "orderState": {
+      "DRAFT": "noch nicht gesendet",
+      "ORDERED": "bestellt",
+      "PARTIAL": "teilgeliefert"
+    },
+    "wish": {
+      "CANCEL": "Teil bitte abbestellen",
+      "ANY": "egal"
+    },
+    "removeLineTitle": "Dieses Teil ist bestellt",
+    "removeLine": "Position entfernen",
+    "back": "Zurück",
+    "listTitle": "Nicht mehr benötigt",
+    "orderTitle": "Stornos",
+    "request": "Storno anfragen",
+    "dropDraft": "Aus Entwurf entfernen",
+    "keep": "Für Lager behalten",
+    "returnLater": "Nach Eintreffen zurück",
+    "reassign": "Für anderen Auftrag",
+    "confirmed": "Storno bestätigt",
+    "refused": "Abgelehnt",
+    "done": "Erledigt",
+    "requestTitle": "Storno anfragen",
+    "reassignTitle": "Wartende Aufträge",
+    "confirmedTitle": "Storno bestätigt",
+    "refusedTitle": "Storno abgelehnt",
+    "noWaitingJob": "Kein Auftrag wartet auf dieses Teil.",
+    "channelLabel": "Anfrageweg",
+    "channel": {
+      "EMAIL": "E-Mail",
+      "PORTAL": "Portal",
+      "PHONE": "Telefonisch"
+    },
+    "email": "E-Mail des Lieferanten",
+    "pdfAttached": "Die Anfrage geht als PDF mit.",
+    "contact": "Gesprochen mit",
+    "portalText": "Text für das Portal",
+    "copy": "Text kopieren",
+    "copied": "Kopiert",
+    "send": "Anfrage senden",
+    "markRequested": "Als angefragt speichern",
+    "requested": "Storno angefragt",
+    "emailMissing": "E-Mail-Adresse eingeben",
+    "contactMissing": "Gesprächspartner eingeben",
+    "cost": "Kosten in EUR (nur Notiz)",
+    "costNote": "Notiz",
+    "costInvalid": "Gültigen Betrag eingeben",
+    "costs": "Kosten",
+    "becomesStock": "Das Teil wird Lagerware.",
+    "save": "Speichern",
+    "state": {
+      "REQUESTED": "Storno angefragt",
+      "ARRIVED": "Eingetroffen",
+      "CONFIRMED": "Storniert",
+      "REFUSED": "Abgelehnt",
+      "KEEP_STOCK": "Lagerware",
+      "RETURN_AFTER_ARRIVAL": "Rücksendung",
+      "REASSIGNED": "Anderer Auftrag"
+    },
+    "hint": {
+      "ARRIVED": "Storno zu spät: Die Ware ist da.",
+      "REFUSED": "Lieferant lehnt ab: wird Lagerware."
+    },
+    "loadFailed": "Stornos konnten nicht geladen werden.",
+    "saveFailed": "Speichern fehlgeschlagen."
   }
 }

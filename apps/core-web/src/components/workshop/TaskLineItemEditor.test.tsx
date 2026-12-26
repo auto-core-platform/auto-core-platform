@@ -14,6 +14,13 @@ import { markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
 vi.mock('@/api/standard-fees')
+// Removing a part that is on order has its own tests (features/part-cancellations).
+vi.mock('./useOnOrderPartLineRemoval', () => ({
+  useOnOrderPartLineRemoval: () => ({
+    remove: (_lineId: string, proceed: () => void) => proceed(),
+    dialog: { parts: [], wish: 'CANCEL', onWishChange: () => {}, onClose: () => {}, onConfirm: () => {} },
+  }),
+}))
 
 describe('TaskLineItemEditor labor metadata', () => {
   beforeEach(async () => {

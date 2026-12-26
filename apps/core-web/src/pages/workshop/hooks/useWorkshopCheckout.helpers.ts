@@ -1,3 +1,4 @@
+import type { CheckoutSummaryProps } from '../components/CheckoutSummary'
 import { toast } from 'sonner'
 import { requestExtraWork } from '@/features/workshop/extra-work'
 import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
@@ -22,6 +23,13 @@ import {
   saveDiscountsBeforeIssueDialog,
   type DraftBlockReason,
 } from './useWorkshopCheckout.logic'
+
+/** AUT-4588: the reasons to issue anyway, as the issue request takes them. */
+export type IssueOverride = {
+  overrideCustomerBlock?: true
+  blockOverrideReason?: string
+  payerReferenceOverrideReason?: string
+}
 
 export function createWorkshopCheckoutEventHandlers(params: {
   navigate: NavigateFunction
@@ -61,10 +69,10 @@ export function createWorkshopCheckoutEventHandlers(params: {
     mutateAsync: (
       input:
         | string
-        | { invoiceId: string; overrideCustomerBlock?: boolean; blockOverrideReason?: string },
+        | ({ invoiceId: string } & IssueOverride),
     ) => Promise<Invoice>
   }
-  issueOverride?: CustomerBlockOverridePayload
+  issueOverride?: IssueOverride
   clearIssueOverride?: () => void
   /** Rebuilds the draft once extra work that stopped the issue is settled (AUT-3871). */
   regenerateDraft?: () => Promise<void>
@@ -103,10 +111,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
   }
   const handleCreateDraftInCheckout = () => createDraft()
 
-  const handleIssueInvoiceInCheckout = async (override?: {
-    overrideCustomerBlock: true
-    blockOverrideReason: string
-  }): Promise<boolean> => {
+  const handleIssueInvoiceInCheckout = async (override?: IssueOverride): Promise<boolean> => {
     if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return false
     const issued = await executeIssueInvoiceWithDiscounts({
       activeInvoiceId: params.activeInvoiceId,
@@ -260,7 +265,8 @@ export function buildWorkshopCheckoutChrome(params: {
   customerBlockLevel?: string | null
   customerBlockReason?: string | null
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
-  issueBlocked?: boolean
+  issueBlocked?: CheckoutSummaryProps['issueBlocked']
+  payer?: CheckoutFooterProps['payer']
   overrideKey?: string
   onCommitDiscounts?: () => void
 }): { footerProps: CheckoutFooterProps } {
@@ -294,6 +300,7 @@ export function buildWorkshopCheckoutChrome(params: {
     customerBlockReason: params.customerBlockReason,
     onIssueOverrideChange: params.onIssueOverrideChange,
     issueBlocked: params.issueBlocked,
+    payer: params.payer,
     overrideKey: params.overrideKey,
     onCommitDiscounts: params.onCommitDiscounts,
     onReopenTask: params.handlers.handleReopenTask,

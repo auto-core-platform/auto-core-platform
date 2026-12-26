@@ -9,3 +9,8 @@ export function isLegacyOwner(role: string | null | undefined): boolean {
 export function canEditCustomerBlock(role: string | null | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN'
 }
+
+/** AUT-4588: owner and admin may issue without the payer's numbers; the API checks the same roles. */
+export function canOverridePayerReferences(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN'
+}

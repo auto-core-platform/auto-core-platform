@@ -23,11 +23,24 @@ const line = {
 function buildTx(
   limit: number | null,
   versions: ApprovalLimitVersion[] | null = null,
+  payer: { limit: number; netPrice: number } | null = null,
 ) {
   const orderFind = jest.fn().mockResolvedValue({
     approval_limit_cents: limit,
+    payer_approval_date: payer ? new Date() : null,
+    payer_approval_limit_cents: payer?.limit ?? null,
     site_id: 'site-1',
-    tasks: [{ id: 'task-1', cost_bearer: 'CUSTOMER', line_items: [line] }],
+    tasks: [
+      {
+        id: 'task-1',
+        cost_bearer: 'CUSTOMER',
+        line_items: [
+          payer
+            ? { ...line, unit_price: new Prisma.Decimal(payer.netPrice) }
+            : line,
+        ],
+      },
+    ],
   });
   const estimateFind = jest
     .fn()
@@ -67,6 +80,8 @@ describe('loadApprovalLimitCheck (AUT-3894)', () => {
       current_gross: '120.00',
       exceeded: false,
       covers_approval: true,
+      source: 'INTAKE',
+      missing_gross: '0.00',
     });
     expect(orderFind).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -98,14 +113,13 @@ describe('loadApprovalLimitCheck (AUT-3894)', () => {
   });
 
   it('gives way to an approved KVA', async () => {
-    const { tx, orderFind } = buildTx(50000);
+    const { tx } = buildTx(50000);
     await expect(
       loadApprovalLimitCheck(tx, {
         ...params,
         versions: [version(WorkshopEstimateStatus.APPROVED)],
       }),
     ).resolves.toBeNull();
-    expect(orderFind).not.toHaveBeenCalled();
   });
 
   it('answers nothing for an order without a limit', async () => {
@@ -142,5 +156,54 @@ describe('loadOrderApprovalLimitCheck (AUT-3894)', () => {
         where: { tenant_id: 'tenant-1', workshop_order_id: 'order-1' },
       }),
     );
+  });
+});
+
+describe('payer approval limit (AUT-4588)', () => {
+  // 620.00 gross at 20 %.
+  const netPrice = 516.67;
+
+  it('shows the 120.00 above an approval by phone of 500.00', async () => {
+    const { tx } = buildTx(null, null, { limit: 50000, netPrice });
+
+    await expect(
+      loadApprovalLimitCheck(tx, { ...params, versions: [] }),
+    ).resolves.toEqual({
+      limit_cents: 50000,
+      current_gross: '620.00',
+      exceeded: true,
+      covers_approval: false,
+      source: 'PAYER',
+      missing_gross: '120.00',
+    });
+  });
+
+  it('goes before the intake limit and before an approved KVA', async () => {
+    const { tx } = buildTx(100000, null, { limit: 70000, netPrice });
+
+    await expect(
+      loadApprovalLimitCheck(tx, {
+        ...params,
+        versions: [version(WorkshopEstimateStatus.APPROVED)],
+      }),
+    ).resolves.toMatchObject({
+      limit_cents: 70000,
+      source: 'PAYER',
+      exceeded: false,
+      covers_approval: true,
+    });
+  });
+
+  it('is read for an order that has no intake limit', async () => {
+    const { tx } = buildTx(null, null, { limit: 50000, netPrice });
+
+    await expect(
+      loadOrderApprovalLimitCheck(tx, 'tenant-1', {
+        id: 'order-1',
+        site_id: 'site-1',
+        payer_approval_date: new Date(),
+        payer_approval_limit_cents: 50000,
+      }),
+    ).resolves.toMatchObject({ missing_gross: '120.00' });
   });
 });

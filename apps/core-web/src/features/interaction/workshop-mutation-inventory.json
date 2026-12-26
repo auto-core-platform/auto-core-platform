@@ -24,6 +24,12 @@
       "classification": "optimistic"
     },
     {
+      "operationId": "workshop.order.payer-approval",
+      "owningHook": "useRecordPayerApproval",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The approval carries an uploaded PDF; the server checks the order status and the file."
+    },
+    {
       "operationId": "workshop.order.update",
       "owningHook": "useUpdateWorkshopOrder",
       "classification": "server-confirmed",

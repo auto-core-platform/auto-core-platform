@@ -1,3 +1,4 @@
+import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import {
   assertResolvedWindowPlausible,
   parseScheduleInstant,
@@ -215,9 +216,7 @@ export function buildWorkshopOrderRetargetData(
         ? dto.reportedIssue
         : existing.reported_issue,
     notes: dto.notes !== undefined ? dto.notes : existing.notes,
-    ...(dto.billToCustomerId !== undefined
-      ? { bill_to_customer_id: dto.billToCustomerId }
-      : {}),
+    ...payerUpdateData(dto),
     mechanic_id:
       dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id,
     scheduled_start_at: resolveNullableDate(
