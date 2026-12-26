@@ -16,6 +16,10 @@ import {
   payerReferenceSnapshot,
   type InvoicePayerReference,
 } from './invoice-payer-reference.helpers.js';
+import type {
+  InvoiceDocumentReferences,
+  InvoiceLineReferences,
+} from './invoice-document-references.helpers.js';
 import type { ResolvedAccountingAllocation } from '../finance/accounting-profile/accounting-profile.types.js';
 import { assertMarginSchemeSellerCountrySupported } from './margin-scheme-legal-notes.js';
 import type { DocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
@@ -152,6 +156,9 @@ export type InvoiceSnapshotV2Item = {
   gross: string;
   revenue_group_name: string | null;
   accounting_allocation: ResolvedAccountingAllocation;
+  /** AUT-4423: absent without a value and on older snapshots. */
+  unit?: string;
+  part_number?: string;
 };
 
 export type InvoiceSnapshotV2TaxBucket = {
@@ -216,6 +223,10 @@ export type InvoiceSnapshotV2 = {
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
   /** AUT-4588: order number and approval of the payer; absent without any. */
   payer_reference?: InvoicePayerReference;
+  /** AUT-4423: absent without a value and on older snapshots. */
+  order_number?: string;
+  mileage?: number;
+  first_registration_date?: string;
   date: string;
   due_date: string;
   supply_date_from: string;
@@ -261,10 +272,12 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   taxReason?: string | null;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
+  references?: InvoiceLineReferences;
 };
 
 type BuildInvoiceSnapshotV2Input = {
   payerReference?: InvoicePayerReference | null;
+  documentReferences?: InvoiceDocumentReferences;
   invoice: Invoice & {
     items: InvoiceItem[];
     customer: Customer;
@@ -789,6 +802,7 @@ export function buildInvoiceSnapshotV2(
         gross: moneyString(gross),
         revenue_group_name: line.revenueGroupName,
         accounting_allocation: line.accountingAllocation,
+        ...line.references,
       };
     },
   );
@@ -827,6 +841,7 @@ export function buildInvoiceSnapshotV2(
       : null,
     ...buildOrderingCustomerSnapshot(input.orderingCustomer),
     ...payerReferenceSnapshot(input.payerReference),
+    ...input.documentReferences,
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),
     supply_date_from: calendarDateInTimeZone(supplyFrom, timeZone),
