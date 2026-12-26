@@ -22,6 +22,61 @@
     "public": true,
     "note": "Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox."
   },
+  "PURCHASE_CONTRACT_ACCOUNT_NUMBER": {
+    "en": "Do not enter a bank account number.",
+    "de": "Bitte keine Kontonummer eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_COUNTRY_UNSUPPORTED": {
+    "en": "Purchase contracts exist only for Austria and Germany.",
+    "de": "Ankaufverträge gibt es nur für Österreich und Deutschland.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_DETAILS_REQUIRED": {
+    "en": "Enter way of payment, loan and number of keys first.",
+    "de": "Zuerst Zahlungsart, Kredit und Schlüsselanzahl eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_LOAN_INCOMPLETE": {
+    "en": "An open loan needs the bank and the amount.",
+    "de": "Ein offener Kredit braucht Bank und Betrag.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_MILEAGE_REQUIRED": {
+    "en": "Enter the mileage first.",
+    "de": "Zuerst den Kilometerstand eintragen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_SELLER_REQUIRED": {
+    "en": "Choose the seller first.",
+    "de": "Zuerst den Verkäufer wählen.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_UNAVAILABLE": {
+    "en": "A contract is only available for a direct purchase that is not cancelled.",
+    "de": "Ein Vertrag ist nur für einen direkten, nicht stornierten Ankauf möglich.",
+    "public": true
+  },
+  "PURCHASE_CONTRACT_VIN_REQUIRED": {
+    "en": "Enter the VIN first.",
+    "de": "Zuerst die FIN eintragen.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
+    "en": "The deposit cannot be received in the future.",
+    "de": "Die Anzahlung kann nicht in der Zukunft eingegangen sein.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_METHOD_REQUIRED": {
+    "en": "Record how the deposit was paid.",
+    "de": "Bitte die Zahlungsart der Anzahlung erfassen.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
+    "en": "Say whether the deposit is paid back or kept as credit.",
+    "de": "Bitte angeben, ob die Anzahlung zurückgezahlt wird oder als Guthaben bleibt.",
+    "public": true
+  },
   "VEHICLE_COST_ALREADY_REVERSED": {
     "en": "This cost entry has already been cancelled",
     "de": "Diese Kostenbuchung ist bereits storniert.",
@@ -35,6 +90,71 @@
   "VEHICLE_COST_NOT_ALLOWED": {
     "en": "Cost cannot be booked on a vehicle that is not in stock",
     "de": "Auf dieses Fahrzeug können keine Kosten mehr gebucht werden, weil es nicht im Bestand ist.",
+    "public": true
+  },
+  "VEHICLE_NOVA_DATE_INVALID": {
+    "en": "Enter a valid payment day.",
+    "de": "Geben Sie einen gültigen Zahltag ein.",
+    "public": true
+  },
+  "VEHICLE_NOVA_DATE_IN_FUTURE": {
+    "en": "The payment day must not be in the future.",
+    "de": "Der Zahltag darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "VEHICLE_NOVA_DOCUMENT_NOT_ALLOWED": {
+    "en": "A document can only be added to a paid NoVA.",
+    "de": "Ein Beleg ist nur bei bezahlter NoVA möglich.",
+    "public": true
+  },
+  "VEHICLE_NOVA_PAID_DETAILS_REQUIRED": {
+    "en": "Day and source are required for a paid NoVA.",
+    "de": "Bei bezahlter NoVA sind Tag und Quelle erforderlich.",
+    "public": true
+  },
+  "VEHICLE_NOVA_REASON_REQUIRED": {
+    "en": "A reason is required for an exemption.",
+    "de": "Für eine Befreiung ist eine Begründung erforderlich.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_AMOUNT_EXCEEDS_OPEN": {
+    "en": "The amount is higher than the open amount.",
+    "de": "Der Betrag ist höher als der offene Betrag.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_AMOUNT_INVALID": {
+    "en": "Enter an amount above zero.",
+    "de": "Bitte einen Betrag über null eingeben.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_CASH_NOT_AVAILABLE": {
+    "en": "This payment type is not available here.",
+    "de": "Diese Zahlart ist hier nicht möglich.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_DATE_INVALID": {
+    "en": "The date must not be in the future.",
+    "de": "Das Datum darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_NOT_PAYABLE": {
+    "en": "This purchase has no open amount.",
+    "de": "Bei diesem Ankauf ist nichts offen.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_OFFSET_TARGET_INVALID": {
+    "en": "This invoice cannot be offset.",
+    "de": "Diese Rechnung kann nicht verrechnet werden.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_PAYMENT_ALREADY_CANCELLED": {
+    "en": "The payment is already cancelled.",
+    "de": "Die Zahlung ist bereits storniert.",
+    "public": true
+  },
+  "VEHICLE_PAYABLE_RECEIPT_REQUIRED": {
+    "en": "Enter the receipt number.",
+    "de": "Bitte die Belegnummer eingeben.",
     "public": true
   },
   "VEHICLE_PHOTO_BUSY": {
@@ -333,6 +453,14 @@
     "public": true,
     "note": "AUT-2946: why a vehicle cannot be taken back into stock after a full credit note; the credit note page shows it."
   },
+  "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
+    "en": "Vehicle sale tax basis unconfirmed.",
+    "de": "Bitte zuerst den Steuerfall im Ankauf speichern.",
+    "public": true,
+    "params": [
+      "purchaseId"
+    ]
+  },
   "VEHICLE_SALE_TOTAL_INVALID": {
     "en": "The amount is out of range.",
     "de": "Der Betrag liegt außerhalb des zulässigen Bereichs.",
@@ -344,13 +472,35 @@
     "public": true,
     "note": "AUT-4418: why the traded-in car cannot be returned with a sale take-back."
   },
-  "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
-    "en": "Vehicle sale tax basis unconfirmed.",
-    "de": "Bitte zuerst den Steuerfall im Ankauf speichern.",
-    "public": true,
-    "params": [
-      "purchaseId"
-    ]
+  "VEHICLE_TRADE_IN_CAR_SOLD": {
+    "en": "The traded-in car is already sold. Book the difference by hand.",
+    "de": "Der Gebrauchte ist bereits verkauft. Differenz bitte von Hand buchen.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_FILE_UNSUPPORTED": {
+    "en": "Please use a JPG or PNG photo, or a signed PDF.",
+    "de": "Bitte ein JPG- oder PNG-Foto oder ein unterschriebenes PDF verwenden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_PROPOSAL_STALE": {
+    "en": "The trade-in changed meanwhile. Reload and try again.",
+    "de": "Die Inzahlungnahme wurde inzwischen geändert. Bitte neu laden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
+    "en": "The new value needs the customer's signature.",
+    "de": "Der neue Wert braucht die Unterschrift des Kunden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE": {
+    "en": "The trade-in value of this sale can no longer be changed.",
+    "de": "Der Wert der Inzahlungnahme kann nicht mehr geändert werden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_VALUE_NOT_LOWER": {
+    "en": "The new value must be above zero and below the current one.",
+    "de": "Der neue Wert muss über null und unter dem bisherigen liegen.",
+    "public": true
   },
   "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": {
     "en": "Internal cost rate missing: {{lines}}. Enter it in Settings > Labor (free lines: default labor category under Vehicle data).",
@@ -369,125 +519,5 @@
       "lines"
     ],
     "note": "AUT-4413: stock preparation names the lines that lack a cost."
-  },
-  "PURCHASE_CONTRACT_UNAVAILABLE": {
-    "en": "A contract is only available for a direct purchase that is not cancelled.",
-    "de": "Ein Vertrag ist nur für einen direkten, nicht stornierten Ankauf möglich.",
-    "public": true
-  },
-  "PURCHASE_CONTRACT_COUNTRY_UNSUPPORTED": {
-    "en": "Purchase contracts exist only for Austria and Germany.",
-    "de": "Ankaufverträge gibt es nur für Österreich und Deutschland.",
-    "public": true
-  },
-  "PURCHASE_CONTRACT_SELLER_REQUIRED": {
-    "en": "Choose the seller first.",
-    "de": "Zuerst den Verkäufer wählen.",
-    "public": true
-  },
-  "PURCHASE_CONTRACT_VIN_REQUIRED": {
-    "en": "Enter the VIN first.",
-    "de": "Zuerst die FIN eintragen.",
-    "public": true
-  },
-  "PURCHASE_CONTRACT_MILEAGE_REQUIRED": {
-    "en": "Enter the mileage first.",
-    "de": "Zuerst den Kilometerstand eintragen.",
-    "public": true
-  },
-  "PURCHASE_CONTRACT_DETAILS_REQUIRED": {
-    "en": "Enter way of payment, loan and number of keys first.",
-    "de": "Zuerst Zahlungsart, Kredit und Schlüsselanzahl eintragen.",
-    "public": true
-  },
-  "PURCHASE_CONTRACT_LOAN_INCOMPLETE": {
-    "en": "An open loan needs the bank and the amount.",
-    "de": "Ein offener Kredit braucht Bank und Betrag.",
-    "public": true
-  },
-  "PURCHASE_CONTRACT_ACCOUNT_NUMBER": {
-    "en": "Do not enter a bank account number.",
-    "de": "Bitte keine Kontonummer eintragen.",
-    "public": true
-  },
-  "VEHICLE_PAYABLE_NOT_PAYABLE": {
-    "en": "This purchase has no open amount.",
-    "de": "Bei diesem Ankauf ist nichts offen.",
-    "public": true
-  },
-  "VEHICLE_PAYABLE_AMOUNT_INVALID": {
-    "en": "Enter an amount above zero.",
-    "de": "Bitte einen Betrag über null eingeben.",
-    "public": true
-  },
-  "VEHICLE_PAYABLE_AMOUNT_EXCEEDS_OPEN": {
-    "en": "The amount is higher than the open amount.",
-    "de": "Der Betrag ist höher als der offene Betrag.",
-    "public": true
-  },
-  "VEHICLE_PAYABLE_DATE_INVALID": {
-    "en": "The date must not be in the future.",
-    "de": "Das Datum darf nicht in der Zukunft liegen.",
-    "public": true
-  },
-  "VEHICLE_PAYABLE_CASH_NOT_AVAILABLE": {
-    "en": "This payment type is not available here.",
-    "de": "Diese Zahlart ist hier nicht möglich.",
-    "public": true
-  },
-  "VEHICLE_PAYABLE_RECEIPT_REQUIRED": {
-    "en": "Enter the receipt number.",
-    "de": "Bitte die Belegnummer eingeben.",
-    "public": true
-  },
-  "VEHICLE_PAYABLE_OFFSET_TARGET_INVALID": {
-    "en": "This invoice cannot be offset.",
-    "de": "Diese Rechnung kann nicht verrechnet werden.",
-    "public": true
-  },
-  "VEHICLE_PAYABLE_PAYMENT_ALREADY_CANCELLED": {
-    "en": "The payment is already cancelled.",
-    "de": "Die Zahlung ist bereits storniert.",
-    "public": true
-  },
-  "RESERVATION_DEPOSIT_DATE_IN_FUTURE": {
-    "en": "The deposit cannot be received in the future.",
-    "de": "Die Anzahlung kann nicht in der Zukunft eingegangen sein.",
-    "public": true
-  },
-  "RESERVATION_DEPOSIT_METHOD_REQUIRED": {
-    "en": "Record how the deposit was paid.",
-    "de": "Bitte die Zahlungsart der Anzahlung erfassen.",
-    "public": true
-  },
-  "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
-    "en": "Say whether the deposit is paid back or kept as credit.",
-    "de": "Bitte angeben, ob die Anzahlung zurückgezahlt wird oder als Guthaben bleibt.",
-    "public": true
-  },
-  "VEHICLE_NOVA_DATE_IN_FUTURE": {
-    "en": "The payment day must not be in the future.",
-    "de": "Der Zahltag darf nicht in der Zukunft liegen.",
-    "public": true
-  },
-  "VEHICLE_NOVA_DATE_INVALID": {
-    "en": "Enter a valid payment day.",
-    "de": "Geben Sie einen gültigen Zahltag ein.",
-    "public": true
-  },
-  "VEHICLE_NOVA_DOCUMENT_NOT_ALLOWED": {
-    "en": "A document can only be added to a paid NoVA.",
-    "de": "Ein Beleg ist nur bei bezahlter NoVA möglich.",
-    "public": true
-  },
-  "VEHICLE_NOVA_PAID_DETAILS_REQUIRED": {
-    "en": "Day and source are required for a paid NoVA.",
-    "de": "Bei bezahlter NoVA sind Tag und Quelle erforderlich.",
-    "public": true
-  },
-  "VEHICLE_NOVA_REASON_REQUIRED": {
-    "en": "A reason is required for an exemption.",
-    "de": "Für eine Befreiung ist eine Begründung erforderlich.",
-    "public": true
   }
 }

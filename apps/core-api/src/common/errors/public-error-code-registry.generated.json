@@ -6551,6 +6551,30 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_TRADE_IN_CAR_SOLD": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_FILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_PROPOSAL_STALE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_VALUE_NOT_LOWER": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_VALIDATION_FAILED": {
       "public": true,
       "params": [],

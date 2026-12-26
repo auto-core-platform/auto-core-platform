@@ -36,6 +36,7 @@ const purchase = (
   site_id: 'site-1',
   vendor_id: null,
   seller_invoice_number: null,
+  trade_in_revaluations: [],
   vendor: null,
   customer: {
     first_name: 'Private',
@@ -115,6 +116,7 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
           args.where.received_at ? [tradeIn] : [],
       },
       vehiclePurchasePayment: { findMany: async () => [] },
+      vehicleTradeInRevaluation: { findMany: async () => [] },
     } as unknown as Parameters<typeof loadVehiclePurchaseCandidates>[0];
 
     const candidates = await loadVehiclePurchaseCandidates(
