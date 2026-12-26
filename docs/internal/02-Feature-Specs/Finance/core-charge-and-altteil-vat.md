@@ -1,3 +1,11 @@
+---
+title: "Core Charge (Pfand) and Altteil VAT Lines"
+date: "2026-12-26"
+module: Finance
+status: draft
+status-note: "implemented in AUT-644 from legal memo 09 (research, not tax advice); tax adviser confirmation open (AUT-4493)"
+linear-issue: "https://linear.app/auto-core-platform/issue/AUT-644"
+---
 # Core charge (Pfand) and Altteil VAT lines (AUT-644)
 
 The rules implement legal memo 09. That memo is research, not legal or tax advice: a tax adviser confirms the

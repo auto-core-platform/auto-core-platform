@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as coreApi from '@/api/workshop-core-lines'
 import { initI18n } from '@/lib/i18n'
 import { CoreLineControls } from './CoreLineControls'
-import { CoreLineSettingsContext, type CoreLineSettings } from './line-tax-rates-context'
+import { CoreLineSettingsContext, TaskCoreLinesContext, type CoreLineSettings } from './line-tax-rates-context'
 import type { TaskLineItem } from './TaskLineItemEditor'
 
 vi.mock('@/api/workshop-core-lines')
@@ -20,7 +20,9 @@ const setValue = vi.fn().mockResolvedValue({})
 function show(settings: CoreLineSettings, item: TaskLineItem = part, lineItems: TaskLineItem[] = [item]) {
   render(
     <CoreLineSettingsContext.Provider value={settings}>
-      <CoreLineControls item={item} lineItems={lineItems} readOnly={false} orderId='order-1' taskId='task-1' />
+      <TaskCoreLinesContext.Provider value={lineItems}>
+        <CoreLineControls item={item} readOnly={false} orderId='order-1' taskId='task-1' />
+      </TaskCoreLinesContext.Provider>
     </CoreLineSettingsContext.Provider>,
   )
 }
@@ -53,6 +55,13 @@ describe('CoreLineControls (AUT-644)', () => {
     expect(screen.getByLabelText('Betrag netto (EUR)')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Zeile hinzufügen' })).toBeDisabled()
     expect(screen.getByText('Betrag eingeben')).toBeInTheDocument()
+  })
+
+  it('does not offer a deposit the part already has', () => {
+    show(AT, part, [part, { ...part, id: 'core-1', type: 'FEE', lineKind: 'CORE_CHARGE', linkedLineId: 'part-1' }])
+    openPanel()
+
+    expect(kinds()).toEqual(['Batteriepfand'])
   })
 
   it('adds a core charge with the catalog default', () => {

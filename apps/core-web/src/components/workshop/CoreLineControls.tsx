@@ -19,12 +19,11 @@ import { formatNumber } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
-import { CoreLineSettingsContext, type CoreLineSettings } from './line-tax-rates-context'
+import { CoreLineSettingsContext, TaskCoreLinesContext, type CoreLineSettings } from './line-tax-rates-context'
 import type { TaskLineItem } from './TaskLineItemEditor'
 
 type Props = {
   item: TaskLineItem
-  lineItems: readonly TaskLineItem[]
   readOnly: boolean
   orderId: string
   taskId: string
@@ -39,9 +38,10 @@ function readAmount(text: string, language: string): number | undefined | null {
   return value !== null && value >= 0 ? value : null
 }
 
-function AddLineForm({ item, lineItems, orderId, taskId, settings }: PanelProps) {
+function AddLineForm({ item, orderId, taskId, settings }: PanelProps) {
   const { t, i18n } = useTranslation('workshop')
   const add = useAddWorkshopCoreLine()
+  const lineItems = useContext(TaskCoreLinesContext)
   const options = coreLineOptions(item, lineItems, settings)
   const [chosen, setChosen] = useState<CoreLineKind | null>(null)
   const [text, setText] = useState('')
@@ -107,7 +107,7 @@ function AddLineForm({ item, lineItems, orderId, taskId, settings }: PanelProps)
 }
 
 /** DE: the actual value of the old part, instead of 10 % of the list price. */
-function CoreValueForm({ item, orderId, taskId }: Omit<PanelProps, 'lineItems' | 'settings'>) {
+function CoreValueForm({ item, orderId, taskId }: Omit<PanelProps, 'settings'>) {
   const { t, i18n } = useTranslation('workshop')
   const setValue = useSetWorkshopCoreValue()
   const stored = item.coreValueNet == null ? '' : formatNumber(item.coreValueNet, { useGrouping: false, minimumFractionDigits: 2 })

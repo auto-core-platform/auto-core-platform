@@ -411,7 +411,6 @@ interface TaskLineItemRowProps {
   lineError: ReturnType<typeof useLineItemFieldError>
   tw: TFunction<'workshop'>
   removeLineItem: (id: string) => void
-  lineItems: readonly TaskLineItem[]
   updateLaborActualHours: (id: string, hours: number | null) => void
   updateLineItemQuantity: (id: string, qty: number) => void
   updateLineItemUnitPrice: (id: string, price: number) => void
@@ -564,7 +563,6 @@ const LINE_CELL_PRICE = `${LINE_CELL} ${LINE_CELL_LABELED} @max-[30rem]/lineedit
 
 function TaskLineItemRow({
   item,
-  lineItems,
   highlightedRowId,
   poppedQtyRowId,
   readOnly,
@@ -614,7 +612,7 @@ function TaskLineItemRow({
             readOnly={readOnly}
             onChange={(vat) => updateLineItemVat(item.id, vat)}
           />
-          <CoreLineControls item={item} lineItems={lineItems} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
+          <CoreLineControls item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           <LinePartActions item={item} readOnly={readOnly} orderId={workshopOrderId} taskId={taskId} />
           {item.type === 'LABOR' && (
             <LaborLineDetails
@@ -1080,7 +1078,6 @@ export function TaskLineItemEditor({
                 <TaskLineItemRow
                   key={item.id}
                   item={item}
-                  lineItems={visibleLineItems}
                   highlightedRowId={highlightedRowId}
                   poppedQtyRowId={poppedQtyRowId}
                   readOnly={readOnly}
