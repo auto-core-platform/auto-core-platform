@@ -2839,6 +2839,7 @@
     "hasMechanicNote": "Mechanic note"
   },
   "taskLineEditor": {
+    "mergedQty": "Quantity raised to {{qty}}",
     "feeGroup": "Standard fees",
     "feeAuto": "automatic",
     "searchPlaceholder": "Search labor or part number...",

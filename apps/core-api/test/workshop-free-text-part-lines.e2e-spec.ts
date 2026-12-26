@@ -452,6 +452,85 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
       .expect(409);
   });
 
+  it('reserves the right quantity for a raised line and for a second line of the same part (AUT-4074)', async () => {
+    const { orderId, taskId } = await createOrderWithTask();
+    const catalogItem = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `AUT4074-CAT-${Date.now()}`,
+        name: 'Oil filter',
+        cost_price: 4,
+        retail_price: 85,
+      },
+    });
+    const mainSiteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: mainSiteId,
+        code: `AUT4074-BIN-${Date.now()}`,
+        name: 'Filter bin',
+        type: 'bin',
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: catalogItem.id,
+        site_id: mainSiteId,
+        location_id: bin.id,
+        quantity_on_hand: 14,
+      },
+    });
+    const part = {
+      type: 'PART',
+      itemNo: catalogItem.sku,
+      description: catalogItem.name,
+      catalogItemId: catalogItem.id,
+    };
+    const save = (version: number, items: object[]) =>
+      request(app.getHttpServer())
+        .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ expectedLineItemsVersion: version, items })
+        .expect(200);
+    const reservedPerLine = async () => {
+      const lines = await prisma.workshopTaskLineItem.findMany({
+        where: { workshop_task_id: taskId },
+        select: {
+          unit_price: true,
+          parts_reservations: {
+            where: { status: 'OPEN' },
+            select: { quantity: true },
+          },
+        },
+        orderBy: { unit_price: 'asc' },
+      });
+      return lines.map((line) => [
+        Number(line.unit_price),
+        line.parts_reservations.reduce((sum, r) => sum + Number(r.quantity), 0),
+      ]);
+    };
+
+    await save(0, [{ ...part, qty: 1, unitPrice: 10 }]);
+    const { id } = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: taskId },
+      select: { id: true },
+    });
+
+    await save(1, [{ ...part, id, qty: 2, unitPrice: 10 }]);
+    expect(await reservedPerLine()).toEqual([[10, 2]]);
+
+    await save(2, [
+      { ...part, id, qty: 2, unitPrice: 10 },
+      { ...part, qty: 1, unitPrice: 85 },
+    ]);
+    expect(await reservedPerLine()).toEqual([
+      [10, 2],
+      [85, 1],
+    ]);
+  });
+
   it('rejects a catalogItemId of another tenant with 400 and saves nothing (AUT-2022)', async () => {
     const { orderId, taskId } = await createOrderWithTask();
     const otherTenant = await createTestTenant(basePrisma, 'aut2022-other');
