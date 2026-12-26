@@ -27,7 +27,13 @@ const STATEMENTS = readFileSync(
   .map((part) => part.trim())
   .filter((part) => part !== '' && part !== 'BEGIN' && part !== 'COMMIT');
 
-const day = (value: Date | null) => value?.toISOString().slice(0, 10);
+// One fixture year for the whole spec: the migration never compares with today.
+const YEAR = 2020;
+/** The last day of the year `years` after the fixture year. */
+const yearEnd = (years: number) => new Date(Date.UTC(YEAR + years, 11, 31));
+/** Estimates are retained to the end of that day in Vienna (UTC+1 in winter). */
+const viennaYearEnd = (years: number) =>
+  new Date(Date.UTC(YEAR + years, 11, 31, 22, 59, 59, 999));
 
 describe('AUT-4346 retention recalculation migration (e2e)', () => {
   const suite = setupImportE2eSuite('aut4346-retention');
@@ -71,15 +77,15 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
     const jobId = await importJobId();
     const at = await addEntity('AT');
     const de = await addEntity('DE');
-    // [doc_no, type, legal entity, expected retain_until of a 2020 document]
-    const cases: [string, LegacyDocumentType, string | null, string][] = [
-      ['AT-INV', 'INVOICE', at.id, '2027-12-31'],
-      ['AT-ORD', 'SERVICE_ORDER', at.id, '2027-12-31'],
-      ['DE-INV', 'INVOICE', de.id, '2028-12-31'],
-      ['DE-CRD', 'CREDIT_MEMO', de.id, '2028-12-31'],
-      ['DE-ORD', 'SERVICE_ORDER', de.id, '2026-12-31'],
-      ['NONE-INV', 'INVOICE', null, '2028-12-31'],
-      ['NONE-ORD', 'QUOTE', null, '2027-12-31'],
+    // [doc_no, type, legal entity, expected years after the document year]
+    const cases: [string, LegacyDocumentType, string | null, number][] = [
+      ['AT-INV', 'INVOICE', at.id, 7],
+      ['AT-ORD', 'SERVICE_ORDER', at.id, 7],
+      ['DE-INV', 'INVOICE', de.id, 8],
+      ['DE-CRD', 'CREDIT_MEMO', de.id, 8],
+      ['DE-ORD', 'SERVICE_ORDER', de.id, 6],
+      ['NONE-INV', 'INVOICE', null, 8],
+      ['NONE-ORD', 'QUOTE', null, 7],
     ];
     for (const [docNo, docType, entityId] of cases) {
       await suite.prisma.legacyDocument.create({
@@ -91,14 +97,14 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
           doc_type: docType,
           origin: 'SOURCE',
           doc_no: docNo,
-          doc_date: new Date('2020-06-15T00:00:00.000Z'),
+          doc_date: new Date(Date.UTC(YEAR, 5, 15)),
           currency: 'EUR',
           net_total: 10,
           vat_total: 2,
           gross_total: 12,
           payload_json: {},
           payload_sha256: '0'.repeat(64),
-          retain_until: new Date('2027-12-31T00:00:00.000Z'),
+          retain_until: yearEnd(7),
           import_job_id: jobId,
         },
       });
@@ -111,19 +117,21 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
     });
     expect(
       Object.fromEntries(
-        stored.map((d) => [d.doc_no, day(d.retain_until)] as const),
+        stored.map((d) => [d.doc_no, d.retain_until] as const),
       ),
-    ).toEqual(Object.fromEntries(cases.map(([no, , , until]) => [no, until])));
+    ).toEqual(
+      Object.fromEntries(cases.map(([no, , , years]) => [no, yearEnd(years)])),
+    );
     // The write-once trigger is active again afterwards.
     await expect(
       suite.prisma.legacyDocument.update({
         where: { id: stored[0].id },
-        data: { retain_until: new Date('2040-12-31T00:00:00.000Z') },
+        data: { retain_until: yearEnd(20) },
       }),
     ).rejects.toThrow(/write-once/);
   });
 
-  /** An invoiced and a never converted estimate, sent in 2026 by a company of the given country. */
+  /** An invoiced and a never converted estimate, sent in the fixture year by a company of the given country. */
   async function sendEstimates(country_iso: LegalEntityCountry) {
     const tenantId = suite.tenant.tenantId;
     const siteId = await resolveTestMainSiteId(suite.basePrisma, tenantId);
@@ -152,7 +160,7 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
         customer_id: customer.id,
       },
     });
-    const version = async (suffix: string, retainUntil: string) => {
+    const version = async (suffix: string, retainUntil: Date) => {
       const order = await suite.prisma.workshopOrder.create({
         data: {
           tenant_id: tenantId,
@@ -167,7 +175,7 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
           tenant_id: tenantId,
           workshop_order_id: order.id,
           site_id: siteId,
-          year: 2026,
+          year: YEAR,
           estimate_number: `KV-${suffix}`,
         },
       });
@@ -177,19 +185,19 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
           estimate_id: estimate.id,
           version: 1,
           status: 'APPROVED',
-          sent_at: new Date('2026-06-01T10:00:00.000Z'),
-          retain_until: new Date(retainUntil),
+          sent_at: new Date(Date.UTC(YEAR, 5, 1, 10)),
+          retain_until: retainUntil,
         },
       });
     };
-    const invoiced = await version('1', '2033-12-31T22:59:59.999Z');
-    const neverConverted = await version('2', '2029-12-31T22:59:59.999Z');
+    const invoiced = await version('1', viennaYearEnd(7));
+    const neverConverted = await version('2', viennaYearEnd(3));
     return async () => {
       const rows = await suite.prisma.workshopEstimateVersion.findMany({
         where: { tenant_id: tenantId },
       });
-      return [invoiced, neverConverted].map((v) =>
-        rows.find((r) => r.id === v.id)?.retain_until?.toISOString(),
+      return [invoiced, neverConverted].map(
+        (v) => rows.find((r) => r.id === v.id)?.retain_until,
       );
     };
   }
@@ -199,10 +207,7 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
 
     await migrate();
 
-    expect(await retained()).toEqual([
-      '2034-12-31T22:59:59.999Z',
-      '2029-12-31T22:59:59.999Z',
-    ]);
+    expect(await retained()).toEqual([viennaYearEnd(8), viennaYearEnd(3)]);
   });
 
   it('WHEN an Austrian order was invoiced THEN its sent estimate keeps its date', async () => {
@@ -210,9 +215,6 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
 
     await migrate();
 
-    expect(await retained()).toEqual([
-      '2033-12-31T22:59:59.999Z',
-      '2029-12-31T22:59:59.999Z',
-    ]);
+    expect(await retained()).toEqual([viennaYearEnd(7), viennaYearEnd(3)]);
   });
 });
