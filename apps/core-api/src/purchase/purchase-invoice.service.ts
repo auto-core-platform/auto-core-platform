@@ -39,16 +39,21 @@ import {
   calculateLineAmounts,
   carryOverExportTaxRates,
   resolvePurchaseTaxPolicy,
-  validatePoItemsAvailability,
+  assertPoItemsOfVendor,
   normalizeVendorInvoiceNumber,
   lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+import { BILLED_LINES_SELECT } from './purchase-billed-goods.helpers.js';
+import { toBilledGoodsDetail } from './purchase-billed-goods.view.js';
 import {
   assertLinesOfBillCompany,
   assertStoredLinesOfBillCompany,
   COMPANY_LINE_SELECT,
 } from './purchase-invoice-company.js';
+import { savedPostingDate } from './purchase-posting-date.js';
+import { billLegalEntityIds } from './purchase-invoice-period.js';
+import { loadEffectiveLockDate } from '../finance/fiscal-lock.helpers.js';
 
 import { findSimilarVendorInvoice } from './purchase-invoice-similar.js';
 import {
@@ -71,6 +76,48 @@ function skontoSnapshot(data: {
       ? new Date(`${data.skontoDeadline!.slice(0, 10)}T00:00:00.000Z`)
       : null,
     skonto_percent: hasSkonto ? data.skontoPercent : null,
+  };
+}
+
+type UnbilledOrderItem = Prisma.PurchaseOrderItemGetPayload<{
+  include: {
+    purchase_order: { include: { site: { select: { name: true } } } };
+    catalog_item: true;
+  };
+}> & {
+  purchase_invoice_lines?: Array<{ quantity: Prisma.Decimal }>;
+  receipt_lines?: Array<{ receipt: { delivery_note_number: string | null } }>;
+};
+
+function toUnbilledReceiptItem(item: UnbilledOrderItem, invoiceId?: string) {
+  const own = invoiceId ? (item.purchase_invoice_lines ?? []) : [];
+  const billedElsewhere = own.reduce(
+    (rest, line) => rest.minus(line.quantity),
+    new Decimal(item.quantity_invoiced),
+  );
+  const pending = new Decimal(item.quantity_received).minus(billedElsewhere);
+  // Still to come on an open order and not billed by another bill.
+  const awaited = ['SENT', 'PARTIAL'].includes(item.purchase_order.status)
+    ? new Decimal(item.quantity).minus(
+        Decimal.max(item.quantity_received, billedElsewhere),
+      )
+    : new Decimal(0);
+  return {
+    purchaseOrderItemId: item.id,
+    purchaseOrderId: item.purchase_order_id,
+    purchaseOrderNumber: item.purchase_order.order_number,
+    siteName: item.purchase_order.site?.name ?? null,
+    catalogItemId: item.catalog_item_id,
+    catalogItemName: item.catalog_item.name,
+    quantityReceived: Number(item.quantity_received),
+    quantityInvoiced: Number(item.quantity_invoiced),
+    quantityPending: Math.max(0, pending.toNumber()),
+    quantityAwaited: Math.max(0, awaited.toNumber()),
+    lastUnitCost: item.unit_cost === null ? null : Number(item.unit_cost),
+    priceEstimated: item.cost_estimated,
+    deliveryNoteNumbers: deliveryNoteNumbers(item.receipt_lines),
+    unit: item.catalog_item.unit,
+    onCurrentInvoice: own.length > 0,
   };
 }
 
@@ -146,6 +193,32 @@ export class PurchaseInvoiceService {
     return this.resolveLegalEntityId(tenantId);
   }
 
+  /**
+   * AUT-4613: last locked day for the posting date of a supplier bill or credit: of the chosen company, else of
+   * the saved bill, else of the company a new document would get.
+   */
+  async postingLock(billId?: string, legalEntityId?: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const entityIds =
+      billId && !legalEntityId
+        ? [...(await billLegalEntityIds(this.prisma, tenantId, billId))]
+        : [await this.resolveLegalEntityId(tenantId, legalEntityId)];
+    const lockDates = await Promise.all(
+      (entityIds.length > 0 ? entityIds : [null]).map((entityId) =>
+        loadEffectiveLockDate(this.prisma, tenantId, entityId),
+      ),
+    );
+    const latest = lockDates
+      .flatMap((date) => (date ? [date.toISOString().slice(0, 10)] : []))
+      .sort()
+      .at(-1);
+    return { lockDay: latest ?? null };
+  }
+
+  /**
+   * Order lines a bill of this vendor can be linked to: delivered and not billed, or ordered and not yet
+   * delivered (bill before goods, AUT-4594). Quantities are those open for the bill being edited.
+   */
   async getUnbilledReceipts(
     vendorId: string,
     invoiceId?: string,
@@ -168,9 +241,20 @@ export class PurchaseInvoiceService {
             OR: [{ site_id: null }, { site: { legal_entity_id: companyId } }],
           }),
         },
-        quantity_received: {
-          gt: 0,
-        },
+        OR: [
+          { quantity_received: { gt: 0 } },
+          { purchase_order: { status: { in: ['SENT', 'PARTIAL'] } } },
+          // The bill's own lines stay listed, else the form would take them for another company's.
+          ...(invoiceId
+            ? [
+                {
+                  purchase_invoice_lines: {
+                    some: { purchase_invoice_id: invoiceId },
+                  },
+                },
+              ]
+            : []),
+        ],
       },
       include: {
         purchase_order: { include: { site: { select: { name: true } } } },
@@ -190,29 +274,28 @@ export class PurchaseInvoiceService {
     });
 
     return poItems
-      .filter((item) => {
-        const received = new Decimal(item.quantity_received);
-        const invoiced = new Decimal(item.quantity_invoiced);
-        const onCurrentInvoice = invoiceId
-          ? item.purchase_invoice_lines?.length > 0
-          : false;
-        return received.gt(invoiced) || onCurrentInvoice;
-      })
-      .map((item) => ({
-        purchaseOrderItemId: item.id,
-        purchaseOrderId: item.purchase_order_id,
-        purchaseOrderNumber: item.purchase_order.order_number,
-        siteName: item.purchase_order.site?.name ?? null,
-        catalogItemId: item.catalog_item_id,
-        catalogItemName: item.catalog_item.name,
-        quantityReceived: Number(item.quantity_received),
-        quantityInvoiced: Number(item.quantity_invoiced),
-        quantityPending:
-          Number(item.quantity_received) - Number(item.quantity_invoiced),
-        lastUnitCost: item.unit_cost === null ? null : Number(item.unit_cost),
-        priceEstimated: item.cost_estimated,
-        deliveryNoteNumbers: deliveryNoteNumbers(item.receipt_lines),
-        unit: item.catalog_item.unit,
+      .map((item) => toUnbilledReceiptItem(item, invoiceId))
+      .filter(
+        (row) =>
+          row.quantityPending > 0 ||
+          row.quantityAwaited > 0 ||
+          row.onCurrentInvoice,
+      )
+      .map((row) => ({
+        purchaseOrderItemId: row.purchaseOrderItemId,
+        purchaseOrderId: row.purchaseOrderId,
+        purchaseOrderNumber: row.purchaseOrderNumber,
+        siteName: row.siteName,
+        catalogItemId: row.catalogItemId,
+        catalogItemName: row.catalogItemName,
+        quantityReceived: row.quantityReceived,
+        quantityInvoiced: row.quantityInvoiced,
+        quantityPending: row.quantityPending,
+        quantityAwaited: row.quantityAwaited,
+        lastUnitCost: row.lastUnitCost,
+        priceEstimated: row.priceEstimated,
+        deliveryNoteNumbers: row.deliveryNoteNumbers,
+        unit: row.unit,
       }));
   }
 
@@ -290,9 +373,7 @@ export class PurchaseInvoiceService {
     const poItems = await tx.purchaseOrderItem.findMany({
       where: { tenant_id: tenantId, id: { in: poItemIds } },
       include: {
-        catalog_item: {
-          select: { sku: true, ...COMPANY_LINE_SELECT.catalog_item.select },
-        },
+        catalog_item: { select: COMPANY_LINE_SELECT.catalog_item.select },
         purchase_order: {
           select: {
             vendor_id: true,
@@ -306,7 +387,7 @@ export class PurchaseInvoiceService {
       poItems.map((poItem) => [poItem.id, poItem]),
     );
 
-    validatePoItemsAvailability(poItemsById, poItemTotals, vendorId);
+    assertPoItemsOfVendor(poItemsById, poItemTotals, vendorId);
     assertLinesOfBillCompany(poItems, billCompanyId);
   }
 
@@ -462,6 +543,11 @@ export class PurchaseInvoiceService {
             data.vendorInvoiceNumber,
           ),
           invoice_date: new Date(data.invoiceDate),
+          posting_date: savedPostingDate(
+            data.postingDate,
+            null,
+            new Date(data.invoiceDate),
+          ),
           due_date: new Date(data.dueDate),
           ...skontoSnapshot(data),
           status: PurchaseInvoiceStatus.DRAFT,
@@ -560,7 +646,7 @@ export class PurchaseInvoiceService {
         'decrement',
       );
 
-      // 2. Validate new quantities AFTER rollback
+      // 2. Validate the linked order lines
       await this.validateAndGetPoItems(
         tx,
         tenantId,
@@ -593,6 +679,11 @@ export class PurchaseInvoiceService {
             data.vendorInvoiceNumber,
           ),
           invoice_date: new Date(data.invoiceDate),
+          posting_date: savedPostingDate(
+            data.postingDate,
+            existingInvoice.posting_date,
+            new Date(data.invoiceDate),
+          ),
           due_date: new Date(data.dueDate),
           ...skontoSnapshot(data),
           total_amount: totalAmount,
@@ -701,6 +792,7 @@ export class PurchaseInvoiceService {
       tenantId,
       id,
       dto.acknowledgeTotalDifference === true,
+      dto.differences,
     );
 
     return this.findOne(id);
@@ -713,6 +805,16 @@ export class PurchaseInvoiceService {
     )?.id;
     await this.lifecycleService.cancel(tenantId, userId, id, reason);
     return this.afterPaymentChange(tenantId, id);
+  }
+
+  /** AUT-4594: a wrong draft goes back to the supplier with a reason. */
+  async returnToVendor(id: string, reason: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const userId = (
+      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
+    )?.id;
+    await this.lifecycleService.returnToVendor(tenantId, userId, id, reason);
+    return this.findOne(id);
   }
 
   /** AUT-2878: counter-entry in an open fiscal period reversing a posted/paid bill. */
@@ -956,13 +1058,18 @@ export class PurchaseInvoiceService {
             purchase_order_item: {
               include: {
                 purchase_order: true,
+                purchase_invoice_lines: BILLED_LINES_SELECT,
               },
             },
           },
+          orderBy: { createdAt: 'asc' },
         },
+        vendorCreditNotes: { select: { total_amount: true } },
         payments: {
           include: {
-            vendor_credit_note: { select: { credit_number: true } },
+            vendor_credit_note: {
+              select: { credit_number: true, purchase_invoice_id: true },
+            },
             recorded_by_user: {
               select: {
                 id: true,
@@ -985,6 +1092,8 @@ export class PurchaseInvoiceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return toDetailWithDocument(withPaymentSummary(invoice, invoice.payments));
+    return toDetailWithDocument(
+      withPaymentSummary(toBilledGoodsDetail(invoice), invoice.payments),
+    );
   }
 }

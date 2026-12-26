@@ -20,6 +20,7 @@ import {
   skontoViolatesTerms,
   resolveCancellation,
 } from './purchase-invoice-payment.helpers.js';
+import { releaseSettledGoods } from './purchase-billed-goods.release.js';
 import {
   assertSkontoOverride,
   auditSkontoOverride,
@@ -223,6 +224,7 @@ export class PurchaseInvoicePaymentService {
             },
           },
         });
+        await releaseSettledGoods(tx, tenantId, invoiceId, { reopen: true });
       }
       await tx.purchaseInvoice.updateMany({
         where: {

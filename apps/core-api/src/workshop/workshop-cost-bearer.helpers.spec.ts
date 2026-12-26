@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import {
   assertSplitInvoicingAllowedFor,
+  assertTaskPayerChange,
   assertWarrantyClaimBelongsToOrder,
   customerSharePctFor,
   SPLIT_INVOICING_DISABLED_CODE,
@@ -99,6 +100,38 @@ describe('workshop-cost-bearer.helpers', () => {
       expect(customerSharePctFor(CostBearer.WARRANTY, 30)).toBeNull();
       expect(customerSharePctFor(CostBearer.GOODWILL, null)).toBeNull();
       expect(customerSharePctFor(null, 30)).toBeNull();
+    });
+  });
+
+  describe('assertTaskPayerChange on a customer task (AUT-4587)', () => {
+    const change = (paidLine: { id: string } | null) =>
+      assertTaskPayerChange(
+        {
+          workshopTask: {
+            findFirst: jest.fn().mockResolvedValue({
+              cost_bearer: CostBearer.CUSTOMER,
+              payer_customer_id: null,
+            }),
+          },
+          workshopTaskLineItem: {
+            findFirst: jest.fn().mockResolvedValue(paidLine),
+          },
+          customer: { findFirst: jest.fn().mockResolvedValue({ id: 'maker' }) },
+          invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
+        } as never,
+        't',
+        'task-1',
+        { payerCustomerId: 'maker' },
+      );
+
+    it('takes a payer for goodwill or warranty lines', async () => {
+      await expect(change({ id: 'line-1' })).resolves.toBeUndefined();
+    });
+
+    it('refuses a payer without such a line', async () => {
+      await expect(change(null)).rejects.toThrow(
+        'Only warranty and goodwill work has a payer of its own',
+      );
     });
   });
 });

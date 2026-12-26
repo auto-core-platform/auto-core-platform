@@ -211,6 +211,9 @@ export class CustomerDetailResponseDto {
   @ApiProperty({ required: false })
   show_parts_discount?: boolean;
 
+  @ApiProperty({ type: Boolean, required: false })
+  is_warranty_payer?: boolean;
+
   @ApiProperty({ required: false })
   requires_order_number?: boolean;
 

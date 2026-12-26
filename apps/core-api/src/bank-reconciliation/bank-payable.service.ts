@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { NOT_REVERSED_WHERE } from '../purchase/purchase-invoice-payment.helpers.js';
+import { releaseSettledGoods } from '../purchase/purchase-billed-goods.release.js';
 import { assertBillPeriodOpen } from '../purchase/purchase-invoice-period.js';
 import {
   bankAllocationExceedsBalance,
@@ -529,6 +530,13 @@ export class BankPayableService {
             },
           },
         });
+        // AUT-4594: the complaint is open again without the credit.
+        await releaseSettledGoods(
+          tx,
+          access.tenantId,
+          payment.purchase_invoice_id,
+          { reopen: true },
+        );
       }
       if (!payment.bank_linked_existing) {
         await tx.purchaseInvoice.updateMany({

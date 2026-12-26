@@ -78,10 +78,7 @@ describe('purchase-propose-draft.cost', () => {
       undefined,
     );
     expect(() =>
-      assertCostBasisMatches(
-        { version: 1, unit_cost_net: '9.99' },
-        resolved,
-      ),
+      assertCostBasisMatches({ version: 1, unit_cost_net: '9.99' }, resolved),
     ).toThrow(UnprocessableEntityException);
   });
 });

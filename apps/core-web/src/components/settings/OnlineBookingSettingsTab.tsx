@@ -192,6 +192,7 @@ function BookingLinkCard({
 
 function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
   const { t } = useTranslation(['settings'])
+  const canManage = can(useAccess(), 'online_booking.appointment_type.manage')
   const { data: types = [], isLoading, isError, refetch } = useAppointmentTypes()
   const updateMutation = useUpdateAppointmentType()
   const [dialogOpen, setDialogOpen] = React.useState(false)
@@ -212,17 +213,19 @@ function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
           <h3 className="text-sm font-semibold">{t('settings:onlineBooking.types.title')}</h3>
           <InfoHint label={t('settings:onlineBooking.types.info')}>{t('settings:onlineBooking.types.info')}</InfoHint>
         </div>
-        <Button
-          type="button"
-          className="max-sm:min-h-11"
-          onClick={() => {
-            setEditing(null)
-            setDialogOpen(true)
-          }}
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          {t('settings:onlineBooking.types.add')}
-        </Button>
+        {canManage && (
+          <Button
+            type="button"
+            className="max-sm:min-h-11"
+            onClick={() => {
+              setEditing(null)
+              setDialogOpen(true)
+            }}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            {t('settings:onlineBooking.types.add')}
+          </Button>
+        )}
       </div>
       {isLoading ? (
         <SettingsTabLoadingState className="py-6" />
@@ -261,33 +264,35 @@ function AppointmentTypesCard({ slotMinutes }: { slotMinutes: number | null }) {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="max-sm:min-h-11 max-sm:min-w-11"
-                  aria-label={t('settings:onlineBooking.types.edit')}
-                  onClick={() => {
-                    setEditing(type)
-                    setDialogOpen(true)
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="max-sm:min-h-11"
-                  disabled={updateMutation.isPending}
-                  onClick={() => handleActiveToggle(type)}
-                >
-                  {type.isActive
-                    ? t('settings:onlineBooking.types.deactivate')
-                    : t('settings:onlineBooking.types.activate')}
-                </Button>
-              </div>
+              {canManage && (
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="max-sm:min-h-11 max-sm:min-w-11"
+                    aria-label={t('settings:onlineBooking.types.edit')}
+                    onClick={() => {
+                      setEditing(type)
+                      setDialogOpen(true)
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="max-sm:min-h-11"
+                    disabled={updateMutation.isPending}
+                    onClick={() => handleActiveToggle(type)}
+                  >
+                    {type.isActive
+                      ? t('settings:onlineBooking.types.deactivate')
+                      : t('settings:onlineBooking.types.activate')}
+                  </Button>
+                </div>
+              )}
             </li>
             )
           })}

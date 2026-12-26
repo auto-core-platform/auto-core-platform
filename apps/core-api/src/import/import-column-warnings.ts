@@ -139,6 +139,44 @@ function columnWarning(columns: string[]): ImportRowIssue {
   };
 }
 
+/** Gives each dry-run row the chance to add a warning about its line of the file. */
+function warnPerRow(
+  input: Pick<ImportDryRunInput, 'planBudget'>,
+  parsed: ParsedCsv,
+  rows: DryRunRowResult[],
+  warningFor: (cells: string[]) => ImportRowIssue | null,
+): DryRunRowResult[] {
+  const indexByRowNo = new Map(
+    parsed.rows.map((_, index) => [
+      dryRunRowNoForSlice(input.planBudget, index),
+      index,
+    ]),
+  );
+  return rows.map((row) => {
+    const index = indexByRowNo.get(row.row_no);
+    const warning = index === undefined ? null : warningFor(parsed.rows[index]);
+    return warning ? { ...row, warnings: [...row.warnings, warning] } : row;
+  });
+}
+
+/** Adds one warning per row whose line has more or fewer cells than the heading line. */
+export function addColumnCountWarnings(
+  input: Pick<ImportDryRunInput, 'planBudget'>,
+  parsed: ParsedCsv,
+  rows: DryRunRowResult[],
+): DryRunRowResult[] {
+  const expected = parsed.headers.length;
+  return warnPerRow(input, parsed, rows, (cells) =>
+    cells.length === expected
+      ? null
+      : {
+          code: 'IMPORT_CSV_COLUMN_COUNT',
+          message: `Row has ${cells.length} columns, expected ${expected}`,
+          params: { actual: String(cells.length), expected: String(expected) },
+        },
+  );
+}
+
 /** Adds one warning per dry-run row that names its filled columns which the import does not read. */
 export function addColumnWarnings(
   imported: ImportedFields,
@@ -159,21 +197,9 @@ export function addColumnWarnings(
   if (ignored.length === 0) {
     return rows;
   }
-  const indexByRowNo = new Map(
-    parsed.rows.map((_, index) => [
-      dryRunRowNoForSlice(input.planBudget, index),
-      index,
-    ]),
-  );
-  return rows.map((row) => {
-    const index = indexByRowNo.get(row.row_no);
-    if (index === undefined) {
-      return row;
-    }
-    const record = rowToRecord(parsed.headers, parsed.rows[index]);
+  return warnPerRow(input, parsed, rows, (cells) => {
+    const record = rowToRecord(parsed.headers, cells);
     const filled = ignored.filter((header) => record[header]?.trim());
-    return filled.length === 0
-      ? row
-      : { ...row, warnings: [...row.warnings, columnWarning(filled)] };
+    return filled.length === 0 ? null : columnWarning(filled);
   });
 }

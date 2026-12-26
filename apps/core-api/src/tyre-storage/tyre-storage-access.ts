@@ -23,6 +23,17 @@ export function isTyreStorageManager(
   return !!role && MANAGER_ROLES.has(role);
 }
 
+/** Fees and season defaults are prices: only "Leitung" changes them, desk roles read (AUT-3453). */
+export function assertTyreSettingsWrite(
+  tenantContext: TenantContextService,
+): void {
+  if (!isTyreStorageManager(tenantContext)) {
+    throw new ForbiddenException(
+      'Tyre storage settings are changed by managers only.',
+    );
+  }
+}
+
 const READ_ROLES: ReadonlySet<TenantMemberRole> = new Set([
   'OWNER',
   'ADMIN',

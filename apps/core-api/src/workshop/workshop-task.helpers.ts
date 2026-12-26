@@ -50,7 +50,9 @@ import { endRunningLaborForStatusChange } from './workshop-task-running-labor.js
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
+  assertTaskPayerChange,
   assertWarrantyClaimBelongsToOrder,
+  taskPayerFields,
 } from './workshop-cost-bearer.helpers.js';
 import { isSplitInvoicingEnabled } from '../invoices/invoice-split-creation.helpers.js';
 import type { UpdateWorkshopTaskDto } from './dto/update-workshop-task.dto.js';
@@ -154,6 +156,7 @@ export function buildTaskUpdateFieldData(
   if (dto.warrantyClaimId !== undefined) {
     fieldData.warranty_claim_id = dto.warrantyClaimId;
   }
+  Object.assign(fieldData, taskPayerFields(dto));
   return fieldData;
 }
 
@@ -957,6 +960,7 @@ export async function executeTaskUpdateTransaction(params: {
   }
   await assertNoticeTaskTitleKept(tx, tenantId, orderId, task.title, dto.title);
   await assertSplitInvoicingAllowedFor(tx, tenantId, [dto.costBearer]);
+  await assertTaskPayerChange(tx, tenantId, taskId, dto);
   await assertWarrantyClaimBelongsToOrder(
     tx,
     tenantId,

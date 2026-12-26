@@ -12,6 +12,7 @@ import { ApprovalLimitContext } from '@/features/workshop/approval-limit'
 import { useExtraWorkWarning } from '@/features/workshop/use-extra-work-warning'
 import { estimateCardCustomerOf } from '@/features/workshop/payer-references'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
+import { OrderBlockNotice } from './OrderBlockNotice'
 import { OrderPartiesSummary } from './OrderParties'
 
 /** The tasks the customer still has to answer. Their work does not go on until the advisor resumes them (AUT-355). */
@@ -26,6 +27,7 @@ export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; 
   if (!canManageWorkshopEstimates(access)) return null
   return (
     <>
+      <OrderBlockNotice order={order} />
       <VehicleHolderHint customerId={order.customer?.id} vehicleId={order.vehicle_id} />
       <ApprovalLimitContext value={order.approvalLimitCheck ?? null}>
         <WorkshopEstimateCard

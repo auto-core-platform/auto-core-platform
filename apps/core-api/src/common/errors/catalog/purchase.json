@@ -132,6 +132,12 @@
     "public": true,
     "note": "Counter-entry in an open fiscal period (AUT-2878)."
   },
+  "PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED": {
+    "en": "Choose for every difference before posting.",
+    "de": "Vor dem Buchen für jede Abweichung wählen.",
+    "public": true,
+    "note": "AUT-4594"
+  },
   "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
     "en": "The due date must not be before the bill date.",
     "de": "Die Fälligkeit darf nicht vor dem Rechnungsdatum liegen.",
@@ -147,6 +153,12 @@
     "en": "The export tax rate must be 19% or 7%.",
     "de": "Der Export-Steuersatz muss 19 % oder 7 % sein.",
     "public": true
+  },
+  "PURCHASE_INVOICE_GOODS_WILL_NOT_FOLLOW": {
+    "en": "The order takes no more goods: open a complaint.",
+    "de": "Die Bestellung nimmt keine Ware mehr an: reklamieren.",
+    "public": true,
+    "note": "AUT-4594"
   },
   "PURCHASE_INVOICE_HAS_PAYMENTS": {
     "en": "The bill has payments. Cancel the payments first.",
@@ -181,16 +193,6 @@
     "en": "The vendor bill number must not be empty.",
     "de": "Die Rechnungsnummer darf nicht leer sein.",
     "public": true
-  },
-  "PURCHASE_INVOICE_QTY_EXCEEDS_PENDING": {
-    "en": "{{sku}}: at most {{pending}} pcs open ({{requested}} requested).",
-    "de": "{{sku}}: Höchstens {{pending}} Stk. offen ({{requested}} angefordert).",
-    "public": true,
-    "params": [
-      "sku",
-      "requested",
-      "pending"
-    ]
   },
   "PURCHASE_INVOICE_QTY_TOO_LARGE": {
     "en": "Quantity too large (max. {{max}}).",
@@ -283,6 +285,15 @@
     "params": [
       "purchaseNumber"
     ]
+  },
+  "PURCHASE_ORDER_BILLED_NOT_RECEIVED": {
+    "en": "{{quantity}} pcs are billed but not delivered. Choose a complaint.",
+    "de": "{{quantity}} Stk. sind berechnet, aber nicht geliefert. Reklamation wählen.",
+    "public": true,
+    "params": [
+      "quantity"
+    ],
+    "note": "AUT-4594"
   },
   "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
     "en": "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
@@ -433,6 +444,11 @@
   "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": {
     "en": "The Skonto exceeds the rate of the bill or its deadline has passed.",
     "de": "Das Skonto liegt über dem Skontosatz oder die Skontofrist ist abgelaufen.",
+    "public": true
+  },
+  "PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE": {
+    "en": "The posting date must not be before the document date.",
+    "de": "Das Buchungsdatum darf nicht vor dem Belegdatum liegen.",
     "public": true
   },
   "PURCHASE_RECEIPT_ACCEPT_RESERVED": {

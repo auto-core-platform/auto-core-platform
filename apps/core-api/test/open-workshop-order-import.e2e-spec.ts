@@ -366,6 +366,12 @@ describe('Open workshop order import (e2e)', () => {
       where: { ...tenant(), company_name: 'Beta Leasing GmbH' },
       data: { block_level: 'ALL' },
     });
+    // AUT-4624: C001 is only blocked for invoicing, so as a bill-to it warns.
+    const invoicingBlocked = (await customers.mappings())[0].entity_id;
+    await suite.prisma.customer.update({
+      where: { id: invoicingBlocked },
+      data: { block_level: 'INVOICING' },
+    });
     const { rows } = await run(orders, [
       orderCells({ customer_external_id: '' }),
       orderCells({ external_id: 'O002', customer_external_id: 'C002' }),
@@ -376,9 +382,14 @@ describe('Open workshop order import (e2e)', () => {
       orderCells({
         external_id: 'O007',
         customer_external_id: 'C003',
-        bill_to_external_id: 'C002',
+        bill_to_external_id: 'C001',
         odometer: '',
         fuel_level: '',
+      }),
+      orderCells({
+        external_id: 'O008',
+        customer_external_id: 'C003',
+        bill_to_external_id: 'C002',
       }),
     ]);
     expect(rows.map(codes)).toEqual([
@@ -405,6 +416,7 @@ describe('Open workshop order import (e2e)', () => {
           'CUSTOMER_BLOCKED_INVOICING',
         ],
       },
+      { action: 'ERROR', errors: ['CUSTOMER_BLOCKED_ORDERS'], warnings: [] },
     ]);
     expect(await loadOrder('O007')).toMatchObject({
       odometer: 9000,

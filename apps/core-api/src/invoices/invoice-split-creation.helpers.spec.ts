@@ -6,7 +6,11 @@ import {
   ShopSuppliesBase,
   WorkshopOrderStatus,
 } from '@prisma/client';
-import { executeCreateDraftInvoice } from './invoice-split-creation.helpers.js';
+import {
+  buildCurrentDraftLines,
+  executeCreateDraftInvoice,
+  findUninvoicedBearers,
+} from './invoice-split-creation.helpers.js';
 
 const D = (value: number | string) => new Prisma.Decimal(value);
 
@@ -96,8 +100,20 @@ function setup(opts: {
     },
     legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
     costBearerPayer: {
-      findMany: jest.fn().mockResolvedValue(opts.payers ?? []),
+      findMany: jest.fn().mockResolvedValue(
+        // A payer of the fixture serves warranty and goodwill alike.
+        (opts.payers ?? []).flatMap((payer) =>
+          [CostBearer.WARRANTY, CostBearer.GOODWILL].map((cost_bearer) => ({
+            cost_bearer,
+            legal_entity_id: null,
+            ...payer,
+          })),
+        ),
+      ),
     },
+    vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+    warrantyApprovalRequest: { findMany: jest.fn().mockResolvedValue([]) },
+    customer: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       create: jest.fn(async ({ data }: { data: CreateData }) => ({
         id: `inv-${++seq}`,
@@ -487,5 +503,224 @@ describe('executeCreateDraftInvoice split invoicing (AUT-640)', () => {
       }),
     });
     await expect(run()).rejects.toThrow('already invoiced');
+  });
+});
+
+describe('two payers of one cost bearer (AUT-4587)', () => {
+  const manufacturer = {
+    brand_id: null,
+    payer_customer_id: 'maker-1',
+    labor_price_group: null,
+  };
+  const insurerDraft = {
+    id: 'inv-ins',
+    invoice_number: null,
+    status: InvoiceStatus.DRAFT,
+    cost_bearer: CostBearer.WARRANTY,
+    customer_id: 'insurer-1',
+    items: [{ workshop_task_line_item_id: 'w1' }],
+  };
+  const warrantyTask = (id: string, lineId: string, payer?: string) => ({
+    id,
+    createdAt: new Date('2026-01-01T00:00:00Z'),
+    cost_bearer: CostBearer.WARRANTY,
+    payer_customer_id: payer ?? null,
+    warranty_claim_id: null,
+    line_items: [lineItem(lineId)],
+  });
+  const twoTasks = (invoices: unknown[], insurerChosen = true) =>
+    order({
+      invoices,
+      tasks: [
+        warrantyTask('t1', 'w1', insurerChosen ? 'insurer-1' : undefined),
+        warrantyTask('t2', 'w2'),
+      ],
+    });
+  const splitParams = (wo: ReturnType<typeof order>) => ({
+    order: wo as never,
+    tenantId: 'tenant-1',
+    orderSiteId: 'site-1',
+    shopSupplies: null,
+    tax: { defaults: {}, revenueGroups: new Map() } as never,
+  });
+
+  it('WHEN the draft of the proposed payer was discarded THEN it is created again', async () => {
+    const { tx, run } = setup({
+      splitEnabled: true,
+      order: twoTasks([insurerDraft]),
+      payers: [manufacturer],
+    });
+    await run();
+    expect(
+      tx.invoice.create.mock.calls.map(([arg]) => arg.data.customer_id),
+    ).toEqual(['maker-1']);
+  });
+
+  it('WHEN the proposal changed after one invoice was issued THEN the issued lines are not missing', async () => {
+    const issued = {
+      ...insurerDraft,
+      id: 'inv-old',
+      status: InvoiceStatus.ISSUED,
+      customer_id: 'maker-before',
+    };
+    const draft = {
+      ...insurerDraft,
+      items: [{ workshop_task_line_item_id: 'w2' }],
+    };
+    const wo = order({
+      invoices: [issued, draft],
+      tasks: [warrantyTask('t1', 'w1'), warrantyTask('t2', 'w2', 'insurer-1')],
+    });
+    const { tx } = setup({
+      splitEnabled: true,
+      order: wo,
+      payers: [manufacturer],
+    });
+    await expect(
+      findUninvoicedBearers(tx as never, splitParams(wo)),
+    ).resolves.toEqual([]);
+  });
+
+  const issuedToMaker = {
+    ...insurerDraft,
+    id: 'inv-maker',
+    status: InvoiceStatus.ISSUED,
+    customer_id: 'maker-1',
+  };
+
+  it.each([
+    ['the task was reset to the issued payer', undefined, 'maker-1', []],
+    [
+      'a warranty now proposes the other payer',
+      'insurer-1',
+      'insurer-1',
+      ['insurer-1'],
+    ],
+  ])(
+    'WHEN %s THEN the open task still gets an invoice',
+    async (_case, chosen, expected, providers) => {
+      const wo = order({
+        invoices: [issuedToMaker],
+        tasks: [warrantyTask('t1', 'w1'), warrantyTask('t2', 'w2', chosen)],
+      });
+      const { tx, run } = setup({
+        splitEnabled: true,
+        order: wo,
+        payers: [manufacturer],
+      });
+      tx.vehicleParty.findMany.mockResolvedValue(
+        providers.map((customer_id) => ({ customer_id })) as never,
+      );
+      await run();
+      expect(
+        tx.invoice.create.mock.calls.map(([arg]) => [
+          arg.data.customer_id,
+          arg.data.total_net.toFixed(2),
+        ]),
+      ).toEqual([[expected, '100.00']]);
+      await expect(
+        findUninvoicedBearers(tx as never, splitParams(wo)),
+      ).resolves.toEqual([CostBearer.WARRANTY]);
+    },
+  );
+
+  it('WHEN an insurer warranty runs THEN the recall task is drafted to the brand payer and the other task to the insurer', async () => {
+    const wo = order({
+      tasks: [
+        { ...warrantyTask('t1', 'w1'), from_recall: true },
+        warrantyTask('t2', 'w2'),
+      ],
+    });
+    const { tx, run } = setup({
+      splitEnabled: true,
+      order: wo,
+      payers: [manufacturer],
+    });
+    tx.vehicleParty.findMany.mockResolvedValue([
+      { customer_id: 'insurer-1' },
+    ] as never);
+    await run();
+    expect(
+      tx.invoice.create.mock.calls.map(([arg]) => [
+        arg.data.customer_id,
+        (
+          arg.data as unknown as {
+            items: { create: Array<{ workshop_task_line_item_id: string }> };
+          }
+        ).items.create.map((item) => item.workshop_task_line_item_id),
+      ]),
+    ).toEqual([
+      ['maker-1', ['w1']],
+      ['insurer-1', ['w2']],
+    ]);
+  });
+
+  it.each([
+    ['without a chosen payer', CostBearer.CUSTOMER, undefined, 'maker-1'],
+    ['with a chosen payer', CostBearer.WARRANTY, 'chosen-1', 'chosen-1'],
+  ])(
+    'WHEN approved shares are applied while an insurer warranty runs, %s THEN the manufacturer share is not billed to the insurer',
+    async (_name, taskBearer, chosen, expected) => {
+      // "Apply shares" (AUT-4582) writes cost bearer and customer share on the line, not on the task.
+      const task = warrantyTask('t1', 'w1', chosen);
+      const wo = order({
+        tasks: [
+          {
+            ...task,
+            cost_bearer: taskBearer,
+            line_items: task.line_items.map((line) => ({
+              ...line,
+              cost_bearer: CostBearer.GOODWILL,
+              customer_share_pct: new Prisma.Decimal(30),
+            })),
+          },
+        ],
+      });
+      const { tx, run } = setup({
+        splitEnabled: true,
+        order: wo,
+        payers: [manufacturer],
+      });
+      tx.vehicleParty.findMany.mockResolvedValue([
+        { customer_id: 'insurer-1' },
+      ] as never);
+      tx.warrantyApprovalRequest.findMany.mockResolvedValue([
+        { planned_lines: [{ taskId: 't1' }], excluded_line_ids: [] },
+      ] as never);
+      await run();
+      expect(
+        tx.invoice.create.mock.calls.map(([arg]) => [
+          arg.data.cost_bearer,
+          arg.data.customer_id,
+          arg.data.total_net.toFixed(2),
+        ]),
+      ).toEqual([
+        [CostBearer.CUSTOMER, 'cust-1', '30.00'],
+        [CostBearer.GOODWILL, expected, '70.00'],
+      ]);
+    },
+  );
+
+  it('WHEN the task no longer names the payer of the draft THEN the draft is refused', async () => {
+    const wo = order({
+      invoices: [insurerDraft],
+      tasks: [warrantyTask('t1', 'w1')],
+    });
+    const { tx } = setup({
+      splitEnabled: true,
+      order: wo,
+      payers: [manufacturer],
+    });
+    await expect(
+      buildCurrentDraftLines(tx as never, {
+        ...splitParams(wo),
+        costBearer: CostBearer.WARRANTY,
+        payerCustomerId: 'insurer-1',
+        splitInvoicing: true,
+        draftId: 'inv-ins',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'INVOICE_DRAFT_PAYER_CHANGED' },
+    });
   });
 });

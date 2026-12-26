@@ -36,6 +36,6 @@ describe("LaborCategoriesReadOnly", () => {
     state.isLoading = false;
     state.data = { data: [] };
     render(<LaborCategoriesReadOnly />);
-    expect(screen.getByText(deSettings.labor.categories.empty)).toBeInTheDocument();
+    expect(screen.getByText(deSettings.labor.categories.emptyReadOnly)).toBeInTheDocument();
   });
 });

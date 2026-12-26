@@ -53,14 +53,19 @@ function emptyAdminHeaderFields(): string[] {
   return Array.from({ length: DATEV_ADMIN_HEADER_FIELD_COUNT }, () => '');
 }
 
+/** First day (yyyy-MM-dd) of the fiscal year of the batch. */
+function isoFiscalYearStart(input: DatevSerializerInput): string {
+  const startMonth = input.profile.fiscalYearStartMonth ?? 1;
+  const year = fiscalYearForDate(
+    new Date(`${input.dateFrom}T00:00:00Z`),
+    startMonth,
+  );
+  return `${year}-${String(startMonth).padStart(2, '0')}-01`;
+}
+
 function buildAdminHeader(input: DatevSerializerInput): string[] {
   const fields = emptyAdminHeaderFields();
-  const fiscalYearStartMonth = input.profile.fiscalYearStartMonth ?? 1;
-  const fiscalYear = fiscalYearForDate(
-    new Date(`${input.dateFrom}T00:00:00Z`),
-    fiscalYearStartMonth,
-  );
-  const fiscalYearStart = `${fiscalYear}${String(fiscalYearStartMonth).padStart(2, '0')}01`;
+  const fiscalYearStart = isoFiscalYearStart(input).replaceAll('-', '');
 
   fields[0] = quoteDatevField('EXTF');
   fields[1] = String(DATEV_EXTF_VERSION);
@@ -104,9 +109,44 @@ function writeSupplyPeriod(
     formatDatevDateDdMmYyyy(row.taxPeriodDate);
 }
 
+/**
+ * AUT-4613: a supplier document posted in a later month than its date carries the posting day as the day of the
+ * tax period; DATEV wants a date of supply with it, for which the document date stands.
+ */
+function writePostingPeriod(
+  fields: string[],
+  row: AccountingExportBookingRow,
+): void {
+  if (
+    !row.postingDate ||
+    row.postingDate.slice(0, 7) === row.documentDate.slice(0, 7)
+  ) {
+    return;
+  }
+  fields[DATEV_DATA_COLUMN_INDEX.LEISTUNGSDATUM] = formatDatevDateDdMmYyyy(
+    row.documentDate,
+  );
+  fields[DATEV_DATA_COLUMN_INDEX.DATUM_ZUORD_STEUERPERIODE] =
+    formatDatevDateDdMmYyyy(row.postingDate);
+}
+
+/**
+ * The document date stays in the file. It has no year there, so DATEV reads it in the fiscal year of the batch: a
+ * document dated before that year but posted in it (AUT-4613) is written with its posting day.
+ */
+function belegdatum(
+  row: AccountingExportBookingRow,
+  fiscalYearStart: string,
+): string {
+  return row.postingDate && row.documentDate < fiscalYearStart
+    ? row.postingDate
+    : row.documentDate;
+}
+
 function buildDataRow(
   row: AccountingExportBookingRow,
   withSupplyPeriod: boolean,
+  fiscalYearStart: string,
 ): string[] {
   const fields = Array.from(
     { length: DATEV_BUCHUNGSSTAPEL_COLUMN_COUNT },
@@ -125,7 +165,7 @@ function buildDataRow(
   fields[DATEV_DATA_COLUMN_INDEX.GEGENKONTO] = row.revenueAccount;
   fields[DATEV_DATA_COLUMN_INDEX.BU_SCHLUESSEL] = row.buKey ?? '';
   fields[DATEV_DATA_COLUMN_INDEX.BELEGDATUM] = formatDatevDateDdMm(
-    row.documentDate,
+    belegdatum(row, fiscalYearStart),
   );
   fields[DATEV_DATA_COLUMN_INDEX.BELEGFELD_1] = quoteDatevField(
     toDatevBelegfeld1(row.documentNumber),
@@ -136,6 +176,7 @@ function buildDataRow(
   );
   if (withSupplyPeriod) {
     writeSupplyPeriod(fields, row);
+    writePostingPeriod(fields, row);
   }
 
   return fields;
@@ -147,11 +188,12 @@ export function serializeDatevBuchungsstapel(
   const withSupplyPeriod = isDatevSupplyPeriodEnabled(
     input.profile.serializerParams,
   );
+  const fiscalYearStart = isoFiscalYearStart(input);
   const lines = [
     joinDatevRow(buildAdminHeader(input)),
     joinDatevRow(buildColumnHeaderRow()),
     ...input.rows.map((row) =>
-      joinDatevRow(buildDataRow(row, withSupplyPeriod)),
+      joinDatevRow(buildDataRow(row, withSupplyPeriod, fiscalYearStart)),
     ),
   ];
 

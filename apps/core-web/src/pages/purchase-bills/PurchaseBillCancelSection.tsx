@@ -248,7 +248,7 @@ export function PurchaseBillCancelledNotice({ invoice }: { invoice: PurchaseInvo
             {isCancelled && invoice.cancelled_at && (
                 <>
                     <p className="text-sm">
-                        {t('purchaseBills.cancel.cancelledBy', {
+                        {t(invoice.invoice_number ? 'purchaseBills.cancel.cancelledBy' : 'purchaseBills.differences.returnedBy', {
                             user: userName(invoice.cancelled_by_user) || t('placeholders.missing', { ns: 'common' }),
                             date: formatDateTime(invoice.cancelled_at),
                         })}

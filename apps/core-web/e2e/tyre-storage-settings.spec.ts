@@ -182,13 +182,17 @@ test.describe('Tyre storage settings (AUT-1138)', () => {
     await attach(page, testInfo, 'tyre-settings-mechanic-denied-de-375')
   })
 
-  test('Scenario 4b: WHEN an advisor opens the page THEN it is offered and editable', async ({ page }, testInfo) => {
+  test('AUT-3453: WHEN an advisor opens the page THEN the fee and switches are read-only without a save button', async ({ page }, testInfo) => {
     await setRole(page, 'SALES')
     await mockBootstrap(page)
     await mockSettings(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/settings/tyre-storage')
-    await expect(page.getByRole('checkbox', { name: 'QR-Scan' })).toBeEnabled()
-    await attach(page, testInfo, 'tyre-settings-advisor-de-375')
+    await expect(page.getByRole('checkbox', { name: 'QR-Scan' })).toBeDisabled()
+    await expect(page.getByLabel('Vorlauf (Arbeitstage)')).toHaveAttribute('readonly', '')
+    await expect(page.getByTestId('settings-read-only-hint')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Speichern' })).toHaveCount(0)
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'tyre-settings-advisor-read-only-de-375')
   })
 })

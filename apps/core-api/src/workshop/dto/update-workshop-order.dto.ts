@@ -153,6 +153,19 @@ export class UpdateWorkshopOrderDto {
   billToCustomerId?: string | null;
 
   @ApiPropertyOptional({
+    description: 'Allows a blocked new payer; needs blockOverrideReason.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  overrideCustomerBlock?: boolean;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  blockOverrideReason?: string;
+
+  @ApiPropertyOptional({
     enum: WorkshopApproverKind,
     description: 'AUT-4588: who approves and gets the estimate.',
   })

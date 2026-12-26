@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import iconv from 'iconv-lite';
+import { assertCsvQuotesClosed } from './csv-quote-guard.js';
 import { csvRecordEnd } from './csv-record-bytes.js';
 
 export type ParsedCsv = {
@@ -139,9 +140,9 @@ export function parseCsvRecordsVerbatim(
 }
 
 export function parseCsvFile(buffer: Buffer): ParsedCsv {
-  const text = decodeCsvBuffer(buffer)
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n');
+  const decoded = decodeCsvBuffer(buffer);
+  assertCsvQuotesClosed(decoded);
+  const text = decoded.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   if (text.trim().length === 0) {
     return {
       headers: [],

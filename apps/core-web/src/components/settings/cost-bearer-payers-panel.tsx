@@ -11,6 +11,7 @@ import {
 } from '@/api/useCostBearerPayers'
 import { usePartsPriceGroups } from '@/api/parts-pricing'
 import { useBrands } from '@/api/brands'
+import { useLegalEntities } from '@/api/site-admin'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { SettingsSectionHeading } from '@/components/settings/SettingsSectionHeading'
@@ -26,11 +27,14 @@ const PAYER_BEARERS: PayerBearer[] = ['WARRANTY', 'GOODWILL']
 type PayerDraft = {
   bearer: PayerBearer
   brandId: number | undefined
+  /** NO_COMPANY = every company (AUT-4587). */
+  companyId: string
   payer: { id: string; name: string } | null
   partsGroupId: string
 }
 
 const NO_GROUP = 'none'
+const NO_COMPANY = 'all'
 
 function PayerAddForm() {
   const { t } = useTranslation(['settings', 'enums'])
@@ -38,9 +42,11 @@ function PayerAddForm() {
   const [draft, setDraft] = useState<PayerDraft>({
     bearer: 'WARRANTY',
     brandId: undefined,
+    companyId: NO_COMPANY,
     payer: null,
     partsGroupId: NO_GROUP,
   })
+  const { data: companies = [] } = useLegalEntities()
   const { data: partsGroups = [] } = usePartsPriceGroups()
 
   const save = async () => {
@@ -49,11 +55,12 @@ function PayerAddForm() {
       await upsert.mutateAsync({
         cost_bearer: draft.bearer,
         brand_id: draft.brandId ?? null,
+        legal_entity_id: draft.companyId === NO_COMPANY ? null : draft.companyId,
         payer_customer_id: draft.payer.id,
         ...(draft.partsGroupId === NO_GROUP ? {} : { parts_price_group_id: draft.partsGroupId }),
       })
       toast.success(t('settings:finance.splitInvoicing.payers.saved'))
-      setDraft((prev) => ({ ...prev, brandId: undefined, payer: null, partsGroupId: NO_GROUP }))
+      setDraft((prev) => ({ ...prev, brandId: undefined, companyId: NO_COMPANY, payer: null, partsGroupId: NO_GROUP }))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('settings:finance.splitInvoicing.payers.saveFailed')))
     }
@@ -94,6 +101,24 @@ function PayerAddForm() {
           </Button>
         ) : null}
       </div>
+      {companies.length > 1 ? (
+        <div className="grid gap-2 sm:col-span-2">
+          <Label htmlFor="payer-company">{t('settings:finance.splitInvoicing.payers.company')}</Label>
+          <Select value={draft.companyId} onValueChange={(companyId) => setDraft((prev) => ({ ...prev, companyId }))}>
+            <SelectTrigger id="payer-company" className="min-h-11 sm:min-h-9">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_COMPANY}>{t('settings:finance.splitInvoicing.payers.allCompanies')}</SelectItem>
+              {companies.map((company) => (
+                <SelectItem key={company.id} value={company.id}>
+                  {company.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
       <div className="grid gap-2 sm:col-span-2">
         <Label>{t('settings:finance.splitInvoicing.payers.payer')}</Label>
         <BillToCustomerPicker
@@ -142,6 +167,11 @@ function PayerList() {
   const { data: brands } = useBrands({ includeInactive: true })
   const remove = useDeleteCostBearerPayer()
   const { data: partsGroups = [] } = usePartsPriceGroups()
+  const { data: companies = [] } = useLegalEntities()
+  const companyName = (companyId: string | null) => {
+    const name = companies.find((company) => company.id === companyId)?.name
+    return name ? ` · ${name}` : ''
+  }
   const partsGroupCode = (groupId: string | null | undefined) => {
     const code = partsGroups.find((group) => group.id === groupId)?.code
     return code ? ` · ${code}` : ''
@@ -170,7 +200,8 @@ function PayerList() {
       {payers.map((payer) => (
         <li key={payer.id} className="flex items-center justify-between gap-2 p-3 text-sm">
           <span className="min-w-0 truncate">
-            {t(`enums:costBearer.${payer.cost_bearer}`)} · {brandName(payer.brand_id)} · {payer.payer_name ?? payer.payer_customer_id}
+            {t(`enums:costBearer.${payer.cost_bearer}`)} · {brandName(payer.brand_id)}
+            {companyName(payer.legal_entity_id)} · {payer.payer_name ?? payer.payer_customer_id}
             {partsGroupCode(payer.parts_price_group_id)}
           </span>
           <Button

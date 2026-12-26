@@ -1090,6 +1090,15 @@
       }
     }
   },
+  "postingDate": {
+    "label": "Posting date",
+    "unknown": "Lock not loaded, day is set when posting",
+    "blocked": "Correct the posting date",
+    "monthClosed": "{{month}} is closed, posted on {{date}}",
+    "lockedUntil": "Locked until {{lockDay}}, posted on {{date}}",
+    "beforeDocument": "Before the document date",
+    "locked": "This day is locked"
+  },
   "purchaseBills": {
     "list": {
       "title": "Purchase bills",
@@ -1191,11 +1200,6 @@
       "unitCostRequired": "Enter the purchase cost for the marked lines",
       "amountUnreadableBlocked": "Fix the invalid amount, then save again",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
-      "ofDelivered": "of {{max}}",
-      "overDeliveryBlocked": "Quantity exceeds delivery: fix lines, then post",
-      "overDelivery": "+{{excess}} over delivery ({{max}})",
-      "overDeliveryHint": "Supplier bills more than delivered. Claim it or book the goods receipt?",
-      "overDeliveryHintLabel": "Over-delivery hint",
       "lineLimit": {
         "qty": "Quantity too large (max. {{max}})",
         "unitCost": "Price too high (max. {{max}})",
@@ -1215,7 +1219,7 @@
         "createFailedHint": "Please check your input and try again.",
         "billPosted": "Bill posted successfully",
         "postFailed": "Failed to post bill",
-        "periodLockedHint": "Use an invoice date in the open month.",
+        "periodLockedHint": "Use a posting date in the open month.",
         "invalidQuantity": "Invalid quantity",
         "positiveQuantity": "Please enter a positive number",
         "itemAdded": "Item added to bill",
@@ -1369,6 +1373,35 @@
       "question": "Delete draft {{number}} from {{vendor}} for {{amount}}?",
       "menu": "More actions",
       "noNumber": "no number"
+    },
+    "differences": {
+      "notDelivered": "{{quantity}} pcs not delivered yet",
+      "priceAbove": "{{amount}} net above order price",
+      "goodsFollow": "Goods will follow",
+      "complaint": "Complaint",
+      "wrongBill": "Wrong bill",
+      "priceOk": "Price is correct",
+      "inputVat": "Check input VAT before delivery.",
+      "inputVatHintLabel": "Note on input VAT",
+      "inputVatHint": "Input VAT may only be deductible later for goods not yet delivered. ACP calculates nothing differently: please check with accounting.",
+      "returnReason": "Reason for returning",
+      "returnBill": "Return bill",
+      "returned": "Bill returned to the supplier",
+      "returnFailed": "Could not return the bill",
+      "chooseFirst": "Choose for every difference",
+      "reasonFirst": "Enter the reason for returning",
+      "checking": "Checking for differences …",
+      "awaitedOrder_one": "Not delivered yet · {{count}} line",
+      "awaitedOrder_other": "Not delivered yet · {{count}} lines",
+      "addAwaited_one": "Also add {{count}} line not delivered",
+      "addAwaited_other": "Also add {{count}} lines not delivered",
+      "missingMark": "Goods missing",
+      "expectedCreditOpen": "Expected credit: {{amount}} open",
+      "expectedCreditClosed": "Expected credit has arrived",
+      "returnedBy": "Returned to the supplier by {{user}} on {{date}}",
+      "complaintTitle": "Billed goods not delivered",
+      "openComplaint": "Open complaint",
+      "chooseComplaint": "Choose the complaint"
     }
   },
   "vendors": {
@@ -2411,7 +2444,8 @@
       "saved": "Credit note offset",
       "saveFailed": "The offset failed.",
       "max": "Enter an amount from 0.01 to {{amount}}."
-    }
+    },
+    "expectedTitle": "Expected credits"
   },
   "revenue": {
     "title": "Revenue",

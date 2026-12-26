@@ -381,6 +381,17 @@ describe('OnlineBookingSettingsTab', () => {
     )
   })
 
+  it('AUT-3453: WHEN SALES opens the appointment types THEN they are listed without add, edit and deactivate buttons', async () => {
+    mockSession.role = 'SALES'
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    expect(await screen.findByText('§57a-Begutachtung')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Terminart' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bearbeiten' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Deaktivieren' })).not.toBeInTheDocument()
+  })
+
   it('keeps the switch and slug editor read-only for advisors', async () => {
     mockSession.role = 'SALES'
     serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })

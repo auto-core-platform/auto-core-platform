@@ -1,5 +1,8 @@
 import { ImportEntityType } from '@prisma/client';
-import { addColumnWarnings } from './import-column-warnings.js';
+import {
+  addColumnCountWarnings,
+  addColumnWarnings,
+} from './import-column-warnings.js';
 import {
   getImportTemplate,
   IMPLEMENTED_IMPORT_ENTITY_TYPES,
@@ -125,5 +128,46 @@ describe('import column warnings', () => {
         [row(90), row(7)],
       ),
     ).toEqual([null, 'Extra']);
+  });
+});
+
+describe('import column count warnings', () => {
+  const parsed = {
+    headers: ['a', 'b', 'c'],
+    rows: [['1', '2', '3'], ['1', '2'], ['1', '2', '3', '4']],
+    delimiter: ';' as const,
+    sha256: '',
+  };
+
+  it('warns once on each row with too few or too many cells', () => {
+    const warned = addColumnCountWarnings({}, parsed, [row(1), row(2), row(3)]);
+    expect(warned.map((result) => result.warnings)).toEqual([
+      [],
+      [
+        expect.objectContaining({
+          code: 'IMPORT_CSV_COLUMN_COUNT',
+          params: { actual: '2', expected: '3' },
+        }),
+      ],
+      [
+        expect.objectContaining({
+          params: { actual: '4', expected: '3' },
+        }),
+      ],
+    ]);
+    expect(warned.map((result) => result.action)).toEqual([
+      'CREATE',
+      'CREATE',
+      'CREATE',
+    ]);
+  });
+
+  it('finds the line of a row in a later batch', () => {
+    const warned = addColumnCountWarnings(
+      { planBudget: { deadlineMs: Number.MAX_SAFE_INTEGER, rowNoOffset: 11 } },
+      parsed,
+      [row(11), row(12)],
+    );
+    expect(warned.map((result) => result.warnings.length)).toEqual([0, 1]);
   });
 });
