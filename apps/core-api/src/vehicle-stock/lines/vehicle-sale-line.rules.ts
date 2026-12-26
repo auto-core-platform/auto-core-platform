@@ -113,3 +113,11 @@ export function assertLineAmount(total: Prisma.Decimal): void {
     refuse(VEHICLE_SALE_TOTAL_INVALID, 'The amount is out of range.');
   }
 }
+
+/** AUT-4550: what the buyer pays, money paid for them included; a sale without lines has no total. */
+export function amountToPay(sale: {
+  sale_price: Prisma.Decimal;
+  total_gross: Prisma.Decimal | null;
+}): Prisma.Decimal {
+  return sale.total_gross ?? sale.sale_price;
+}

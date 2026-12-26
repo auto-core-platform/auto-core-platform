@@ -73,6 +73,7 @@ import {
 } from '../e-invoice/e-invoice-commit.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { vehicleSaleCandidate } from './vehicle-sale.e-invoice.js';
+import { amountToPay } from './lines/vehicle-sale-line.rules.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import {
   assertTaxConfirmed,
@@ -409,7 +410,7 @@ export class VehicleSaleFinalizeService {
     const credit = await loadTradeInCredit(tx, tenantId, tradeIn);
 
     // Money paid for the customer is owed too, although it is no part of the price (AUT-4550).
-    const amountDue = netAmountDue(sale.total_gross ?? sale.sale_price, credit);
+    const amountDue = netAmountDue(amountToPay(sale), credit);
     const invoice = await tx.invoice.create({
       data: buildVehicleSaleInvoiceData({
         tenantId,
