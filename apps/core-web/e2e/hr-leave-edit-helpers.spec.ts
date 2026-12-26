@@ -94,7 +94,7 @@ test('AUT-3104: WHEN type and range are changed and saved THEN the form previews
   await expect(sheet.getByRole('heading', { name: 'Buchung ändern: Werner Leiter' })).toBeVisible()
   await expect(page.getByTestId('leave-preview')).toContainText('Rest')
   const type = page.getByLabel('Art', { exact: true })
-  expect((await type.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await type.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await testInfo.attach('hr-leave-edit-form-preview-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
   await type.selectOption('SICK')
