@@ -99,6 +99,25 @@ function parseCsvRecords(text: string, delimiter: string): string[][] {
   return rows
 }
 
+/** The line on which a quote was opened that the file never closes, or null. */
+function unclosedQuoteLine(text: string): number | null {
+  const quotes = Array.from(text.matchAll(/"/g), (match) => match.index)
+  if (quotes.length % 2 === 0) return null
+  let opening = quotes.length - 1
+  // Directly after a closing quote it is an escaped quote of the same cell, not a new opening.
+  while (opening > 0 && quotes[opening] === quotes[opening - 1] + 1) opening -= 2
+  return text.slice(0, quotes[opening]).split(/\r\n|\r|\n/).length
+}
+
+/** Refuses a file whose last cell would swallow every line after an unclosed quote. */
+function assertQuotesClosed(text: string): void {
+  const line = unclosedQuoteLine(text)
+  if (line === null) return
+  throw Object.assign(new Error('Unclosed quote in CSV file'), {
+    data: { code: 'IMPORT_CSV_UNCLOSED_QUOTE', line },
+  })
+}
+
 /** Decodes as UTF-8; falls back to Windows-1252 (Excel "CSV" in DE/AT) when the bytes are not valid UTF-8. */
 function decodeImportCsvBuffer(
   buffer: ArrayBuffer,
@@ -130,6 +149,8 @@ export async function parseImportCsvFile(
     : await file.arrayBuffer()
   const decoded = decodeImportCsvBuffer(buffer, truncated)
   const text = decoded.text.replace(/^\uFEFF/, '')
+  // A truncated preview may end inside a quoted cell; the server reads the whole file.
+  if (!truncated) assertQuotesClosed(text)
   const delimiter = detectDelimiter(firstCsvRecord(text))
   const records = parseCsvRecords(text, delimiter)
   const headers = restoreReportSourceHeaders(

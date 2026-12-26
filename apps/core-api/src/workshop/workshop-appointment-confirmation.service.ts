@@ -32,6 +32,7 @@ const CONFIRMATION_SELECT = {
   order_number: true,
   status: true,
   scheduled_start_at: true,
+  car_with_customer_since: true,
   customer: {
     select: {
       id: true,
@@ -165,10 +166,11 @@ async function findScheduledOrder(
     select: CONFIRMATION_SELECT,
   });
   if (!order) throw new NotFoundException('Workshop order not found');
-  if (
-    order.status !== WorkshopOrderStatus.SCHEDULED ||
-    !order.scheduled_start_at
-  ) {
+  // AUT-4621: the next visit of an order whose car is away is an appointment too.
+  const isAppointment =
+    order.status === WorkshopOrderStatus.SCHEDULED ||
+    Boolean(order.car_with_customer_since);
+  if (!isAppointment || !order.scheduled_start_at) {
     throw new ConflictException(
       'An appointment confirmation needs a scheduled order with a start time.',
     );

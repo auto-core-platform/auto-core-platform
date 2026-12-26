@@ -52,6 +52,8 @@ vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
 }))
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
+// The open financing has its own component tests (AUT-4601).
+vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ PurchaseLoanSection: () => null }))
 vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => ({ data: id ? buyerRecord.value : undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
@@ -167,6 +169,17 @@ describe('VehicleSalePage NoVA preview boundary', () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+  })
+
+  it.each([true, false])('warns while the bank still has the papers: %s (AUT-4601)', (missing) => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, loan_papers_missing: missing } })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText(deVehicleStock.loan.papersMissing) !== null).toBe(missing)
   })
 
   it('keeps the margin-sale update payload unchanged when the NoVA preview is used', async () => {

@@ -67,7 +67,11 @@ describe('VehicleSaleService characterization', () => {
     },
     vehicle: { findFirst: jest.fn(), updateMany: jest.fn() },
     vehicleParty: { findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
-    vehiclePurchase: { findFirst: jest.fn() },
+    vehiclePurchase: {
+      findFirst: jest.fn(),
+      count: jest.fn().mockResolvedValue(0),
+    },
+    vehiclePurchaseLoan: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
     vehicleListingChannel: { update: jest.fn() },
     customer: { findFirst: jest.fn() },

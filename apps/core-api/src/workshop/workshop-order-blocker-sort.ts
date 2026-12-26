@@ -16,6 +16,7 @@ export const WORKSHOP_ORDER_BLOCKER_SELECT = {
   updatedAt: true,
   scheduled_start_at: true,
   pickup_promised_at: true,
+  car_with_customer_since: true,
   mechanic_id: true,
   check_in: { select: { status: true, createdAt: true } },
   tasks: {

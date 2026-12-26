@@ -250,6 +250,7 @@ export function deductsFromBalance(leaveType: LeaveType): boolean {
  * The kind of absence is private (sick leave is health data). With `maskColleague` (a foreign booking in the team
  * list for roles without leave-management rights) every type reads "ABSENT", so masking cannot give one away.
  * Notes, reasons and the creator are removed too (a self-booking is always vacation).
+ * The charged minutes go as well: for a single day they are the colleague's scheduled working time (AUT-3057).
  */
 export function toLeaveRequestDto(
   booking: LeaveRequest & {
@@ -265,7 +266,7 @@ export function toLeaveRequestDto(
     endOn: formatUtcDateOnly(booking.end_on),
     status: booking.status,
     leaveType: masked ? 'ABSENT' : booking.leave_type,
-    minutesCharged: booking.minutes_charged,
+    minutesCharged: masked ? null : booking.minutes_charged,
     dayPart: booking.day_part,
     note: masked ? null : booking.note,
     cancelReason: masked ? null : booking.cancel_reason,

@@ -1,6 +1,7 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { siteKeys } from './sites'
+import { tenantApiKeyKeys } from './api-keys'
 import type { components } from './generated/openapi'
 
 export type TenantMemberRole = components['schemas']['TenantMemberRole']
@@ -89,6 +90,8 @@ export function useUpdateTenantMember() {
     onSuccess: (membership) => {
       queryClient.invalidateQueries({ queryKey: tenantMemberKeys.all })
       queryClient.invalidateQueries({ queryKey: tenantMemberKeys.detail(membership.id) })
+      // AUT-3522: the key list marks keys whose creator is deactivated.
+      queryClient.invalidateQueries({ queryKey: tenantApiKeyKeys.all })
     },
   });
 }

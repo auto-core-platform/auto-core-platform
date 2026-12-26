@@ -29,7 +29,7 @@ function canActivate(role: string, handler: 'get' | 'set'): Promise<boolean> {
 }
 
 describe('EmployeeProductivityController permissions (AUT-3943)', () => {
-  it.each(['TECH', 'ACCOUNTING'])(
+  it.each(['SALES', 'TECH', 'ACCOUNTING'])(
     'denies %s read and write with 403',
     async (role) => {
       await expect(canActivate(role, 'get')).rejects.toThrow(
@@ -41,13 +41,10 @@ describe('EmployeeProductivityController permissions (AUT-3943)', () => {
     },
   );
 
-  it.each(['OWNER', 'ADMIN', 'SALES'])(
-    'allows %s to read and write',
-    async (role) => {
-      await expect(canActivate(role, 'get')).resolves.toBe(true);
-      await expect(canActivate(role, 'set')).resolves.toBe(true);
-    },
-  );
+  it.each(['OWNER', 'ADMIN'])('allows %s to read and write', async (role) => {
+    await expect(canActivate(role, 'get')).resolves.toBe(true);
+    await expect(canActivate(role, 'set')).resolves.toBe(true);
+  });
 
   it('lets DEMO read but not write', async () => {
     await expect(canActivate('DEMO', 'get')).resolves.toBe(true);

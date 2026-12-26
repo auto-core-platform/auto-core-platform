@@ -159,3 +159,26 @@ describe('Windows-1252 CSV files', () => {
     )
   })
 })
+
+describe('parseImportCsvFile quotes', () => {
+  it('refuses a quote that is never closed and names its line', async () => {
+    await expect(
+      parseImportCsvFile(csvFile('id;first;last\r\nE11;"Jörg;Groß\r\nE12;A;B\r\n')),
+    ).rejects.toMatchObject({
+      data: { code: 'IMPORT_CSV_UNCLOSED_QUOTE', line: 2 },
+    })
+  })
+
+  it('keeps a line break and doubled quotes inside a closed cell', async () => {
+    const parsed = await parseImportCsvFile(csvFile('id;text\n1;"6"" pipe\nlong"\n'))
+    expect(parsed.rows).toEqual([['1', '6" pipe\nlong']])
+  })
+})
+
+describe('parseImportCsvFile unclosed quote after escaped quotes', () => {
+  it('names the line where the cell opened, not the line of a doubled quote', async () => {
+    await expect(
+      parseImportCsvFile(csvFile('id;text\n1;ok\n2;"a ""b""\n3;c\n')),
+    ).rejects.toMatchObject({ data: { line: 3 } })
+  })
+})

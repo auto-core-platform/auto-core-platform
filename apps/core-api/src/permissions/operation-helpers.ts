@@ -12,6 +12,7 @@ import type {
 
 /** Legacy role sets. TECH and DEMO appear only where the global restrictions or the service let them through. */
 export const ADMINS: readonly LegacyRole[] = ['OWNER', 'ADMIN'];
+export const ADMINS_DEMO: readonly LegacyRole[] = [...ADMINS, 'DEMO'];
 export const ADMINS_ACCOUNTING: readonly LegacyRole[] = [
   ...ADMINS,
   'ACCOUNTING',

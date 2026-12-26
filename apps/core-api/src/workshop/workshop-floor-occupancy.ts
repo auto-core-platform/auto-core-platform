@@ -10,6 +10,8 @@ export type FloorOccupancyOrder = {
   status: WorkshopOrderStatus;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
+  /** AUT-4621: set while the customer has the car; such an order holds only its planned window. */
+  car_with_customer_since?: Date | null;
 };
 
 export type FloorOccupancy = {
@@ -21,6 +23,13 @@ export type FloorOccupancy = {
 /** True for orders in Annahme / In Bearbeitung: they hold their bay until they are closed. */
 export function isOnFloor(status: WorkshopOrderStatus): boolean {
   return FLOOR_STATUSES.includes(status);
+}
+
+/** True when the car of the order really stands in the workshop. */
+export function isCarOnFloor(
+  order: Pick<FloorOccupancyOrder, 'status' | 'car_with_customer_since'>,
+): boolean {
+  return isOnFloor(order.status) && !order.car_with_customer_since;
 }
 
 /**
@@ -36,7 +45,7 @@ export function floorOccupancy(
   const start = order.scheduled_start_at;
   const end = order.scheduled_end_at;
   if (start && end) {
-    if (isOnFloor(order.status) && end <= now) {
+    if (isCarOnFloor(order) && end <= now) {
       // Only the time from today on is held: a planned end on an earlier day leaves the past free.
       return {
         window: {
@@ -48,7 +57,7 @@ export function floorOccupancy(
     }
     return { window: { start, end }, overdueSince: null };
   }
-  return isOnFloor(order.status)
+  return isCarOnFloor(order)
     ? { window: todayWindow, overdueSince: null }
     : null;
 }

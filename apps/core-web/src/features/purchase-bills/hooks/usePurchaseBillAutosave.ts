@@ -18,7 +18,7 @@ type UsePurchaseBillAutosaveOptions = {
 
 export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosaveOptions) {
   // While a date field holds a text that is no date, nothing is saved (AUT-3256).
-  const invalidDates = useInvalidDateFields(['invoiceDate', 'dueDate'])
+  const invalidDates = useInvalidDateFields(['invoiceDate', 'dueDate', 'postingDate'])
   const blocked = invalidDates.hasInvalid
   const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, markInvalid } =
     useDebouncedAutoSave<Omit<PurchaseBillSnapshot, 'immediate'>>({

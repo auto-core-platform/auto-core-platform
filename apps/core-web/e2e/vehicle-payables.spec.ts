@@ -16,6 +16,7 @@ const row = {
   amount: '8500.00',
   paid_amount: '0.00',
   open_amount: '8500.00',
+  seller_open_amount: '8500.00',
   refund_amount: '0.00',
   due_date: '2031-01-15',
   status: 'OPEN',

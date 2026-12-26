@@ -15,10 +15,15 @@ export interface IntakeTodayRow {
   plate: string
   vehicle: string
   state: IntakeTodayState
+  /** The customer comes back for the rest: arrival is checked in on the order, not accepted again (AUT-4621). */
+  secondVisit: boolean
 }
 
 /** What a day-list row is built from: a bay booking, or a timed order that has no bay yet. */
-export type IntakeAppointment = Pick<PlannerBooking, 'orderId' | 'orderNumber' | 'status' | 'occupancyKind' | 'scheduledStartAt' | 'overdueSince' | 'customer'> & {
+export type IntakeAppointment = Pick<
+  PlannerBooking,
+  'orderId' | 'orderNumber' | 'status' | 'occupancyKind' | 'scheduledStartAt' | 'overdueSince' | 'customer' | 'carWithCustomer'
+> & {
   vehicle: PlannerBooking['vehicle'] | null
 }
 
@@ -42,9 +47,14 @@ export function hasHiddenIntakeAppointments(planner: Pick<PlannerGridResponse, '
   return (planner?.unassignedTotal ?? 0) > listed.length && listed.every((order) => Boolean(order.scheduledStartAt))
 }
 
+/** Not on site yet: a new appointment, or the next visit of a car the customer took along (AUT-4621). */
+function awaitsArrival(booking: IntakeAppointment): boolean {
+  return booking.status === 'SCHEDULED' || Boolean(booking.carWithCustomer)
+}
+
 /** Orders still waiting for check-in; every later status counts as accepted. */
 function stateOf(booking: IntakeAppointment, now: number): IntakeTodayState {
-  if (booking.status !== 'SCHEDULED') return 'accepted'
+  if (!awaitsArrival(booking)) return 'accepted'
   return Date.parse(booking.scheduledStartAt) < now ? 'overdue' : 'expected'
 }
 
@@ -67,6 +77,7 @@ function toRow(booking: IntakeAppointment, now: number, timeZone: string): Intak
     customerName: booking.customer?.displayName ?? '',
     ...vehicleColumns(booking.vehicle),
     state: stateOf(booking, now),
+    secondVisit: Boolean(booking.carWithCustomer),
   }
 }
 
@@ -88,7 +99,7 @@ export function buildIntakeTodayRows(
     .map((booking) => toRow(booking, now, timeZone))
 }
 
-/** Still-open appointments (SCHEDULED) that started before `beforeMs`: overdue from an earlier day, oldest first. */
+/** Still-open appointments (not on site yet) that started before `beforeMs`: overdue from an earlier day, oldest first. */
 export function buildOverdueIntakeRows(
   bookings: IntakeAppointment[],
   now: number,
@@ -96,7 +107,7 @@ export function buildOverdueIntakeRows(
   beforeMs: number,
 ): IntakeTodayRow[] {
   return bookings
-    .filter((booking) => booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && Date.parse(booking.scheduledStartAt) < beforeMs)
+    .filter((booking) => awaitsArrival(booking) && booking.occupancyKind === 'BOOKING' && Date.parse(booking.scheduledStartAt) < beforeMs)
     .sort(byStart)
     .map((booking) => toRow(booking, now, timeZone))
 }

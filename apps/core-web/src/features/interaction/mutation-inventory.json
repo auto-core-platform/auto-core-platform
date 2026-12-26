@@ -44,6 +44,20 @@
       "serverConfirmedReason": "A payment books money against a purchase; the server checks the open amount under a lock."
     },
     {
+      "operationId": "vehiclePayable.payBank",
+      "owningHook": "usePayVehicleBank",
+      "sourceFile": "api/vehicle-payables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The payment to the bank books the full loan against the purchase; the server takes the amount from the record under a lock."
+    },
+    {
+      "operationId": "vehicleLoan.change",
+      "owningHook": "useLoanMutation",
+      "sourceFile": "api/vehicle-loans.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server recalculates the split, the sale invoice credit and the payable under a lock; there is nothing to guess in the client."
+    },
+    {
       "operationId": "vehiclePayable.cancelPayment",
       "owningHook": "useCancelVehiclePayment",
       "sourceFile": "api/vehicle-payables.ts",
@@ -2170,6 +2184,41 @@
       "sourceFile": "api/warranty-approvals.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server decides which lines were done and computes the claimed amount before the claim exists."
+    },
+    {
+      "operationId": "vehicle-arrival.create",
+      "owningHook": "useCreateArrivalCheck",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates the legal record of the arrival, marks the car and may open claims and notify the salesperson; the page keeps the input until the server has stored it."
+    },
+    {
+      "operationId": "vehicle-arrival.clear",
+      "owningHook": "useClearArrivalCheck",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Releases a car for delivery; it must not look deliverable before the server has stored that."
+    },
+    {
+      "operationId": "vehicle-arrival.linkRepairOrder",
+      "owningHook": "useLinkArrivalRepairOrder",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the order belongs to the car and site before the cost counts for the claim."
+    },
+    {
+      "operationId": "vehicle-arrival.claim.update",
+      "owningHook": "useUpdateTransportClaim",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server derives the follow-up date and validates the carrier; the list shows the stored values."
+    },
+    {
+      "operationId": "vehicle-arrival.claim.refund",
+      "owningHook": "useRecordClaimRefund",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Books money on the car cost ledger exactly once; nothing is shown as booked before the server confirms it."
     }
   ]
 }

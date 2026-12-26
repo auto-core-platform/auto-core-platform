@@ -253,10 +253,15 @@ describe('HR Work Schedule API (e2e)', () => {
     await teardownTestApp(app);
   });
 
-  it('returns current and historical schedule versions to SALES', async () => {
-    const response = await request(app.getHttpServer())
+  it('returns current and historical schedule versions to OWNER, 403 to SALES (AUT-3057)', async () => {
+    await request(app.getHttpServer())
       .get(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${salesToken}`)
+      .expect(403);
+
+    const response = await request(app.getHttpServer())
+      .get(`/api/hr/employees/${employeeId}/work-schedule`)
+      .set('Authorization', `Bearer ${ownerToken}`)
       .expect(200);
 
     expect(response.body.current.effectiveFrom).toBe('2026-01-01');
@@ -298,7 +303,7 @@ describe('HR Work Schedule API (e2e)', () => {
     expect(response.body.message).toContain('effectiveFrom');
   });
 
-  it('rejects schedule writes from SALES while allowing reads', async () => {
+  it('rejects schedule writes from SALES', async () => {
     await request(app.getHttpServer())
       .post(`/api/hr/employees/${employeeId}/work-schedule`)
       .set('Authorization', `Bearer ${salesToken}`)
@@ -415,7 +420,7 @@ describe('HR Work Schedule API (e2e)', () => {
 
       const response = await request(app.getHttpServer())
         .get(workScheduleUrl())
-        .set('Authorization', `Bearer ${salesToken}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
         .expect(200);
       const ids = (response.body.history as Array<{ id: string }>).map(
         (version) => version.id,

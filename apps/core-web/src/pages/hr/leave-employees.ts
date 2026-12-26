@@ -1,7 +1,11 @@
 import type { Employee } from '@/api/employees'
 import type { LeaveEmployee } from '@/components/hr/LeaveBookingSheet'
 
-type ListedEmployee = Pick<Employee, 'id' | 'name' | 'role' | 'averageWorkdayMinutes' | 'remainingLeaveMinutes' | 'leaveBalanceYear'>
+type ListedEmployee = Pick<Employee, 'id' | 'name' | 'role' | 'leaveBalanceYear'> & {
+  /** Null for a colleague whose leave the viewer may not see (AUT-3057). */
+  averageWorkdayMinutes: number | null
+  remainingLeaveMinutes: number | null
+}
 
 type HrMe = { employee: Pick<Employee, 'id' | 'name' | 'role'>; averageWorkdayMinutes: number }
 
@@ -19,8 +23,8 @@ export function toLeaveEmployees(listed: ListedEmployee[], me: HrMe | undefined)
     id,
     name,
     role,
-    remainingLeave: { minutes: remainingLeaveMinutes, year: leaveBalanceYear },
-    averageWorkdayMinutes: id === me?.employee.id ? ownAverageWorkday(me) : averageWorkdayMinutes,
+    remainingLeave: remainingLeaveMinutes === null ? undefined : { minutes: remainingLeaveMinutes, year: leaveBalanceYear },
+    averageWorkdayMinutes: id === me?.employee.id ? ownAverageWorkday(me) : (averageWorkdayMinutes ?? 0),
   }))
 }
 

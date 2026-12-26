@@ -101,9 +101,7 @@ function creditFixture(lines: TestLine[]) {
   };
 }
 
-function blockerCodes(
-  blockers: { code: string; message: string }[],
-): string[] {
+function blockerCodes(blockers: { code: string; message: string }[]): string[] {
   return blockers.map((blocker) => blocker.code);
 }
 

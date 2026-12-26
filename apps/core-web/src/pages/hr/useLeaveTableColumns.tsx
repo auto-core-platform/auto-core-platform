@@ -37,7 +37,7 @@ export function useLeaveTableColumns(
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('leave.columns.chargedDays')} />,
         cell: ({ row }) => (
           deductsLeave(row.original.leaveType) ? (
-            <LeaveMinutesSummary minutes={row.original.minutesCharged} avgMinutesPerWorkday={avgMinutesPerWorkday} />
+            <LeaveMinutesSummary minutes={row.original.minutesCharged ?? 0} avgMinutesPerWorkday={avgMinutesPerWorkday} />
           ) : (
             i18n.t('common:placeholders.missing')
           )

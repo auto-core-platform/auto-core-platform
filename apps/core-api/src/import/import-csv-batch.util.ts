@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { assertCsvQuotesClosed } from './csv-quote-guard.js';
 import { csvRecordEnd } from './csv-record-bytes.js';
 import {
   decodeCsvBuffer,
@@ -96,9 +97,9 @@ export function parseCsvBufferHeadersOnly(buffer: Buffer): {
   dataRowCount: number;
   sha256: string;
 } {
-  const text = decodeCsvBuffer(buffer)
-    .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n');
+  const decoded = decodeCsvBuffer(buffer);
+  assertCsvQuotesClosed(decoded);
+  const text = decoded.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const sha256 = createHash('sha256').update(buffer).digest('hex');
   if (text.trim().length === 0) {
     return { headers: [], delimiter: ';', dataRowCount: 0, sha256 };

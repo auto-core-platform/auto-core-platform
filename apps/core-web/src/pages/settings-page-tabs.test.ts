@@ -66,6 +66,12 @@ describe('read and write permission of workshop settings tabs (AUT-2142)', () =>
     expect(isTabReadOnly(accessForRole('SALES'), 'brands')).toBe(false)
   })
 
+  it.each(['labor', 'online-booking', 'tyre-storage'] as const)('AUT-3453: %s is read-only for SALES and writable for OWNER and ADMIN', (tab) => {
+    expect(canReadTab(accessForRole('SALES'), tab)).toBe(true)
+    expect(isTabReadOnly(accessForRole('SALES'), tab)).toBe(true)
+    for (const role of ['OWNER', 'ADMIN'] as const) expect(isTabReadOnly(accessForRole(role), tab)).toBe(false)
+  })
+
   it('tabs without a permission mapping stay readable and writable', () => {
     expect(canReadTab(accessForRole('ACCOUNTING'), 'finance')).toBe(true)
     expect(isTabReadOnly(accessForRole('ACCOUNTING'), 'finance')).toBe(false)

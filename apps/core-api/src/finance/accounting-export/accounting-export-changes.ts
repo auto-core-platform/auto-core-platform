@@ -211,7 +211,10 @@ export async function loadAccountingExportChanges(
     const from = isoDay(run.date_from);
     const to = isoDay(run.date_to);
     const inPeriod = (candidates.get(run.legal_entity_id) ?? []).filter(
-      (candidate) => candidate.date >= from && candidate.date <= to,
+      (candidate) => {
+        const day = candidate.periodDate ?? candidate.date;
+        return day >= from && day <= to;
+      },
     );
     result.set(
       run.id,

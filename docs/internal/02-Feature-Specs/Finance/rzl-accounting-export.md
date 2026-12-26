@@ -183,6 +183,8 @@ ACP writes **no date of supply and no tax period** into the RZL file. Finding of
 
 Before RZL gets this function, a person checks the current RZL import handbook or asks RZL which field, if any, moves a booking into another UVA period.
 
+**Posting date of incoming documents (AUT-4613).** The posting date selects the export run. The file has no booking-date column: `BELEGDATUM` stays the bill or credit date, and RZL takes the period from it. A bill posted in a later month than its date therefore needs a check by the tax adviser before the import (AUT-4493).
+
 ## Release gate
 
 - Environment variable `ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED`, default **off** (listed in `.env.example` and the env schema).

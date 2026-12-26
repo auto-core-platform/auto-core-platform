@@ -81,6 +81,13 @@ describe('VehicleSaleTradeInSection unsaved state', () => {
     expect(ref.current?.unsaved()).toEqual({ pending: false, failed: false, unsavable: true })
   })
 
+  it('takes only the seller part off the amount due when the car has a loan (AUT-4601)', () => {
+    render(<VehicleSaleTradeInSection saleId="sale-1" salePrice={14990} purchase={stored} bankAmount="3000.00" editable customer={null} />)
+
+    // 14,990 less the 2,000 of the 5,000 that are left after the bank.
+    expect(screen.getByText(/12\.990,00/)).toBeInTheDocument()
+  })
+
   it('has nothing to save after the trade-in was removed', async () => {
     remove.mockResolvedValue(undefined)
     const ref = renderStored()

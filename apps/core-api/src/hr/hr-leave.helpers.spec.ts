@@ -285,7 +285,7 @@ describe('hr-leave.helpers', () => {
             cancelReason: null,
             rejectReason: null,
             createdByUserId: null,
-            minutesCharged: 960,
+            minutesCharged: null,
           });
         }
       });
