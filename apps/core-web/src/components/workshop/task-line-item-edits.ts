@@ -17,6 +17,11 @@ interface EditableLineItem {
   costBearer?: CostBearer | null;
 }
 
+/** A fixed-price labor line never adds up with a line priced by time (AUT-4352). */
+function isSameLineKind(a: EditableLineItem, b: EditableLineItem) {
+  return a.type === b.type && !!a.isFixedPrice === !!b.isFixedPrice;
+}
+
 /**
  * Adds a line, or adds its quantity to the line with the same type and item number. Another price, discount or cost
  * bearer makes another line, so the price of the new part is not dropped (AUT-4074).
@@ -33,8 +38,7 @@ export function mergeLineItem<T extends EditableLineItem>(
       item.standardTimeSource !== "CHOSEN" &&
       item.partExecutionStatus !== 'CANCELLED' &&
       hasSameTerms(item, next, taskCostBearer) &&
-      item.type === next.type &&
-      !!item.isFixedPrice === !!next.isFixedPrice &&
+      isSameLineKind(item, next) &&
       // All standard fees share one item number, so each only adds up with itself.
       (item.standardFeeId ?? null) === (next.standardFeeId ?? null) &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
