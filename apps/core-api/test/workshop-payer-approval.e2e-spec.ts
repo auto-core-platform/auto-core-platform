@@ -78,6 +78,7 @@ describe('Workshop payer approval (e2e, AUT-4588)', () => {
       last_name: '',
       requires_order_number: true,
       requires_approval: true,
+      contact_email_ok: true,
     });
   });
 
@@ -179,6 +180,7 @@ describe('Workshop payer approval (e2e, AUT-4588)', () => {
     await api()
       .post(`/api/workshop/estimates/${versionId}/send`)
       .set(admin())
+      .send({ notifyCustomerByEmail: true })
       .expect(200);
 
     const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
@@ -188,6 +190,13 @@ describe('Workshop payer approval (e2e, AUT-4588)', () => {
       customer: { company_name: 'Muster Leasing GmbH' },
     });
     expect(JSON.stringify(version.snapshot)).not.toContain('Fahrerin');
+    const mails = await prisma.notificationOutbox.findMany({
+      where: { workshop_order_id: orderId, recipient_kind: 'CUSTOMER' },
+    });
+    const leasing = await prisma.customer.findFirstOrThrow({
+      where: { id: leasingId },
+    });
+    expect(mails.map((mail) => mail.recipient_email)).toEqual([leasing.email]);
   });
 
   it('shows 120.00 missing for work of 620.00 on an approval of 500.00', async () => {
