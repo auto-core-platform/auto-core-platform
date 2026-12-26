@@ -133,8 +133,9 @@ describe('LeavePendingRequests', () => {
 
   it('says so when nobody else is away and no order is planned', () => {
     render(<View remaining={{ minutes: 9360, year: 2099 }} />)
-    expect(screen.getByText('Sonst niemand weg')).toBeTruthy()
-    expect(screen.getByText('Keine Aufträge geplant')).toBeTruthy()
+    expect(screen.getByTestId('leave-pending-details-leave-1').textContent).toBe(
+      'Sonst niemand wegKeine Aufträge geplantRest danach: 19,5 Tage',
+    )
   })
 
   it('takes the rest of another year from the preview', () => {

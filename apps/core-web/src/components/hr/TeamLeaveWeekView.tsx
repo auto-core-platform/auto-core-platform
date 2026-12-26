@@ -40,6 +40,11 @@ export function getInitialWeekIndex(weeks: Array<Array<string | null>>, today: s
   return index === -1 ? 0 : index
 }
 
+/** The week of the asked-for date while its month is shown, else the week of today. */
+function openingWeekIndex(weeks: Array<Array<string | null>>, month: string, today: string, focusDate = ''): number {
+  return getInitialWeekIndex(weeks, focusDate.startsWith(month) ? focusDate : today)
+}
+
 /** One bar per period; a single-day booking or one with a single day in the shown week keeps the labelled cell. */
 function multiDayBar(booking: TeamLeaveCellProps['booking'], days: string[], date: string): TeamLeaveCellProps['bar'] {
   if (!booking) return undefined
@@ -50,7 +55,7 @@ function multiDayBar(booking: TeamLeaveCellProps['booking'], days: string[], dat
 export function TeamLeaveWeekView({ month, today, focusDate, days, employees, getBooking, ...cellHandlers }: TeamLeaveWeekViewProps) {
   const { t } = useTranslation('hr')
   const weeks = getMonthWeeks(month)
-  const [selected, setSelected] = useState(() => getInitialWeekIndex(weeks, focusDate?.startsWith(month) ? focusDate : today))
+  const [selected, setSelected] = useState(() => openingWeekIndex(weeks, month, today, focusDate))
   const weekIndex = Math.min(selected, weeks.length - 1)
   const week = weeks[weekIndex]
   const dayByDate = new Map(days.map((day) => [day.date, day]))

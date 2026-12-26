@@ -55,6 +55,20 @@ function PlannedOrders({ request, context }: { request: LeaveRequest; context: P
  * Open requests already reserve the balance, so today's remaining leave is the rest after approval. The employee
  * list only knows the current year; another year asks the preview, whose "before" figure includes the request.
  */
+function useRestAfter(request: LeaveRequest, remaining: EmployeeRemainingLeave | undefined) {
+  const year = Number(request.startOn.slice(0, 4))
+  const listed = remaining?.year === year ? remaining.minutes : undefined
+  const preview = useLeavePreview(
+    { employeeId: request.employeeId, startOn: request.startOn, endOn: request.endOn, dayPart: request.dayPart },
+    request.leaveType === 'VACATION' && listed === undefined,
+  )
+  if (listed !== undefined) return { minutes: listed, isError: false }
+  return {
+    minutes: preview.data?.parts.find((part) => part.year === year)?.remainingBeforeMinutes,
+    isError: preview.isError,
+  }
+}
+
 function RestAfter({
   request,
   remaining,
@@ -65,16 +79,9 @@ function RestAfter({
   avgMinutes: number
 }) {
   const { t } = useTranslation('hr')
-  const year = Number(request.startOn.slice(0, 4))
-  const listed = remaining?.year === year ? remaining.minutes : undefined
-  const isVacation = request.leaveType === 'VACATION'
-  const preview = useLeavePreview(
-    { employeeId: request.employeeId, startOn: request.startOn, endOn: request.endOn, dayPart: request.dayPart },
-    isVacation && listed === undefined,
-  )
-  if (!isVacation) return null
-  if (listed === undefined && preview.isError) return <p>{t('leave.pending.restFailed')}</p>
-  const minutes = listed ?? preview.data?.parts.find((part) => part.year === year)?.remainingBeforeMinutes
+  const { minutes, isError } = useRestAfter(request, remaining)
+  if (request.leaveType !== 'VACATION') return null
+  if (isError) return <p>{t('leave.pending.restFailed')}</p>
   if (minutes === undefined) return null
   const days = approxLeaveDays(minutes, avgMinutes)
   const amount =
