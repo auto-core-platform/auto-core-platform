@@ -11,15 +11,12 @@ import {
 } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { executeCancelPurchaseOrder } from '../../purchase/purchase-order-cancel.helpers.js';
 import {
   executeDeleteItemFromPurchaseOrder,
   executeRemovePurchaseOrder,
 } from '../../purchase/purchase-order-mutation.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { isAbandonedSupplierLine } from './counter-parts.helpers.js';
-
-const CANCEL_REASON = 'Customer order cancelled';
 
 /** The clerk's answer for a supplier line whose sales order line was cancelled (AUT-4512). */
 @Injectable()
@@ -79,6 +76,14 @@ export class CounterCancellationService {
         });
       }
       const order = item.purchase_order;
+      // The supplier knows of it: two steps through the parts list, never a silent change.
+      if (order.status !== PurchaseOrderStatus.DRAFT || order.sent_at) {
+        throw new ConflictException({
+          code: 'SALES_PART_CANCEL_REQUEST_NEEDED',
+          message:
+            'Already ordered. Request the cancellation from the parts list.',
+        });
+      }
       if (order._count.items > 1) {
         await executeDeleteItemFromPurchaseOrder(
           tx,
@@ -89,17 +94,7 @@ export class CounterCancellationService {
         );
         return;
       }
-      if (order.status === PurchaseOrderStatus.DRAFT && !order.sent_at) {
-        await executeRemovePurchaseOrder(tx, order.id, tenantId, siteId);
-        return;
-      }
-      await executeCancelPurchaseOrder(
-        tx,
-        order.id,
-        tenantId,
-        siteId,
-        CANCEL_REASON,
-      );
+      await executeRemovePurchaseOrder(tx, order.id, tenantId, siteId);
     });
   }
 

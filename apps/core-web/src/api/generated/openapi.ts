@@ -1315,6 +1315,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/part-cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/on-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_onOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/wish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_wish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/request-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_requestDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -15609,6 +15721,97 @@ export interface components {
             shortNumberFrom?: number | null;
             shortNumberTo?: number | null;
         };
+        PartCancellationOriginDto: {
+            /** @enum {string} */
+            type: "WORKSHOP" | "COUNTER";
+            id: string;
+            number: string;
+        };
+        PartCancellationDto: {
+            purchaseOrderItemId: string;
+            purchaseOrderId: string;
+            purchaseOrderNumber: string;
+            vendorName: string;
+            sku: string;
+            partName: string;
+            /** @description Open quantity: ordered and not received. */
+            quantity: string;
+            unit: string;
+            /** @enum {string} */
+            state: "OPEN" | "REQUESTED" | "ARRIVED" | "CONFIRMED" | "REFUSED" | "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGNED";
+            /** @description False for a draft that was never sent. */
+            sent: boolean;
+            /** @description The job or customer order no longer needs the part. */
+            abandoned: boolean;
+            origin: components["schemas"]["PartCancellationOriginDto"] | null;
+            /** @enum {string|null} */
+            wish: "CANCEL" | "ANY" | null;
+            /** Format: date */
+            expectedDate: string | null;
+            /** @enum {string|null} */
+            channel: "EMAIL" | "PORTAL" | "PHONE" | null;
+            contactName: string | null;
+            /** Format: date-time */
+            requestedAt: string | null;
+            costAmount: string | null;
+            costNote: string | null;
+        };
+        OnOrderPartDto: {
+            purchaseOrderItemId: string;
+            workshopLineItemId: string | null;
+            salesOrderItemId: string | null;
+            partName: string;
+            sku: string;
+            vendorName: string;
+            /** @enum {string} */
+            state: "DRAFT" | "ORDERED" | "PARTIAL";
+            /** Format: date */
+            expectedDate: string | null;
+            quantity: string;
+            unit: string;
+        };
+        PartCancellationWishDto: {
+            purchaseOrderItemIds: string[];
+            /** @enum {string} */
+            wish: "CANCEL" | "ANY";
+        };
+        WaitingJobDto: {
+            reservationId: string;
+            orderNumber: string;
+        };
+        PartCancellationRequestDraftDto: {
+            /** @enum {string} */
+            channel: "EMAIL" | "PORTAL" | "PHONE";
+            recipientEmail: string | null;
+            /** @description Text to copy into the portal. */
+            text: string;
+            waitingJobs: components["schemas"]["WaitingJobDto"][];
+        };
+        RequestPartCancellationDto: {
+            /** @description A note only, never charged. */
+            costAmount?: number;
+            costNote?: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "PORTAL" | "PHONE";
+            /** @description Who was called (channel PHONE). */
+            contactName?: string;
+            recipientEmail?: string;
+            /** @enum {string} */
+            language?: "de" | "en";
+        };
+        AnswerPartCancellationDto: {
+            /** @description A note only, never charged. */
+            costAmount?: number;
+            costNote?: string;
+            /** @enum {string} */
+            answer: "CONFIRMED" | "REFUSED";
+        };
+        DecidePartCancellationDto: {
+            /** @enum {string} */
+            decision: "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGN" | "ACKNOWLEDGE";
+            /** @description The waiting job (REASSIGN). */
+            reservationId?: string;
+        };
         CreatePartsReservationDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -20065,6 +20268,8 @@ export interface components {
             partName: string;
             quantity: string;
             receivedQuantity: string;
+            /** @description The supplier already knows of the order. */
+            sent: boolean;
         };
         CounterOrderStatusDto: {
             lines: components["schemas"]["CounterStatusLineDto"][];
@@ -34972,6 +35177,163 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_list: {
+        parameters: {
+            query?: {
+                purchaseOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartCancellationDto"][];
+                };
+            };
+        };
+    };
+    PartCancellationController_onOrder: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+                workshopLineItemIds?: string;
+                workshopOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnOrderPartDto"][];
+                };
+            };
+        };
+    };
+    PartCancellationController_wish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartCancellationWishDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_requestDraft: {
+        parameters: {
+            query?: {
+                language?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartCancellationRequestDraftDto"];
+                };
+            };
+        };
+    };
+    PartCancellationController_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestPartCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerPartCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecidePartCancellationDto"];
+            };
+        };
         responses: {
             204: {
                 headers: {

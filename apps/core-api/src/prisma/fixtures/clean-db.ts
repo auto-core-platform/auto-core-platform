@@ -148,6 +148,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'purchase_order_uploads',
     clean: (p) => p.purchaseOrderUpload.deleteMany(),
   },
+  {
+    table: 'part_cancellations',
+    clean: (p) => p.partCancellation.deleteMany(),
+  },
   { table: 'purchase_orders', clean: (p) => p.purchaseOrder.deleteMany() },
   {
     table: 'purchase_order_sequences',

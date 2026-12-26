@@ -965,6 +965,7 @@ describe('workshop-task.helpers', () => {
             deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
             updateMany: jest.fn(),
           },
+          partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
         } as any,
         tenantId: 'ten-1',
         siteId: 'site-1',
@@ -992,6 +993,14 @@ describe('workshop-task.helpers', () => {
         'res-1',
         { returnLocationId: 'loc-ret' },
         ctx.tx,
+      );
+      // AUT-4593: the removed line's part leaves a draft that was never sent.
+      expect(ctx.tx.partsReservation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            workshop_task_line_item: { id: { in: ['line-1'] } },
+          }),
+        }),
       );
     });
 

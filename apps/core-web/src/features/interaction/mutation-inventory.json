@@ -352,6 +352,34 @@
       "serverConfirmedReason": "The decision can cancel or delete a supplier order and the server refuses it for goods that arrived."
     },
     {
+      "operationId": "part-cancellation.wish",
+      "owningHook": "useSendCancellationWish",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks which lines are still open before it records the wish for the parts department."
+    },
+    {
+      "operationId": "part-cancellation.request",
+      "owningHook": "useRequestCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The request may e-mail the supplier and changes a never-sent draft at once. Neither can be undone by the client."
+    },
+    {
+      "operationId": "part-cancellation.answer",
+      "owningHook": "useAnswerCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A confirmation removes the open quantity from the supplier order and may cancel the whole order."
+    },
+    {
+      "operationId": "part-cancellation.decide",
+      "owningHook": "useDecidePartCancellation",
+      "sourceFile": "api/part-cancellations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks arrival, waiting jobs and reservations before it accepts the decision."
+    },
+    {
       "operationId": "purchase-order.item.add",
       "owningHook": "useAddPOItems",
       "sourceFile": "api/purchase-orders.ts",

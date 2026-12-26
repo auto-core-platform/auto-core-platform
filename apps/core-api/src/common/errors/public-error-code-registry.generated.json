@@ -4148,6 +4148,22 @@
       "public": true,
       "params": []
     },
+    "PART_CANCELLATION_ARRIVED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_CONTACT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_JOB_NOT_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_NOTHING_OPEN": {
+      "public": true,
+      "params": []
+    },
     "PART_NOT_AVAILABLE": {
       "public": false,
       "params": []
@@ -5070,6 +5086,10 @@
       "params": []
     },
     "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_CANCEL_REQUEST_NEEDED": {
       "public": true,
       "params": []
     },

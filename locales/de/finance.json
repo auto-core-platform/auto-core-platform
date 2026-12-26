@@ -2609,5 +2609,74 @@
     "shortNumberTo": "Kurz-Nr. bis",
     "typeFormat": "Format für Bestellart {{number}}",
     "sameFormat": "Wie oben"
+  },
+  "partCancellation": {
+    "onOrder": "Teile auf Bestellung",
+    "expected": "erwartet {{date}}",
+    "orderState": {
+      "DRAFT": "noch nicht gesendet",
+      "ORDERED": "bestellt",
+      "PARTIAL": "teilgeliefert"
+    },
+    "wish": {
+      "CANCEL": "Teil bitte abbestellen",
+      "ANY": "egal"
+    },
+    "removeLineTitle": "Dieses Teil ist bestellt",
+    "removeLine": "Position entfernen",
+    "back": "Zurück",
+    "listTitle": "Nicht mehr benötigt",
+    "orderTitle": "Stornos",
+    "request": "Storno anfragen",
+    "dropDraft": "Aus Entwurf entfernen",
+    "keep": "Für Lager behalten",
+    "returnLater": "Nach Eintreffen zurück",
+    "reassign": "Für anderen Auftrag",
+    "confirmed": "Storno bestätigt",
+    "refused": "Abgelehnt",
+    "done": "Erledigt",
+    "requestTitle": "Storno anfragen",
+    "reassignTitle": "Wartende Aufträge",
+    "confirmedTitle": "Storno bestätigt",
+    "refusedTitle": "Storno abgelehnt",
+    "noWaitingJob": "Kein Auftrag wartet auf dieses Teil.",
+    "channelLabel": "Anfrageweg",
+    "channel": {
+      "EMAIL": "E-Mail",
+      "PORTAL": "Portal",
+      "PHONE": "Telefonisch"
+    },
+    "email": "E-Mail des Lieferanten",
+    "pdfAttached": "Die Anfrage geht als PDF mit.",
+    "contact": "Gesprochen mit",
+    "portalText": "Text für das Portal",
+    "copy": "Text kopieren",
+    "copied": "Kopiert",
+    "send": "Anfrage senden",
+    "markRequested": "Als angefragt speichern",
+    "requested": "Storno angefragt",
+    "emailMissing": "E-Mail-Adresse eingeben",
+    "contactMissing": "Gesprächspartner eingeben",
+    "cost": "Kosten in EUR (nur Notiz)",
+    "costNote": "Notiz",
+    "costInvalid": "Gültigen Betrag eingeben",
+    "costs": "Kosten",
+    "becomesStock": "Das Teil wird Lagerware.",
+    "save": "Speichern",
+    "state": {
+      "REQUESTED": "Storno angefragt",
+      "ARRIVED": "Eingetroffen",
+      "CONFIRMED": "Storniert",
+      "REFUSED": "Abgelehnt",
+      "KEEP_STOCK": "Lagerware",
+      "RETURN_AFTER_ARRIVAL": "Rücksendung",
+      "REASSIGNED": "Anderer Auftrag"
+    },
+    "hint": {
+      "ARRIVED": "Storno zu spät: Die Ware ist da.",
+      "REFUSED": "Lieferant lehnt ab: wird Lagerware."
+    },
+    "loadFailed": "Stornos konnten nicht geladen werden.",
+    "saveFailed": "Speichern fehlgeschlagen."
   }
 }

@@ -74,6 +74,7 @@ import { useReceiveSubmit } from "./useReceiveSubmit";
 import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { formatDate } from "@/lib/format";
 import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
+import { PartCancellationsCard } from "@/features/part-cancellations/PartCancellationsCard";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { guardDateSave } from "@/components/ui/date-guard";
 
@@ -299,6 +300,8 @@ export default function PurchaseOrderDetail() {
       <PurchaseOrderCancelledNote po={po} />
 
       <OrderFilesCard po={po} beforeAction={lineEditing.flushPendingEdit} />
+
+      <PartCancellationsCard purchaseOrderId={po.id} />
 
       <MissingCostNotice items={po.items} context="markSent" active={po.status === "DRAFT"} />
 

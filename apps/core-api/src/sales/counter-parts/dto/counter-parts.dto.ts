@@ -94,6 +94,8 @@ export class CounterCancellationDto {
   @ApiProperty() partName!: string;
   @ApiProperty() quantity!: string;
   @ApiProperty() receivedQuantity!: string;
+  @ApiProperty({ description: 'The supplier already knows of the order.' })
+  sent!: boolean;
 }
 
 export class CounterOrderStatusDto {

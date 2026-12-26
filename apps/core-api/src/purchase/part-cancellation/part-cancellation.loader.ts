@@ -1,0 +1,325 @@
+import {
+  PartsReservationKind,
+  PartsReservationStatus,
+  PurchaseOrderStatus,
+  WorkshopOrderStatus,
+  type Prisma,
+} from '@prisma/client';
+import { isAbandonedSupplierLine } from '../../sales/counter-parts/counter-parts.helpers.js';
+import type {
+  PartCancellationDto,
+  PartCancellationOriginDto,
+  WaitingJobDto,
+} from '../dto/part-cancellation.dto.js';
+import {
+  cancellationState,
+  isOnPartsList,
+  openQuantity,
+  supplierKnows,
+} from './part-cancellation.rules.js';
+
+type Db = Pick<
+  Prisma.TransactionClient,
+  'purchaseOrderItem' | 'partCancellation' | 'partsReservation'
+>;
+
+const ITEM_INCLUDE = {
+  catalog_item: {
+    select: { sku: true, name: true, unit: true, brand_id: true },
+  },
+  purchase_order: {
+    select: {
+      id: true,
+      order_number: true,
+      status: true,
+      sent_at: true,
+      expected_delivery_date: true,
+      vendor_id: true,
+      vendor: { select: { name: true, email: true } },
+      order_uploads: { select: { id: true } },
+    },
+  },
+  sales_order: { select: { id: true, order_number: true, status: true } },
+  sales_order_item: { select: { catalog_item_id: true } },
+  _count: { select: { receipt_lines: true } },
+  parts_reservation: {
+    select: {
+      id: true,
+      status: true,
+      detached_at: true,
+      quantity: true,
+      quantity_received: true,
+      quantity_consumed: true,
+      quantity_staged: true,
+      quantity_returned: true,
+      requisition_line: { select: { requisition_id: true } },
+      workshop_task_line_item: {
+        select: {
+          id: true,
+          workshop_task: {
+            select: {
+              workshop_order: { select: { id: true, order_number: true } },
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.PurchaseOrderItemInclude;
+
+export type CancellationItem = Prisma.PurchaseOrderItemGetPayload<{
+  include: typeof ITEM_INCLUDE;
+}>;
+
+export type Scope = { tenantId: string; siteId: string };
+
+export function findItems(
+  db: Db,
+  scope: Scope,
+  where: Prisma.PurchaseOrderItemWhereInput,
+): Promise<CancellationItem[]> {
+  return db.purchaseOrderItem.findMany({
+    where: {
+      AND: [
+        where,
+        {
+          tenant_id: scope.tenantId,
+          purchase_order: {
+            site_id: scope.siteId,
+            status: { not: PurchaseOrderStatus.CANCELLED },
+          },
+        },
+      ],
+    },
+    include: ITEM_INCLUDE,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+}
+
+/** The job was cancelled, the line removed or the customer order no longer asks for this article. */
+export function originOf(item: CancellationItem): {
+  abandoned: boolean;
+  origin: PartCancellationOriginDto | null;
+} {
+  const slice = item.parts_reservation;
+  if (slice) {
+    const order = slice.workshop_task_line_item.workshop_task.workshop_order;
+    return {
+      abandoned:
+        slice.status === PartsReservationStatus.CANCELLED &&
+        slice.detached_at !== null,
+      origin: { type: 'WORKSHOP', id: order.id, number: order.order_number },
+    };
+  }
+  if (!item.sales_order) return { abandoned: false, origin: null };
+  return {
+    abandoned: isAbandonedSupplierLine(item),
+    origin: {
+      type: 'COUNTER',
+      id: item.sales_order.id,
+      number: item.sales_order.order_number,
+    },
+  };
+}
+
+export const calendarDay = (date: Date | null): string | null =>
+  date ? date.toISOString().slice(0, 10) : null;
+
+/** Lines a job may have left behind; `originOf` makes the final call for counter lines. */
+const CANDIDATES: Prisma.PurchaseOrderItemWhereInput = {
+  purchase_order: { status: { not: PurchaseOrderStatus.COMPLETED } },
+  OR: [
+    {
+      parts_reservation: {
+        status: PartsReservationStatus.CANCELLED,
+        detached_at: { not: null },
+      },
+    },
+    { sales_order_id: { not: null }, sales_cancel_decision: null },
+  ],
+};
+
+type CancellationRow = Prisma.PartCancellationGetPayload<object>;
+
+type OrderNames = { number: string; vendorName: string };
+
+/** The supplier line as it stands now. */
+function lineFields(item: CancellationItem) {
+  const { abandoned, origin } = originOf(item);
+  return {
+    purchaseOrderItemId: item.id,
+    purchaseOrderId: item.purchase_order_id,
+    purchaseOrderNumber: item.purchase_order.order_number,
+    vendorName: item.purchase_order.vendor.name,
+    sku: item.catalog_item.sku,
+    partName: item.catalog_item.name,
+    unit: item.catalog_item.unit,
+    sent: supplierKnows(item.purchase_order),
+    abandoned,
+    origin,
+    expectedDate: calendarDay(item.purchase_order.expected_delivery_date),
+  };
+}
+
+/** A confirmed line may be gone: the record keeps what was cancelled. */
+function removedLineFields(row: CancellationRow, names: OrderNames) {
+  return {
+    purchaseOrderItemId: row.purchase_order_item_id,
+    purchaseOrderId: row.purchase_order_id,
+    purchaseOrderNumber: names.number,
+    vendorName: names.vendorName,
+    sku: row.sku,
+    partName: row.part_name,
+    unit: '',
+    sent: true,
+    abandoned: false,
+    origin: null,
+    expectedDate: null,
+  };
+}
+
+const NOTHING_RECORDED = {
+  wish: null,
+  channel: null,
+  contactName: null,
+  requestedAt: null,
+  costAmount: null,
+  costNote: null,
+};
+
+/** What the parts department recorded about the request. */
+function recordFields(row: CancellationRow | undefined) {
+  if (!row) return NOTHING_RECORDED;
+  return {
+    wish: row.wish,
+    channel: row.channel,
+    contactName: row.contact_name,
+    requestedAt: row.requested_at,
+    costAmount: row.cost_amount?.toString() ?? null,
+    costNote: row.cost_note,
+  };
+}
+
+function toEntry(
+  item: CancellationItem | undefined,
+  row: CancellationRow | undefined,
+  orderNumberFallback: OrderNames,
+): { entry: PartCancellationDto; acknowledged: boolean } {
+  const open = item ? openQuantity(item) : row!.quantity!;
+  const state = cancellationState(row?.status, open);
+  const recorded = state !== 'OPEN' && state !== 'ARRIVED';
+  const entry: PartCancellationDto = {
+    ...(item ? lineFields(item) : removedLineFields(row!, orderNumberFallback)),
+    ...recordFields(row),
+    quantity: ((recorded ? row?.quantity : null) ?? open).toString(),
+    state,
+  };
+  return { entry, acknowledged: row?.acknowledged_at != null };
+}
+
+/** The parts department's list; with `purchaseOrderId`, every open sent line and every record of that order. */
+export async function loadCancellations(
+  db: Db & Pick<Prisma.TransactionClient, 'purchaseOrder'>,
+  scope: Scope,
+  purchaseOrderId?: string,
+): Promise<PartCancellationDto[]> {
+  const rows = await db.partCancellation.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      purchase_order: { site_id: scope.siteId },
+      ...(purchaseOrderId
+        ? { purchase_order_id: purchaseOrderId }
+        : {
+            status: {
+              in: [
+                'OPEN',
+                'REQUESTED',
+                'REFUSED',
+                'RETURN_AFTER_ARRIVAL',
+              ] as const,
+            },
+          }),
+    },
+    include: {
+      purchase_order: {
+        select: { order_number: true, vendor: { select: { name: true } } },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  const recorded = { id: { in: rows.map((r) => r.purchase_order_item_id) } };
+  const items = await findItems(
+    db,
+    scope,
+    purchaseOrderId
+      ? { purchase_order_id: purchaseOrderId }
+      : { OR: [CANDIDATES, recorded] },
+  );
+  const rowOf = new Map(rows.map((r) => [r.purchase_order_item_id, r]));
+  const seen = new Set(items.map((item) => item.id));
+  const fallback = { number: '', vendorName: '' };
+  const entries = [
+    ...items.map((item) => toEntry(item, rowOf.get(item.id), fallback)),
+    ...rows
+      .filter((r) => !seen.has(r.purchase_order_item_id) && r.quantity)
+      .map((r) =>
+        toEntry(undefined, r, {
+          number: r.purchase_order.order_number,
+          vendorName: r.purchase_order.vendor.name,
+        }),
+      ),
+  ];
+  return entries
+    .filter(({ entry, acknowledged }) => {
+      const open = entry.state === 'OPEN';
+      if (open && Number(entry.quantity) <= 0) return false;
+      if (purchaseOrderId) return !open || entry.sent;
+      return isOnPartsList({ ...entry, acknowledged });
+    })
+    .map(({ entry }) => entry);
+}
+
+/** Jobs that still wait for this article with exactly this quantity and have nothing on order. */
+export async function findWaitingJobs(
+  db: Db,
+  scope: Scope,
+  item: CancellationItem,
+): Promise<WaitingJobDto[]> {
+  if (item.quantity_received.gt(0)) return [];
+  const slices = await db.partsReservation.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      kind: PartsReservationKind.REQUISITION,
+      status: PartsReservationStatus.OPEN,
+      purchase_order_item_id: null,
+      detached_at: null,
+      quantity: item.quantity,
+      workshop_task_line_item: {
+        catalog_item_id: item.catalog_item_id,
+        workshop_task: {
+          workshop_order: {
+            site_id: scope.siteId,
+            status: { not: WorkshopOrderStatus.CANCELLED },
+          },
+        },
+      },
+    },
+    select: {
+      id: true,
+      workshop_task_line_item: {
+        select: {
+          workshop_task: {
+            select: { workshop_order: { select: { order_number: true } } },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+    take: 20,
+  });
+  return slices.map((slice) => ({
+    reservationId: slice.id,
+    orderNumber:
+      slice.workshop_task_line_item.workshop_task.workshop_order.order_number,
+  }));
+}

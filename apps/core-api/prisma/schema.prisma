@@ -345,6 +345,7 @@ model Tenant {
   vendorOrderSettings              VendorOrderSetting[]
   purchaseOrderFiles               PurchaseOrderFile[]
   purchaseOrderUploads             PurchaseOrderUpload[]
+  partCancellations                PartCancellation[]
 
   parts_groups           PartsGroup[]
   parts_price_lists      PartsPriceList[]
@@ -3332,6 +3333,7 @@ model PurchaseOrder {
   back_order_allowed     Boolean             @default(true)
   order_files            PurchaseOrderFile[]
   order_uploads          PurchaseOrderUpload[]
+  part_cancellations     PartCancellation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3448,6 +3450,63 @@ model PurchaseOrderUpload {
   @@unique([tenant_id, id])
   @@unique([tenant_id, purchase_order_id, setting_id])
   @@map("purchase_order_uploads")
+}
+
+/// AUT-4593: where the cancellation of an ordered part stands.
+enum PartCancellationStatus {
+  /// Only the advisor's wish is recorded; the parts department has not decided yet.
+  OPEN
+  /// Storno angefragt: no answer from the supplier yet, the goods are still expected.
+  REQUESTED
+  CONFIRMED
+  REFUSED
+  KEEP_STOCK
+  RETURN_AFTER_ARRIVAL
+  REASSIGNED
+}
+
+enum PartCancellationWish {
+  CANCEL
+  ANY
+}
+
+enum PartCancellationChannel {
+  EMAIL
+  PORTAL
+  PHONE
+}
+
+/// AUT-4593: one per supplier line. `purchase_order_item_id` is no FK: a confirmed line is removed, the record stays.
+model PartCancellation {
+  id                     String                   @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant                   @relation(fields: [tenant_id], references: [id])
+  purchase_order_id      String
+  purchase_order         PurchaseOrder            @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade)
+  purchase_order_item_id String
+  sku                    String
+  part_name              String
+  status                 PartCancellationStatus   @default(OPEN)
+  wish                   PartCancellationWish?
+  /// Open quantity when the cancellation was requested.
+  quantity               Decimal?                 @db.Decimal(10, 3)
+  channel                PartCancellationChannel?
+  contact_name           String?
+  requested_at           DateTime?
+  answered_at            DateTime?
+  /// A note only: nothing is charged to the customer.
+  cost_amount            Decimal?                 @db.Decimal(10, 2)
+  cost_note              String?
+  /// The parts department has read the outcome (refused, return, arrived).
+  acknowledged_at        DateTime?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, purchase_order_item_id])
+  @@index([tenant_id, purchase_order_id])
+  @@index([tenant_id, status])
+  @@map("part_cancellations")
 }
 
 /// PO-YYYY-NNNN counter per tenant and calendar year (invoice / KV estimate pattern).
