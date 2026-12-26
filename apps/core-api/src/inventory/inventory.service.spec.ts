@@ -898,6 +898,28 @@ describe('InventoryService', () => {
     });
 
     it.each([
+      ['has a hit', [{ id: 'item-1' }], false],
+      ['finds nothing', [], true],
+    ])(
+      'should add the folded name only when the typed spelling %s (AUT-3131)',
+      async (_case, literalHits, folded) => {
+        const findMany = prisma.catalogItem.findMany as jest.Mock;
+        findMany.mockReset();
+        findMany.mockResolvedValueOnce(literalHits).mockResolvedValue([]);
+
+        await service.findAll({ page: 1, limit: 10, search: 'groesser' });
+
+        const [probe, list] = findMany.mock.calls.map(([args]) => args.where);
+        expect(JSON.stringify(probe)).not.toContain('search_key');
+        expect(probe.tenant_id).toBe('tenant-1');
+        expect(list.tenant_id).toBe('tenant-1');
+        expect(
+          JSON.stringify(list).includes('"search_key":{"contains":"grosser"}'),
+        ).toBe(folded);
+      },
+    );
+
+    it.each([
       ['of1007', 'of1007'],
       ['06J115561B', '06J115561B'],
       ['of-1007-mah', 'of1007mah'],

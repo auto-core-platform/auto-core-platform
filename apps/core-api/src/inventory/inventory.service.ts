@@ -194,6 +194,7 @@ function buildLegacyInventoryWhere(
   tenantId: string,
   siteId: string,
   params: InventoryQueryParams,
+  folded = false,
 ): Prisma.CatalogItemWhereInput {
   const where: Prisma.CatalogItemWhereInput = { tenant_id: tenantId };
   assertInventorySearchLength(params.search);
@@ -201,7 +202,7 @@ function buildLegacyInventoryWhere(
   if (terms.length) {
     // Every word must match SKU, name or brand ("Mahle Oil" / "Oil Filter Mahle").
     // The SKU also matches on its separator-free form ("of1007" finds "OF-1007-MAH", AUT-1447).
-    const termMatch = terms.map(inventoryTermWhere);
+    const termMatch = terms.map((term) => inventoryTermWhere(term, folded));
     // A scanned EAN or an OEM number matches the whole input instead of word by word.
     const codeMatch = catalogCodeWhere(params.search);
     if (codeMatch.length) where.OR = [{ AND: termMatch }, ...codeMatch];
@@ -246,6 +247,31 @@ function buildLegacyInventoryWhere(
     };
   }
   return where;
+}
+
+/**
+ * The list filter. Folded spellings ("groesser" for "größer") only count when the typed spelling finds nothing, so
+ * literal hits are never mixed with or pushed down by them (AUT-3131).
+ */
+async function resolveInventoryWhere(
+  client: {
+    catalogItem: Pick<Prisma.TransactionClient['catalogItem'], 'findMany'>;
+  },
+  tenantId: string,
+  siteId: string,
+  params: InventoryQueryParams,
+): Promise<Prisma.CatalogItemWhereInput> {
+  const literal = buildLegacyInventoryWhere(tenantId, siteId, params);
+  if (!params.search?.trim()) return literal;
+  // `findMany`, because the cursor path's snapshot transaction offers no other read.
+  const hits = await client.catalogItem.findMany({
+    where: literal,
+    select: { id: true },
+    take: 1,
+  });
+  return hits.length
+    ? literal
+    : buildLegacyInventoryWhere(tenantId, siteId, params, true);
 }
 
 function inventoryListFilterContext(
@@ -421,7 +447,12 @@ export class InventoryService {
           siteId,
           params.location,
         );
-        const baseWhere = buildLegacyInventoryWhere(tenantId, siteId, params);
+        const baseWhere = await resolveInventoryWhere(
+          tx,
+          tenantId,
+          siteId,
+          params,
+        );
         const page = await fetchKeysetListPage(
           {
             endpoint: INVENTORY_CURSOR_ENDPOINT,
@@ -477,10 +508,10 @@ export class InventoryService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'InventoryController.cappedCount' },
-      ({ tx, tenantId, siteId }) =>
+      async ({ tx, tenantId, siteId }) =>
         cappedCatalogItemListCount(
           tx,
-          buildLegacyInventoryWhere(tenantId, siteId, params),
+          await resolveInventoryWhere(tx, tenantId, siteId, params),
         ),
     );
   }
@@ -516,7 +547,12 @@ export class InventoryService {
     }
 
     const { skip, pageSize } = resolveInventoryPagination(params);
-    const where = buildLegacyInventoryWhere(tenantId, siteId, params);
+    const where = await resolveInventoryWhere(
+      this.prisma,
+      tenantId,
+      siteId,
+      params,
+    );
 
     return Promise.all([
       this.prisma.catalogItem.findMany({
