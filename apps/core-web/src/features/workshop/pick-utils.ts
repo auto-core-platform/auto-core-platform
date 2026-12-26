@@ -30,6 +30,8 @@ export interface WorkshopRequiredPartLine {
   description: string
   /** The mechanic's own request text (AUT-2309). */
   requestedText?: string | null
+  /** The ordered part this one was delivered instead of (AUT-4581). */
+  replacesItemNo?: string | null
   requiredQuantity: number
   /** Catalog unit ('pcs', 'l', 'm'); null when the order payload carries none. */
   unit?: string | null
@@ -55,6 +57,7 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         ean: lineItem.ean ?? null,
         description: lineItem.description,
         requestedText: lineItem.requestedText ?? null,
+        replacesItemNo: lineItem.replacesItemNo,
         requiredQuantity,
         unit: lineItem.unit ?? null,
       })

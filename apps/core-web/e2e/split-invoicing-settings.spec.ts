@@ -149,4 +149,43 @@ test.describe("Split invoicing settings (AUT-640)", () => {
     expect(mocks.patches).toEqual([]);
     await attach(page, testInfo, "split-invoicing-admin-read-only-de-1280");
   });
+
+  test("warranty setting dialog of a brand fits a phone (AUT-4583, DE 375px)", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockSettingsPage(page, "OWNER", false);
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/workshop/warranty-settings"),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            data: [
+              {
+                brandId: 7,
+                brandName: "Demo",
+                config: {
+                  fields: [
+                    { key: "vin", required: true },
+                    { key: "faultCode", required: true, codes: ["F100", "F200"] },
+                  ],
+                  shares: { parts: 50 },
+                  maxAmounts: {},
+                },
+              },
+            ],
+          }),
+        });
+      },
+    );
+    await page.goto("/settings/finance");
+
+    const warranty = DE_SETTINGS.finance.warranty;
+    await page.getByRole("button", { name: warranty.edit.replace("{{name}}", "Demo") }).click();
+    const dialog = page.getByRole("dialog", { name: "Demo" });
+    await expect(dialog.getByText(warranty.fields)).toBeVisible();
+    expect(await pageOverflow(page), "page is wider than the screen").toBeLessThanOrEqual(0);
+    expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+    await attach(page, testInfo, "aut-4583-warranty-setting-dialog-de-375");
+  });
 });

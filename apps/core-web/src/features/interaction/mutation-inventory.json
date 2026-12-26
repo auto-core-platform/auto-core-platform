@@ -303,6 +303,20 @@
       "serverConfirmedReason": "A reversal books stock, order and reservation back and may be refused. The result stays server-confirmed."
     },
     {
+      "operationId": "purchase-order.replace-part",
+      "owningHook": "useReplacePart",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A replacement moves order lines, reservation and customer price and may be refused or ask for a price. The result stays server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.undo-replacement",
+      "owningHook": "useUndoReplacement",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The undo moves stock demand and customer lines back and may be refused. The result stays server-confirmed."
+    },
+    {
       "operationId": "purchase-order.correct-receipt",
       "owningHook": "useCorrectReceipt",
       "sourceFile": "api/purchase-orders.ts",
@@ -677,6 +691,12 @@
       "owningHook": "useChangeVehicleSaleLine",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A sale position changes the price, VAT and discounts, which the server recalculates and checks."
+    },
+    {
+      "operationId": "vehicle-stock.sale.internal-order",
+      "owningHook": "useCreateVehicleSaleInternalOrder",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating the internal order reserves stock (contested resource), assigns the order number and blocks the car."
     },
     {
       "operationId": "vehicle-stock.sale.margin-waiver",
@@ -1853,6 +1873,48 @@
       "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
     },
     {
+      "operationId": "vehicleOrder.create",
+      "owningHook": "useCreateVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server assigns the order number; there is nothing to show before it has."
+    },
+    {
+      "operationId": "vehicleOrder.update",
+      "owningHook": "useUpdateVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Autosave of the form, which already shows the input; the server resolves the brand and can refuse a taken supplier number or a closed order."
+    },
+    {
+      "operationId": "vehicleOrder.markOrdered",
+      "owningHook": "useMarkVehicleOrderOrdered",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A status step the server checks: a supplier is required and the order may have changed."
+    },
+    {
+      "operationId": "vehicleOrder.changeDate",
+      "owningHook": "useChangeVehicleOrderDate",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server writes the date history with user and time; a promised date needs a reason."
+    },
+    {
+      "operationId": "vehicleOrder.cancel",
+      "owningHook": "useCancelVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling is final, so it counts only once the server has stored it."
+    },
+    {
+      "operationId": "vehicleOrder.copy",
+      "owningHook": "useCopyVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates a new order with a new number."
+    },
+    {
       "operationId": "parts-pricing.group.save",
       "owningHook": "useSavePartsPriceGroup",
       "sourceFile": "api/parts-pricing.ts",
@@ -1886,6 +1948,27 @@
       "sourceFile": "api/useAccountingExportNotExported.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
+    },
+    {
+      "operationId": "workshop.warranty-setting.save",
+      "owningHook": "useSaveWarrantyBrandSetting",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the whole brand setting; the list shows only what it accepted."
+    },
+    {
+      "operationId": "workshop.warranty-setting.delete",
+      "owningHook": "useDeleteWarrantyBrandSetting",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting a brand setting changes which fields draft claims ask for; the list updates only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-answer.import",
+      "owningHook": "useImportWarrantyAnswers",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server can read the file and decide which claims change."
     },
     {
       "operationId": "staffTask.create",

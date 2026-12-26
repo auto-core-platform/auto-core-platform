@@ -35,3 +35,14 @@ Nach **Abgeschlossen** ist kein Empfang mehr möglich. Die Fiskalsperre gilt wei
 </Warning>
 
 Hat der Standort mehrere Lager, fragt **Wareneingang buchen** nach **Ziellager**. Bei einem Lager entfällt die Auswahl. Die Liste lädt bei der Standardsortierung beim Scrollen nach (bis **2.000**). Suche: **Bestellungen durchsuchen…** Neue Positionen zeigen **EK**, nicht den Verkaufspreis.
+
+## Anderes Teil als bestellt
+
+Bestätigt oder liefert der Lieferant eine andere Teilenummer, drücken Sie an der Position **Teil ersetzen** (vor dem Wareneingang). Kennt der Katalog den Nachfolger, genügt **… übernehmen**. Sonst die **Neue Teilenummer** eingeben und wählen: **Ja, Ersatz** oder **Falsch geliefert**. Falsch gelieferte Teile nicht buchen, die Position bleibt offen.
+
+- Menge, **Stück je altem Teil**, weitere Teile und **Ersetzt außerdem** bilden Teilmengen, Sets und Zusammenlegungen ab.
+- Ein unbekanntes Teil wird angelegt, mit Marke und Gruppen des alten. Ohne Listenpreis ist der VK-Preis nötig.
+- **Gilt das immer?** speichert den Nachfolger im Katalog.
+- Bestand, Reservierung im Werkstattauftrag, Verkaufsauftrag, Scanner und Eingangsrechnung folgen dem neuen Teil. Der Bestand des alten Teils bleibt.
+- Ein freigegebener Kundenpreis bleibt. Ohne Freigabe fragt der Dialog, wenn das neue Teil teurer ist.
+- **Ersatz rückgängig** geht bis zum ersten Wareneingang des neuen Teils, danach erst nach dessen Storno.

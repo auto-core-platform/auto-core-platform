@@ -297,6 +297,19 @@ export function assertNotLastLineOfSentOrder(
   }
 }
 
+/** AUT-4581: a line with a replacement changes only through the replacement (undo). */
+export function assertPurchaseOrderItemNotReplaced(item: {
+  replaced_by?: unknown[];
+  replaces?: unknown[];
+}): void {
+  if ((item.replaced_by?.length ?? 0) + (item.replaces?.length ?? 0) > 0) {
+    throw new ConflictException({
+      code: PURCHASE_ERROR_CODES.PURCHASE_ORDER_ITEM_REPLACED,
+      message: 'This line has a replacement part. Undo the replacement first.',
+    });
+  }
+}
+
 export function assertPurchaseOrderItemCanBeDeleted(
   poStatus: PurchaseOrderStatus,
   item: {

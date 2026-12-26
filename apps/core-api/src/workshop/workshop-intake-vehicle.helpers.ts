@@ -1,6 +1,7 @@
 import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
 import { customerCountry } from '../customer/customer-company-country.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import { DEALER_INVENTORY_ROLES } from '../site/site.constants.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
 import {
@@ -60,10 +61,10 @@ export function validateStockPrepVehicle(vehicle: {
   inventory_role?: VehicleInventoryRole | null;
   stock_status?: VehicleStockStatus | null;
 }): void {
-  if (vehicle.inventory_role !== VehicleInventoryRole.USED) {
-    throw new BadRequestException(
-      'Stock prep requires a used dealer-stock vehicle',
-    );
+  const dealerRoles: readonly (string | null | undefined)[] =
+    DEALER_INVENTORY_ROLES;
+  if (!dealerRoles.includes(vehicle.inventory_role)) {
+    throw new BadRequestException('Stock prep requires a dealer-stock vehicle');
   }
   const isStockStatusValid =
     vehicle.stock_status === VehicleStockStatus.IN_STOCK ||

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { motionDurationMs } from "@/lib/motion-tokens";
 import { LineJobTarget } from "./JobReservationLink";
+import { ReplacementNotes } from "./ReplacementNotes";
 import { fieldInvalidProps } from "@/components/ui/field-error";
 import { formatQuantity } from "@/lib/format";
 import { QuantityErrorMessage } from "./QuantityError";
@@ -141,6 +142,7 @@ export function ItemNameCell({ item, name }: { item: PurchaseOrderItem; name: st
     <>
       {name}
       <LineJobTarget item={item} />
+      <ReplacementNotes item={item} />
     </>
   );
 }
