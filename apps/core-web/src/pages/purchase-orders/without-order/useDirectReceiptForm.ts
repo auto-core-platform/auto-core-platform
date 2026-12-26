@@ -7,6 +7,7 @@ import type { Vendor } from '@/api/types'
 import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
+import { useOtherBrandConfirm } from '@/features/vendor-brand/use-other-brand-confirm'
 import { useReceiveWarehouse } from '../receive-warehouse'
 import { rememberVendorId } from '../recent-vendors'
 import { blockReason, toPayload, type DraftJob, type DraftLine, type LineChoices } from './direct-receipt-form'
@@ -23,6 +24,8 @@ export function useDirectReceiptForm() {
   const warehouse = useReceiveWarehouse(true)
   const check = useCheckDirectReceipt()
   const create = useCreateDirectReceipt()
+  const otherBrand = useOtherBrandConfirm()
+  const [vendorHasBrands, setVendorHasBrands] = useState(false)
   // One key per content: a retry after a lost answer is booked once, a changed receipt is a new one.
   const sent = useRef<{ content: string; key: string } | null>(null)
 
@@ -35,8 +38,8 @@ export function useDirectReceiptForm() {
 
   const showError = (error: unknown) => toast.error(getErrorMessage(error, t('purchaseOrders.withoutOrder.failed')))
 
-  const book = (choices: LineChoices) => {
-    const payload = toPayload({
+  const book = (choices: LineChoices, confirmOtherBrands?: boolean) => {
+    const draft = toPayload({
       vendorId,
       deliveryNoteNumber,
       receivedOn,
@@ -45,6 +48,7 @@ export function useDirectReceiptForm() {
       lines,
       choices,
     })
+    const payload = { ...draft, confirmOtherBrands }
     const content = JSON.stringify(payload)
     if (sent.current?.content !== content) sent.current = { content, key: generateId() }
     create.mutate(
@@ -56,7 +60,7 @@ export function useDirectReceiptForm() {
         },
         onError: (error) => {
           setMatch(null)
-          showError(error)
+          if (!otherBrand.ask(error, () => book(choices, true))) showError(error)
         },
       },
     )
@@ -82,6 +86,7 @@ export function useDirectReceiptForm() {
     pickVendor: (vendor: Vendor) => {
       rememberVendorId(vendor.id)
       if (vendor.id !== vendorId) setLines([])
+      setVendorHasBrands((vendor.supportedBrands ?? []).length > 0)
       setVendorId(vendor.id)
     },
     deliveryNoteNumber,
@@ -97,6 +102,8 @@ export function useDirectReceiptForm() {
     removeLine: (catalogItemId: string) =>
       setLines((current) => current.filter((l) => l.catalogItemId !== catalogItemId)),
     warehouse,
+    otherBrand,
+    vendorHasBrands,
     reason,
     isBusy: check.isPending || create.isPending,
     submit,

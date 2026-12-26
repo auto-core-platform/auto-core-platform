@@ -103,7 +103,8 @@ export function PurchaseOrderVendorPicker({
     () =>
       brandFilter === ALL_BRANDS
         ? vendors
-        : vendors.filter((vendor) => vendorBrands(vendor).some((brand) => String(brand.id) === brandFilter)),
+        : // A vendor without brands may supply every brand (AUT-4351).
+          vendors.filter((vendor) => vendorBrands(vendor).length === 0 || vendorBrands(vendor).some((brand) => String(brand.id) === brandFilter)),
     [vendors, brandFilter],
   )
   const recent = useMemo(

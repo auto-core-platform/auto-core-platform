@@ -15964,6 +15964,8 @@ export interface components {
             /** Format: uuid */
             warehouseRootId?: string;
             lines: components["schemas"]["DirectReceiptLineDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         DirectReceiptOrderDto: {
             id: string;
@@ -15998,6 +16000,8 @@ export interface components {
             vendorId: string;
             /** @description Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists. */
             items: components["schemas"]["PurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         VendorContactResponseDto: {
             name: string;
@@ -16305,6 +16309,8 @@ export interface components {
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
             items: components["schemas"]["PurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         UpdatePurchaseOrderItemDto: {
             /**
@@ -17260,6 +17266,8 @@ export interface components {
              */
             purchaseOrderId?: string;
             items: components["schemas"]["OrderRequisitionShortageItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         RequisitionPurchaseOrderItemDto: {
             /** Format: uuid */
@@ -17274,6 +17282,8 @@ export interface components {
             /** Format: uuid */
             vendorId: string;
             items: components["schemas"]["RequisitionPurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         LegalEntitySellerReadinessDto: {
             is_ready: boolean;
@@ -21565,6 +21575,8 @@ export interface components {
         CreateCounterSupplierOrderDto: {
             vendorId: string;
             lines: components["schemas"]["CounterOrderLineDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         CounterSupplierOrderResultDto: {
             purchaseOrderId: string;

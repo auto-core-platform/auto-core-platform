@@ -226,6 +226,24 @@ describe('counter demand and pickups (AUT-4512)', () => {
     )
   })
 
+  it('WHEN a part is of another brand THEN the warning is confirmed before the order is created (AUT-4351)', () => {
+    state.demand = [demandLine]
+    state.createOrder.mockImplementation((input: { confirmOtherBrands?: boolean }, options: { onError: (error: Error) => void }) => {
+      if (!input.confirmOtherBrands) options.onError(Object.assign(new Error('refused'), {
+        status: 400,
+        data: { code: 'VENDOR_BRAND_NOT_SUPPORTED', vendorName: 'Teile Müller', brandName: 'Bosch', itemNo: 'WB-1' },
+      }))
+    })
+    show(<CounterDemandSection />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Wischerblatt auswählen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Auswahl bestellen' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Bestellung anlegen' }))
+    const warning = screen.getByRole('alertdialog')
+    expect(warning.textContent).toMatch(/Teile Müller.*Bosch.*WB-1/)
+    fireEvent.click(within(warning).getByRole('button', { name: 'Trotzdem bestellen' }))
+    expect(state.createOrder).toHaveBeenLastCalledWith(expect.objectContaining({ vendorId: 'vendor-1', confirmOtherBrands: true }), expect.anything())
+  })
+
   it('WHEN the page has not loaded the unit and vendor texts THEN the section loads them itself', async () => {
     // As on the real routes: purchasing and sales do not preload these.
     i18n.removeResourceBundle('de', 'inventory')

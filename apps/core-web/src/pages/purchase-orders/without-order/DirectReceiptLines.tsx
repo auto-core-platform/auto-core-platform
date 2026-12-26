@@ -12,15 +12,25 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { lineQuantity, type DraftLine } from './direct-receipt-form'
 import type { DirectReceiptForm } from './useDirectReceiptForm'
 
-function PartSearch({ vendorId, lines, onAdd }: { vendorId: string; lines: DraftLine[]; onAdd: (part: InventoryItem) => void }) {
+/**
+ * Parts of the vendor's brands, then those of other brands (confirmed when booking).
+ * A vendor without brands is not restricted (AUT-4351).
+ */
+function usePartHits(term: string, vendorId: string, restricted: boolean, lines: DraftLine[]) {
+  const own = useInventory(
+    { search: term, vendorId: restricted ? vendorId : undefined, pageSize: 8 },
+    { enabled: Boolean(vendorId) && term.length > 0 },
+  )
+  const other = useInventory({ search: term, notVendorId: vendorId, pageSize: 5 }, { enabled: restricted && term.length > 0 })
+  const found = term ? [...(own.data?.data ?? []), ...((restricted ? other.data?.data : undefined) ?? [])] : []
+  return { hits: found.filter((part) => !lines.some((line) => line.catalogItemId === part.id)), isFetching: own.isFetching }
+}
+
+function PartSearch({ vendorId, restricted, lines, onAdd }: { vendorId: string; restricted: boolean; lines: DraftLine[]; onAdd: (part: InventoryItem) => void }) {
   const { t } = useTranslation('finance')
   const [search, setSearch] = useState('')
   const term = search.trim()
-  const { data, isFetching } = useInventory(
-    { search: term, vendorId, pageSize: 8 },
-    { enabled: Boolean(vendorId) && term.length > 0 },
-  )
-  const hits = term ? (data?.data ?? []).filter((part) => !lines.some((line) => line.catalogItemId === part.id)) : []
+  const { hits, isFetching } = usePartHits(term, vendorId, restricted, lines)
 
   return (
     <div className="space-y-2">
@@ -50,7 +60,7 @@ function PartSearch({ vendorId, lines, onAdd }: { vendorId: string; lines: Draft
                 }}
               >
                 <span className="font-medium">{part.name}</span>
-                <span className="block text-xs text-muted-foreground">{part.sku}</span>
+                <span className="block text-xs text-muted-foreground">{[part.sku, part.brand].filter(Boolean).join(' · ')}</span>
               </button>
             </li>
           ))}
@@ -128,6 +138,7 @@ export function DirectReceiptLines({ form }: { form: DirectReceiptForm }) {
       )}
       <PartSearch
         vendorId={form.vendorId}
+        restricted={form.vendorHasBrands}
         lines={form.lines}
         onAdd={(part) =>
           form.addLine({ catalogItemId: part.id, sku: part.sku, name: part.name, unit: part.unit, qtyText: '1', priceText: '' })
