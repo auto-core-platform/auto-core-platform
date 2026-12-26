@@ -20,6 +20,7 @@ import type {
   NormalizedLegacyDocument,
   NormalizedLegacyLine,
 } from './legacy-document-import.logic.js';
+import { legacyRetainUntil } from './legacy-document-retention.js';
 
 export type LegacyDocumentApplyContext = {
   tenantId: string;
@@ -43,6 +44,7 @@ const money = (value: string) => new Prisma.Decimal(value);
 function documentData(
   ctx: LegacyDocumentApplyContext,
   doc: ResolvedDocument,
+  retainUntil: Date,
 ): Prisma.LegacyDocumentUncheckedCreateInput {
   const { source_row, ...projection } = doc;
   return {
@@ -71,7 +73,7 @@ function documentData(
       ...projection,
     },
     payload_sha256: doc.payload_sha256,
-    retain_until: day(doc.retain_until),
+    retain_until: retainUntil,
     legal_hold: doc.legal_hold,
     import_job_id: ctx.job.id,
   };
@@ -82,13 +84,14 @@ async function auditDocumentCreate(
   ctx: LegacyDocumentApplyContext,
   documentId: string,
   doc: ResolvedDocument,
+  retainUntil: Date,
 ): Promise<void> {
   const after = {
     doc_type: doc.doc_type,
     doc_no: doc.doc_no,
     doc_date: doc.doc_date,
     payload_sha256: doc.payload_sha256,
-    retain_until: doc.retain_until,
+    retain_until: retainUntil.toISOString().slice(0, 10),
     legal_hold: doc.legal_hold,
   };
   const { tenantId, actorUserId, job } = ctx;
@@ -105,14 +108,34 @@ async function auditDocumentCreate(
   );
 }
 
+/** The period depends on the country of the document's legal entity, resolved at apply time. */
+async function documentRetainUntil(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  doc: ResolvedDocument,
+): Promise<Date> {
+  const entity = doc.legal_entity_id
+    ? await tx.legalEntity.findFirst({
+        where: { id: doc.legal_entity_id, tenant_id: tenantId },
+        select: { country_iso: true },
+      })
+    : null;
+  return legacyRetainUntil(
+    doc.doc_date,
+    doc.doc_type as LegacyDocumentType,
+    entity?.country_iso ?? null,
+  );
+}
+
 async function createDocument(
   tx: Prisma.TransactionClient,
   ctx: LegacyDocumentApplyContext,
   row: ImportApplyRow,
   doc: ResolvedDocument,
 ): Promise<void> {
+  const retainUntil = await documentRetainUntil(tx, ctx.tenantId, doc);
   const created = await tx.legacyDocument
-    .create({ data: documentData(ctx, doc) })
+    .create({ data: documentData(ctx, doc, retainUntil) })
     .catch((error: unknown) => {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -138,7 +161,7 @@ async function createDocument(
     row.row_no,
     created.id,
   );
-  await auditDocumentCreate(tx, ctx, created.id, doc);
+  await auditDocumentCreate(tx, ctx, created.id, doc, retainUntil);
 }
 
 async function createLine(

@@ -269,7 +269,7 @@ describe('ImportService getTemplate (characterization)', () => {
       ],
       [
         ImportEntityType.SUPPLIER_PRICE_LIST,
-        'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis;UVP;Einheit\nBR-4711;;Bremsbelagsatz vorne;Bosch;12,50;29,90;Stk\n',
+        'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis netto;UVP;Einheit\nBR-4711;;Bremsbelagsatz vorne;Bosch;12,50;29,90;Stk\n',
         7,
       ],
       [

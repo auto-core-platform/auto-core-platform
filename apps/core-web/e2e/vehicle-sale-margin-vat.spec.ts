@@ -40,7 +40,7 @@ async function mockDraftSale(page: Page, figures: Record<string, unknown>) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), (route) =>
     json(route, {
       id: SALE_ID, sale_number: 'VS-2026-0001', status: 'DRAFT', vehicle_id: VEHICLE_ID, customer_id: 'buyer-1',
-      sale_price: 16000, contract_concluded_at: null, handed_over_at: null, buyer_is_consumer: true,
+      sale_price: 16000, contract_concluded_at: '2026-10-01T00:00:00.000Z', handed_over_at: null, buyer_is_consumer: true,
       gewaehrleistung_shortened_negotiated: false, gewaehrleistung_note: null, garantie_months: null,
       garantie_terms: null, trade_in_purchase: null,
       customer: { id: 'buyer-1', type: 'PRIVATE', first_name: 'Test', last_name: 'Kunde', email: null },

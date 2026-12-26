@@ -965,6 +965,6 @@
   },
   "replacedPart": {
     "replaces": "replaces {{sku}}",
-    "priceKept": "List price {{listPrice}}, customer pays {{price}}"
+    "priceKept": "Net list price {{listPrice}}, net sales price {{price}}"
   }
 }

@@ -110,8 +110,11 @@ describe("MarginRulePreviewCard", () => {
       basis: "COST",
       markup_percent: 60,
       raw_price: 19.76,
+      raw_price_gross: 23.71,
+      tax_rate: 20,
       rounding: "ROUND_90",
-      retail_price: 19.9,
+      retail_price: 19.92,
+      retail_price_gross: 23.9,
     });
     renderCard();
     const result = screen.getByRole("status");
@@ -119,7 +122,30 @@ describe("MarginRulePreviewCard", () => {
     expect(result).toHaveTextContent("1,60");
     expect(result).toHaveTextContent("12,35");
     expect(result).toHaveTextContent("19,76");
-    expect(result).toHaveTextContent("19,90");
+    expect(result).toHaveTextContent("23,71");
+    expect(result).toHaveTextContent("20 % USt");
+    expect(result).toHaveTextContent("€ 23,90 brutto · VK € 19,92 netto");
+  });
+
+  it("shows the UVP calculation with gross and net price (AUT-3495)", () => {
+    mockPreview({
+      matched: true,
+      cost: 10,
+      rule_id: "r2",
+      rule_name: "UVP",
+      basis: "RRP",
+      markup_percent: null,
+      raw_price: 20.75,
+      raw_price_gross: 24.9,
+      tax_rate: 20,
+      rounding: "NONE",
+      retail_price: 20.75,
+      retail_price_gross: 24.9,
+    });
+    renderCard();
+    const result = screen.getByRole("status");
+    expect(result).toHaveTextContent("UVP € 24,90 brutto");
+    expect(result).toHaveTextContent("VK € 20,75 netto");
   });
 
   it("shows the empty state when no rule applies", () => {
@@ -131,8 +157,11 @@ describe("MarginRulePreviewCard", () => {
       basis: null,
       markup_percent: null,
       raw_price: null,
+      raw_price_gross: null,
+      tax_rate: 20,
       rounding: null,
       retail_price: null,
+      retail_price_gross: null,
     });
     renderCard();
     expect(screen.getByRole("status")).toHaveTextContent(copy.resultNoRule);

@@ -191,7 +191,7 @@
   },
   "stockAdjustmentValueSource": {
     "AVG": "Gleitender Durchschnitt",
-    "LAST_EK": "Letzter Einkaufspreis",
+    "LAST_EK": "Letzter Einkaufspreis netto",
     "MANUAL": "Manueller Wert"
   },
   "attendanceEventType": {
@@ -303,8 +303,8 @@
       "description": "Artikelbezeichnung",
       "brand": "Markenname",
       "cost_price": "Einkaufspreis (netto)",
-      "retail_price": "Verkaufspreis",
-      "rrp": "UVP / RRP (brutto/netto)",
+      "retail_price": "Verkaufspreis (netto)",
+      "rrp": "UVP / RRP",
       "unit": "Einheit"
     },
     "laborOperation": {
@@ -359,15 +359,27 @@
       "address_zip": "PLZ",
       "address_city": "Ort",
       "address_country": "Land",
-      "supported_brands": "Unterstützte Marken"
+      "supported_brands": "Unterstützte Marken",
+      "phone": "Telefon",
+      "contact_name": "Ansprechpartner",
+      "contact_role": "Ansprechpartner Funktion",
+      "contact_phone": "Ansprechpartner Telefon",
+      "contact_email": "Ansprechpartner E-Mail",
+      "vat_id": "UID",
+      "iban": "IBAN",
+      "bic": "BIC",
+      "own_customer_number": "Unsere Kundennummer",
+      "payment_term_days": "Zahlungsziel Tage",
+      "skonto_days": "Skonto Tage",
+      "skonto_percent": "Skonto Prozent"
     },
     "part": {
       "external_id": "Teile-Nr",
       "sku": "Artikelnummer",
       "name": "Bezeichnung",
       "unit": "Einheit",
-      "cost_price": "Einkaufspreis",
-      "retail_price": "Verkaufspreis",
+      "cost_price": "Einkaufspreis (netto)",
+      "retail_price": "Verkaufspreis (netto)",
       "ean": "EAN",
       "make": "Marke",
       "revenue_group_code": "Erlösgruppe",
@@ -874,7 +886,7 @@
       "source_system": "Quellsystem",
       "external_operation_code": "Arbeitscode extern",
       "fitment_notes": "Einbauhinweise",
-      "cost_price_est": "Geschätzter Einkaufspreis",
+      "cost_price_est": "Geschätzter Einkaufspreis netto",
       "oem_numbers": "OEM-Nummern",
       "labor_category_id": "Lohnkategorie",
       "labor_operation_id": "Arbeitsvorgang",

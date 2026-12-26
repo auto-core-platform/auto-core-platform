@@ -38,6 +38,8 @@ export const workshopKeys = {
   intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
   extraWorkIssued: (id: string) => [...workshopKeys.order(id), 'extra-work-issued'] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
+  payerProposal: (vehicleId: string, customerId: string) =>
+    [...workshopKeys.all, 'payer-proposal', vehicleId, customerId] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
   planner: (from?: string, to?: string, bayId?: string) =>
     from && to
