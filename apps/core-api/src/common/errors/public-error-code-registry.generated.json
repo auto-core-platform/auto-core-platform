@@ -5894,6 +5894,10 @@
       "public": true,
       "params": []
     },
+    "STOCK_LOCATION_PICKING_MANAGED": {
+      "public": true,
+      "params": []
+    },
     "STOCK_MOVE_CROSS_SITE": {
       "public": true,
       "params": []

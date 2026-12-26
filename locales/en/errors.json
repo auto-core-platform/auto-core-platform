@@ -1367,6 +1367,7 @@
     "STOCK_ADJUST_QUANTITY_REQUIRED": "Send quantity or counted quantity.",
     "STOCK_ADJUST_ZERO_QUANTITY": "The correction quantity must not be zero.",
     "STOCK_LOCATION_NOT_STOCKABLE": "Stock can only be booked to a storage bin.",
+    "STOCK_LOCATION_PICKING_MANAGED": "Totes and transit locations are booked through picking only.",
     "STOCK_MOVE_CROSS_SITE": "Both bins must belong to the same site.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Move quantity exceeds the free stock of the source bin.",
     "STOCK_MOVE_INVALID": "Move quantity must be greater than zero.",
