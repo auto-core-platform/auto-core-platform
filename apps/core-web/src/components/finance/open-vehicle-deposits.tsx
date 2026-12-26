@@ -70,6 +70,20 @@ function usePayBack(deposits: OpenVehicleDeposit[] | undefined): PayBack {
   }
 }
 
+/** Whether the money is held or kept as credit and, for cash or card at an ACP register site, that no register has it. */
+function DepositBadges({ deposit }: { deposit: OpenVehicleDeposit }) {
+  const { t } = useTranslation('finance')
+  const credit = deposit.status === 'CUSTOMER_CREDIT'
+  return (
+    <>
+      {deposit.outsideRegister ? <Badge variant="secondary">{t('receivables.deposits.outsideRegister')}</Badge> : null}
+      <Badge variant={credit ? 'secondary' : 'outline'}>
+        {credit ? t('receivables.deposits.credit') : t('receivables.deposits.held')}
+      </Badge>
+    </>
+  )
+}
+
 function DepositRow({ deposit, linked, payBack }: { deposit: OpenVehicleDeposit; linked: boolean; payBack: PayBack }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
@@ -99,10 +113,7 @@ function DepositRow({ deposit, linked, payBack }: { deposit: OpenVehicleDeposit;
         <p className="break-words text-muted-foreground">{facts.join(' · ')}</p>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {deposit.outsideRegister ? <Badge variant="secondary">{t('receivables.deposits.outsideRegister')}</Badge> : null}
-        <Badge variant={deposit.status === 'CUSTOMER_CREDIT' ? 'secondary' : 'outline'}>
-          {deposit.status === 'CUSTOMER_CREDIT' ? t('receivables.deposits.credit') : t('receivables.deposits.held')}
-        </Badge>
+        <DepositBadges deposit={deposit} />
         <span className="font-medium tabular-nums">{formatCurrency(deposit.amount)}</span>
         {deposit.status === 'CUSTOMER_CREDIT' ? (
           <RegistryActionByIdButton
