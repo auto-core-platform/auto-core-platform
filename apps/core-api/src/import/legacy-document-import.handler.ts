@@ -12,6 +12,7 @@ import type {
 } from './import.types.js';
 import { applyLegacyDocumentImportRow } from './legacy-document-import.apply.js';
 import { planLegacyDocumentDryRun } from './legacy-document-import.dry-run.js';
+import { CorrectedInvoiceFileIndex } from './legacy-document-import.corrections.js';
 import { addDocumentTotals } from './legacy-document-import.totals.js';
 import type { LegacyImportEntityType } from './legacy-document-import.logic.js';
 import { RowByRowImportHandler } from './row-by-row-import.handler.js';
@@ -19,6 +20,7 @@ import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 /** Read-only legacy history (documents and their lines); never creates ACP invoices. */
 abstract class LegacyDocumentImportHandler extends RowByRowImportHandler {
   abstract override readonly entityType: LegacyImportEntityType;
+  private readonly fileInvoices = new CorrectedInvoiceFileIndex();
 
   planDryRun(
     input: ImportDryRunInput,
@@ -29,6 +31,7 @@ abstract class LegacyDocumentImportHandler extends RowByRowImportHandler {
       this.entityType,
       input,
       parsed,
+      this.fileInvoices,
     );
   }
 

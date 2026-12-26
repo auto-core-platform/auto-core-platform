@@ -119,7 +119,22 @@ export class LegacyDocumentVatBucketDto {
   @ApiProperty() gross!: string;
 }
 
+export class LegacyDocumentLinkDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() doc_no!: string;
+}
+
 export class LegacyDocumentDetailDto extends LegacyDocumentSummaryDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Number of the invoice a credit memo corrects, as imported',
+  })
+  corrected_doc_no!: string | null;
+  @ApiProperty({ type: LegacyDocumentLinkDto, nullable: true })
+  corrected_document!: LegacyDocumentLinkDto | null;
+  @ApiProperty({ type: [LegacyDocumentLinkDto] })
+  credited_by!: LegacyDocumentLinkDto[];
   @ApiProperty({ type: String, nullable: true, format: 'uuid' })
   bill_to_customer_id!: string | null;
   @ApiProperty() source_system!: string;

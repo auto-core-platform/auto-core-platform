@@ -12,6 +12,7 @@ import {
   type NormalizedLegacyDocument,
   type NormalizedLegacyLine,
 } from './legacy-document-import.logic.js';
+import { correctedInvoiceKey } from './legacy-document-import.corrections.js';
 import type { DryRunRowResult, ImportRowIssue } from './import.types.js';
 
 export type LegacyExistingLine = { line_no: number; payload_sha256: string };
@@ -31,6 +32,8 @@ export type LegacyPlanContext = {
   vehicleIds: Map<string, string>;
   sites: Map<string, { id: string; legal_entity_id: string | null }>;
   soleLegalEntityId: string | null;
+  /** Invoices a credit memo of this slice can point to, per `correctedInvoiceKey`. */
+  correctedInvoices: Map<string, Set<string>>;
   seenExternalIds: Map<string, number>;
   seenLineKeys: Map<string, number>;
 };
@@ -124,6 +127,29 @@ function planExistingDocument(
   };
 }
 
+/** Says why the corrected invoice number stays text; the link itself is resolved on read. */
+function checkCorrectedInvoice(
+  row: NormalizedLegacyDocument,
+  ctx: LegacyPlanContext,
+  warnings: ImportRowIssue[],
+): void {
+  if (!row.corrected_doc_no) {
+    return;
+  }
+  const key = correctedInvoiceKey(row.legal_entity_code, row.corrected_doc_no);
+  const matches = ctx.correctedInvoices.get(key)?.size ?? 0;
+  if (matches === 1) {
+    return;
+  }
+  warnings.push({
+    code: matches
+      ? 'IMPORT_AMBIGUOUS_CORRECTED_DOCUMENT'
+      : 'IMPORT_UNKNOWN_CORRECTED_DOCUMENT',
+    message: `corrected_doc_no ${row.corrected_doc_no} ${matches ? 'matches several invoices' : 'is not known'}; kept as text`,
+    field: 'corrected_doc_no',
+  });
+}
+
 export function planLegacyDocumentRow(
   rowNo: number,
   record: Record<string, string>,
@@ -187,6 +213,7 @@ export function planLegacyDocumentRow(
     ),
     ...resolveSite(row, ctx, warnings),
   };
+  checkCorrectedInvoice(row, ctx, warnings);
   if (row.pdf_asset_name) {
     warnings.push({
       code: 'IMPORT_LEGACY_PDF_PENDING',

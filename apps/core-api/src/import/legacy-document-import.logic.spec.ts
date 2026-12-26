@@ -219,3 +219,26 @@ describe('legacy line normalization', () => {
     expect(fields(line(override))).toContain(field);
   });
 });
+
+describe('legacy document corrected invoice number (AUT-4371)', () => {
+  const withColumn = (overrides: Record<string, string>) =>
+    normalizeLegacyDocumentRow(
+      legacyDocRecord(overrides),
+      { ...LEGACY_DOC_MAPPING, corrected_doc_no: 'corrected_doc_no' },
+      {},
+    );
+
+  it('takes the number on a credit memo and leaves it empty without the column', () => {
+    expect(
+      withColumn({ doc_type: 'CREDIT_MEMO', corrected_doc_no: '007' }).row
+        ?.corrected_doc_no,
+    ).toBe('007');
+    expect(doc().row?.corrected_doc_no).toBeNull();
+  });
+
+  it('rejects the number on another document type', () => {
+    expect(fields(withColumn({ corrected_doc_no: '007' }))).toEqual([
+      'corrected_doc_no',
+    ]);
+  });
+});

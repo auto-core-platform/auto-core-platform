@@ -49,10 +49,13 @@ Unknown historical customer/bill-to/vehicle references are retained as opaque va
 | summary_text | O multiline | Required for SUMMARY; source-present service/work narrative, no generated financial reconstruction. |
 | pdf_asset_name | O text | Exact name in manifest.assets; blank means unavailable original PDF. |
 | legal_hold | R boolean | Source-known hold; true blocks deletion. false cannot release an existing ACP hold. |
+| corrected_doc_no | O text | CREDIT_MEMO only; on other types a value is a row error. `doc_no` of the corrected invoice. An unknown or ambiguous number is kept as text with a warning; row order does not matter. The column may be left out entirely (files written before AUT-4371); when present it stands last. |
 
 VAT breakdown elements have exactly `tax_code` (nonempty plain historical label <=64), `vat_rate` (pct), `vat_note` (text or null), `net`, `vat`, `gross` (signed_money). Each `(tax_code, vat_rate, vat_note)` is unique. Each bucket gross = net + vat; sums equal header totals exactly. Do not map to today's tax/accounting profiles. Zero-rated buckets need source-present explanation in vat_note; unsupported historic wording is preserved, not rewritten as a certified tax exemption.
 
 Header INVOICE and CREDIT_MEMO totals are positive magnitudes. CREDIT_MEMO polarity is applied **once** when presenting signed balance/revenue comparisons; manifest document_totals keeps invoices and credits in separate positive-magnitude buckets. Negative source credit header totals are converted upstream into this representation. Lines and VAT buckets may be signed (e.g. a return within a positive invoice); their algebraic sum must equal the positive header magnitude in the document's own polarity. An overall negative invoice must be classified correctly upstream, not passed by absolute-value conversion of every line. Other financial document types use positive documentary amounts without creating postings. A VEHICLE_HISTORY_SUMMARY has all totals zero and no VAT buckets; do not invent amounts when detail is missing.
+
+The link between a credit memo and its invoice is not stored: it is resolved on every read, between documents of the same tenant, `source_system` and company (`legal_entity_code` and resolved legal entity), and only when exactly one INVOICE carries the number. An invoice imported in a later run is therefore linked too. Documents already imported keep no number: the record is write-once.
 
 ## `legacy_document_lines.csv`
 

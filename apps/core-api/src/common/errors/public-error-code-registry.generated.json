@@ -2083,6 +2083,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_AMBIGUOUS_CORRECTED_DOCUMENT": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
       "public": true,
       "params": [
@@ -2816,6 +2820,10 @@
       "params": []
     },
     "IMPORT_UNKNOWN_BRAND": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_CORRECTED_DOCUMENT": {
       "public": true,
       "params": []
     },

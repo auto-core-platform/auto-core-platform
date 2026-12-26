@@ -23,6 +23,7 @@ function context(
     vehicleIds: new Map([['V001', 'veh-1']]),
     sites: new Map([['S1', { id: 'site-1', legal_entity_id: 'le-1' }]]),
     soleLegalEntityId: null,
+    correctedInvoices: new Map(),
     seenExternalIds: new Map(),
     seenLineKeys: new Map(),
     ...overrides,
@@ -166,5 +167,40 @@ describe('planLegacyLineRow', () => {
       planLine({ line_no: '2', external_id: 'HL2' }, context({ documents }))
         .errors[0].code,
     ).toBe('IMPORT_EVIDENCE_IMMUTABLE');
+  });
+});
+
+describe('corrected invoice number (AUT-4371)', () => {
+  const plan = (matches: string[]) =>
+    planLegacyDocumentRow(
+      2,
+      legacyDocRecord({
+        doc_type: 'CREDIT_MEMO',
+        corrected_doc_no: 'OLD-001',
+      }),
+      { ...LEGACY_DOC_MAPPING, corrected_doc_no: 'corrected_doc_no' },
+      context({
+        correctedInvoices: new Map(
+          matches.length
+            ? [['["seller-a","OLD-001"]', new Set(matches)]]
+            : [],
+        ),
+      }),
+    );
+  const codes = (matches: string[]) =>
+    plan(matches)
+      .warnings.map((w) => w.code)
+      .filter((code) => code.includes('CORRECTED'));
+
+  it.each([
+    [[], ['IMPORT_UNKNOWN_CORRECTED_DOCUMENT']],
+    [['H1'], []],
+    [['H1', 'H2'], ['IMPORT_AMBIGUOUS_CORRECTED_DOCUMENT']],
+  ])('with invoices %j warns %j and still imports', (matches, expected) => {
+    expect(codes(matches)).toEqual(expected);
+    expect(plan(matches).action).toBe('CREATE');
+    expect(plan(matches).normalized).toMatchObject({
+      corrected_doc_no: 'OLD-001',
+    });
   });
 });

@@ -76,6 +76,8 @@ export type NormalizedLegacyDocument = {
   summary_text: string | null;
   pdf_asset_name: string | null;
   legal_hold: boolean;
+  /** Number of the invoice a credit memo corrects, as the source states it. */
+  corrected_doc_no: string | null;
   retain_until: string;
   payload_sha256: string;
   source_row: Record<string, string>;
@@ -354,6 +356,22 @@ function checkDocDate(
   return day ?? raw;
 }
 
+function parseCorrectedDocNo(
+  raw: string,
+  docType: string,
+  issues: ImportRowIssue[],
+): string | null {
+  if (raw !== '' && docType !== 'CREDIT_MEMO') {
+    issues.push(
+      invalidIssue(
+        'corrected_doc_no',
+        'corrected_doc_no is only allowed for CREDIT_MEMO',
+      ),
+    );
+  }
+  return raw || null;
+}
+
 export function normalizeLegacyDocumentRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -422,6 +440,11 @@ export function normalizeLegacyDocumentRow(
     summary_text: summaryText,
     pdf_asset_name: optional(record, mapping, 'pdf_asset_name'),
     legal_hold: hold === true,
+    corrected_doc_no: parseCorrectedDocNo(
+      text('corrected_doc_no'),
+      docType,
+      issues,
+    ),
     retain_until: '',
     payload_sha256: hashSourceRow(source),
     source_row: source,
