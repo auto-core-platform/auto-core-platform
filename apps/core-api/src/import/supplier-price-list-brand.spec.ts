@@ -315,6 +315,29 @@ describe('AUT-4668 unknown brand and duplicates', () => {
     },
   );
 
+  it.each(['4,00612E+12', '0', '0000000000000'])(
+    'WHEN two brands bring the unreadable EAN %s THEN both get their part',
+    (ean) => {
+      const ctx = context([]);
+      plan(ctx, 'Audi', create, 1, '1001', ean);
+
+      const row = plan(ctx, 'BMW', create, 2, '2002', ean);
+
+      expect(row.action).toBe(ImportRowAction.CREATE);
+    },
+  );
+
+  it('WHEN a row without brand comes first with an EAN THEN two brands still cannot share it', () => {
+    const ctx = context([]);
+    const ean = '4012345678901';
+    plan(ctx, null, create, 1, '1000', ean);
+    plan(ctx, 'Audi', create, 2, '1001', ean);
+
+    const row = plan(ctx, 'BMW', create, 3, '2002', ean);
+
+    expect(row.errors[0]?.code).toBe(IMPORT_ERROR_CODES.PART_OTHER_BRAND);
+  });
+
   it('WHEN one brand brings an EAN twice under two numbers THEN both parts are planned', () => {
     const ctx = context([]);
     plan(ctx, 'Audi', create, 1, '1001', '4012345678901');

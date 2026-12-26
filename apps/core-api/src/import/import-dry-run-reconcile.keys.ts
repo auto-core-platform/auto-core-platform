@@ -1,4 +1,5 @@
 import { ImportEntityType } from '@prisma/client';
+import { readableEan } from './supplier-price-list-ean.js';
 
 export type ImportJobRowReconcileKeySource = {
   row_no: number;
@@ -154,7 +155,7 @@ function trackSupplierKeys(
   if (row.external_id) {
     trackKey(groups, `article:${row.external_id.toUpperCase()}`, row.row_no);
   }
-  const ean = normalizedString(row.normalized_json, 'ean');
+  const ean = readableEan(normalizedString(row.normalized_json, 'ean'));
   if (ean) {
     trackKey(groups, `ean:${ean}`, row.row_no);
   }

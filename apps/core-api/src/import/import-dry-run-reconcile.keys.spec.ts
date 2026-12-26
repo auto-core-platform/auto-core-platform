@@ -1,5 +1,9 @@
 import { ImportEntityType } from '@prisma/client';
 import { computeImportDryRunReconcileUnits } from './import-dry-run-reconcile.units.js';
+import {
+  IMPORT_RECONCILE_GROUP_MAX_ROWS,
+  oversizedRowNosFromImportJobRows,
+} from './import-dry-run-group-limit.js';
 import { collectReconcileKeyGroups } from './import-dry-run-reconcile.keys.js';
 
 describe('computeImportDryRunReconcileUnits (key components)', () => {
@@ -182,5 +186,27 @@ describe('supplier price list reconcile keys', () => {
 
     expect(groups.get('article:AB1')).toEqual([1, 2]);
     expect(groups.get('ean:4012345678901')).toEqual([1, 3]);
+  });
+
+  it('does not join or refuse a long list with one unreadable EAN text', () => {
+    const rows = Array.from(
+      { length: IMPORT_RECONCILE_GROUP_MAX_ROWS + 1 },
+      (_, index) => row(index + 1, `ART-${index}`, '4,00612E+12'),
+    );
+
+    const groups = collectReconcileKeyGroups(
+      ImportEntityType.SUPPLIER_PRICE_LIST,
+      rows,
+    );
+
+    expect([...groups.values()].every((rowNos) => rowNos.length === 1)).toBe(
+      true,
+    );
+    expect(
+      oversizedRowNosFromImportJobRows(
+        ImportEntityType.SUPPLIER_PRICE_LIST,
+        rows,
+      ).size,
+    ).toBe(0);
   });
 });

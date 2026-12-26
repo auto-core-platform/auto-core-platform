@@ -4,6 +4,7 @@
  */
 import { CATALOG_ITEM_SKU_MAX_LENGTH } from '../inventory/dto/inventory-item-text.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
+import { readableEan } from './supplier-price-list-ean.js';
 import type {
   SupplierPriceListCatalogItem,
   SupplierPriceListMatchContext,
@@ -323,7 +324,7 @@ export function newPartSku(
     return { issue: otherBrandIssue(takenBrand, context) };
   }
   if (!create) return { sku: null };
-  const ean = row.ean?.trim() || null;
+  const ean = readableEan(row.ean);
   const sharedEan = plannedEanIssue(ean, brand, context);
   if (sharedEan) return { issue: sharedEan };
   const articleNo = row.supplier_article_no.trim();
@@ -345,7 +346,8 @@ export function newPartSku(
     };
   }
   context.plannedSkus?.add(sku.toUpperCase());
-  if (ean && !context.plannedEanBrands?.has(ean)) {
+  // A part without a brand says nothing about whose EAN it is.
+  if (ean && brand.name !== null && !context.plannedEanBrands?.has(ean)) {
     context.plannedEanBrands?.set(ean, brand);
   }
   return { sku };
