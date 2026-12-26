@@ -7036,7 +7036,7 @@ model EmployeeLeaveCarryover {
   employee_id          String
   employee             Employee @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
   year                 Int
-  /// Confirmed minutes, before strikes.
+  /// Confirmed carry-over, net of strikes.
   minutes              Int
   /// Rest of year - 1 at confirmation; a different rest today marks the carry-over as outdated.
   source_minutes       Int

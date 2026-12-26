@@ -11,6 +11,7 @@ import {
   balanceYearLots,
   consumeOldestFirst,
   leaveExpiryDate,
+  mergeLots,
   type LeaveLot,
 } from './hr-leave-lots.js';
 
@@ -135,6 +136,24 @@ export async function loadLeaveAccounts(
   );
 }
 
+/**
+ * What is open today. Until the carry-over is confirmed, the old leave is still open in the previous year; it is
+ * converted into this year's working week.
+ */
+export function openLeaveLots(
+  current: LeaveYearAccount,
+  previous: LeaveYearAccount,
+): LeaveLot[] {
+  if (current.carried) return current.openLots;
+  return mergeLots([
+    ...previous.openLots.map((lot) => ({
+      originYear: lot.originYear,
+      minutes: Math.round(lot.minutes * previous.nextYearFactor),
+    })),
+    ...current.openLots,
+  ]);
+}
+
 /** A schedule conversion rescales leave minutes: the year-end records of the converted years follow. */
 export async function rescaleLeaveYearEndRecords(
   tx: Prisma.TransactionClient,
@@ -198,11 +217,10 @@ export async function loadOpenReminder(
     (await loadLeaveAccounts(db, tenantId, [employee], year, country)).get(
       employee.id,
     )!;
-  const current = await account(currentYear);
-  // Until the carry-over is confirmed, the old leave is still open in the previous year.
-  const lots = current.carried
-    ? current.openLots
-    : [...(await account(currentYear - 1)).openLots, ...current.openLots];
+  const lots = openLeaveLots(
+    await account(currentYear),
+    await account(currentYear - 1),
+  );
   const open =
     expiresOn === null ||
     lots.some((lot) => leaveExpiryDate(lot.originYear, country) <= expiresOn);

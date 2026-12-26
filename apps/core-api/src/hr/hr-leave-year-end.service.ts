@@ -17,7 +17,11 @@ import type {
 import { HrIdentityService } from './hr-identity.service.js';
 import { loadLeaveCountry, type LeaveCountry } from './hr-leave.entitlement.js';
 import { lockEmployeeForLeave, toUtcDateOnly } from './hr-leave.helpers.js';
-import { loadLeaveAccounts, type LeaveYearAccount } from './hr-leave-ledger.js';
+import {
+  loadLeaveAccounts,
+  openLeaveLots,
+  type LeaveYearAccount,
+} from './hr-leave-ledger.js';
 import {
   isExpiringSoon,
   leaveExpiryDate,
@@ -151,8 +155,8 @@ export class HrLeaveYearEndService {
   async sendReminder(employeeId: string): Promise<void> {
     this.identityService.assertOwnerAdmin();
     const clock = await this.clock();
-    const { account } = await this.currentAccount(clock, employeeId);
-    const minutes = account.openLots.reduce((sum, lot) => sum + lot.minutes, 0);
+    const lots = await this.openLots(clock, employeeId);
+    const minutes = lots.reduce((sum, lot) => sum + lot.minutes, 0);
     if (minutes <= 0) {
       throw new ConflictException({
         code: 'LEAVE_REMINDER_NOTHING_OPEN',
@@ -166,7 +170,7 @@ export class HrLeaveYearEndService {
         year: clock.currentYear,
         minutes,
         expires_on: toUtcDateOnly(
-          leaveExpiryDate(account.openLots[0].originYear, clock.country),
+          leaveExpiryDate(lots[0].originYear, clock.country),
         ),
         sent_by_user_id: await this.resolveUserId(),
       },
@@ -329,7 +333,11 @@ export class HrLeaveYearEndService {
         proposedMinutes: proposal.minutes,
         carryoverMinutes: to.carryoverMinutes,
         status: carryStatus(from, to, record?.source_minutes),
-        lots: toLotDtos(current.get(employee.id)!, clock),
+        lots: toLotDtos(
+          current.get(employee.id)!,
+          previous.get(employee.id)!,
+          clock,
+        ),
         forfeitures: struck
           .filter((row) => row.employee_id === employee.id)
           .map((row) => ({
@@ -356,16 +364,22 @@ export class HrLeaveYearEndService {
     };
   }
 
-  private async currentAccount(clock: Clock, employeeId: string) {
+  private async openLots(clock: Clock, employeeId: string) {
     const employee = await this.requireEmployee(clock.tenantId, employeeId);
-    const accounts = await loadLeaveAccounts(
-      this.prisma,
-      clock.tenantId,
-      [employee],
-      clock.currentYear,
-      clock.country,
+    const account = async (year: number) =>
+      (
+        await loadLeaveAccounts(
+          this.prisma,
+          clock.tenantId,
+          [employee],
+          year,
+          clock.country,
+        )
+      ).get(employeeId)!;
+    return openLeaveLots(
+      await account(clock.currentYear),
+      await account(clock.currentYear - 1),
     );
-    return { account: accounts.get(employeeId)! };
   }
 
   private async requireEmployee(tenantId: string, employeeId: string) {
@@ -443,15 +457,20 @@ function carryStatus(
   return source.restMinutes > 0 ? 'OPEN' : 'NONE';
 }
 
-function toLotDtos(account: LeaveYearAccount, clock: Clock) {
-  return account.openLots.map((lot) => {
+function toLotDtos(
+  current: LeaveYearAccount,
+  previous: LeaveYearAccount,
+  clock: Clock,
+) {
+  return openLeaveLots(current, previous).map((lot) => {
     const expiresOn = leaveExpiryDate(lot.originYear, clock.country);
     return {
       originYear: lot.originYear,
       minutes: lot.minutes,
       expiresOn,
       expiring: isExpiringSoon(expiresOn, clock.today),
-      strikable: lot.originYear < clock.currentYear,
+      // A strike reduces this year's carry-over, so it has to be confirmed first.
+      strikable: current.carried && lot.originYear < clock.currentYear,
     };
   });
 }

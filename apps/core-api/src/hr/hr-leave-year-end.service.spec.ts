@@ -202,6 +202,35 @@ describe('HrLeaveYearEndService (AUT-3093)', () => {
     ]);
   });
 
+  it('lists and reminds about last year while its carry-over is unconfirmed', async () => {
+    const { db, service, row } = setup();
+    db.site.rows.push({
+      tenant_id: 't1',
+      code: 'MAIN',
+      is_active: true,
+      legal_entity: { country_iso: 'DE' },
+    });
+
+    expect((await row()).lots).toEqual([
+      // Germany: the hint date is 31 March of the following year, flagged six months before.
+      expect.objectContaining({
+        originYear: LAST,
+        minutes: 5 * DAY,
+        expiresOn: `${NOW}-03-31`,
+        expiring: true,
+        strikable: false,
+      }),
+      expect.objectContaining({ originYear: NOW, minutes: 10 * DAY }),
+    ]);
+
+    await service.sendReminder('e1');
+
+    expect(db.employeeLeaveReminder.rows[0]).toMatchObject({
+      minutes: 15 * DAY,
+      expires_on: new Date(Date.UTC(NOW, 2, 31)),
+    });
+  });
+
   it('keeps a strike and a reminder of last year after 1 January', async () => {
     const { db, service, carry, row } = setup();
     await carry();
