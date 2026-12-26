@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import { mockNoEmployees } from './utils/mock-employees'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -46,6 +47,7 @@ async function mockDraftSale(page: Page, figures: Record<string, unknown>, waive
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, vehicle))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => json(route, {}))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
@@ -197,6 +199,7 @@ test('WHEN the waiver is refused THEN the error is shown and the sale stays marg
 
 test('WHEN a demo car is in stock THEN "Verkaufen" is enabled', async ({ page }, testInfo) => {
   await mockDraftSale(page, standardFigures)
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
     json(route, { ...vehicle, inventory_role: 'DEMO' }),
   )

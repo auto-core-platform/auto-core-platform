@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
@@ -67,6 +68,7 @@ for (const width of WIDTHS) {
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
         json(route, { data: [], open_count: 0 }),
       )
+      await mockVehicleNovaStatus(page, VEHICLE_ID)
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, salesVehicle))
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
         json(route, { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 0, totalPages: 0 } }),
@@ -120,6 +122,7 @@ for (const width of WIDTHS) {
       const errors = trackErrors(page)
       await asSales(page)
       await mockNoEmployees(page)
+      await mockVehicleNovaStatus(page, VEHICLE_ID)
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
         json(route, { ...salesVehicle, first_registration_date: '2020-01-02' }),
       )

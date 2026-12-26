@@ -58,6 +58,13 @@
       "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
     },
     {
+      "operationId": "vehicleNovaStatus.record",
+      "owningHook": "useRecordVehicleNovaStatus",
+      "sourceFile": "api/vehicle-nova-status.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Appends a tax-relevant history row with an optional uploaded file; the server validates day, source and file and sets user and time."
+    },
+    {
       "operationId": "vendorCreditNote.create",
       "owningHook": "useCreateVendorCreditNote",
       "sourceFile": "api/vendor-credit-notes.ts",

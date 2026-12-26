@@ -290,7 +290,8 @@
       "save": "Preis speichern",
       "priceSaved": "Einkaufspreis gespeichert",
       "priceFailed": "Der Einkaufspreis konnte nicht gespeichert werden"
-    }
+    },
+    "containedNova": "Enthaltene NoVA (optional)"
   },
   "seller": {
     "label": "Verkäufer",
@@ -917,6 +918,41 @@
   "tax": {
     "margin": "Differenzbesteuerung",
     "standard": "Regelbesteuerung"
+  },
+  "nova": {
+    "title": "NoVA",
+    "statusLabel": "NoVA-Status",
+    "status": {
+      "UNKNOWN": "Unbekannt",
+      "NOT_PAID": "Nicht bezahlt",
+      "PAID": "Bezahlt",
+      "EXEMPT": "Befreit"
+    },
+    "sources": {
+      "PURCHASE": "Einkauf",
+      "OWN_SALE": "Eigener Verkauf",
+      "DEALER_REGISTRATION": "Zulassung auf Händler",
+      "MANUAL": "Manuell erfasst"
+    },
+    "paidOn": "Zahltag",
+    "amount": "Betrag",
+    "source": "Quelle",
+    "reason": "Begründung",
+    "document": "Beleg",
+    "openDocument": "Beleg öffnen",
+    "history": "Verlauf",
+    "change": "NoVA ändern",
+    "save": "NoVA speichern",
+    "cancel": "Abbrechen",
+    "saved": "NoVA-Status gespeichert",
+    "saveFailed": "NoVA-Status nicht gespeichert",
+    "loadFailed": "NoVA-Status nicht geladen",
+    "unknownSaleHint": "NoVA-Status unbekannt – vor dem Verkauf prüfen",
+    "gap": {
+      "paid": "Zahltag und Quelle angeben",
+      "reason": "Begründung eingeben",
+      "values": "Eingaben prüfen"
+    }
   },
   "purchaseContract": {
     "title": "Ankaufvertrag",

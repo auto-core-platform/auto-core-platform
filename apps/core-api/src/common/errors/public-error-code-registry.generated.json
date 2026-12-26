@@ -6170,6 +6170,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOVA_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DOCUMENT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_PAID_DETAILS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NO_CHANGES": {
       "public": true,
       "params": []

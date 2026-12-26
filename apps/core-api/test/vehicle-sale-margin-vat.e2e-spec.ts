@@ -5,6 +5,7 @@ import {
   bookPaintCost,
   useVehicleStockSuite,
   vin,
+  setSuiteCountry,
 } from './helpers/vehicle-stock-suite.js';
 
 /**
@@ -111,12 +112,7 @@ describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
 
   it('uses 19 % for a German selling entity, in the preview, the invoice, the export and the stock report', async () => {
     const vehicleId = await stockWithCosts('VAT-DE');
-    const setCountry = (country_iso: 'AT' | 'DE') =>
-      suite.prisma.legalEntity.updateMany({
-        where: { tenant_id: suite.tenantId },
-        data: { country_iso },
-      });
-    await setCountry('DE');
+    await setSuiteCountry(suite, 'DE');
     try {
       const saleId = await draftSale(vehicleId, 16000);
       const report = await get(
@@ -135,7 +131,7 @@ describe('Vehicle sale margin VAT on the purchase price (e2e)', () => {
         '957.98',
       ]);
     } finally {
-      await setCountry('AT');
+      await setSuiteCountry(suite, 'AT');
     }
   });
 
