@@ -4755,6 +4755,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": {
       "public": true,
       "params": []

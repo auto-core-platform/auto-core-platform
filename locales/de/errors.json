@@ -1107,6 +1107,7 @@
     "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": "Die Zahlung übersteigt den offenen Betrag der Rechnung.",
     "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": "Zahlungen sind nur für gebuchte, noch nicht bezahlte Rechnungen möglich.",
     "PURCHASE_PAYMENT_NOT_FOUND": "Die Zahlung wurde nicht gefunden.",
+    "PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT": "Diese Zahlung gehört zu einer Abbuchung über mehrere Rechnungen oder Gutschriften. Bitte im Bankabgleich die ganze Abbuchung rückgängig machen.",
     "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": "Für ein abweichendes Skonto ist eine Notiz erforderlich.",
     "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": "Das Skonto liegt über dem Skontosatz oder die Skontofrist ist abgelaufen.",
     "PURCHASE_PROFILE_UNSUPPORTED": "Das Exportprofil unterstützt keine Eingangsrechnungen.",

@@ -1107,6 +1107,7 @@
     "PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT": "The payment exceeds the open amount of the bill.",
     "PURCHASE_PAYMENT_INVOICE_NOT_PAYABLE": "Payments can only be recorded on posted, unpaid bills.",
     "PURCHASE_PAYMENT_NOT_FOUND": "The payment was not found.",
+    "PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT": "This payment is part of a bank debit for several bills or credits. Undo the whole debit in the bank reconciliation.",
     "PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED": "A Skonto beyond the rate or deadline needs a note.",
     "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": "The Skonto exceeds the rate of the bill or its deadline has passed.",
     "PURCHASE_PROFILE_UNSUPPORTED": "The export profile does not support purchase bills.",

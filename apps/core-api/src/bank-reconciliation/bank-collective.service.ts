@@ -46,7 +46,51 @@ type BookingContext = {
   access: { tenantId: string; userId: string };
 };
 
-const BILL_LIMIT = 1000;
+const PAGE_SIZE = 500;
+
+/** Every row of a query, read in pages: no bill may be left out because there are many. */
+async function allPages<T extends { id: string }>(
+  read: (page: {
+    take: number;
+    cursor?: { id: string };
+    skip?: number;
+  }) => Promise<T[]>,
+): Promise<T[]> {
+  const all: T[] = [];
+  for (;;) {
+    const afterId = all.at(-1)?.id;
+    const rows = await read({
+      take: PAGE_SIZE,
+      ...(afterId ? { cursor: { id: afterId }, skip: 1 } : {}),
+    });
+    all.push(...rows);
+    if (rows.length < PAGE_SIZE) return all;
+  }
+}
+
+/** What the supplier list and the guess need of an open bill. */
+const SUPPLIER_SELECT = {
+  id: true,
+  vendor_id: true,
+  invoice_number: true,
+  vendor_invoice_number: true,
+  due_date: true,
+  total_amount: true,
+  vendor: { select: { name: true, iban: true } },
+  payments: {
+    where: { cancelled_at: null },
+    select: { amount: true, discount_amount: true },
+  },
+} satisfies Prisma.PurchaseInvoiceSelect;
+
+type SupplierBill = Prisma.PurchaseInvoiceGetPayload<{
+  select: typeof SUPPLIER_SELECT;
+}>;
+
+const byDueDay = (
+  a: { id: string; due_date: Date },
+  b: { id: string; due_date: Date },
+) => a.due_date.getTime() - b.due_date.getTime() || a.id.localeCompare(b.id);
 
 const BILL_INCLUDE = {
   vendor: { select: { name: true, iban: true } },
@@ -106,26 +150,11 @@ export class BankCollectiveService {
     requestedVendorId: string | undefined,
   ): Promise<Omit<BankCollectiveOptionsDto, 'canOverrideSkonto'>> {
     const tenantId = transfer.tenant_id;
-    const rows = await db.purchaseInvoice.findMany({
-      where: {
-        tenant_id: tenantId,
-        status: PurchaseInvoiceStatus.POSTED,
-        AND: [NOT_REVERSED_WHERE, companyWhere(transfer)],
-      },
-      include: BILL_INCLUDE,
-      orderBy: [{ due_date: 'asc' }, { id: 'asc' }],
-      take: BILL_LIMIT,
-    });
-    const open = rows
-      .map((row) => ({
-        row,
-        open: openAmount(row.total_amount, row.payments),
-      }))
-      .filter((bill) => bill.open.gt(0));
+    const open = await this.openBills(db, transfer);
     const vendorId =
       requestedVendorId ?? this.guessVendor(tenantId, transfer, open);
     const vendors = new Map(
-      open.map(({ row }) => [row.vendor_id, row.vendor.name]),
+      open.map((bill) => [bill.vendor_id, bill.vendor.name]),
     );
     const credits = vendorId
       ? await db.vendorCreditNote.findMany({
@@ -138,16 +167,9 @@ export class BankCollectiveService {
           orderBy: [{ credit_date: 'asc' }, { id: 'asc' }],
         })
       : [];
-    const bills = open
-      .filter(({ row }) => row.vendor_id === vendorId)
-      .map(({ row, open: amount }) => ({
-        invoiceId: row.id,
-        number: billNumber(row),
-        numbers: [row.invoice_number, row.vendor_invoice_number],
-        dueDate: row.due_date,
-        open: amount,
-        discount: discountOn(row, transfer.booking_date),
-      }));
+    const bills = vendorId
+      ? await this.supplierBills(db, transfer, vendorId)
+      : [];
     const picked = preselectCollective(transfer, bills, credits);
     return {
       vendors: [...vendors]
@@ -172,15 +194,65 @@ export class BankCollectiveService {
     };
   }
 
+  /** Open bills of all suppliers, oldest due day first. */
+  private async openBills(db: Database, transfer: BankTransaction) {
+    const rows = await allPages((page) =>
+      db.purchaseInvoice.findMany({
+        where: this.postedWhere(transfer),
+        select: SUPPLIER_SELECT,
+        orderBy: { id: 'asc' },
+        ...page,
+      }),
+    );
+    return rows
+      .filter((row) => openAmount(row.total_amount, row.payments).gt(0))
+      .sort(byDueDay);
+  }
+
+  /** The open bills of the chosen supplier, with what the dialog shows per bill. */
+  private async supplierBills(
+    db: Database,
+    transfer: BankTransaction,
+    vendorId: string,
+  ) {
+    const rows = await allPages((page) =>
+      db.purchaseInvoice.findMany({
+        where: { ...this.postedWhere(transfer), vendor_id: vendorId },
+        include: BILL_INCLUDE,
+        orderBy: { id: 'asc' },
+        ...page,
+      }),
+    );
+    return rows
+      .sort(byDueDay)
+      .map((row) => ({
+        invoiceId: row.id,
+        number: billNumber(row),
+        numbers: [row.invoice_number, row.vendor_invoice_number],
+        dueDate: row.due_date,
+        open: openAmount(row.total_amount, row.payments),
+        discount: discountOn(row, transfer.booking_date),
+      }))
+      .filter((bill) => bill.open.gt(0));
+  }
+
+  private postedWhere(transfer: BankTransaction) {
+    return {
+      tenant_id: transfer.tenant_id,
+      status: PurchaseInvoiceStatus.POSTED,
+      AND: [NOT_REVERSED_WHERE, companyWhere(transfer)],
+    } satisfies Prisma.PurchaseInvoiceWhereInput;
+  }
+
   private guessVendor(
     tenantId: string,
     transfer: BankTransaction,
-    open: readonly { row: BillRow }[],
+    open: readonly SupplierBill[],
   ) {
     const secret = readIbanHmacSecret();
     return suggestedVendorId(
       transfer,
-      open.map(({ row }) => ({
+      open.map((row) => ({
         vendorId: row.vendor_id,
         vendorName: row.vendor.name,
         vendorIbanFingerprint: row.vendor.iban

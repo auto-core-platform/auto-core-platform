@@ -71,7 +71,7 @@ describe('planCollective (AUT-4617)', () => {
     const [row] = plan(debit, [bill('a', 100)], [], 'Rundung').rows;
     expect(row.amount.toFixed(2)).toBe(amount);
     expect(row.discount.toFixed(2)).toBe(discount);
-    expect(row.note).toBe('Rest written off: Rundung');
+    expect(row.note).toBe('Rundung');
   });
 
   it('pays one bill in part and leaves it open', () => {

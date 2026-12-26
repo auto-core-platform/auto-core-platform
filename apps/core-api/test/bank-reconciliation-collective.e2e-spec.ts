@@ -223,6 +223,39 @@ describe('Bank reconciliation: one debit pays several bills (e2e, AUT-4617)', ()
     );
   });
 
+  it.each([
+    { name: 'several bills', totals: [100, 200], credited: 0, amount: 300 },
+    { name: 'one bill and a credit', totals: [100], credited: 10, amount: 90 },
+  ])(
+    'refuses to cancel a single payment of a debit over $name',
+    async ({ totals, credited, amount }) => {
+      const vendorId = await vendor();
+      const bills: Bill[] = [];
+      for (const total of totals) bills.push(await bill(vendorId, total));
+      const credits = credited ? [await credit(vendorId, credited)] : [];
+      const transfer = await debit(amount);
+      await request_(transfer.id, vendorId, bills, credits).expect(200);
+
+      const ids = bills.map((b) => b.id);
+      for (const row of await paymentRows(ids)) {
+        const refused = await request(app.getHttpServer())
+          .patch(
+            `/api/purchase-invoices/${row.purchase_invoice_id}/payments/${row.id}/cancel`,
+          )
+          .set('Authorization', admin)
+          .send({ reason: 'Falsch erfasst' })
+          .expect(400);
+        expect(refused.body.code).toBe(
+          'PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT',
+        );
+      }
+      expect(
+        (await paymentRows(ids)).every((p) => p.cancelled_at === null),
+      ).toBe(true);
+      expect((await line(transfer.id)).status).toBe('MATCHED');
+    },
+  );
+
   it('refuses a sum that differs by 12.00 and books nothing', async () => {
     const vendorId = await vendor();
     const bills = [await bill(vendorId, 100), await bill(vendorId, 200)];

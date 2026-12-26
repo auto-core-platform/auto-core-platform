@@ -145,7 +145,8 @@ export function planCollective(input: {
       amount,
       discount,
       creditNoteId: null,
-      note: carries ? `Rest written off: ${input.restReason}` : null,
+      // Shown as entered on the bill page; rest and reason are in the audit entry too.
+      note: carries ? input.restReason : null,
     });
   }
 

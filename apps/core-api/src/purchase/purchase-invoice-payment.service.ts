@@ -185,6 +185,14 @@ export class PurchaseInvoicePaymentService {
         fail(CODES.ALREADY_CANCELLED, 'The payment is already cancelled.');
       }
 
+      if (payment.bank_transaction_id) {
+        await this.assertNotCollective(
+          tx,
+          tenantId,
+          payment.bank_transaction_id,
+        );
+      }
+
       // AUT-4614: the cancellation has its own day, so a payment of a locked month can still be corrected.
       const cancellation = resolveCancellation(
         cancelledOn,
@@ -228,6 +236,27 @@ export class PurchaseInvoicePaymentService {
         await this.reopenBankDebit(tx, tenantId, payment.bank_transaction_id);
       }
     });
+  }
+
+  /** AUT-4617: a debit over several bills or credits is taken back as a whole, in the bank reconciliation. */
+  private async assertNotCollective(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    transactionId: string,
+  ): Promise<void> {
+    const rows = await tx.purchaseInvoicePayment.count({
+      where: {
+        tenant_id: tenantId,
+        bank_transaction_id: transactionId,
+        cancelled_at: null,
+      },
+    });
+    if (rows > 1) {
+      fail(
+        CODES.COLLECTIVE_DEBIT,
+        'The payment is part of a debit for several bills. Undo the whole debit in the bank reconciliation.',
+      );
+    }
   }
 
   /** AUT-2914: a debit whose payment was cancelled here goes back to the open list instead of staying matched. */
