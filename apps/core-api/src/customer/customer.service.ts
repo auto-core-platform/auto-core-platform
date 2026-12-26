@@ -160,6 +160,7 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'VehicleParty',
   'VehicleSale',
   'WorkshopOrder',
+  'WorkshopTask',
 ] as const;
 
 /**
@@ -232,6 +233,7 @@ async function getCustomerReferenceCounts(
     privacyReceipts,
     dunningNotices,
     vehicleDeposits,
+    payerTasks,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -282,6 +284,10 @@ async function getCustomerReferenceCounts(
     prisma.dunningNotice.count({ where: tenantScoped }),
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehicleDeposit.count({ where: tenantScoped }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.workshopTask.count({
+      where: { tenant_id: tenantId, payer_customer_id: customerId },
+    }),
   ]);
   return {
     salesOrders,
@@ -298,7 +304,8 @@ async function getCustomerReferenceCounts(
     loanerBookings,
     tyreSets,
     legacyDocuments,
-    costBearerPayers,
+    // AUT-4587: a task that names this customer as payer keeps it, like a payer setting does.
+    costBearerPayers: costBearerPayers + payerTasks,
     signatureProofs,
     privacyReceipts,
     dunningNotices,

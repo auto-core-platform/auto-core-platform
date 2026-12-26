@@ -7071,6 +7071,10 @@
         "parts"
       ]
     },
+    "WORKSHOP_TASK_PAYER_INVOICED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_TIMEZONE_INVALID": {
       "public": true,
       "params": [],

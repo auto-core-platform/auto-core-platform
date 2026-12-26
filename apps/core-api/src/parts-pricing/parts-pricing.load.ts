@@ -2,6 +2,7 @@ import { CostBearer, Prisma, PriceSource } from '@prisma/client';
 import { toIsoDate } from '../labor/labor-price-group-rate.helpers.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { mostExactPayerRows } from '../invoices/invoice-split.helpers.js';
 import {
   resolvePartsPrice,
   type PriceGroup,
@@ -88,17 +89,27 @@ async function payerGroupId(
       })
     : null;
   const makeId = vehicle?.make_brand_id ?? null;
-  const rows = await db.costBearerPayer.findMany({
-    where: {
-      tenant_id: tenantId,
-      cost_bearer: context.costBearer!,
-      OR: [{ brand_id: null }, ...(makeId ? [{ brand_id: makeId }] : [])],
-    },
-    select: { brand_id: true, parts_price_group_id: true },
-  });
-  const payer =
-    rows.find((row) => makeId !== null && row.brand_id === makeId) ??
-    rows.find((row) => row.brand_id === null);
+  const [rows, site] = await Promise.all([
+    db.costBearerPayer.findMany({
+      where: { tenant_id: tenantId, cost_bearer: context.costBearer! },
+      select: {
+        brand_id: true,
+        legal_entity_id: true,
+        parts_price_group_id: true,
+      },
+    }),
+    context.siteId
+      ? db.site.findFirst({
+          where: { id: context.siteId, tenant_id: tenantId },
+          select: { legal_entity_id: true },
+        })
+      : null,
+  ]);
+  const [payer] = mostExactPayerRows(
+    rows,
+    makeId,
+    site?.legal_entity_id ?? null,
+  );
   return payer?.parts_price_group_id ?? null;
 }
 

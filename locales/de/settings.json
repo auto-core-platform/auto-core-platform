@@ -186,6 +186,8 @@
       "toggleHint": "Pro Kostenträger und Empfänger entsteht eine eigene Rechnung mit eigener Nummer. Interne Arbeit bekommt keine Rechnung. Nur der Inhaber kann das ändern.",
       "ownerOnly": "Nur Inhaber",
       "payers": {
+        "company": "Firma",
+        "allCompanies": "Alle Firmen",
         "title": "Empfänger Garantie und Kulanz",
         "info": "Diesen Empfänger (z. B. Importeur) bekommen Garantie- und Kulanzpositionen. Eine Marke hat Vorrang vor „Alle Marken“. Ohne Empfänger ist die Rechnung gesperrt.",
         "bearer": "Kostenträger",

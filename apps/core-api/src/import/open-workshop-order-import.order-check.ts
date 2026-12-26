@@ -33,6 +33,7 @@ import {
   usesReservedKeyPrefix,
   type OpenOrderLinePayload,
 } from './open-workshop-order-import.types.js';
+import { runningWarrantyWhere } from '../invoices/warranty-payer.helpers.js';
 
 const TYPE = ImportEntityType.OPEN_WORKSHOP_ORDER;
 const ROW_PAGE = 1_000;
@@ -43,7 +44,16 @@ type Scope = { tenantId: string; jobId: string; sourceSystem: string };
 const ORDER_SELECT = {
   id: true,
   order_number: true,
-  vehicle: { select: { make_brand_id: true } },
+  vehicle: {
+    select: {
+      make_brand_id: true,
+      parties: {
+        where: runningWarrantyWhere(),
+        select: { customer_id: true },
+      },
+    },
+  },
+  site: { select: { legal_entity_id: true } },
   tasks: {
     select: {
       cost_bearer: true,
@@ -93,7 +103,15 @@ class OrderSum {
   add(line: BillableLine, bearer: Parameters<typeof payerLaborRate>[0]): void {
     const rate = payerLaborRate(
       bearer,
-      { vehicle_brand_id: this.order.vehicle.make_brand_id },
+      {
+        vehicle_brand_id: this.order.vehicle.make_brand_id,
+        legal_entity_id: this.order.site?.legal_entity_id ?? null,
+        warranty_provider_ids: [
+          ...new Set(
+            this.order.vehicle.parties?.map((party) => party.customer_id),
+          ),
+        ],
+      },
       this.payers,
     );
     this.net = this.net.plus(sumNet(billedNet(line, bearer, rate)));

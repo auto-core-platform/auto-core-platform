@@ -689,7 +689,11 @@ describe('BrandService', () => {
           updateMany: jest.fn(),
         },
         costBearerPayer: {
-          findMany: jest.fn().mockResolvedValue([{ cost_bearer: 'WARRANTY' }]),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              { cost_bearer: 'WARRANTY', legal_entity_id: null },
+            ]),
           deleteMany: jest.fn(),
           updateMany: jest.fn(),
         },
@@ -766,7 +770,7 @@ describe('BrandService', () => {
         where: {
           tenant_id: 'test-tenant-id',
           brand_id: 1,
-          cost_bearer: { in: ['WARRANTY'] },
+          OR: [{ cost_bearer: 'WARRANTY', legal_entity_id: null }],
         },
       });
     });

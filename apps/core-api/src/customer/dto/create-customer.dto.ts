@@ -260,6 +260,15 @@ export class CreateCustomerDto {
   show_parts_discount?: boolean;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'AUT-4587: offered first as payer of warranty and goodwill work.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  is_warranty_payer?: boolean;
+
+  @ApiPropertyOptional({
     type: Object,
     additionalProperties: true,
     description: 'Tenant-defined custom field values keyed by definition key.',

@@ -33,6 +33,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'VehiclePurchase',
   'VehicleSale',
   'WorkshopOrder',
+  'WorkshopTask',
 ] as const;
 
 /** Two dunning blocks become one: an open end wins, else the later date. */
@@ -128,6 +129,10 @@ export async function moveCustomerRecords(
     data: { to_customer_id: targetId },
   });
   await tx.costBearerPayer.updateMany({
+    where: { tenant_id: tenantId, payer_customer_id: sourceId },
+    data: { payer_customer_id: targetId },
+  });
+  await tx.workshopTask.updateMany({
     where: { tenant_id: tenantId, payer_customer_id: sourceId },
     data: { payer_customer_id: targetId },
   });

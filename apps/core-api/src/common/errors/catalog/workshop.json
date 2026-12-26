@@ -371,6 +371,11 @@
     "de": "Kostenträger ist verrechnet. Keine neuen Positionen.",
     "public": true
   },
+  "WORKSHOP_TASK_PAYER_INVOICED": {
+    "en": "Payer is fixed: the invoice is issued.",
+    "de": "Zahler ist fix: Rechnung ist ausgestellt.",
+    "public": true
+  },
   "WORKSHOP_DATE_OUT_OF_RANGE": {
     "en": "The date is outside the allowed period.",
     "de": "Das Datum liegt außerhalb des erlaubten Zeitraums.",

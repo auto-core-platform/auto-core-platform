@@ -96,8 +96,19 @@ function setup(opts: {
     },
     legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
     costBearerPayer: {
-      findMany: jest.fn().mockResolvedValue(opts.payers ?? []),
+      findMany: jest.fn().mockResolvedValue(
+        // A payer of the fixture serves warranty and goodwill alike.
+        (opts.payers ?? []).flatMap((payer) =>
+          [CostBearer.WARRANTY, CostBearer.GOODWILL].map((cost_bearer) => ({
+            cost_bearer,
+            legal_entity_id: null,
+            ...payer,
+          })),
+        ),
+      ),
     },
+    vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+    customer: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       create: jest.fn(async ({ data }: { data: CreateData }) => ({
         id: `inv-${++seq}`,

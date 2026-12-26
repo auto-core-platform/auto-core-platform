@@ -1609,6 +1609,7 @@
     "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} arbeitet gerade daran. Erst die Zeit beenden.",
     "WORKSHOP_TASK_ORDER_INVOICED": "Rechnung bereits ausgestellt: Aufgabe kann nicht gelöscht werden.",
     "WORKSHOP_TASK_PARTS_INCOMPLETE": "Abschließen nicht möglich: Teile noch nicht ausgegeben ({{parts}}). Erst kommissionieren und ausgeben.",
+    "WORKSHOP_TASK_PAYER_INVOICED": "Zahler ist fix: Rechnung ist ausgestellt.",
     "WORKSHOP_TIMEZONE_INVALID": "Die Zeitzone ist ungültig.",
     "WORKSHOP_ZERO_RATE_REASON_REQUIRED": "„{{description}}“ hat 0 % USt. Bitte bei der Position einen Grund angeben.",
     "ZERO_UNIT_PRICE": "Stückpreis null."

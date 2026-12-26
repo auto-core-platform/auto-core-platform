@@ -3,6 +3,7 @@ import { HEADERS_METADATA } from '@nestjs/common/constants.js';
 import { InvoicesController } from '../invoices/invoices.controller.js';
 import type { InvoicePdfService } from '../invoices/invoice-pdf.service.js';
 import type { InvoicePreviewService } from '../invoices/invoice-preview.service.js';
+import type { WarrantyPayerOptionsService } from '../invoices/warranty-payer-options.service.js';
 import type { OrderCostBearerSummaryService } from '../invoices/order-cost-bearer-summary.service.js';
 import type { InvoicesService } from '../invoices/invoices.service.js';
 import type { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
@@ -11,7 +12,12 @@ import type { WarrantyClaimService } from './warranty-claim.service.js';
 
 describe('WarrantyClaimController', () => {
   let controller: WarrantyClaimController;
-  let pdfService: jest.Mocked<Pick<WarrantyClaimPdfService, 'getPdf' | 'requestGeneration' | 'generateNow'>>;
+  let pdfService: jest.Mocked<
+    Pick<
+      WarrantyClaimPdfService,
+      'getPdf' | 'requestGeneration' | 'generateNow'
+    >
+  >;
 
   beforeEach(() => {
     pdfService = {
@@ -52,6 +58,7 @@ describe('WarrantyClaimController', () => {
       {} as unknown as InvoicePdfService,
       {} as unknown as InvoicePreviewService,
       {} as unknown as OrderCostBearerSummaryService,
+      {} as unknown as WarrantyPayerOptionsService,
     );
     const warrantyHeaders = Reflect.getMetadata(
       HEADERS_METADATA,

@@ -223,6 +223,10 @@ export type ImportedOrder = {
   /** Customer the CUSTOMER share is billed to. */
   payer_id: string | null;
   vehicle_brand_id: number | null;
+  /** AUT-4587: company of the order's site; its payer settings count first. */
+  legal_entity_id?: string | null;
+  /** AUT-4587: customers of the warranties running on the vehicle. */
+  warranty_provider_ids?: string[];
   /** Country of the company the site belongs to; it decides which VAT rates exist. */
   tax_country: LegalEntityCountry | null;
 };

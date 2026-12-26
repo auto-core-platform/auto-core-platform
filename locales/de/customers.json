@@ -306,7 +306,8 @@
       "mail_stop": "Werbesperre",
       "privacy_objection": "DSGVO-Widerspruch",
       "parts_price_group_id": "Teilepreisgruppe",
-      "show_parts_discount": "Teilerabatt auf Belegen zeigen"
+      "show_parts_discount": "Teilerabatt auf Belegen zeigen",
+      "is_warranty_payer": "Möglicher Garantiezahler"
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
@@ -401,7 +402,8 @@
       "automatic": "Standardgruppe",
       "none": "Keine",
       "showDiscount": "Teilerabatt auf Belegen zeigen"
-    }
+    },
+    "warrantyPayer": "Möglicher Garantiezahler"
   },
   "activity": {
     "loading": "Verlauf wird geladen…",

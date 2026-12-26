@@ -37,6 +37,8 @@ export type UpdateWorkshopTaskVariables = {
   status?: WorkshopTaskStatus
   mechanicNotes?: string
   costBearer?: CostBearer
+  /** AUT-4587: chosen payer of a warranty or goodwill task; null = the proposal. */
+  payerCustomerId?: string | null
   /** AUT-4204: the claim the task is billed for. */
   warrantyClaimId?: string
   /** AUT-2023: reason to complete the order although its estimate was not approved. */
@@ -96,7 +98,7 @@ export const useUpdateWorkshopTask = () => {
     },
     onSuccess: (_order, variables) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
-      if (variables.costBearer !== undefined) {
+      if (variables.costBearer !== undefined || variables.payerCustomerId !== undefined) {
         queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
         return
       }

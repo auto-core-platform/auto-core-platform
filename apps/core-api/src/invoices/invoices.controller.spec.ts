@@ -29,6 +29,8 @@ const { InvoicePreviewThrottlerGuard } =
   await import('./invoice-preview.throttling.js');
 const { OrderCostBearerSummaryService } =
   await import('./order-cost-bearer-summary.service.js');
+const { WarrantyPayerOptionsService } =
+  await import('./warranty-payer-options.service.js');
 const { TenantContextService } =
   await import('../common/services/tenant-context.service.js');
 
@@ -80,6 +82,10 @@ describe('InvoicesController', () => {
         {
           provide: OrderCostBearerSummaryService,
           useValue: { getSummary: jest.fn() },
+        },
+        {
+          provide: WarrantyPayerOptionsService,
+          useValue: { getOptions: jest.fn() },
         },
         {
           provide: TenantContextService,

@@ -105,6 +105,20 @@ describe('CustomerDialog core fields and "more details"', () => {
     expect(screen.getByText(dialog.requiredHint)).toBeTruthy()
   })
 
+  it('WHEN a customer is marked as possible warranty payer THEN it is saved (AUT-4587)', async () => {
+    const createCustomer = mockApi()
+    renderDialog()
+
+    fireEvent.click(moreTrigger())
+    fireEvent.change(screen.getByLabelText(dialog.lastName), { target: { value: 'Muster' } })
+    fillRequiredCustomerFields()
+    fireEvent.click(screen.getByRole('checkbox', { name: dialog.warrantyPayer }))
+    fireEvent.click(screen.getByRole('button', { name: dialog.createCustomer }))
+
+    await waitFor(() => expect(createCustomer).toHaveBeenCalled())
+    expect(createCustomer.mock.calls[0][0]).toMatchObject({ is_warranty_payer: true })
+  })
+
   it('opens the section on click so every former field stays reachable', () => {
     mockApi()
     renderDialog()

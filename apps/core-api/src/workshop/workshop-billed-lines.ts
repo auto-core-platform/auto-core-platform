@@ -268,13 +268,15 @@ type SplitLine = Parameters<typeof splitGoodwillLine>[0];
 /**
  * AUT-4050: the order is only set to invoiced while no line of an already invoiced cost bearer is missing
  * on its invoice. Bearers without an invoice yet are checked by the draft checks.
+ * AUT-4587: a line on a draft is not missing, its bearer can have one invoice per payer.
  */
 export async function assertNoLineMissingOnIssuedInvoices(
   tx: Prisma.TransactionClient,
   tenantId: string,
   order: {
     id: string;
-    invoices?: Array<{ status: InvoiceStatus }> | null;
+    billing_round?: number | null;
+    invoices?: Array<BillingInvoice & { status: InvoiceStatus }> | null;
     tasks?: Array<
       TaskBearer & {
         line_items?: Array<
@@ -293,6 +295,12 @@ export async function assertNoLineMissingOnIssuedInvoices(
   if (!hasIssued) return;
   const billed = await loadBilledState(tx, tenantId, { id: order.id });
   if (!billed) return;
+  const isDrafted = billedLineFilter({
+    billing_round: order.billing_round,
+    invoices: (order.invoices ?? []).filter(
+      (invoice) => invoice.status === InvoiceStatus.DRAFT,
+    ),
+  });
   const missing = (order.tasks ?? []).flatMap((task) =>
     (task.line_items ?? []).filter(
       (line) =>
@@ -300,7 +308,9 @@ export async function assertNoLineMissingOnIssuedInvoices(
           WorkshopPartLineExecutionStatus.CANCELLED &&
         invoicedParts(task, line).some(
           (bearer) =>
-            billed.bearers.has(bearer) && !billed.isBilled(line.id, bearer),
+            billed.bearers.has(bearer) &&
+            !billed.isBilled(line.id, bearer) &&
+            !isDrafted(line.id, bearer),
         ),
     ),
   );

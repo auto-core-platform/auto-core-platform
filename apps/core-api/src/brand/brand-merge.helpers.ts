@@ -96,16 +96,21 @@ async function moveCostBearerPayers(
 ): Promise<void> {
   const targetPayers = await tx.costBearerPayer.findMany({
     where: { tenant_id: tenantId, brand_id: targetId },
-    select: { cost_bearer: true },
+    select: { cost_bearer: true, legal_entity_id: true },
   });
-  const taken = targetPayers.map((payer) => payer.cost_bearer);
-  await tx.costBearerPayer.deleteMany({
-    where: {
-      tenant_id: tenantId,
-      brand_id: sourceId,
-      cost_bearer: { in: taken },
-    },
-  });
+  // A payer of the source brand loses against the target's for the same bearer and company.
+  if (targetPayers.length > 0) {
+    await tx.costBearerPayer.deleteMany({
+      where: {
+        tenant_id: tenantId,
+        brand_id: sourceId,
+        OR: targetPayers.map(({ cost_bearer, legal_entity_id }) => ({
+          cost_bearer,
+          legal_entity_id,
+        })),
+      },
+    });
+  }
   await tx.costBearerPayer.updateMany({
     where: { tenant_id: tenantId, brand_id: sourceId },
     data: { brand_id: targetId },

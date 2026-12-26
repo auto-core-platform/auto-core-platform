@@ -35,6 +35,7 @@ import { CustomerMoreDetails } from './CustomerMoreDetails'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { CustomerPartsPricingFields } from './CustomerPartsPricingFields'
+import { CustomerWarrantyPayerField } from './CustomerWarrantyPayerField'
 import { CustomerPriceGroupField } from './CustomerPriceGroupField'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 import { useCompanyCountry } from './use-company-country'
@@ -73,6 +74,7 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     address_country: '',
     payment_terms_days: null,
     payment_terms_text: '',
+    is_warranty_payer: false,
 }
 
 /** Edit starts from the customer; create from the defaults (company country), overlaid with `initialValues`. */
@@ -286,6 +288,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <CustomerPaymentTermsFields control={form.control} />
                             <CustomerPriceGroupField control={form.control} enabled={isOpen} />
                             <CustomerPartsPricingFields control={form.control} enabled={isOpen} isNew={!isEdit} />
+                            <CustomerWarrantyPayerField control={form.control} />
                             {canEditBlock ? (
                                 <CustomerDialogBlockFields control={form.control} blockLevel={blockLevel} />
                             ) : null}

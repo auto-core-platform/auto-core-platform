@@ -1609,6 +1609,7 @@
     "WORKSHOP_TASK_LABOR_RUNNING": "{{mechanicName}} is working on this task. End the time first.",
     "WORKSHOP_TASK_ORDER_INVOICED": "The invoice is already issued. The task cannot be deleted.",
     "WORKSHOP_TASK_PARTS_INCOMPLETE": "Cannot complete: parts not yet issued ({{parts}}). Pick and issue them first.",
+    "WORKSHOP_TASK_PAYER_INVOICED": "Payer is fixed: the invoice is issued.",
     "WORKSHOP_TIMEZONE_INVALID": "The time zone is invalid.",
     "WORKSHOP_ZERO_RATE_REASON_REQUIRED": "\"{{description}}\" has 0 % VAT. Please enter a reason on the line.",
     "ZERO_UNIT_PRICE": "Zero unit price."

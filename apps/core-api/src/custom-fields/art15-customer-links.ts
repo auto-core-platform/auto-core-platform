@@ -84,6 +84,10 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'VehicleSale.customer_id': { section: 'vehicle_sales' },
   'WorkshopBookingRequest.customer_name': { section: 'booking_requests' },
   'WorkshopOrder.customer_id': { section: 'workshop_orders' },
+  'WorkshopTask.payer_customer_id': {
+    leftOut:
+      'Which company pays warranty or goodwill work on a task; billing setup, not data about the person beyond the master data.',
+  },
   'WorkshopOrder.bill_to_customer_id': {
     section: 'workshop_orders_billed_to',
   },

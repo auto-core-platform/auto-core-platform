@@ -12,6 +12,7 @@ import {
   type ImportedOrder,
   type ImportedTask,
 } from './open-workshop-order-import.types.js';
+import { runningWarrantyWhere } from '../invoices/warranty-payer.helpers.js';
 
 /** Reads run in the preview and again in the apply transaction. */
 type ParentClient = Pick<
@@ -35,8 +36,21 @@ const ORDER_SELECT = {
   status: true,
   customer_id: true,
   bill_to_customer_id: true,
-  vehicle: { select: { make_brand_id: true } },
-  site: { select: { legal_entity: { select: { country_iso: true } } } },
+  vehicle: {
+    select: {
+      make_brand_id: true,
+      parties: {
+        where: runningWarrantyWhere(),
+        select: { customer_id: true },
+      },
+    },
+  },
+  site: {
+    select: {
+      legal_entity_id: true,
+      legal_entity: { select: { country_iso: true } },
+    },
+  },
   _count: { select: { invoices: true } },
 } satisfies Prisma.WorkshopOrderSelect;
 
@@ -61,6 +75,10 @@ function toImportedOrder(order: StoredOrder): ImportedOrder {
     cancelled: order.status === WorkshopOrderStatus.CANCELLED,
     payer_id: order.bill_to_customer_id ?? order.customer_id,
     vehicle_brand_id: order.vehicle.make_brand_id,
+    legal_entity_id: order.site?.legal_entity_id ?? null,
+    warranty_provider_ids: [
+      ...new Set(order.vehicle.parties?.map((party) => party.customer_id)),
+    ],
     tax_country: order.site?.legal_entity?.country_iso ?? null,
   };
 }
