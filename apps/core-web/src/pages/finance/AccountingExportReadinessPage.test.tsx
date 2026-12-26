@@ -6,6 +6,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { resolvePeriodPreset } from '@/lib/period-presets'
 import * as readinessApi from '@/api/useAccountingExportReadiness'
 import * as siteAdminApi from '@/api/site-admin'
+import * as client from '@/api/client'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -1007,5 +1008,30 @@ describe('AccountingExportReadinessPage', () => {
         Object.keys(deFinance.accountingExportReadiness.blockers).sort(),
       )
     })
+  })
+
+  it('AUT-4531: WHEN a payment row misses a customer account THEN the button repairs its invoice', async () => {
+    const line = { itemId: 'item-1', lineNumber: 1, description: 'Brake Disc', invoiceId: 'inv-9' }
+    mockReadiness({
+      data: {
+        ...readinessResponse,
+        data: [
+          {
+            ...readinessResponse.data[0],
+            id: 'pay-1',
+            kind: 'CUSTOMER_PAYMENT',
+            blockers: [{ code: 'ACCOUNTING_MAPPING_INCOMPLETE', message: 'No debtor account.', lines: [line] }],
+          },
+        ],
+      },
+    })
+    const fetchSpy = vi
+      .spyOn(client, 'fetchWithAuth')
+      .mockResolvedValue(new Response(JSON.stringify({ debtorAccountConfigured: true, lines: [] }), { status: 200 }))
+    renderPage()
+
+    fireEvent.click(screen.getAllByRole('button', { name: deFinance.accountingExportReadiness.missingAccount.action })[0])
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining('/invoices/inv-9/missing-allocations')))
   })
 })

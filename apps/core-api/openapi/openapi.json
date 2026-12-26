@@ -56793,6 +56793,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "invoiceId": {
+            "type": "string",
+            "description": "Invoice of the line, when the blocked document is a payment."
           }
         },
         "required": [

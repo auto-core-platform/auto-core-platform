@@ -58,6 +58,8 @@ export type AccountingExportBlockedLine = {
   /** 1-based position on the document. */
   lineNumber: number;
   description: string;
+  /** Invoice of the line when the blocked document is not that invoice (a customer payment). */
+  invoiceId?: string;
 };
 
 export type AccountingExportLeftOutDocument = {

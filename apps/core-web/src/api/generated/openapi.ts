@@ -17919,6 +17919,8 @@ export interface components {
             /** @description 1-based position on the document. */
             lineNumber: number;
             description: string;
+            /** @description Invoice of the line, when the blocked document is a payment. */
+            invoiceId?: string;
         };
         AccountingExportBlockerDto: {
             code: string;

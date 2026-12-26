@@ -1,15 +1,20 @@
-import { PaymentMethod, type Prisma } from '@prisma/client';
+import { InvoiceStatus, PaymentMethod, type Prisma } from '@prisma/client';
+import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../../sales/helpers/document-line-order.js';
+import { orderItemsBySnapshot } from '../../sales/helpers/invoice-item-snapshot-order.js';
 import {
   journalEntries,
   type JournalEntry,
 } from '../payment-journal/payment-journal-entries.js';
+import { findLinesWithoutAllocation } from './accounting-allocation-backfill.js';
 import { loadJournalSources } from '../payment-journal/payment-journal-queries.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { parseAllocation } from './accounting-export-booking-rows.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import { REVERSAL_SUFFIX } from './accounting-export-write-off-ids.js';
 import type {
+  AccountingExportBlockedLine,
   AccountingExportBlockerCode,
   AccountingExportBookingRow,
   AccountingExportCandidate,
@@ -19,6 +24,9 @@ import type {
  * AUT-4531: customer bank payments, refunds and offsets as bookings of the customer account against the bank or a
  * transit account, with the invoice number as reference. Every payment row and every reversal is written once. Cash
  * and card belong to the register closing; trade-ins and vehicle purchase offsets are booked elsewhere.
+ *
+ * A booking belongs to its value day. When that day was already exported before the booking was recorded (a
+ * reservation deposit credited at the later sale), it belongs to the day it was recorded instead.
  */
 
 type CustomerPaymentKind =
@@ -40,13 +48,25 @@ const PAYMENT_SELECT = {
   id: true,
   site_id: true,
   export_booked_at: true,
+  export_booked_account: true,
   export_reversed_at: true,
   invoice: {
     select: {
       id: true,
       invoice_number: true,
+      status: true,
+      site_id: true,
+      legal_entity_id: true,
       snapshot: true,
-      items: { select: { id: true, accounting_snapshot: true } },
+      items: {
+        select: {
+          id: true,
+          position: true,
+          accounting_snapshot: true,
+          description: true,
+        },
+        orderBy: [...INVOICE_ITEM_LINE_ORDER],
+      },
       customer: {
         select: { company_name: true, first_name: true, last_name: true },
       },
@@ -58,9 +78,76 @@ export type ExportCustomerPayment = Prisma.PaymentGetPayload<{
   select: typeof PAYMENT_SELECT;
 }>;
 
-type PaymentEvent = { entry: JournalEntry; payment: ExportCustomerPayment };
+type PaymentEvent = {
+  entry: JournalEntry;
+  payment: ExportCustomerPayment;
+  day: string;
+};
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
+type ExportRun = {
+  from: string;
+  to: string;
+  createdAt: Date;
+  bankStatement: boolean;
+};
+
+async function loadExportRuns(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+): Promise<ExportRun[]> {
+  const runs = await prisma.accountingExport.findMany({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: {
+      date_from: true,
+      date_to: true,
+      createdAt: true,
+      profile_snapshot: true,
+    },
+  });
+  return runs.map((run) => {
+    const snapshot = run.profile_snapshot as {
+      serializerParams?: { customerPaymentSource?: unknown };
+    } | null;
+    return {
+      from: isoDay(run.date_from),
+      to: isoDay(run.date_to),
+      createdAt: run.createdAt,
+      bankStatement:
+        snapshot?.serializerParams?.customerPaymentSource === 'BANK_STATEMENT',
+    };
+  });
+}
+
+/**
+ * The day the event is booked on: its value day, or the day it was recorded when a run had already written the
+ * value day by then. Runs that leave bank payments to the statement never write them, except a counter entry.
+ */
+export function bookingDayOf(
+  entry: JournalEntry,
+  runs: readonly ExportRun[],
+  writtenByAcp: boolean,
+): string {
+  const always = entry.method === PaymentMethod.CREDIT_OFFSET || writtenByAcp;
+  const late = runs.some(
+    (run) =>
+      (always || !run.bankStatement) &&
+      run.createdAt < entry.recordedAt &&
+      run.from <= entry.valueDate &&
+      entry.valueDate <= run.to,
+  );
+  return late ? entry.recordedDate : entry.valueDate;
+}
+
+/** A counter entry for a booking ACP wrote: always due, on the account of that booking. */
+function countersBooking(
+  entry: JournalEntry,
+  payment: ExportCustomerPayment,
+): boolean {
+  return entry.kind === 'REVERSAL' && payment.export_booked_at !== null;
+}
 
 async function loadPaymentEvents(
   prisma: PrismaService,
@@ -73,31 +160,35 @@ async function loadPaymentEvents(
     where: { tenant_id: tenantId },
     select: { id: true },
   });
-  const period = {
-    from: isoDay(dateFrom),
-    to: isoDay(dateTo),
-    dateBasis: 'value' as const,
-  };
+  const [from, to] = [isoDay(dateFrom), isoDay(dateTo)];
+  // The query also returns what was recorded in the period with an earlier value day.
   const sources = await loadJournalSources(
     prisma,
     { tenantId, legalEntityId, siteIds: sites.map((site) => site.id) },
-    period,
+    { from, to, dateBasis: 'value' },
   );
-  const entries = journalEntries(sources, period).filter(
-    (entry) => KIND_BY_METHOD[entry.method],
-  );
+  const entries = journalEntries(sources, {
+    from: '0000-01-01',
+    to: '9999-12-31',
+    dateBasis: 'value',
+  }).filter((entry) => KIND_BY_METHOD[entry.method]);
   if (entries.length === 0) return [];
-  const payments = await prisma.payment.findMany({
-    where: {
-      tenant_id: tenantId,
-      id: { in: [...new Set(entries.map((entry) => entry.paymentId))] },
-    },
-    select: PAYMENT_SELECT,
-  });
+  const [payments, runs] = await Promise.all([
+    prisma.payment.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: [...new Set(entries.map((entry) => entry.paymentId))] },
+      },
+      select: PAYMENT_SELECT,
+    }),
+    loadExportRuns(prisma, tenantId, legalEntityId),
+  ]);
   const byId = new Map(payments.map((payment) => [payment.id, payment]));
   return entries.flatMap((entry) => {
     const payment = byId.get(entry.paymentId);
-    return payment ? [{ entry, payment }] : [];
+    if (!payment) return [];
+    const day = bookingDayOf(entry, runs, countersBooking(entry, payment));
+    return day >= from && day <= to ? [{ entry, payment, day }] : [];
   });
 }
 
@@ -120,7 +211,11 @@ function debtorAccountOf(invoice: ExportCustomerPayment['invoice']): string {
   );
 }
 
-type Issue = { code: AccountingExportBlockerCode; message: string };
+type Issue = {
+  code: AccountingExportBlockerCode;
+  message: string;
+  line?: AccountingExportBlockedLine;
+};
 
 /** The account the customer account is booked against, or why there is none. */
 function contraAccount(
@@ -158,21 +253,67 @@ function contraAccount(
       };
 }
 
+/**
+ * A missing customer account: lines that can still get one are offered for repair; anything else is beyond repair,
+ * so the payment is left out of the file and reported instead of blocking every later run.
+ */
+function debtorIssues(invoice: ExportCustomerPayment['invoice']): Issue[] {
+  const repairable =
+    invoice.invoice_number &&
+    invoice.site_id &&
+    invoice.legal_entity_id &&
+    (invoice.status === InvoiceStatus.FINALIZED ||
+      invoice.status === InvoiceStatus.ISSUED ||
+      invoice.status === InvoiceStatus.PAID) &&
+    isInvoiceSnapshotV2(invoice.snapshot);
+  const missing = repairable
+    ? findLinesWithoutAllocation(
+        orderItemsBySnapshot(invoice).items,
+        invoice.snapshot,
+      )
+    : [];
+  const number = invoice.invoice_number ?? '';
+  if (missing.length === 0) {
+    return [
+      {
+        code: 'LEGACY_DOCUMENT_UNSUPPORTED',
+        message: `Invoice ${number} has no customer account that can be added; book this payment by hand.`,
+      },
+    ];
+  }
+  return missing.map(({ item, lineNumber }) => ({
+    code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+    message: `Invoice ${number} has no frozen debtor account.`,
+    line: {
+      itemId: item.id,
+      lineNumber,
+      description: item.description ?? '',
+      invoiceId: invoice.id,
+    },
+  }));
+}
+
 function bookingAccounts(
   kind: CustomerPaymentKind,
   invoice: ExportCustomerPayment['invoice'],
   rules: AccountingExportAllocationRules,
+  bookedOn: string | null,
 ): { debtor: string; contra: string; issues: Issue[] } {
   const debtor = debtorAccountOf(invoice);
-  const contra = contraAccount(kind, rules);
-  const issues: Issue[] = 'issue' in contra ? [contra.issue] : [];
+  const contra = bookedOn ? { account: bookedOn } : contraAccount(kind, rules);
+  const account = 'account' in contra ? contra.account : '';
   if (!debtor || !invoice.invoice_number) {
-    issues.push({
-      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
-      message: `Invoice ${invoice.invoice_number ?? ''} has no frozen debtor account.`,
-    });
+    const issues = debtorIssues(invoice);
+    // Beyond repair: no other gap matters, the payment stays out of the file.
+    const beyondRepair = issues[0].code === 'LEGACY_DOCUMENT_UNSUPPORTED';
+    if (!beyondRepair && 'issue' in contra) issues.push(contra.issue);
+    return { debtor, contra: account, issues };
   }
-  return { debtor, contra: 'account' in contra ? contra.account : '', issues };
+  return {
+    debtor,
+    contra: account,
+    issues: 'issue' in contra ? [contra.issue] : [],
+  };
 }
 
 /** Money received credits the customer account (H); money or credit taken from it debits it (S). */
@@ -213,7 +354,7 @@ function partyName(invoice: ExportCustomerPayment['invoice']): string {
 }
 
 export function buildCustomerPaymentCandidate(
-  { entry, payment }: PaymentEvent,
+  { entry, payment, day }: PaymentEvent,
   rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate | null {
   const kind = KIND_BY_METHOD[entry.method]!;
@@ -221,8 +362,10 @@ export function buildCustomerPaymentCandidate(
   const alreadyExported = Boolean(
     reversal ? payment.export_reversed_at : payment.export_booked_at,
   );
-  // One event, one way: the accounting program books the bank statement itself.
+  const counter = countersBooking(entry, payment);
+  // One event, one way: the accounting program books the bank statement itself. What ACP booked, it also counters.
   const fromStatement =
+    !counter &&
     kind !== 'CUSTOMER_OFFSET' &&
     rules.customerPaymentSource === 'BANK_STATEMENT';
   if (fromStatement && !alreadyExported) return null;
@@ -232,9 +375,14 @@ export function buildCustomerPaymentCandidate(
     id: reversal ? `${payment.id}${REVERSAL_SUFFIX}` : payment.id,
     kind,
     number: invoice.invoice_number,
-    date: entry.valueDate,
+    date: day,
   };
-  const accounts = bookingAccounts(kind, invoice, rules);
+  const accounts = bookingAccounts(
+    kind,
+    invoice,
+    rules,
+    counter ? payment.export_booked_account : null,
+  );
   // What an earlier run wrote is never written again, so later settings cannot block it.
   const issues = alreadyExported ? [] : accounts.issues;
   return {
@@ -243,7 +391,7 @@ export function buildCustomerPaymentCandidate(
     invoiceId: invoice.id,
     snapshotHash: computeSnapshotHash({
       id: head.id,
-      date: head.date,
+      date: entry.valueDate,
       amount: entry.amount.toFixed(2),
       invoice: head.number,
     }),
@@ -309,17 +457,26 @@ export async function markCustomerPaymentsExported(
   const written = candidates.filter(
     (candidate) => kinds.includes(candidate.kind) && candidate.rows.length > 0,
   );
-  for (const [field, reversal] of [
-    ['export_booked_at', false],
-    ['export_reversed_at', true],
-  ] as const) {
-    const ids = written
-      .filter((c) => c.id.endsWith(REVERSAL_SUFFIX) === reversal)
-      .map((c) => c.id.replace(REVERSAL_SUFFIX, ''));
-    if (ids.length === 0) continue;
+  // Bookings are grouped by the account written, which a later counter entry uses again.
+  const groups = new Map<string, { account: string | null; ids: string[] }>();
+  for (const candidate of written) {
+    const account = candidate.id.endsWith(REVERSAL_SUFFIX)
+      ? null
+      : candidate.rows[0].revenueAccount;
+    const group = groups.get(account ?? '') ?? { account, ids: [] };
+    group.ids.push(candidate.id.replace(REVERSAL_SUFFIX, ''));
+    groups.set(account ?? '', group);
+  }
+  for (const { account, ids } of groups.values()) {
+    const [field, data] = account
+      ? ([
+          'export_booked_at',
+          { export_booked_at: exportedAt, export_booked_account: account },
+        ] as const)
+      : (['export_reversed_at', { export_reversed_at: exportedAt }] as const);
     const updated = await tx.payment.updateMany({
       where: { tenant_id: tenantId, id: { in: ids }, [field]: null },
-      data: { [field]: exportedAt },
+      data,
     });
     if (updated.count !== ids.length) return false;
   }

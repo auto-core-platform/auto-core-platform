@@ -78,3 +78,5 @@ Wählen Sie im Exportprofil unter **Kundenzahlungen** bei **Bankzahlungen kommen
 - **aus dem Kontoauszug im Buchhaltungsprogramm:** Zahlungen und Auszahlungen werden nicht exportiert.
 
 Verrechnungen werden in beiden Fällen gegen das **Verrechnungskonto Guthaben** exportiert. Solange eine Angabe fehlt, ist der Export für Zeiträume mit solchen Vorgängen gesperrt.
+
+Wird eine Zahlung erfasst, nachdem ihr Monat schon exportiert war (zum Beispiel eine Reservierungsanzahlung, die erst beim Verkauf angerechnet wird), bucht der nächste Export sie am Tag der Erfassung. Ein Storno zu einer exportierten Zahlung wird immer geschrieben, auch wenn die Einstellung inzwischen geändert wurde. Eine Zahlung zu einer Rechnung, die kein Kundenkonto mehr bekommen kann, wird weggelassen und gemeldet; buchen Sie diese von Hand.

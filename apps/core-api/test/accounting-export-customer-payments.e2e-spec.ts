@@ -68,9 +68,8 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
   let entityId: string;
 
   beforeAll(async () => {
-    ({ app, base, prisma, fixture, admin, sales } = await startBankApp(
-      'aut4531',
-    ));
+    ({ app, base, prisma, fixture, admin, sales } =
+      await startBankApp('aut4531'));
     tenantId = fixture.ownership.tenant_id;
     entityId = fixture.ownership.legal_entity_id;
   });
@@ -131,7 +130,11 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
       .send(body)
       .expect((res) => expect(res.status).toBeLessThan(300));
 
-  const pay = (invoiceId: string, amount: string, bookingDate = pastDay(EARLIER, 10)) =>
+  const pay = (
+    invoiceId: string,
+    amount: string,
+    bookingDate = pastDay(EARLIER, 10),
+  ) =>
     post(`/api/invoices/${invoiceId}/transfer-payments`, {
       idempotencyKey: randomUUID(),
       bookingDate,
@@ -335,6 +338,83 @@ describe('Accounting export: customer bank payments (AUT-4531, e2e)', () => {
       },
     ]);
     expect(balanceOf([...booked, ...countered])).toBe(0);
+  });
+
+  it('books a payment recorded after its month was exported in the month it was recorded', async () => {
+    await fromAcp();
+    const early = await invoice('RE-4531-11');
+    await pay(early.id, '120.00');
+    await exportMonth(EARLIER);
+    // A reservation deposit: received in the exported month, credited when the car is invoiced later.
+    await openAccountingExportFinancePeriod(prisma, tenantId);
+    const sold = await invoice('RE-4531-12');
+    await pay(sold.id, '120.00', pastDay(EARLIER, 20));
+    await prisma.accountingExport.updateMany({
+      where: { tenant_id: tenantId },
+      data: { createdAt: new Date(`${pastDay(LATEST, 5)}T10:00:00.000Z`) },
+    });
+    await prisma.payment.updateMany({
+      where: { tenant_id: tenantId, invoice_id: sold.id },
+      data: { createdAt: new Date(`${pastDay(LATEST, 10)}T10:00:00.000Z`) },
+    });
+
+    expect((await preview(EARLIER)).body.rowCount).toBe(0);
+    const bookings = await exportMonth(LATEST);
+
+    expect(bookings).toEqual([
+      expect.objectContaining({
+        side: 'H',
+        amount: '120.00',
+        reference: 'RE-4531-12',
+      }),
+    ]);
+    expect((await preview(LATEST)).body.rowCount).toBe(0);
+  });
+
+  it('counters an exported payment after the source changed to the bank statement', async () => {
+    await fromAcp();
+    const paid = await invoice('RE-4531-13');
+    await pay(paid.id, '120.00');
+    await exportMonth(EARLIER);
+    await useProfile({
+      customerPaymentSource: 'BANK_STATEMENT',
+      customerOffsetAccount: CLEARING,
+    });
+    await reverse(paid.id, pastDay(LATEST, 5));
+
+    expect(await exportMonth(LATEST)).toEqual([
+      {
+        account: DEBTOR,
+        contra: BANK,
+        side: 'S',
+        amount: '120.00',
+        reference: 'RE-4531-13',
+      },
+    ]);
+  });
+
+  it('leaves out a payment on an invoice that can never get a customer account, without blocking', async () => {
+    await fromAcp();
+    // Issued without a version-2 snapshot and without frozen accounts.
+    const legacy = await fixture.invoice('RE-4531-14', 120);
+    await prisma.invoice.update({
+      where: { id: legacy.id },
+      data: { date: new Date(`${INVOICE_DAY}T00:00:00.000Z`) },
+    });
+    await pay(legacy.id, '120.00', pastDay(LATEST, 10));
+
+    const previewed = await preview();
+
+    expect(previewed.body.blockers).toEqual([]);
+    expect(previewed.body.leftOut.documents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'CUSTOMER_PAYMENT',
+          number: 'RE-4531-14',
+          code: 'LEGACY_DOCUMENT_UNSUPPORTED',
+        }),
+      ]),
+    );
   });
 
   it('keeps register payments out of the file', async () => {

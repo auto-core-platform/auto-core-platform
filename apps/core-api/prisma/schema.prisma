@@ -984,6 +984,8 @@ model Payment {
   vehicle_purchase_offsets VehiclePurchasePayment[]
   /// AUT-4531: run that wrote the payment into the booking file; its reversal is marked on its own.
   export_booked_at        DateTime?
+  /// AUT-4531: account the booking was written to; a counter entry uses it again, whatever the profile says by then.
+  export_booked_account   String?
   export_reversed_at      DateTime?
   /// AUT-2915: rest of the invoice written off together with this bank allocation.
   write_off               InvoiceWriteOff?

@@ -78,3 +78,5 @@ In the export profile, under **Customer payments**, choose an option for **Bank 
 - **the bank statement in the accounting program:** payments and refunds are not exported.
 
 Offsets are exported in both cases, against the **credit clearing account**. While a setting is missing, the export is blocked for periods with such events.
+
+If a payment is recorded after its month was already exported (for example a reservation deposit credited at the later sale), the next export books it on the day it was recorded. A counter entry for an exported payment is always written, even after the setting has changed. A payment on an invoice that can no longer get a customer account is left out and reported; book it by hand.
