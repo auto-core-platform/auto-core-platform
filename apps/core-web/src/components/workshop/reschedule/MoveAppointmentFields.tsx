@@ -71,7 +71,7 @@ function MechanicField({ form, target }: { form: MoveAppointmentForm; target: Mo
   const { t } = useTranslation('workshop')
   const canAssign = useCanAssignPlannerMechanic(target.status)
   const { data: resources } = useWorkshopResources()
-  const mechanics = (resources?.mechanics ?? []).filter((row) => row.isActive && row.role === 'MECHANIC')
+  const mechanics = (resources?.mechanics ?? []).filter((row) => row.isActive)
   const currentMissing = target.mechanicId !== null && !mechanics.some((row) => row.id === target.mechanicId)
   return (
     <div className="space-y-1">

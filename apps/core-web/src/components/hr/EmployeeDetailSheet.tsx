@@ -79,11 +79,13 @@ function EmployeeEvidenceSection({ employeeId, visible }: { employeeId: string; 
 
 function EmployeeProductivityDetailSection({
   employeeId,
+  plannable,
   canEdit,
   dirty,
   onDirtyChange,
 }: {
   employeeId: string
+  plannable: boolean
   canEdit: boolean
   dirty: boolean
   onDirtyChange: (dirty: boolean) => void
@@ -91,7 +93,7 @@ function EmployeeProductivityDetailSection({
   const { t } = useTranslation('hr')
   return (
     <EmployeeDetailSection id='productivity' title={t('employees.detailSheet.sections.productivity')} dirty={dirty} lazy>
-      <EmployeeProductivitySection key={employeeId} employeeId={employeeId} canEdit={canEdit} onDirtyChange={onDirtyChange} />
+      <EmployeeProductivitySection key={employeeId} employeeId={employeeId} plannable={plannable} canEdit={canEdit} onDirtyChange={onDirtyChange} />
     </EmployeeDetailSection>
   )
 }
@@ -144,6 +146,7 @@ function EmployeeDetailSections({
 
       <EmployeeProductivityDetailSection
         employeeId={employee.id}
+        plannable={employee.plannable}
         canEdit={canEditMaster}
         dirty={dirty.productivity}
         onDirtyChange={report.productivity}

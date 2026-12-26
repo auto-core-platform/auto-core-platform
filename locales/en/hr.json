@@ -189,6 +189,10 @@
       "title": "Change role of {{name}}?",
       "confirm": "Change role"
     },
+    "unplanDialog": {
+      "title": "Remove {{name}} from planning?",
+      "confirm": "Save"
+    },
     "activateDialog": {
       "title": "Activate {{name}}?",
       "loginLockedNotice": "The linked access is currently locked.",
@@ -203,6 +207,11 @@
       "inactive": "An inactive employee “{{name}}” already exists.",
       "open": "Open",
       "reactivate": "Reactivate"
+    },
+    "plannable": {
+      "label": "Plannable in workshop",
+      "note": "Capacity follows the “Productive” share.",
+      "noCapacity": "Plannable, but 0% capacity."
     },
     "productivity": {
       "current": "Productive today: {{percent}} %",
@@ -705,9 +714,13 @@
         "title_one": "{{name}}: {{count}} planned order in this period",
         "title_other": "{{name}}: {{count}} planned orders in this period",
         "item": "{{orderNumber}}, {{date}} {{time}}",
+        "until": "until {{date}}",
+        "unavailable": "Planned orders could not be checked.",
         "replan": "Reschedule in planner",
         "toast_one": "Booked. {{count}} planned order affected ({{orders}}).",
-        "toast_other": "Booked. {{count}} planned orders affected ({{orders}})."
+        "toast_other": "Booked. {{count}} planned orders affected ({{orders}}).",
+        "toastOwn_one": "{{count}} planned order affected ({{orders}}).",
+        "toastOwn_other": "{{count}} planned orders affected ({{orders}})."
       },
       "type": "Type",
       "typeNoDeduction": "Does not reduce leave.",

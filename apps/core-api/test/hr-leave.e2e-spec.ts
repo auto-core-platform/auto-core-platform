@@ -1833,6 +1833,105 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       });
     });
 
+    it('lists open orders that started before, run at another site or fall into week 10 (AUT-3105)', async () => {
+      const at = (offsetDays: number, time: string) =>
+        new Date(`${addDays(weekMon, offsetDays)}T${time}:00.000Z`);
+      await runWithTenantContext(tenantId, async () => {
+        const customer = await basePrisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            first_name: 'Planned',
+            last_name: 'Orders',
+          },
+        });
+        const vehicle = await basePrisma.vehicle.create({
+          data: {
+            tenant_id: tenantId,
+            customer_id: customer.id,
+            make: 'VW',
+            model: 'Golf',
+            year: 2020,
+          },
+        });
+        const order = (
+          orderNumber: string,
+          siteId: string,
+          fromDay: number,
+          toDay: number,
+          status: 'SCHEDULED' | 'CANCELLED' = 'SCHEDULED',
+        ) =>
+          basePrisma.workshopOrder.create({
+            data: {
+              tenant_id: tenantId,
+              order_number: orderNumber,
+              customer_id: customer.id,
+              vehicle_id: vehicle.id,
+              site_id: siteId,
+              mechanic_id: techEmployeeId,
+              odometer: 1000,
+              fuel_level: 50,
+              status,
+              scheduled_start_at: at(fromDay, '07:00'),
+              scheduled_end_at: at(toDay, '10:00'),
+            },
+          });
+        await order('WO-3105-BEFORE', wienSiteId, -3, 1);
+        await order('WO-3105-GRAZ', grazSiteId, 1, 1);
+        await order('WO-3105-WEEK10', wienSiteId, 64, 64);
+        await order('WO-3105-ENDED', wienSiteId, -4, -3);
+        await order('WO-3105-AFTER', wienSiteId, 70, 70);
+        await order('WO-3105-CANCELLED', wienSiteId, 2, 2, 'CANCELLED');
+        const techUser = await basePrisma.employee.findFirstOrThrow({
+          where: { id: techEmployeeId, tenant_id: tenantId },
+          select: { user_id: true },
+        });
+        await basePrisma.siteMembership.createMany({
+          data: [wienSiteId, grazSiteId].map((siteId) => ({
+            tenant_id: tenantId,
+            user_id: techUser.user_id!,
+            site_id: siteId,
+            is_active: true,
+          })),
+          skipDuplicates: true,
+        });
+      });
+
+      const range = `startOn=${weekMon}&endOn=${addDays(weekMon, 68)}`;
+      const numbers = async (token: string, query: string) => {
+        const response = await request(app.getHttpServer())
+          .get(`/api/hr/leave/planned-orders?${query}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        return response.body.orders.map(
+          (o: { orderNumber: string; siteName: string }) =>
+            `${o.orderNumber}@${o.siteName}`,
+        );
+      };
+      const all = [
+        'WO-3105-BEFORE@Wien',
+        'WO-3105-GRAZ@Graz',
+        'WO-3105-WEEK10@Wien',
+      ];
+
+      await expect(
+        numbers(adminBothToken, `employeeId=${techEmployeeId}&${range}`),
+      ).resolves.toEqual(all);
+      // A site without membership stays invisible.
+      await expect(
+        numbers(adminWienToken, `employeeId=${techEmployeeId}&${range}`),
+      ).resolves.toEqual([all[0], all[2]]);
+      // The mechanic sees the own orders.
+      await expect(numbers(techAuthToken, range)).resolves.toEqual(all);
+      for (const token of [techAuthToken, salesAuthToken]) {
+        await request(app.getHttpServer())
+          .get(
+            `/api/hr/leave/planned-orders?employeeId=${wienEmployeeId}&${range}`,
+          )
+          .set('Authorization', `Bearer ${token}`)
+          .expect(403);
+      }
+    });
+
     it('preview, booking, update and recalculation ignore Graz holidays for a Vienna employee regardless of booker sites', async () => {
       const previewQuery = `employeeId=${wienEmployeeId}&startOn=${weekMon}&endOn=${weekFri}`;
 

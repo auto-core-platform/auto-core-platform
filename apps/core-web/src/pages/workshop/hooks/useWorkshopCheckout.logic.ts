@@ -14,6 +14,7 @@ import type { CheckoutFooterProps } from '../components/CheckoutFooter'
 import { i18n } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
 import { getMissingCustomerFields, type MissingCustomerField } from '@/lib/customer-identity-error'
+import { takesDiscount } from '../components/shared-task-discount'
 
 export interface InvoiceLineDiscountUpdate {
   id: string
@@ -175,11 +176,11 @@ export function getCheckoutCapabilities(params: {
 export function computeTaskLineDiscountOverrides(
   taskId: string,
   value: string,
-  checkoutLineRows: Array<{ taskId: string; rowKey: string }>,
+  checkoutLineRows: Array<{ taskId: string; rowKey: string; lineItem?: { unitPrice: number } }>,
   currentOverrides: Record<string, DiscountState>,
 ): Record<string, DiscountState> {
   const taskLineKeys = checkoutLineRows
-    .filter((lineRow) => lineRow.taskId === taskId)
+    .filter((lineRow) => lineRow.taskId === taskId && takesDiscount(lineRow))
     .map((lineRow) => lineRow.rowKey)
 
   const next = { ...currentOverrides }

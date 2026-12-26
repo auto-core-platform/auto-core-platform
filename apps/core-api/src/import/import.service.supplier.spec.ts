@@ -680,8 +680,8 @@ describe('ImportService supplier price list (characterization)', () => {
             supplier_article_no: 'ART-1',
             cost_price: 100,
             retail_price: 80,
-            old_cost: 50,
-            old_retail: 80,
+            old_cost_price: 50,
+            old_retail_price: 80,
           },
         }),
       ]);
@@ -725,8 +725,8 @@ describe('ImportService supplier price list (characterization)', () => {
             supplier_article_no: 'ART-1',
             cost_price: 55,
             retail_price: 150,
-            old_cost: 50,
-            old_retail: 80,
+            old_cost_price: 50,
+            old_retail_price: 80,
           },
         }),
       ]);

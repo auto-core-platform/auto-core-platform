@@ -13,6 +13,7 @@ import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import type { UpdateWorkshopTaskDto } from './dto/update-workshop-task.dto.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
+import { listDeductionAccounts } from './workshop-deduction-line.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
@@ -332,6 +333,13 @@ export class WorkshopTaskService {
       data,
       meta: { total, page: input.page, page_size: input.pageSize },
     };
+  }
+
+  async listDeductionAccounts() {
+    return listDeductionAccounts(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+    );
   }
 
   createTask(
