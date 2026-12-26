@@ -404,6 +404,61 @@ describe('useDiagnosticsAutosave: notes changed elsewhere (AUT-4382)', () => {
 
     expect(result.current.notesValue).toBe('From the office')
     expect(result.current.notesConflict).toBeNull()
+    expect(result.current.saveState).toBe('idle')
+  })
+
+  /** A save that stays open until the test refuses it. */
+  function slowRefusal() {
+    let refuse: () => void = () => undefined
+    mutateAsync.mockImplementationOnce(() => new Promise((_resolve, reject) => (refuse = () => reject(stale()))))
+    return () => act(async () => refuse())
+  }
+  const sentOntoNewer = () =>
+    mutateAsync.mock.calls.filter(([call]) => call.payload.expectedMechanicNotes === 'From the office')
+
+  it.each([
+    ['is still waiting for the debounce', 0],
+    ['is already queued', DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS],
+  ])('never sends undone text onto the newer notes when it %s', async (_name, wait) => {
+    const refuseFirst = slowRefusal()
+    const { result } = renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes: 'Start' }))
+    act(() => result.current.handleNotesChange('Start X'))
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+    act(() => result.current.handleNotesChange('Start'))
+    await elapse(wait)
+
+    await refuseFirst()
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+
+    expect(sentOntoNewer()).toEqual([])
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(result.current.notesValue).toBe('From the office')
+    expect(result.current.saveState).toBe('idle')
+  })
+
+  it.each([
+    ['discarded', undefined],
+    ['merged', 'From the office and C'],
+  ])('sends no waiting text after the own one was %s', async (_name, choice) => {
+    const refuseA = slowRefusal()
+    const refuseB = slowRefusal()
+    const { result } = renderHook(() => useDiagnosticsAutosave({ taskId: TASK_ID, initialNotes: 'Start' }))
+    for (const text of ['A', 'B', 'C']) {
+      act(() => result.current.handleNotesChange(text))
+      await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+    }
+    await refuseA()
+    expect(result.current.notesConflict).not.toBeNull()
+
+    await act(async () => result.current.resolveConflict(choice))
+    await refuseB()
+    await elapse(DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+
+    expect(sentOntoNewer()).toEqual(choice ? [[payload(choice, 'From the office')]] : [])
+    expect(mutateAsync).toHaveBeenCalledTimes(choice ? 3 : 2)
+    expect(result.current.notesValue).toBe(choice ?? 'From the office')
+    expect(result.current.notesConflict).toBeNull()
+    expect(result.current.saveState).toBe(choice ? 'saved' : 'idle')
   })
 
   it('saves again without a question when the newer notes are an own save whose answer was lost', async () => {

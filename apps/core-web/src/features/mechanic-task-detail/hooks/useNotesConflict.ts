@@ -8,8 +8,11 @@ import type { MechanicNotesDraft } from './useMechanicNotesDraft'
 /** The notes changed elsewhere: what the own text started from and what the server holds now. */
 export type NotesConflict = { base: string; theirs: string }
 
-/** `retry`: the newer notes were an own save; `taken`: nothing own to keep; `kept`: the mechanic decides. */
-export type RefusedSaveOutcome = 'retry' | 'taken' | 'kept' | 'unknown'
+/**
+ * `retry`: the newer notes were an own save; `taken`: nothing own to keep; `kept`: the mechanic decides;
+ * `superseded`: decided in the meantime.
+ */
+export type RefusedSaveOutcome = 'retry' | 'taken' | 'kept' | 'superseded' | 'unknown'
 
 type UseNotesConflictOptions = {
   taskId: string
@@ -35,6 +38,14 @@ export function useNotesConflict({
   const fetchLatest = useFetchLatestMechanicNotes()
   const [conflict, setConflict] = useState<NotesConflict | null>(null)
   const mountedRef = useRef(true)
+  // Counts the times the server notes were taken over or a choice was made; saves from before are void.
+  const epochRef = useRef(0)
+
+  /** Voids every waiting save: its text belongs to notes that no longer apply. */
+  const supersede = useCallback(() => {
+    epochRef.current += 1
+    cancelPendingSave()
+  }, [cancelPendingSave])
 
   useEffect(() => {
     mountedRef.current = true
@@ -53,11 +64,12 @@ export function useNotesConflict({
 
   /** Shows the server notes in the field and drops the own text. */
   const takeServerNotes = useCallback((text: string) => {
+    supersede()
     serverNotesRef.current = text
     showText(text)
     draft.clear()
     setSaveState('idle')
-  }, [draft, serverNotesRef, showText, setSaveState])
+  }, [supersede, draft, serverNotesRef, showText, setSaveState])
 
   /** Keeps the own text next to the newer notes. */
   const hold = useCallback((next: NotesConflict) => {
@@ -68,12 +80,14 @@ export function useNotesConflict({
   /** `ownUnconfirmed`: texts sent from here whose answer was lost. */
   const onRefused = useCallback(
     async (ownUnconfirmed: ReadonlySet<string>): Promise<RefusedSaveOutcome> => {
+      const epoch = epochRef.current
       let theirs: string
       try {
         theirs = await fetchLatest(taskId)
       } catch {
         return 'unknown'
       }
+      if (epoch !== epochRef.current) return 'superseded'
       const base = serverNotesRef.current
       if (ownUnconfirmed.has(theirs)) {
         serverNotesRef.current = theirs
@@ -93,7 +107,10 @@ export function useNotesConflict({
     [fetchLatest, taskId, serverNotesRef, notesValueRef, takeServerNotes, hold, t],
   )
 
-  const close = useCallback(() => setConflict(null), [])
+  const close = useCallback(() => {
+    supersede()
+    setConflict(null)
+  }, [supersede])
 
-  return { conflict, hold, close, onRefused, showText, takeServerNotes }
+  return { conflict, hold, close, onRefused, showText, takeServerNotes, epochRef }
 }

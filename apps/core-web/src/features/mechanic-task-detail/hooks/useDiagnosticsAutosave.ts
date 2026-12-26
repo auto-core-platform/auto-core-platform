@@ -72,7 +72,7 @@ export function useDiagnosticsAutosave({
 
   const { cancelPendingSave, scheduleSave } = useDebouncedSave()
 
-  const { conflict, hold, close, onRefused, showText, takeServerNotes } = useNotesConflict({
+  const { conflict, hold, close, onRefused, showText, takeServerNotes, epochRef } = useNotesConflict({
     taskId,
     draft,
     notesValueRef,
@@ -84,6 +84,7 @@ export function useDiagnosticsAutosave({
 
   const { persist, flushAndSaveNotes: saveCurrentNotes, flushPendingNotes } = useNotesSaveQueue({
     onRefused,
+    epochRef,
     taskId,
     notesValueRef,
     serverNotesRef,
