@@ -46,6 +46,11 @@ import {
   newCustomerPartsPriceGroup,
 } from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
+import {
+  assertNoCustomerFieldConflict,
+  customerHistoryWrite,
+} from './customer-field-changes.js';
+import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
 import { mapEmailTaken } from './customer-email-taken.js';
 import { customerNotFound } from './customer-not-found.js';
 import {
@@ -694,17 +699,11 @@ export class CustomerService {
 
     const updated = await mapEmailTaken(
       () =>
-        customFieldsIncoming !== undefined && this.customFields
-          ? this.updateWithLockedCustomFields(
-              id,
-              customFieldsIncoming,
-              this.customFields,
-              buildData,
-            )
-          : this.prisma.customer.update({
-              where: { id },
-              data: buildData(),
-            }),
+        this.writeLocked(id, tenantId, {
+          customFields: customFieldsIncoming,
+          expected: updateCustomerDto.expected_values,
+          buildData,
+        }),
       this.prisma,
       tenantId,
       updateCustomerDto.email,
@@ -723,36 +722,66 @@ export class CustomerService {
     if (!existing) {
       throw customerNotFound();
     }
-    const write = withImpliedPaymentMode(terms, existing);
-    const updated = await this.prisma.customer.update({
-      where: { id, tenant_id: tenantId },
-      data: {
+    const { expected_values: expected, ...sent } = terms;
+    const write = withImpliedPaymentMode(sent, existing);
+    const updated = await this.writeLocked(id, tenantId, {
+      expected,
+      buildData: () => ({
         payment_terms_days: write.payment_terms_days,
         payment_terms_text: write.payment_terms_text,
         payment_mode: write.payment_mode,
         credit_limit: write.credit_limit,
-      },
+      }),
     });
     return this.maskCustomerCustomFields(updated);
   }
 
-  /** Lock, merge and write custom_fields in one transaction (no lost updates). */
-  private updateWithLockedCustomFields(
+  /**
+   * Lock, check and write in one transaction: merged custom_fields lose no parallel write, a field somebody else
+   * changed since the editor saw it refuses the save (AUT-4447), and the old values go to the history.
+   */
+  private writeLocked(
     id: string,
-    incoming: Record<string, unknown>,
-    customFields: CustomFieldsService,
-    buildData: (
-      validated: Prisma.InputJsonValue,
-    ) => Prisma.CustomerUncheckedUpdateInput,
+    tenantId: string,
+    write: {
+      customFields?: Record<string, unknown>;
+      expected?: Record<string, unknown>;
+      buildData: (
+        validated?: Prisma.InputJsonValue,
+      ) => Prisma.CustomerUncheckedUpdateInput;
+    },
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const validated = await customFields.prepareEntityCustomFieldsWriteInTx(
-        tx,
-        CustomFieldEntity.CUSTOMER,
-        id,
-        incoming,
+      let validated: Prisma.InputJsonValue | undefined;
+      // The custom-fields helper takes the row lock itself.
+      if (write.customFields !== undefined && this.customFields) {
+        validated = await this.customFields.prepareEntityCustomFieldsWriteInTx(
+          tx,
+          CustomFieldEntity.CUSTOMER,
+          id,
+          write.customFields,
+        );
+      } else {
+        await lockSingleTenantTableRow(tx, 'customers', tenantId, id);
+      }
+      const stored = await tx.customer.findFirst({
+        where: { id, tenant_id: tenantId },
+        omit: { field_history: false },
+      });
+      if (!stored) {
+        throw customerNotFound();
+      }
+      const data = write.buildData(validated);
+      assertNoCustomerFieldConflict(
+        stored,
+        data,
+        write.customFields,
+        write.expected,
       );
-      return tx.customer.update({ where: { id }, data: buildData(validated) });
+      return tx.customer.update({
+        where: { id },
+        data: { ...data, ...customerHistoryWrite(stored, data) },
+      });
     });
   }
 

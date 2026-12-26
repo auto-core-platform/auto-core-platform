@@ -758,7 +758,8 @@
       "from": "Von",
       "to": "Bis"
     },
-    "retiredOption": "{{value}} (nicht mehr wählbar)"
+    "retiredOption": "{{value}} (nicht mehr wählbar)",
+    "kept": "Nicht überschrieben."
   },
   "legacyHistory": {
     "banner": "Altbeleg aus Vorsystem, nicht in ACP erstellt",

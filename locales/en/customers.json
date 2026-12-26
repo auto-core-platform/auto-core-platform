@@ -449,7 +449,8 @@
       "customer_note": "Note",
       "task": "Task",
       "audit": "Change history"
-    }
+    },
+    "valueChange": "{{field}}: {{from}} → {{to}}"
   },
   "notes": {
     "title": "Customer Notes",
@@ -832,5 +833,15 @@
     "save": "Save",
     "saved": "Saved",
     "saveFailed": "Could not save"
+  },
+  "conflict": {
+    "title": "Changed in the meantime",
+    "theirs": "Saved now",
+    "mine": "Your entry",
+    "keepTheirs": "Keep saved",
+    "keepMine": "Save my entry",
+    "kept": "Not overwritten.",
+    "yes": "Yes",
+    "no": "No"
   }
 }

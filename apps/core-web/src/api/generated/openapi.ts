@@ -19353,6 +19353,10 @@ export interface components {
                 [key: string]: unknown;
             };
             contact_email_ok?: boolean;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
         };
         UpdateCustomerPaymentTermsDto: {
             payment_terms_days?: number | null;
@@ -19361,6 +19365,10 @@ export interface components {
             payment_mode?: components["schemas"]["CustomerPaymentMode"];
             /** @description Credit limit, gross; null removes it. */
             credit_limit?: number | null;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
         };
         ErasureBlockerPageDto: {
             id: string;

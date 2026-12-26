@@ -83,6 +83,7 @@ function foundSalesOrder(
       erasure_requested_by_user_id: null,
       erasure_response_due_at: null,
       erasure_response_completed_at: null,
+      field_history: null,
       custom_fields: {},
       createdAt: new Date(),
       updatedAt: new Date(),

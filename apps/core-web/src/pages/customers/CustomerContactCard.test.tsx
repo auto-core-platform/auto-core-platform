@@ -111,7 +111,7 @@ describe('CustomerContactCard', () => {
     fireEvent.change(input, { target: { value: '+43 1 5550000' } })
     fireEvent.keyDown(input, { key: 'Enter' })
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { phone: '+43 1 5550000' } }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { phone: '+43 1 5550000' }, seen: expect.any(Object) }))
   })
 
   it('marks an empty Ort as needed for orders and the card as incomplete, and saves the empty value (AUT-2711)', async () => {
@@ -125,7 +125,7 @@ describe('CustomerContactCard', () => {
     const input = screen.getByLabelText(deCustomers.detail.aria.city)
     fireEvent.change(input, { target: { value: '' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { address_city: '' } }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { address_city: '' }, seen: expect.any(Object) }))
 
     rerender(<CustomerContactCard customer={{ ...CUSTOMER, address_city: '' } as never} />)
     expect(screen.getByTestId('address_city-needed-for-orders')).toHaveTextContent(deCustomers.detail.neededForOrders)
@@ -289,7 +289,7 @@ describe('CustomerContactCard', () => {
       fireEvent.click(await screen.findByRole('button', { name: deCommon.dataTable.loading.retry }))
 
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
-      expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'cust-1', data: { address_city: 'Bratislava' } })
+      expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'cust-1', data: { address_city: 'Bratislava' }, seen: expect.any(Object) })
       await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     })
 
@@ -489,7 +489,7 @@ describe('CustomerContactCard', () => {
       expect(box).toHaveAttribute('aria-checked', String(stored))
       fireEvent.click(box)
 
-      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { contact_email_ok: sent } })
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { contact_email_ok: sent }, seen: expect.any(Object) })
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deCustomers.detail.updated))
     })
 

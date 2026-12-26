@@ -1,6 +1,7 @@
 import { NotificationChannel, NotificationRecipientKind } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { findErasedCustomerIds } from '../../audit/audit-erased-customers.js';
+import { customerChangesForAuditDiff } from '../customer-field-changes.js';
 import {
   buildErasedAuditSummary,
   buildRedactedAuditSummary,
@@ -513,6 +514,14 @@ function createAuditLogAdapter(
       const erased =
         (await findErasedCustomerIds(prisma, ctx.tenantId, [ctx.customerId]))
           .size > 0;
+      const history = erased
+        ? null
+        : (
+            await prisma.customer.findFirst({
+              where: { id: ctx.customerId, tenant_id: ctx.tenantId },
+              select: { field_history: true },
+            })
+          )?.field_history;
       return rows.map((row) => ({
         id: row.id,
         type: 'audit',
@@ -522,7 +531,10 @@ function createAuditLogAdapter(
         ref_link: null,
         summary: erased
           ? buildErasedAuditSummary(row)
-          : buildRedactedAuditSummary(row),
+          : {
+              ...buildRedactedAuditSummary(row),
+              values: customerChangesForAuditDiff(history, row.diff),
+            },
       }));
     },
   };

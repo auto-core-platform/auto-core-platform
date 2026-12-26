@@ -3881,6 +3881,8 @@ model Customer {
   erasure_requested_by_user_id  String?
   erasure_response_due_at       DateTime?
   erasure_response_completed_at DateTime?
+  /// AUT-4447: old and new values of the last saves, for the customer history. Cleared by an erasure.
+  field_history                 Json?
   custom_fields              Json                              @default("{}")
 
   createdAt DateTime @default(now())

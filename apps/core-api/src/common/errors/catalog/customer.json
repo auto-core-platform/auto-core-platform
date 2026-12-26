@@ -54,6 +54,11 @@
     "de": "Für diesen Kunden dürfen keine neuen Aufträge oder Kostenvoranschläge angelegt werden, da eine Vollsperre aktiv ist.",
     "public": true
   },
+  "CUSTOMER_FIELD_CONFLICT": {
+    "en": "Changed by someone else in the meantime.",
+    "de": "Inzwischen von jemand anderem geändert.",
+    "public": true
+  },
   "CUSTOMER_PAYER_BLOCKED_ORDERS": {
     "en": "The payer {{name}} is fully blocked. Choose another payer.",
     "de": "Der Rechnungsempfänger {{name}} hat eine Vollsperre. Bitte einen anderen Zahler wählen.",
