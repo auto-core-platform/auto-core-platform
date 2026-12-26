@@ -10619,6 +10619,7 @@
             "name": "customerId",
             "required": false,
             "in": "query",
+            "description": "Without customerId, invoiceId or recent=true: 400.",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -10631,6 +10632,18 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "recent",
+            "required": false,
+            "in": "query",
+            "description": "Latest notices of all customers (work list of the page).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           }
         ],
@@ -10862,6 +10875,26 @@
             }
           },
           {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -11032,6 +11065,26 @@
             }
           },
           {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -11177,6 +11230,26 @@
             "schema": {
               "example": "2026-12-31",
               "type": "string"
+            }
+          },
+          {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
             }
           },
           {
@@ -11400,6 +11473,26 @@
             "schema": {
               "example": "2026-12-31",
               "type": "string"
+            }
+          },
+          {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
             }
           },
           {
@@ -14273,6 +14366,34 @@
       }
     },
     "/api/dunning/customers/{customerId}/block": {
+      "get": {
+        "operationId": "DunningBlockController_getCustomerBlock",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      },
       "put": {
         "operationId": "DunningBlockController_setCustomerBlock",
         "parameters": [
@@ -14341,6 +14462,34 @@
       }
     },
     "/api/dunning/invoices/{invoiceId}/block": {
+      "get": {
+        "operationId": "DunningBlockController_getInvoiceBlock",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      },
       "put": {
         "operationId": "DunningBlockController_setInvoiceBlock",
         "parameters": [
@@ -65175,6 +65324,10 @@
               "$ref": "#/components/schemas/DunningNoticePositionDto"
             }
           },
+          "customerName": {
+            "type": "string",
+            "description": "As printed on the letter."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -65221,6 +65374,7 @@
           "fee",
           "total",
           "positions",
+          "customerName",
           "status",
           "sentAt",
           "sentChannel",
@@ -65251,6 +65405,13 @@
           "reason": {
             "type": "string",
             "maxLength": 500
+          },
+          "expectedStatus": {
+            "type": "string",
+            "enum": [
+              "APPROVED"
+            ],
+            "description": "Undo of an approval: fails with 409 once the notice was marked sent."
           }
         },
         "required": [
@@ -65401,6 +65562,14 @@
             "type": "string",
             "example": "82.00",
             "description": "Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item."
+          },
+          "dunningLevel": {
+            "type": "number",
+            "description": "Level of the last sent notice (0 = none); only while dunning is on."
+          },
+          "dunningBlocked": {
+            "type": "boolean",
+            "description": "Invoice or customer block is active; only while dunning is on."
           }
         },
         "required": [
@@ -70006,23 +70175,6 @@
           "OTHER"
         ]
       },
-      "SetDunningBlockDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DunningBlockReason"
-              }
-            ]
-          },
-          "blockUntil": {
-            "type": "object",
-            "description": "Block ends after this calendar day (YYYY-MM-DD).",
-            "nullable": true
-          }
-        }
-      },
       "DunningBlockStateDto": {
         "type": "object",
         "properties": {
@@ -70048,6 +70200,23 @@
           "reason",
           "blockUntil"
         ]
+      },
+      "SetDunningBlockDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DunningBlockReason"
+              }
+            ]
+          },
+          "blockUntil": {
+            "type": "object",
+            "description": "Block ends after this calendar day (YYYY-MM-DD).",
+            "nullable": true
+          }
+        }
       },
       "CreateBrandDto": {
         "type": "object",
@@ -100834,6 +101003,9 @@
           "canCollectPayment": {
             "type": "boolean"
           },
+          "canApproveDunning": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -100860,6 +101032,7 @@
           "role",
           "isActive",
           "canCollectPayment",
+          "canApproveDunning",
           "invitationStatus",
           "createdAt",
           "updatedAt"
@@ -100971,6 +101144,9 @@
           "canCollectPayment": {
             "type": "boolean"
           },
+          "canApproveDunning": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -101006,6 +101182,7 @@
           "role",
           "isActive",
           "canCollectPayment",
+          "canApproveDunning",
           "invitationStatus",
           "createdAt",
           "updatedAt",
@@ -101043,6 +101220,10 @@
           "canCollectPayment": {
             "type": "boolean",
             "description": "Right to collect cash and card payments; only kept for SALES members."
+          },
+          "canApproveDunning": {
+            "type": "boolean",
+            "description": "Right to approve dunning notices; only kept for ACCOUNTING members."
           }
         }
       },

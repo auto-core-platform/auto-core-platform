@@ -86,8 +86,19 @@ export class DunningNoticeStatusService {
   }
 
   /** The record stays; a sent notice gives its level back to the earlier ones. */
-  cancel(id: string, reason: string): Promise<DunningNoticeRecordDto> {
+  cancel(
+    id: string,
+    reason: string,
+    expectedStatus?: 'APPROVED',
+  ): Promise<DunningNoticeRecordDto> {
     return this.change(id, async (scope, notice) => {
+      // Undo of an approval must not take back a letter that has gone out meanwhile.
+      if (expectedStatus && notice.sent_at) {
+        throw new ConflictException({
+          code: 'DUNNING_NOTICE_ALREADY_SENT',
+          message: 'This dunning notice is already marked as sent.',
+        });
+      }
       await this.assertNoLaterNotice(scope, notice.id);
       const cancelled = await scope.tx.dunningNotice.update({
         where: { id: notice.id },

@@ -531,7 +531,7 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'DunningNoticeStatusController.history': op(
     'finance.dunning.run',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'DunningNoticeStatusController.send': op(
@@ -551,7 +551,7 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'DunningNoticePdfController.download': op(
     'finance.dunning.run',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'DunningProposalController.dueSummary': op(
@@ -562,7 +562,7 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'DunningProposalController.proposal': op(
     'finance.dunning.run',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'FinanceController.getRevenueGroups': op(
@@ -1045,27 +1045,37 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'DunningBlockController.getCustomerBlock': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'DunningBlockController.getInvoiceBlock': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'DunningBlockController.setCustomerBlock': op(
     'finance.dunning.block.update',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'DunningBlockController.clearCustomerBlock': op(
     'finance.dunning.block.update',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'DunningBlockController.setInvoiceBlock': op(
     'finance.dunning.block.update',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'DunningBlockController.clearInvoiceBlock': op(
     'finance.dunning.block.update',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),

@@ -184,19 +184,80 @@ describe('Dunning notice status and level progression (e2e)', () => {
     await cancel(notice.id).expect(200);
   });
 
-  it('allows Owner/Admin only', async () => {
+  it('lets accounting read the history but not send or cancel; SALES gets 403', async () => {
     const id = randomUUID();
+    await history({ customerId: id }, accounting).expect(200);
+    await history({ customerId: id }, sales).expect(403);
     for (const auth of [accounting, sales]) {
-      await history({ customerId: id }, auth).expect(403);
       await send(id, auth).expect(403);
       await cancel(id, 'x', auth).expect(403);
     }
+  });
+
+  it('lists the latest notices with the customer name (work list)', async () => {
+    const { customerId, invoiceId } = await dunnable();
+    const notice = await approve(invoiceId, 1);
+    const listed = await history({ recent: 'true' }).expect(200);
+    expect(listed.body[0]).toMatchObject({ id: notice.id, customerId });
+    expect(listed.body[0].customerName).not.toBe('');
+  });
+
+  it('refuses to undo an approval once the notice was marked sent', async () => {
+    const { invoiceId } = await dunnable();
+    const notice = await approve(invoiceId, 1);
+    await send(notice.id).expect(200);
+    const undo = await http()
+      .post(`/api/finance/dunning/notices/${notice.id}/cancel`)
+      .set('Authorization', admin)
+      .send({ reason: 'Undo', expectedStatus: 'APPROVED' })
+      .expect(409);
+    expect(undo.body.code).toBe('DUNNING_NOTICE_ALREADY_SENT');
+  });
+
+  it('shows level and block in the open items only while dunning is on', async () => {
+    const { invoiceId } = await dunnable();
+    await send((await approve(invoiceId, 1)).id).expect(200);
+    const items = async (query: Record<string, string>) =>
+      (
+        await http()
+          .get('/api/finance/receivables')
+          .query(query)
+          .set('Authorization', admin)
+          .expect(200)
+      ).body.data as Array<Record<string, unknown>>;
+    const row = async (query: Record<string, string> = {}) =>
+      (await items({ limit: '100', ...query })).find(
+        (entry) => entry.id === invoiceId,
+      );
+
+    expect(await row({ dunningLevel: '1' })).toMatchObject({
+      dunningLevel: 1,
+      dunningBlocked: false,
+    });
+    expect(await row({ dunningLevel: '2' })).toBeUndefined();
+    expect(await row({ dunningBlocked: 'true' })).toBeUndefined();
+    await http()
+      .put(`/api/dunning/invoices/${invoiceId}/block`)
+      .set('Authorization', accounting)
+      .send({ reason: 'COMPLAINT' })
+      .expect(200);
+    expect(await row({ dunningBlocked: 'true' })).toMatchObject({
+      dunningBlocked: true,
+    });
+
+    await setDunning(false);
+    const off = await row({ dunningLevel: '2' });
+    expect(off).toBeDefined();
+    expect(off).not.toHaveProperty('dunningLevel');
+    expect(off).not.toHaveProperty('dunningBlocked');
+    await setDunning(true);
   });
 
   it('refuses unknown notices, invalid input and repeated transitions', async () => {
     const { invoiceId } = await dunnable();
     const notice = await approve(invoiceId, 1);
     await history({}).expect(400);
+    await history({ recent: 'yes' }).expect(400);
     await send(randomUUID()).expect(404);
     await cancel(randomUUID()).expect(404);
     await http()
@@ -365,7 +426,7 @@ describe('Dunning notice status and level progression (e2e)', () => {
     const { customerId, invoiceId } = await dunnable();
     await send((await approve(invoiceId, 1)).id).expect(200);
     expect(await timeline(customerId)).toHaveLength(1);
-    expect(await timeline(customerId, accounting)).toEqual([]);
+    expect(await timeline(customerId, sales)).toEqual([]);
   });
 
   it('shows a sent notice in the customer timeline, not an approved one', async () => {

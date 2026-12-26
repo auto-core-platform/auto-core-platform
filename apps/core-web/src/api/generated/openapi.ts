@@ -4554,7 +4554,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DunningBlockController_getCustomerBlock"];
         put: operations["DunningBlockController_setCustomerBlock"];
         post?: never;
         delete: operations["DunningBlockController_clearCustomerBlock"];
@@ -4570,7 +4570,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["DunningBlockController_getInvoiceBlock"];
         put: operations["DunningBlockController_setInvoiceBlock"];
         post?: never;
         delete: operations["DunningBlockController_clearInvoiceBlock"];
@@ -20894,6 +20894,8 @@ export interface components {
             /** @description Outstanding plus fee. */
             total: string;
             positions: components["schemas"]["DunningNoticePositionDto"][];
+            /** @description As printed on the letter. */
+            customerName: string;
             /** @enum {string} */
             status: "APPROVED" | "SENT" | "CANCELLED";
             /** Format: date-time */
@@ -20910,6 +20912,11 @@ export interface components {
         };
         CancelDunningNoticeDto: {
             reason: string;
+            /**
+             * @description Undo of an approval: fails with 409 once the notice was marked sent.
+             * @enum {string}
+             */
+            expectedStatus?: "APPROVED";
         };
         DunningNoticePdfDto: {
             noticeId: string;
@@ -20962,6 +20969,10 @@ export interface components {
              * @example 82.00
              */
             customerCredit: string;
+            /** @description Level of the last sent notice (0 = none); only while dunning is on. */
+            dunningLevel?: number;
+            /** @description Invoice or customer block is active; only while dunning is on. */
+            dunningBlocked?: boolean;
         };
         ReceivablesListMetaDto: {
             nextCursor: string | null;
@@ -22315,16 +22326,16 @@ export interface components {
         };
         /** @enum {string} */
         DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
-        SetDunningBlockDto: {
-            reason?: components["schemas"]["DunningBlockReason"];
-            /** @description Block ends after this calendar day (YYYY-MM-DD). */
-            blockUntil?: Record<string, never> | null;
-        };
         DunningBlockStateDto: {
             blocked: boolean;
             reason: components["schemas"]["DunningBlockReason"] | null;
             /** @description YYYY-MM-DD */
             blockUntil: Record<string, never> | null;
+        };
+        SetDunningBlockDto: {
+            reason?: components["schemas"]["DunningBlockReason"];
+            /** @description Block ends after this calendar day (YYYY-MM-DD). */
+            blockUntil?: Record<string, never> | null;
         };
         CreateBrandDto: {
             name: string;
@@ -31538,6 +31549,7 @@ export interface components {
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
             canCollectPayment: boolean;
+            canApproveDunning: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -31577,6 +31589,7 @@ export interface components {
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
             canCollectPayment: boolean;
+            canApproveDunning: boolean;
             /**
              * @description INVITED until the first sign-in; null when the status is unknown.
              * @enum {string|null}
@@ -31599,6 +31612,8 @@ export interface components {
             isActive?: boolean;
             /** @description Right to collect cash and card payments; only kept for SALES members. */
             canCollectPayment?: boolean;
+            /** @description Right to approve dunning notices; only kept for ACCOUNTING members. */
+            canApproveDunning?: boolean;
         };
         BayResponseDto: {
             /** Format: uuid */
@@ -42785,8 +42800,11 @@ export interface operations {
     DunningNoticeStatusController_history: {
         parameters: {
             query?: {
+                /** @description Without customerId, invoiceId or recent=true: 400. */
                 customerId?: string;
                 invoiceId?: string;
+                /** @description Latest notices of all customers (work list of the page). */
+                recent?: "true";
             };
             header?: never;
             path?: never;
@@ -42907,6 +42925,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -42945,6 +42967,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -42981,6 +43007,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -43095,6 +43125,10 @@ export interface operations {
                 customerType?: "PRIVATE" | "COMPANY";
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Only blocked invoices; ignored while dunning is off. */
+                dunningBlocked?: boolean;
+                /** @description Dunning level; ignored while dunning is off. */
+                dunningLevel?: number;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -44489,6 +44523,27 @@ export interface operations {
             };
         };
     };
+    DunningBlockController_getCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
     DunningBlockController_setCustomerBlock: {
         parameters: {
             query?: never;
@@ -44520,6 +44575,27 @@ export interface operations {
             header?: never;
             path: {
                 customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_getInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
             };
             cookie?: never;
         };
