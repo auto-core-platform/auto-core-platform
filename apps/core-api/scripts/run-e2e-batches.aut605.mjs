@@ -19,9 +19,9 @@ import {
   runJestBatchesSequentially,
 } from './run-e2e-batches.mjs';
 
-// The heap of a Jest process grows with every suite it runs: 12 suites reached 5.6 GB, and CI runs
-// four processes on a 16 GB runner.
-const batchSize = 3;
+// The heap of a Jest process grows with every suite it runs: a third suite reached the 3 GB limit
+// (AUT-4712), and CI runs four processes on a 16 GB runner, so the limit cannot grow.
+const batchSize = 2;
 
 // The databases per shard in CI. While a timing sensitive suite runs, the other workers stand still.
 const ciWorkers = 4;
