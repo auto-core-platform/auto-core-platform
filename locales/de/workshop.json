@@ -2835,6 +2835,7 @@
     "hasMechanicNote": "Mechaniker-Notiz"
   },
   "taskLineEditor": {
+    "mergedQty": "Menge auf {{qty}} erhöht",
     "feeGroup": "Standardgebühren",
     "feeAuto": "automatisch",
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",
@@ -3811,6 +3812,22 @@
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
     "warrantyApprovalOption": "Anfrage vom {{date}}"
   },
+  "payer": {
+    "title": "Zahler",
+    "current": "Zahler: {{name}}",
+    "customerPays": "Kunde selbst",
+    "sourceVehicle": "am Fahrzeug hinterlegt",
+    "sourceCustomer": "beim Kunden hinterlegt",
+    "sourceThisOrder": "für diesen Auftrag",
+    "forFuture": "Für alle künftigen Aufträge?",
+    "leasingExpired": "Leasingvertrag bis {{date}} abgelaufen",
+    "billToExpired": "Zahler {{name}} bis {{date}} abgelaufen",
+    "missing": "Beim Zahler fehlt: {{fields}}",
+    "missingAddress": "Anschrift",
+    "missingVatId": "UID-Nummer",
+    "loadFailed": "Zahler nicht geladen",
+    "rememberFailed": "Zahler nicht am Fahrzeug gespeichert"
+  },
   "orderBlock": {
     "customer": "Auftraggeber gesperrt: {{name}}",
     "payer": "Rechnungsempfänger gesperrt: {{name}}",
@@ -4517,6 +4534,27 @@
       "overThreshold": "{{amount}} über der Freigabe",
       "newWork": "Neue Arbeit ohne Zustimmung",
       "action": "Kunden jetzt informieren"
+    }
+  },
+  "bringTime": {
+    "label": "Auto bringen um",
+    "date": "Bringdatum",
+    "time": "Bringzeit",
+    "emptyHint": "Leer = Standard der Werkstatt",
+    "waits": "Kunde wartet",
+    "keyDrop": "Schlüsselabgabe",
+    "card": "Bringen {{time}}",
+    "cardDrop": "Schlüssel {{time}}",
+    "public": "Auto bringen um {{time}}",
+    "question": {
+      "fullTitle": "Annahme voll",
+      "fullBody": "Um {{time}} ist kein Platz mehr frei.",
+      "overbook": "Trotzdem buchen",
+      "decisionTitle": "Bringzeit verschieben",
+      "decisionBody": "Die Bringzeit wurde von Hand gesetzt ({{time}}).",
+      "useTime": "{{time}} verwenden",
+      "keepTime": "{{time}} behalten",
+      "cancel": "Abbrechen"
     }
   },
   "carAway": {

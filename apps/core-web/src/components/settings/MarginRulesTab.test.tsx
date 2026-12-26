@@ -367,7 +367,7 @@ describe('MarginRulesTab', () => {
   })
 
   it.each([
-    [/^Bis unter/i, '12,345', deCommon.inputErrors.amount],
+    [/bis unter/i, '12,345', deCommon.inputErrors.amount],
     [/^Priorität/i, '1,5', deCommon.inputErrors.integer],
   ])('AUT-3494: unreadable text in %s is flagged and nothing is sent', (label, typed, message) => {
     openNewRule()

@@ -11,6 +11,7 @@ import {
   PartsReservationStatus,
   Prisma,
   WorkshopOrderStatus,
+  type WorkshopOrderPurpose,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -22,6 +23,7 @@ import {
 } from '../site/document-retarget.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
+import { planBringTime, type BringExisting } from './workshop-bring-plan.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import {
   findActiveSiteBin,
@@ -63,7 +65,8 @@ export interface ExecuteUpdateOrderRetargetingParams {
     mechanic_id: string | null;
     scheduled_start_at: Date | null;
     scheduled_end_at: Date | null;
-  };
+    purpose: WorkshopOrderPurpose;
+  } & Omit<BringExisting, 'scheduled_start_at'>;
   persistedSiteId: string;
   dto: UpdateWorkshopOrderDto;
 }
@@ -314,7 +317,26 @@ export async function executeUpdateOrderRetargeting(
       partsRequisitionService,
     });
 
-    const data = buildWorkshopOrderRetargetData(existing, dto);
+    const start = resolveNullableDate(
+      dto.scheduledStartAt,
+      existing.scheduled_start_at,
+    );
+    const data = {
+      ...buildWorkshopOrderRetargetData(existing, dto),
+      // AUT-4622: a moved start takes the target site's rule and limit.
+      ...(start
+        ? await planBringTime({
+            tx,
+            tenantId,
+            siteId: dto.siteId!,
+            orderId: id,
+            purpose: existing.purpose,
+            start,
+            existing,
+            request: dto,
+          })
+        : {}),
+    };
 
     const updateResult = await tx.workshopOrder.updateMany({
       where: {

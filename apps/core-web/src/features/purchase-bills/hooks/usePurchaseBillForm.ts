@@ -312,7 +312,7 @@ export function buildPurchaseInvoiceMutationPayload(
     dueDate: toLocalDateIsoString(dueDate),
     postingDate,
     documentTotal: parseDocumentTotal(documentTotal),
-    items: buildInvoiceItems(lines),
+    items: buildInvoiceItems(lines, vendorTerms?.default_cost_type),
   }
 }
 
@@ -1072,6 +1072,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isEdit,
     initialData,
     taxPolicy,
+    supplierCostType: vendorData.selectedVendor?.default_cost_type,
     onCancel,
     requiredErrors: required.requiredErrors,
     similarBill,

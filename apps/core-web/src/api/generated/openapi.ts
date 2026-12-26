@@ -4883,6 +4883,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/payer-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payer a new order for this vehicle and customer would get */
+        get: operations["WorkshopController_payerProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/capped-count": {
         parameters: {
             query?: never;
@@ -9958,6 +9975,23 @@ export interface paths {
         put?: never;
         /** Add a vehicle party */
         post: operations["VehiclePartyController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/parties/payer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the payer of the vehicle for all future orders */
+        put: operations["VehiclePartyController_setPayer"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16005,6 +16039,8 @@ export interface components {
             phone?: string | null;
             email?: string | null;
         };
+        /** @enum {string} */
+        PurchaseCostType: "PARTS" | "FREIGHT" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
         BrandResponseDto: {
             id: number;
             name: string;
@@ -16034,6 +16070,7 @@ export interface components {
             skonto_days?: number | null;
             /** @description Decimal string */
             skonto_percent?: string | null;
+            default_cost_type?: components["schemas"]["PurchaseCostType"] | null;
             /** @description false = deactivated (AUT-1835) */
             is_active: boolean;
             address_street?: string | null;
@@ -16392,6 +16429,8 @@ export interface components {
             taxCode?: components["schemas"]["PurchaseTaxCode"];
             /** @enum {number|null} */
             exportTaxRate?: 19 | 7 | null;
+            /** @description Omitted: the supplier default. A line with a purchase order item is always PARTS. */
+            costType?: components["schemas"]["PurchaseCostType"] | null;
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -16440,6 +16479,7 @@ export interface components {
             tax_rate: number;
             tax_code: components["schemas"]["PurchaseTaxCode"];
             export_tax_rate?: number | null;
+            cost_type?: components["schemas"]["PurchaseCostType"] | null;
             /** @example 10.00 */
             line_total: string;
             /**
@@ -17314,6 +17354,14 @@ export interface components {
             /** @enum {string|null} */
             vat_taxation: "AGREED" | "RECEIVED" | null;
         };
+        PurchaseCostTypeAccountsDto: {
+            PARTS?: string | null;
+            FREIGHT?: string | null;
+            RENT?: string | null;
+            ENERGY?: string | null;
+            EXTERNAL_SERVICE?: string | null;
+            OTHER?: string | null;
+        };
         RzlSteuercodesDto: {
             /** @description RZL Steuercode for 20% VAT (1 to 4 digits). */
             vat20?: string | null;
@@ -17359,6 +17407,8 @@ export interface components {
             tradeInAccount?: string | null;
         };
         AccountingProfileSerializerParamsDto: {
+            /** @description Expense account per cost type of incoming bill lines (AUT-3274). A sent object replaces the stored one. */
+            purchaseCostTypeAccounts?: components["schemas"]["PurchaseCostTypeAccountsDto"] | null;
             /** @description Non-VAT posting account for document rounding. Use an account without automatic VAT. */
             roundingAccount?: string | null;
             /** @description Non-VAT posting code for document rounding in RZL or BMD. */
@@ -17881,6 +17931,8 @@ export interface components {
         };
         UpdateVendorDto: {
             contacts?: components["schemas"]["VendorContactDto"][];
+            /** @description Preset cost type of this supplier's bill lines (AUT-3274) */
+            defaultCostType?: components["schemas"]["PurchaseCostType"] | null;
             bankConfirmation?: components["schemas"]["VendorBankConfirmationDto"];
             expected?: components["schemas"]["VendorExpectedDto"];
         };
@@ -21784,6 +21836,13 @@ export interface components {
             holidayCountryIso: string;
             holidaySubdivisionCode?: string | null;
             openingHours: components["schemas"]["WorkshopOpeningHourDto"][];
+            /**
+             * @description Bring time for work that starts later that day; null = same as the work (AUT-4622).
+             * @example 07:30
+             */
+            bringTimeDefault?: string | null;
+            /** @description Cars received per quarter hour; null = no limit (AUT-4622). */
+            bringLimitPerQuarter?: number | null;
         };
         UpdateWorkshopSettingsDto: {
             /** @example Europe/Vienna */
@@ -21793,6 +21852,13 @@ export interface components {
             /** @example AT */
             holidayCountryIso: string;
             holidaySubdivisionCode?: string | null;
+            /**
+             * @description Null = same as the work; omitted = unchanged.
+             * @example 07:30
+             */
+            bringTimeDefault?: string | null;
+            /** @description Null = no limit; omitted = unchanged. */
+            bringLimitPerQuarter?: number | null;
             openingHours: components["schemas"]["WorkshopOpeningHourDto"][];
         };
         SaveWorkshopSettingsResponseDto: {
@@ -21803,6 +21869,13 @@ export interface components {
             holidayCountryIso: string;
             holidaySubdivisionCode?: string | null;
             openingHours: components["schemas"]["WorkshopOpeningHourDto"][];
+            /**
+             * @description Bring time for work that starts later that day; null = same as the work (AUT-4622).
+             * @example 07:30
+             */
+            bringTimeDefault?: string | null;
+            /** @description Cars received per quarter hour; null = no limit (AUT-4622). */
+            bringLimitPerQuarter?: number | null;
             /** @description Vacation re-charged because a closed weekday changed */
             leaveRecalc: components["schemas"]["HolidayLeaveRecalcDto"];
         };
@@ -21898,6 +21971,14 @@ export interface components {
             mechanicShares?: components["schemas"]["PlannerMechanicShareDto"][];
             scheduledStartAt: string;
             scheduledEndAt: string;
+            /** @description When the customer brings the car; absent when that is the start of the work (AUT-4622). */
+            bringAt?: string;
+            /** @description The bring time was typed by hand. */
+            bringAtManual?: boolean;
+            /** @description The customer waits (AUT-4622). */
+            customerWaits?: boolean;
+            /** @description Key drop (AUT-4622). */
+            keyDrop?: boolean;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
             /** @description True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise. */
@@ -21931,6 +22012,8 @@ export interface components {
             mechanicName?: string | null;
             scheduledStartAt?: string | null;
             scheduledEndAt?: string | null;
+            /** @description When the customer brings the car; absent when that is the start of the work (AUT-4622). */
+            bringAt?: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
             /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
@@ -22699,6 +22782,14 @@ export interface components {
         /** @enum {string} */
         WorkshopOrderCreateStatus: "SCHEDULED" | "INTAKE";
         CreateWorkshopOrderDto: {
+            /** @description When the customer brings the car (ISO 8601); null goes back to the site default. */
+            bringAt?: string | null;
+            /** @description The customer waits and comes at the start of the work. */
+            customerWaits?: boolean;
+            /** @description Key drop: the bring time may be outside the opening hours. */
+            keyDrop?: boolean;
+            /** @description Books a quarter hour that is already full. */
+            allowBringOverLimit?: boolean;
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
             /** @description Confirms creating a §57a order although one is already open for the vehicle at another site. */
@@ -22707,7 +22798,7 @@ export interface components {
             customerId?: string;
             /**
              * Format: uuid
-             * @description Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.
+             * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
              */
             billToCustomerId?: string | null;
             /** Format: uuid */
@@ -22805,6 +22896,10 @@ export interface components {
             /** @enum {string} */
             block_level?: "NONE" | "INVOICING" | "ALL";
             block_reason?: string | null;
+            address_street?: string | null;
+            address_zip?: string | null;
+            address_city?: string | null;
+            vat_id?: string | null;
         };
         WorkshopVehicleSummaryDto: {
             id: string;
@@ -23016,6 +23111,11 @@ export interface components {
             warrantyApprovalExpired?: boolean;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
+            /**
+             * @description Only in the answer to a create: where the payer came from. Absent when a taken-over appointment keeps its payer.
+             * @enum {string}
+             */
+            bill_to_source?: "EXPLICIT" | "VEHICLE" | "CUSTOMER_DEFAULT" | "CUSTOMER";
             vehicle_id: string;
             odometer: number | null;
             fuel_level: number | null;
@@ -23024,6 +23124,11 @@ export interface components {
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
             pickup_promised_at?: string | null;
+            /** @description When the customer brings the car; null = start of the work (AUT-4622). */
+            bring_at?: string | null;
+            bring_at_manual?: boolean;
+            customer_waits?: boolean;
+            key_drop?: boolean;
             /** @description When the vehicle was handed to the customer; null = not handed over (AUT-2650). */
             vehicle_handed_over_at?: string | null;
             /**
@@ -23095,6 +23200,36 @@ export interface components {
             /** @description AUT-4624: customers whose current block was lifted for this order with a reason. Order detail only. */
             block_exception_customer_ids?: string[];
         };
+        PayerProposalVehiclePayerDto: {
+            customer_id: string;
+            name: string;
+            /** @description What a company payer lacks for a company invoice. */
+            missing_fields: ("address" | "vat_id")[];
+            /** @enum {string} */
+            role: "BILL_TO" | "LEASING";
+        };
+        PayerProposalCustomerDto: {
+            customer_id: string;
+            name: string;
+            /** @description What a company payer lacks for a company invoice. */
+            missing_fields: ("address" | "vat_id")[];
+        };
+        PayerProposalExpiredDto: {
+            /** @enum {string} */
+            role: "BILL_TO" | "LEASING";
+            /** Format: date */
+            valid_to: string;
+            name: string;
+        };
+        PayerProposalResponseDto: {
+            /** @description Payer a new order gets; null: the customer pays. */
+            proposed_customer_id: string | null;
+            /** @enum {string} */
+            source: "EXPLICIT" | "VEHICLE" | "CUSTOMER_DEFAULT" | "CUSTOMER";
+            vehicle_payer: components["schemas"]["PayerProposalVehiclePayerDto"] | null;
+            customer_default: components["schemas"]["PayerProposalCustomerDto"] | null;
+            expired: components["schemas"]["PayerProposalExpiredDto"] | null;
+        };
         WorkshopOrderCursorPageResponseDto: {
             data: components["schemas"]["WorkshopOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
@@ -23140,6 +23275,14 @@ export interface components {
             FEE: string;
         };
         UpdateWorkshopOrderDto: {
+            /** @description When the customer brings the car (ISO 8601); null goes back to the site default. */
+            bringAt?: string | null;
+            /** @description The customer waits and comes at the start of the work. */
+            customerWaits?: boolean;
+            /** @description Key drop: the bring time may be outside the opening hours. */
+            keyDrop?: boolean;
+            /** @description Books a quarter hour that is already full. */
+            allowBringOverLimit?: boolean;
             reportedIssue?: string;
             notes?: string;
             /** @description Order priority; null clears it (no badge). */
@@ -23197,6 +23340,12 @@ export interface components {
             expectedSiteId?: string;
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
+            /** @description Keeps a hand-typed bring time when the appointment moves. */
+            keepBringAt?: boolean;
+            /** @description Undo of a move: the bring time from before (null = none), stored without rule, question or limit. */
+            restoreBringAt?: string | null;
+            /** @description With restoreBringAt: the time had been typed by hand. */
+            restoreBringManual?: boolean;
             expectedReportedIssue?: string | null;
             expectedNotes?: string | null;
             expectedPriority?: components["schemas"]["WorkshopOrderPriority"] | null;
@@ -26286,7 +26435,7 @@ export interface components {
         CreateRegistrationIntakeOrderDto: {
             /**
              * Format: uuid
-             * @description Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.
+             * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
              */
             billToCustomerId?: string | null;
             scheduledStartAt?: string;
@@ -28670,6 +28819,10 @@ export interface components {
             /** Format: date */
             valid_to?: string | null;
             notes?: string | null;
+        };
+        SetVehiclePayerDto: {
+            /** Format: uuid */
+            customer_id: string;
         };
         EndVehiclePartyDto: {
             /**
@@ -31762,9 +31915,7 @@ export interface components {
              *         "entity_type": "VENDOR",
              *         "wizard": true,
              *         "required_fields": [
-             *           "external_id",
-             *           "name",
-             *           "account_number"
+             *           "name"
              *         ]
              *       },
              *       {
@@ -32801,12 +32952,18 @@ export interface components {
              */
             basis?: "COST" | "RRP" | null;
             markup_percent?: number | null;
-            /** @description Price before rounding */
+            /** @description Net price before rounding */
             raw_price?: number | null;
+            /** @description Price including VAT before rounding */
+            raw_price_gross?: number | null;
+            /** @description VAT rate of the sample revenue group (or the default group) in percent */
+            tax_rate: number;
             /** @enum {string|null} */
             rounding?: "NONE" | "ROUND_90" | "ROUND_99" | "WHOLE_EURO" | null;
-            /** @description Final retail price after rounding */
+            /** @description Final net retail price */
             retail_price?: number | null;
+            /** @description Final price including VAT; rounding applies to this price */
+            retail_price_gross?: number | null;
         };
         /**
          * @description Price rounding strategy
@@ -33614,6 +33771,10 @@ export interface components {
             expiredThisWeek: number;
         };
         AcceptBookingRequestDto: {
+            /** @description AUT-4622: books a quarter hour that is already full. */
+            allowBringOverLimit?: boolean;
+            /** @description AUT-4622: when the car is brought, if the slot was full. */
+            bringAt?: string;
             /** @description Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created. */
             customerId?: string;
             /** @description Existing vehicle; matched by plate or created when omitted. */
@@ -33648,6 +33809,11 @@ export interface components {
             status: "ACCEPTED" | "REJECTED";
             orderId: string | null;
             orderNumber: string | null;
+            /**
+             * @description Payer of the newly created order: where it came from.
+             * @enum {string}
+             */
+            billToSource?: "EXPLICIT" | "VEHICLE" | "CUSTOMER_DEFAULT" | "CUSTOMER";
         };
         RejectBookingRequestDto: {
             /** @enum {string} */
@@ -33696,6 +33862,8 @@ export interface components {
         PublicSlotDto: {
             startAt: string;
             endAt: string;
+            /** @description When to bring the car, if before the start (AUT-4622). */
+            bringAt?: string;
         };
         PublicSlotsResponseDto: {
             timezone: string;
@@ -43822,6 +43990,35 @@ export interface operations {
             };
         };
     };
+    WorkshopController_payerProposal: {
+        parameters: {
+            query: {
+                customerId: string;
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayerProposalResponseDto"];
+                };
+            };
+            /** @description Vehicle or customer was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_cappedCount: {
         parameters: {
             query?: {
@@ -53248,6 +53445,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehiclePartyController_setPayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehiclePayerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePartyResponseDto"];
+                };
             };
         };
     };

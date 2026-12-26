@@ -2835,6 +2835,7 @@
     "hasMechanicNote": "Mechanic note"
   },
   "taskLineEditor": {
+    "mergedQty": "Quantity raised to {{qty}}",
     "feeGroup": "Standard fees",
     "feeAuto": "automatic",
     "searchPlaceholder": "Search labor or part number...",
@@ -3811,6 +3812,22 @@
     "warrantyApprovalCreateClaim": "Create claim from approval",
     "warrantyApprovalOption": "Request of {{date}}"
   },
+  "payer": {
+    "title": "Payer",
+    "current": "Payer: {{name}}",
+    "customerPays": "Customer pays",
+    "sourceVehicle": "stored on the vehicle",
+    "sourceCustomer": "stored on the customer",
+    "sourceThisOrder": "for this order",
+    "forFuture": "For all future orders?",
+    "leasingExpired": "Lease ended {{date}}",
+    "billToExpired": "Payer {{name}} ended {{date}}",
+    "missing": "Payer lacks: {{fields}}",
+    "missingAddress": "address",
+    "missingVatId": "VAT number",
+    "loadFailed": "Payer not loaded",
+    "rememberFailed": "Payer not saved on the vehicle"
+  },
   "orderBlock": {
     "customer": "Ordering customer blocked: {{name}}",
     "payer": "Payer blocked: {{name}}",
@@ -4517,6 +4534,27 @@
       "overThreshold": "{{amount}} above approval",
       "newWork": "New work without consent",
       "action": "Inform the customer now"
+    }
+  },
+  "bringTime": {
+    "label": "Bring the car at",
+    "date": "Bring date",
+    "time": "Bring time",
+    "emptyHint": "Empty = workshop default",
+    "waits": "Customer waits",
+    "keyDrop": "Key drop",
+    "card": "Bring {{time}}",
+    "cardDrop": "Key {{time}}",
+    "public": "Bring the car at {{time}}",
+    "question": {
+      "fullTitle": "Reception is full",
+      "fullBody": "There is no place left at {{time}}.",
+      "overbook": "Book anyway",
+      "decisionTitle": "Move bring time",
+      "decisionBody": "The bring time was set by hand ({{time}}).",
+      "useTime": "Use {{time}}",
+      "keepTime": "Keep {{time}}",
+      "cancel": "Cancel"
     }
   },
   "carAway": {

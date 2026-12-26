@@ -48,6 +48,9 @@ Imports create new rows. They do not merge duplicates by plate or email unless t
   <Accordion title="Price lists: which supplier changes a part's price">
     A part's cost and sales price are changed by the price list of the supplier whose supported brands include the part's brand. Lists of other suppliers change only their supplier article; the dry run shows **Part prices change** and **Supplier offer only**. If no active supplier carries the brand (or the part has none), every list sets the price. **Also use as the part's price** sets it deliberately. **Undo** restores the part price and the supplier article.
   </Accordion>
+  <Accordion title="Vendors: import the whole record">
+    Only the **name** is required. The template holds every master data field of the record, including one contact person, IBAN, BIC, VAT ID, our customer number, payment term and cash discount. IBAN, BIC and VAT ID are checked as in the record. A repeated account number stays an error. The same name, VAT ID or IBAN shows as a warning in the dry run. The import does not change a stored IBAN; that is only possible in the record.
+  </Accordion>
   <Accordion title="Vendors: shared email">
     The account number and the source's supplier number decide which vendor is updated. If only the email matches and the name or account number differs, the dry run shows the old and new name. Without a choice an **Own supplier** is created; only **Same supplier** updates the existing one. Blank cells and an empty brand list keep the stored values.
   </Accordion>

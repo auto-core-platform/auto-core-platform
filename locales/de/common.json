@@ -964,6 +964,6 @@
   },
   "replacedPart": {
     "replaces": "ersetzt {{sku}}",
-    "priceKept": "Listenpreis {{listPrice}}, Kunde zahlt {{price}}"
+    "priceKept": "Listenpreis netto {{listPrice}}, VK netto {{price}}"
   }
 }
