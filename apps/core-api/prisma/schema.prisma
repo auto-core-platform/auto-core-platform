@@ -3247,11 +3247,15 @@ model PurchaseOrderFile {
   line_snapshot      Json
   file_counter       Int           @default(1)
   short_number       Int?
+  /// Supplier and brand of the setting, which outlive the setting itself.
+  vendor_id          String?
+  brand_id           Int?
   created_by_user_id String?
   createdAt          DateTime      @default(now())
 
   @@unique([tenant_id, id])
   @@index([tenant_id, purchase_order_id, setting_id, createdAt])
+  @@index([tenant_id, vendor_id, brand_id, short_number])
   @@map("purchase_order_files")
 }
 

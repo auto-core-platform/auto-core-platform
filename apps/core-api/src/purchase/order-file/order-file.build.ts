@@ -13,11 +13,11 @@ import {
   formatFor,
   orderTypesOf,
   toRows,
-  type FileNumbers,
   type LoadedOrder,
   type LoadedSetting,
   type OrderFileLine,
 } from './order-file.loader.js';
+import type { FileNumbers } from './order-file.numbers.js';
 
 const DEFAULT_NAME = '{order}-{brand}';
 

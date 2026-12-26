@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from '../purchase-order-item-order.js';
 import { loadSupplierNumbers } from '../purchase-order-supplier-numbers.js';
 import type { OrderRow } from './order-file.format.js';
+import type { FileNumbers } from './order-file.numbers.js';
 import type {
   LineSnapshot,
   OrderLineRef,
@@ -144,7 +145,38 @@ export async function loadSettings(db: Db, tenantId: string, vendorId: string) {
         where: { tenant_id: tenantId, id: { in: ids } },
       })
     : [];
-  return settings.map((setting) => ({ ...setting, typeFormats: formats }));
+  return Promise.all(
+    settings.map(async (setting) => ({
+      ...setting,
+      typeFormats: formats,
+      used_short_number: await usedShortNumber(db, tenantId, setting),
+    })),
+  );
+}
+
+/** By supplier and brand, not by setting: a setting that was deleted and created again must not repeat numbers. */
+export async function usedShortNumber(
+  db: Db,
+  tenantId: string,
+  setting: {
+    vendor_id: string;
+    brand_id: number | null;
+    short_number_from: number | null;
+    short_number_to: number | null;
+  },
+): Promise<number | null> {
+  const { short_number_from: from, short_number_to: to } = setting;
+  if (from === null || to === null) return null;
+  const result = await db.purchaseOrderFile.aggregate({
+    where: {
+      tenant_id: tenantId,
+      vendor_id: setting.vendor_id,
+      brand_id: setting.brand_id,
+      short_number: { gte: from, lte: to },
+    },
+    _max: { short_number: true },
+  });
+  return result._max.short_number;
 }
 
 export type LoadedSetting = Awaited<ReturnType<typeof loadSettings>>[number];
@@ -157,12 +189,6 @@ export function formatFor(setting: LoadedSetting, orderType: string | null) {
   return (
     setting.typeFormats.find((format) => format.id === own) ?? setting.format
   );
-}
-
-/** Numbers of one order file that stay the same on every download. */
-export interface FileNumbers {
-  fileCounter: number;
-  shortNumber: number | null;
 }
 
 type RowSetting = Pick<

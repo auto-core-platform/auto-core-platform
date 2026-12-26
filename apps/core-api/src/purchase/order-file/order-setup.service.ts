@@ -180,15 +180,13 @@ export class OrderSetupService {
     const data = settingData(dto, await this.formatIdOf(tenantId, dto));
     const existing = await this.prisma.vendorOrderSetting.findFirst({
       where: { tenant_id: tenantId, vendor_id: vendorId, brand_id: brandId },
-      select: { id: true, short_number_from: true, short_number_to: true },
+      select: { id: true },
     });
     if (existing) {
-      const newRange =
-        existing.short_number_from !== data.short_number_from ||
-        existing.short_number_to !== data.short_number_to;
+      // The last short number stays: `nextShortNumber` ignores it for a range that does not contain it.
       await this.prisma.vendorOrderSetting.update({
         where: { id: existing.id, tenant_id: tenantId },
-        data: newRange ? { ...data, last_short_number: null } : data,
+        data,
       });
     } else {
       await this.prisma.vendorOrderSetting.create({

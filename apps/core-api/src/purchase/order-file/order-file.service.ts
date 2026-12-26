@@ -38,11 +38,17 @@ import {
   loadSettings,
   orderTypesOf,
   toSnapshot,
-  type FileNumbers,
+  usedShortNumber,
   type LoadedOrder,
   type LoadedSetting,
   type OrderFileLine,
 } from './order-file.loader.js';
+import {
+  nextShortNumber,
+  numbersFor,
+  storedNumbers,
+  type FileNumbers,
+} from './order-file.numbers.js';
 import type { OrderFilesResponseDto } from '../dto/order-file.dto.js';
 
 const OPEN_STATUSES: PurchaseOrderStatus[] = [
@@ -91,30 +97,6 @@ function filesNaming(files: StoredFile[], { setting, lines }: OrderGroup) {
   );
 }
 
-/** The next short number of the setting's range; `null` without a range or once it is used up. */
-function nextShortNumber(
-  setting: Pick<
-    LoadedSetting,
-    'short_number_from' | 'short_number_to' | 'last_short_number'
-  >,
-): number | null {
-  const { short_number_from: from, short_number_to: to } = setting;
-  if (from === null || to === null) return null;
-  const next = Math.max((setting.last_short_number ?? 0) + 1, from);
-  return next <= to ? next : null;
-}
-
-/** A downloaded order keeps its numbers; before the first download they are the next ones. */
-function numbersFor(files: StoredFile[], setting: LoadedSetting): FileNumbers {
-  const own = files.find((file) => file.setting_id === setting.id);
-  return own
-    ? { fileCounter: own.file_counter, shortNumber: own.short_number }
-    : {
-        fileCounter: setting.last_file_counter + 1,
-        shortNumber: nextShortNumber(setting),
-      };
-}
-
 /** One supplier setting of the order, as the order page shows it. */
 function toFileGroup(
   { loaded, files, uploads, lineIds }: GroupState,
@@ -156,24 +138,29 @@ function toFileGroup(
 
 /**
  * The numbers of a new file, reserved in the download's transaction: the setting row stays locked until the file
- * is stored, so two orders never get the same counter.
+ * is stored, so two orders never get the same number. `kept` are the numbers the order already has.
  */
 async function reserveNumbers(
   tx: Prisma.TransactionClient,
   tenantId: string,
   setting: LoadedSetting,
   wantsShortNumber: boolean,
+  kept: FileNumbers | undefined,
 ): Promise<FileNumbers> {
+  if (kept && (!wantsShortNumber || kept.shortNumber !== null)) return kept;
   const where = { id: setting.id, tenant_id: tenantId };
   const locked = await tx.vendorOrderSetting.update({
     where,
-    data: { last_file_counter: { increment: 1 } },
+    data: { last_file_counter: { increment: kept ? 0 : 1 } },
   });
-  const fileCounter = locked.last_file_counter;
+  const fileCounter = kept?.fileCounter ?? locked.last_file_counter;
   if (!wantsShortNumber || locked.short_number_from === null) {
     return { fileCounter, shortNumber: null };
   }
-  const shortNumber = nextShortNumber(locked);
+  const shortNumber = nextShortNumber({
+    ...locked,
+    used_short_number: await usedShortNumber(tx, tenantId, locked),
+  });
   if (shortNumber === null) {
     throw reject(
       CODES.ORDER_SHORT_NUMBERS_USED_UP,
@@ -319,14 +306,13 @@ export class OrderFileService {
           'This file was downloaded before.',
         );
       }
-      const numbers = files.some((f) => f.setting_id === settingId)
-        ? numbersFor(files, group.setting)
-        : await reserveNumbers(
-            tx,
-            tenantId,
-            group.setting,
-            usesShortNumber(specOf(format)),
-          );
+      const numbers = await reserveNumbers(
+        tx,
+        tenantId,
+        group.setting,
+        usesShortNumber(specOf(format)),
+        storedNumbers(files, settingId),
+      );
       const file = buildFile(loaded, group.setting, group.lines, numbers);
       if (!file || file.issues.length > 0) {
         throw new UnprocessableEntityException({
@@ -339,6 +325,8 @@ export class OrderFileService {
           tenant_id: tenantId,
           purchase_order_id: orderId,
           setting_id: settingId,
+          vendor_id: group.setting.vendor_id,
+          brand_id: group.setting.brand_id,
           filename: file.filename,
           content: new Uint8Array(file.content),
           sha256: createHash('sha256').update(file.content).digest('hex'),

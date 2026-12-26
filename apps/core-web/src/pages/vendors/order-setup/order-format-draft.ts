@@ -56,11 +56,12 @@ export function moveColumn(columns: OrderFileColumn[], index: number, step: -1 |
 }
 
 /** Why the format cannot be saved yet, or null. The server checks the same rules. */
-export function formatProblem(name: string, spec: OrderFileSpec): 'name' | 'columns' | 'text' | 'length' | null {
+export function formatProblem(name: string, spec: OrderFileSpec): 'name' | 'columns' | 'text' | 'length' | 'factor' | null {
   if (!name.trim()) return 'name'
   if (spec.columns.length === 0) return 'columns'
   const columns = [...(spec.headerRecord ?? []), ...spec.columns, ...(spec.trailerRecord ?? [])]
   if (columns.some((column) => column.field === 'fixed' && !column.text)) return 'text'
   if (spec.fileType === 'FIXED' && columns.some((column) => !column.length)) return 'length'
+  if (columns.some(({ factor }) => factor !== undefined && (factor < 2 || factor > 1_000_000))) return 'factor'
   return null
 }

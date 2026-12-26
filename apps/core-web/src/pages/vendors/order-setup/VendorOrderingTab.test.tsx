@@ -193,6 +193,28 @@ describe('VendorOrderingTab (AUT-4579)', () => {
     })
   })
 
+  it('WHEN a quantity factor is typed key by key THEN the whole number is saved', async () => {
+    data([], [])
+    show()
+    click('Format hinzufügen')
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Tausendstel' } })
+    const factor = screen.getByLabelText('Mengenfaktor')
+    fireEvent.change(factor, { target: { value: '1' } })
+    expect(factor).toHaveValue('1')
+    expect(screen.getByText('Mengenfaktor: 2 bis 1000000')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    for (const typed of ['10', '100', '1000']) {
+      fireEvent.change(factor, { target: { value: typed } })
+      expect(factor).toHaveValue(typed)
+    }
+    await act(async () => click('Speichern'))
+    expect(saveFormat).toHaveBeenCalledWith({
+      id: undefined,
+      name: 'Tausendstel',
+      spec: { ...NEW_FORMAT, columns: [NEW_FORMAT.columns[0], { ...NEW_FORMAT.columns[1], factor: 1000 }] },
+    })
+  })
+
   it('WHEN Cmd+K opened the tab to add a format THEN its dialog is open', () => {
     data([], [])
     show('/vendors/vendor-1?tab=ordering&add=format')

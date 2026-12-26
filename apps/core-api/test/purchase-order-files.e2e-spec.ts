@@ -435,6 +435,71 @@ describe('Purchase order files per brand (e2e, AUT-4579)', () => {
     expect((await file(third.id)).status).toBe(409);
   });
 
+  const fileText = async (orderId: string, body: object = {}) => {
+    const [group] = (await overview(orderId)).files;
+    const res = await download(orderId, group.settingId, body).expect(200);
+    return (res.body as Buffer).toString();
+  };
+
+  it('continues after the sent short numbers when the range changes or the setting is recreated', async () => {
+    const format = await createFormat('Short', {
+      columns: [{ field: 'shortOrderNumber' }],
+    });
+    const supplier = await createSupplier('Range');
+    const setting = (shortNumberTo: number) => ({
+      method: 'FILE',
+      formatId: format,
+      shortNumberFrom: 500,
+      shortNumberTo,
+    });
+    await saveSetting(supplier, setting(501)).expect(200);
+    const next = async () =>
+      fileText((await createOrder(supplier, [parts.vw])).id);
+    expect(await next()).toBe('500\r\n');
+    expect(await next()).toBe('501\r\n');
+
+    const extended = await saveSetting(supplier, setting(502)).expect(200);
+    expect(await next()).toBe('502\r\n');
+
+    await api()
+      .delete(
+        `/api/order-setup/vendors/${supplier}/settings/${extended.body[0].id}`,
+      )
+      .set(auth)
+      .expect(204);
+    await saveSetting(supplier, setting(600)).expect(200);
+    expect(await next()).toBe('503\r\n');
+  });
+
+  it('reserves a short number when the order type is switched to a format with one after a download', async () => {
+    const stock = await createFormat('NoShort', {
+      columns: [{ field: 'fileCounter' }],
+    });
+    const urgent = await createFormat('WithShort', {
+      columns: [{ field: 'fileCounter' }, { field: 'shortOrderNumber' }],
+    });
+    const supplier = await createSupplier('Switch');
+    await saveSetting(supplier, {
+      method: 'FILE',
+      formatId: stock,
+      shortNumberFrom: 700,
+      shortNumberTo: 799,
+      orderTypes: [{ name: 'Eil', code: 'E', formatId: urgent }],
+    }).expect(200);
+    const order = await createOrder(supplier, [parts.vw]);
+    expect(await fileText(order.id)).toBe('1\r\n');
+    await api()
+      .put(`/api/purchase-orders/${order.id}/order-files/order-type`)
+      .set(auth)
+      .send({ orderType: 'Eil' })
+      .expect(200);
+
+    expect((await overview(order.id)).files[0].issues).toEqual([]);
+    const again = { acknowledgeRepeat: true };
+    expect(await fileText(order.id, again)).toBe('1;700\r\n');
+    expect(await fileText(order.id, again)).toBe('1;700\r\n');
+  });
+
   it('uses another format of the same brand for an urgent order', async () => {
     const stock = await createFormat('Stock', {
       columns: [{ field: 'partNumber' }, { field: 'quantity' }],

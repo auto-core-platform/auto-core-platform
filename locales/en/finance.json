@@ -2573,7 +2573,8 @@
       "format": "Choose a file format",
       "portal": "Address must start with https://",
       "types": "Fill in order type and code",
-      "range": "Short no.: fill in from and to"
+      "range": "Short no.: fill in from and to",
+      "factor": "Quantity factor: 2 to 1000000"
     },
     "factor": "Quantity factor",
     "dropBrandPrefix": "Without brand prefix",

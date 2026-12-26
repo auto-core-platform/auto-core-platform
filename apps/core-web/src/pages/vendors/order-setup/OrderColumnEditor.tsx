@@ -94,13 +94,20 @@ function QuantityOptions({ column, id, onChange }: ColumnProps) {
         options={[{ value: ',', label: ',' }, { value: '.', label: '.' }]}
         onChange={(value) => onChange({ decimalSeparator: value as ',' | '.' })}
       />
-      <TextInput
-        id={`${id}-factor`}
-        type='number'
-        label={t('orderSetup.factor')}
-        value={column.factor ? String(column.factor) : ''}
-        onChange={(value) => onChange({ factor: Number.parseInt(value, 10) > 1 ? Number.parseInt(value, 10) : undefined })}
-      />
+      <div className='space-y-1'>
+        <Label htmlFor={`${id}-factor`}>{t('orderSetup.factor')}</Label>
+        {/* Keeps what is typed: "1" is the start of "1000" and is only refused on save. */}
+        <Input
+          id={`${id}-factor`}
+          inputMode='numeric'
+          className='min-h-11'
+          value={column.factor ?? ''}
+          onChange={(event) => {
+            const digits = event.target.value.replace(/\D/g, '')
+            onChange({ factor: digits ? Number(digits) : undefined })
+          }}
+        />
+      </div>
     </>
   )
 }
