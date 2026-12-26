@@ -20,6 +20,26 @@ function useSettingBrands(vendor: Vendor) {
   return vendor.supportedBrands?.length ? vendor.supportedBrands : brands
 }
 
+/** What only order files use: the brand prefix a format may drop, and the manufacturer's short order numbers. */
+function FileNumbering({ draft, onChange }: { draft: SettingDraft; onChange: (patch: Partial<SettingDraft>) => void }) {
+  const { t } = useTranslation('finance')
+  const field = (key: 'brandPrefix' | 'shortNumberFrom' | 'shortNumberTo', type: 'text' | 'number') => (
+    <div className='space-y-1'>
+      <Label htmlFor={`order-setting-${key}`}>{t(`orderSetup.${key}`)}</Label>
+      <Input id={`order-setting-${key}`} type={type} className='min-h-11' maxLength={20} value={draft[key]} onChange={(event) => onChange({ [key]: event.target.value })} />
+    </div>
+  )
+  return (
+    <div className='space-y-2'>
+      {field('brandPrefix', 'text')}
+      <div className='grid grid-cols-2 gap-2'>
+        {field('shortNumberFrom', 'number')}
+        {field('shortNumberTo', 'number')}
+      </div>
+    </div>
+  )
+}
+
 export function OrderSettingDialog({
   vendor,
   setting,
@@ -98,7 +118,8 @@ export function OrderSettingDialog({
             <Label htmlFor='order-setting-customer'>{t('orderSetup.customerNumber', { ns: 'finance' })}</Label>
             <Input id='order-setting-customer' className='min-h-11' maxLength={60} placeholder={vendor.own_customer_number ?? ''} value={draft.customerNumber} onChange={(event) => set({ customerNumber: event.target.value })} />
           </div>
-          <OrderTypeRows rows={draft.orderTypes} onChange={(orderTypes) => set({ orderTypes })} />
+          <OrderTypeRows rows={draft.orderTypes} formats={draft.method === 'FILE' ? formats : undefined} onChange={(orderTypes) => set({ orderTypes })} />
+          {draft.method === 'FILE' && <FileNumbering draft={draft} onChange={set} />}
           <DialogFooter>
             <Button type='button' variant='outline' className='min-h-11' data-action-exempt='ui-state' onClick={onClose}>
               {t('actions.cancel', { ns: 'finance' })}

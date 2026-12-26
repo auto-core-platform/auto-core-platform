@@ -15,6 +15,7 @@ import type {
   SaveOrderSettingDto,
 } from '../dto/order-file.dto.js';
 import { ORDER_FILE_ERROR_CODES as CODES } from './order-file.constants.js';
+import { columnsOf, lineFieldsInRecords } from './order-file.build.js';
 import type { OrderFileSpec } from './order-file.format.js';
 import { configurableFormatter } from './order-file.formatter.js';
 import { groupLines } from './order-file.lines.js';
@@ -27,16 +28,16 @@ import {
 } from './order-file.loader.js';
 
 function assertUsableSpec(spec: OrderFileSpec): void {
-  const invalid = spec.columns.some(
+  const invalid = columnsOf(spec).some(
     (column) =>
       (column.field === 'fixed' && !column.text) ||
       (spec.fileType === 'FIXED' && !column.length),
   );
-  if (invalid) {
+  if (invalid || lineFieldsInRecords(spec)) {
     throw new BadRequestException({
       code: CODES.ORDER_FORMAT_INVALID,
       message:
-        'A fixed text needs a text; a fixed width column needs a length.',
+        'A fixed text needs a text, a fixed width column a length, and a header or trailer no line fields.',
     });
   }
 }
@@ -55,7 +56,22 @@ function toSetting(setting: LoadedSetting) {
     portalUrl: setting.portal_url,
     customerNumber: setting.customer_number,
     orderTypes: orderTypesOf(setting.order_types),
+    brandPrefix: setting.brand_prefix,
+    shortNumberFrom: setting.short_number_from,
+    shortNumberTo: setting.short_number_to,
   };
+}
+
+function shortRange(dto: SaveOrderSettingDto) {
+  const from = dto.shortNumberFrom ?? null;
+  const to = dto.shortNumberTo ?? null;
+  if ((from === null) !== (to === null) || (from ?? 0) > (to ?? 0)) {
+    throw new BadRequestException({
+      code: CODES.ORDER_SETTING_INVALID,
+      message: 'The number range needs a start and an end that is not lower.',
+    });
+  }
+  return { short_number_from: from, short_number_to: to };
 }
 
 function settingData(dto: SaveOrderSettingDto, formatId: string | null) {
@@ -64,9 +80,13 @@ function settingData(dto: SaveOrderSettingDto, formatId: string | null) {
     format_id: formatId,
     portal_url: dto.portalUrl || null,
     customer_number: dto.customerNumber?.trim() || null,
-    order_types: dto.orderTypes.map(({ name, code }) => ({
-      name: name.trim(),
-      code: code.trim(),
+    brand_prefix: dto.brandPrefix?.trim() || null,
+    ...shortRange(dto),
+    order_types: dto.orderTypes.map((type) => ({
+      name: type.name.trim(),
+      code: type.code.trim(),
+      // Only a file setting has formats.
+      formatId: formatId ? (type.formatId ?? null) : null,
     })),
   };
 }
@@ -124,10 +144,16 @@ export class OrderSetupService {
   async removeFormat(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
     await this.assertFormat(tenantId, id);
-    const used = await this.prisma.vendorOrderSetting.count({
-      where: { tenant_id: tenantId, format_id: id },
+    const settings = await this.prisma.vendorOrderSetting.findMany({
+      where: { tenant_id: tenantId },
+      select: { format_id: true, order_types: true },
     });
-    if (used > 0) {
+    const used = settings.some(
+      (setting) =>
+        setting.format_id === id ||
+        orderTypesOf(setting.order_types).some((type) => type.formatId === id),
+    );
+    if (used) {
       throw new ConflictException({
         code: CODES.ORDER_FORMAT_IN_USE,
         message: 'A supplier still uses this format.',
@@ -154,12 +180,15 @@ export class OrderSetupService {
     const data = settingData(dto, await this.formatIdOf(tenantId, dto));
     const existing = await this.prisma.vendorOrderSetting.findFirst({
       where: { tenant_id: tenantId, vendor_id: vendorId, brand_id: brandId },
-      select: { id: true },
+      select: { id: true, short_number_from: true, short_number_to: true },
     });
     if (existing) {
+      const newRange =
+        existing.short_number_from !== data.short_number_from ||
+        existing.short_number_to !== data.short_number_to;
       await this.prisma.vendorOrderSetting.update({
         where: { id: existing.id, tenant_id: tenantId },
-        data,
+        data: newRange ? { ...data, last_short_number: null } : data,
       });
     } else {
       await this.prisma.vendorOrderSetting.create({
@@ -192,7 +221,11 @@ export class OrderSetupService {
         message: 'Choose a file format.',
       });
     }
-    await this.assertFormat(tenantId, dto.formatId);
+    const ids = [
+      dto.formatId,
+      ...dto.orderTypes.flatMap((type) => type.formatId ?? []),
+    ];
+    for (const id of new Set(ids)) await this.assertFormat(tenantId, id);
     return dto.formatId;
   }
 
@@ -242,9 +275,13 @@ export class OrderSetupService {
       loaded.order.vendor_id,
     );
     const grouped = groupLines(loaded.lines, settings);
+    // Sample numbers: the preview reserves none.
+    const sample = { fileCounter: 1, shortNumber: 1 };
     const rows = [
-      ...grouped.groups.flatMap((g) => toRows(loaded, g.lines, g.setting)),
-      ...toRows(loaded, grouped.unassigned, undefined),
+      ...grouped.groups.flatMap((g) =>
+        toRows(loaded, g.lines, g.setting, sample),
+      ),
+      ...toRows(loaded, grouped.unassigned, undefined, sample),
     ].sort((a, b) => Number(a.lineNumber) - Number(b.lineNumber));
     const { content, issues } = configurableFormatter.render(rows, spec);
     const encoding = spec.charset.startsWith('utf-8')

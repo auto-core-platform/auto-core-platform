@@ -32,7 +32,7 @@ function RowIssues({ file }: { file: OrderFileGroup }) {
     <ul className="text-destructive" data-testid="po-order-file-issues">
       {file.issues.map((issue) => (
         <li key={`${issue.line}-${issue.field}-${issue.code}`}>
-          {t('orderFiles.issueLine', {
+          {t(issue.line === 0 ? 'orderFiles.issueRecord' : 'orderFiles.issueLine', {
             line: issue.line,
             field: t(`orderSetup.fields.${issue.field}`),
             problem: t(`orderFiles.issues.${issue.code}` as 'orderFiles.issues.TOO_LONG'),
@@ -60,7 +60,7 @@ export function OrderFileRow({
   const row = useOrderFileRow(po.id, file, beforeAction)
   const { download, askConfirm, copy } = row
 
-  const needsDownload = file.method === 'FILE' && file.downloadCount === 0
+  const { needsDownload } = file
   const done = Boolean(file.uploadedAt) && !file.changed
   const actions = useMemo(
     () =>

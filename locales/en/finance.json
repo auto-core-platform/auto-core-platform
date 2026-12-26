@@ -2418,9 +2418,12 @@
       "FORMULA": "starts like a formula",
       "NOT_WHOLE": "whole numbers only",
       "BAD_CHARACTER": "character not in character set",
-      "UNKNOWN_ORDER_TYPE": "unknown for this brand"
+      "UNKNOWN_ORDER_TYPE": "unknown for this brand",
+      "NO_SHORT_NUMBER": "number range missing or used up"
     },
-    "requestFailed": "Action failed"
+    "requestFailed": "Action failed",
+    "issueRecord": "Header/trailer, {{field}}: {{problem}}",
+    "backOrderAllowed": "Back order allowed"
   },
   "orderSetup": {
     "tab": "Ordering",
@@ -2484,7 +2487,15 @@
       "wantedDate": "Wanted date",
       "reference": "Reference (job)",
       "description": "Description",
-      "fixed": "Fixed text"
+      "fixed": "Fixed text",
+      "orderDate": "Order date",
+      "vin": "VIN",
+      "storagePlace": "Storage place",
+      "backOrder": "Back order allowed",
+      "shortOrderNumber": "Short order number",
+      "lineCount": "Number of lines",
+      "totalQuantity": "Total quantity",
+      "fileCounter": "File counter"
     },
     "headerText": "Header",
     "fixedText": "Text",
@@ -2513,7 +2524,28 @@
       "length": "Every column needs a length",
       "format": "Choose a file format",
       "portal": "Address must start with https://",
-      "types": "Fill in order type and code"
-    }
+      "types": "Fill in order type and code",
+      "range": "Short no.: fill in from and to"
+    },
+    "factor": "Quantity factor",
+    "dropBrandPrefix": "Without brand prefix",
+    "yesText": "Text for yes",
+    "noText": "Text for no",
+    "headerRecord": "Header record",
+    "trailerRecord": "Trailer record",
+    "add": {
+      "headerRecord": "Add header column",
+      "trailerRecord": "Add trailer column"
+    },
+    "fileNames": "File names",
+    "fileName": "Order file name",
+    "signalFile": "Empty signal file (optional)",
+    "nameHintLabel": "File name placeholders",
+    "nameInfo": "Placeholders: {order}, {brand}, {customer}, {date}, {counter}, {short}. The signal file also knows {name}, the name of the order file.",
+    "brandPrefix": "Brand prefix of our part numbers",
+    "shortNumberFrom": "Short no. from",
+    "shortNumberTo": "Short no. to",
+    "typeFormat": "Format for order type {{number}}",
+    "sameFormat": "Same as above"
   }
 }

@@ -15,12 +15,12 @@ import { assertVendorActiveForOrdering } from '../purchase-order-guards.helpers.
 import { lockPurchaseOrderHeader } from '../purchase-lock.helpers.js';
 import { executeMarkAsSent } from '../purchase-order-mutation.helpers.js';
 import { ORDER_FILE_ERROR_CODES as CODES } from './order-file.constants.js';
-import type {
-  OrderFileIssue,
-  OrderFileIssueCode,
-  OrderFileSpec,
-} from './order-file.format.js';
-import { ORDER_FILE_FORMATTERS } from './order-file.formatter.js';
+import {
+  buildFile,
+  columnsOf,
+  specOf,
+  usesShortNumber,
+} from './order-file.build.js';
 import {
   groupLines,
   isFullyConfirmed,
@@ -28,14 +28,17 @@ import {
   isPerFileOrder,
   sameSnapshot,
   snapshotOf,
-  type LineSnapshot,
+  uploadStateOf,
+  wasSentClassically,
+  type Upload,
 } from './order-file.lines.js';
 import {
+  formatFor,
   loadOrder,
   loadSettings,
   orderTypesOf,
-  toRows,
   toSnapshot,
+  type FileNumbers,
   type LoadedOrder,
   type LoadedSetting,
   type OrderFileLine,
@@ -51,80 +54,12 @@ const OPEN_STATUSES: PurchaseOrderStatus[] = [
 const reject = (code: string, message: string) =>
   new ConflictException({ code, message });
 
-function buildFile(
-  loaded: LoadedOrder,
-  setting: LoadedSetting,
-  lines: OrderFileLine[],
-) {
-  const format = setting.format;
-  const formatter = format && ORDER_FILE_FORMATTERS[format.kind];
-  if (setting.method !== 'FILE' || !format || !formatter) return null;
-  const spec = format.spec as unknown as OrderFileSpec;
-  const rows = toRows(loaded, lines, setting);
-  const { content, issues } = formatter.render(rows, spec);
-  const unknownType =
-    Boolean(loaded.order.order_type) &&
-    spec.columns.some((column) => column.field === 'orderType') &&
-    !orderTypesOf(setting.order_types).some(
-      (type) => type.name === loaded.order.order_type,
-    );
-  // An issue of a line, not an API error code.
-  const unknownIssue: OrderFileIssueCode = 'UNKNOWN_ORDER_TYPE';
-  const typeIssues: OrderFileIssue[] = unknownType
-    ? rows.map((row) => ({
-        line: Number(row.lineNumber),
-        field: 'orderType',
-        code: unknownIssue,
-      }))
-    : [];
-  return {
-    content,
-    issues: [...issues, ...typeIssues],
-    extension: formatter.extension(spec),
-    charset: spec.charset.replace('-bom', ''),
-  };
-}
-
-/** When the file was confirmed as uploaded, and whether the lines changed since. */
-function uploadState(
-  upload: GroupState['uploads'][number] | undefined,
-  current: LineSnapshot,
-) {
-  if (!upload) {
-    return { uploadedAt: null, portalOrderNumber: null, changed: false };
-  }
-  return {
-    uploadedAt: upload.confirmed_at,
-    portalOrderNumber: upload.portal_order_number,
-    changed: !sameSnapshot(toSnapshot(upload.line_snapshot), current),
-  };
-}
-
-/** One supplier setting of the order, as the order page shows it. */
-function toFileGroup(
-  { loaded, files, uploads }: GroupState,
-  { setting, lines }: OrderGroup,
-) {
-  return {
-    settingId: setting.id,
-    method: setting.method,
-    brandNames: [...new Set(lines.flatMap((line) => line.brandName ?? []))],
-    formatName: setting.format?.name ?? null,
-    portalUrl: setting.portal_url,
-    lines: lines.map(({ lineNumber, partNumber, quantity, description }) => ({
-      lineNumber,
-      partNumber,
-      quantity,
-      description,
-    })),
-    issues: buildFile(loaded, setting, lines)?.issues ?? [],
-    downloadCount: files.filter((f) => f.setting_id === setting.id).length,
-    ...uploadState(
-      uploads.find((u) => u.setting_id === setting.id),
-      snapshotOf(lines, loaded.order.order_type),
-    ),
-  };
-}
+type StoredFile = {
+  setting_id: string;
+  line_snapshot: Prisma.JsonValue;
+  file_counter: number;
+  short_number: number | null;
+};
 
 interface OrderGroup {
   setting: LoadedSetting;
@@ -133,13 +68,123 @@ interface OrderGroup {
 
 interface GroupState {
   loaded: LoadedOrder;
-  files: { setting_id: string }[];
-  uploads: {
-    setting_id: string;
-    line_snapshot: Prisma.JsonValue;
-    confirmed_at: Date;
-    portal_order_number: string | null;
-  }[];
+  files: StoredFile[];
+  uploads: Upload[];
+  lineIds: ReadonlySet<string>;
+}
+
+const snapshotFor = (loaded: LoadedOrder, lines: OrderFileLine[]) =>
+  snapshotOf(lines, loaded.order.order_type, loaded.order.back_order_allowed);
+
+const orderRef = ({ order }: LoadedOrder) => ({
+  orderType: order.order_type,
+  backOrder: order.back_order_allowed,
+});
+
+/** Downloaded files of this setting, or of any setting that named one of these lines. */
+function filesNaming(files: StoredFile[], { setting, lines }: OrderGroup) {
+  const ids = new Set(lines.map((line) => line.id));
+  return files.filter(
+    (file) =>
+      file.setting_id === setting.id ||
+      toSnapshot(file.line_snapshot).lines.some((line) => ids.has(line.id)),
+  );
+}
+
+/** The next short number of the setting's range; `null` without a range or once it is used up. */
+function nextShortNumber(
+  setting: Pick<
+    LoadedSetting,
+    'short_number_from' | 'short_number_to' | 'last_short_number'
+  >,
+): number | null {
+  const { short_number_from: from, short_number_to: to } = setting;
+  if (from === null || to === null) return null;
+  const next = Math.max((setting.last_short_number ?? 0) + 1, from);
+  return next <= to ? next : null;
+}
+
+/** A downloaded order keeps its numbers; before the first download they are the next ones. */
+function numbersFor(files: StoredFile[], setting: LoadedSetting): FileNumbers {
+  const own = files.find((file) => file.setting_id === setting.id);
+  return own
+    ? { fileCounter: own.file_counter, shortNumber: own.short_number }
+    : {
+        fileCounter: setting.last_file_counter + 1,
+        shortNumber: nextShortNumber(setting),
+      };
+}
+
+/** One supplier setting of the order, as the order page shows it. */
+function toFileGroup(
+  { loaded, files, uploads, lineIds }: GroupState,
+  group: OrderGroup,
+) {
+  const { setting, lines } = group;
+  const state = uploadStateOf(
+    setting.id,
+    snapshotFor(loaded, lines),
+    uploads,
+    lineIds,
+  );
+  const format = formatFor(setting, loaded.order.order_type);
+  return {
+    settingId: setting.id,
+    method: setting.method,
+    brandNames: [...new Set(lines.flatMap((line) => line.brandName ?? []))],
+    formatName: format?.name ?? null,
+    portalUrl: setting.portal_url,
+    lines: lines.map(({ lineNumber, partNumber, quantity, description }) => ({
+      lineNumber,
+      partNumber,
+      quantity,
+      description,
+    })),
+    issues:
+      buildFile(loaded, setting, lines, numbersFor(files, setting))?.issues ??
+      [],
+    downloadCount: filesNaming(files, group).length,
+    needsDownload:
+      setting.method === 'FILE' &&
+      !files.some((file) => file.setting_id === setting.id),
+    alreadyOrdered: state.ordered,
+    uploadedAt: state.uploadedAt,
+    portalOrderNumber: state.portalOrderNumber,
+    changed: state.changed,
+  };
+}
+
+/**
+ * The numbers of a new file, reserved in the download's transaction: the setting row stays locked until the file
+ * is stored, so two orders never get the same counter.
+ */
+async function reserveNumbers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  setting: LoadedSetting,
+  wantsShortNumber: boolean,
+): Promise<FileNumbers> {
+  const where = { id: setting.id, tenant_id: tenantId };
+  const locked = await tx.vendorOrderSetting.update({
+    where,
+    data: { last_file_counter: { increment: 1 } },
+  });
+  const fileCounter = locked.last_file_counter;
+  if (!wantsShortNumber || locked.short_number_from === null) {
+    return { fileCounter, shortNumber: null };
+  }
+  const shortNumber = nextShortNumber(locked);
+  if (shortNumber === null) {
+    throw reject(
+      CODES.ORDER_SHORT_NUMBERS_USED_UP,
+      'The number range for short order numbers is used up.',
+    );
+  }
+  await tx.vendorOrderSetting.update({
+    where,
+    data: { last_short_number: shortNumber },
+  });
+  return { fileCounter, shortNumber };
 }
 
 /** AUT-4579: order files per supplier setting, their downloads and the confirmation that they were uploaded. */
@@ -156,15 +201,32 @@ export class OrderFileService {
   async overview(orderId: string): Promise<OrderFilesResponseDto> {
     const [tenantId, siteId] = await this.scope();
     const state = await this.load(this.prisma, tenantId, siteId, orderId);
-    const { loaded, settings, grouped, uploads, current } = state;
-    const confirmed = uploads.map((upload) => ({
-      setting_id: upload.setting_id,
-      snapshot: toSnapshot(upload.line_snapshot),
-    }));
-    const sent = loaded.order.status !== PurchaseOrderStatus.DRAFT;
+    const { loaded, settings, grouped, uploads } = state;
+    const { order } = loaded;
+    const base = {
+      orderType: order.order_type,
+      backOrderAllowed: order.back_order_allowed,
+    };
+    if (wasSentClassically(order.status, uploads.length)) {
+      return {
+        ...base,
+        perFile: false,
+        asksBackOrder: false,
+        orderTypes: [],
+        missingBrands: [],
+        notAtSupplier: false,
+        files: [],
+      };
+    }
     return {
+      ...base,
       perFile: isPerFileOrder(grouped, settings),
-      orderType: loaded.order.order_type,
+      asksBackOrder: grouped.groups.some(({ setting }) => {
+        const format = formatFor(setting, order.order_type);
+        return format
+          ? columnsOf(specOf(format)).some((c) => c.field === 'backOrder')
+          : false;
+      }),
       orderTypes: [
         ...new Set(
           grouped.groups.flatMap((group) =>
@@ -175,7 +237,12 @@ export class OrderFileService {
       missingBrands: settings.length
         ? [...new Set(grouped.unassigned.map((line) => line.brandName ?? ''))]
         : [],
-      notAtSupplier: isNotAtSupplier(current, confirmed, sent),
+      notAtSupplier: isNotAtSupplier(
+        snapshotFor(loaded, loaded.lines).lines,
+        orderRef(loaded),
+        uploads,
+        order.status !== PurchaseOrderStatus.DRAFT,
+      ),
       files: grouped.groups.map((group) => toFileGroup(state, group)),
     };
   }
@@ -205,7 +272,10 @@ export class OrderFileService {
     }
   }
 
-  async setOrderType(orderId: string, orderType: string | null) {
+  async setOrderOptions(
+    orderId: string,
+    options: { orderType?: string | null; backOrderAllowed?: boolean },
+  ) {
     const [tenantId, siteId] = await this.scope();
     const { count } = await this.prisma.purchaseOrder.updateMany({
       where: {
@@ -214,7 +284,13 @@ export class OrderFileService {
         site_id: siteId,
         status: { in: OPEN_STATUSES },
       },
-      data: { order_type: orderType || null },
+      data: {
+        order_type:
+          options.orderType === undefined
+            ? undefined
+            : options.orderType || null,
+        back_order_allowed: options.backOrderAllowed,
+      },
     });
     if (count === 0) {
       throw reject(
@@ -228,47 +304,54 @@ export class OrderFileService {
   async download(orderId: string, settingId: string, repeat: boolean) {
     return this.withOpenGroup(orderId, settingId, async (context) => {
       const { tx, tenantId, userId, state, group } = context;
-      const file = buildFile(state.loaded, group.setting, group.lines);
-      if (!file) {
+      const { loaded, files } = state;
+      const format = formatFor(group.setting, loaded.order.order_type);
+      if (group.setting.method !== 'FILE' || !format) {
         throw reject(
           CODES.ORDER_FILE_NOT_APPLICABLE,
           'This supplier setting has no order file.',
         );
       }
-      if (file.issues.length > 0) {
-        throw new UnprocessableEntityException({
-          code: CODES.ORDER_FILE_LINES_INVALID,
-          message: 'Some lines do not fit the file format.',
-        });
-      }
-      if (!repeat && state.files.some((f) => f.setting_id === settingId)) {
+      const ordered = toFileGroup(state, group).alreadyOrdered;
+      if (!repeat && (ordered || filesNaming(files, group).length > 0)) {
         throw reject(
           CODES.ORDER_FILE_ALREADY_DOWNLOADED,
           'This file was downloaded before.',
         );
       }
-      const brand = group.setting.brand?.name ?? 'default';
-      const filename =
-        `${state.loaded.order.order_number}-${brand}.${file.extension}`.replace(
-          /[^A-Za-z0-9._-]+/g,
-          '_',
-        );
+      const numbers = files.some((f) => f.setting_id === settingId)
+        ? numbersFor(files, group.setting)
+        : await reserveNumbers(
+            tx,
+            tenantId,
+            group.setting,
+            usesShortNumber(specOf(format)),
+          );
+      const file = buildFile(loaded, group.setting, group.lines, numbers);
+      if (!file || file.issues.length > 0) {
+        throw new UnprocessableEntityException({
+          code: CODES.ORDER_FILE_LINES_INVALID,
+          message: 'Some lines do not fit the file format.',
+        });
+      }
       await tx.purchaseOrderFile.create({
         data: {
           tenant_id: tenantId,
           purchase_order_id: orderId,
           setting_id: settingId,
-          filename,
+          filename: file.filename,
           content: new Uint8Array(file.content),
           sha256: createHash('sha256').update(file.content).digest('hex'),
-          line_snapshot: snapshotOf(
+          line_snapshot: snapshotFor(
+            loaded,
             group.lines,
-            state.loaded.order.order_type,
           ) as unknown as Prisma.InputJsonValue,
+          file_counter: numbers.fileCounter,
+          short_number: numbers.shortNumber,
           created_by_user_id: userId,
         },
       });
-      return { filename, content: file.content, charset: file.charset };
+      return file;
     });
   }
 
@@ -281,7 +364,7 @@ export class OrderFileService {
     await this.withOpenGroup(orderId, settingId, async (context) => {
       const { tx, tenantId, siteId, userId, state, group } = context;
       const snapshot = this.uploadedSnapshot(state, group);
-      const existing = state.uploads.find((u) => u.setting_id === settingId);
+      const existing = state.uploadRows.find((u) => u.setting_id === settingId);
       const unchanged =
         existing && sameSnapshot(toSnapshot(existing.line_snapshot), snapshot);
       const data = {
@@ -310,9 +393,42 @@ export class OrderFileService {
           data: { portal_order_number: portalOrderNumber },
         });
       }
+      await this.releaseLines(tx, tenantId, state, group);
       await this.markSentWhenComplete(tx, tenantId, siteId, orderId);
     });
     return this.overview(orderId);
+  }
+
+  /** Lines now confirmed here, and lines of settings the order no longer has, leave the other confirmations. */
+  private async releaseLines(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    state: Awaited<ReturnType<OrderFileService['load']>>,
+    group: OrderGroup,
+  ) {
+    const confirmed = new Set(group.lines.map((line) => line.id));
+    const inUse = new Set(state.grouped.groups.map((g) => g.setting.id));
+    const others = state.uploadRows.filter(
+      (row) => row.setting_id !== group.setting.id,
+    );
+    for (const row of others) {
+      const snapshot = toSnapshot(row.line_snapshot);
+      const lines = snapshot.lines.filter(
+        (line) =>
+          !confirmed.has(line.id) &&
+          (state.lineIds.has(line.id) || inUse.has(row.setting_id)),
+      );
+      if (lines.length === snapshot.lines.length) continue;
+      await tx.purchaseOrderUpload.update({
+        where: { id: row.id, tenant_id: tenantId },
+        data: {
+          line_snapshot: {
+            ...snapshot,
+            lines,
+          },
+        },
+      });
+    }
   }
 
   private async actor() {
@@ -356,11 +472,9 @@ export class OrderFileService {
     const state = await this.load(tx, tenantId, siteId, orderId);
     if (state.loaded.order.status !== PurchaseOrderStatus.DRAFT) return;
     const complete = isFullyConfirmed(
-      state.current,
-      state.uploads.map((upload) => ({
-        setting_id: upload.setting_id,
-        snapshot: toSnapshot(upload.line_snapshot),
-      })),
+      snapshotFor(state.loaded, state.loaded.lines).lines,
+      orderRef(state.loaded),
+      state.uploads,
       state.grouped.unassigned.length,
     );
     if (complete) {
@@ -374,7 +488,10 @@ export class OrderFileService {
   ) {
     const { order } = state.loaded;
     const group = state.grouped.groups.find((g) => g.setting.id === settingId);
-    if (!group || !OPEN_STATUSES.includes(order.status)) {
+    const closed =
+      !OPEN_STATUSES.includes(order.status) ||
+      wasSentClassically(order.status, state.uploads.length);
+    if (!group || closed) {
       throw reject(
         CODES.ORDER_FILE_NOT_APPLICABLE,
         'The order has nothing to upload for this setting.',
@@ -392,7 +509,7 @@ export class OrderFileService {
     group: ReturnType<OrderFileService['openGroup']>,
   ) {
     if (group.setting.method !== 'FILE') {
-      return snapshotOf(group.lines, state.loaded.order.order_type);
+      return snapshotFor(state.loaded, group.lines);
     }
     const file = state.files.find((f) => f.setting_id === group.setting.id);
     if (!file) {
@@ -416,15 +533,25 @@ export class OrderFileService {
     const files = await db.purchaseOrderFile.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      select: { setting_id: true, line_snapshot: true },
+      select: {
+        setting_id: true,
+        line_snapshot: true,
+        file_counter: true,
+        short_number: true,
+      },
     });
-    const uploads = await db.purchaseOrderUpload.findMany({ where });
-    const grouped = groupLines(loaded.lines, settings);
-    const current = grouped.groups.map(({ setting, lines }) => ({
-      settingId: setting.id,
-      snapshot: snapshotOf(lines, loaded.order.order_type),
+    const uploadRows = await db.purchaseOrderUpload.findMany({ where });
+    const uploads: Upload[] = uploadRows.map((row) => ({
+      setting_id: row.setting_id,
+      snapshot: toSnapshot(row.line_snapshot),
+      confirmedAt: row.confirmed_at,
+      portalOrderNumber: row.portal_order_number,
     }));
-    return { loaded, settings, grouped, files, uploads, current };
+    const grouped = groupLines(loaded.lines, settings);
+    const lineIds: ReadonlySet<string> = new Set(
+      loaded.lines.map((line) => line.id),
+    );
+    return { loaded, settings, grouped, files, uploads, uploadRows, lineIds };
   }
 
   private scope(): Promise<[string, string]> {

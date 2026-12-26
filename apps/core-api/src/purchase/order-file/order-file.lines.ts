@@ -4,6 +4,8 @@ export type OrderChannel = 'EMAIL' | 'FILE' | 'PORTAL';
 export interface OrderType {
   name: string;
   code: string;
+  /** Another file format for orders of this type. */
+  formatId?: string | null;
 }
 
 export interface SettingRef {
@@ -66,15 +68,19 @@ export function isPerFileOrder(
 
 export interface LineSnapshot {
   orderType: string | null;
+  /** Missing means allowed. */
+  backOrder?: boolean;
   lines: { id: string; partNumber: string; quantity: string }[];
 }
 
 export function snapshotOf(
   lines: readonly OrderLineRef[],
   orderType: string | null,
+  backOrder = true,
 ): LineSnapshot {
   return {
     orderType,
+    ...(backOrder ? {} : { backOrder }),
     lines: lines
       .map(({ id, partNumber, quantity }) => ({ id, partNumber, quantity }))
       .sort((a, b) => a.id.localeCompare(b.id)),
@@ -86,45 +92,114 @@ export function sameSnapshot(a: LineSnapshot, b: LineSnapshot): boolean {
   const key = (snapshot: LineSnapshot) =>
     JSON.stringify([
       snapshot.orderType,
+      snapshot.backOrder ?? true,
       snapshot.lines.map((l) => [l.id, l.partNumber, l.quantity]),
     ]);
   return key(a) === key(b);
 }
 
-/** Lines or settings changed after something was uploaded: the supplier does not have this state. */
+export interface Upload {
+  setting_id: string;
+  snapshot: LineSnapshot;
+  confirmedAt: Date;
+  portalOrderNumber: string | null;
+}
+
+/** What the supplier has of one line: the newest confirmation that named it, under whatever setting. */
+function atSupplier(uploads: readonly Upload[]) {
+  const lines = new Map<string, { value: string; upload: Upload }>();
+  const oldestFirst = [...uploads].sort(
+    (a, b) => a.confirmedAt.getTime() - b.confirmedAt.getTime(),
+  );
+  for (const upload of oldestFirst) {
+    for (const line of upload.snapshot.lines) {
+      lines.set(line.id, { value: lineValue(line, upload.snapshot), upload });
+    }
+  }
+  return lines;
+}
+
+const lineValue = (
+  line: LineSnapshot['lines'][number],
+  order: Pick<LineSnapshot, 'orderType' | 'backOrder'>,
+) =>
+  JSON.stringify([
+    line.partNumber,
+    line.quantity,
+    order.orderType,
+    order.backOrder ?? true,
+  ]);
+
+/** How the current lines of one setting compare with what was confirmed, line by line. */
+export function uploadStateOf(
+  settingId: string,
+  current: LineSnapshot,
+  uploads: readonly Upload[],
+  orderLineIds: ReadonlySet<string>,
+) {
+  const known = atSupplier(uploads);
+  const covered = current.lines.flatMap((line) => {
+    const entry = known.get(line.id);
+    return entry ? [{ line, ...entry }] : [];
+  });
+  const differs = covered.some(
+    ({ line, value }) => lineValue(line, current) !== value,
+  );
+  const removed = uploads.some(
+    (upload) =>
+      upload.setting_id === settingId &&
+      upload.snapshot.lines.some((line) => !orderLineIds.has(line.id)),
+  );
+  const complete = covered.length === current.lines.length;
+  const newest = covered
+    .map((entry) => entry.upload)
+    .sort((a, b) => b.confirmedAt.getTime() - a.confirmedAt.getTime())[0];
+  return {
+    uploadedAt: complete ? (newest?.confirmedAt ?? null) : null,
+    portalOrderNumber: newest?.portalOrderNumber ?? null,
+    changed: differs || removed || (covered.length > 0 && !complete),
+    /** Some of these lines were already ordered. */
+    ordered: covered.length > 0,
+    confirmed: complete && !differs,
+  };
+}
+
+/** Lines changed after something was uploaded: the supplier does not have this state. */
 export function isNotAtSupplier(
-  groups: { settingId: string; snapshot: LineSnapshot }[],
-  uploads: { setting_id: string; snapshot: LineSnapshot }[],
+  lines: readonly LineSnapshot['lines'][number][],
+  order: Pick<LineSnapshot, 'orderType' | 'backOrder'>,
+  uploads: readonly Upload[],
   sent: boolean,
 ): boolean {
   if (uploads.length === 0) return false;
-  const changed = uploads.some((upload) => {
-    const group = groups.find((entry) => entry.settingId === upload.setting_id);
-    return !group || !sameSnapshot(group.snapshot, upload.snapshot);
-  });
-  const uncovered =
-    sent &&
-    groups.some(
-      (group) => !uploads.some((u) => u.setting_id === group.settingId),
-    );
-  return changed || uncovered;
+  const known = atSupplier(uploads);
+  const current = new Set(lines.map((line) => line.id));
+  const removed = [...known.keys()].some((id) => !current.has(id));
+  return (
+    removed ||
+    lines.some((line) => {
+      const entry = known.get(line.id);
+      return entry ? entry.value !== lineValue(line, order) : sent;
+    })
+  );
 }
 
-/** Every line has a setting and every setting's current lines are confirmed. */
+/** Every line has a setting and the supplier has every line as it is now. */
 export function isFullyConfirmed(
-  groups: { settingId: string; snapshot: LineSnapshot }[],
-  uploads: { setting_id: string; snapshot: LineSnapshot }[],
+  lines: readonly LineSnapshot['lines'][number][],
+  order: Pick<LineSnapshot, 'orderType' | 'backOrder'>,
+  uploads: readonly Upload[],
   unassigned: number,
 ): boolean {
+  const known = atSupplier(uploads);
   return (
     unassigned === 0 &&
-    groups.length > 0 &&
-    groups.every((group) =>
-      uploads.some(
-        (upload) =>
-          upload.setting_id === group.settingId &&
-          sameSnapshot(group.snapshot, upload.snapshot),
-      ),
-    )
+    lines.length > 0 &&
+    lines.every((line) => known.get(line.id)?.value === lineValue(line, order))
   );
+}
+
+/** An order sent without any confirmation went out the classic way and is at the supplier. */
+export function wasSentClassically(status: string, uploads: number): boolean {
+  return status !== 'DRAFT' && status !== 'CANCELLED' && uploads === 0;
 }

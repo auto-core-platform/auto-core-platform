@@ -1,10 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import * as brandApi from '@/api/brands'
 import * as orderFileApi from '@/api/order-files'
 import type { OrderFormat, OrderSetting } from '@/api/order-files'
 import type { Vendor } from '@/api/types'
+import { orderSetupPaletteActions } from '@/features/actions/order-file-actions'
 import { changeUiLanguage } from '@/lib/i18n'
 import { NEW_FORMAT } from './order-format-draft'
 import { VendorOrderingTab } from './VendorOrderingTab'
@@ -28,6 +30,9 @@ const setting: OrderSetting = {
   portalUrl: null,
   customerNumber: 'K-100',
   orderTypes: [],
+  brandPrefix: null,
+  shortNumberFrom: null,
+  shortNumberTo: null,
 }
 
 describe('VendorOrderingTab (AUT-4579)', () => {
@@ -62,25 +67,31 @@ describe('VendorOrderingTab (AUT-4579)', () => {
     vi.clearAllMocks()
   })
 
+  const show = (url = '/vendors/vendor-1?tab=ordering') =>
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <VendorOrderingTab vendor={vendor} />
+      </MemoryRouter>,
+    )
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
   it('WHEN nothing is set up THEN the tab says orders go by e-mail as before', () => {
     data([], [])
-    render(<VendorOrderingTab vendor={vendor} />)
+    show()
     expect(screen.getByText('Noch keine Einstellung: Versand per E-Mail wie bisher.')).toBeInTheDocument()
     expect(screen.getByText('Noch kein Format.')).toBeInTheDocument()
   })
 
   it('WHEN loading the settings fails THEN an error shows instead of the empty text', () => {
     data([], [], true)
-    render(<VendorOrderingTab vendor={vendor} />)
+    show()
     expect(screen.getByRole('alert')).toHaveTextContent('Einstellungen konnten nicht geladen werden.')
     expect(screen.queryByText('Noch keine Einstellung: Versand per E-Mail wie bisher.')).toBeNull()
   })
 
   it('WHEN a file setting has no format THEN saving is disabled with the reason, and works once chosen', async () => {
     data([], [format])
-    render(<VendorOrderingTab vendor={vendor} />)
+    show()
     click('Einstellung hinzufügen')
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled()
@@ -91,6 +102,11 @@ describe('VendorOrderingTab (AUT-4579)', () => {
     click('Bestellart hinzufügen')
     fireEvent.change(within(dialog).getByLabelText('Bestellart 1'), { target: { value: 'Eil' } })
     fireEvent.change(within(dialog).getByLabelText('Code 1'), { target: { value: 'E' } })
+    fireEvent.change(within(dialog).getByLabelText('Format für Bestellart 1'), { target: { value: 'format-1' } })
+    fireEvent.change(within(dialog).getByLabelText('Markenpräfix unserer Teilenummern'), { target: { value: 'MA-' } })
+    fireEvent.change(within(dialog).getByLabelText('Kurz-Nr. von'), { target: { value: '100' } })
+    expect(within(dialog).getByText('Kurz-Nr.: von und bis ausfüllen')).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByLabelText('Kurz-Nr. bis'), { target: { value: '199' } })
     await act(async () => click('Speichern'))
     expect(saveSetting).toHaveBeenCalledWith({
       brandId: 7,
@@ -98,14 +114,17 @@ describe('VendorOrderingTab (AUT-4579)', () => {
       formatId: 'format-1',
       portalUrl: null,
       customerNumber: null,
-      orderTypes: [{ name: 'Eil', code: 'E' }],
+      orderTypes: [{ name: 'Eil', code: 'E', formatId: 'format-1' }],
+      brandPrefix: 'MA-',
+      shortNumberFrom: 100,
+      shortNumberTo: 199,
     })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('WHEN the portal address is not https THEN saving is disabled with the reason', () => {
     data([setting], [format])
-    render(<VendorOrderingTab vendor={vendor} />)
+    show()
     click('Standard (alle Marken) bearbeiten')
     fireEvent.change(screen.getByLabelText('Portaladresse (https)'), { target: { value: 'http://portal.example.com' } })
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
@@ -114,21 +133,21 @@ describe('VendorOrderingTab (AUT-4579)', () => {
 
   it('WHEN a setting is removed THEN its id is sent', () => {
     data([setting], [format])
-    render(<VendorOrderingTab vendor={vendor} />)
+    show()
     click('Standard (alle Marken) löschen')
     expect(removeSetting).toHaveBeenCalledWith('set-1', expect.any(Object))
   })
 
   it('WHEN a new format is named, previewed and saved THEN the preview uses a real order before saving', async () => {
     data([], [])
-    render(<VendorOrderingTab vendor={vendor} />)
+    show()
     click('Format hinzufügen')
     expect(screen.getByText('Name fehlt')).toBeInTheDocument()
     click('Vorschau')
     expect(preview).toHaveBeenCalledWith({ spec: NEW_FORMAT, purchaseOrderId: 'po-1' })
     expect(saveFormat).not.toHaveBeenCalled()
 
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'Neu' } })
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Neu' } })
     fireEvent.change(screen.getByLabelText('Dateityp'), { target: { value: 'FIXED' } })
     expect(screen.getByText('Jede Spalte braucht eine Länge')).toBeInTheDocument()
     for (const input of screen.getAllByLabelText('Länge')) fireEvent.change(input, { target: { value: '10' } })
@@ -148,10 +167,57 @@ describe('VendorOrderingTab (AUT-4579)', () => {
     })
   })
 
+  it('WHEN a header record, a trailer record and file names are set up THEN they are saved', async () => {
+    data([], [])
+    show()
+    click('Format hinzufügen')
+    fireEvent.change(screen.getByLabelText('Name *'), { target: { value: 'Sätze' } })
+    click('Spalte im Kopfsatz hinzufügen')
+    click('Spalte im Fußsatz hinzufügen')
+    const [header, , trailer] = screen.getAllByLabelText('Spalte 1')
+    fireEvent.change(header, { target: { value: 'fileCounter' } })
+    fireEvent.change(trailer, { target: { value: 'totalQuantity' } })
+    fireEvent.change(screen.getByLabelText('Name der Bestelldatei'), { target: { value: '{brand}_{counter}' } })
+    fireEvent.change(screen.getByLabelText('Leere Signaldatei (optional)'), { target: { value: '{name}.ok' } })
+    await act(async () => click('Speichern'))
+    expect(saveFormat).toHaveBeenCalledWith({
+      id: undefined,
+      name: 'Sätze',
+      spec: {
+        ...NEW_FORMAT,
+        headerRecord: [{ field: 'fileCounter' }],
+        trailerRecord: [{ field: 'totalQuantity' }],
+        fileName: '{brand}_{counter}',
+        signalFile: '{name}.ok',
+      },
+    })
+  })
+
+  it('WHEN Cmd+K opened the tab to add a format THEN its dialog is open', () => {
+    data([], [])
+    show('/vendors/vendor-1?tab=ordering&add=format')
+    expect(screen.getByRole('dialog', { name: 'Format hinzufügen' })).toBeInTheDocument()
+  })
+
+  it('WHEN the tab is open THEN Cmd+K can edit and delete each setting and format', () => {
+    data([setting], [format])
+    const view = show()
+    const actions = orderSetupPaletteActions('vendor-1')
+    const children = (label: string) =>
+      (actions.find((action) => action.label === label)?.children as unknown as { label: string; run: () => void }[]) ?? []
+    expect(children('Format bearbeiten').map((child) => child.label)).toEqual(['CSV Teile'])
+    act(() => children('Einstellung löschen')[0].run())
+    expect(removeSetting).toHaveBeenCalledWith('set-1', expect.any(Object))
+    act(() => children('Einstellung bearbeiten')[0].run())
+    expect(screen.getByRole('dialog', { name: 'Einstellung bearbeiten' })).toBeInTheDocument()
+    view.unmount()
+    expect(orderSetupPaletteActions('vendor-1')).toEqual([])
+  })
+
   it('WHEN the role may not send orders THEN the settings are read-only', () => {
     accessRole.role = 'TECH'
     data([setting], [format])
-    render(<VendorOrderingTab vendor={vendor} />)
+    show()
     expect(screen.getByTestId('order-setting')).toHaveTextContent('Bestelldatei · CSV Teile · K-100')
     expect(screen.queryByRole('button', { name: 'Einstellung hinzufügen' })).toBeNull()
     expect(screen.queryByRole('button', { name: /bearbeiten|löschen/ })).toBeNull()
@@ -160,7 +226,7 @@ describe('VendorOrderingTab (AUT-4579)', () => {
   it('WHEN the UI is English THEN the tab is English', async () => {
     await changeUiLanguage('en')
     data([], [])
-    render(<VendorOrderingTab vendor={vendor} />)
+    show()
     expect(screen.getByRole('button', { name: 'Add setting' })).toBeInTheDocument()
   })
 })

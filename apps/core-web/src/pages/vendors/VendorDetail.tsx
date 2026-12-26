@@ -75,7 +75,7 @@ export default function VendorDetail() {
   }
 
   const isInactive = vendor.is_active === false
-  const ordering = orderingTab(vendor, access, searchParams.get('tab'), t('orderSetup.tab', { ns: 'finance' }))
+  const ordering = orderingTab(vendor, access, searchParams, t('orderSetup.tab', { ns: 'finance' }))
 
   return (
     <div className='space-y-6'>
@@ -139,7 +139,7 @@ export default function VendorDetail() {
         </div>
 
         <div className='min-w-0 lg:col-span-2'>
-          <Tabs key={ordering.initialTab} defaultValue={ordering.initialTab}>
+          <Tabs key={ordering.tabsKey} defaultValue={ordering.initialTab}>
             <TabsList className='max-w-full justify-start overflow-x-auto'>
               <TabsTrigger value='orders'>{t('vendors.detail.tabs.activeOrders', { ns: 'finance' })}</TabsTrigger>
               <TabsTrigger value='invoices'>{t('vendors.detail.tabs.invoiceHistory', { ns: 'finance' })}</TabsTrigger>

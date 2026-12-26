@@ -2418,9 +2418,12 @@
       "FORMULA": "beginnt wie eine Formel",
       "NOT_WHOLE": "nur ganze Zahlen",
       "BAD_CHARACTER": "Zeichen nicht im Zeichensatz",
-      "UNKNOWN_ORDER_TYPE": "für diese Marke unbekannt"
+      "UNKNOWN_ORDER_TYPE": "für diese Marke unbekannt",
+      "NO_SHORT_NUMBER": "Nummernkreis fehlt oder ist voll"
     },
-    "requestFailed": "Aktion fehlgeschlagen"
+    "requestFailed": "Aktion fehlgeschlagen",
+    "issueRecord": "Kopf-/Fußsatz, {{field}}: {{problem}}",
+    "backOrderAllowed": "Rückstand erlaubt"
   },
   "orderSetup": {
     "tab": "Bestellweg",
@@ -2484,7 +2487,15 @@
       "wantedDate": "Wunschtermin",
       "reference": "Referenz (Auftrag)",
       "description": "Bezeichnung",
-      "fixed": "Fester Text"
+      "fixed": "Fester Text",
+      "orderDate": "Bestelldatum",
+      "vin": "Fahrgestellnummer",
+      "storagePlace": "Lagerplatz",
+      "backOrder": "Rückstand erlaubt",
+      "shortOrderNumber": "Kurz-Bestellnummer",
+      "lineCount": "Anzahl Positionen",
+      "totalQuantity": "Gesamtmenge",
+      "fileCounter": "Dateizähler"
     },
     "headerText": "Überschrift",
     "fixedText": "Text",
@@ -2513,7 +2524,28 @@
       "length": "Jede Spalte braucht eine Länge",
       "format": "Dateiformat wählen",
       "portal": "Adresse muss mit https:// beginnen",
-      "types": "Bestellart und Code ausfüllen"
-    }
+      "types": "Bestellart und Code ausfüllen",
+      "range": "Kurz-Nr.: von und bis ausfüllen"
+    },
+    "factor": "Mengenfaktor",
+    "dropBrandPrefix": "Ohne Markenpräfix",
+    "yesText": "Text für Ja",
+    "noText": "Text für Nein",
+    "headerRecord": "Kopfsatz",
+    "trailerRecord": "Fußsatz",
+    "add": {
+      "headerRecord": "Spalte im Kopfsatz hinzufügen",
+      "trailerRecord": "Spalte im Fußsatz hinzufügen"
+    },
+    "fileNames": "Dateinamen",
+    "fileName": "Name der Bestelldatei",
+    "signalFile": "Leere Signaldatei (optional)",
+    "nameHintLabel": "Platzhalter für Dateinamen",
+    "nameInfo": "Platzhalter: {order}, {brand}, {customer}, {date}, {counter}, {short}. Bei der Signaldatei auch {name} für den Namen der Bestelldatei.",
+    "brandPrefix": "Markenpräfix unserer Teilenummern",
+    "shortNumberFrom": "Kurz-Nr. von",
+    "shortNumberTo": "Kurz-Nr. bis",
+    "typeFormat": "Format für Bestellart {{number}}",
+    "sameFormat": "Wie oben"
   }
 }

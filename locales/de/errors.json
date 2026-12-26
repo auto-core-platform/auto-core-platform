@@ -932,6 +932,8 @@
     "ORDER_FORMAT_INVALID": "Das Dateiformat ist unvollständig.",
     "ORDER_FORMAT_IN_USE": "Ein Lieferant verwendet dieses Format noch.",
     "ORDER_FORMAT_NAME_TAKEN": "Ein Format mit diesem Namen gibt es schon.",
+    "ORDER_SETTING_INVALID": "Der Nummernkreis ist ungültig.",
+    "ORDER_SHORT_NUMBERS_USED_UP": "Der Nummernkreis für Kurz-Bestellnummern ist aufgebraucht.",
     "OUTCOME_UNAVAILABLE": "Das Ergebnis der Preisänderung ist nicht mehr verfügbar.",
     "OUT_OF_SCOPE": "Für dieses Fahrzeug liegt kein nachgewiesener Anwendungsbereich vor.",
     "OVERRUN_ALREADY_NOTIFIED": "Der Kunde wurde zu dieser Abweichung bereits informiert.",

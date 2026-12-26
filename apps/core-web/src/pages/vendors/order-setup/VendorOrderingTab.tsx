@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Pencil, Trash2 } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
@@ -10,6 +11,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
 import { canSendPurchaseOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import {
+  createOrderSetupRowActions,
+  setOrderSetupPaletteActions,
+  type OrderSetupHandlers,
+} from '@/features/actions/order-file-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { OrderFormatDialog } from './OrderFormatDialog'
 import { OrderSettingDialog } from './OrderSettingDialog'
@@ -68,15 +74,76 @@ function SettingList({ settings, formats, canEdit, onEdit, onRemove }: {
   )
 }
 
+const NO_FORMATS: OrderFormat[] = []
+
+/** `undefined`: closed, `null`: a new one. `?add=` in the address opens a new one (from Cmd+K). */
+function useSetupDialogs() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [setting, setSetting] = useState<OrderSetting | null | undefined>(undefined)
+  const [format, setFormat] = useState<OrderFormat | null | undefined>(undefined)
+  const add = searchParams.get('add')
+  const clearAdd = () => {
+    if (!add) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('add')
+    setSearchParams(next, { replace: true })
+  }
+  return {
+    editedSetting: add === 'setting' ? null : setting,
+    editedFormat: add === 'format' ? null : format,
+    setEditedSetting: (value: OrderSetting | null | undefined) => {
+      clearAdd()
+      setSetting(value)
+    },
+    setEditedFormat: (value: OrderFormat | null | undefined) => {
+      clearAdd()
+      setFormat(value)
+    },
+  }
+}
+
+/** Hands edit and delete of the listed rows to Cmd+K while the tab is open. */
+function useOrderSetupPalette(
+  vendorId: string,
+  settings: OrderSetting[] | undefined,
+  formats: OrderFormat[],
+  handlers: OrderSetupHandlers,
+) {
+  const { t } = useTranslation('finance')
+  const latest = useRef(handlers)
+  useEffect(() => {
+    latest.current = handlers
+  })
+  useEffect(() => {
+    const rows = {
+      settings: (settings ?? []).map((entry) => ({ id: entry.id, name: entry.brandName ?? t('orderSetup.defaultSetting') })),
+      formats,
+    }
+    const actions = createOrderSetupRowActions(t, rows, {
+      editSetting: (id) => latest.current.editSetting(id),
+      removeSetting: (id) => latest.current.removeSetting(id),
+      editFormat: (id) => latest.current.editFormat(id),
+      removeFormat: (id) => latest.current.removeFormat(id),
+    })
+    setOrderSetupPaletteActions({ vendorId, actions })
+    return () => setOrderSetupPaletteActions(null)
+  }, [t, vendorId, settings, formats])
+}
+
 /** AUT-4579: per brand, how this supplier gets its orders, and the file formats (shared by all suppliers). */
 export function VendorOrderingTab({ vendor }: { vendor: Vendor }) {
   const { t } = useTranslation('finance')
   const canEdit = canSendPurchaseOrder(useAccess())
   const { data: settings, isError } = useOrderSettings(vendor.id)
-  const { data: formats = [] } = useOrderFormats()
+  const { data: formats = NO_FORMATS } = useOrderFormats()
   const { removeSetting, removeFormat } = useOrderSetupMutations(vendor.id)
-  const [editedSetting, setEditedSetting] = useState<OrderSetting | null | undefined>(undefined)
-  const [editedFormat, setEditedFormat] = useState<OrderFormat | null | undefined>(undefined)
+  const { editedSetting, setEditedSetting, editedFormat, setEditedFormat } = useSetupDialogs()
+  useOrderSetupPalette(vendor.id, settings, formats, {
+    editSetting: (id) => setEditedSetting(settings?.find((entry) => entry.id === id)),
+    removeSetting: (id) => removeSetting.mutate(id, { onError: failed }),
+    editFormat: (id) => setEditedFormat(formats.find((entry) => entry.id === id)),
+    removeFormat: (id) => removeFormat.mutate(id, { onError: failed }),
+  })
 
   return (
     <div className='space-y-4 text-sm'>

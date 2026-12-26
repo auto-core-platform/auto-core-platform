@@ -39,18 +39,28 @@ async function request(url: string, method: string, body?: unknown): Promise<Res
 
 const read = async <T,>(url: string): Promise<T> => (await request(url, 'GET')).json() as Promise<T>
 
+const orderFilesQuery = (orderId: string) => ({
+  queryKey: orderFilesKey(orderId),
+  queryFn: () => read<OrderFiles>(filesApi(orderId)),
+})
+
 export function useOrderFiles(orderId: string) {
-  return useQuery({
-    queryKey: orderFilesKey(orderId),
-    queryFn: () => read<OrderFiles>(filesApi(orderId)),
-  })
+  return useQuery({ ...orderFilesQuery(orderId), enabled: orderId !== '' })
 }
+
+/** Loads the files anew, e.g. after a quantity was just saved. */
+export function useFreshOrderFiles(orderId: string) {
+  const queryClient = useQueryClient()
+  return () => queryClient.fetchQuery({ ...orderFilesQuery(orderId), staleTime: 0 })
+}
+
+export type OrderOptions = { orderType?: string | null; backOrderAllowed?: boolean }
 
 export function useSetOrderType(orderId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, 'order-type'],
-    mutationFn: (orderType: string | null) => request(`${filesApi(orderId)}/order-type`, 'PUT', { orderType }),
+    mutationFn: (options: OrderOptions) => request(`${filesApi(orderId)}/order-type`, 'PUT', options),
     onSettled: () => queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
   })
 }
@@ -64,7 +74,11 @@ export function useDownloadOrderFile(orderId: string) {
         acknowledgeRepeat: input.acknowledgeRepeat,
       })
       const fileName = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1]
-      return { blob: await res.blob(), fileName: fileName ?? 'order.txt' }
+      return {
+        blob: await res.blob(),
+        fileName: fileName ?? 'order.txt',
+        signalFile: res.headers.get('X-Order-Signal-File'),
+      }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: orderFilesKey(orderId) }),
   })

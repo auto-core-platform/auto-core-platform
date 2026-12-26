@@ -30,6 +30,8 @@ const group = (overrides: Partial<OrderFileGroup> = {}): OrderFileGroup => ({
   ],
   issues: [],
   downloadCount: 0,
+  needsDownload: true,
+  alreadyOrdered: false,
   uploadedAt: null,
   portalOrderNumber: null,
   changed: false,
@@ -40,6 +42,8 @@ const overview = (overrides: Partial<OrderFiles> = {}): OrderFiles => ({
   perFile: true,
   orderType: null,
   orderTypes: [],
+  backOrderAllowed: true,
+  asksBackOrder: false,
   missingBrands: [],
   notAtSupplier: false,
   files: [group()],
@@ -51,6 +55,7 @@ describe('OrderFilesCard (AUT-4579)', () => {
   const confirm = vi.fn()
   const setOrderType = vi.fn()
   const writeText = vi.fn()
+  const fresh = vi.fn()
 
   beforeEach(() => {
     accessRole.role = 'ADMIN'
@@ -58,6 +63,8 @@ describe('OrderFilesCard (AUT-4579)', () => {
     confirm.mockResolvedValue({})
     writeText.mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    vi.mocked(orderFileApi.useFreshOrderFiles).mockReturnValue(fresh)
+    fresh.mockResolvedValue(overview())
     vi.mocked(orderFileApi.useDownloadOrderFile).mockReturnValue({ mutateAsync: download } as never)
     vi.mocked(orderFileApi.useConfirmOrderUpload).mockReturnValue({ mutateAsync: confirm, isPending: false } as never)
     vi.mocked(orderFileApi.useSetOrderType).mockReturnValue({ mutate: setOrderType, isPending: false } as never)
@@ -121,7 +128,7 @@ describe('OrderFilesCard (AUT-4579)', () => {
   })
 
   it('WHEN the file was downloaded before THEN a warning comes first and the repeat is acknowledged', async () => {
-    show(overview({ files: [group({ downloadCount: 1 })] }))
+    show(overview({ files: [group({ downloadCount: 1, needsDownload: false })] }))
     fireEvent.click(button('Bestelldatei herunterladen'))
     expect(screen.getByRole('alertdialog')).toHaveTextContent('doppelt')
     expect(download).not.toHaveBeenCalled()
@@ -142,6 +149,40 @@ describe('OrderFilesCard (AUT-4579)', () => {
     expect(writeText).toHaveBeenCalledWith('000123\t2\nA-9\t1')
   })
 
+  it('WHEN a quantity edit is pending THEN copy saves it first and copies the new quantity', async () => {
+    const saved = vi.fn(() => Promise.resolve(true))
+    fresh.mockResolvedValue(overview({ files: [group({ lines: [{ lineNumber: 1, partNumber: '000123', quantity: '5', description: 'Ölfilter' }] })] }))
+    show(overview(), saved as never)
+    await act(async () => fireEvent.click(button('Teilenummern und Mengen kopieren')))
+    expect(saved).toHaveBeenCalled()
+    expect(writeText).toHaveBeenCalledWith('000123\t5')
+  })
+
+  it('WHEN the pending edit cannot be saved THEN nothing is copied', async () => {
+    show(overview(), () => Promise.resolve(false) as never)
+    await act(async () => fireEvent.click(button('Teilenummern und Mengen kopieren')))
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the format has a signal file THEN an empty file of that name is downloaded too', async () => {
+    download.mockResolvedValue({ blob: new Blob(['x']), fileName: 'order.csv', signalFile: 'order.ok' })
+    show(overview())
+    await act(async () => fireEvent.click(button('Bestelldatei herunterladen')))
+    expect(triggerBlobDownload).toHaveBeenCalledWith(expect.objectContaining({ size: 0 }), 'order.ok')
+  })
+
+  it('WHEN lines were ordered before THEN downloading warns first', () => {
+    show(overview({ files: [group({ alreadyOrdered: true })] }))
+    fireEvent.click(button('Bestelldatei herunterladen'))
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('doppelt')
+  })
+
+  it('WHEN a file names the back order THEN it can be switched off for the order', () => {
+    show(overview({ asksBackOrder: true }))
+    fireEvent.click(screen.getByLabelText('Rückstand erlaubt'))
+    expect(setOrderType).toHaveBeenCalledWith({ backOrderAllowed: false }, expect.any(Object))
+  })
+
   it('WHEN the setting has a portal address THEN it opens in a new tab without referrer', () => {
     show(overview())
     const link = screen.getByRole('link', { name: /Portal öffnen/ })
@@ -150,12 +191,12 @@ describe('OrderFilesCard (AUT-4579)', () => {
   })
 
   it('WHEN lines changed after the upload THEN the order says it is not yet at the supplier', () => {
-    show(overview({ notAtSupplier: true, files: [group({ downloadCount: 1, uploadedAt: new Date().toISOString(), changed: true })] }))
+    show(overview({ notAtSupplier: true, files: [group({ downloadCount: 1, needsDownload: false, uploadedAt: new Date().toISOString(), changed: true })] }))
     expect(screen.getByRole('alert')).toHaveTextContent('Änderung noch nicht beim Lieferanten')
   })
 
   it('WHEN a file is uploaded THEN its portal number shows and it is not asked again', () => {
-    show(overview({ files: [group({ downloadCount: 1, uploadedAt: new Date().toISOString(), portalOrderNumber: 'P-77' })] }))
+    show(overview({ files: [group({ downloadCount: 1, needsDownload: false, uploadedAt: new Date().toISOString(), portalOrderNumber: 'P-77' })] }))
     expect(screen.getByTestId('po-order-file')).toHaveTextContent('P-77')
     expect(screen.queryByRole('button', { name: 'Als hochgeladen melden' })).toBeNull()
   })
@@ -163,7 +204,7 @@ describe('OrderFilesCard (AUT-4579)', () => {
   it('WHEN order types exist THEN choosing one saves it for the order', () => {
     show(overview({ orderTypes: ['Eil', 'Lager'] }))
     fireEvent.change(screen.getByLabelText('Bestellart'), { target: { value: 'Eil' } })
-    expect(setOrderType).toHaveBeenCalledWith('Eil', expect.any(Object))
+    expect(setOrderType).toHaveBeenCalledWith({ orderType: 'Eil' }, expect.any(Object))
   })
 
   it('WHEN the role may not send orders THEN no file actions are offered', () => {

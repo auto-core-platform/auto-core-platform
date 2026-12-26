@@ -3991,6 +3991,14 @@
       "public": true,
       "params": []
     },
+    "ORDER_SETTING_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_SHORT_NUMBERS_USED_UP": {
+      "public": true,
+      "params": []
+    },
     "OUTCOME_UNAVAILABLE": {
       "public": true,
       "params": []

@@ -932,6 +932,8 @@
     "ORDER_FORMAT_INVALID": "The file format is incomplete.",
     "ORDER_FORMAT_IN_USE": "A supplier still uses this format.",
     "ORDER_FORMAT_NAME_TAKEN": "A format with this name exists.",
+    "ORDER_SETTING_INVALID": "The number range is not valid.",
+    "ORDER_SHORT_NUMBERS_USED_UP": "The number range for short order numbers is used up.",
     "OUTCOME_UNAVAILABLE": "Outcome unavailable.",
     "OUT_OF_SCOPE": "No verified application scope exists for this vehicle.",
     "OVERRUN_ALREADY_NOTIFIED": "The customer was already notified about this overrun.",

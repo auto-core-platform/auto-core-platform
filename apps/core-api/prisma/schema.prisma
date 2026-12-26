@@ -3058,6 +3058,7 @@ model PurchaseOrder {
   cancel_reason String?
   /// AUT-4579: name of an order type of the supplier setting (e.g. stock, urgent); the setting maps it to its code.
   order_type             String?
+  back_order_allowed     Boolean             @default(true)
   order_files            PurchaseOrderFile[]
   order_uploads          PurchaseOrderUpload[]
 
@@ -3116,6 +3117,13 @@ model VendorOrderSetting {
   customer_number   String?
   /// [{ name, code }]
   order_types       Json             @default("[]")
+  /// The prefix of this brand in our part numbers, which a format may leave out.
+  brand_prefix      String?
+  /// Number range of the short order number the manufacturer expects.
+  short_number_from Int?
+  short_number_to   Int?
+  last_short_number Int?
+  last_file_counter Int              @default(0)
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
 
@@ -3139,6 +3147,8 @@ model PurchaseOrderFile {
   sha256             String
   /// Order type and lines that are in the file; compared with the order to show later changes.
   line_snapshot      Json
+  file_counter       Int           @default(1)
+  short_number       Int?
   created_by_user_id String?
   createdAt          DateTime      @default(now())
 

@@ -12,6 +12,29 @@ export const ORDER_FIELDS: OrderFileColumn['field'][] = [
   'reference',
   'description',
   'fixed',
+  'orderDate',
+  'vin',
+  'storagePlace',
+  'backOrder',
+  'shortOrderNumber',
+  'lineCount',
+  'totalQuantity',
+  'fileCounter',
+]
+
+/** What a header or trailer record may name: values of the order or the file, not of one line. */
+export const ORDER_RECORD_FIELDS: OrderFileColumn['field'][] = [
+  'fixed',
+  'customerNumber',
+  'orderNumber',
+  'orderType',
+  'wantedDate',
+  'orderDate',
+  'backOrder',
+  'shortOrderNumber',
+  'lineCount',
+  'totalQuantity',
+  'fileCounter',
 ]
 
 export const NEW_FORMAT: OrderFileSpec = {
@@ -36,7 +59,8 @@ export function moveColumn(columns: OrderFileColumn[], index: number, step: -1 |
 export function formatProblem(name: string, spec: OrderFileSpec): 'name' | 'columns' | 'text' | 'length' | null {
   if (!name.trim()) return 'name'
   if (spec.columns.length === 0) return 'columns'
-  if (spec.columns.some((column) => column.field === 'fixed' && !column.text)) return 'text'
-  if (spec.fileType === 'FIXED' && spec.columns.some((column) => !column.length)) return 'length'
+  const columns = [...(spec.headerRecord ?? []), ...spec.columns, ...(spec.trailerRecord ?? [])]
+  if (columns.some((column) => column.field === 'fixed' && !column.text)) return 'text'
+  if (spec.fileType === 'FIXED' && columns.some((column) => !column.length)) return 'length'
   return null
 }

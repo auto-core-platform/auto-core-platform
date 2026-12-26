@@ -11,9 +11,32 @@ export const ORDER_FIELDS = [
   'reference',
   'description',
   'fixed',
+  'orderDate',
+  'vin',
+  'storagePlace',
+  'backOrder',
+  'shortOrderNumber',
+  'lineCount',
+  'totalQuantity',
+  'fileCounter',
 ] as const;
 
 export type OrderField = (typeof ORDER_FIELDS)[number];
+
+/** What a header or trailer record may name: values of the order or of the file, not of one line. */
+export const ORDER_RECORD_FIELDS: readonly OrderField[] = [
+  'customerNumber',
+  'orderNumber',
+  'orderType',
+  'wantedDate',
+  'fixed',
+  'orderDate',
+  'backOrder',
+  'shortOrderNumber',
+  'lineCount',
+  'totalQuantity',
+  'fileCounter',
+];
 
 export const ORDER_FILE_TYPES = ['CSV', 'FIXED'] as const;
 export const ORDER_CHARSETS = [
@@ -44,6 +67,13 @@ export interface OrderFileColumn {
   /** Part numbers: remove spaces and dots. */
   stripSeparators?: boolean;
   dateFormat?: (typeof ORDER_DATE_FORMATS)[number];
+  /** Quantities are multiplied by this, e.g. 1000 for thousandths. */
+  factor?: number;
+  /** Part numbers: remove the brand's prefix of the ordering setup. */
+  dropBrandPrefix?: boolean;
+  /** Back order: the texts for allowed and not allowed. */
+  yesText?: string;
+  noText?: string;
 }
 
 export interface OrderFileSpec {
@@ -54,6 +84,14 @@ export interface OrderFileSpec {
   header: boolean;
   wholeQuantities: boolean;
   columns: OrderFileColumn[];
+  /** A record before the lines, with its own columns. */
+  headerRecord?: OrderFileColumn[];
+  /** A record after the lines. */
+  trailerRecord?: OrderFileColumn[];
+  /** Name of the file; see `orderFileName` for the placeholders. */
+  fileName?: string;
+  /** Name of an empty file that tells the portal the order file is complete. */
+  signalFile?: string;
 }
 
 /** One order line with everything a file can name. */
@@ -69,6 +107,14 @@ export interface OrderRow {
   wantedDate: Date | null;
   reference: string;
   description: string;
+  orderDate: Date | null;
+  vin: string;
+  storagePlace: string;
+  backOrder: boolean;
+  /** The prefix that `dropBrandPrefix` removes. */
+  brandPrefix: string;
+  shortOrderNumber: string;
+  fileCounter: string;
 }
 
 export type OrderFileIssueCode =
@@ -77,9 +123,11 @@ export type OrderFileIssueCode =
   | 'FORMULA'
   | 'NOT_WHOLE'
   | 'BAD_CHARACTER'
-  | 'UNKNOWN_ORDER_TYPE';
+  | 'UNKNOWN_ORDER_TYPE'
+  | 'NO_SHORT_NUMBER';
 
 export interface OrderFileIssue {
+  /** 0: a header or trailer record. */
   line: number;
   field: OrderField;
   code: OrderFileIssueCode;

@@ -5,12 +5,13 @@ import { useOrderSetupMutations, type OrderFileSpec, type OrderFormat } from '@/
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { OrderColumnEditor } from './OrderColumnEditor'
 import { OrderFormatPreview } from './OrderFormatPreview'
-import { formatProblem, NEW_FORMAT } from './order-format-draft'
+import { formatProblem, NEW_FORMAT, ORDER_RECORD_FIELDS } from './order-format-draft'
 import { SelectField } from './SelectField'
 
 function FileOptions({ spec, onChange }: { spec: OrderFileSpec; onChange: (patch: Partial<OrderFileSpec>) => void }) {
@@ -59,6 +60,45 @@ function FileOptions({ spec, onChange }: { spec: OrderFileSpec; onChange: (patch
   )
 }
 
+type SpecProps = { spec: OrderFileSpec; onChange: (patch: Partial<OrderFileSpec>) => void }
+
+function RecordEditor({ kind, spec, onChange }: SpecProps & { kind: 'headerRecord' | 'trailerRecord' }) {
+  const { t } = useTranslation('finance')
+  return (
+    <OrderColumnEditor
+      idPrefix={`order-${kind}`}
+      legend={t(`orderSetup.${kind}`)}
+      addLabel={t(`orderSetup.add.${kind}`)}
+      fields={ORDER_RECORD_FIELDS}
+      columns={spec[kind] ?? []}
+      onChange={(columns) => onChange({ [kind]: columns })}
+    />
+  )
+}
+
+/** Name of the order file and of the empty file some portals wait for. */
+function FileNames({ spec, onChange }: SpecProps) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className='space-y-2'>
+      <div className='flex items-center gap-2'>
+        <h3 className='text-sm font-medium'>{t('orderSetup.fileNames')}</h3>
+        <InfoHint label={t('orderSetup.nameHintLabel')}>{t('orderSetup.nameInfo')}</InfoHint>
+      </div>
+      <div className='grid gap-2 sm:grid-cols-2'>
+        <div className='space-y-1'>
+          <Label htmlFor='order-format-filename'>{t('orderSetup.fileName')}</Label>
+          <Input id='order-format-filename' className='min-h-11' maxLength={80} placeholder='{order}-{brand}' value={spec.fileName ?? ''} onChange={(event) => onChange({ fileName: event.target.value || undefined })} />
+        </div>
+        <div className='space-y-1'>
+          <Label htmlFor='order-format-signal'>{t('orderSetup.signalFile')}</Label>
+          <Input id='order-format-signal' className='min-h-11' maxLength={80} placeholder='{name}.ok' value={spec.signalFile ?? ''} onChange={(event) => onChange({ signalFile: event.target.value || undefined })} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function OrderFormatDialog({
   vendorId,
   format,
@@ -98,7 +138,10 @@ export function OrderFormatDialog({
             <Input id='order-format-name' aria-required className='min-h-11' maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
           </div>
           <FileOptions spec={spec} onChange={(patch) => setSpec((current) => ({ ...current, ...patch }))} />
+          <RecordEditor kind='headerRecord' spec={spec} onChange={(patch) => setSpec((current) => ({ ...current, ...patch }))} />
           <OrderColumnEditor columns={spec.columns} onChange={(columns) => setSpec((current) => ({ ...current, columns }))} />
+          <RecordEditor kind='trailerRecord' spec={spec} onChange={(patch) => setSpec((current) => ({ ...current, ...patch }))} />
+          <FileNames spec={spec} onChange={(patch) => setSpec((current) => ({ ...current, ...patch }))} />
           <OrderFormatPreview vendorId={vendorId} spec={spec} />
           <DialogFooter>
             <Button type='button' variant='outline' className='min-h-11' data-action-exempt='ui-state' onClick={onClose}>

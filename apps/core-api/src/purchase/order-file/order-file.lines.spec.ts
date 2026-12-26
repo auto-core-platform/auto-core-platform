@@ -4,8 +4,11 @@ import {
   isNotAtSupplier,
   isPerFileOrder,
   snapshotOf,
+  uploadStateOf,
+  wasSentClassically,
   type OrderLineRef,
   type SettingRef,
+  type Upload,
 } from './order-file.lines.js';
 
 const line = (id: string, brandId: number | null): OrderLineRef => ({
@@ -48,21 +51,72 @@ describe('order file lines', () => {
     expect(isPerFileOrder(groupLines(lines, file), file)).toBe(true);
   });
 
-  it('flags changes after an upload and is only complete when every group is confirmed', () => {
-    const one = { settingId: 'a', snapshot: snapshotOf([line('1', 1)], null) };
-    const two = { settingId: 'b', snapshot: snapshotOf([line('2', 2)], null) };
-    const upload = { setting_id: 'a', snapshot: one.snapshot };
+  const order = { orderType: null };
+  const upload = (
+    setting_id: string,
+    lines: OrderLineRef[],
+    confirmed = 1,
+  ): Upload => ({
+    setting_id,
+    snapshot: snapshotOf(lines, null),
+    confirmedAt: new Date(confirmed),
+    portalOrderNumber: null,
+  });
+  const snapshotLines = (lines: OrderLineRef[]) =>
+    snapshotOf(lines, null).lines;
+  const one = line('1', 1);
+  const two = line('2', 2);
+  const changedOne = { ...one, quantity: '2' };
 
-    expect(isFullyConfirmed([one, two], [upload], 0)).toBe(false);
-    expect(isNotAtSupplier([one, two], [upload], false)).toBe(false);
-    expect(isNotAtSupplier([one, two], [upload], true)).toBe(true);
-    const changed = {
-      ...one,
-      snapshot: snapshotOf([{ ...line('1', 1), quantity: '2' }], null),
-    };
-    expect(isNotAtSupplier([changed], [upload], false)).toBe(true);
-    expect(isNotAtSupplier([], [upload], false)).toBe(true);
-    expect(isFullyConfirmed([one], [upload], 0)).toBe(true);
-    expect(isFullyConfirmed([one], [upload], 1)).toBe(false);
+  it('flags changes after an upload and is only complete when every line is confirmed', () => {
+    const uploads = [upload('a', [one])];
+    const both = snapshotLines([one, two]);
+
+    expect(isFullyConfirmed(both, order, uploads, 0)).toBe(false);
+    expect(isNotAtSupplier(both, order, uploads, false)).toBe(false);
+    expect(isNotAtSupplier(both, order, uploads, true)).toBe(true);
+    expect(
+      isNotAtSupplier(snapshotLines([changedOne]), order, uploads, false),
+    ).toBe(true);
+    expect(isNotAtSupplier([], order, uploads, false)).toBe(true);
+    expect(isFullyConfirmed(snapshotLines([one]), order, uploads, 0)).toBe(
+      true,
+    );
+    expect(isFullyConfirmed(snapshotLines([one]), order, uploads, 1)).toBe(
+      false,
+    );
+  });
+
+  it('keeps lines confirmed when they move to another setting', () => {
+    const uploads = [upload('default', [one, two])];
+    const ids = new Set(['1', '2']);
+    const moved = uploadStateOf('brand', snapshotOf([two], null), uploads, ids);
+
+    expect(moved).toMatchObject({
+      changed: false,
+      ordered: true,
+      confirmed: true,
+      uploadedAt: new Date(1),
+    });
+    expect(
+      isNotAtSupplier(snapshotLines([one, two]), order, uploads, true),
+    ).toBe(false);
+  });
+
+  it('takes the newest confirmation of a line', () => {
+    const uploads = [
+      upload('brand', [changedOne], 2),
+      upload('default', [one], 1),
+    ];
+    expect(
+      isNotAtSupplier(snapshotLines([changedOne]), order, uploads, true),
+    ).toBe(false);
+  });
+
+  it('counts an order sent without confirmation as at the supplier', () => {
+    expect(wasSentClassically('SENT', 0)).toBe(true);
+    expect(wasSentClassically('COMPLETED', 0)).toBe(true);
+    expect(wasSentClassically('DRAFT', 0)).toBe(false);
+    expect(wasSentClassically('SENT', 1)).toBe(false);
   });
 });

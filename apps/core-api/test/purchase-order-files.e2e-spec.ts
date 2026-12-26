@@ -41,6 +41,7 @@ describe('Purchase order files per brand (e2e, AUT-4579)', () => {
   const parts = { vw: '', bmw: '' };
   const auth = { Authorization: '' };
   const denied: Record<string, string> = {};
+  let createSupplier: (name: string) => Promise<string>;
   const api = () => request(app.getHttpServer());
 
   const binary = (
@@ -107,6 +108,7 @@ describe('Purchase order files per brand (e2e, AUT-4579)', () => {
           },
         })
       ).id;
+    createSupplier = vendor;
     vendorId = await vendor('Portal');
     emailVendorId = await vendor('Mail');
 
@@ -366,27 +368,190 @@ describe('Purchase order files per brand (e2e, AUT-4579)', () => {
     expect(res.body.code).toBe('ORDER_FORMAT_IN_USE');
   });
 
-  it.each(['ACCOUNTING', 'TECH'])('answers 403 for %s', async (role) => {
-    const headers = { Authorization: denied[role] };
-    const order = await createOrder(vendorId, [parts.vw]);
-    const [file] = (await overview(order.id)).files;
-    const base = `/api/purchase-orders/${order.id}/order-files`;
-    await api().get(base).set(headers).expect(403);
-    await api().put(`${base}/order-type`).set(headers).send({}).expect(403);
-    await api()
-      .post(`${base}/${file.settingId}/download`)
-      .set(headers)
-      .expect(403);
-    await api()
-      .post(`${base}/${file.settingId}/confirm`)
-      .set(headers)
-      .expect(403);
-    await api().get('/api/order-setup/formats').set(headers).expect(403);
-    await api().post('/api/order-setup/formats').set(headers).send({}).expect(403);
-    await api()
-      .put(`/api/order-setup/vendors/${vendorId}/settings`)
-      .set(headers)
-      .send({})
-      .expect(403);
+  const csvSpec = (patch: object) => ({
+    fileType: 'CSV',
+    delimiter: ';',
+    charset: 'windows-1252',
+    lineEnd: 'CRLF',
+    header: false,
+    wholeQuantities: true,
+    ...patch,
   });
+  const createFormat = async (name: string, spec: object) => {
+    const res = await api()
+      .post('/api/order-setup/formats')
+      .set(auth)
+      .send({ name, spec: csvSpec(spec) })
+      .expect(200);
+    return res.body.id as string;
+  };
+
+  it('writes header, lines and trailer with a running counter that a second download keeps', async () => {
+    const format = await createFormat('Records', {
+      headerRecord: [
+        { field: 'fixed', text: 'H' },
+        { field: 'fileCounter' },
+        { field: 'shortOrderNumber' },
+      ],
+      columns: [{ field: 'partNumber' }, { field: 'quantity' }],
+      trailerRecord: [
+        { field: 'fixed', text: 'T' },
+        { field: 'lineCount' },
+        { field: 'totalQuantity' },
+      ],
+      fileName: '{brand}-{counter}',
+      signalFile: '{name}.ok',
+    });
+    const supplier = await createSupplier('Counter');
+    await saveSetting(supplier, {
+      method: 'FILE',
+      formatId: format,
+      shortNumberFrom: 500,
+      shortNumberTo: 501,
+    }).expect(200);
+    const file = async (orderId: string, body: object = {}) => {
+      const [group] = (await overview(orderId)).files;
+      return download(orderId, group.settingId, body);
+    };
+    const first = await createOrder(supplier, [parts.vw, parts.bmw]);
+    const expected = 'H;1;500\r\n00vw-1;2\r\n00bmw-1;2\r\nT;2;4\r\n';
+
+    const once = await file(first.id);
+    expect(once.status).toBe(200);
+    expect((once.body as Buffer).toString()).toBe(expected);
+    expect(once.headers['content-disposition']).toContain('default-1.csv');
+    expect(once.headers['x-order-signal-file']).toBe('default-1.ok');
+    const again = await file(first.id, { acknowledgeRepeat: true });
+    expect((again.body as Buffer).toString()).toBe(expected);
+
+    const second = await createOrder(supplier, [parts.vw]);
+    expect(((await file(second.id)).body as Buffer).toString()).toBe(
+      'H;2;501\r\n00vw-1;2\r\nT;1;2\r\n',
+    );
+    // The range 500 to 501 is used up.
+    const third = await createOrder(supplier, [parts.vw]);
+    const [group] = (await overview(third.id)).files;
+    expect(group.issues).toMatchObject([{ code: 'NO_SHORT_NUMBER' }]);
+    expect((await file(third.id)).status).toBe(409);
+  });
+
+  it('uses another format of the same brand for an urgent order', async () => {
+    const stock = await createFormat('Stock', {
+      columns: [{ field: 'partNumber' }, { field: 'quantity' }],
+    });
+    const urgent = await createFormat('Urgent', {
+      columns: [{ field: 'orderType' }, { field: 'partNumber' }],
+    });
+    const supplier = await createSupplier('Types');
+    await saveSetting(supplier, {
+      method: 'FILE',
+      brandId: brands.vw,
+      formatId: stock,
+      orderTypes: [
+        { name: 'Lager', code: 'L' },
+        { name: 'Eil', code: 'E', formatId: urgent },
+      ],
+    }).expect(200);
+    const fileFor = async (orderType: string) => {
+      const order = await createOrder(supplier, [parts.vw]);
+      await api()
+        .put(`/api/purchase-orders/${order.id}/order-files/order-type`)
+        .set(auth)
+        .send({ orderType })
+        .expect(200);
+      const [group] = (await overview(order.id)).files;
+      const res = await download(order.id, group.settingId).expect(200);
+      return (res.body as Buffer).toString();
+    };
+
+    expect(await fileFor('Lager')).toBe('00vw-1;2\r\n');
+    expect(await fileFor('Eil')).toBe('E;00vw-1\r\n');
+    const inUse = await api()
+      .delete(`/api/order-setup/formats/${urgent}`)
+      .set(auth)
+      .expect(409);
+    expect(inUse.body.code).toBe('ORDER_FORMAT_IN_USE');
+  });
+
+  it('leaves an order sent by e-mail at the supplier when a file setting is added later', async () => {
+    const supplier = await createSupplier('Later');
+    const order = await createOrder(supplier, [parts.vw]);
+    await api()
+      .post(`/api/purchase-orders/${order.id}/mark-as-sent`)
+      .set(auth)
+      .expect(200);
+    await saveSetting(supplier, {
+      method: 'FILE',
+      formatId: csvFormatId,
+    }).expect(200);
+
+    const after = await overview(order.id);
+    expect(after).toMatchObject({
+      perFile: false,
+      notAtSupplier: false,
+      files: [],
+    });
+    const settings = await api()
+      .get(`/api/order-setup/vendors/${supplier}/settings`)
+      .set(auth)
+      .expect(200);
+    await download(order.id, settings.body[0].id).expect(409);
+  });
+
+  it('keeps an uploaded order at the supplier when its brand gets an own setting', async () => {
+    const supplier = await createSupplier('Moved');
+    await saveSetting(supplier, {
+      method: 'FILE',
+      formatId: csvFormatId,
+    }).expect(200);
+    const order = await createOrder(supplier, [parts.vw]);
+    const [first] = (await overview(order.id)).files;
+    await download(order.id, first.settingId).expect(200);
+    await confirm(order.id, first.settingId).expect(200);
+    await saveSetting(supplier, {
+      method: 'FILE',
+      brandId: brands.vw,
+      formatId: csvFormatId,
+    }).expect(200);
+
+    const after = await overview(order.id);
+    expect(after.notAtSupplier).toBe(false);
+    const [moved] = after.files;
+    expect(moved.settingId).not.toBe(first.settingId);
+    expect(moved.changed).toBe(false);
+    expect(moved.uploadedAt).toEqual(expect.any(String));
+    // Ordering these lines a second time needs the acknowledgement.
+    await download(order.id, moved.settingId).expect(409);
+  });
+
+  const unknownId = '00000000-0000-4000-8000-000000000000';
+  it.each(['ACCOUNTING', 'TECH'])(
+    'answers 403 on every order file endpoint for %s',
+    async (role) => {
+      const headers = { Authorization: denied[role] };
+      const setup = '/api/order-setup';
+      const files = `/api/purchase-orders/${unknownId}/order-files`;
+      const settings = `${setup}/vendors/${unknownId}/settings`;
+      const routes = [
+        ['get', files],
+        ['put', `${files}/order-type`],
+        ['post', `${files}/${unknownId}/download`],
+        ['post', `${files}/${unknownId}/confirm`],
+        ['get', `${setup}/formats`],
+        ['post', `${setup}/formats`],
+        ['put', `${setup}/formats/${unknownId}`],
+        ['delete', `${setup}/formats/${unknownId}`],
+        ['post', `${setup}/preview`],
+        ['get', `${setup}/preview-orders?vendorId=${unknownId}`],
+        ['get', settings],
+        ['put', settings],
+        ['delete', `${settings}/${unknownId}`],
+      ] as const;
+
+      for (const [method, path] of routes) {
+        const res = await api()[method](path).set(headers).send({});
+        expect([method, path, res.status]).toEqual([method, path, 403]);
+      }
+    },
+  );
 });

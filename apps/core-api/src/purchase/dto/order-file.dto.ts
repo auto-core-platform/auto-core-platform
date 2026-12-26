@@ -82,6 +82,30 @@ export class OrderFileColumnDto implements OrderFileColumn {
   @IsOptional()
   @IsIn(ORDER_DATE_FORMATS)
   dateFormat?: OrderFileColumn['dateFormat'];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(2)
+  @Max(1000000)
+  factor?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  dropBrandPrefix?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  yesText?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  noText?: string;
 }
 
 export class OrderFileSpecDto implements OrderFileSpec {
@@ -116,6 +140,39 @@ export class OrderFileSpecDto implements OrderFileSpec {
   @ValidateNested({ each: true })
   @Type(() => OrderFileColumnDto)
   columns!: OrderFileColumnDto[];
+
+  @ApiPropertyOptional({ type: [OrderFileColumnDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => OrderFileColumnDto)
+  headerRecord?: OrderFileColumnDto[];
+
+  @ApiPropertyOptional({ type: [OrderFileColumnDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => OrderFileColumnDto)
+  trailerRecord?: OrderFileColumnDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Placeholders {order} {brand} {customer} {date} {counter} {short}.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  fileName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Empty companion file; also knows {name}.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  signalFile?: string;
 }
 
 export class SaveOrderFormatDto {
@@ -157,6 +214,11 @@ export class OrderTypeDto {
   @IsNotEmpty()
   @MaxLength(20)
   code!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsUUID()
+  formatId?: string | null;
 }
 
 export class SaveOrderSettingDto {
@@ -198,6 +260,26 @@ export class SaveOrderSettingDto {
   @ValidateNested({ each: true })
   @Type(() => OrderTypeDto)
   orderTypes!: OrderTypeDto[];
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  brandPrefix?: string | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(999999999)
+  shortNumberFrom?: number | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(999999999)
+  shortNumberTo?: number | null;
 }
 
 export class SetOrderTypeDto {
@@ -206,6 +288,11 @@ export class SetOrderTypeDto {
   @IsString()
   @MaxLength(60)
   orderType?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  backOrderAllowed?: boolean;
 }
 
 export class DownloadOrderFileDto {
@@ -230,6 +317,8 @@ export class OrderTypeResponseDto {
   name!: string;
   @ApiProperty()
   code!: string;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  formatId?: string | null;
 }
 
 export class OrderSettingResponseDto {
@@ -249,6 +338,12 @@ export class OrderSettingResponseDto {
   customerNumber!: string | null;
   @ApiProperty({ type: [OrderTypeResponseDto] })
   orderTypes!: OrderTypeResponseDto[];
+  @ApiProperty({ type: String, nullable: true })
+  brandPrefix!: string | null;
+  @ApiProperty({ type: Number, nullable: true })
+  shortNumberFrom!: number | null;
+  @ApiProperty({ type: Number, nullable: true })
+  shortNumberTo!: number | null;
 }
 
 export class OrderFormatResponseDto {
@@ -313,6 +408,12 @@ export class OrderFileGroupDto {
   issues!: OrderFileIssueDto[];
   @ApiProperty()
   downloadCount!: number;
+  @ApiProperty({
+    description: 'The file of this setting was never downloaded.',
+  })
+  needsDownload!: boolean;
+  @ApiProperty({ description: 'Some of these lines were already ordered.' })
+  alreadyOrdered!: boolean;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   uploadedAt!: Date | null;
   @ApiProperty({ type: String, nullable: true })
@@ -331,6 +432,10 @@ export class OrderFilesResponseDto {
   orderType!: string | null;
   @ApiProperty({ type: [String] })
   orderTypes!: string[];
+  @ApiProperty()
+  backOrderAllowed!: boolean;
+  @ApiProperty({ description: 'A file of this order names the back order.' })
+  asksBackOrder!: boolean;
   @ApiProperty({
     type: [String],
     description:

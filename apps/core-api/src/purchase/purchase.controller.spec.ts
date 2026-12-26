@@ -50,6 +50,7 @@ describe('PurchaseController', () => {
     cancelled_at: null,
     cancel_reason: null,
     order_type: null,
+    back_order_allowed: true,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     vendor: {

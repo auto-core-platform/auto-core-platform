@@ -35,6 +35,6 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
 
   // AUT-4579: every order detail asks for its order files; the supplier orders by e-mail.
   '/api/purchase-orders/:id/order-files': {
-    perFile: false, orderType: null, orderTypes: [], missingBrands: [], notAtSupplier: false, files: [],
+    perFile: false, orderType: null, orderTypes: [], backOrderAllowed: true, asksBackOrder: false, missingBrands: [], notAtSupplier: false, files: [],
   },
 }

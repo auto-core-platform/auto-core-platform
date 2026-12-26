@@ -77,25 +77,101 @@ export function orderFilePaletteActions(orderId: string): OrderFileAction[] {
   return pageActions?.orderId === orderId ? pageActions.actions : []
 }
 
-/** Static list of the order setup actions, for the registry fixtures. */
-export function createOrderSetupActions(t: TFunction<'finance'>): OrderFileAction[] {
-  const define = (id: string, label: string, icon: OrderFileAction['icon']): OrderFileAction => ({
+type Navigate = { navigate: (to: string) => void }
+
+/** Adding works from every tab of the supplier page: the tab opens its dialog from the address. */
+export function createVendorOrderSetupActions(t: TFunction<'finance'>) {
+  const add = (
+    id: string,
+    label: string,
+    target: 'setting' | 'format',
+  ): EntityActionDefinition<{ id: string }, Navigate> => ({
+    id,
+    kind: 'navigate',
+    label,
+    icon: Plus,
+    isAllowed: canSendPurchaseOrder,
+    isEnabled: () => true,
+    run: (vendor, { navigate }) => navigate(`/vendors/${vendor.id}?tab=ordering&add=${target}`),
+  })
+  return {
+    addSetting: add(ENTITY_ACTION_IDS.vendorOrderSettingAdd, t('orderSetup.addSetting'), 'setting'),
+    addFormat: add(ENTITY_ACTION_IDS.vendorOrderFormatAdd, t('orderSetup.addFormat'), 'format'),
+  }
+}
+
+type Named = { id: string; name: string }
+
+export type OrderSetupHandlers = {
+  editSetting: (id: string) => void
+  removeSetting: (id: string) => void
+  editFormat: (id: string) => void
+  removeFormat: (id: string) => void
+}
+
+/** Edit and delete, one child entry per setting or format of the open tab. */
+export function createOrderSetupRowActions(
+  t: TFunction<'finance'>,
+  rows: { settings: Named[]; formats: Named[] },
+  handlers: OrderSetupHandlers,
+): OrderFileAction[] {
+  const group = (
+    id: string,
+    label: string,
+    icon: OrderFileAction['icon'],
+    entries: Named[],
+    run: (entryId: string) => void,
+  ): OrderFileAction => ({
     id,
     label,
     icon,
     isAllowed: canSendPurchaseOrder,
-    isEnabled: () => true,
+    isEnabled: () => entries.length > 0,
+    children: entries.map((entry) => ({
+      id: `${id}.${entry.id.replaceAll('-', '')}`,
+      label: entry.name,
+      run: () => run(entry.id),
+    })),
     run: () => {},
   })
   return [
-    define(ENTITY_ACTION_IDS.purchaseOrderOrderFileDownload, t('orderFiles.download'), Download),
-    define(ENTITY_ACTION_IDS.purchaseOrderOrderFileConfirm, t('orderFiles.confirm.FILE'), Upload),
-    define(ENTITY_ACTION_IDS.purchaseOrderOrderFileCopy, t('orderFiles.copy'), ClipboardCopy),
-    define(ENTITY_ACTION_IDS.vendorOrderSettingAdd, t('orderSetup.addSetting'), Plus),
-    define(ENTITY_ACTION_IDS.vendorOrderSettingEdit, t('orderSetup.editSetting'), Pencil),
-    define(ENTITY_ACTION_IDS.vendorOrderSettingRemove, t('orderSetup.removeSetting'), Trash2),
-    define(ENTITY_ACTION_IDS.vendorOrderFormatAdd, t('orderSetup.addFormat'), Plus),
-    define(ENTITY_ACTION_IDS.vendorOrderFormatEdit, t('orderSetup.editFormat'), Pencil),
-    define(ENTITY_ACTION_IDS.vendorOrderFormatRemove, t('orderSetup.removeFormat'), Trash2),
+    group(ENTITY_ACTION_IDS.vendorOrderSettingEdit, t('orderSetup.editSetting'), Pencil, rows.settings, handlers.editSetting),
+    group(ENTITY_ACTION_IDS.vendorOrderSettingRemove, t('orderSetup.removeSetting'), Trash2, rows.settings, handlers.removeSetting),
+    group(ENTITY_ACTION_IDS.vendorOrderFormatEdit, t('orderSetup.editFormat'), Pencil, rows.formats, handlers.editFormat),
+    group(ENTITY_ACTION_IDS.vendorOrderFormatRemove, t('orderSetup.removeFormat'), Trash2, rows.formats, handlers.removeFormat),
+  ]
+}
+
+let tabActions: { vendorId: string; actions: OrderFileAction[] } | null = null
+
+export function setOrderSetupPaletteActions(next: { vendorId: string; actions: OrderFileAction[] } | null): void {
+  tabActions = next
+}
+
+export function orderSetupPaletteActions(vendorId: string): OrderFileAction[] {
+  return tabActions?.vendorId === vendorId ? tabActions.actions : []
+}
+
+/** Static list of the order file and setup actions, for the registry fixtures. */
+export function createOrderSetupActions(t: TFunction<'finance'>): OrderFileAction[] {
+  const file = createOrderFileActions(
+    t,
+    '',
+    { settingId: '', method: 'FILE', canDownload: true, canConfirm: true },
+    { download: () => {}, confirm: () => {}, copy: () => {} },
+  )
+  const added = createVendorOrderSetupActions(t)
+  const nothing = () => {}
+  return [
+    { ...file.download, id: ENTITY_ACTION_IDS.purchaseOrderOrderFileDownload },
+    { ...file.confirm, id: ENTITY_ACTION_IDS.purchaseOrderOrderFileConfirm },
+    { ...file.copy, id: ENTITY_ACTION_IDS.purchaseOrderOrderFileCopy },
+    added.addSetting as OrderFileAction,
+    added.addFormat as OrderFileAction,
+    ...createOrderSetupRowActions(
+      t,
+      { settings: [], formats: [] },
+      { editSetting: nothing, removeSetting: nothing, editFormat: nothing, removeFormat: nothing },
+    ),
   ]
 }

@@ -45566,7 +45566,15 @@
               "wantedDate",
               "reference",
               "description",
-              "fixed"
+              "fixed",
+              "orderDate",
+              "vin",
+              "storagePlace",
+              "backOrder",
+              "shortOrderNumber",
+              "lineCount",
+              "totalQuantity",
+              "fileCounter"
             ]
           },
           "code": {
@@ -45622,6 +45630,14 @@
           "downloadCount": {
             "type": "number"
           },
+          "needsDownload": {
+            "type": "boolean",
+            "description": "The file of this setting was never downloaded."
+          },
+          "alreadyOrdered": {
+            "type": "boolean",
+            "description": "Some of these lines were already ordered."
+          },
           "uploadedAt": {
             "type": "string",
             "nullable": true,
@@ -45645,6 +45661,8 @@
           "lines",
           "issues",
           "downloadCount",
+          "needsDownload",
+          "alreadyOrdered",
           "uploadedAt",
           "portalOrderNumber",
           "changed"
@@ -45667,6 +45685,13 @@
               "type": "string"
             }
           },
+          "backOrderAllowed": {
+            "type": "boolean"
+          },
+          "asksBackOrder": {
+            "type": "boolean",
+            "description": "A file of this order names the back order."
+          },
           "missingBrands": {
             "description": "Brands without a setting; an empty string stands for lines without a brand.",
             "type": "array",
@@ -45688,6 +45713,8 @@
           "perFile",
           "orderType",
           "orderTypes",
+          "backOrderAllowed",
+          "asksBackOrder",
           "missingBrands",
           "notAtSupplier",
           "files"
@@ -45699,6 +45726,9 @@
           "orderType": {
             "type": "string",
             "nullable": true
+          },
+          "backOrderAllowed": {
+            "type": "boolean"
           }
         }
       },
@@ -45736,7 +45766,15 @@
               "wantedDate",
               "reference",
               "description",
-              "fixed"
+              "fixed",
+              "orderDate",
+              "vin",
+              "storagePlace",
+              "backOrder",
+              "shortOrderNumber",
+              "lineCount",
+              "totalQuantity",
+              "fileCounter"
             ]
           },
           "text": {
@@ -45777,6 +45815,18 @@
               "YYYY-MM-DD",
               "YYYYMMDD"
             ]
+          },
+          "factor": {
+            "type": "number"
+          },
+          "dropBrandPrefix": {
+            "type": "boolean"
+          },
+          "yesText": {
+            "type": "string"
+          },
+          "noText": {
+            "type": "string"
           }
         },
         "required": [
@@ -45829,6 +45879,26 @@
             "items": {
               "$ref": "#/components/schemas/OrderFileColumnDto"
             }
+          },
+          "headerRecord": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileColumnDto"
+            }
+          },
+          "trailerRecord": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderFileColumnDto"
+            }
+          },
+          "fileName": {
+            "type": "string",
+            "description": "Placeholders {order} {brand} {customer} {date} {counter} {short}."
+          },
+          "signalFile": {
+            "type": "string",
+            "description": "Empty companion file; also knows {name}."
           }
         },
         "required": [
@@ -45935,6 +46005,10 @@
           },
           "code": {
             "type": "string"
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -45981,6 +46055,18 @@
             "items": {
               "$ref": "#/components/schemas/OrderTypeResponseDto"
             }
+          },
+          "brandPrefix": {
+            "type": "string",
+            "nullable": true
+          },
+          "shortNumberFrom": {
+            "type": "number",
+            "nullable": true
+          },
+          "shortNumberTo": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [
@@ -45991,7 +46077,10 @@
           "formatId",
           "portalUrl",
           "customerNumber",
-          "orderTypes"
+          "orderTypes",
+          "brandPrefix",
+          "shortNumberFrom",
+          "shortNumberTo"
         ]
       },
       "OrderTypeDto": {
@@ -46002,6 +46091,10 @@
           },
           "code": {
             "type": "string"
+          },
+          "formatId": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -46042,6 +46135,18 @@
             "items": {
               "$ref": "#/components/schemas/OrderTypeDto"
             }
+          },
+          "brandPrefix": {
+            "type": "string",
+            "nullable": true
+          },
+          "shortNumberFrom": {
+            "type": "number",
+            "nullable": true
+          },
+          "shortNumberTo": {
+            "type": "number",
+            "nullable": true
           }
         },
         "required": [

@@ -34,6 +34,8 @@ async function mockOrder(page: Page) {
     lines: [{ lineNumber: 1, partNumber: '000123', quantity: '2', description: 'Ölfilter' }],
     issues: [],
     downloadCount: 0,
+    needsDownload: true,
+    alreadyOrdered: false,
     uploadedAt: null as string | null,
     portalOrderNumber: null as string | null,
     changed: false,
@@ -51,10 +53,11 @@ async function mockOrder(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([]) }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/order-files`), (route) =>
-    route.fulfill({ json: { perFile: true, orderType: null, orderTypes: [], missingBrands: [], notAtSupplier: false, files: [group] } }),
+    route.fulfill({ json: { perFile: true, orderType: null, orderTypes: [], backOrderAllowed: true, asksBackOrder: false, missingBrands: [], notAtSupplier: false, files: [group] } }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/order-files/setting-a/download`), (route) => {
     group.downloadCount = 1
+    group.needsDownload = false
     return route.fulfill({ contentType: 'text/csv', headers: { 'Content-Disposition': 'attachment; filename="PO-2026-0007.csv"' }, body: '000123;2\r\n' })
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/order-files/setting-a/confirm`), (route) => {

@@ -14546,7 +14546,7 @@ export interface components {
         OrderFileIssueDto: {
             line: number;
             /** @enum {string} */
-            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed";
+            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed" | "orderDate" | "vin" | "storagePlace" | "backOrder" | "shortOrderNumber" | "lineCount" | "totalQuantity" | "fileCounter";
             code: string;
         };
         OrderFileGroupDto: {
@@ -14559,6 +14559,10 @@ export interface components {
             lines: components["schemas"]["OrderFileLineDto"][];
             issues: components["schemas"]["OrderFileIssueDto"][];
             downloadCount: number;
+            /** @description The file of this setting was never downloaded. */
+            needsDownload: boolean;
+            /** @description Some of these lines were already ordered. */
+            alreadyOrdered: boolean;
             /** Format: date-time */
             uploadedAt: string | null;
             portalOrderNumber: string | null;
@@ -14570,6 +14574,9 @@ export interface components {
             perFile: boolean;
             orderType: string | null;
             orderTypes: string[];
+            backOrderAllowed: boolean;
+            /** @description A file of this order names the back order. */
+            asksBackOrder: boolean;
             /** @description Brands without a setting; an empty string stands for lines without a brand. */
             missingBrands: string[];
             notAtSupplier: boolean;
@@ -14577,6 +14584,7 @@ export interface components {
         };
         SetOrderTypeDto: {
             orderType?: string | null;
+            backOrderAllowed?: boolean;
         };
         DownloadOrderFileDto: {
             /** @description Required once the file was downloaded before. */
@@ -14587,7 +14595,7 @@ export interface components {
         };
         OrderFileColumnDto: {
             /** @enum {string} */
-            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed";
+            field: "customerNumber" | "orderNumber" | "lineNumber" | "partNumber" | "quantity" | "unit" | "orderType" | "wantedDate" | "reference" | "description" | "fixed" | "orderDate" | "vin" | "storagePlace" | "backOrder" | "shortOrderNumber" | "lineCount" | "totalQuantity" | "fileCounter";
             text?: string;
             header?: string;
             length?: number;
@@ -14600,6 +14608,10 @@ export interface components {
             stripSeparators?: boolean;
             /** @enum {string} */
             dateFormat?: "DD.MM.YYYY" | "YYYY-MM-DD" | "YYYYMMDD";
+            factor?: number;
+            dropBrandPrefix?: boolean;
+            yesText?: string;
+            noText?: string;
         };
         OrderFileSpecDto: {
             /** @enum {string} */
@@ -14613,6 +14625,12 @@ export interface components {
             header: boolean;
             wholeQuantities: boolean;
             columns: components["schemas"]["OrderFileColumnDto"][];
+            headerRecord?: components["schemas"]["OrderFileColumnDto"][];
+            trailerRecord?: components["schemas"]["OrderFileColumnDto"][];
+            /** @description Placeholders {order} {brand} {customer} {date} {counter} {short}. */
+            fileName?: string;
+            /** @description Empty companion file; also knows {name}. */
+            signalFile?: string;
         };
         OrderFormatResponseDto: {
             id: string;
@@ -14639,6 +14657,7 @@ export interface components {
         OrderTypeResponseDto: {
             name: string;
             code: string;
+            formatId?: string | null;
         };
         OrderSettingResponseDto: {
             id: string;
@@ -14650,10 +14669,14 @@ export interface components {
             portalUrl: string | null;
             customerNumber: string | null;
             orderTypes: components["schemas"]["OrderTypeResponseDto"][];
+            brandPrefix: string | null;
+            shortNumberFrom: number | null;
+            shortNumberTo: number | null;
         };
         OrderTypeDto: {
             name: string;
             code: string;
+            formatId?: string | null;
         };
         SaveOrderSettingDto: {
             /** @description null or missing: the default of the supplier. */
@@ -14664,6 +14687,9 @@ export interface components {
             portalUrl?: string | null;
             customerNumber?: string | null;
             orderTypes: components["schemas"]["OrderTypeDto"][];
+            brandPrefix?: string | null;
+            shortNumberFrom?: number | null;
+            shortNumberTo?: number | null;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */

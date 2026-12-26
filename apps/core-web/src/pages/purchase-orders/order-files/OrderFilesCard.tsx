@@ -14,6 +14,7 @@ import { useOrderFilePalette } from './use-order-file-palette'
 function OrderTypeSelect({ orderId, overview }: { orderId: string; overview: OrderFiles }) {
   const { t } = useTranslation('finance')
   const setOrderType = useSetOrderType(orderId)
+  const onError = (error: unknown) => toast.error(getErrorMessage(error))
   if (overview.orderTypes.length === 0) return null
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -23,11 +24,7 @@ function OrderTypeSelect({ orderId, overview }: { orderId: string; overview: Ord
         className={`min-h-11 rounded-md border bg-background px-3 ${mobileFieldTextClass}`}
         value={overview.orderType ?? ''}
         disabled={setOrderType.isPending}
-        onChange={(event) =>
-          setOrderType.mutate(event.target.value || null, {
-            onError: (error) => toast.error(getErrorMessage(error)),
-          })
-        }
+        onChange={(event) => setOrderType.mutate({ orderType: event.target.value || null }, { onError })}
       >
         <option value="">{t('orderFiles.noOrderType')}</option>
         {overview.orderTypes.map((name) => (
@@ -37,6 +34,29 @@ function OrderTypeSelect({ orderId, overview }: { orderId: string; overview: Ord
         ))}
       </select>
     </div>
+  )
+}
+
+/** Whether the supplier may deliver later; asked only when a file of the order says so. */
+function BackOrderCheckbox({ orderId, overview }: { orderId: string; overview: OrderFiles }) {
+  const { t } = useTranslation('finance')
+  const setOptions = useSetOrderType(orderId)
+  if (!overview.asksBackOrder) return null
+  return (
+    <label className="flex min-h-11 items-center gap-2">
+      <input
+        type="checkbox"
+        checked={overview.backOrderAllowed}
+        disabled={setOptions.isPending}
+        onChange={(event) =>
+          setOptions.mutate(
+            { backOrderAllowed: event.target.checked },
+            { onError: (error) => toast.error(getErrorMessage(error)) },
+          )
+        }
+      />
+      {t('orderFiles.backOrderAllowed')}
+    </label>
   )
 }
 
@@ -82,6 +102,7 @@ export function OrderFilesCard({
           </div>
         )}
         <OrderTypeSelect orderId={po.id} overview={overview} />
+        <BackOrderCheckbox orderId={po.id} overview={overview} />
         <ul className="divide-y">
           {overview.files.map((file) => (
             <OrderFileRow key={file.settingId} po={po} file={file} beforeAction={beforeAction} register={register} />

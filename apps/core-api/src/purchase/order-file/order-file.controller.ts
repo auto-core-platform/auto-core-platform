@@ -6,10 +6,12 @@ import {
   Param,
   Post,
   Put,
+  Res,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import {
@@ -40,7 +42,7 @@ export class OrderFileController {
     @Param('id', ResourceIdPipe) id: string,
     @Body() dto: SetOrderTypeDto,
   ) {
-    return this.orderFiles.setOrderType(id, dto.orderType ?? null);
+    return this.orderFiles.setOrderOptions(id, dto);
   }
 
   @Post(':settingId/download')
@@ -51,12 +53,16 @@ export class OrderFileController {
     @Param('id', ResourceIdPipe) id: string,
     @Param('settingId', ResourceIdPipe) settingId: string,
     @Body() dto: DownloadOrderFileDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
     const file = await this.orderFiles.download(
       id,
       settingId,
       dto.acknowledgeRepeat === true,
     );
+    if (file.signalFilename) {
+      res.setHeader('X-Order-Signal-File', file.signalFilename);
+    }
     return new StreamableFile(file.content, {
       type: `text/plain; charset=${file.charset}`,
       disposition: `attachment; filename="${file.filename}"`,

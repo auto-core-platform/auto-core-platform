@@ -5,11 +5,14 @@ import { canReadPurchaseOrder } from '@/features/actions/action-role-predicates'
 import { VendorOrderingTab } from './VendorOrderingTab'
 
 /** AUT-4579: the "Bestellweg" tab of the supplier page, which `?tab=ordering` opens. */
-export function orderingTab(vendor: Vendor, access: Access, requested: string | null, label: string) {
+export function orderingTab(vendor: Vendor, access: Access, searchParams: URLSearchParams, label: string) {
+  const requested = searchParams.get('tab')
   const show = canReadPurchaseOrder(access)
   const linkable = requested === 'brands' || (requested === 'ordering' && show)
   return {
     initialTab: linkable ? requested : 'orders',
+    /** Remounts the tabs when the address asks for another one, or for a new entry. */
+    tabsKey: `${linkable ? requested : 'orders'}:${searchParams.get('add') ?? ''}`,
     trigger: show && <TabsTrigger value='ordering'>{label}</TabsTrigger>,
     content: show && (
       <TabsContent value='ordering' className='mt-4'>

@@ -50,7 +50,11 @@ import {
   type VendorDetailActionContext,
   type VendorStatusActionContext,
 } from '@/features/actions/purchasing-vendor-actions'
-import { orderFilePaletteActions } from '@/features/actions/order-file-actions'
+import {
+  createVendorOrderSetupActions,
+  orderFilePaletteActions,
+  orderSetupPaletteActions,
+} from '@/features/actions/order-file-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
 import { createInvoiceDownloadAction, invoiceOpenWorkshopOrderAction } from '@/features/actions/invoice-actions'
@@ -674,7 +678,7 @@ function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
   const detail = createVendorDetailActions(input.translations.finance, vendor.is_active)
   const list = createVendorListActions(input.translations.finance)
   return mapRegistryActionsToPalette(
-    [detail.orderSetup, detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
+    [detail.orderSetup, ...Object.values(createVendorOrderSetupActions(input.translations.finance)), ...orderSetupPaletteActions(vendor.id), detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
     input.access,
     vendor,
     runContext,

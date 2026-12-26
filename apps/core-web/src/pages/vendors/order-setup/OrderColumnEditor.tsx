@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, X } from 'lucide-react'
 import type { OrderFileColumn, OrderFileSpec } from '@/api/order-files'
@@ -28,14 +29,64 @@ function TextInput({ id, label, value, onChange, type = 'text' }: {
   )
 }
 
-/** Options that only one kind of field has. */
-function FieldOptions({ column, id, onChange }: ColumnProps) {
+function FixedOptions({ column, id, onChange }: ColumnProps) {
   const { t } = useTranslation('finance')
-  if (column.field === 'fixed') {
-    return <TextInput id={`${id}-text`} label={t('orderSetup.fixedText')} value={column.text ?? ''} onChange={(text) => onChange({ text })} />
-  }
-  if (column.field === 'quantity') {
-    return (
+  return <TextInput id={`${id}-text`} label={t('orderSetup.fixedText')} value={column.text ?? ''} onChange={(text) => onChange({ text })} />
+}
+
+function BackOrderOptions({ column, id, onChange }: ColumnProps) {
+  const { t } = useTranslation('finance')
+  return (
+    <>
+      <TextInput id={`${id}-yes`} label={t('orderSetup.yesText')} value={column.yesText ?? 'J'} onChange={(yesText) => onChange({ yesText })} />
+      <TextInput id={`${id}-no`} label={t('orderSetup.noText')} value={column.noText ?? 'N'} onChange={(noText) => onChange({ noText })} />
+    </>
+  )
+}
+
+function DateOptions({ column, id, onChange }: ColumnProps) {
+  const { t } = useTranslation('finance')
+  return (
+    <SelectField
+      id={`${id}-date`}
+      label={t('orderSetup.dateFormat')}
+      value={column.dateFormat ?? 'DD.MM.YYYY'}
+      options={['DD.MM.YYYY', 'YYYY-MM-DD', 'YYYYMMDD'].map((value) => ({ value, label: value }))}
+      onChange={(value) => onChange({ dateFormat: value as OrderFileColumn['dateFormat'] })}
+    />
+  )
+}
+
+function PartNumberOptions({ column, onChange }: ColumnProps) {
+  const { t } = useTranslation('finance')
+  return (
+    <>
+      <CheckField label={t('orderSetup.stripSeparators')} checked={column.stripSeparators ?? false} onChange={(stripSeparators) => onChange({ stripSeparators })} />
+      <CheckField label={t('orderSetup.dropBrandPrefix')} checked={column.dropBrandPrefix ?? false} onChange={(dropBrandPrefix) => onChange({ dropBrandPrefix })} />
+    </>
+  )
+}
+
+/** Options that only one kind of field has. */
+const FIELD_OPTIONS: Partial<Record<OrderFileColumn['field'], (props: ColumnProps) => ReactNode>> = {
+  fixed: FixedOptions,
+  quantity: QuantityOptions,
+  totalQuantity: QuantityOptions,
+  backOrder: BackOrderOptions,
+  wantedDate: DateOptions,
+  orderDate: DateOptions,
+  partNumber: PartNumberOptions,
+}
+
+function FieldOptions(props: ColumnProps) {
+  const Options = FIELD_OPTIONS[props.column.field]
+  return Options ? <Options {...props} /> : null
+}
+
+function QuantityOptions({ column, id, onChange }: ColumnProps) {
+  const { t } = useTranslation('finance')
+  return (
+    <>
       <SelectField
         id={`${id}-decimal`}
         label={t('orderSetup.decimalSign')}
@@ -43,28 +94,24 @@ function FieldOptions({ column, id, onChange }: ColumnProps) {
         options={[{ value: ',', label: ',' }, { value: '.', label: '.' }]}
         onChange={(value) => onChange({ decimalSeparator: value as ',' | '.' })}
       />
-    )
-  }
-  if (column.field === 'wantedDate') {
-    return (
-      <SelectField
-        id={`${id}-date`}
-        label={t('orderSetup.dateFormat')}
-        value={column.dateFormat ?? 'DD.MM.YYYY'}
-        options={['DD.MM.YYYY', 'YYYY-MM-DD', 'YYYYMMDD'].map((value) => ({ value, label: value }))}
-        onChange={(value) => onChange({ dateFormat: value as OrderFileColumn['dateFormat'] })}
+      <TextInput
+        id={`${id}-factor`}
+        type='number'
+        label={t('orderSetup.factor')}
+        value={column.factor ? String(column.factor) : ''}
+        onChange={(value) => onChange({ factor: Number.parseInt(value, 10) > 1 ? Number.parseInt(value, 10) : undefined })}
       />
-    )
-  }
-  if (column.field === 'partNumber') {
-    return (
-      <label className='flex min-h-11 items-center gap-2'>
-        <input type='checkbox' checked={column.stripSeparators ?? false} onChange={(event) => onChange({ stripSeparators: event.target.checked })} />
-        {t('orderSetup.stripSeparators')}
-      </label>
-    )
-  }
-  return null
+    </>
+  )
+}
+
+function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className='flex min-h-11 items-center gap-2'>
+      <input type='checkbox' checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      {label}
+    </label>
+  )
 }
 
 function LayoutOptions({ column, id, onChange }: ColumnProps) {
@@ -93,9 +140,17 @@ function LayoutOptions({ column, id, onChange }: ColumnProps) {
 export function OrderColumnEditor({
   columns,
   onChange,
+  legend,
+  addLabel,
+  idPrefix = 'order-column',
+  fields = ORDER_FIELDS,
 }: {
   columns: OrderFileSpec['columns']
   onChange: (columns: OrderFileSpec['columns']) => void
+  legend?: string
+  addLabel?: string
+  idPrefix?: string
+  fields?: OrderFileColumn['field'][]
 }) {
   const { t } = useTranslation('finance')
   const patch = (index: number, change: Partial<OrderFileColumn>) =>
@@ -103,9 +158,9 @@ export function OrderColumnEditor({
 
   return (
     <fieldset className='space-y-3'>
-      <legend className='text-sm font-medium'>{t('orderSetup.columns')}</legend>
+      <legend className='text-sm font-medium'>{legend ?? t('orderSetup.columns')}</legend>
       {columns.map((column, index) => {
-        const id = `order-column-${index}`
+        const id = `${idPrefix}-${index}`
         const number = index + 1
         return (
           <div key={id} className='space-y-2 rounded-md border p-3' data-testid='order-column'>
@@ -114,7 +169,7 @@ export function OrderColumnEditor({
                 id={`${id}-field`}
                 label={t('orderSetup.column', { number })}
                 value={column.field}
-                options={ORDER_FIELDS.map((field) => ({ value: field, label: t(`orderSetup.fields.${field}`) }))}
+                options={fields.map((field) => ({ value: field, label: t(`orderSetup.fields.${field}`) }))}
                 onChange={(field) => patch(index, { field: field as OrderFileColumn['field'] })}
               />
               <TextInput id={`${id}-header`} label={t('orderSetup.headerText')} value={column.header ?? ''} onChange={(header) => patch(index, { header: header || undefined })} />
@@ -135,8 +190,8 @@ export function OrderColumnEditor({
           </div>
         )
       })}
-      <Button type='button' variant='outline' className='min-h-11' data-action-exempt='ui-state' onClick={() => onChange([...columns, { field: 'partNumber' }])}>
-        {t('orderSetup.addColumn')}
+      <Button type='button' variant='outline' className='min-h-11' data-action-exempt='ui-state' onClick={() => onChange([...columns, { field: fields.includes('partNumber') ? 'partNumber' : fields[0] }])}>
+        {addLabel ?? t('orderSetup.addColumn')}
       </Button>
     </fieldset>
   )

@@ -1,6 +1,9 @@
 import iconv from 'iconv-lite';
 import type { OrderFileSpec, OrderRow } from './order-file.format.js';
-import { configurableFormatter } from './order-file.formatter.js';
+import {
+  configurableFormatter,
+  orderFileName,
+} from './order-file.formatter.js';
 
 const row = (patch: Partial<OrderRow> = {}): OrderRow => ({
   customerNumber: '0042',
@@ -13,6 +16,13 @@ const row = (patch: Partial<OrderRow> = {}): OrderRow => ({
   wantedDate: new Date(Date.UTC(2020, 0, 5)),
   reference: 'WO-9',
   description: 'Ölfilter Gehäuse',
+  orderDate: new Date(Date.UTC(2020, 0, 2)),
+  vin: 'WVWZZZ1JZXW000001',
+  storagePlace: 'A-01-3',
+  backOrder: true,
+  brandPrefix: '',
+  shortOrderNumber: '501',
+  fileCounter: '7',
   ...patch,
 });
 
@@ -118,5 +128,68 @@ describe('configurableFormatter', () => {
       { line: 3, field: 'partNumber', code: 'MISSING_PART_NUMBER' },
       { line: 4, field: 'description', code: 'BAD_CHARACTER' },
     ]);
+  });
+
+  it('writes header, lines and trailer with line count, total quantity and file counter', () => {
+    const result = configurableFormatter.render(
+      [row({ quantity: '2' }), row({ lineNumber: '2', quantity: '3' })],
+      {
+        ...fixed,
+        headerRecord: [
+          { field: 'fixed', text: 'H', length: 1 },
+          { field: 'fileCounter', length: 4, pad: 'left', padChar: '0' },
+          { field: 'orderDate', length: 8, dateFormat: 'YYYYMMDD' },
+          { field: 'shortOrderNumber', length: 5, pad: 'left', padChar: '0' },
+        ],
+        columns: [{ field: 'quantity', length: 3, pad: 'left', padChar: '0' }],
+        trailerRecord: [
+          { field: 'fixed', text: 'T', length: 1 },
+          { field: 'lineCount', length: 3, pad: 'left', padChar: '0' },
+          { field: 'totalQuantity', length: 5, pad: 'left', padChar: '0' },
+        ],
+      },
+    );
+
+    expect(result.issues).toEqual([]);
+    expect(result.content.toString()).toBe(
+      'H00072020010200501\n002\n003\nT00200005\n',
+    );
+  });
+
+  it('writes VIN, storage place, back order, a quantity factor and drops the brand prefix', () => {
+    const result = configurableFormatter.render(
+      [
+        row({
+          partNumber: 'VW-000915',
+          brandPrefix: 'vw',
+          quantity: '1.5',
+          backOrder: false,
+        }),
+      ],
+      {
+        ...csv,
+        header: false,
+        columns: [
+          { field: 'partNumber', dropBrandPrefix: true },
+          { field: 'partNumber' },
+          { field: 'quantity', factor: 1000 },
+          { field: 'vin' },
+          { field: 'storagePlace' },
+          { field: 'backOrder', yesText: 'Y', noText: 'X' },
+        ],
+      },
+    );
+
+    expect(result.content.toString()).toBe(
+      '000915;VW-000915;1500;WVWZZZ1JZXW000001;A-01-3;X\r\n',
+    );
+  });
+
+  it('builds file names from the pattern and keeps them safe', () => {
+    const values = { order: 'PO-7', brand: 'VW AG', counter: '7' };
+    expect(orderFileName('{brand}_{order}_{counter}', values, 'csv')).toBe(
+      'VW_AG_PO-7_7.csv',
+    );
+    expect(orderFileName('../{order}.dat', values, 'csv')).toBe('.._PO-7.dat');
   });
 });

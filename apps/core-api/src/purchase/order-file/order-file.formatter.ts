@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import iconv from 'iconv-lite';
 import type {
   OrderFileColumn,
@@ -34,6 +35,14 @@ const IDENTIFIERS = new Set([
   'quantity',
   'wantedDate',
   'reference',
+  'orderDate',
+  'vin',
+  'storagePlace',
+  'backOrder',
+  'shortOrderNumber',
+  'lineCount',
+  'totalQuantity',
+  'fileCounter',
 ]);
 
 function formatDay(date: Date, format: string): string {
@@ -45,15 +54,34 @@ function formatDay(date: Date, format: string): string {
   return `${day}.${month}.${year}`;
 }
 
-const wantedDate = (row: OrderRow, column: OrderFileColumn) =>
-  row.wantedDate
-    ? formatDay(row.wantedDate, column.dateFormat ?? 'DD.MM.YYYY')
-    : '';
+const dayField =
+  (read: (row: OrderRow) => Date | null) =>
+  (row: OrderRow, column: OrderFileColumn) => {
+    const date = read(row);
+    return date ? formatDay(date, column.dateFormat ?? 'DD.MM.YYYY') : '';
+  };
 
-const partNumber = (row: OrderRow, column: OrderFileColumn) =>
-  column.stripSeparators
-    ? row.partNumber.replace(/[\s.]/g, '')
+/** Digits and separators of a brand prefix like `VW-`; only a leading prefix is removed. */
+function withoutPrefix(value: string, prefix: string): string {
+  if (!prefix || !value.toLowerCase().startsWith(prefix.toLowerCase())) {
+    return value;
+  }
+  return value.slice(prefix.length).replace(/^[\s.\-_/]+/, '');
+}
+
+function partNumber(row: OrderRow, column: OrderFileColumn): string {
+  const number = column.dropBrandPrefix
+    ? withoutPrefix(row.partNumber, row.brandPrefix)
     : row.partNumber;
+  return column.stripSeparators ? number.replace(/[\s.]/g, '') : number;
+}
+
+function quantity(row: OrderRow, column: OrderFileColumn): string {
+  const scaled = column.factor
+    ? new Prisma.Decimal(row.quantity).times(column.factor).toString()
+    : row.quantity;
+  return scaled.replace('.', column.decimalSeparator ?? ',');
+}
 
 /** Fields that are not printed as they are stored. */
 const PRINTED: Partial<
@@ -63,9 +91,12 @@ const PRINTED: Partial<
   >
 > = {
   fixed: (_row, column) => column.text ?? '',
-  wantedDate,
-  quantity: (row, column) =>
-    row.quantity.replace('.', column.decimalSeparator ?? ','),
+  wantedDate: dayField((row) => row.wantedDate),
+  orderDate: dayField((row) => row.orderDate),
+  backOrder: (row, column) =>
+    row.backOrder ? (column.yesText ?? 'J') : (column.noText ?? 'N'),
+  quantity,
+  totalQuantity: quantity,
   partNumber,
 };
 
@@ -100,8 +131,10 @@ function fieldIssue(
   spec: OrderFileSpec,
 ): OrderFileIssueCode | undefined {
   if (column.field === 'partNumber' && !value) return 'MISSING_PART_NUMBER';
-  const fraction = column.field === 'quantity' && !/^\d+$/.test(row.quantity);
-  return fraction && spec.wholeQuantities ? 'NOT_WHOLE' : undefined;
+  if (!spec.wholeQuantities) return undefined;
+  const counted =
+    column.field === 'quantity' || column.field === 'totalQuantity';
+  return counted && !/^\d+$/.test(value) ? 'NOT_WHOLE' : undefined;
 }
 
 /** Whether the value goes into its column uncut and unchanged. */
@@ -164,25 +197,55 @@ function encode(text: string, charset: string): Buffer {
   return iconv.encode(text, charset === 'windows-1252' ? 'win1252' : 'latin1');
 }
 
+/** One record of the file; problems are collected under the record's line number (0: header or trailer). */
+function record(
+  row: OrderRow,
+  columns: readonly OrderFileColumn[],
+  spec: OrderFileSpec,
+  line: number,
+  issues: OrderFileIssue[],
+): string {
+  const values = columns.map((column) => {
+    const { value, issue } = cell(row, column, spec);
+    if (issue) issues.push({ line, field: column.field, code: issue });
+    return value;
+  });
+  return joinLine(values, spec);
+}
+
+/** Line count and total quantity are the same for every record of one file. */
+function withTotals(rows: readonly OrderRow[]) {
+  const total = rows.reduce(
+    (sum, row) => sum.plus(row.quantity),
+    new Prisma.Decimal(0),
+  );
+  return rows.map((row) => ({
+    ...row,
+    lineCount: String(rows.length),
+    totalQuantity: total.toString(),
+  }));
+}
+
 export const configurableFormatter: OrderFileFormatter = {
   extension: (spec) => (spec.fileType === 'CSV' ? 'csv' : 'txt'),
-  render(rows, spec) {
+  render(input, spec) {
     const issues: OrderFileIssue[] = [];
+    const rows = withTotals(input);
     const lines = spec.header ? [headerLine(spec)] : [];
+    // Header and trailer read the values of the order, which every row carries.
+    const orderRecord = (columns: readonly OrderFileColumn[] | undefined) => {
+      const first = rows[0];
+      if (!first || !columns?.length) return;
+      const total = { ...first, quantity: first.totalQuantity };
+      lines.push(record(total, columns, spec, 0, issues));
+    };
+    orderRecord(spec.headerRecord);
     for (const row of rows) {
-      const values = spec.columns.map((column) => {
-        const { value, issue } = cell(row, column, spec);
-        if (issue) {
-          issues.push({
-            line: Number(row.lineNumber),
-            field: column.field,
-            code: issue,
-          });
-        }
-        return value;
-      });
-      lines.push(joinLine(values, spec));
+      lines.push(
+        record(row, spec.columns, spec, Number(row.lineNumber), issues),
+      );
     }
+    orderRecord(spec.trailerRecord);
     const end = spec.lineEnd === 'LF' ? '\n' : '\r\n';
     return {
       content: encode(
@@ -193,6 +256,18 @@ export const configurableFormatter: OrderFileFormatter = {
     };
   },
 };
+
+/** `{order}`, `{brand}`, `{customer}`, `{date}`, `{counter}` and `{short}` in a file name pattern. */
+export function orderFileName(
+  pattern: string,
+  values: Record<string, string>,
+  extension?: string,
+): string {
+  const name = pattern
+    .replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
+    .replace(/[^A-Za-z0-9._-]+/g, '_');
+  return extension && !name.includes('.') ? `${name}.${extension}` : name;
+}
 
 export const ORDER_FILE_FORMATTERS: Readonly<
   Record<string, OrderFileFormatter>

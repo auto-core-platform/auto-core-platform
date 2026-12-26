@@ -1,13 +1,30 @@
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useConfirmOrderUpload, useDownloadOrderFile, type OrderFileGroup } from '@/api/order-files'
+import {
+  useConfirmOrderUpload,
+  useDownloadOrderFile,
+  useFreshOrderFiles,
+  type OrderFileGroup,
+} from '@/api/order-files'
 import { triggerBlobDownload } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
 
 /** Tab-separated part numbers and quantities, for a portal that takes no file. */
 export function clipboardText(lines: OrderFileGroup['lines']): string {
   return lines.map((line) => `${line.partNumber}\t${line.quantity}`).join('\n')
+}
+
+/**
+ * Writes text that is still being loaded. Safari allows the clipboard only during the click, so the pending text
+ * is handed over at once where `ClipboardItem` exists.
+ */
+function writeClipboard(text: Promise<string>): Promise<void> {
+  if (typeof ClipboardItem === 'undefined') {
+    return text.then((value) => navigator.clipboard.writeText(value))
+  }
+  const blob = text.then((value) => new Blob([value], { type: 'text/plain' }))
+  return navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })])
 }
 
 export function useOrderFileRow(
@@ -20,7 +37,8 @@ export function useOrderFileRow(
   const [isRepeatOpen, setRepeatOpen] = useState(false)
   const { mutateAsync: downloadFile } = useDownloadOrderFile(orderId)
   const confirmUpload = useConfirmOrderUpload(orderId)
-  const { settingId, downloadCount, lines } = file
+  const freshFiles = useFreshOrderFiles(orderId)
+  const { settingId, downloadCount } = file
 
   const runDownload = useCallback(
     async (acknowledgeRepeat: boolean) => {
@@ -28,6 +46,7 @@ export function useOrderFileRow(
       try {
         const result = await downloadFile({ settingId, acknowledgeRepeat })
         triggerBlobDownload(result.blob, result.fileName)
+        if (result.signalFile) triggerBlobDownload(new Blob([]), result.signalFile)
         setConfirmOpen(true)
       } catch (error) {
         toast.error(getErrorMessage(error))
@@ -37,16 +56,23 @@ export function useOrderFileRow(
   )
 
   const download = useCallback(() => {
-    if (downloadCount > 0) setRepeatOpen(true)
+    if (downloadCount > 0 || file.alreadyOrdered) setRepeatOpen(true)
     else void runDownload(false)
-  }, [downloadCount, runDownload])
+  }, [downloadCount, file.alreadyOrdered, runDownload])
 
+  /** Saves a pending quantity first and copies the lines as the server has them then. */
   const copy = useCallback(() => {
-    navigator.clipboard.writeText(clipboardText(lines)).then(
+    const text = (async () => {
+      if ((await beforeAction()) === false) throw new Error('not saved')
+      const group = (await freshFiles()).files.find((entry) => entry.settingId === settingId)
+      if (!group) throw new Error('no lines')
+      return clipboardText(group.lines)
+    })()
+    writeClipboard(text).then(
       () => toast.success(t('orderFiles.copied')),
       () => toast.error(t('orderFiles.copyFailed')),
     )
-  }, [lines, t])
+  }, [beforeAction, freshFiles, settingId, t])
 
   const askConfirm = useCallback(() => setConfirmOpen(true), [])
 

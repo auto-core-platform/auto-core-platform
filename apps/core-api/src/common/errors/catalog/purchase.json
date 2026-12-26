@@ -44,6 +44,16 @@
     "de": "Ein Format mit diesem Namen gibt es schon.",
     "public": true
   },
+  "ORDER_SETTING_INVALID": {
+    "en": "The number range is not valid.",
+    "de": "Der Nummernkreis ist ungültig.",
+    "public": true
+  },
+  "ORDER_SHORT_NUMBERS_USED_UP": {
+    "en": "The number range for short order numbers is used up.",
+    "de": "Der Nummernkreis für Kurz-Bestellnummern ist aufgebraucht.",
+    "public": true
+  },
   "PURCHASE_DOCUMENT_LOCKED": {
     "en": "Document can only change on a draft; posted bills are locked.",
     "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",
