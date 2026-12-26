@@ -14,6 +14,8 @@ import {
   Trash2,
   Undo2,
   Wrench,
+  KeyRound,
+  PencilLine,
 } from 'lucide-react'
 
 import type { VehicleStockDetail, VehicleStockRow } from '@/api/vehicle-stock'
@@ -79,6 +81,8 @@ export type VehicleSaleActionRecord = {
   vehicleOnLoan?: boolean
   /** The car's internal order is not finished (AUT-4551). */
   internalOrderOpen?: boolean
+  /** The draft has no contract date; it is required before invoicing (AUT-3582). */
+  contractDateMissing?: boolean
 }
 
 export type VehicleSaleActionContext = {
@@ -331,6 +335,18 @@ export function vehicleSaleBackLabel(
   return vehicleId ? t('sale.backToVehicleAria') : t('sale.backAria')
 }
 
+/** A fact of the sale that keeps it from being invoiced. */
+function hasInvoiceBlocker(record: VehicleSaleActionRecord): boolean {
+  return [
+    record.buyerBlocked,
+    record.purchasePriceMissing,
+    record.taxBlocked,
+    record.vehicleOnLoan,
+    record.internalOrderOpen,
+    record.contractDateMissing,
+  ].some(Boolean)
+}
+
 export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
   const back: EntityActionDefinition<VehicleSaleActionRecord, VehicleSaleActionContext> = {
     id: ENTITY_ACTION_IDS.vehicleSaleBack,
@@ -379,11 +395,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
       record.isDraft &&
       !record.isFinalizing &&
       !record.isSaving &&
-      !record.buyerBlocked &&
-      !record.purchasePriceMissing &&
-      !record.taxBlocked &&
-      !record.vehicleOnLoan &&
-      !record.internalOrderOpen,
+      !hasInvoiceBlocker(record),
     whenUnavailable: 'disable',
     confirm: (record) => ({
       title: t('sale.confirm.title'),
@@ -406,6 +418,44 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
   }
 
   return { back, downloadKaufvertrag, finalize, cancel }
+}
+
+export type VehicleSaleCorrectionRecord = {
+  id: string
+  isInvoiced: boolean
+  handedOver: boolean
+}
+
+export type VehicleSaleCorrectionContext = {
+  openHandover: () => void
+  openCorrection: () => void
+}
+
+/** AUT-3582: what stays editable after the invoice — the handover, and a reasoned warranty correction. */
+export function createVehicleSaleCorrectionActions(t: TFunction<'vehicleStock'>) {
+  const recordHandover: EntityActionDefinition<VehicleSaleCorrectionRecord, VehicleSaleCorrectionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleSaleRecordHandover,
+    kind: 'dialog',
+    label: t('sale.correction.recordHandover'),
+    searchKeywords: 'übergabe übergeben handover',
+    icon: KeyRound,
+    isAllowed: (access) => can(access, 'vehicle_sale.gewaehrleistung.correct'),
+    isEnabled: (record) => record.isInvoiced && !record.handedOver,
+    run: (_record, { openHandover }) => openHandover(),
+  }
+
+  const correctWarranty: EntityActionDefinition<VehicleSaleCorrectionRecord, VehicleSaleCorrectionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleSaleCorrectWarranty,
+    kind: 'dialog',
+    label: t('sale.correction.correct'),
+    searchKeywords: 'gewährleistung vertragsdatum verbraucher warranty',
+    icon: PencilLine,
+    isAllowed: (access) => can(access, 'vehicle_sale.gewaehrleistung.correct'),
+    isEnabled: (record) => record.isInvoiced,
+    run: (_record, { openCorrection }) => openCorrection(),
+  }
+
+  return { recordHandover, correctWarranty }
 }
 
 /**
