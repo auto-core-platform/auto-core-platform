@@ -24,7 +24,8 @@ function buildCamt053Fixture(params: {
     currency: string;
     cdtDbtInd: 'CRDT' | 'DBIT';
     bookingDate: string;
-    bankRef: string;
+    /** Omit for a booking the bank sends without any reference. */
+    bankRef?: string;
     /** NtryRef is only unique per statement; AcctSvcrRef is the default. */
     refElement?: 'AcctSvcrRef' | 'NtryRef';
     remitterName?: string;
@@ -43,7 +44,7 @@ function buildCamt053Fixture(params: {
         ${e.reversal ? '<RvslInd>true</RvslInd>' : ''}
         <Sts>BOOK</Sts>
         <BookgDt><Dt>${e.bookingDate}</Dt></BookgDt>
-        <${e.refElement ?? 'AcctSvcrRef'}>${e.bankRef}</${e.refElement ?? 'AcctSvcrRef'}>
+        ${e.bankRef ? `<${e.refElement ?? 'AcctSvcrRef'}>${e.bankRef}</${e.refElement ?? 'AcctSvcrRef'}>` : ''}
         <NtryDtls>
           <TxDtls>
             <RltdPties>
@@ -1336,5 +1337,97 @@ describe('Bank Reconciliation Import (e2e)', () => {
         (tx: { bank_ref: string }) => tx.bank_ref === 'BANK-REF-A-PLAIN-DEBIT',
       ),
     ).toBe(false);
+  });
+
+  it('keeps debits without bank reference single across overlapping statements and recognises old position keys per tenant (AUT-2929)', async () => {
+    for (const [tenantId, prisma] of [
+      [tenantAId, prismaA],
+      [tenantBId, prismaB],
+    ] as const) {
+      await runWithTenantContext(tenantId, () =>
+        prisma.financeSettings.update({
+          where: { tenant_id: tenantId },
+          data: { bank_reconciliation_enabled: true },
+        }),
+      );
+    }
+    const today = viennaToday();
+    const fee = (referenceText: string, amount = '7.90') => ({
+      amount,
+      currency: 'EUR',
+      cdtDbtInd: 'DBIT' as const,
+      bookingDate: today,
+      referenceText,
+    });
+    const spesen = fee('AUT2929 Spesen');
+    const porto = fee('AUT2929 Porto', '1.20');
+    const upload = (
+      header: string,
+      receivingIban: string,
+      name: string,
+      entries: ReturnType<typeof fee>[],
+    ) =>
+      request(app.getHttpServer())
+        .post('/api/bank-reconciliation/imports')
+        .set('Authorization', header)
+        .attach(
+          'file',
+          buildCamt053Fixture({ receivingIban, statementId: name, entries }),
+          `${name}.xml`,
+        )
+        .expect(200);
+    const uploadA = (name: string, entries: ReturnType<typeof fee>[]) =>
+      upload(ownerHeaderA, receivingIbanA, name, entries);
+    const rows = () =>
+      runWithTenantContext(tenantAId, () =>
+        prismaA.bankTransaction.findMany({
+          where: {
+            tenant_id: tenantAId,
+            reference_text: { startsWith: 'AUT2929' },
+          },
+          select: { id: true, reference_text: true },
+        }),
+      );
+
+    expect((await uploadA('AUT2929-1', [spesen, porto])).body).toMatchObject({
+      importedCount: 2,
+      duplicateCount: 0,
+    });
+    // Other order, then another excerpt of the same bookings.
+    expect((await uploadA('AUT2929-2', [porto, spesen])).body).toMatchObject({
+      importedCount: 0,
+      duplicateCount: 2,
+    });
+    expect((await uploadA('AUT2929-3', [spesen])).body).toMatchObject({
+      importedCount: 0,
+      duplicateCount: 1,
+    });
+    // A second, really equal fee of the same day is its own entry.
+    expect((await uploadA('AUT2929-4', [spesen, spesen])).body).toMatchObject({
+      importedCount: 1,
+      duplicateCount: 1,
+    });
+    expect(await rows()).toHaveLength(3);
+
+    // The stored rows get the keys they had before AUT-2929.
+    const stored = await rows();
+    await runWithTenantContext(tenantAId, async () => {
+      for (const [position, row] of stored.entries()) {
+        const amount = row.reference_text?.endsWith('Porto') ? '1.20' : '7.90';
+        await prismaA.bankTransaction.update({
+          where: { id: row.id, tenant_id: tenantAId },
+          data: { bank_ref: `DBIT-${today}-${amount}-EUR-${position}` },
+        });
+      }
+    });
+    expect(
+      (await uploadA('AUT2929-5', [porto, spesen, spesen])).body,
+    ).toMatchObject({ importedCount: 0, duplicateCount: 3 });
+    expect(await rows()).toHaveLength(3);
+
+    // The other tenant has none of these bookings yet.
+    expect(
+      (await upload(ownerHeaderB, receivingIbanB, 'AUT2929-B', [spesen])).body,
+    ).toMatchObject({ importedCount: 1, duplicateCount: 0 });
   });
 });

@@ -1,4 +1,5 @@
 import * as React from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Pencil, Plus } from 'lucide-react'
 
@@ -13,6 +14,13 @@ import { Label } from '@/components/ui/label'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { LaborBulkRateDialog } from './LaborBulkRateDialog'
 import { LaborOperationDialog } from './LaborOperationDialog'
+
+/** AUT-4352: the fixed price behind the time and rate, when the operation has one. */
+function fixedPriceText({ fixedPriceNet }: { fixedPriceNet?: number | null }, t: TFunction<'settings'>) {
+  if (typeof fixedPriceNet !== 'number') return ''
+  if (fixedPriceNet === 0) return ` · ${t('labor.workValues.freeOfCharge')}`
+  return ` · ${t('labor.workValues.fixedPriceValue', { price: formatCurrency(fixedPriceNet) })}`
+}
 
 export const OPERATIONS_SECTION_ID = 'operations'
 
@@ -112,6 +120,7 @@ export function LaborOperationsSection() {
                     </div>
                     <div className="text-sm text-muted-foreground">
                       {t('labor.workValues.awValue', { aw: formatNumber(operation.standardAw) })} · {formatCurrency(operation.hourlyRate)}
+                      {fixedPriceText(operation, t)}
                       {operation.isActive ? '' : ` · ${t('labor.workValues.inactive')}`}
                     </div>
                   </div>

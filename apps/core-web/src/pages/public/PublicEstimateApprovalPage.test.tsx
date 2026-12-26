@@ -461,3 +461,16 @@ describe('PublicEstimateApprovalPage', () => {
   })
 })
 
+describe('fixed-price line on the public estimate (AUT-4352)', () => {
+  it.each([
+    ['50.00', 'Festpreis'],
+    ['0.00', 'Kostenlos'],
+  ])('WHEN a labor line has a fixed price of %s THEN it shows %s instead of hours', async (unitPrice, label) => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      lines: [{ ...VIEW.lines[0], quantity: '1', unit_price: unitPrice, is_fixed_price: true }],
+    })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    expect(await screen.findByText(new RegExp(`\\(${label}\\)`))).toBeInTheDocument()
+  })
+})

@@ -233,6 +233,11 @@ describe('buildOptionalSourceCategories', () => {
       expect(free).toEqual([
         ...others.map((rate) => `labor:${rate}`),
         ...others.map((rate) => `manual_line:${rate}`),
+        // AUT-3330: one revenue account per tax-free case.
+        'tax_case:IC_SUPPLY:0.00',
+        'tax_case:REVERSE_CHARGE:0.00',
+        'tax_case:EXPORT:0.00',
+        'tax_case:THIRD_COUNTRY_SERVICE:0.00',
       ]);
     },
   );

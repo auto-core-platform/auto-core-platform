@@ -22,6 +22,9 @@ vi.mock('@/api/site-admin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/site-admin')>()),
   useAdminSites: () => ({ data: state.sites, isLoading: false }),
 }))
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: state.sites, isPending: false }),
+}))
 vi.mock('@/api/cash-registers', () => ({
   useSiteCashRegisters: () => state.query,
   useCreateCashRegister: () => ({ mutateAsync: state.create, isPending: false }),

@@ -1,3 +1,4 @@
+import { taxCaseOfSourceCategoryKey } from '../accounting-profile/accounting-profile.types.js';
 import { InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../../invoices/invoice-snapshot-v2.js';
@@ -40,6 +41,11 @@ export function parseAllocation(
     return null;
   }
   return allocation;
+}
+
+function rowTaxCase(allocation: ResolvedAccountingAllocation) {
+  const taxCase = taxCaseOfSourceCategoryKey(allocation.sourceCategoryKey);
+  return taxCase ? { taxCase } : {};
 }
 
 function buildBookingText(input: {
@@ -261,6 +267,7 @@ export function buildInvoiceRows(
       debtorAccount: allocation.debtorAccount,
       revenueAccount: allocation.revenueAccount,
       buKey: allocation.taxTreatment === 'manual_bu' ? allocation.buKey : null,
+      ...rowTaxCase(allocation),
       bookingText: buildBookingText({
         documentKind: 'INVOICE',
         documentNumber: invoice.invoice_number,
@@ -337,6 +344,7 @@ function creditLineRows(
       debtorAccount: allocation.debtorAccount,
       revenueAccount: allocation.revenueAccount,
       buKey: manualBu ? allocation.buKey : null,
+      ...(margin ? {} : rowTaxCase(allocation)),
     },
   ];
 }

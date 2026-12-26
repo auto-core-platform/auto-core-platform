@@ -3,6 +3,7 @@ import { CostBearer, Prisma, SalesOrderStatus } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { resolveSalesOrderTaxPolicy } from '../sales/helpers/sales-order-update.helpers.js';
 import { convertGrossUnitPriceToNet } from '../invoices/invoice-snapshot-v2.js';
+import { loanerFeePayerOf } from '../invoices/payer/who-pays.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -133,7 +134,7 @@ export class LoanerFeesService {
       vatRate,
     );
     const order = await this.salesOrders.create({
-      customer_id: booking.customer_id,
+      customer_id: loanerFeePayerOf(booking).customerId,
       items: [
         {
           description: `${LOANER_FEE_DESCRIPTION} ${booking.loaner_vehicle.display_name}, ${day(from)}–${day(to)}`,

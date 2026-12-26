@@ -422,6 +422,8 @@
     "warrantyPayer": "Possible warranty payer"
   },
   "activity": {
+    "dunningReminder": "Payment reminder",
+    "dunningLevel": "Level {{level}}",
     "loading": "Loading activity…",
     "loadFailed": "Could not load activity. Please try again.",
     "retry": "Try again",
@@ -440,6 +442,7 @@
       "loanerBookings": "Loaners",
       "notes": "Note",
       "tasks": "Tasks",
+      "dunning": "Dunning",
       "audit": "Change history"
     },
     "types": {
@@ -453,6 +456,7 @@
       "loaner_booking": "Loaner booking",
       "customer_note": "Note",
       "task": "Task",
+      "dunning_notice": "Dunning notice",
       "audit": "Change history"
     },
     "valueChange": "{{field}}: {{from}} → {{to}}"

@@ -35,7 +35,7 @@ export type SettingsTab = typeof SETTINGS_TABS[number]
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
-export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "cash-registers", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "webhooks", "scanner", "autosign", "audit-logs", "assistant"])
+export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "webhooks", "scanner", "autosign", "audit-logs", "assistant"])
 
 /** Members who manage the settings always see the switch; readers only once online booking is on. */
 export function canSeeOnlineBookingTab(access: Access | null | undefined, onlineBookingEnabled: boolean): boolean {
@@ -50,6 +50,7 @@ export function canSeeTyreSettingsTab(access: Access | null | undefined): boolea
 
 /** Tabs gated by the read permission of their API; a member without it gets no entry and no deep link. */
 const TAB_READ_PERMISSION: Partial<Record<SettingsTab, PermissionId>> = {
+    "cash-registers": "cash_register.read",
     brands: "brand.read",
     employees: "employee.read",
     bays: "bay.read",

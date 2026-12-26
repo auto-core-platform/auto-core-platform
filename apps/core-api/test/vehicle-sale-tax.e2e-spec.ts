@@ -409,4 +409,112 @@ describe('Vehicle sale tax type from the purchase (e2e)', () => {
       }
     },
   );
+
+  /** AUT-3330: the tax case of a sale to a company abroad. */
+  const foreignCompany = async (tag: string, country: string) =>
+    (
+      await suite.prisma.customer.create({
+        data: {
+          tenant_id: suite.tenantId,
+          type: 'COMPANY',
+          company_name: `Autohaus ${tag}`,
+          first_name: 'Erika',
+          last_name: 'Muster',
+          email: `${tag}@abroad.test`,
+          // Above EUR 10,000 an Austrian invoice to a business needs its VAT number.
+          vat_id: country === 'DE' ? 'DE123456789' : 'CHE123456788',
+          address_street: 'Autostraße 1',
+          address_zip: '10115',
+          address_city: 'Stadt',
+          address_country: country,
+        },
+      })
+    ).id;
+
+  const setTaxCase = (saleId: string, body: object) =>
+    request(http())
+      .put(`/api/vehicle-sales/${saleId}/tax-case`)
+      .set('Authorization', auth())
+      .send(body);
+
+  const draftSaleTo = async (vehicleId: string, customerId: string) =>
+    (
+      await post('/api/vehicle-sales', {
+        vehicle_id: vehicleId,
+        customer_id: customerId,
+        sale_price: 18000,
+      }).expect(201)
+    ).body.id as string;
+
+  it('never sells a margin car tax-free', async () => {
+    const { vehicleId } = await stock('TCMARG', privateSeller());
+    const saleId = await draftSaleTo(
+      vehicleId,
+      await foreignCompany('margin', 'CH'),
+    );
+    const refused = await setTaxCase(saleId, { taxCase: 'EXPORT' }).expect(422);
+    expect(refused.body.missingFields).toEqual(['margin_scheme']);
+  });
+
+  it('starts domestic again when the buyer of the draft changes', async () => {
+    const { vehicleId } = await stock('TCSWAP', { tax_basis: 'VAT_SHOWN' });
+    const saleId = await draftSaleTo(
+      vehicleId,
+      await foreignCompany('swap', 'CH'),
+    );
+    await setTaxCase(saleId, { taxCase: 'EXPORT' }).expect(200);
+    await request(http())
+      .patch(`/api/vehicle-sales/${saleId}`)
+      .set('Authorization', auth())
+      .send({ customer_id: suite.buyerId })
+      .expect(200);
+    const sale = await suite.prisma.vehicleSale.findFirstOrThrow({
+      where: { id: saleId, tenant_id: suite.tenantId },
+    });
+    expect(sale.tax_case).toBe('DOMESTIC');
+    expect(sale.tax_case_evidence).toBeNull();
+  });
+
+  it('exports a standard-VAT car without VAT and states the export on the invoice', async () => {
+    const { vehicleId } = await stock('TCEXP', { tax_basis: 'VAT_SHOWN' });
+    const saleId = await draftSaleTo(
+      vehicleId,
+      await foreignCompany('export', 'CH'),
+    );
+    await setTaxCase(saleId, { taxCase: 'EXPORT' }).expect(200);
+    // Like every other line, the tax-free sale needs its revenue account before it can be issued.
+    const profile =
+      await suite.prisma.legalEntityAccountingProfile.findFirstOrThrow({
+        where: { tenant_id: suite.tenantId },
+      });
+    await suite.prisma.legalEntityAccountingProfile.update({
+      where: { id: profile.id, tenant_id: suite.tenantId },
+      data: {
+        mapping_rules: [
+          ...(profile.mapping_rules as object[]),
+          {
+            sourceCategoryKey: 'tax_case:EXPORT',
+            sourceCategoryLabel: 'Export',
+            taxMode: 'STANDARD',
+            taxRate: '0.00',
+            revenueAccount: '4300',
+            taxTreatment: 'automatic',
+          },
+        ],
+      },
+    });
+    const preview = await get(`/api/vehicle-sales/${saleId}`);
+    expect(Number(preview.vat_preview)).toBe(0);
+    expect(Number(preview.net_price_preview)).toBe(18000);
+    const { invoice } = (await finalize(saleId).expect(201)).body;
+    expect(Number(invoice.total_tax)).toBe(0);
+    expect(Number(invoice.total_gross)).toBe(18000);
+    const stored = await suite.prisma.invoice.findFirstOrThrow({
+      where: { id: invoice.id, tenant_id: suite.tenantId },
+    });
+    expect(stored.tax_case).toBe('EXPORT');
+    expect(stored.snapshot).toMatchObject({
+      tax_case: { legal_text: 'Steuerfreie Ausfuhrlieferung' },
+    });
+  });
 });

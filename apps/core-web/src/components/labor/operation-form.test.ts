@@ -31,3 +31,30 @@ describe('operation form', () => {
     expect(buildOperationPayload({ ...base, internalCost: 'x' })).toEqual({ ok: false, field: 'internalCost' })
   })
 })
+
+describe('operation form fixed price (AUT-4352)', () => {
+  const base = { ...EMPTY_OPERATION_FORM, code: 'AU', description: 'Emissions test', aw: '0,5', rate: '95' }
+
+  it('keeps free of charge apart from no fixed price', () => {
+    expect(buildOperationPayload({ ...base, fixedPrice: '49,9' })).toMatchObject({
+      ok: true,
+      payload: { fixedPriceNet: 49.9, fixedPriceFollowsPriceGroup: false },
+    })
+    expect(buildOperationPayload({ ...base, fixedPrice: '0', fixedFollowsGroup: true })).toMatchObject({
+      ok: true,
+      payload: { fixedPriceNet: 0, fixedPriceFollowsPriceGroup: true },
+    })
+    const none = buildOperationPayload(base)
+    expect(none.ok && none.payload).not.toHaveProperty('fixedPriceNet')
+  })
+
+  it('needs no time with a fixed price', () => {
+    expect(buildOperationPayload({ ...base, aw: '', fixedPrice: '35' })).toMatchObject({ ok: true, payload: { standardAw: 0 } })
+    expect(buildOperationPayload({ ...base, aw: '' })).toEqual({ ok: false, field: 'aw' })
+  })
+
+  it('removes a stored fixed price and rejects unreadable text', () => {
+    expect(buildOperationPayload(base, false, true)).toMatchObject({ ok: true, payload: { fixedPriceNet: null } })
+    expect(buildOperationPayload({ ...base, fixedPrice: 'x' })).toEqual({ ok: false, field: 'fixedPrice' })
+  })
+})

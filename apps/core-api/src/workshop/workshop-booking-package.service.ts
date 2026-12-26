@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PLAN_STALE } from './workshop-position-plan.types.js';
 import {
+  CostBearer,
   Prisma,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
@@ -25,7 +26,10 @@ import {
   validateCreatePrerequisites,
 } from './workshop-intake-create.helpers.js';
 import { checkPayerBlock } from './workshop-payer-block.helpers.js';
-import { resolveOrderPayer, type PayerSource } from './workshop-order-payer.js';
+import {
+  resolveOrderPayer,
+  type PayerSource,
+} from '../invoices/payer/order-payer.js';
 import { executeCreateOrder } from './workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from './workshop-intake-number.helpers.js';
 import { normalizeWorkshopBookingPackage } from './workshop-booking-package.schema.js';
@@ -299,6 +303,7 @@ export class WorkshopBookingPackageService {
         unitPriceCents: params.unitPriceCents,
         quantityDays,
         vatRate: await loadLoanerFeeVatRate(tx, params.tenantId, params.siteId),
+        costBearer: CostBearer.CUSTOMER,
       }),
     });
   }

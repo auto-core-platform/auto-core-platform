@@ -151,23 +151,24 @@ export async function createAccountingExportInvoice(
     invoiceDate: string;
     siteId: string;
     legalEntityId: string;
+    /** Number of equal positions on the order; one when unset. */
+    lineCount?: number;
   },
 ) {
   const { app, tenantPrisma, authToken, customerId, catalogItemId } = context;
   const { quantity, unitPrice, invoiceDate, siteId, legalEntityId } = input;
+  const item = {
+    catalog_item_id: catalogItemId,
+    description: 'Brake Disc',
+    quantity,
+    unit_price: unitPrice,
+  };
   const orderRes = await request(app.getHttpServer())
     .post('/api/sales-orders')
     .set('Authorization', `Bearer ${authToken}`)
     .send({
       customer_id: customerId,
-      items: [
-        {
-          catalog_item_id: catalogItemId,
-          description: 'Brake Disc',
-          quantity,
-          unit_price: unitPrice,
-        },
-      ],
+      items: Array.from({ length: input.lineCount ?? 1 }, () => item),
     })
     .expect(201);
 

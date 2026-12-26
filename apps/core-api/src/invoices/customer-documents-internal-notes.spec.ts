@@ -130,6 +130,8 @@ async function invoiceRowCreatedFromOrder(
     billing_round: 0,
     show_parts_discount: null,
     fully_credited_at: null,
+    tax_case: 'DOMESTIC' as const,
+    tax_case_evidence: null,
     supply_date_from: null,
     supply_date_to: null,
     currency: 'EUR',

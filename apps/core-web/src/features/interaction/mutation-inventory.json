@@ -775,6 +775,13 @@
       "serverConfirmedReason": "Creating the internal order reserves stock (contested resource), assigns the order number and blocks the car."
     },
     {
+      "operationId": "tax-case.set",
+      "owningHook": "useSetTaxCase",
+      "sourceFile": "api/tax-case.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The tax case decides the VAT of the invoice; the server checks its conditions and audits it."
+    },
+    {
       "operationId": "vehicle-stock.sale.margin-waiver",
       "owningHook": "useSetVehicleSaleMarginWaiver",
       "classification": "server-confirmed",
@@ -1637,6 +1644,13 @@
       "sourceFile": "api/cash-registers.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Irreversible: the provider creates the final receipt and the data export first."
+    },
+    {
+      "operationId": "settings.cashRegister.dataExport",
+      "owningHook": "useDownloadRegisterExport",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Downloads a file the server builds from the signing provider; there is nothing to show before it arrives."
     },
     {
       "operationId": "settings.cashRegister.receiptPrinted",

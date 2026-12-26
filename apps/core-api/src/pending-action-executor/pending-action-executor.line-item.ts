@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import { PriceSource, Prisma, WorkshopLineItemType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import {
+  awToHours,
+  loadTenantAwMinutes,
+  resolveAwMinutes,
+} from '../labor/labor-aw-hours.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from '../workshop/workshop-estimate-overrun-sync.js';
@@ -37,6 +42,7 @@ export function proposeLinePolicyContext(
   };
 }
 
+/** A proposed line changes the estimate lines, so an overrun is recorded once it is written (AUT-355). */
 export async function addLineItem(
   deps: {
     prisma: PrismaService;
@@ -91,7 +97,33 @@ function proposedLinePricing(line: Record<string, unknown>): {
   return { quantity: Number(line.quantity ?? 1), unitPrice };
 }
 
-/** A proposed line changes the estimate lines, so an overrun is recorded once it is written (AUT-355). */
+/** AUT-4352: a proposed line carrying its operation's fixed price is stored as a fixed-price line. */
+export async function fixedPriceColumns(
+  prisma: PrismaService,
+  tenantId: string,
+  vehicleId: string | null,
+  laborOperationId: string | null,
+  unitPrice: number | string,
+) {
+  if (!laborOperationId) return {};
+  const operation = await prisma.laborOperation.findFirst({
+    where: { id: laborOperationId, tenant_id: tenantId },
+    select: { fixed_price_net: true, standard_aw: true },
+  });
+  if (!operation?.fixed_price_net?.equals(unitPrice)) return {};
+  // The operation stores AW units, the line hours per unit.
+  const awMinutes = await resolveAwMinutes(
+    prisma,
+    tenantId,
+    vehicleId,
+    await loadTenantAwMinutes(prisma, tenantId),
+  );
+  return {
+    is_fixed_price: true,
+    standard_aw: awToHours(operation.standard_aw, awMinutes),
+  };
+}
+
 export async function addLineItemWithoutSync(
   deps: {
     prisma: PrismaService;
@@ -202,6 +234,9 @@ export async function addLineItemWithoutSync(
   await assertNewLineNotBilled(prisma, tenantId, task.id);
   const lineType = resolveWorkshopLineItemType(String(line.type));
   const isLabor = lineType === WorkshopLineItemType.LABOR;
+  const laborOperationId = isLabor
+    ? ((line.labor_operation_id as string | undefined) ?? null)
+    : null;
   const created = await prisma.workshopTaskLineItem.create({
     data: {
       tenant_id: tenantId,
@@ -217,9 +252,14 @@ export async function addLineItemWithoutSync(
       unit_price: new Prisma.Decimal(unitPrice),
       // AUT-4354: the approved proposal's price is kept as it is.
       price_source: PriceSource.MANUAL,
-      labor_operation_id: isLabor
-        ? ((line.labor_operation_id as string | undefined) ?? null)
-        : null,
+      labor_operation_id: laborOperationId,
+      ...(await fixedPriceColumns(
+        prisma,
+        tenantId,
+        order.vehicle_id,
+        laborOperationId,
+        unitPrice,
+      )),
     },
     select: { id: true },
   });

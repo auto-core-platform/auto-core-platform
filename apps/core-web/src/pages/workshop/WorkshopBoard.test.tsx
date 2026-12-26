@@ -216,6 +216,32 @@ describe('WorkshopBoard', () => {
     expect(screen.getByTestId('board-column-unassigned')).not.toHaveTextContent('WO-2026-0005')
   })
 
+  it('shows both open orders of one vehicle (AUT-4395)', () => {
+    const vehicle = { id: 'v', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-2AUF' }
+    const boardOrder = (id: string, orderNumber: string) => ({
+      id,
+      orderNumber,
+      status: 'INTAKE',
+      customer: null,
+      vehicle,
+      mechanicId: null,
+      bayId: null,
+      stagingLocationId: null,
+      partsStatus: 'NO_PARTS',
+      tasks: [],
+      createdAt: '2026-04-27T00:00:00.000Z',
+      updatedAt: '2026-04-27T00:00:00.000Z',
+    })
+    ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { data: [boardOrder('order-a', 'WO-2026-0011'), boardOrder('order-b', 'WO-2026-0012')] },
+      isLoading: false,
+    })
+    renderBoard()
+
+    expect(screen.getByText('WO-2026-0011')).toBeInTheDocument()
+    expect(screen.getByText('WO-2026-0012')).toBeInTheDocument()
+  })
+
   it('shows the empty state of the completed section when nothing is waiting for pickup', () => {
     ;(workshopApi.useBoardActive as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       data: { data: [], completed: [] },

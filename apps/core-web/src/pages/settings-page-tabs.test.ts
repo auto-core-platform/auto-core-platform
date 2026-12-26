@@ -1,7 +1,7 @@
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import { describe, expect, it } from 'vitest'
-import { canReadTab, canSeeOnlineBookingTab, canSeeTyreSettingsTab, getVisibleTabs, getVisibleTabsForSession, isTabReadOnly } from './settings-page-tabs'
+import { canReadTab, canSeeOnlineBookingTab, canSeeTyreSettingsTab, getVisibleTabs, getVisibleTabsForSession, isRestrictedSection, isTabReadOnly } from './settings-page-tabs'
 
 describe('online booking settings tab visibility', () => {
   it.each<[FixtureRole | null, boolean, boolean]>([
@@ -95,5 +95,17 @@ describe('assistant rules tab visibility (AUT-2804)', () => {
     const tabs = getVisibleTabsForSession(undefined, accessForRole(role), role === 'OWNER' || role === 'ADMIN')
 
     expect(tabs.includes('assistant')).toBe(visible)
+  })
+})
+
+describe('cash registers tab permission (AUT-4500)', () => {
+  it.each(['OWNER', 'ADMIN', 'ACCOUNTING'] as const)('%s gets the tab, for the data export', (role) => {
+    expect(getVisibleTabsForSession({}, accessForRole(role), role !== 'ACCOUNTING')).toContain('cash-registers')
+    expect(isRestrictedSection('cash-registers', accessForRole(role), role !== 'ACCOUNTING')).toBe(false)
+  })
+
+  it.each(['SALES', 'TECH', 'DEMO'] as const)('%s gets no tab and no deep link', (role) => {
+    expect(getVisibleTabsForSession({}, accessForRole(role), false)).not.toContain('cash-registers')
+    expect(isRestrictedSection('cash-registers', accessForRole(role), false)).toBe(true)
   })
 })

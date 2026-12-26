@@ -25,10 +25,8 @@ import {
   canSubmitOrder,
   emptyCustomerForm,
   emptyVehicleForm,
-  visibleConflict,
 } from '@/features/workshop/intake-form'
 import type {
-  ExistingOrderConflict,
   IntakeCustomerMode,
   IntakeTab,
   NewCustomerForm,
@@ -67,6 +65,7 @@ import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import { submitWorkshopIntakeOrder } from './workshop-order-intake-create'
+import { useIntakeOpenOrderConflict } from '@/features/workshop/use-intake-open-order-conflict'
 import { describeIntakeCreateError } from './intake-create-error'
 import { useIntakeCreateError } from './use-intake-create-error'
 import { useSingleFlight } from './use-single-flight'
@@ -152,9 +151,7 @@ export function WorkshopOrderIntakeDialog({
   const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const { createError, fuelError, clearCreateError, clearFuelError, showCreateError } = useIntakeCreateError()
-  const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
-    null,
-  )
+  const openOrders = useIntakeOpenOrderConflict()
   // The banner shows for any selected vehicle; the task checkboxes only on the existing-vehicle tab.
   const noticeTasks = useIntakeNoticeTasks(selectedVehicle?.id, activeTab === 'existing')
   const registration = useRegistrationOrderTarget()
@@ -253,7 +250,7 @@ export function WorkshopOrderIntakeDialog({
     loaner.setRequested(false)
     payer.reset()
     commitments.reset()
-    setExistingOrderConflict(null)
+    openOrders.reset()
     clearCreateError()
   }
 
@@ -318,7 +315,7 @@ export function WorkshopOrderIntakeDialog({
   ) {
     if (singleFlight.isBusy()) return
     checkInLaterRef.current = checkInLater
-    setExistingOrderConflict(null)
+    openOrders.hide()
     setOtherSiteOrder(null)
     setCustomerMatch(null)
     clearCreateError()
@@ -336,7 +333,7 @@ export function WorkshopOrderIntakeDialog({
       customerMode,
       newVehicle,
       newCustomer,
-      orderPayload: { ...orderPayload, ...scheduledDecision, ...commitment },
+      orderPayload: { ...orderPayload, ...scheduledDecision, ...commitment, ...openOrders.payload() },
       acceptedOrderMessage: (orderNumber) =>
         decision.takesOver ? t('orderIntake.toastOrderTaken', { orderNumber }) : undefined,
       pickerlMode,
@@ -374,7 +371,7 @@ export function WorkshopOrderIntakeDialog({
         onNavigateCreated: (orderId, message, orderNumber) => openCreatedOrder(orderId, message, orderNumber),
         toastError: (message) => toast.error(message),
         onVehicleExists: setFoundVehicleId,
-        onConflict: setExistingOrderConflict,
+        onConflict: openOrders.show,
         onOtherSitePickerlOrder: setOtherSiteOrder,
         onCustomerMatch: setCustomerMatch,
         // An attempt the user cancelled must not leave its reason in a reopened dialog.
@@ -392,11 +389,6 @@ export function WorkshopOrderIntakeDialog({
     }))
   }
 
-  const activeConflict = visibleConflict(existingOrderConflict, {
-    tab: activeTab,
-    selectedVehicleId: orderVehicle?.id,
-    formSignature,
-  })
   const submitInput = {
     tab: activeTab,
     selectedVehicleId: orderVehicle?.id,
@@ -558,7 +550,7 @@ export function WorkshopOrderIntakeDialog({
 
           <IntakeCreateErrorAlert error={createError} onRetry={() => handleCreateOrder(undefined, false)} />
 
-          {activeConflict ? <IntakeConflictAlert conflict={activeConflict} onOpenOrder={handleOpenExistingOrder} /> : null}
+          <IntakeConflictAlert conflict={openOrders.visible({ tab: activeTab, selectedVehicleId: orderVehicle?.id, formSignature })} onOpenOrder={handleOpenExistingOrder} pending={pending} onConfirm={(ids) => openOrders.confirm(ids, handleCreateOrder)} />
         </DialogBody>
 
         <IntakeDialogFooter

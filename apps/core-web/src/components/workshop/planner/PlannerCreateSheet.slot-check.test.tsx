@@ -114,3 +114,59 @@ describe('PlannerCreateSheet payer at booking (AUT-4623)', () => {
     await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ billToCustomerId: null })))
   })
 })
+
+describe('PlannerCreateSheet vehicle with an open order (AUT-4395)', () => {
+  const createOrder = vi.fn()
+  const openOrder = () =>
+    Object.assign(new Error('Vehicle already has active order WO-2026-0007'), {
+      status: 409,
+      data: { code: 'VEHICLE_HAS_ACTIVE_ORDER', orderId: 'order-live', orderNumber: 'WO-2026-0007' },
+    })
+
+  beforeEach(() => {
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
+  })
+
+  afterEach(cleanup)
+
+  it('WHEN the create names an open order THEN the sheet warns and only the confirmation sends it', async () => {
+    createOrder.mockReset().mockRejectedValueOnce(openOrder()).mockResolvedValue({ id: 'wo-2' })
+    renderSheet('ready')
+
+    fireEvent.click(saveButtons()[0])
+    const warning = await screen.findByTestId('planner-second-order')
+    expect(warning).toHaveTextContent(deWorkshop.orderIntake.activeOrderConflict.replace('{{orderNumber}}', 'WO-2026-0007'))
+    expect(createOrder.mock.calls[0][0]).not.toHaveProperty('confirmedOpenOrderIds')
+
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderIntake.createSecondOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledTimes(2))
+    expect(createOrder.mock.calls[1][0]).toMatchObject({ confirmedOpenOrderIds: ['order-live'] })
+  })
+
+  async function openWarning() {
+    createOrder.mockReset().mockRejectedValueOnce(openOrder()).mockResolvedValue({ id: 'wo-2' })
+    renderSheet('ready')
+    fireEvent.click(saveButtons()[0])
+    await screen.findByTestId('planner-second-order')
+    return screen.getByRole('button', { name: deWorkshop.orderIntake.createSecondOrder })
+  }
+
+  it('WHEN the start date text is no date THEN the confirmation sends nothing', async () => {
+    const confirm = await openWarning()
+
+    fireEvent.change(screen.getByRole('textbox', { name: copy.start }), { target: { value: '31.11.2026' } })
+    fireEvent.click(confirm)
+
+    expect(createOrder).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN saving is off THEN the confirmation is off too', async () => {
+    const confirm = await openWarning()
+
+    vi.mocked(usePlannerSlotDayData).mockReturnValue({ status: 'loading', bookings: [], employeesAway: [], retry: vi.fn() })
+    fireEvent.change(screen.getByLabelText(copy.reportedIssue), { target: { value: 'Bremsen' } })
+
+    expect(confirm).toBeDisabled()
+  })
+})

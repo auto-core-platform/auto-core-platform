@@ -847,6 +847,7 @@ export function buildNewTaskLineItemRecord(
     labor_operation_id: isLabor ? (item.laborOperationId ?? null) : null,
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
     standard_time_source: isLabor ? (item.standardTimeSource ?? null) : null,
+    ...(isLabor && item.isFixedPrice ? { is_fixed_price: true } : {}),
     actual_hours: isLabor ? toDecimalOrNull(item.actualHours) : null,
     internal_cost_rate: isLabor ? toDecimalOrNull(item.internalCostRate) : null,
     cost_bearer: item.costBearer ?? null,
@@ -1038,6 +1039,9 @@ function assignLaborLineFields(
   }
   if (item.laborOperationId !== undefined) {
     data.labor_operation_id = item.laborOperationId;
+  }
+  if (item.isFixedPrice !== undefined) {
+    data.is_fixed_price = item.isFixedPrice;
   }
 }
 

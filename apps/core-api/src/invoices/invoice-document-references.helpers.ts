@@ -118,6 +118,8 @@ type LineReferenceSource = {
   /** Set on vehicle sale invoices only. */
   saleLineType: VehicleSaleLineType | null;
   shopSupplies: boolean;
+  /** AUT-4352: a fixed-price labor line counts operations, not hours. */
+  fixedPrice?: boolean;
   /** A goodwill split booked the line as "1 x amount", so its unit no longer fits. */
   quantityReplaced: boolean;
 };
@@ -184,7 +186,9 @@ export async function loadSaleLineReferences(
 
 function lineUnit(source: LineReferenceSource): string | undefined {
   if (source.quantityReplaced) return undefined;
-  if (source.workshopLineType === WorkshopLineItemType.LABOR) return 'h';
+  if (source.workshopLineType === WorkshopLineItemType.LABOR) {
+    return source.fixedPrice ? 'pcs' : 'h';
+  }
   // Fees and shop supplies are flat amounts.
   if (source.workshopLineType === WorkshopLineItemType.FEE) return undefined;
   if (source.shopSupplies) return undefined;

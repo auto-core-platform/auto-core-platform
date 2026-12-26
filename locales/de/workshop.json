@@ -2874,6 +2874,8 @@
       "LABOR": "Arbeit",
       "FEE": "Gebühr"
     },
+    "fixedPrice": "Festpreis",
+    "freeOfCharge": "Kostenlos",
     "standardAw": "Soll {{hours}} Std.",
     "laborHours": "{{hours}} Std.",
     "actualHours": "Ist-Stunden",
@@ -3216,6 +3218,7 @@
     "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden",
     "activeOrderConflict": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag ({{orderNumber}}).",
     "activeOrderConflictNoNumber": "Für dieses Fahrzeug existiert bereits ein offener Werkstattauftrag.",
+    "createSecondOrder": "Zweiten Auftrag anlegen",
     "na": "k. A.",
     "pickerlOtherSite": "{{orderNumber}} · {{site}}: bereits ein §57a-Auftrag offen.",
     "pickerlOtherSiteConfirm": "Trotzdem anlegen",
@@ -3615,6 +3618,8 @@
     }
   },
   "publicEstimateApproval": {
+    "lineFixedPrice": "Festpreis",
+    "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
     "loadFailed": "Der Kostenvoranschlag konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",
     "errors": {
@@ -4204,6 +4209,12 @@
     "defaultTaskTitle": "Kostenvoranschlag",
     "created": "Kostenvoranschlag {{number}} angelegt",
     "reused": "Kostenvoranschlag {{number}} in Auftrag {{order}} angelegt",
+    "intoOrder": "Kommt in den offenen Auftrag {{order}}",
+    "opensExisting": "Öffnet {{number}} in Auftrag {{order}}, kein neuer KVA",
+    "orderConflict": "Fahrzeug hat schon Auftrag {{order}}",
+    "submitIntoOrder": "KVA anlegen",
+    "submitOpen": "KVA öffnen",
+    "opened": "Kostenvoranschlag {{number}} in Auftrag {{order}} geöffnet",
     "failed": "Kostenvoranschlag konnte nicht angelegt werden.",
     "requestedByCustomer": "Vom Kunden angefragt"
   },

@@ -19,6 +19,7 @@ import {
   loadFitmentsByOperation,
   loadLaborResolveContext,
   resolveLaborValues,
+  fixedPriceField,
 } from './labor-resolve.helpers.js';
 import { withStandardHours } from './labor-time-hours.js';
 import {
@@ -30,6 +31,18 @@ import { rethrowAsConflict } from './labor-shared.helpers.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 const SEARCH_LIMIT = 20;
+
+/** AUT-4352: null removes the fixed price; an omitted field keeps what is stored. */
+function fixedPriceUpdate(dto: UpdateLaborOperationDto) {
+  return {
+    ...(dto.fixedPriceNet !== undefined && {
+      fixed_price_net: dto.fixedPriceNet,
+    }),
+    ...(dto.fixedPriceFollowsPriceGroup != null && {
+      fixed_price_follows_price_group: dto.fixedPriceFollowsPriceGroup,
+    }),
+  };
+}
 
 @Injectable()
 export class LaborService {
@@ -116,6 +129,7 @@ export class LaborService {
           description: true,
           standard_aw: true,
           hourly_rate: true,
+          fixed_price_net: true,
           category: { select: { name: true } },
         },
         orderBy: [{ code: 'asc' }],
@@ -136,6 +150,7 @@ export class LaborService {
         standardAw: Number(operation.standard_aw),
         standardHours: awToHours(operation.standard_aw, awMinutes).toNumber(),
         hourlyRate: Number(operation.hourly_rate),
+        ...fixedPriceField(operation),
         categoryName: operation.category?.name ?? null,
       })),
       meta: {
@@ -165,6 +180,13 @@ export class LaborService {
         operation.internal_cost !== null
           ? Number(operation.internal_cost)
           : null,
+      fixedPriceNet:
+        operation.fixed_price_net === null ||
+        operation.fixed_price_net === undefined
+          ? null
+          : Number(operation.fixed_price_net),
+      fixedPriceFollowsPriceGroup:
+        operation.fixed_price_follows_price_group === true,
       categoryId: operation.category_id,
       category: operation.category ?? null,
       isActive: operation.is_active,
@@ -291,7 +313,13 @@ export class LaborService {
     const tenantId = await this.tenantContext.getTenantId();
     const operation = await this.prisma.laborOperation.findFirst({
       where: { id, tenant_id: tenantId },
-      select: { id: true, standard_aw: true, hourly_rate: true },
+      select: {
+        id: true,
+        standard_aw: true,
+        hourly_rate: true,
+        fixed_price_net: true,
+        fixed_price_follows_price_group: true,
+      },
     });
     if (!operation) {
       throw new NotFoundException(`Labor operation with ID "${id}" not found`);
@@ -352,6 +380,9 @@ export class LaborService {
           standard_aw: dto.standardAw,
           hourly_rate: dto.hourlyRate,
           internal_cost: dto.internalCost ?? null,
+          fixed_price_net: dto.fixedPriceNet ?? null,
+          fixed_price_follows_price_group:
+            dto.fixedPriceFollowsPriceGroup ?? false,
           category_id: dto.categoryId ?? null,
           is_active: dto.isActive ?? true,
           fitments: dto.fitments
@@ -505,6 +536,7 @@ export class LaborService {
       ...(dto.internalCost !== undefined && {
         internal_cost: dto.internalCost,
       }),
+      ...fixedPriceUpdate(dto),
       ...(dto.categoryId !== undefined && { category_id: dto.categoryId }),
       ...(dto.isActive !== undefined && { is_active: dto.isActive }),
     };
@@ -554,19 +586,32 @@ export class LaborService {
     }
 
     const count = await this.prisma.laborOperation.count({ where });
-    const changedWhere = { ...where, hourly_rate: { not: dto.hourlyRate } };
+    // AUT-4352: a fixed price is not derived from the rate, so those operations are left alone.
+    const skippedFixedPriceCount = await this.prisma.laborOperation.count({
+      where: { ...where, fixed_price_net: { not: null } },
+    });
+    const changedWhere = {
+      ...where,
+      fixed_price_net: null,
+      hourly_rate: { not: dto.hourlyRate },
+    };
     const changedCount = await this.prisma.laborOperation.count({
       where: changedWhere,
     });
     if (dto.dryRun) {
-      return { count, changedCount, applied: false };
+      return { count, changedCount, skippedFixedPriceCount, applied: false };
     }
 
     const updated = await this.prisma.laborOperation.updateMany({
       where: changedWhere,
       data: { hourly_rate: dto.hourlyRate },
     });
-    return { count, changedCount: updated.count, applied: true };
+    return {
+      count,
+      changedCount: updated.count,
+      skippedFixedPriceCount,
+      applied: true,
+    };
   }
 
   async softDelete(id: string) {

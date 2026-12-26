@@ -6,6 +6,9 @@ import {
   type AccountingMappingRule,
   type SourceCategoryDefinition,
   FIXED_SOURCE_CATEGORY_KEYS,
+  TAX_CASE_CATEGORY_LABELS,
+  taxCaseSourceCategoryKey,
+  type TaxFreeCase,
   normalizeAccountingTaxRate,
 } from './accounting-profile.types.js';
 
@@ -260,5 +263,18 @@ export function buildOptionalSourceCategories(
   if (altteilBase && !required.has(`${altteil}|${altteilBase.taxRate}`)) {
     optional.push(altteilBase);
   }
-  return optional;
+  return [...optional, ...taxCaseCategories()];
+}
+
+/** AUT-3330: optional rows, only needed by entities that issue tax-free invoices. */
+function taxCaseCategories(): SourceCategoryDefinition[] {
+  return (Object.keys(TAX_CASE_CATEGORY_LABELS) as TaxFreeCase[]).map(
+    (taxCase) => ({
+      key: taxCaseSourceCategoryKey(taxCase),
+      label: TAX_CASE_CATEGORY_LABELS[taxCase],
+      taxMode: 'STANDARD' as const,
+      taxRate: '0.00',
+      suggestedRevenueAccount: null,
+    }),
+  );
 }

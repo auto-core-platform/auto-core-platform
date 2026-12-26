@@ -41,6 +41,7 @@ export type LegacyOpenItemView = {
   doc_type: string;
   doc_no: string;
   doc_date: string;
+  /** The date shown and sorted by: earliest open instalment, else the item's due date. */
   due_date: string | null;
   currency: string;
   original_amount: string;
@@ -182,7 +183,11 @@ export function toLegacyOpenItemView(
     doc_type: payload.item_type ?? '',
     doc_no: row.doc_no,
     doc_date: day(row.doc_date) as string,
-    due_date: due,
+    // Same rule as the `instalment_due_date ?? due_date` the list is sorted by.
+    due_date:
+      instalments.find(
+        (entry) => parseMoneyToCents(entry.remaining_amount) > 0n,
+      )?.due_date ?? due,
     currency: row.currency,
     original_amount: money(row.gross_total),
     remaining_amount: remaining,

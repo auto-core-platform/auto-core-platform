@@ -53,6 +53,7 @@ import {
   type BillingInvoice,
   type BillingOrder,
 } from './invoice-billing-rounds.helpers.js';
+import { orderPayerOf, orderPayerRecordOf } from './payer/order-payer.js';
 
 export const DEFAULT_DUE_DAYS = 14;
 
@@ -111,6 +112,8 @@ export interface DraftInvoiceLineItemInput {
   linked_line_id?: string | null;
   core_value_net?: Prisma.Decimal | number | string | null;
   catalog_item?: { retail_price: Prisma.Decimal } | null;
+  /** AUT-4352: LABOR priced with the operation's fixed price. */
+  is_fixed_price?: boolean;
   createdAt?: Date;
   tenant_id?: string;
 }
@@ -331,6 +334,7 @@ export function buildDraftInvoiceLineItem(
     ...overriddenDiscount(item),
     line_total: net,
     ...coreColumns(item),
+    ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
     ...(explicitName
       ? namedGroupColumns(explicitName, defaults)
       : revenueGroupColumns(group)),
@@ -662,8 +666,7 @@ export function altteilContext(
 ): AltteilContext {
   return {
     country: tax.country,
-    flatRateFarmer:
-      (order.bill_to_customer ?? order.customer)?.vat_flat_rate_farmer === true,
+    flatRateFarmer: orderPayerRecordOf(order)?.vat_flat_rate_farmer === true,
   };
 }
 
@@ -754,7 +757,7 @@ function recipientPrintSwitch(
   },
   costBearer?: CostBearer,
 ) {
-  const recipient = order.bill_to_customer ?? order.customer;
+  const recipient = orderPayerRecordOf(order);
   const forCustomer = !costBearer || costBearer === CostBearer.CUSTOMER;
   return forCustomer && recipient?.show_parts_discount === false
     ? { show_parts_discount: false }
@@ -783,10 +786,7 @@ export async function persistDraftInvoice(
     const invoice = await tx.invoice.create({
       data: {
         tenant_id: tenantId,
-        customer_id:
-          split?.payerCustomerId ??
-          order.bill_to_customer_id ??
-          order.customer_id,
+        customer_id: split?.payerCustomerId ?? orderPayerOf(order).customerId!,
         ...(split
           ? {
               cost_bearer: split.costBearer,

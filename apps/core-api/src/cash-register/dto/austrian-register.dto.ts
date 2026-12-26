@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, Matches } from 'class-validator';
+import { IsIn, IsString, Matches } from 'class-validator';
 
 const trim = Transform(({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value,
@@ -29,6 +29,23 @@ export class FinanzOnlineUserDto {
 export class FinanzOnlineStatusDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   verifiedAt!: string | null;
+}
+
+export class RegisterExportQueryDto {
+  @ApiProperty({ format: 'date', example: '2026-01-01' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  from!: string;
+
+  @ApiProperty({ format: 'date', example: '2026-03-31' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  to!: string;
+
+  @ApiProperty({
+    enum: ['log', 'receipts'],
+    description: 'The data log (DEP), or the receipt contents with line texts.',
+  })
+  @IsIn(['log', 'receipts'])
+  part!: 'log' | 'receipts';
 }
 
 export class RegisterReceiptDto {

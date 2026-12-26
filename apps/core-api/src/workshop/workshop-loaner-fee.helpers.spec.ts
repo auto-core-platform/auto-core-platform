@@ -1,4 +1,4 @@
-import { Prisma, WorkshopLineItemType } from '@prisma/client';
+import { CostBearer, Prisma, WorkshopLineItemType } from '@prisma/client';
 import {
   LOANER_FEE_DESCRIPTION,
   LOANER_FEE_ITEM_NO,
@@ -38,6 +38,18 @@ describe('workshop-loaner-fee.helpers', () => {
     ).toBe(5);
   });
 
+  it('AUT-4641: the automatic line states who pays it, never taking it from the task', () => {
+    const row = buildLoanerFeeLineItemData({
+      tenantId: 't-1',
+      workshopTaskId: 'warranty-task',
+      unitPriceCents: 4500,
+      quantityDays: 1,
+      vatRate: AT_VAT_RATE,
+      costBearer: CostBearer.CUSTOMER,
+    });
+    expect(row.cost_bearer).toBe(CostBearer.CUSTOMER);
+  });
+
   it('builds a FEE line for Leihwagen', () => {
     const row = buildLoanerFeeLineItemData({
       tenantId: 'tenant-1',
@@ -45,15 +57,20 @@ describe('workshop-loaner-fee.helpers', () => {
       unitPriceCents: 4500,
       quantityDays: 3,
       vatRate: AT_VAT_RATE,
+      costBearer: CostBearer.CUSTOMER,
     });
     expect(row.type).toBe(WorkshopLineItemType.FEE);
     expect(row.item_no).toBe(LOANER_FEE_ITEM_NO);
     expect(row.description).toBe(LOANER_FEE_DESCRIPTION);
     expect(
-      new Prisma.Decimal((row.quantity ?? 0) as string | number | Prisma.Decimal).toString(),
+      new Prisma.Decimal(
+        (row.quantity ?? 0) as string | number | Prisma.Decimal,
+      ).toString(),
     ).toBe('3');
     expect(
-      new Prisma.Decimal((row.unit_price ?? 0) as string | number | Prisma.Decimal).toString(),
+      new Prisma.Decimal(
+        (row.unit_price ?? 0) as string | number | Prisma.Decimal,
+      ).toString(),
     ).toBe('37.5');
     expect(amount(row.gross_unit_price).toString()).toBe('45');
   });
@@ -65,6 +82,7 @@ describe('workshop-loaner-fee.helpers', () => {
       unitPriceCents: 11900,
       quantityDays: 1,
       vatRate: new Prisma.Decimal(19),
+      costBearer: CostBearer.CUSTOMER,
     });
     expect(amount(row.unit_price).toFixed(2)).toBe('100.00');
   });
@@ -82,6 +100,7 @@ describe('workshop-loaner-fee.helpers', () => {
         unitPriceCents,
         quantityDays,
         vatRate: AT_VAT_RATE,
+        costBearer: CostBearer.CUSTOMER,
       });
       const amounts = computeDocumentAmounts([
         {
@@ -93,7 +112,12 @@ describe('workshop-loaner-fee.helpers', () => {
         },
       ]);
       expect(amounts.totalGross.toFixed(2)).toBe(total);
-      expect(amounts.totalNet.add(amounts.totalTax).add(amounts.roundingAmount).toFixed(2)).toBe(total);
+      expect(
+        amounts.totalNet
+          .add(amounts.totalTax)
+          .add(amounts.roundingAmount)
+          .toFixed(2),
+      ).toBe(total);
     },
   );
 });

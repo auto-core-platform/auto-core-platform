@@ -50,6 +50,16 @@ export function legacyOpenItemOverdueWhere(
   };
 }
 
+/**
+ * Receivable without any date that could make it overdue: neither a due date nor an open instalment.
+ * Credits and payments (negative balance) and settled items do not count.
+ */
+export const LEGACY_OPEN_ITEM_NO_DUE_DATE_WHERE = {
+  remaining_amount: { gt: new Prisma.Decimal(0) },
+  due_date: null,
+  instalment_due_date: null,
+} satisfies Prisma.LegacyDocumentWhereInput;
+
 type ReadOverdue = (
   where: Prisma.LegacyDocumentWhereInput,
 ) => Promise<Pick<LegacyOpenItemRow, 'remaining_amount' | 'payload_json'>[]>;

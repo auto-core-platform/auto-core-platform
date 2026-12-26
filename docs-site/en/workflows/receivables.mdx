@@ -43,6 +43,10 @@ On the customer card the badge shows **Open** and, when something is overdue, **
 
 **Deposits without a sale** lists money from reservations of cars not yet sold, and deposits kept as customer credit, with customer, payment type, date and person. These amounts are part of no open item. Pay a kept customer credit out there with **Pay back** (also via Ctrl+K).
 
+## Old items without a due date
+
+Legacy items without a due date never count as overdue. If there are any, **Legacy open items** shows the filter **invoices without due date** with their number. The import dry run also warns for each such invoice; the import stays possible.
+
 ## Close old items
 
 Once all legacy items are paid, **OWNER** or **ADMIN** chooses **Close old items** on **Legacy open items**. The confirmation shows **Open items**, **Total** and **As of** per legal entity. After **Close**, the list, the customer card and the hint show no legacy items. The items stay stored and the change is in the audit log. An older file replaces the closed state only after confirmation.

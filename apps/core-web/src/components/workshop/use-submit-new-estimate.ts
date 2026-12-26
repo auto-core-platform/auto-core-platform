@@ -30,7 +30,10 @@ export function useSubmitNewEstimate(onDone: () => void) {
             .catch(() => undefined)
       toast.success(
         quote.reused
-          ? t('estimateQuote.reused', { number: quote.estimateNumber, order: quote.orderNumber })
+          ? t(quote.estimateCreated ? 'estimateQuote.reused' : 'estimateQuote.opened', {
+              number: quote.estimateNumber,
+              order: quote.orderNumber,
+            })
           : t('estimateQuote.created', { number: quote.estimateNumber }),
       )
       onDone()

@@ -33,7 +33,7 @@ import {
   loadPayerBook,
   paidFromSettings,
   PAID_BY_THIRD_PARTY,
-} from './warranty-payer.helpers.js';
+} from './payer/third-party-payer.js';
 import {
   loadLineTaxContext,
   withLineTaxRates,
@@ -54,6 +54,8 @@ import {
   billedLineFilter,
   invoicesOfCurrentRound,
 } from './invoice-billing-rounds.helpers.js';
+import { orderPayerOf } from './payer/order-payer.js';
+import { fixedLinePayer } from './payer/who-pays.js';
 
 export const INVOICE_DRAFT_PAYER_CHANGED_CODE = 'INVOICE_DRAFT_PAYER_CHANGED';
 
@@ -113,11 +115,13 @@ async function taggedBillableLines(
       _warrantyClaimId: task.warranty_claim_id ?? null,
     };
     if (!book || !PAID_BY_THIRD_PARTY.includes(bearer)) return tagged;
-    const _payer = book.resolve(
+    const { choice: _payer } = fixedLinePayer({
       bearer,
-      task.payer_customer_id ?? null,
-      paidFromSettings(task, line, approved),
-    );
+      order,
+      taskPayerId: task.payer_customer_id ?? null,
+      book,
+      fromSettings: paidFromSettings(task, line, approved),
+    });
     return { ...tagged, _payer };
   });
 }
@@ -246,7 +250,7 @@ function payerOfGroup(params: SplitParams, group: CostBearerLineGroup) {
   const { order } = params;
   if (group.costBearer === CostBearer.CUSTOMER) {
     return {
-      payerCustomerId: (order.bill_to_customer_id ?? order.customer_id)!,
+      payerCustomerId: orderPayerOf(order).customerId!,
       laborHourlyRate: null,
     };
   }

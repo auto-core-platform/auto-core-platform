@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { fetchWithAuth } from './client'
+import { triggerBlobDownload } from '@/lib/download'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 
@@ -117,6 +118,23 @@ export function useMarkReceiptPrinted(siteId: string, registerId: string) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: cashRegisterKeys.receipts(siteId, registerId) })
+    },
+  })
+}
+
+export type RegisterExportPart = 'log' | 'receipts'
+
+/** One of the two files for an auditor; the server names it. */
+export function useDownloadRegisterExport(siteId: string, registerId: string) {
+  return useMutation({
+    mutationKey: ['cash-registers', 'data-export'],
+    mutationFn: async (query: { from: string; to: string; part: RegisterExportPart }) => {
+      const response = await fetchWithAuth(
+        `${path(siteId)}/${registerId}/data-export?${new URLSearchParams(query).toString()}`,
+      )
+      if (!response.ok) await throwHttpError(response, i18n.t('settings:cashRegisters.export.failed'))
+      const name = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1]
+      triggerBlobDownload(await response.blob(), name ?? `${query.part}.json`)
     },
   })
 }

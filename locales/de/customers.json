@@ -422,6 +422,8 @@
     "warrantyPayer": "Möglicher Garantiezahler"
   },
   "activity": {
+    "dunningReminder": "Zahlungserinnerung",
+    "dunningLevel": "Mahnstufe {{level}}",
     "loading": "Verlauf wird geladen…",
     "loadFailed": "Der Verlauf konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
     "retry": "Erneut versuchen",
@@ -440,6 +442,7 @@
       "loanerBookings": "Leihwagen",
       "notes": "Notiz",
       "tasks": "Aufgaben",
+      "dunning": "Mahnungen",
       "audit": "Änderungsverlauf"
     },
     "types": {
@@ -453,6 +456,7 @@
       "loaner_booking": "Leihwagen",
       "customer_note": "Notiz",
       "task": "Aufgabe",
+      "dunning_notice": "Mahnung",
       "audit": "Änderungsverlauf"
     },
     "valueChange": "{{field}}: {{from}} → {{to}}"

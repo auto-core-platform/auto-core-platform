@@ -92,6 +92,8 @@
     "originalReasonLabel": "Reason",
     "lineDiscountPercent": "Discount {{value}}%",
     "lineDiscountAmount": "Discount {{value}}",
+    "lineFixedPrice": "Fixed price",
+    "lineFreeOfCharge": "free of charge",
     "uidLabel": "VAT ID",
     "vatIdLabel": "VAT ID",
     "taxNumberLabel": "Tax number"
@@ -115,6 +117,8 @@
     "taxNumberLine": "Tax number: {{value}}",
     "hoursUnit": "h",
     "lineDiscount": "{{percent}}% discount",
+    "lineFixedPrice": "Fixed price",
+    "lineFreeOfCharge": "free of charge",
     "lineTypeLabor": "Labour",
     "lineTypePart": "Part",
     "lineTypeFee": "Fee",

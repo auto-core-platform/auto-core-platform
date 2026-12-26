@@ -76,6 +76,8 @@ import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.
 import {
   CreateWorkshopEstimateQuoteDto,
   WorkshopEstimateQuoteResponseDto,
+  WorkshopEstimateQuoteTargetQueryDto,
+  WorkshopEstimateQuoteTargetResponseDto,
 } from './dto/create-workshop-estimate-quote.dto.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
@@ -138,6 +140,13 @@ export class WorkshopEstimateController {
   @ApiCreatedResponse({ type: WorkshopEstimateQuoteResponseDto })
   createQuote(@Body() body: CreateWorkshopEstimateQuoteDto) {
     return this.quotes.create(body);
+  }
+
+  /** AUT-2843: declared before `estimates/:versionId`. */
+  @Get('estimates/quote-target')
+  @ApiOkResponse({ type: WorkshopEstimateQuoteTargetResponseDto })
+  quoteTarget(@Query() query: WorkshopEstimateQuoteTargetQueryDto) {
+    return this.quotes.target(query);
   }
 
   @Post('orders/:id/estimates')

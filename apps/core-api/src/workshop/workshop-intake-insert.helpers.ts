@@ -87,6 +87,7 @@ export async function assertNoLiveOrderForVehicle(
   siteId: string,
   vehicleId: string,
   ignoreScheduled = false,
+  confirmedOrderIds?: readonly string[],
 ): Promise<void> {
   const live = await findLiveOrderForVehicle(
     tx,
@@ -94,6 +95,7 @@ export async function assertNoLiveOrderForVehicle(
     siteId,
     vehicleId,
     ignoreScheduled,
+    confirmedOrderIds,
   );
   if (live) {
     throw vehicleHasActiveOrderConflict(live);
@@ -475,6 +477,7 @@ export async function executeCreateOrder(
       siteId,
       dto.vehicleId,
       dto.createSeparate === true,
+      dto.confirmedOpenOrderIds,
     );
   }
 
