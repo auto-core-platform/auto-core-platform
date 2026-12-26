@@ -86,8 +86,7 @@ function LoanerHandOverDialogContent({
     const damageOk = damage.validate()
     const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
     setEarlyError(earlyUnconfirmed)
-    const timeOk = time.validate()
-    const fieldsOk = !hasLoanerProtocolErrors(next) && damageOk && !earlyUnconfirmed && timeOk
+    const fieldsOk = [!hasLoanerProtocolErrors(next), damageOk, !earlyUnconfirmed, time.validate()].every(Boolean)
     const newDamages = damage.capture.collect({ focus: fieldsOk })
     if (!fieldsOk || !newDamages) return
     try {
@@ -164,7 +163,7 @@ function LoanerHandOverDialogContent({
             <Button
               className='h-11 px-6 text-base'
               onClick={save}
-              disabled={handOver.isPending || damage.capture.photoPending}
+              disabled={[handOver.isPending, damage.capture.photoPending].some(Boolean)}
               aria-describedby={disabledReasonDescribedBy('handover-save-reason', photoReason)}
             >
               {t('loaner.saveHandOver')}

@@ -6,7 +6,7 @@ import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 import { formatLoanerKm, parseLoanerKm } from './loaner-km'
 import type { LoanerFeeCorrection } from './LoanerFeeCorrectionNotice'
-import { useLoanerActualTime } from './use-loaner-actual-time'
+import { useLoanerCorrectionTimes } from './use-loaner-correction-times'
 import { toDamagePayload } from './loaner-damage'
 import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 import { hasLoanerProtocolErrors, validateLoanerProtocol, type LoanerProtocolErrors } from './loaner-protocol-validation'
@@ -41,12 +41,7 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const jump = useLoanerReturnJump(odometer, correctionJump(booking, odometer))
-  const handedOver = useLoanerActualTime({ initial: booking.handedOverAt ?? booking.plannedFrom, withReason: false })
-  const returned = useLoanerActualTime({
-    initial: booking.returnedAt,
-    notBefore: handedOver.iso ?? booking.handedOverAt,
-    withReason: false,
-  })
+  const { handedOver, returned } = useLoanerCorrectionTimes(booking)
   const [keptFee, setKeptFee] = useState<LoanerFeeCorrection | null>(null)
 
   function setOdometer(value: string) {
@@ -58,8 +53,8 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
     event.preventDefault()
     const fieldErrors = validateLoanerProtocol({ odometer, fuel, minOdometer: booking.odometerOut })
     setErrors(fieldErrors)
-    const timesOk = !handedOver.issue && !returned.issue
-    const fieldsOk = !hasLoanerProtocolErrors(fieldErrors) && jump.validate() && timesOk
+    const timesOk = ![handedOver.issue, returned.issue].some(Boolean)
+    const fieldsOk = [!hasLoanerProtocolErrors(fieldErrors), jump.validate(), timesOk].every(Boolean)
     const damageDrafts = damage.collect({ focus: fieldsOk })
     if (!fieldsOk || !damageDrafts) return
     try {
@@ -76,23 +71,28 @@ export function useLoanerReturnCorrection(booking: LoanerBooking, onClose: () =>
           confirmOdometerJump: jump.confirmed || undefined,
         },
       })
-      const fee = result?.feeCorrection
-      toast.success(t('loaner.correction.success'), {
-        description:
-          fee?.outcome === 'UPDATED'
-            ? t('loaner.correction.fee.updated', { amount: formatCurrency(fee.newCents / 100) })
-            : undefined,
-      })
-      // A billed or typed amount stays: the difference is shown until the user closes it.
-      if (fee && fee.outcome !== 'UPDATED') setKeptFee(fee)
-      else onClose()
+      reportSaved(result?.feeCorrection)
     } catch (error) {
-      const message = getErrorMessage(error, t('loaner.correction.failed'))
-      const code = getErrorCode(error) ?? ''
-      if (code === 'LOANER_ODOMETER_IN_CONFIRM_REQUIRED') jump.reject(message)
-      else if (ODOMETER_REJECTIONS.includes(code)) setServerError(message)
-      else toast.error(message)
+      reportRejected(error)
     }
+  }
+
+  /** A billed or typed amount stays: its difference is shown until the user closes it. */
+  function reportSaved(fee: LoanerFeeCorrection | undefined) {
+    const updated = fee?.outcome === 'UPDATED' ? fee : undefined
+    toast.success(t('loaner.correction.success'), {
+      description: updated && t('loaner.correction.fee.updated', { amount: formatCurrency(updated.newCents / 100) }),
+    })
+    if (fee && !updated) setKeptFee(fee)
+    else onClose()
+  }
+
+  function reportRejected(error: unknown) {
+    const message = getErrorMessage(error, t('loaner.correction.failed'))
+    const code = getErrorCode(error) ?? ''
+    if (code === 'LOANER_ODOMETER_IN_CONFIRM_REQUIRED') jump.reject(message)
+    else if (ODOMETER_REJECTIONS.includes(code)) setServerError(message)
+    else toast.error(message)
   }
 
   return {

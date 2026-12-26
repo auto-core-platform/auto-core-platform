@@ -273,6 +273,7 @@ export async function applyLoanerReturnCorrection(
   });
   return applyLoanerFeeCorrection(tx, {
     tenantId,
+    siteId: params.siteId,
     booking,
     before: {
       from: times.previous.handedOverAt,

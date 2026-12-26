@@ -267,6 +267,12 @@ describe('Loaner vehicles (e2e)', () => {
     return response.body;
   }
 
+  const post = (path: string, body: unknown, token = authToken) =>
+    request(app.getHttpServer())
+      .post(`/api/workshop/loaner-bookings/${path}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body as object);
+
   it('returns 409 for overlapping concurrent booking creates', async () => {
     const responses = await Promise.all([
       request(app.getHttpServer())
@@ -510,11 +516,6 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   describe('implausible return and correction of the last return (AUT-3978)', () => {
-    const post = (path: string, body: unknown, token = authToken) =>
-      request(app.getHttpServer())
-        .post(`/api/workshop/loaner-bookings/${path}`)
-        .set('Authorization', `Bearer ${token}`)
-        .send(body as object);
     const lastReturn = (token = authToken) =>
       request(app.getHttpServer())
         .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/last-return`)
@@ -1400,11 +1401,6 @@ describe('Loaner vehicles (e2e)', () => {
   });
 
   describe('real time of handover and return (AUT-4628)', () => {
-    const post = (path: string, body: unknown, token = authToken) =>
-      request(app.getHttpServer())
-        .post(`/api/workshop/loaner-bookings/${path}`)
-        .set('Authorization', `Bearer ${token}`)
-        .send(body as object);
     const HANDOUT = '2026-10-09T08:00:00.000Z';
     /** Friday 18:00 in Vienna; the adviser types it on Monday 08:00. */
     const FRIDAY = '2026-10-09T16:00:00.000Z';

@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { useLoanerReturnCostPreview } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -16,10 +15,10 @@ import { LoanerReturnFormFields } from './LoanerReturnFormFields'
 import { LoanerReturnHandoverSummary } from './LoanerReturnHandoverSummary'
 import type { LoanerReturnTarget } from './loaner-return-summary'
 import { LoanerTimeField } from './LoanerTimeField'
-import { useLoanerActualTime } from './use-loaner-actual-time'
 import { useLoanerReturnBilling } from './use-loaner-return-billing'
 import { useLoanerReturnForm } from './use-loaner-return-form'
 import { useLoanerReturnSubmit } from './use-loaner-return-submit'
+import { useLoanerReturnTime } from './use-loaner-return-time'
 
 type Props = {
   booking: LoanerReturnTarget | null
@@ -33,15 +32,10 @@ export function LoanerReturnDialog({ booking, onClose }: Props) {
 
 function LoanerReturnDialogBody({ booking, onClose }: Props) {
   const { t } = useTranslation('workshop')
-  const time = useLoanerActualTime({ notBefore: booking?.handedOverAt })
-  const {
-    data: preview,
-    isError: previewFailed,
-    isPlaceholderData: previewStale,
-  } = useLoanerReturnCostPreview(booking?.id ?? null, time.iso)
+  const { time, preview, previewFailed, previewStale, validateWith } = useLoanerReturnTime(booking)
   const { followUp, offer } = useLoanerDamageFollowUp()
   const form = useLoanerReturnForm(booking, preview)
-  const { billing, setBilling, dirty } = useLoanerReturnBilling(form.dirty || time.dirty)
+  const { billing, setBilling, dirty } = useLoanerReturnBilling([form.dirty, time.dirty].some(Boolean))
   const discard = useLoanerDiscardGuard(dirty, onClose)
   const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
   const { handleSubmit, isPending } = useLoanerReturnSubmit({
@@ -49,16 +43,14 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
     preview,
     costForm: form.costForm,
     values: { ...form, billing, time },
-    validate: () => {
-      const timeOk = time.validate()
-      const drafts = form.validate()
-      return timeOk ? drafts : null
-    },
+    validate: () => validateWith(form.validate),
     onOdometerRejected: form.setServerOdometerError,
     onAmountRejected: form.setServerAmountError,
     onClose,
     onDamageRecorded: offer,
   })
+
+  const saveBlocked = [isPending, previewStale, previewFailed, form.damage.photoPending].some(Boolean)
 
   return (
     <>
@@ -91,7 +83,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
                 <Button
                   type='submit'
                   className='h-11 px-6 text-base'
-                  disabled={isPending || previewStale || previewFailed || form.damage.photoPending}
+                  disabled={saveBlocked}
                   aria-describedby={disabledReasonDescribedBy('return-save-reason', photoReason)}
                 >
                   {t('loaner.saveReturn')}

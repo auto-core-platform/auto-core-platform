@@ -52,12 +52,17 @@ async function findFeeLine(
 async function isLoanerFeeBilled(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteId: string,
   booking: LoanerFeeBooking,
   line: Awaited<ReturnType<typeof findFeeLine>>,
 ): Promise<boolean> {
   if (booking.fee_sales_order_id) {
     const salesOrder = await tx.salesOrder.findFirst({
-      where: { tenant_id: tenantId, id: booking.fee_sales_order_id },
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        id: booking.fee_sales_order_id,
+      },
       select: { status: true },
     });
     if (salesOrder && salesOrder.status !== SalesOrderStatus.CANCELLED) {
@@ -82,6 +87,7 @@ export async function applyLoanerFeeCorrection(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
+    siteId: string;
     booking: LoanerFeeBooking;
     before: Period;
     after: Period;
@@ -96,7 +102,11 @@ export async function applyLoanerFeeCorrection(
     return undefined;
   }
   const vehicle = await tx.loanerVehicle.findFirst({
-    where: { tenant_id: tenantId, id: booking.loaner_vehicle_id },
+    where: {
+      tenant_id: tenantId,
+      site_id: params.siteId,
+      id: booking.loaner_vehicle_id,
+    },
     select: { daily_rate_cents: true },
   });
   const rate = vehicle?.daily_rate_cents ?? null;
@@ -112,7 +122,7 @@ export async function applyLoanerFeeCorrection(
     oldCents: quantity * unit,
     newCents: newDays * (calculated ? unit : (rate ?? 0)),
   };
-  if (await isLoanerFeeBilled(tx, tenantId, booking, line)) {
+  if (await isLoanerFeeBilled(tx, tenantId, params.siteId, booking, line)) {
     return { outcome: 'BILLED', ...amounts };
   }
   if (!calculated) return { outcome: 'MANUAL', ...amounts };
