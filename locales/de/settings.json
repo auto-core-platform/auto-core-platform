@@ -227,7 +227,10 @@
         "labor": "Arbeit",
         "fee": "Nebenleistung",
         "vehicleMargin": "Fahrzeugverkauf (Marge)",
-        "manual": "Manuelle Positionen"
+        "manual": "Manuelle Positionen",
+        "vehicleStandard": "Fahrzeugverkauf (Regel)",
+        "accessory": "Zubehör beim Fahrzeugverkauf",
+        "transfer": "Überstellung"
       }
     },
     "estimateOverrun": {
@@ -263,6 +266,11 @@
       "failed": "Entsperren fehlgeschlagen",
       "needReason": "Bitte Begründung eingeben.",
       "needDate": "Neues Datum vor dem Sperrdatum wählen."
+    },
+    "customerPayment": {
+      "title": "Zahlung neuer Kunden",
+      "label": "Neue Kunden zahlen",
+      "info": "Bestehende Kunden bleiben unverändert."
     }
   },
   "revenueGroups": {

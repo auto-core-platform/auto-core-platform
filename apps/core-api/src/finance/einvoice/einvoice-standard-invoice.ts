@@ -46,6 +46,8 @@ export type EInvoiceFrozenFacts = {
   lineUnits: Readonly<Record<string, EInvoiceSourceUnit>>;
   /** Entered gross prices and the invoice discount, which core needs to recompute the totals. */
   grossUnitPrices: Readonly<Record<string, string>>;
+  /** AUT-4545: agreed gross line discounts by snapshot line ID; only vehicle sales have them. */
+  lineDiscountGross?: Readonly<Record<string, string>>;
   globalDiscount: { type: DiscountType; value: string } | null;
 };
 
@@ -169,6 +171,7 @@ export function assertTaxCase({
 const billedLine = (
   item: InvoiceSnapshotV2Item,
   grossUnitPrice: string | undefined,
+  discountGross: string | undefined,
 ): InvoiceBilledLineInput => ({
   id: item.id,
   quantity: new Prisma.Decimal(item.quantity),
@@ -180,6 +183,7 @@ const billedLine = (
     item.line_discount_value === null
       ? null
       : new Prisma.Decimal(item.line_discount_value),
+  lineDiscountGross: discountGross ? new Prisma.Decimal(discountGross) : null,
 });
 
 export function mismatch(what: string): never {
@@ -235,7 +239,11 @@ function reconcileWithCore({
   const discount = facts.globalDiscount;
   const core: CoreInput = [
     snapshot.items.map((item) =>
-      billedLine(item, facts.grossUnitPrices[item.id]),
+      billedLine(
+        item,
+        facts.grossUnitPrices[item.id],
+        facts.lineDiscountGross?.[item.id],
+      ),
     ),
     discount?.type ?? null,
     discount ? new Prisma.Decimal(discount.value) : null,

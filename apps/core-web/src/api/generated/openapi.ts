@@ -6426,6 +6426,38 @@ export interface paths {
         patch: operations["VehicleSaleController_updateDraft"];
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_addLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["VehicleSaleController_removeLine"];
+        options?: never;
+        head?: never;
+        patch: operations["VehicleSaleController_updateLine"];
+        trace?: never;
+    };
     "/api/vehicle-sales/{id}/margin-waiver": {
         parameters: {
             query?: never;
@@ -15780,6 +15812,8 @@ export interface components {
         /** @enum {string} */
         CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
         /** @enum {string} */
+        CustomerPaymentMode: "IMMEDIATE" | "ON_ACCOUNT";
+        /** @enum {string} */
         CustomerSalutation: "MR" | "MS" | "NEUTRAL" | "COMPANY";
         CustomerResponseDto: {
             /**
@@ -15813,6 +15847,8 @@ export interface components {
             block_reason?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
+            credit_limit?: string | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
             title?: string | null;
             title_suffix?: string | null;
@@ -16715,6 +16751,10 @@ export interface components {
             block_reason?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            /** @description Pays immediately or on account. */
+            payment_mode?: components["schemas"]["CustomerPaymentMode"];
+            /** @description Credit limit, gross; null removes it. */
+            credit_limit?: number | null;
             /**
              * Format: uuid
              * @description Different payer (bill-to customer); prefilled on new orders.
@@ -16883,6 +16923,8 @@ export interface components {
             letter_salutation?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
+            credit_limit?: string | null;
             default_bill_to_customer_id?: string | null;
             default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
@@ -16914,6 +16956,10 @@ export interface components {
             block_reason?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            /** @description Pays immediately or on account. */
+            payment_mode?: components["schemas"]["CustomerPaymentMode"];
+            /** @description Credit limit, gross; null removes it. */
+            credit_limit?: number | null;
             /**
              * Format: uuid
              * @description Different payer (bill-to customer); prefilled on new orders.
@@ -16940,6 +16986,10 @@ export interface components {
         UpdateCustomerPaymentTermsDto: {
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            /** @description Pays immediately or on account. */
+            payment_mode?: components["schemas"]["CustomerPaymentMode"];
+            /** @description Credit limit, gross; null removes it. */
+            credit_limit?: number | null;
         };
         ErasureBlockerPageDto: {
             id: string;
@@ -17011,6 +17061,8 @@ export interface components {
             vat_id: string | null;
             payment_terms_days: number | null;
             payment_terms_text: string | null;
+            payment_mode: components["schemas"]["CustomerPaymentMode"] | null;
+            credit_limit: string | null;
             preferred_language: components["schemas"]["DisplayLanguage"] | null;
         };
         CustomerMergeRecordCountsDto: {
@@ -17403,9 +17455,13 @@ export interface components {
             write_off_skonto_percent_limit: string;
             dunning_enabled: boolean;
             inventory_count_four_eyes: boolean;
+            default_customer_payment_mode: components["schemas"]["CustomerPaymentMode"];
             default_revenue_group_labor_id: number | null;
             default_revenue_group_fee_id: number | null;
             default_revenue_group_vehicle_margin_id: number | null;
+            default_revenue_group_vehicle_standard_id: number | null;
+            default_revenue_group_accessory_id: number | null;
+            default_revenue_group_transfer_id: number | null;
             default_revenue_group_manual_id: number | null;
         };
         UpdateFinanceSettingsDto: {
@@ -17427,12 +17483,20 @@ export interface components {
             dunning_enabled?: boolean;
             /** @description Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it. */
             inventory_count_four_eyes?: boolean;
+            /** @description AUT-4520: payment mode of new customers. */
+            default_customer_payment_mode?: components["schemas"]["CustomerPaymentMode"];
             /** @description Default revenue group (AUT-2595) for labor lines; null clears it. */
             default_revenue_group_labor_id?: number | null;
             /** @description Default revenue group (AUT-2595) for ancillary service lines; null clears it. */
             default_revenue_group_fee_id?: number | null;
             /** @description Default revenue group (AUT-2595) for vehicle margin sales; null clears it. */
             default_revenue_group_vehicle_margin_id?: number | null;
+            /** @description Default revenue group (AUT-4545) for the car on a standard-VAT vehicle sale; null clears it. */
+            default_revenue_group_vehicle_standard_id?: number | null;
+            /** @description Default revenue group (AUT-4545) for accessories on a vehicle sale; null clears it. */
+            default_revenue_group_accessory_id?: number | null;
+            /** @description Default revenue group (AUT-4545) for the transfer on a vehicle sale; null clears it. */
+            default_revenue_group_transfer_id?: number | null;
             /** @description Default revenue group (AUT-2595) for manual lines without a catalog group; null clears it. */
             default_revenue_group_manual_id?: number | null;
         };
@@ -19056,6 +19120,8 @@ export interface components {
             vehicle_id?: string;
             notes?: string;
             items?: components["schemas"]["UpdateSalesOrderItemDto"][];
+            /** @description AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged. */
+            creditLimitReason?: string;
             status?: components["schemas"]["SalesOrderStatus"];
             /** Format: uuid */
             siteId?: string;
@@ -19081,6 +19147,10 @@ export interface components {
         ReleaseSalesOrderPicksResponseDto: {
             /** @example 3.000 */
             released_quantity: string;
+        };
+        CreateSalesOrderInvoiceDto: {
+            /** @description AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged. */
+            creditLimitReason?: string;
         };
         CounterDemandLineDto: {
             salesOrderItemId: string;
@@ -20012,6 +20082,8 @@ export interface components {
             block_reason?: string | null;
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
+            payment_mode?: components["schemas"]["CustomerPaymentMode"] | null;
+            credit_limit?: string | null;
             salutation?: components["schemas"]["CustomerSalutation"] | null;
             title?: string | null;
             title_suffix?: string | null;
@@ -22804,6 +22876,25 @@ export interface components {
             garantie_months?: number | null;
             garantie_terms?: string | null;
         };
+        CreateVehicleSaleLineDto: {
+            /** @enum {string} */
+            line_type: "ACCESSORY" | "FITTING" | "TRANSFER" | "OTHER" | "DISCOUNT";
+            description: string;
+            /** @default 1 */
+            quantity: number;
+            /** @description Gross unit price. A discount is entered as a positive amount. */
+            unit_price_gross: number;
+            /**
+             * Format: uuid
+             * @description Discount only. Omitted: the vehicle line.
+             */
+            discount_target_line_id?: string;
+        };
+        PatchVehicleSaleLineDto: {
+            description?: string;
+            quantity?: number;
+            unit_price_gross?: number;
+        };
         SetVehicleSaleMarginWaiverDto: {
             waived: boolean;
         };
@@ -22813,11 +22904,19 @@ export interface components {
             /** @description Confirmed trade-in value. */
             allowance: number;
         };
+        ConfirmedSaleLineDto: {
+            id: string;
+            description: string;
+            quantity: number;
+            total_gross: number;
+        };
         ConfirmedVehicleSaleDto: {
             sale_price: number;
             customer_id: string;
             /** @description Null when the user confirmed a sale without a trade-in. */
             trade_in: components["schemas"]["ConfirmedTradeInDto"] | null;
+            /** @description The confirmed positions besides the car. Omitted: a sale without any. */
+            lines?: components["schemas"]["ConfirmedSaleLineDto"][];
         };
         FinalizeVehicleSaleDto: {
             /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
@@ -38771,7 +38870,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSalesOrderInvoiceDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -43209,6 +43312,73 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PatchVehicleSaleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_addLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleSaleLineDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_removeLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_updateLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchVehicleSaleLineDto"];
             };
         };
         responses: {

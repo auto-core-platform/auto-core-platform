@@ -25,6 +25,7 @@ import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.serv
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
 import { VehiclePurchaseOpeningService } from './vehicle-purchase-opening.service.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
+import { VehicleSaleLineService } from './lines/vehicle-sale-line.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
 import { VehiclePayableController } from './payables/vehicle-payable.controller.js';
@@ -91,6 +92,7 @@ import {
     VehiclePayableService,
     VehiclePayableContractService,
     VehicleSaleTaxService,
+    VehicleSaleLineService,
     VehicleSaleService,
     VehicleSaleTransitionService,
     VehicleSaleFinalizeService,

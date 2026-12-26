@@ -98,6 +98,8 @@ export const CUSTOMER_IMPORT_FIELDS: ImportFieldDefinition[] = [
     required: false,
     headerAliases: ['zahlungsbedingung', 'payment terms', 'payment_terms_text'],
   },
+  { key: 'payment_mode', required: false, headerAliases: ['zahlung', 'payment', 'payment_mode'] },
+  { key: 'credit_limit', required: false, headerAliases: ['kreditlimit', 'credit limit', 'credit_limit'] },
 ]
 
 export const VEHICLE_IMPORT_FIELDS: ImportFieldDefinition[] = [

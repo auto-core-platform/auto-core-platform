@@ -206,6 +206,60 @@ test('WHEN a demo car is in stock THEN "Verkaufen" is enabled', async ({ page },
   await testInfo.attach('demo-detail-sell-enabled-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })
 
+const position = (id: string, line_type: string, description: string, total: string, target: string | null = null) => ({
+  id, line_type, position: 0, description, quantity: '1', unit_price_gross: total, total_gross: total,
+  discount_target_line_id: target,
+})
+const soldWithPositions = {
+  ...standardFigures,
+  sale_price: 15714,
+  total_gross: '15714',
+  lines: [
+    position('car', 'VEHICLE', '', '15600'),
+    position('wheels', 'ACCESSORY', 'Winterräder auf Alufelgen 17 Zoll', '595'),
+    position('transfer', 'TRANSFER', 'Überstellung', '119'),
+    position('discount', 'DISCOUNT', 'Treuerabatt', '600', 'car'),
+  ],
+}
+
+test.describe('Vehicle sale positions (AUT-4545)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN a sale has positions THEN they fit the phone with 44px targets and the total', async ({ page }, testInfo) => {
+    await mockDraftSale(page, soldWithPositions)
+    await page.goto(`/vehicle-stock/sales/${SALE_ID}`)
+
+    const total = page.getByTestId('sale-lines-total')
+    await expect(total).toContainText('15.714,00')
+    const remove = page.getByRole('button', { name: 'Winterräder auf Alufelgen 17 Zoll entfernen' })
+    await expect(async () => {
+      const box = await remove.boundingBox()
+      expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44)
+      expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    }).toPass()
+    await expectNoPageScroll(page)
+    await total.scrollIntoViewIfNeeded()
+    await testInfo.attach('sale-positions-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a discount is added THEN the dialog takes its target and amount', async ({ page }, testInfo) => {
+    await mockDraftSale(page, soldWithPositions)
+    await page.goto(`/vehicle-stock/sales/${SALE_ID}`)
+
+    await page.getByRole('button', { name: s.lines.add, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: s.lines.type }).click()
+    await page.getByRole('option', { name: s.lines.types.DISCOUNT }).click()
+    await dialog.getByLabel(s.lines.name).fill('Messeaktion')
+    await dialog.getByLabel(s.lines.discountAmount).fill('250')
+
+    await expect(dialog.getByRole('button', { name: s.lines.save })).toBeEnabled()
+    await expect(dialog.getByRole('combobox', { name: s.lines.target })).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach('sale-position-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
 const totals = (count: number, margin: string, net: string) => ({
   count, gross_margin_total: margin, sale_price_total: net, gross_margin_known_count: count,
   gross_margin_unknown_count: 0, gross_margin_average: null,
