@@ -1025,6 +1025,7 @@ describe('PurchaseInvoiceService', () => {
       mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
         id: 'inv-1',
         total_amount: '10.00',
+        lines: [],
         payments: [],
       });
 
@@ -1049,6 +1050,7 @@ describe('PurchaseInvoiceService', () => {
         'tenant-1',
         'inv-1',
         false,
+        undefined,
       );
       // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
@@ -1063,6 +1065,7 @@ describe('PurchaseInvoiceService', () => {
         'tenant-1',
         'inv-1',
         true,
+        undefined,
       );
     });
 

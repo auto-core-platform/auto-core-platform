@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { BilledGoodsComplaintDialog } from "./BilledGoodsComplaint";
 import { PurchaseOrderLineCards } from "./PurchaseOrderLineCards";
 import {
   DeleteItemButton,
@@ -101,6 +102,19 @@ export function LineItemsTable({
   const isMobile = useIsMobile();
   const receiptedItemIds = useReceiptedItemIds(po.id);
 
+  const deleteLine = (input: { orderId: string; itemId: string; complaintForBilledGoods?: boolean }) => {
+    deleteItem.mutate(input, {
+      onSuccess: () => {
+        toast.success(t("purchaseOrders.detail.toast.itemDeleted"));
+      },
+      onError: (error) => {
+        const retry = () => deleteLine({ ...input, complaintForBilledGoods: true });
+        if (editing.complaint.offer(error, retry)) return;
+        toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.deleteItemFailed")));
+      },
+    });
+  };
+
   const handleDeleteItem = (itemId: string) => {
     const deleteAction: EntityActionDefinition<
       { orderId: string; itemId: string },
@@ -118,32 +132,17 @@ export function LineItemsTable({
       isAllowed: () => true,
       isEnabled: () => true,
       run: ({ orderId, itemId: targetItemId }) => {
-        deleteItem.mutate(
-          {
-            orderId,
-            itemId: targetItemId,
-          },
-          {
-            onSuccess: () => {
-              toast.success(t("purchaseOrders.detail.toast.itemDeleted"));
-            },
-            onError: (error) => {
-              toast.error(
-                getErrorMessage(
-                  error,
-                  t("purchaseOrders.detail.toast.deleteItemFailed"),
-                ),
-              );
-            },
-          },
-        );
+        deleteLine({ orderId, itemId: targetItemId });
       },
     };
     executeEntityAction(deleteAction, { orderId: po.id, itemId }, {});
   };
 
+  const complaintDialog = <BilledGoodsComplaintDialog complaint={editing.complaint} />;
+
   if (isMobile) {
     return (
+      <>
       <PurchaseOrderLineCards
         po={po}
         highlightedRowId={highlightedRowId}
@@ -153,6 +152,8 @@ export function LineItemsTable({
         onDelete={handleDeleteItem}
         receiptedItemIds={receiptedItemIds}
       />
+      {complaintDialog}
+      </>
     );
   }
 
@@ -195,6 +196,7 @@ export function LineItemsTable({
           ))}
         </TableBody>
       </Table>
+      {complaintDialog}
     </div>
   );
 }

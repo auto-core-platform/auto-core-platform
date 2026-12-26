@@ -6101,11 +6101,29 @@ model PurchaseInvoiceLine {
   export_tax_rate Decimal?        @db.Decimal(5, 2)
   line_total      Decimal         @db.Decimal(10, 2)
 
+  /// AUT-4594: billed above the delivered quantity when the bill was posted, and what the poster chose for it.
+  shortage_quantity Decimal                 @default(0) @db.Decimal(10, 3)
+  shortage_choice   PurchaseShortageChoice?
+  price_choice      PurchasePriceChoice?
+  /// Gross amount the supplier still owes as a credit note after a complaint; 0 = none.
+  expected_credit   Decimal                 @default(0) @db.Decimal(10, 2)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([tenant_id])
+  @@index([tenant_id, purchase_order_item_id])
   @@map("purchase_invoice_lines")
+}
+
+enum PurchaseShortageChoice {
+  GOODS_FOLLOW
+  COMPLAINT
+}
+
+enum PurchasePriceChoice {
+  ACCEPTED
+  COMPLAINT
 }
 
 // =====================================================================// Workshop Intake

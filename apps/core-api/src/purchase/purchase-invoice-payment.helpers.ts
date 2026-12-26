@@ -4,6 +4,10 @@ import { isISO8601 } from 'class-validator';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
+import {
+  BILLED_LINES_SELECT,
+  missingQuantity,
+} from './purchase-billed-goods.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -91,7 +95,17 @@ export function withPaymentSummary<
 
 /** Relation a list query loads so each row can carry its net and VAT. */
 export const PURCHASE_INVOICE_LIST_LINES = {
-  select: { quantity: true, unit_price: true },
+  select: {
+    quantity: true,
+    unit_price: true,
+    shortage_quantity: true,
+    purchase_order_item: {
+      select: {
+        quantity_received: true,
+        purchase_invoice_lines: BILLED_LINES_SELECT,
+      },
+    },
+  },
 } as const;
 
 type LineNetInput = {
@@ -156,13 +170,22 @@ export function toListRowWithPaymentSummary<
     skonto_percent?: Prisma.Decimal.Value | null;
     skonto_deadline?: Date | null;
     payments: readonly PaymentAmounts[];
-    lines: readonly LineNetInput[];
+    lines: ReadonlyArray<
+      LineNetInput & Parameters<typeof missingQuantity>[0]
+    >;
     reverses_invoice_id?: string | null;
     reversals?: readonly unknown[];
   },
 >(row: T) {
   const { payments, lines, ...rest } = row;
+  const settledByReversal =
+    Boolean(row.reverses_invoice_id) || (row.reversals?.length ?? 0) > 0;
   return {
+    // AUT-4594: the payment list marks a bill whose goods are still missing.
+    has_missing_goods:
+      !settledByReversal &&
+      row.status !== 'CANCELLED' &&
+      lines.some((line) => missingQuantity(line).gt(0)),
     ...withPaymentSummary(omitDocumentStorage(rest), payments),
     ...netAndTaxAmounts(rest.total_amount, lines),
     skonto_amount: skontoAtStake(row, payments),

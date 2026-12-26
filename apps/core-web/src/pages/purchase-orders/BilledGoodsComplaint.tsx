@@ -1,0 +1,64 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { getErrorCode, getErrorMessage } from "@/lib/error-utils";
+
+/** AUT-4594: the order change would drop goods a posted bill already charges. */
+export function isBilledNotReceivedError(error: unknown): boolean {
+  return getErrorCode(error) === "PURCHASE_ORDER_BILLED_NOT_RECEIVED";
+}
+
+type Pending = { message: string; retry: () => void };
+
+/** Holds the refused line change until the user opens a complaint for the billed goods, or leaves it. */
+export function useBilledGoodsComplaint() {
+  const [pending, setPending] = useState<Pending | null>(null);
+  return {
+    pending,
+    /** True when the error was this refusal and the dialog now asks. */
+    offer: (error: unknown, retry: () => void) => {
+      if (!isBilledNotReceivedError(error)) return false;
+      setPending({ message: getErrorMessage(error, ""), retry });
+      return true;
+    },
+    close: () => setPending(null),
+  };
+}
+
+export function BilledGoodsComplaintDialog({
+  complaint,
+}: {
+  complaint: ReturnType<typeof useBilledGoodsComplaint>;
+}) {
+  const { t } = useTranslation("finance");
+  return (
+    <AlertDialog
+      open={complaint.pending !== null}
+      onOpenChange={(open) => {
+        if (!open) complaint.close();
+      }}
+    >
+      <AlertDialogContent data-testid="billed-goods-complaint">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("purchaseBills.differences.complaintTitle")}</AlertDialogTitle>
+          <AlertDialogDescription>{complaint.pending?.message}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="gap-2">
+          <AlertDialogCancel className="min-h-11 sm:min-h-10">{t("actions.cancel")}</AlertDialogCancel>
+          <AlertDialogAction className="min-h-11 sm:min-h-10" onClick={() => complaint.pending?.retry()}>
+            {t("purchaseBills.differences.openComplaint")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

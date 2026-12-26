@@ -5,6 +5,7 @@ import { useUpdatePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave";
 import { formatQuantity, formatQuantityInput } from "@/lib/format";
+import { useBilledGoodsComplaint } from "./BilledGoodsComplaint";
 import { checkQuantity } from "./quantity-input";
 import { useLineSaveGate } from "./use-line-save-gate";
 
@@ -27,9 +28,12 @@ export function usePurchaseOrderLineEditing(
 
   const updateItem = useUpdatePOItem();
   const updateItemRef = useRef(updateItem);
+  const complaint = useBilledGoodsComplaint();
+  const offerComplaintRef = useRef(complaint.offer);
 
   useEffect(() => {
     updateItemRef.current = updateItem;
+    offerComplaintRef.current = complaint.offer;
   });
 
   useEffect(() => {
@@ -51,15 +55,23 @@ export function usePurchaseOrderLineEditing(
   const saveLineQuantity = useCallback(
     async (snapshot: { itemId: string; quantity: number }) => {
       if (!id) return
-      await record(snapshot.itemId, () =>
-        updateItemRef.current.mutateAsync({
-          orderId: id,
-          itemId: snapshot.itemId,
-          updates: { quantity: snapshot.quantity },
-        }),
-      )
-      if (confirmSave) {
-        toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }))
+      const save = async (complaintForBilledGoods?: boolean) => {
+        await record(snapshot.itemId, () =>
+          updateItemRef.current.mutateAsync({
+            orderId: id,
+            itemId: snapshot.itemId,
+            updates: { quantity: snapshot.quantity, ...(complaintForBilledGoods ? { complaintForBilledGoods } : {}) },
+          }),
+        )
+        if (confirmSave) {
+          toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }))
+        }
+      }
+      try {
+        await save()
+      } catch (error: unknown) {
+        offerComplaintRef.current(error, () => void save(true).catch(() => undefined))
+        throw error
       }
     },
     [id, confirmSave, record, t],
@@ -138,6 +150,7 @@ export function usePurchaseOrderLineEditing(
     commitEditingQty,
     blurEditingQty,
     flushPendingEdit,
+    complaint,
   };
 }
 

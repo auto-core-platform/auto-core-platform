@@ -27,7 +27,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
       purchaseInvoiceLine: {
         count: jest.fn(),
         findFirst: jest.fn(),
-        findMany: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn(),
       },
       purchaseOrderItem: {

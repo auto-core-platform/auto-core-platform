@@ -167,15 +167,20 @@ export function calculateTotalDifference(documentTotal: string, grandTotal: numb
   return (Math.round(entered * 100) - Math.round(grandTotal * 100)) / 100
 }
 
+/** An order line with nothing delivered and unbilled: it is billed before the goods (AUT-4594). */
+const isAwaitedOnly = (item: UnbilledReceiptItem) => item.quantityPending <= 0 && (item.quantityAwaited ?? 0) > 0
+
 export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): ReceiptSummary[] {
   const grouped = new Map<string, ReceiptSummary>()
 
   for (const item of unbilledItems) {
     const existing = grouped.get(item.purchaseOrderId)
     const pendingAmount = item.quantityPending * (item.lastUnitCost ?? 0)
+    const awaited = isAwaitedOnly(item) ? 1 : 0
 
     if (existing) {
-      existing.lineCount += 1
+      existing.lineCount += 1 - awaited
+      if (awaited) existing.awaitedLineCount = (existing.awaitedLineCount ?? 0) + 1
       existing.pendingQuantity += item.quantityPending
       existing.pendingAmount += pendingAmount
       if (!existing.units.includes(item.unit)) existing.units = [...existing.units, item.unit].sort()
@@ -183,7 +188,8 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
       grouped.set(item.purchaseOrderId, {
         id: item.purchaseOrderId,
         number: item.purchaseOrderNumber,
-        lineCount: 1,
+        lineCount: 1 - awaited,
+        ...(awaited ? { awaitedLineCount: 1 } : {}),
         pendingQuantity: item.quantityPending,
         pendingAmount,
         units: [item.unit],
@@ -293,16 +299,6 @@ export function appendFreeTextLine(
 /** True when both yyyy-MM-dd dates are set and the due date lies before the bill date. */
 export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): boolean {
   return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
-}
-
-/** Quantity above the delivered quantity of a receipt line (AUT-1547); null when within it. */
-export function getOverDelivery(line: BillLine): { max: number; excess: number } | null {
-  if (typeof line.maxQuantity !== 'number' || line.quantity <= line.maxQuantity) return null
-  return { max: line.maxQuantity, excess: line.quantity - line.maxQuantity }
-}
-
-export function hasOverDelivery(lines: BillLine[]): boolean {
-  return lines.some((line) => getOverDelivery(line) !== null)
 }
 
 /** A price must be typed in for manual lines and for receipt lines whose order line has no price (EK fehlt). */

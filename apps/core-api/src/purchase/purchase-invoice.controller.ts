@@ -46,6 +46,7 @@ import {
   AssignPurchaseInvoiceLegalEntityDto,
   CreatePurchaseInvoiceDto,
   PostPurchaseInvoiceDto,
+  ReturnPurchaseInvoiceDto,
 } from './dto/create-purchase-invoice.dto.js';
 import {
   PurchaseInvoiceCursorPageResponseDto,
@@ -382,6 +383,18 @@ export class PurchaseInvoiceController {
     @Body() dto: CounterEntryPurchaseInvoiceDto,
   ) {
     return this.service.createCounterEntry(id, dto);
+  }
+
+  @Post(':id/return-to-vendor')
+  @ApiOperation({
+    summary: 'Return a wrong draft bill to the supplier with a reason',
+  })
+  @ApiCreatedResponse({ type: PurchaseInvoiceResponseDto })
+  returnToVendor(
+    @Param('id') id: string,
+    @Body() dto: ReturnPurchaseInvoiceDto,
+  ) {
+    return this.service.returnToVendor(id, dto.reason);
   }
 
   @Post(':id/copy-as-draft')

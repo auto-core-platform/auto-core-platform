@@ -1,0 +1,311 @@
+import { ConflictException } from '@nestjs/common';
+import {
+  Prisma,
+  PurchaseInvoiceStatus,
+  PurchaseOrderStatus,
+  PurchasePriceChoice,
+  PurchaseShortageChoice,
+} from '@prisma/client';
+
+import Decimal = Prisma.Decimal;
+
+/** AUT-4594: the supplier bill says more (or a higher price) than the order and the deliveries. */
+export const BILLED_GOODS_ERROR_CODES = {
+  CHOICE_REQUIRED: 'PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED',
+  GOODS_WILL_NOT_FOLLOW: 'PURCHASE_INVOICE_GOODS_WILL_NOT_FOLLOW',
+  ORDER_BILLED_NOT_RECEIVED: 'PURCHASE_ORDER_BILLED_NOT_RECEIVED',
+} as const;
+
+/** Orders that still take a goods receipt. */
+const RECEIVABLE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [
+  PurchaseOrderStatus.DRAFT,
+  PurchaseOrderStatus.SENT,
+  PurchaseOrderStatus.PARTIAL,
+];
+
+/** Bills that count as billed: posted or paid, not drafts and not cancelled. */
+export const BILLED_STATUSES: PurchaseInvoiceStatus[] = [
+  PurchaseInvoiceStatus.POSTED,
+  PurchaseInvoiceStatus.PAID,
+];
+
+const zero = () => new Decimal(0);
+const money = (value: Decimal) =>
+  value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+const positive = (value: Decimal) => Decimal.max(value, 0);
+
+export type DifferenceLine = {
+  id: string;
+  purchase_order_item_id: string | null;
+  description: string;
+  quantity: Decimal;
+  unit_price: Decimal;
+  tax_rate: Decimal;
+};
+
+export type DifferenceOrderItem = {
+  id: string;
+  quantity_received: Decimal;
+  /** Includes the bill being checked. */
+  quantity_invoiced: Decimal;
+  unit_cost: Decimal | null;
+  purchase_order: { status: PurchaseOrderStatus };
+};
+
+export type BillDifference = {
+  purchaseOrderItemId: string;
+  description: string;
+  billedQuantity: Decimal;
+  /** Billed but not delivered. */
+  shortageQuantity: Decimal;
+  /** Net amount above the order price; 0 = price as ordered or lower. */
+  priceExcess: Decimal;
+  /** False when the order takes no more receipts: the goods will not come. */
+  goodsCanFollow: boolean;
+};
+
+export type DifferenceChoice = {
+  purchaseOrderItemId: string;
+  shortageChoice?: PurchaseShortageChoice;
+  priceChoice?: PurchasePriceChoice;
+};
+
+export type LineDifferenceUpdate = {
+  lineId: string;
+  data: {
+    shortage_quantity: Decimal;
+    shortage_choice: PurchaseShortageChoice | null;
+    price_choice: PurchasePriceChoice | null;
+    expected_credit: Decimal;
+  };
+};
+
+function linesByOrderItem<T extends { purchase_order_item_id: string | null }>(
+  lines: readonly T[],
+): Map<string, T[]> {
+  const grouped = new Map<string, T[]>();
+  for (const line of lines) {
+    const key = line.purchase_order_item_id;
+    if (!key) continue;
+    grouped.set(key, [...(grouped.get(key) ?? []), line]);
+  }
+  return grouped;
+}
+
+const priceAbove = (line: DifferenceLine, cost: Decimal | null): Decimal =>
+  cost === null ? zero() : positive(line.unit_price.minus(cost));
+
+function differenceOf(
+  item: DifferenceOrderItem,
+  lines: DifferenceLine[],
+): BillDifference | null {
+  const billed = lines.reduce((sum, line) => sum.plus(line.quantity), zero());
+  // Delivered and not billed by another bill.
+  const available = positive(
+    item.quantity_received.minus(item.quantity_invoiced.minus(billed)),
+  );
+  const shortage = positive(billed.minus(available));
+  const priceExcess = money(
+    lines.reduce(
+      (sum, line) =>
+        sum.plus(priceAbove(line, item.unit_cost).times(line.quantity)),
+      zero(),
+    ),
+  );
+  if (shortage.isZero() && priceExcess.isZero()) return null;
+  return {
+    purchaseOrderItemId: item.id,
+    description: lines[0].description,
+    billedQuantity: billed,
+    shortageQuantity: shortage,
+    priceExcess,
+    goodsCanFollow: RECEIVABLE_ORDER_STATUSES.includes(
+      item.purchase_order.status,
+    ),
+  };
+}
+
+/** Per order line of the bill: what is billed but not delivered, and what is billed above the order price. */
+export function findBillDifferences(
+  lines: readonly DifferenceLine[],
+  items: ReadonlyMap<string, DifferenceOrderItem>,
+): BillDifference[] {
+  return [...linesByOrderItem(lines)].flatMap(([itemId, itemLines]) => {
+    const item = items.get(itemId);
+    const difference = item ? differenceOf(item, itemLines) : null;
+    return difference ? [difference] : [];
+  });
+}
+
+function refuse(code: string, message: string): never {
+  throw new ConflictException({ code, message });
+}
+
+function assertChoiceMade(
+  difference: BillDifference,
+  choice: DifferenceChoice | undefined,
+): void {
+  const missingShortage =
+    difference.shortageQuantity.gt(0) && !choice?.shortageChoice;
+  const missingPrice = difference.priceExcess.gt(0) && !choice?.priceChoice;
+  if (missingShortage || missingPrice) {
+    refuse(
+      BILLED_GOODS_ERROR_CODES.CHOICE_REQUIRED,
+      'Choose for every difference before posting.',
+    );
+  }
+  if (
+    difference.shortageQuantity.gt(0) &&
+    !difference.goodsCanFollow &&
+    choice?.shortageChoice === PurchaseShortageChoice.GOODS_FOLLOW
+  ) {
+    refuse(
+      BILLED_GOODS_ERROR_CODES.GOODS_WILL_NOT_FOLLOW,
+      'The purchase order takes no more goods: open a complaint.',
+    );
+  }
+}
+
+/** Gross amount of `quantity` at `unitPrice` with the VAT rate of the line. */
+function gross(net: Decimal, taxRate: Decimal): Decimal {
+  const rounded = money(net);
+  return rounded.plus(money(rounded.times(taxRate).div(100)));
+}
+
+function lineUpdate(
+  line: DifferenceLine,
+  shortage: Decimal,
+  cost: Decimal | null,
+  choice: DifferenceChoice,
+): LineDifferenceUpdate {
+  const complained =
+    choice.shortageChoice === PurchaseShortageChoice.COMPLAINT
+      ? shortage
+      : zero();
+  const excess = priceAbove(line, cost);
+  const priceNet =
+    choice.priceChoice === PurchasePriceChoice.COMPLAINT
+      ? excess.times(line.quantity.minus(complained))
+      : zero();
+  return {
+    lineId: line.id,
+    data: {
+      shortage_quantity: shortage,
+      shortage_choice: shortage.gt(0) ? (choice.shortageChoice ?? null) : null,
+      price_choice: excess.gt(0) ? (choice.priceChoice ?? null) : null,
+      expected_credit: gross(
+        complained.times(line.unit_price).plus(priceNet),
+        line.tax_rate,
+      ),
+    },
+  };
+}
+
+/** The shortage of an order line is carried by its last bill lines. */
+function updatesForItem(
+  lines: DifferenceLine[],
+  item: DifferenceOrderItem,
+  difference: BillDifference,
+  choice: DifferenceChoice,
+): LineDifferenceUpdate[] {
+  let open = difference.shortageQuantity;
+  return [...lines].reverse().map((line) => {
+    const shortage = Decimal.min(open, line.quantity);
+    open = open.minus(shortage);
+    return lineUpdate(line, shortage, item.unit_cost, choice);
+  });
+}
+
+/** What to store on the bill lines; refuses a missing or impossible choice. */
+export function resolveDifferenceChoices(
+  lines: readonly DifferenceLine[],
+  items: ReadonlyMap<string, DifferenceOrderItem>,
+  choices: readonly DifferenceChoice[],
+): LineDifferenceUpdate[] {
+  const byItem = new Map(
+    choices.map((choice) => [choice.purchaseOrderItemId, choice]),
+  );
+  const grouped = linesByOrderItem(lines);
+  return findBillDifferences(lines, items).flatMap((difference) => {
+    const id = difference.purchaseOrderItemId;
+    const choice = byItem.get(id);
+    assertChoiceMade(difference, choice);
+    return updatesForItem(
+      grouped.get(id) ?? [],
+      items.get(id) as DifferenceOrderItem,
+      difference,
+      choice as DifferenceChoice,
+    );
+  });
+}
+
+/** Include for an order line: what posted bills have billed of it. */
+export const BILLED_LINES_SELECT = {
+  where: { purchase_invoice: { status: { in: BILLED_STATUSES } } },
+  select: { quantity: true },
+} satisfies Prisma.PurchaseOrderItem$purchase_invoice_linesArgs;
+
+type BilledOrderItem = {
+  quantity_received?: Prisma.Decimal.Value;
+  purchase_invoice_lines?: ReadonlyArray<{ quantity: Prisma.Decimal.Value }>;
+};
+
+/** Billed by posted bills and not delivered yet. */
+export function billedNotReceived(item: BilledOrderItem): Decimal {
+  const billed = (item.purchase_invoice_lines ?? []).reduce(
+    (sum, line) => sum.plus(line.quantity),
+    zero(),
+  );
+  return positive(billed.minus(item.quantity_received ?? 0));
+}
+
+/** What of a bill line's shortage is still not delivered. */
+export function missingQuantity(line: {
+  shortage_quantity?: Prisma.Decimal.Value;
+  purchase_order_item?: BilledOrderItem | null;
+}): Decimal {
+  if (!line.purchase_order_item) return zero();
+  return Decimal.min(
+    new Decimal(line.shortage_quantity ?? 0),
+    billedNotReceived(line.purchase_order_item),
+  );
+}
+
+type CreditedBill = {
+  id: string;
+  lines: ReadonlyArray<{ expected_credit?: Prisma.Decimal.Value }>;
+  vendorCreditNotes?: ReadonlyArray<{ total_amount: Prisma.Decimal.Value }>;
+  payments?: ReadonlyArray<{
+    amount: Prisma.Decimal.Value;
+    cancelled_at: Date | null;
+    vendor_credit_note?: { purchase_invoice_id?: string | null } | null;
+  }>;
+};
+
+export function expectedCredit(bill: CreditedBill): Decimal {
+  return bill.lines.reduce(
+    (sum, line) => sum.plus(line.expected_credit ?? 0),
+    zero(),
+  );
+}
+
+/**
+ * Expected credit no supplier credit covers yet. A credit note for this bill closes it, and so does the offset of
+ * a credit note that names no bill.
+ */
+export function openExpectedCredit(bill: CreditedBill): Decimal {
+  const named = (bill.vendorCreditNotes ?? []).reduce(
+    (sum, note) => sum.plus(note.total_amount),
+    zero(),
+  );
+  const offset = (bill.payments ?? []).reduce(
+    (sum, payment) =>
+      !payment.cancelled_at &&
+      payment.vendor_credit_note &&
+      !payment.vendor_credit_note.purchase_invoice_id
+        ? sum.plus(payment.amount)
+        : sum,
+    zero(),
+  );
+  return positive(expectedCredit(bill).minus(named).minus(offset));
+}

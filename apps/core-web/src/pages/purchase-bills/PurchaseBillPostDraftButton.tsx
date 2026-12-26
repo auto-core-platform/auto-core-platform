@@ -2,22 +2,21 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
-import { usePostPurchaseInvoice } from '@/api/usePurchaseInvoices'
+import { usePostPurchaseInvoice, useReturnPurchaseInvoice } from '@/api/usePurchaseInvoices'
 import type { PurchaseInvoice } from '@/api/types'
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
-    AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPurchaseInvoicePostActions } from '@/features/actions/purchase-invoice-post-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { getLockAwareErrorMessage } from '@/lib/error-utils'
+import { BillDifferenceFields, useDifferenceDecision } from '@/features/purchase-bills/components/BillDifferenceFields'
+import { BillPostFooter } from '@/features/purchase-bills/components/BillPostFooter'
+import { getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 
 /** Gross total minus the total printed on the paper bill; null when no document total was entered or both match. */
@@ -35,6 +34,9 @@ export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvo
     const post = usePostPurchaseInvoice()
     const [open, setOpen] = useState(false)
     const difference = documentTotalDifference(invoice)
+    const differences = invoice.differences ?? []
+    const decision = useDifferenceDecision(differences, open)
+    const returnBill = useReturnPurchaseInvoice()
     const { postDraft } = useMemo(() => createPurchaseInvoicePostActions(t), [t])
     const record = useMemo(() => ({ id: invoice.id, status: invoice.status }), [invoice.id, invoice.status])
     const runContext = useMemo(() => ({ run: () => setOpen(true) }), [])
@@ -43,7 +45,11 @@ export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvo
 
     const confirm = async () => {
         try {
-            await post.mutateAsync({ id: invoice.id, acknowledgeTotalDifference: difference !== null })
+            await post.mutateAsync({
+                id: invoice.id,
+                acknowledgeTotalDifference: difference !== null,
+                ...(differences.length ? { differences: decision.choices() } : {}),
+            })
             toast.success(t('purchaseBills.form.toast.billPosted'))
         } catch (error: unknown) {
             toast.error(
@@ -53,6 +59,15 @@ export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvo
                     t('purchaseBills.form.toast.periodLockedHint'),
                 ),
             )
+        }
+    }
+
+    const sendBack = async (reason: string) => {
+        try {
+            await returnBill.mutateAsync({ id: invoice.id, reason })
+            toast.success(t('purchaseBills.differences.returned'))
+        } catch (error: unknown) {
+            toast.error(getErrorMessage(error, t('purchaseBills.differences.returnFailed')))
         }
     }
 
@@ -68,7 +83,7 @@ export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvo
                 className="max-md:min-h-11"
             />
             <AlertDialog open={open} onOpenChange={setOpen}>
-                <AlertDialogContent>
+                <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
                     <AlertDialogHeader>
                         <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>
                         <AlertDialogDescription>
@@ -77,10 +92,14 @@ export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvo
                                 : t('purchaseBills.form.postDifferenceDescription', { difference: formatCurrency(difference) })}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => void confirm()}>{difference === null ? t('actions.postBill') : t('purchaseBills.form.postAnyway')}</AlertDialogAction>
-                    </AlertDialogFooter>
+                    <BillDifferenceFields differences={differences} decision={decision} />
+                    <BillPostFooter
+                        decision={decision}
+                        pending={post.isPending || returnBill.isPending}
+                        postLabel={difference === null ? t('actions.postBill') : t('purchaseBills.form.postAnyway')}
+                        onPost={() => void confirm()}
+                        onReturn={(reason) => void sendBack(reason)}
+                    />
                 </AlertDialogContent>
             </AlertDialog>
         </>

@@ -165,11 +165,11 @@ export function useCancelPurchaseOrder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, "cancel"],
-    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+    mutationFn: async ({ id, reason, complaintForBilledGoods }: { id: string; reason: string; complaintForBilledGoods?: boolean }) => {
       const res = await fetchWithAuth(`${PO_API}/${id}/cancel`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason, complaintForBilledGoods }),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.cancelFailed"));
@@ -371,7 +371,7 @@ export function useUpdatePOItem() {
     }: {
       orderId: string;
       itemId: string;
-      updates: { quantity?: number; unitCost?: number };
+      updates: { quantity?: number; unitCost?: number; complaintForBilledGoods?: boolean };
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/items/${itemId}`, {
         method: "PATCH",
@@ -399,11 +399,14 @@ export function useDeletePOItem() {
     mutationFn: async ({
       orderId,
       itemId,
+      complaintForBilledGoods,
     }: {
       orderId: string;
       itemId: string;
+      complaintForBilledGoods?: boolean;
     }) => {
-      const res = await fetchWithAuth(`${PO_API}/${orderId}/items/${itemId}`, {
+      const query = complaintForBilledGoods ? "?complaintForBilledGoods=true" : "";
+      const res = await fetchWithAuth(`${PO_API}/${orderId}/items/${itemId}${query}`, {
         method: "DELETE",
       });
       if (!res.ok) {

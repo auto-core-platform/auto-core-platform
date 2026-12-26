@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import {
+  PurchaseInvoiceStatus,
+  PurchaseShortageChoice,
+  PurchaseTaxCode,
+} from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
@@ -24,6 +28,23 @@ export class PurchaseInvoiceLinePurchaseOrderItemDto {
 
   @ApiProperty({ type: () => PurchaseInvoiceLinePurchaseOrderDto })
   purchase_order!: PurchaseInvoiceLinePurchaseOrderDto;
+}
+
+export class PurchaseInvoiceDifferenceDto {
+  @ApiProperty()
+  purchaseOrderItemId!: string;
+
+  @ApiProperty()
+  description!: string;
+
+  @ApiProperty({ type: String, example: '4' })
+  shortageQuantity!: string;
+
+  @ApiProperty({ type: String, example: '2.00' })
+  priceExcess!: string;
+
+  @ApiProperty()
+  goodsCanFollow!: boolean;
 }
 
 export class PurchaseInvoiceLineResponseDto {
@@ -63,6 +84,22 @@ export class PurchaseInvoiceLineResponseDto {
 
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '4',
+    description: 'Billed goods of this line that are not delivered yet.',
+  })
+  missing_quantity?: string;
+
+  @ApiProperty({
+    enum: PurchaseShortageChoice,
+    enumName: 'PurchaseShortageChoice',
+    required: false,
+    nullable: true,
+  })
+  shortage_choice?: PurchaseShortageChoice | null;
 }
 
 export class PurchaseInvoicePaymentUserDto {
@@ -313,6 +350,31 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description: 'Billed goods are not delivered yet (list rows only).',
+  })
+  has_missing_goods?: boolean;
+
+  @ApiProperty({
+    type: () => [PurchaseInvoiceDifferenceDto],
+    required: false,
+    description: 'Differences a draft must decide before posting (detail).',
+  })
+  differences?: PurchaseInvoiceDifferenceDto[];
+
+  @ApiProperty({ type: String, required: false, example: '48.00' })
+  expected_credit_total?: string;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '48.00',
+    description: 'Expected credit no supplier credit covers yet (detail).',
+  })
+  expected_credit_open?: string;
 }
 
 export class PurchaseInvoicePaginatedResponseDto {
@@ -355,6 +417,11 @@ export class UnbilledReceiptItemDto {
 
   @ApiProperty()
   quantityPending!: number;
+
+  @ApiProperty({
+    description: 'Ordered, not yet delivered and not billed (bill before goods).',
+  })
+  quantityAwaited!: number;
 
   @ApiProperty({
     type: Number,
