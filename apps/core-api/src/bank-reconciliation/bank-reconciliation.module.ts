@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../audit/audit.module.js';
+import { BankCollectiveService } from './bank-collective.service.js';
 import { BankMatchOverviewService } from './bank-match-overview.service.js';
 import { BankImportHistoryService } from './bank-import-history.service.js';
 import { BankExportService } from './bank-export.service.js';
@@ -13,9 +15,11 @@ import { BankReconciliationEnabledGuard } from './bank-reconciliation.guard.js';
 import { BankReconciliationService } from './bank-reconciliation.service.js';
 
 @Module({
+  imports: [AuditModule],
   controllers: [BankReconciliationController],
   providers: [
     BankAllocationService,
+    BankCollectiveService,
     BankExportService,
     BankFollowUpService,
     BankImportHistoryService,

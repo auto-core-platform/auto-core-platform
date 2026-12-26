@@ -4000,6 +4000,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/bank-reconciliation/transactions/{id}/collective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_collectiveOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/confirm-collective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_confirmCollective"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/link-payment": {
         parameters: {
             query?: never;
@@ -20487,6 +20519,67 @@ export interface components {
             source: "MANUAL" | "RULES";
             /** @description AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement. */
             acknowledgeRecordedTransfer?: boolean;
+        };
+        BankCollectiveVendorDto: {
+            /** Format: uuid */
+            vendorId: string;
+            name: string;
+        };
+        BankCollectiveBillDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            number: string;
+            /** @example 2026-11-10 */
+            dueDate: string;
+            openAmount: string;
+            /** @description Cash discount available on the booking day. */
+            discount: string;
+            preselected: boolean;
+        };
+        BankCollectiveCreditDto: {
+            /** Format: uuid */
+            creditNoteId: string;
+            number: string;
+            remainingAmount: string;
+            preselected: boolean;
+        };
+        BankCollectiveOptionsDto: {
+            vendors: components["schemas"]["BankCollectiveVendorDto"][];
+            /** Format: uuid */
+            vendorId: string | null;
+            /** @enum {string} */
+            preselection: "REFERENCE" | "DUE_DAY" | "NONE";
+            /** @description Whether the caller may deviate from the discount terms. */
+            canOverrideSkonto: boolean;
+            bills: components["schemas"]["BankCollectiveBillDto"][];
+            credits: components["schemas"]["BankCollectiveCreditDto"][];
+        };
+        ConfirmCollectiveBillDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            /** @description Open amount the user saw; a change refuses the whole debit. */
+            openAmount: string;
+            /** @description Cash discount taken on this bill. */
+            discount?: string;
+            /** @description Pay only this part of the bill (one bill per debit). */
+            amount?: string;
+        };
+        ConfirmCollectiveCreditDto: {
+            /** Format: uuid */
+            creditNoteId: string;
+            /** @description Remaining credit the user saw; it is used up. */
+            remainingAmount: string;
+        };
+        ConfirmBankCollectiveDto: {
+            expectedVersion: number;
+            /** Format: uuid */
+            vendorId: string;
+            bills: components["schemas"]["ConfirmCollectiveBillDto"][];
+            credits?: components["schemas"]["ConfirmCollectiveCreditDto"][];
+            /** @description Required to write off a rest up to 0.05. */
+            restReason?: string;
+            /** @description Required when a discount deviates from the terms of a bill. */
+            skontoNote?: string;
         };
         LinkBankPaymentDto: {
             /** @description Version of the transaction the client saw. */
@@ -41230,6 +41323,54 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmBankTransactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_collectiveOptions: {
+        parameters: {
+            query?: {
+                vendorId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankCollectiveOptionsDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_confirmCollective: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBankCollectiveDto"];
             };
         };
         responses: {

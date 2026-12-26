@@ -24,6 +24,56 @@
     "de": "Eine Buchung mit Datum in der Zukunft kann noch nicht zugeordnet werden.",
     "public": true
   },
+  "BANK_COLLECTIVE_BILL_CHANGED": {
+    "en": "{{number}} changed or is already paid. Nothing was booked.",
+    "de": "{{number}} wurde geändert oder ist schon bezahlt. Nichts wurde gebucht.",
+    "public": true,
+    "params": [
+      "number"
+    ],
+    "note": "AUT-4617: number of the collective debit the user is matching."
+  },
+  "BANK_COLLECTIVE_CREDIT_CHANGED": {
+    "en": "Credit {{number}} changed or is already used. Nothing was booked.",
+    "de": "Gutschrift {{number}} wurde geändert oder ist schon verrechnet. Nichts wurde gebucht.",
+    "public": true,
+    "params": [
+      "number"
+    ],
+    "note": "AUT-4617: number of the collective debit the user is matching."
+  },
+  "BANK_COLLECTIVE_ONE_PARTIAL": {
+    "en": "Only one bill can be paid in part.",
+    "de": "Nur eine Rechnung kann teilweise bezahlt werden.",
+    "public": true
+  },
+  "BANK_COLLECTIVE_OTHER_PARTY": {
+    "en": "{{number}} belongs to another supplier or company.",
+    "de": "{{number}} gehört zu einem anderen Lieferanten oder einer anderen Firma.",
+    "public": true,
+    "params": [
+      "number"
+    ],
+    "note": "AUT-4617: number of the collective debit the user is matching."
+  },
+  "BANK_COLLECTIVE_REST_REASON_REQUIRED": {
+    "en": "Give a reason to write off the rest of {{difference}} EUR.",
+    "de": "Bitte einen Grund für den Rest von {{difference}} EUR angeben.",
+    "public": true,
+    "params": [
+      "difference"
+    ],
+    "note": "AUT-4617: difference of the collective debit the user is matching."
+  },
+  "BANK_COLLECTIVE_SUM_MISMATCH": {
+    "en": "Sum and debit differ by {{difference}} EUR.",
+    "de": "Summe und Abbuchung weichen um {{difference}} EUR ab.",
+    "public": true,
+    "params": [
+      "difference"
+    ],
+    "note": "AUT-4617: difference of the collective debit the user is matching."
+  },
   "BANK_DUPLICATE_MANUAL_PAYMENT": {
     "en": "A transfer of this amount is already recorded on the invoice. Link it, or deliberately book it twice.",
     "de": "Für diese Rechnung ist schon eine gleich hohe Überweisung erfasst. Verbinden oder bewusst doppelt buchen.",

@@ -414,6 +414,7 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionLink: 'bankTransaction.link',
   bankTransactionFileLegacy: 'bankTransaction.fileLegacy',
   bankTransactionIgnore: 'bankTransaction.ignore',
+  bankTransactionCollective: 'bankTransaction.collective',
   bankTransactionUndo: 'bankTransaction.undo',
   bankTransactionReviewMatches: 'bankTransaction.reviewMatches',
   bankTransactionBookMatches: 'bankTransaction.bookMatches',

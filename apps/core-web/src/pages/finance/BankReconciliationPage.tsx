@@ -16,6 +16,7 @@ import { formatCurrency } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { BankCollectiveDialog } from '@/components/finance/bank-collective-dialog'
 import { BankAccountingButton, BankAccountingSheet, useBankAccountingSheet } from '@/components/finance/BankAccountingSheet'
 import { BankImportStatus } from '@/components/finance/BankImportStatus'
 import {
@@ -303,6 +304,7 @@ export default function BankReconciliationPage() {
                     tiedCount={review.tiedCount}
                     onConfirm={() => void review.handleConfirm()}
                     onIgnore={review.requestIgnore}
+                    onCollect={review.collective.request}
                     onRequestUndo={review.requestUndoConfirmation}
                     onRequestAllocationUndo={review.requestAllocationUndo}
                     canUndoTransaction={review.canUndoTransaction}
@@ -330,6 +332,12 @@ export default function BankReconciliationPage() {
       />
 
       <BankBulkDialog bulk={review.bulk} />
+
+      <BankCollectiveDialog
+        transaction={review.selectedTx}
+        open={review.collective.open}
+        onOpenChange={review.collective.setOpen}
+      />
 
       <DuplicateRecordedTransferDialog
         open={review.duplicateDialogOpen}

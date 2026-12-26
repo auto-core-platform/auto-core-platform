@@ -1382,6 +1382,13 @@
       "serverConfirmedReason": "Confirming a bank transaction checks the optimistic version lock, creates a settlement allocation, updates invoice status, and returns the allocationId and new version needed for undo."
     },
     {
+      "operationId": "bankReconciliation.confirmCollective",
+      "owningHook": "useConfirmBankCollective",
+      "sourceFile": "api/useBankCollective.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A collective debit locks several incoming bills and supplier credits, books all payments in one transaction or refuses, and returns nothing the client could predict."
+    },
+    {
       "operationId": "bankReconciliation.confirmReturn",
       "owningHook": "useConfirmBankReturn",
       "sourceFile": "api/useBankReconciliation.ts",
