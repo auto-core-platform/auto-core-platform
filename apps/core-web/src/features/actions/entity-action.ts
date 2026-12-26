@@ -361,6 +361,8 @@ export const ENTITY_ACTION_IDS = {
   vehiclePayableCancelPayment: 'vehiclePayable.cancelPayment',
   vehiclePayableUploadContract: 'vehiclePayable.uploadContract',
   vehiclePayableOpenContract: 'vehiclePayable.openContract',
+  vehiclePayableEnterBill: 'vehiclePayable.enterBill',
+  vehiclePayableOpenBill: 'vehiclePayable.openBill',
   vendorCreditNoteRecord: 'vendorCreditNote.record',
   vendorCreditNoteOffset: 'vendorCreditNote.offset',
   purchaseInvoiceCancel: 'purchaseInvoice.cancel',

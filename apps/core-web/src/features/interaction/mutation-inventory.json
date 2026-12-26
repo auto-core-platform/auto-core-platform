@@ -58,6 +58,13 @@
       "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
     },
     {
+      "operationId": "vehiclePayable.enterBill",
+      "owningHook": "useEnterVehicleBill",
+      "sourceFile": "api/vehicle-purchase-bills.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A supplier bill books cost and debt, dated by the fiscal lock; only the server can decide that."
+    },
+    {
       "operationId": "vehicleNovaStatus.record",
       "owningHook": "useRecordVehicleNovaStatus",
       "sourceFile": "api/vehicle-nova-status.ts",

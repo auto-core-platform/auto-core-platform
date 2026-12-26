@@ -71,7 +71,7 @@ function contraSetting(
   entry: ExportVehicleLedgerEntry,
   rules: AccountingExportAllocationRules,
 ): AccountSetting {
-  if (entry.entry_type === VehicleLedgerEntryType.SALE) {
+  if (isCostOfSale(entry)) {
     return {
       account: rules.vehicleCostOfSaleAccount,
       code: 'VEHICLE_COST_OF_SALE_ACCOUNT_MISSING',
@@ -93,6 +93,14 @@ function contraSetting(
     message:
       'Contra account for external vehicle cost is missing in the export profile.',
   };
+}
+
+/** The cost of sale of a car: its sale, or a supplier bill entered after it (AUT-4605). */
+function isCostOfSale(entry: ExportVehicleLedgerEntry): boolean {
+  return (
+    entry.entry_type === VehicleLedgerEntryType.SALE ||
+    entry.entry_type === VehicleLedgerEntryType.COST_OF_SALE_CORRECTION
+  );
 }
 
 /** A reversing row: the take-back of a sale books a positive SALE amount. */
@@ -153,7 +161,7 @@ export function buildVehicleCostCandidate(
   cycle: ExportVehicleStockCycle,
   rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate {
-  const isSale = entry.entry_type === VehicleLedgerEntryType.SALE;
+  const isSale = isCostOfSale(entry);
   const date = calendarDateInTimeZone(entry.posting_date);
   const amount = bookedAmount(entry);
   const stock = stockSetting(rules);
@@ -174,6 +182,9 @@ export function buildVehicleCostCandidate(
   const text = isSale
     ? `FZ ${cycle.number} Verkauf ${saleNumber(entry)}`
     : `FZ ${cycle.number} Aufbereitung`;
+  // Says why the sale's cost of sale moves a second time.
+  const isBill =
+    entry.entry_type === VehicleLedgerEntryType.COST_OF_SALE_CORRECTION;
   return {
     ...head,
     date,
@@ -196,7 +207,7 @@ export function buildVehicleCostCandidate(
               amount: amount!,
               account: debit.account!,
               counterAccount: credit.account!,
-              text,
+              text: isBill ? `${text} Abgleich` : text,
             }),
           ],
     blockers,
@@ -259,7 +270,12 @@ async function findExportLedgerRows(
           cost_category: { not: null },
         },
         {
-          entry_type: VehicleLedgerEntryType.SALE,
+          entry_type: {
+            in: [
+              VehicleLedgerEntryType.SALE,
+              VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+            ],
+          },
           vehicle_sale_id: { not: null },
         },
       ],

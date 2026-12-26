@@ -6642,6 +6642,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-purchase-bills/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Received cars without a supplier bill (AUT-4605) */
+        get: operations["VehiclePurchaseBillController_missing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-bills/{purchaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehiclePurchaseBillController_reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchase-bills/{purchaseId}/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehiclePurchaseBillController_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-sales": {
         parameters: {
             query?: never;
@@ -24168,6 +24217,24 @@ export interface components {
             /** @description Decimal string */
             outstanding: string;
         };
+        VehiclePayableBillDto: {
+            invoice_number: string;
+            /** Format: date */
+            invoice_date: string;
+            /** @description Decimal string */
+            gross: string;
+            /** @description Decimal string: bill minus the received price */
+            difference: string;
+            /** @enum {string} */
+            decision: "ACCEPTED" | "COMPLAINT";
+            /**
+             * Format: date
+             * @description Day the difference was booked; later than the bill in a locked month
+             */
+            booking_date: string | null;
+            /** @description Sold under the margin scheme before the bill */
+            tax_check_required: boolean;
+        };
         VehiclePayableLoanDto: {
             bank: string | null;
             /** @description Decimal string */
@@ -24199,6 +24266,11 @@ export interface components {
             offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
             methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
             contract: components["schemas"]["VehiclePayableContractDto"] | null;
+            bill: components["schemas"]["VehiclePayableBillDto"] | null;
+            /** @description The car takes a supplier bill and has none yet */
+            can_enter_bill: boolean;
+            /** @description VAT contained in the received price while a bill can be entered (decimal string) */
+            included_vat: string | null;
             /** @description Loan on the car that the seller declared as open */
             open_loan: components["schemas"]["VehiclePayableLoanDto"] | null;
         };
@@ -24216,6 +24288,21 @@ export interface components {
         };
         CancelVehiclePayablePaymentDto: {
             reason: string;
+        };
+        MissingVehicleBillRowDto: {
+            id: string;
+            purchase_number: string;
+            seller_name: string;
+            vehicle: string;
+            /** @description Decimal string */
+            amount: string;
+            /** Format: date-time */
+            received_at: string;
+            age_days: number;
+        };
+        MissingVehicleBillPageDto: {
+            data: components["schemas"]["MissingVehicleBillRowDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
         };
         CreateVehicleSaleDto: {
             vehicle_id: string;
@@ -24571,6 +24658,7 @@ export interface components {
             credit_note_id: string | null;
             credit_note_number: string | null;
             credit_note_reversal?: boolean;
+            supplier_bill_correction?: boolean;
             sale_price: string;
             cost_basis_snapshot: string | null;
             gross_margin_eur: string | null;
@@ -45611,6 +45699,86 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehiclePurchaseBillController_missing: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissingVehicleBillPageDto"];
+                };
+            };
+        };
+    };
+    VehiclePurchaseBillController_reconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, at most 10 MB
+                     */
+                    file: string;
+                    invoiceNumber: string;
+                    /** Format: date */
+                    invoiceDate: string;
+                    net: number;
+                    vat: number;
+                    /** @enum {string} */
+                    decision: "ACCEPTED" | "COMPLAINT";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
+    VehiclePurchaseBillController_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                purchaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
         };
     };

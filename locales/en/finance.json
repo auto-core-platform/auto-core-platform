@@ -2512,7 +2512,9 @@
       "recordPayment": "Record payment",
       "cancelPayment": "Cancel payment",
       "uploadContract": "Upload contract",
-      "openContract": "Open contract"
+      "openContract": "Open contract",
+      "enterBill": "Match supplier bill",
+      "openBill": "Open bill"
     },
     "form": {
       "method": "Payment type",
@@ -2536,6 +2538,39 @@
         "receipt": "Enter the receipt number",
         "cancelReason": "Enter a reason"
       }
+    },
+    "bill": {
+      "missing": "Without bill",
+      "noneMissing": "Every purchase has its bill",
+      "listFailed": "The list could not be loaded",
+      "age_one": "for {{count}} day",
+      "age_other": "for {{count}} days",
+      "number": "Bill number",
+      "date": "Bill date",
+      "net": "Net (€)",
+      "vat": "VAT (€)",
+      "file": "Bill (PDF)",
+      "same": "Same amount as the purchase",
+      "difference": "Difference to the purchase: {{amount}}",
+      "confirm": "Confirm amount",
+      "saved": "Bill matched",
+      "choose": {
+        "ACCEPTED": "Accept the difference",
+        "COMPLAINT": "Complain"
+      },
+      "reason": {
+        "number": "Enter the bill number",
+        "date": "Enter the bill date",
+        "amount": "Enter net and VAT",
+        "file": "Choose the PDF of the bill"
+      },
+      "summary": "Bill {{number}} of {{date}}: {{amount}}",
+      "result": {
+        "ACCEPTED": "Difference accepted: {{amount}}",
+        "COMPLAINT": "Complaint, open with the supplier: {{amount}}"
+      },
+      "locked": "Month locked: booked on {{date}}",
+      "taxCheck": "Check the tax: the car is already sold under the margin scheme. The tax of the sale stays unchanged."
     }
   },
   "orderFiles": {

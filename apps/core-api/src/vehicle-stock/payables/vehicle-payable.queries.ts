@@ -6,9 +6,15 @@ import { billKey } from './vehicle-payable.helpers.js';
 export const PAYABLE_INCLUDE = {
   vendor: { select: { name: true, payment_term_days: true } },
   customer: {
-    select: { first_name: true, last_name: true, company_name: true },
+    select: {
+      type: true,
+      first_name: true,
+      last_name: true,
+      company_name: true,
+    },
   },
   trade_in_sales: { select: { sale_number: true, status: true } },
+  supplier_bill: true,
   payments: {
     orderBy: [{ paid_at: 'asc' }, { createdAt: 'asc' }],
     include: {
