@@ -19,7 +19,10 @@ import {
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
-import { applyDownPayments } from '../invoices/down-payment-settlement.js';
+import {
+  applyDownPayments,
+  markPaidWhenPrepaid,
+} from '../invoices/down-payment-settlement.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import {
@@ -253,6 +256,11 @@ export class InvoiceFinalizationService {
             },
           );
           await eInvoice.persist(tx, invoice.id);
+          await markPaidWhenPrepaid(
+            tx,
+            { tenantId, invoiceId: invoice.id, from: InvoiceStatus.FINALIZED },
+            downPayments,
+          );
 
           span.setAttribute('step', 'reload_invoice');
           const updatedInvoice = await tx.invoice.findFirst({

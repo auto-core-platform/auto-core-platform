@@ -1,5 +1,8 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { applyDownPayments } from './down-payment-settlement.js';
+import {
+  applyDownPayments,
+  markPaidWhenPrepaid,
+} from './down-payment-settlement.js';
 import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
 import {
@@ -306,6 +309,11 @@ export async function executeIssueInvoice(
     snapshot,
   });
   await eInvoice.persist(tx, invoiceId);
+  await markPaidWhenPrepaid(
+    tx,
+    { tenantId, invoiceId, from: InvoiceStatus.ISSUED },
+    downPayments,
+  );
 
   // AUT-640: the order is invoiced once every billable cost bearer has an issued invoice,
   // i.e. when no other draft invoice of the order is left (always true for a single invoice).

@@ -18,7 +18,10 @@ import {
 } from '@prisma/client';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { releaseFullyCreditedInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
-import { carriesDownPayments } from '../invoices/down-payment-settlement.js';
+import {
+  assertDownPaymentNotDeducted,
+  carriesDownPayments,
+} from '../invoices/down-payment-settlement.js';
 import { recordCreditNoteAudit } from './credit-note-audit.js';
 import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
 import {
@@ -185,6 +188,9 @@ export class CreditNotesService {
     const invoice = await this.loadOriginalInvoice(tenantId, invoiceId);
     await this.assertCreditWriteAccess(tenantId, invoice.site_id!);
     const originalSnapshot = this.assertCreditableOriginal(invoice);
+    if (originalSnapshot.down_payment) {
+      await assertDownPaymentNotDeducted(this.prisma, tenantId, invoiceId);
+    }
     return { tenantId, invoice, originalSnapshot };
   }
 
@@ -869,6 +875,10 @@ export class CreditNotesService {
         },
       });
       const originalSnapshot = this.requireV2Snapshot(invoice);
+      // Under the lock on the invoice: a final invoice may have deducted it since the draft.
+      if (originalSnapshot.down_payment) {
+        await assertDownPaymentNotDeducted(tx, tenantId, invoice.id);
+      }
       await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
       const siteTimeZone = await resolveSiteTimeZone(
         tx,

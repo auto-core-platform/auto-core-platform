@@ -1058,6 +1058,7 @@ export class FinanceService {
         cost_bearer: true,
         global_discount_type: true,
         global_discount_value: true,
+        snapshot: true,
         total_net: true,
         total_tax: true,
         total_gross: true,

@@ -60,6 +60,8 @@ import {
 } from './vehicle-sale.finalize.js';
 import {
   applyDownPayments,
+  DOWN_PAYMENT_MISMATCH,
+  withDownPayments,
   DOWN_PAYMENT_EXCEEDS_TOTAL,
   type AppliedDownPayments,
 } from '../invoices/down-payment-settlement.js';
@@ -97,7 +99,6 @@ type LockedSale = {
   draftUpdatedAt: Date;
 };
 
-/** Completes a draft sale: writes the invoice, retires the vehicle from stock and posts the SALE ledger row. */
 /** What is left after the down payments; a trade-in worth more than that is not netted. */
 function saleAmountDue(
   amountDue: Prisma.Decimal,
@@ -116,10 +117,17 @@ function saleAmountDue(
 }
 
 /** The margin VAT the down payments carried is not declared a second time. */
-function remainingMargin<T extends { margin_tax: string } | undefined>(
+export function remainingMargin<T extends { margin_tax: string } | undefined>(
   margin: T,
   downPayments: AppliedDownPayments | null,
 ) {
+  if (margin && downPayments?.marginTax.gt(margin.margin_tax)) {
+    throw new ConflictException({
+      code: DOWN_PAYMENT_MISMATCH,
+      message:
+        'The down payments already carry more VAT than the sale. Cancel them first.',
+    });
+  }
   return margin && downPayments
     ? {
         ...margin,
@@ -130,6 +138,7 @@ function remainingMargin<T extends { margin_tax: string } | undefined>(
     : margin;
 }
 
+/** Completes a draft sale: writes the invoice, retires the vehicle from stock and posts the SALE ledger row. */
 @Injectable()
 export class VehicleSaleFinalizeService {
   private readonly prisma: PrismaService;
@@ -397,9 +406,7 @@ export class VehicleSaleFinalizeService {
       invoice,
       eInvoice: preflight !== null,
     });
-    const billed = downPayments
-      ? { ...invoice, ...downPayments.totals, items: downPayments.items }
-      : invoice;
+    const billed = withDownPayments(invoice, downPayments);
     const stillOwed = saleAmountDue(amountDue, invoice, billed);
     const prepared = await this.snapshotCommit.prepareV2Snapshot({
       tx,

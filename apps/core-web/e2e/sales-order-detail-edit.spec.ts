@@ -199,6 +199,128 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     })
   })
 
+  test('AUT-3338: WHEN the down payment is paid and the order finalized THEN the final invoice shows the deduction and the rest', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    const downPayment = {
+      id: 'dp-1',
+      invoiceId: 'invoice-dp-1',
+      number: 'RE-2026-0042',
+      date: '2026-01-05',
+      net: '1250.00',
+      tax: '250.00',
+      gross: '1500.00',
+      status: 'OPEN',
+      deductedOnNumber: null,
+    }
+    const customer = { id: 'cust-1', type: 'PRIVATE', first_name: 'Jane', last_name: 'Doe', block_level: 'NONE' }
+    const invoiceBase = {
+      customer_id: customer.id,
+      customer,
+      sales_order_id: ORDER_ID,
+      date: '2026-01-05T00:00:00.000Z',
+      due_date: '2026-01-05T00:00:00.000Z',
+      tax_mode: 'STANDARD',
+    }
+    const item = (id: string, description: string, price: string) => ({
+      id,
+      description,
+      quantity: '1',
+      unit_price: price,
+      tax_rate: '20',
+      line_total: price,
+      net_amount: price,
+    })
+    const goods = item('line-1', 'Tauschmotor', '3333.33')
+    const deduction = item('line-2', 'abzüglich Anzahlungsrechnung RE-2026-0042', '-1250.00')
+    const draft = {
+      ...invoiceBase,
+      id: 'invoice-final',
+      status: 'DRAFT',
+      total_net: '3333.33',
+      total_tax: '666.67',
+      total_gross: '4000.00',
+      items: [goods],
+    }
+    const finalInvoice = {
+      ...draft,
+      status: 'FINALIZED',
+      invoice_number: 'RE-2026-0043',
+      total_net: '2083.33',
+      total_tax: '416.67',
+      total_gross: '2500.00',
+      items: [goods, deduction],
+      tax_breakdown: [{ rate: '20.00', net: '2083.33', tax: '416.67', gross: '2500.00' }],
+    }
+    let finalized = false
+    await mockOrder(page, { overrides: { status: 'DRAFT' }, lines: [line('line-1', 'Tauschmotor', 1, 3333.33)] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/down-payments'), (route) => route.fulfill({ json: { items: [downPayment] } }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${downPayment.invoiceId}`), (route) =>
+      route.fulfill({
+        json: {
+          ...invoiceBase,
+          id: downPayment.invoiceId,
+          status: downPayment.status === 'PAID' ? 'PAID' : 'FINALIZED',
+          invoice_number: downPayment.number,
+          total_net: '1250.00',
+          total_tax: '250.00',
+          total_gross: '1500.00',
+          items: [item('dp-line', 'Anzahlung', '1250.00')],
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${downPayment.invoiceId}/settlement`), (route) => {
+      const posting = route.request().method() === 'POST'
+      if (posting) downPayment.status = 'PAID'
+      const paid = downPayment.status === 'PAID'
+      return route.fulfill({
+        status: posting ? 201 : 200,
+        json: {
+          invoiceId: downPayment.invoiceId,
+          invoiceStatus: paid ? 'PAID' : 'FINALIZED',
+          rksvMode: 'REQUIRED_ACP_RKSV',
+          outstanding: paid ? '0.00' : '1500.00',
+          payment: paid
+            ? { id: 'pay-1', idempotencyKey: 'k', status: 'SETTLED', method: 'CASH', amount: '1500.00', currency: 'EUR', externalReceiptNumber: null, externalReceiptDate: null, fiscalReceipts: [] }
+            : null,
+        },
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${downPayment.invoiceId}/credit-notes`), (route) =>
+      route.fulfill({
+        json: { originalInvoiceId: downPayment.invoiceId, coverageStatus: 'NONE', creditedGross: '0.00', remainingGross: '1500.00', creditNotes: [] },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${draft.id}`), (route) =>
+      route.fulfill({ json: finalized ? finalInvoice : draft }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${draft.id}/finalize`), (route) => {
+      finalized = true
+      return route.fulfill({ json: finalInvoice })
+    })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    await page.getByTestId('down-payments').getByRole('link', { name: downPayment.number }).click()
+    await page.getByRole('button', { name: deFinance.actions.recordSettlement }).click()
+    await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
+
+    await page.goto(`/sales/invoices/${draft.id}/edit`)
+    await expect(page.getByTestId('down-payments')).toContainText(deSales.downPayments.status.PAID)
+    await page.getByRole('button', { name: deSales.invoices.draft.finalize }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
+
+    await expect(page.getByRole('heading', { level: 1, name: finalInvoice.invoice_number })).toBeVisible()
+    await expect(page.getByText(deduction.description).filter({ visible: true })).toBeVisible()
+    for (const amount of ['€ 2.083,33', '€ 416,67', '€ 2.500,00']) {
+      await expect(page.getByText(amount).filter({ visible: true }).first()).toBeVisible()
+    }
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('down-payment-final-invoice-rest-de-375', {
+      body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+  })
+
   test('AUT-1636: stored part line shows the name only in the description and the part number once', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
     const stored = { ...line('line-1', 'Motoroil', 1, 25), catalog_item_id: 'part-1', catalog_item: { sku: 'OIL-2' } }

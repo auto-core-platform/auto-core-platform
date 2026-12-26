@@ -66,14 +66,19 @@ describe('Down payments (e2e)', () => {
     ).id;
   });
 
+  /** The fake archive leaves brand rows that the tenant cleanup does not reach. */
+  async function deleteBrandRows() {
+    await basePrisma.$executeRawUnsafe(
+      'DELETE FROM "invoice_brand_asset_references" WHERE "tenant_id" = $1',
+      tenantId,
+    );
+    await prisma.documentBrandProfile.deleteMany();
+    await prisma.documentBrandAsset.deleteMany();
+  }
+
   afterAll(async () => {
     if (tenantId) {
-      await basePrisma.$executeRawUnsafe(
-        'DELETE FROM "invoice_brand_asset_references" WHERE "tenant_id" = $1',
-        tenantId,
-      );
-      await prisma.documentBrandProfile.deleteMany();
-      await prisma.documentBrandAsset.deleteMany();
+      await deleteBrandRows();
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
     await teardownTestApp(app, basePrisma);
@@ -130,6 +135,20 @@ describe('Down payments (e2e)', () => {
     return new Map(candidates.map((candidate) => [candidate.id, candidate]));
   }
 
+  /** Outstanding amount by invoice number, as the open item list shows it. */
+  async function openItems(): Promise<Record<string, string>> {
+    const list = await api()
+      .get('/api/finance/receivables')
+      .query({ customerId, limit: 100 })
+      .set('Authorization', owner)
+      .expect(200);
+    return Object.fromEntries(
+      (list.body.data as { invoiceNumber: string; outstanding: string }[]).map(
+        (row) => [row.invoiceNumber, row.outstanding],
+      ),
+    );
+  }
+
   // A deducted down payment books as a positive row on the other side.
   const taxOf = (rows: { tax: string; polarity: string }[] = []) =>
     rows
@@ -138,6 +157,24 @@ describe('Down payments (e2e)', () => {
         0,
       )
       .toFixed(2);
+
+  /** A sales order with a paid down payment of 1,500. */
+  async function paidDownPayment() {
+    const orderId = await engineOrder();
+    const asked = await post('/down-payments', {
+      salesOrderId: orderId,
+      amount: 1500,
+    }).expect(201);
+    await pay(asked.body.invoiceId, '1500.00');
+    return { orderId, invoiceId: asked.body.invoiceId as string };
+  }
+
+  async function finalSaleInvoice(saleId: string) {
+    const finalized = await post(`/vehicle-sales/${saleId}/finalize`).expect(
+      201,
+    );
+    return invoiceRow(finalized.body.invoice.id);
+  }
 
   it('1,500 of 4,000: down payment invoice, payment, final invoice with 2,083.33 + 416.67 left', async () => {
     const orderId = await engineOrder();
@@ -162,16 +199,28 @@ describe('Down payments (e2e)', () => {
         .set('Authorization', owner);
     const refused = await finalize().expect(409);
     expect(refused.body.code).toBe('DOWN_PAYMENT_UNPAID');
-    // Unpaid: its VAT is not due yet.
+    // Unpaid: its VAT is not due yet, and it is an open item over 1,500.
     expect((await exportRows()).has(asked.body.invoiceId)).toBe(false);
+    expect((await openItems())[asked.body.number]).toBe('1500.00');
 
-    await pay(asked.body.invoiceId, '1500.00');
+    // Each part of the money is taxed with its receipt.
+    await pay(asked.body.invoiceId, '500.00');
+    expect(taxOf((await exportRows()).get(asked.body.invoiceId)?.rows)).toBe(
+      '83.33',
+    );
+    await pay(asked.body.invoiceId, '1000.00');
     const paidRows = (await exportRows()).get(asked.body.invoiceId);
     expect(paidRows).toMatchObject({ date: viennaToday(), blockers: [] });
     expect(taxOf(paidRows?.rows)).toBe('250.00');
 
+    // Open items: the down payment is gone once paid, and only the rest is open after the final invoice.
+    expect((await openItems())[asked.body.number] ?? '0.00').toBe('0.00');
     await finalize().expect(200);
     const final = await invoiceRow(draft.body.id);
+    expect((await openItems())[final.invoice_number!]).toBe('2500.00');
+    // Its own number from the normal series: the next invoice follows without a gap.
+    const serial = (number: string) => Number(number.match(/\d+$/)![0]);
+    expect(serial(final.invoice_number!)).toBe(serial(asked.body.number) + 1);
     expect(final.total_net.toFixed(2)).toBe('2083.33');
     expect(final.total_tax.toFixed(2)).toBe('416.67');
     expect(final.total_gross.toFixed(2)).toBe('2500.00');
@@ -208,11 +257,14 @@ describe('Down payments (e2e)', () => {
     }).expect(201);
     expect(asked.body.gross).toBe('1000.00');
 
-    const credit = await post(`/invoices/${asked.body.invoiceId}/credit-notes`, {
-      date: viennaToday(),
-      reason: 'Order cancelled',
-      mode: 'FULL',
-    });
+    const credit = await post(
+      `/invoices/${asked.body.invoiceId}/credit-notes`,
+      {
+        date: viennaToday(),
+        reason: 'Order cancelled',
+        mode: 'FULL',
+      },
+    );
     expect(credit.body).toMatchObject({ status: 'DRAFT' });
     await post(`/credit-notes/${credit.body.id}/finalize`, {
       expectedVersion: 1,
@@ -228,6 +280,48 @@ describe('Down payments (e2e)', () => {
     const rows = await exportRows();
     expect(rows.has(asked.body.invoiceId)).toBe(false);
     expect(rows.has(credit.body.id)).toBe(false);
+  });
+
+  it('a paid down payment is cancelled: the money goes back and the VAT is corrected', async () => {
+    const { invoiceId } = await paidDownPayment();
+
+    const credit = await post(`/invoices/${invoiceId}/credit-notes`, {
+      date: viennaToday(),
+      reason: 'Order cancelled',
+      mode: 'FULL',
+    }).expect(201);
+    await post(`/credit-notes/${credit.body.id}/finalize`, {
+      expectedVersion: 1,
+      idempotencyKey: `aut3338-${credit.body.id}`,
+    }).expect(201);
+    await post(`/invoices/${invoiceId}/credit-payouts`, {
+      idempotencyKey: randomUUID(),
+      bookingDate: viennaToday(),
+      amount: '1500.00',
+      reference: 'Rueckzahlung',
+    }).expect(201);
+
+    const correction = (await exportRows()).get(credit.body.id);
+    expect(correction).toMatchObject({ date: viennaToday(), blockers: [] });
+    expect(taxOf(correction?.rows)).toBe('-250.00');
+  });
+
+  it('cannot be cancelled while the final invoice deducts it', async () => {
+    const { orderId, invoiceId } = await paidDownPayment();
+    const draft = await post(`/sales-orders/${orderId}/create-invoice`).expect(
+      201,
+    );
+    await api()
+      .put(`/api/sales/invoices/${draft.body.id}/finalize`)
+      .set('Authorization', owner)
+      .expect(200);
+
+    const refused = await post(`/invoices/${invoiceId}/credit-notes`, {
+      date: viennaToday(),
+      reason: 'Order cancelled',
+      mode: 'FULL',
+    }).expect(409);
+    expect(refused.body.code).toBe('DOWN_PAYMENT_ALREADY_DEDUCTED');
   });
 
   it('refuses more than the order is worth, an empty request and a tech', async () => {
@@ -293,10 +387,7 @@ describe('Down payments (e2e)', () => {
     });
     await pay(asked.body.invoiceId, '2400.00');
 
-    const finalized = await post(`/vehicle-sales/${saleId}/finalize`).expect(
-      201,
-    );
-    const final = await invoiceRow(finalized.body.invoice.id);
+    const final = await finalSaleInvoice(saleId);
     expect(final.total_gross.toFixed(2)).toBe('2400.00');
     // The row carries the margin VAT of the rest; the document shows none.
     expect(final.total_tax.toFixed(2)).toBe('100.00');
@@ -322,10 +413,7 @@ describe('Down payments (e2e)', () => {
     }).expect(201);
     expect(taken.body).toMatchObject({ gross: '300.00', status: 'PAID' });
 
-    const finalized = await post(`/vehicle-sales/${saleId}/finalize`).expect(
-      201,
-    );
-    const final = await invoiceRow(finalized.body.invoice.id);
+    const final = await finalSaleInvoice(saleId);
     expect(final.total_gross.toFixed(2)).toBe('4500.00');
   });
 });

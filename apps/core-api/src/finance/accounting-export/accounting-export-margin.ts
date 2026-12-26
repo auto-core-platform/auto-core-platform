@@ -155,6 +155,19 @@ export function isDownPaymentLine(
   return !!snapshot.down_payments?.some((line) => line.line_id === lineId);
 }
 
+/** AUT-3338: a credit of a final invoice names the lines it takes back; some are down payment deductions. */
+export function isCreditedDownPaymentLine(
+  creditNote: { original_invoice?: { snapshot?: unknown } | null },
+  /** A stored credit line; it names the invoice line in `original_item_id`. */
+  line: object,
+): boolean {
+  const original = creditNote.original_invoice?.snapshot as {
+    down_payments?: { line_id: string }[];
+  } | null;
+  const { original_item_id: id } = line as { original_item_id?: string };
+  return isDownPaymentLine(original ?? {}, id);
+}
+
 /**
  * AUT-3583: the amounts a margin invoice books. A trade-in taken as part payment is frozen beside the
  * lines and books like a negative line, so the postings still sum to the amount due.

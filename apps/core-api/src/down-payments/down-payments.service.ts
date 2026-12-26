@@ -12,7 +12,9 @@ import {
 } from '../common/i18n/customer-document-language.js';
 import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
+import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import {
+  DOWN_PAYMENT_E_INVOICE_UNSUPPORTED,
   DOWN_PAYMENT_EXCEEDS_TOTAL,
   openDownPaymentWhere,
   type DownPaymentSource,
@@ -230,6 +232,21 @@ export class DownPaymentsService {
         ? new Prisma.Decimal(margin.margin_tax)
         : gross.sub(sum(lines.map((line) => line.line_total)));
       const date = context.issueDate!;
+      // Before a number is allocated (ADR-0054 §4): a down payment invoice cannot be written structured yet.
+      const structured = await assertEInvoiceIssuanceAllowed(tx, {
+        tenantId,
+        legalEntityId,
+        customer: order.customer,
+        supplyDate: date,
+        taxMode: order.taxMode,
+      });
+      if (structured) {
+        throw new UnprocessableEntityException({
+          code: DOWN_PAYMENT_E_INVOICE_UNSUPPORTED,
+          message:
+            'This customer needs an e-invoice. Down payments cannot be one yet.',
+        });
+      }
       const created = await tx.invoice.create({
         data: {
           tenant_id: tenantId,

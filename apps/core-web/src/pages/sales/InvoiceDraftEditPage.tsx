@@ -37,7 +37,6 @@ import { dueDatePayload } from "@/lib/invoice-due-date"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 
-/** The draft from the route, its linked sales order and the editor state. */
 /** AUT-3338: the paid down payments of the order are deducted when the draft is issued. */
 function DraftDownPayments({ invoice }: { invoice: { sales_order_id?: string | null; workshop_order_id?: string | null } }) {
   const source = invoice.sales_order_id
@@ -48,6 +47,7 @@ function DraftDownPayments({ invoice }: { invoice: { sales_order_id?: string | n
   return source ? <DownPaymentsCard source={source} canRequest={false} /> : null
 }
 
+/** The draft from the route, its linked sales order and the editor state. */
 function useInvoiceDraftRecord(invoiceId: string | undefined) {
   const { data: invoice, isLoading, error } = useInvoice(invoiceId ?? "")
   const linkedSalesOrderId = invoice?.sales_order_id ?? ""

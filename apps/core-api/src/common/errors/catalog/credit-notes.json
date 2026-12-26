@@ -111,6 +111,11 @@
     "public": true,
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },
+  "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED": {
+    "en": "Blocked: the order has had its final invoice without this down payment.",
+    "de": "Gesperrt: Der Auftrag wurde inzwischen ohne diese Anzahlung abgerechnet.",
+    "public": true
+  },
   "CREDIT_NOTE_REVERSAL_PAYOUT_UNCONFIRMED": {
     "en": "Money was paid out. Check the amount and confirm again.",
     "de": "Es wurde Geld ausbezahlt. Bitte Betrag neu prüfen und bestätigen.",

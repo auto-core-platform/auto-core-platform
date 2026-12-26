@@ -344,6 +344,8 @@ export type InvoiceBilledLineInput = {
   lineDiscountValue: Prisma.Decimal | null;
   /** AUT-4545: agreed gross discount of a vehicle sale line; the rounding takes it instead of the net one. */
   lineDiscountGross?: Prisma.Decimal | null;
+  /** AUT-3338: a down payment deduction is not discounted. */
+  discountExempt?: boolean;
 };
 
 export type InvoiceBilledLineAmounts = {
@@ -397,6 +399,13 @@ function computeGrossPriceRounding(
   );
 }
 
+/** AUT-3338: the lines of an issued snapshot that deduct a down payment. */
+export function downPaymentLineIds(snapshot: unknown): Set<string> {
+  const lines = (snapshot as { down_payments?: { line_id: string }[] } | null)
+    ?.down_payments;
+  return new Set(lines?.map((line) => line.line_id));
+}
+
 /** Per-line net, half-up tax, and gross using the same rules as `buildInvoiceSnapshotV2`. */
 export function computeStandardInvoiceBilledLineAmounts(
   lines: readonly InvoiceBilledLineInput[],
@@ -412,6 +421,7 @@ export function computeStandardInvoiceBilledLineAmounts(
       taxRate: line.taxRate,
       lineDiscountType: line.lineDiscountType,
       lineDiscountValue: line.lineDiscountValue,
+      discountExempt: line.discountExempt,
       revenueGroupName: null,
       accountingAllocation: {
         profileCode: null,
@@ -507,16 +517,22 @@ function allocateGlobalDiscount(
   globalDiscountType: DiscountType | null,
   globalDiscountValue: Prisma.Decimal | null,
 ): Map<string, Prisma.Decimal> {
-  const preDiscount = lines.map((line) => ({
-    id: line.id,
-    amount: lineNetBeforeGlobalDiscount(line),
-  }));
+  // AUT-3338: a down payment deduction is money already paid, so the invoice discount leaves it alone.
+  const exempt = lines.filter((line) => line.discountExempt);
+  const preDiscount = lines
+    .filter((line) => !line.discountExempt)
+    .map((line) => ({
+      id: line.id,
+      amount: lineNetBeforeGlobalDiscount(line),
+    }));
   const subtotal = preDiscount.reduce(
     (sum, line) => sum.add(line.amount),
     new Prisma.Decimal(0),
   );
 
-  const allocations = new Map<string, Prisma.Decimal>();
+  const allocations = new Map<string, Prisma.Decimal>(
+    exempt.map((line) => [line.id, lineNetBeforeGlobalDiscount(line)]),
+  );
   if (!globalDiscountType || globalDiscountValue === null || subtotal.lte(0)) {
     for (const line of preDiscount) {
       allocations.set(line.id, line.amount);
@@ -774,8 +790,12 @@ export function buildInvoiceSnapshotV2(
     assertMarginSchemeSellerCountrySupported(seller.country_iso);
   }
   const committedAt = input.committedAt ?? new Date();
+  const deductions = new Set(input.downPayments?.map((part) => part.line_id));
   const netByLine = allocateGlobalDiscount(
-    lineAllocations,
+    lineAllocations.map((line) => ({
+      ...line,
+      discountExempt: deductions.has(line.id),
+    })),
     invoice.global_discount_type,
     invoice.global_discount_value,
   );

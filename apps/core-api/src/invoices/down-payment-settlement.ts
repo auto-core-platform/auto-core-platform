@@ -15,6 +15,10 @@ import {
 } from '../common/i18n/customer-document-language.js';
 import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
+import {
+  bindStatusUpdateMany,
+  guardedStatusUpdate,
+} from '../common/utils/status-transition.js';
 
 /** AUT-3338: the order a down payment belongs to. */
 export type DownPaymentSource =
@@ -72,6 +76,45 @@ const DOWN_PAYMENT_INCLUDE = {
 type OpenDownPayment = Prisma.InvoiceDownPaymentGetPayload<{
   include: typeof DOWN_PAYMENT_INCLUDE;
 }>;
+
+export const DOWN_PAYMENT_ALREADY_DEDUCTED = 'DOWN_PAYMENT_ALREADY_DEDUCTED';
+export const DOWN_PAYMENT_MISMATCH = 'DOWN_PAYMENT_MISMATCH';
+
+/** A down payment that a live final invoice deducts cannot be credited: that invoice would keep the deduction. */
+export async function assertDownPaymentNotDeducted(
+  db: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+): Promise<void> {
+  const deducted = await db.invoiceDownPayment.findFirst({
+    where: {
+      tenant_id: tenantId,
+      invoice_id: invoiceId,
+      settled_invoice: { fully_credited_at: null },
+    },
+    select: { id: true },
+  });
+  if (!deducted) return;
+  throw new ConflictException({
+    code: DOWN_PAYMENT_ALREADY_DEDUCTED,
+    message:
+      'This down payment is deducted on a final invoice. Cancel the final invoice first.',
+  });
+}
+
+/** A down payment with another tax mode than the final invoice would be deducted with the wrong VAT. */
+function assertSameTaxMode(
+  open: OpenDownPayment[],
+  taxMode: InvoiceTaxMode,
+): void {
+  const other = open.find(({ invoice }) => invoice.tax_mode !== taxMode);
+  if (!other) return;
+  throw new ConflictException({
+    code: DOWN_PAYMENT_MISMATCH,
+    message: `Cancel the down payment invoice ${other.invoice.invoice_number} first: the sale is now taxed differently.`,
+    number: other.invoice.invoice_number,
+  });
+}
 
 /** Only fully paid down payments are deducted; anything else must be cancelled first. */
 function assertDeductible(open: OpenDownPayment[], customerId: string): void {
@@ -181,13 +224,27 @@ export async function applyDownPayments(
   if (invoice.cost_bearer && invoice.cost_bearer !== CostBearer.CUSTOMER) {
     return null;
   }
-  const open = await tx.invoiceDownPayment.findMany({
-    where: openDownPaymentWhere(tenantId, input.source),
-    include: DOWN_PAYMENT_INCLUDE,
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  });
+  const load = () =>
+    tx.invoiceDownPayment.findMany({
+      where: openDownPaymentWhere(tenantId, input.source),
+      include: DOWN_PAYMENT_INCLUDE,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  let open = await load();
+  if (open.length > 0) {
+    // A credit note locks the invoice it corrects: take the same row locks, then read again.
+    await tx.invoice.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: open.map((row) => row.invoice_id) },
+      },
+      data: { updatedAt: new Date() },
+    });
+    open = await load();
+  }
   if (open.length === 0) return null;
   assertDeductible(open, invoice.customer_id);
+  assertSameTaxMode(open, invoice.tax_mode);
   if (input.eInvoice) {
     throw new UnprocessableEntityException({
       code: DOWN_PAYMENT_E_INVOICE_UNSUPPORTED,
@@ -262,6 +319,32 @@ export async function applyDownPayments(
     data: totals,
   });
   return { items, totals, deducted, marginTax };
+}
+
+/** The invoice as it is billed: with the deduction lines and the lower totals. */
+export function withDownPayments<T extends object>(
+  invoice: T,
+  applied: AppliedDownPayments | null,
+) {
+  return applied
+    ? { ...invoice, ...applied.totals, items: applied.items }
+    : invoice;
+}
+
+/** A down payment over the whole order leaves nothing to pay, so the final invoice is paid. */
+export async function markPaidWhenPrepaid(
+  tx: Prisma.TransactionClient,
+  input: { tenantId: string; invoiceId: string; from: InvoiceStatus },
+  applied: AppliedDownPayments | null,
+): Promise<void> {
+  if (!applied?.totals.total_gross.isZero()) return;
+  await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
+    id: input.invoiceId,
+    tenantId: input.tenantId,
+    from: input.from,
+    to: InvoiceStatus.PAID,
+    conflictMessage: 'Invoice was already transitioned by another request',
+  });
 }
 
 type DownPaymentSnapshot = {

@@ -1021,6 +1021,10 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED": {
       "public": true,
       "params": []
@@ -1396,6 +1400,10 @@
       "public": true,
       "params": []
     },
+    "DOWN_PAYMENT_ALREADY_DEDUCTED": {
+      "public": true,
+      "params": []
+    },
     "DOWN_PAYMENT_AMOUNT_INVALID": {
       "public": true,
       "params": []
@@ -1409,6 +1417,10 @@
       "params": []
     },
     "DOWN_PAYMENT_E_INVOICE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_MISMATCH": {
       "public": true,
       "params": []
     },

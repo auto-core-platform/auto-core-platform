@@ -45,6 +45,23 @@ import type {
   ReverseCreditNoteDto,
 } from './dto/credit-note-reversal.dto.js';
 
+/** AUT-3338: a restored down payment or final invoice counts again. */
+async function restoreDownPayments(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: {
+    id: string;
+    fully_credited_at: Date | null;
+    snapshot: unknown;
+  },
+): Promise<void> {
+  const snapshot = (invoice.snapshot ?? {}) as Parameters<
+    typeof carriesDownPayments
+  >[0];
+  if (!invoice.fully_credited_at || !carriesDownPayments(snapshot)) return;
+  await restoreCreditedDownPaymentInvoice(tx, tenantId, invoice.id, snapshot);
+}
+
 @Injectable()
 export class CreditNoteReversalService {
   constructor(
@@ -186,17 +203,7 @@ export class CreditNoteReversalService {
       timeZone,
     });
     await reopenInvoiceWithOpenAmount(tx, tenantId, invoice.id);
-    const snapshot = (invoice.snapshot ?? {}) as Parameters<
-      typeof carriesDownPayments
-    >[0];
-    if (invoice.fully_credited_at && carriesDownPayments(snapshot)) {
-      await restoreCreditedDownPaymentInvoice(
-        tx,
-        tenantId,
-        invoice.id,
-        snapshot,
-      );
-    }
+    await restoreDownPayments(tx, tenantId, invoice);
     if (invoice.workshop_order_id && invoice.fully_credited_at) {
       await restoreReversedCreditInvoice(tx, this.domainEventStore, {
         tenantId,
