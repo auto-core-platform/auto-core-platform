@@ -27,6 +27,11 @@ function answer(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
+/** A fiskaly error answer. Its names are the provider's, not ACP error codes. */
+function refusal(status: number, name: string, message?: string): Response {
+  return answer(status, { status_code: status, code: name, message });
+}
+
 export function createFakeSignDe() {
   const calls: SignDeCall[] = [];
   const tss = new Map<string, Row>();
@@ -69,7 +74,7 @@ export function createFakeSignDe() {
     // The same revision again changes nothing: the stored answer is returned.
     if (known && known.revision === revision) return answer(200, known);
     if (revision !== ((known?.revision as number | undefined) ?? 0) + 1) {
-      return answer(409, { status_code: 409, code: 'E_TX_UPSERT' });
+      return refusal(409, 'E_TX_UPSERT');
     }
     state.signatureCounter += 1;
     const stored = resource('TRANSACTION', id, {
@@ -100,14 +105,14 @@ export function createFakeSignDe() {
     return answer(200, stored);
   }
 
-  const notFound = (code: string) => answer(404, { status_code: 404, code });
-  const found = (row: Row | undefined, code: string) =>
-    row ? answer(200, row) : notFound(code);
+  const notFound = (name: string) => refusal(404, name);
+  const found = (row: Row | undefined, name: string) =>
+    row ? answer(200, row) : notFound(name);
 
   function tssRoute(method: string, tssId: string, body: Row): Response {
     const unit = tss.get(tssId);
     if (method === 'PUT') {
-      if (unit) return answer(409, { code: 'E_TSS_CONFLICT' });
+      if (unit) return refusal(409, 'E_TSS_CONFLICT');
       const created = resource('TSS', tssId, { state: 'CREATED' });
       tss.set(tssId, created);
       return answer(200, { ...created, admin_puk: SIGN_DE_SECRETS.adminPuk });
@@ -122,10 +127,11 @@ export function createFakeSignDe() {
       (method === 'PATCH' && body.admin_puk !== SIGN_DE_SECRETS.adminPuk) ||
       (action === 'auth' && body.admin_pin !== SIGN_DE_SECRETS.adminPin);
     return wrong
-      ? answer(401, {
-          code: 'E_ADMIN_LOGIN_FAILED',
-          message: `wrong value ${JSON.stringify(body)}`,
-        })
+      ? refusal(
+          401,
+          'E_ADMIN_LOGIN_FAILED',
+          `wrong value ${JSON.stringify(body)}`,
+        )
       : answer(200, {});
   }
 
