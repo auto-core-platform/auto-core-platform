@@ -172,16 +172,32 @@ function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
   )
 }
 
+function LedgerRow({ entry, vehicle, children }: { entry: VehicleLedgerEntry; vehicle: VehicleStockDetail; children: ReactNode }) {
+  return (
+    <TableRow>
+      <TableCell>{formatDate(entry.posting_date)}</TableCell>
+      <TableCell>
+        <LedgerEntryLabel entry={entry} />
+      </TableCell>
+      <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
+      <TableCell>
+        <LedgerReceiptCell entry={entry} vehicle={vehicle} />
+      </TableCell>
+      {children}
+    </TableRow>
+  )
+}
+
 /** A car bought more than once: rows sit under their Ankauf, earlier ones closed (AUT-3580). */
 function LedgerGroups({
   entries,
   vehicle,
-  columns,
+  canReverse,
   renderRow,
 }: {
   entries: VehicleLedgerEntry[]
   vehicle: VehicleStockDetail
-  columns: number
+  canReverse: boolean
   renderRow: (entry: VehicleLedgerEntry) => ReactNode
 }) {
   const { t } = useTranslation('vehicleStock')
@@ -205,7 +221,7 @@ function LedgerGroups({
         return (
           <Fragment key={group.entries[0].id}>
             <TableRow>
-              <TableCell colSpan={columns} className="bg-muted/50 font-medium">
+              <TableCell colSpan={canReverse ? 5 : 4} className="bg-muted/50 font-medium">
                 {current ? (
                   label
                 ) : (
@@ -299,17 +315,9 @@ function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: s
             <LedgerGroups
               entries={entries}
               vehicle={vehicle}
-              columns={canReverse ? 5 : 4}
+              canReverse={canReverse}
               renderRow={(entry) => (
-                <TableRow key={entry.id}>
-                  <TableCell>{formatDate(entry.posting_date)}</TableCell>
-                  <TableCell>
-                    <LedgerEntryLabel entry={entry} />
-                  </TableCell>
-                  <TableCell className="text-right">{formatCurrency(entry.amount)}</TableCell>
-                  <TableCell>
-                    <LedgerReceiptCell entry={entry} vehicle={vehicle} />
-                  </TableCell>
+                <LedgerRow key={entry.id} entry={entry} vehicle={vehicle}>
                   {canReverse ? (
                     <TableCell className="text-right">
                       {isReversibleCost(entry, entries) ? (
@@ -326,7 +334,7 @@ function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: s
                       ) : null}
                     </TableCell>
                   ) : null}
-                </TableRow>
+                </LedgerRow>
               )}
             />
           </TableBody>
