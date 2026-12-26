@@ -59,6 +59,8 @@ describe('InvoicesService', () => {
     workshopEstimate: {
       findFirst: jest.fn().mockResolvedValue(null),
     },
+    // AUT-4624: a blocked payer is looked up for an exception recorded on the order.
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     site: {
       findFirst: jest.fn(),
     },

@@ -54,6 +54,16 @@
     "de": "Für diesen Kunden dürfen keine neuen Aufträge oder Kostenvoranschläge angelegt werden, da eine Vollsperre aktiv ist.",
     "public": true
   },
+  "CUSTOMER_PAYER_BLOCKED_ORDERS": {
+    "en": "The payer {{name}} is fully blocked. Choose another payer.",
+    "de": "Der Rechnungsempfänger {{name}} hat eine Vollsperre. Bitte einen anderen Zahler wählen.",
+    "public": true,
+    "params": [
+      "name",
+      "blockReason"
+    ],
+    "note": "AUT-4624: the paying customer of a workshop order is blocked, not the ordering customer."
+  },
   "CUSTOMER_BLOCK_FORBIDDEN": {
     "en": "Only OWNER or ADMIN can change customer block settings.",
     "de": "Nur Inhaber oder Administratoren dürfen den Sperrstatus eines Kunden ändern.",

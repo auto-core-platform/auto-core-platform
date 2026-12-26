@@ -3789,7 +3789,15 @@
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
     "warrantyApprovalOption": "Anfrage vom {{date}}"
   },
+  "orderBlock": {
+    "customer": "Auftraggeber gesperrt: {{name}}",
+    "payer": "Rechnungsempfänger gesperrt: {{name}}",
+    "exception": "Ausnahme für diesen Auftrag erteilt"
+  },
   "orderParties": {
+    "otherPayer": "Anderer Zahler",
+    "choosePayer": "Zahler wählen",
+    "saveException": "Mit Ausnahme speichern",
     "billToBlocked": "Rechnungsempfänger gesperrt",
     "orderingCustomer": "Auftraggeber",
     "billTo": "Rechnungsempfänger",
