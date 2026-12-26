@@ -110,7 +110,7 @@ export function TradeInValueCard({ saleId, ...apply }: { saleId: string } & Trad
         <h2 id={titleId} className="font-medium">
           {t('tradeInValue.title')}
         </h2>
-        <InfoHint label={t('tradeInValue.hintAria')}>{t('tradeInValue.hint')}</InfoHint>
+        <InfoHint label={t('tradeInValue.infoAria')}>{t('tradeInValue.info')}</InfoHint>
       </div>
       {state ? <CardBody saleId={saleId} state={state} {...apply} /> : null}
       {isError ? (

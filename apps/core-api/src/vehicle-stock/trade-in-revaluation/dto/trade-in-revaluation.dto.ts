@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -19,6 +20,7 @@ export class SaveTradeInArrivalDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(9_999_999)
   mileage!: number;
 
   @ApiPropertyOptional({ description: 'Condition of the car as it arrived.' })

@@ -1138,8 +1138,8 @@
   },
   "tradeInValue": {
     "title": "Wert bei Übergabe",
-    "hintAria": "Hinweis zum Wert bei Übergabe",
-    "hint": "Ein neuer Wert gilt erst mit der Unterschrift des Kunden. Nach der Rechnung bleiben Verkaufspreis und USt. unverändert: Die Inzahlungnahme ist nur eine Zahlung und wird mit Gegenbuchungen korrigiert.",
+    "infoAria": "Hinweis zum Wert bei Übergabe",
+    "info": "Ein neuer Wert gilt erst mit der Unterschrift des Kunden. Nach der Rechnung bleiben Verkaufspreis und USt. unverändert: Die Inzahlungnahme ist nur eine Zahlung und wird mit Gegenbuchungen korrigiert.",
     "loadFailed": "Wert bei Übergabe konnte nicht geladen werden",
     "retry": "Erneut laden",
     "saveFailed": "Konnte nicht gespeichert werden",

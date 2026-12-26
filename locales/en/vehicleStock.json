@@ -1138,8 +1138,8 @@
   },
   "tradeInValue": {
     "title": "Value at handover",
-    "hintAria": "About the value at handover",
-    "hint": "A new value only applies with the customer's signature. After the invoice the sale price and VAT stay the same: the trade-in is only a payment and is corrected with counter entries.",
+    "infoAria": "About the value at handover",
+    "info": "A new value only applies with the customer's signature. After the invoice the sale price and VAT stay the same: the trade-in is only a payment and is corrected with counter entries.",
     "loadFailed": "The value at handover could not be loaded",
     "retry": "Load again",
     "saveFailed": "Could not be saved",
