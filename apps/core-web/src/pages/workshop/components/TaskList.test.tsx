@@ -21,3 +21,13 @@ describe('toTaskLineItems (AUT-2309)', () => {
     expect(toTaskLineItems(noText)[0].requestedText).toBeNull()
   })
 })
+
+describe('toTaskLineItems (AUT-4074)', () => {
+  it('passes the payer of a line through, so another payer is not merged into', () => {
+    const task = {
+      id: 'task-1',
+      lineItems: [{ id: 'l1', type: 'PART', itemNo: 'OF-1025', description: 'Ölfilter', qty: 1, unitPrice: 10, costBearer: 'WARRANTY' }],
+    } as unknown as Parameters<typeof toTaskLineItems>[0]
+    expect(toTaskLineItems(task)[0].costBearer).toBe('WARRANTY')
+  })
+})

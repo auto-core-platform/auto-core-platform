@@ -2839,6 +2839,7 @@
     "hasMechanicNote": "Mechaniker-Notiz"
   },
   "taskLineEditor": {
+    "mergedQty": "Menge auf {{qty}} erhöht",
     "feeGroup": "Standardgebühren",
     "feeAuto": "automatisch",
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",

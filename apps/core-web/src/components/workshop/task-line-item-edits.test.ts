@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { CostBearer } from '@/api/types'
 import { mergeLineItem, patchLineItem } from './task-line-item-edits'
 
 const base = { type: 'PART' as const, itemNo: 'X-1', unitPrice: 1 }
@@ -44,5 +45,34 @@ describe('mergeLineItem and a chosen labor time (AUT-4329)', () => {
     const chosen = { ...line, standardTimeSource: 'CHOSEN' }
     const next = { ...line, id: 'l-2', standardTimeSource: 'VEHICLE' }
     expect(mergeLineItem([chosen], next)).toEqual({ items: [chosen, next], mergedId: null })
+  })
+})
+
+describe('mergeLineItem and the terms of a line (AUT-4074)', () => {
+  const line: { id: string; type: 'PART'; itemNo: string; qty: number; unitPrice: number; lineDiscountPercent?: number; costBearer?: CostBearer } = {
+    id: 'l-1', type: 'PART', itemNo: 'OF-1025', qty: 1, unitPrice: 10,
+  }
+  const next = { ...line, id: 'l-2' }
+
+  it('raises the quantity at the same price', () => {
+    const { items, mergedId, mergedQty } = mergeLineItem([line], next)
+    expect({ mergedId, mergedQty }).toEqual({ mergedId: 'l-1', mergedQty: 2 })
+    expect(items).toEqual([{ ...line, qty: 2 }])
+  })
+
+  it.each([
+    ['another price', {}, { unitPrice: 85 }],
+    ['another discount', {}, { lineDiscountPercent: 10 }],
+    ['another payer on the saved line', { costBearer: 'WARRANTY' }, {}],
+    ['another payer on the new line', {}, { costBearer: 'GOODWILL' }],
+  ] as Array<[string, Partial<typeof line>, Partial<typeof line>]>)('adds its own line for %s', (_name, stored, added) => {
+    const existing = { ...line, ...stored }
+    const other = { ...next, ...added }
+    expect(mergeLineItem([existing], other)).toEqual({ items: [existing, other], mergedId: null })
+  })
+
+  it('takes the task payer for a line without its own', () => {
+    expect(mergeLineItem([{ ...line, costBearer: 'WARRANTY' }], next, 'WARRANTY').mergedId).toBe('l-1')
+    expect(mergeLineItem([{ ...line, costBearer: 'CUSTOMER' }], next, 'WARRANTY').mergedId).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money';
-import type { WorkshopLineItemType } from "@/api/types";
+import type { CostBearer, WorkshopLineItemType } from "@/api/types";
 import type { LaborStandardTimeSource } from "./labor-resolution";
 
 interface EditableLineItem {
@@ -12,36 +12,47 @@ interface EditableLineItem {
   partExecutionStatus?: string | null;
   standardTimeSource?: string | null;
   standardFeeId?: string | null;
+  /** Null takes the cost bearer of the task. */
+  costBearer?: CostBearer | null;
 }
 
 /**
- * Adds a line, or adds its quantity to the line with the same type and item number. With `samePriceOnly` a price
- * typed for the new line is not dropped: another price makes another line (AUT-4066).
+ * Adds a line, or adds its quantity to the line with the same type and item number. Another price, discount or cost
+ * bearer makes another line, so the price of the new part is not dropped (AUT-4074).
  */
 export function mergeLineItem<T extends EditableLineItem>(
   lineItems: T[],
   next: T,
-  { samePriceOnly = false }: { samePriceOnly?: boolean } = {},
-): { items: T[]; mergedId: string | null } {
+  taskCostBearer: CostBearer = "CUSTOMER",
+): { items: T[]; mergedId: string | null; mergedQty?: number } {
   // A chosen time stays on its own line: its source and audit belong to it.
   const existing = lineItems.find(
     (item) =>
       next.standardTimeSource !== "CHOSEN" &&
       item.standardTimeSource !== "CHOSEN" &&
       item.partExecutionStatus !== 'CANCELLED' &&
-      (!samePriceOnly || item.unitPrice === next.unitPrice) &&
+      hasSameTerms(item, next, taskCostBearer) &&
       item.type === next.type &&
       // All standard fees share one item number, so each only adds up with itself.
       (item.standardFeeId ?? null) === (next.standardFeeId ?? null) &&
       item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
   );
   if (!existing) return { items: [...lineItems, next], mergedId: null };
+  const mergedQty = existing.qty + next.qty;
   return {
-    items: patchLineItem(lineItems, existing.id, {
-      qty: existing.qty + next.qty,
-    } as Partial<T>),
+    items: patchLineItem(lineItems, existing.id, { qty: mergedQty } as Partial<T>),
     mergedId: existing.id,
+    mergedQty,
   };
+}
+
+/** Same net price, discount and payer: only then can two lines be billed as one. */
+function hasSameTerms(a: EditableLineItem, b: EditableLineItem, taskCostBearer: CostBearer): boolean {
+  return (
+    roundMoney(a.unitPrice) === roundMoney(b.unitPrice) &&
+    (a.lineDiscountPercent ?? 0) === (b.lineDiscountPercent ?? 0) &&
+    (a.costBearer ?? taskCostBearer) === (b.costBearer ?? taskCostBearer)
+  );
 }
 
 export function patchLineItem<T extends { id: string }>(
