@@ -229,6 +229,9 @@ export class VehicleStockMarginReportRowDto {
   /** AUT-2954: the plus row of a "Storno der Gutschrift"; credit_note_number is its number. */
   @ApiProperty({ type: Boolean, required: false })
   credit_note_reversal?: boolean;
+  /** AUT-4605: a supplier bill entered after the sale; only cost, dated on its booking day. */
+  @ApiProperty({ type: Boolean, required: false })
+  supplier_bill_correction?: boolean;
   @ApiProperty() sale_price!: string;
   @ApiProperty({ type: String, nullable: true }) cost_basis_snapshot!:
     string | null;

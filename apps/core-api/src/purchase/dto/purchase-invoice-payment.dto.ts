@@ -46,6 +46,16 @@ export class CancelPurchaseInvoicePaymentDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Day of the cancellation (YYYY-MM-DD), checked against the lock date. Defaults to today.',
+    example: '2026-12-10',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(35)
+  cancelledOn?: string;
 }
 
 export class CancelPurchaseInvoiceDto {

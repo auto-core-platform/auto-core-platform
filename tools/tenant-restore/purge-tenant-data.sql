@@ -236,10 +236,9 @@ VALUES
   ('vehicle_nova_entries'),
   ('vehicle_purchase_contract_versions'),
   ('vehicle_sales'),
-  ('warranty_claims'),
+  ('warranty_approval_requests'),
   ('workshop_estimates'),
   ('inspection_measurement_imports'),
-  ('invoices'),
   ('purchase_order_items'),
   ('registration_intake_byte_purges'),
   ('sales_order_item_picks'),
@@ -250,19 +249,14 @@ VALUES
   ('vehicle_ledger_entries'),
   ('vehicle_listing_channels'),
   ('vehicle_listing_photos'),
+  ('vehicle_purchase_bills'),
   ('vehicle_sale_financings'),
   ('vehicle_transport_claims'),
+  ('warranty_claims'),
   ('workshop_estimate_versions'),
-  ('workshop_tasks'),
-  ('credit_notes'),
-  ('dunning_notice_positions'),
   ('follow_up_entries'),
   ('inspection_measurements'),
-  ('invoice_brand_asset_references'),
-  ('invoice_dunning_states'),
-  ('invoice_e_invoice_overrides'),
-  ('labor_entries'),
-  ('payments'),
+  ('invoices'),
   ('purchase_invoice_lines'),
   ('purchase_order_replacement_lines'),
   ('purchase_receipt_lines'),
@@ -273,13 +267,24 @@ VALUES
   ('workshop_estimate_approval_tokens'),
   ('workshop_estimate_brand_asset_references'),
   ('workshop_estimate_overruns'),
+  ('workshop_tasks'),
+  ('credit_notes'),
+  ('customer_consents'),
+  ('customer_privacy_notice_receipts'),
+  ('dunning_notice_positions'),
+  ('invoice_brand_asset_references'),
+  ('invoice_dunning_states'),
+  ('invoice_e_invoice_overrides'),
+  ('labor_entries'),
+  ('payments'),
+  ('scanner_receipt_reversals'),
+  ('signature_request_events'),
+  ('workshop_estimate_approvals'),
   ('workshop_inspections'),
   ('workshop_task_line_items'),
   ('workshop_voice_note_drafts'),
   ('cash_movement_lines'),
   ('credit_note_requests'),
-  ('customer_consents'),
-  ('customer_privacy_notice_receipts'),
   ('e_invoice_documents'),
   ('fiscal_receipts'),
   ('inspection_finding_references'),
@@ -287,15 +292,12 @@ VALUES
   ('invoice_write_offs'),
   ('loaner_bookings'),
   ('parts_reservations'),
-  ('scanner_receipt_reversals'),
-  ('signature_request_events'),
   ('tyre_sets'),
   ('vehicle_deposits'),
   ('vehicle_purchase_payments'),
   ('vehicle_sale_lines'),
   ('warranty_claim_lines'),
   ('workshop_check_ins'),
-  ('workshop_estimate_approvals'),
   ('workshop_inspection_items'),
   ('credit_note_items'),
   ('e_invoice_dispatches'),
@@ -1085,6 +1087,9 @@ VALUES
   ('vehicle_parties', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_parties', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_parties', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_purchase_bills', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_purchase_bills', 'vehicle_purchases', 'tenant_id,vehicle_purchase_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_purchase_bills', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_purchase_contract_versions', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_purchase_contract_versions', 'vehicle_purchases', 'tenant_id,vehicle_purchase_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_purchase_payments', 'payments', 'tenant_id,invoice_payment_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1141,12 +1146,16 @@ VALUES
   ('voice_note_rate_limits', 'employees', 'tenant_id,mechanic_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('voice_note_rate_limits', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('voice_translation_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('warranty_approval_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('warranty_approval_requests', 'warranty_approval_requests', 'tenant_id,previous_request_id', 'tenant_id,id', 'NO ACTION', 'CASCADE'),
+  ('warranty_approval_requests', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('warranty_brand_settings', 'brands', 'tenant_id,brand_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('warranty_brand_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claim_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claim_lines', 'warranty_claims', 'tenant_id,warranty_claim_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('warranty_claim_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('warranty_claims', 'warranty_approval_requests', 'tenant_id,approval_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('webhook_deliveries', 'domain_events', 'tenant_id,domain_event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('webhook_deliveries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1444,6 +1453,9 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."labor_categories"
 SET "parent_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."warranty_approval_requests"
+SET "previous_request_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."signature_requests"
 SET "replaces_request_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1482,8 +1494,6 @@ DELETE FROM public."credit_note_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_inspection_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."workshop_estimate_approvals"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_check_ins"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."warranty_claim_lines"
@@ -1495,10 +1505,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_deposits"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_sets"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."signature_request_events"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."scanner_receipt_reversals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."parts_reservations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1514,10 +1520,6 @@ DELETE FROM public."fiscal_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."e_invoice_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."customer_privacy_notice_receipts"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."customer_consents"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."credit_note_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cash_movement_lines"
@@ -1527,6 +1529,32 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_task_line_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_inspections"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_estimate_approvals"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."signature_request_events"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_receipt_reversals"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."payments"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."labor_entries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."invoice_e_invoice_overrides"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."invoice_dunning_states"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."invoice_brand_asset_references"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dunning_notice_positions"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_privacy_notice_receipts"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_consents"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."credit_notes"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_tasks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimate_overruns"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1548,31 +1576,21 @@ DELETE FROM public."purchase_order_replacement_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_invoice_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."payments"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."labor_entries"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."invoice_e_invoice_overrides"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."invoice_dunning_states"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."invoice_brand_asset_references"
+DELETE FROM public."invoices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."follow_up_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."dunning_notice_positions"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."credit_notes"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."workshop_tasks"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimate_versions"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."warranty_claims"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_transport_claims"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_sale_financings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_purchase_bills"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_listing_photos"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1594,13 +1612,11 @@ DELETE FROM public."registration_intake_byte_purges"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."invoices"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurement_imports"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimates"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."warranty_claims"
+DELETE FROM public."warranty_approval_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_sales"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

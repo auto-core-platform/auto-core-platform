@@ -10,6 +10,7 @@ import {
   Pencil,
   Search,
   ShieldCheck,
+  ShieldQuestion,
   ShoppingCart,
   Trash2,
   XCircle,
@@ -67,6 +68,7 @@ export type WorkOrderDetailPageHandlers = {
   openPackagePicker?: (taskId: string) => void
   requestDeleteTask?: (taskId: string) => void
   createWarrantyClaim?: () => void
+  askWarrantyApproval?: () => void
   addNoticeTask?: (noticeId: string) => void
 }
 
@@ -364,6 +366,24 @@ export function createWorkOrderCreateWarrantyClaimAction(
   }
 }
 
+export function createWorkOrderAskWarrantyApprovalAction(
+  t: TFunction<'workshop'>,
+): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderAskWarrantyApproval,
+    kind: 'run',
+    label: t('registryActions.askWarrantyApproval'),
+    icon: ShieldQuestion,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: (order) => order.status !== 'INVOICED' && order.status !== 'CANCELLED',
+    run: pageOrLink(
+      ENTITY_ACTION_IDS.workOrderAskWarrantyApproval,
+      (page) => page.askWarrantyApproval,
+      workOrderWarrantyClaimsPath,
+    ),
+  }
+}
+
 /** Record actions of the work order page (checkout, invoice, tasks) and of its warranty tab. */
 export function createWorkOrderDetailActions(
   t: TFunction<'workshop'>,
@@ -374,5 +394,6 @@ export function createWorkOrderDetailActions(
     cancelAction(t),
     createWorkOrderAddNoticeTaskAction(t),
     createWorkOrderCreateWarrantyClaimAction(t),
+    createWorkOrderAskWarrantyApprovalAction(t),
   ]
 }

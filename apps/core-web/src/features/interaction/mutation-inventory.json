@@ -58,6 +58,13 @@
       "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
     },
     {
+      "operationId": "vehiclePayable.enterBill",
+      "owningHook": "useEnterVehicleBill",
+      "sourceFile": "api/vehicle-purchase-bills.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A supplier bill books cost and debt, dated by the fiscal lock; only the server can decide that."
+    },
+    {
       "operationId": "vehicleNovaStatus.record",
       "owningHook": "useRecordVehicleNovaStatus",
       "sourceFile": "api/vehicle-nova-status.ts",
@@ -2046,6 +2053,34 @@
       "sourceFile": "api/order-files.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Saving, deleting and previewing formats and ordering settings are validated by the server."
+    },
+    {
+      "operationId": "workshop.warranty-approval.create",
+      "owningHook": "useCreateWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the planned lines against the order and assigns the request; the list shows it only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-approval.answer",
+      "owningHook": "useAnswerWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses an answer once a claim was made and recalculates the shares; they show only after it answers."
+    },
+    {
+      "operationId": "workshop.warranty-approval.apply",
+      "owningHook": "useApplyWarrantyApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Changes who pays order lines; the server alone computes the shares and refuses billed lines."
+    },
+    {
+      "operationId": "workshop.warranty-approval.create-claim",
+      "owningHook": "useCreateClaimFromApproval",
+      "sourceFile": "api/warranty-approvals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server decides which lines were done and computes the claimed amount before the claim exists."
     },
     {
       "operationId": "vehicle-arrival.create",

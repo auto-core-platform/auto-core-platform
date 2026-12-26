@@ -535,34 +535,39 @@
     "de": "Für eine Befreiung ist eine Begründung erforderlich.",
     "public": true
   },
-  "VEHICLE_ARRIVAL_CARRIER_NOT_FOUND": {
-    "en": "Carrier not found.",
-    "de": "Frachtführer nicht gefunden.",
+  "VEHICLE_BILL_ALREADY_SUPPLIER_BILL": {
+    "en": "This bill is already booked as a supplier bill.",
+    "de": "Diese Rechnung ist schon als Lieferantenrechnung gebucht.",
     "public": true
   },
-  "VEHICLE_ARRIVAL_CHECK_NOT_FOUND": {
-    "en": "Arrival check not found.",
-    "de": "Ankunftsprüfung nicht gefunden.",
+  "VEHICLE_BILL_AMOUNT_INVALID": {
+    "en": "The bill amounts are not valid.",
+    "de": "Die Rechnungsbeträge sind ungültig.",
     "public": true
   },
-  "VEHICLE_ARRIVAL_REPAIR_ORDER_INVALID": {
-    "en": "This is not a preparation order of this car.",
-    "de": "Das ist kein Aufbereitungsauftrag dieses Fahrzeugs.",
+  "VEHICLE_BILL_DATE_INVALID": {
+    "en": "The bill date must not be in the future.",
+    "de": "Das Rechnungsdatum darf nicht in der Zukunft liegen.",
     "public": true
   },
-  "VEHICLE_ARRIVAL_VEHICLE_NOT_FOUND": {
-    "en": "This car is not in stock at this site.",
-    "de": "Dieses Fahrzeug ist nicht im Bestand dieses Standorts.",
+  "VEHICLE_BILL_DOCUMENT_NOT_PDF": {
+    "en": "The bill must be a PDF file.",
+    "de": "Die Rechnung muss eine PDF-Datei sein.",
     "public": true
   },
-  "VEHICLE_TRANSPORT_CLAIM_NOT_FOUND": {
-    "en": "Claim not found.",
-    "de": "Reklamation nicht gefunden.",
+  "VEHICLE_BILL_VAT_INVALID": {
+    "en": "The VAT of the bill does not match the tax type of the purchase.",
+    "de": "Die USt der Rechnung passt nicht zur Steuerart des Ankaufs.",
     "public": true
   },
-  "VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS": {
-    "en": "The refund of this claim is already recorded.",
-    "de": "Die Erstattung dieser Reklamation ist schon erfasst.",
+  "VEHICLE_BILL_EXISTS": {
+    "en": "The bill of this purchase is already entered.",
+    "de": "Die Rechnung zu diesem Ankauf ist schon erfasst.",
+    "public": true
+  },
+  "VEHICLE_BILL_NOT_ELIGIBLE": {
+    "en": "This purchase takes no supplier bill.",
+    "de": "Zu diesem Ankauf gibt es keine Lieferantenrechnung.",
     "public": true
   },
   "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": {
@@ -593,6 +598,36 @@
   "VEHICLE_SALE_FINANCING_TRADE_IN_SELLER": {
     "en": "Remove the trade-in first.",
     "de": "Zuerst die Inzahlungnahme entfernen.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_CARRIER_NOT_FOUND": {
+    "en": "Carrier not found.",
+    "de": "Frachtführer nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_CHECK_NOT_FOUND": {
+    "en": "Arrival check not found.",
+    "de": "Ankunftsprüfung nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_REPAIR_ORDER_INVALID": {
+    "en": "This is not a preparation order of this car.",
+    "de": "Das ist kein Aufbereitungsauftrag dieses Fahrzeugs.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_VEHICLE_NOT_FOUND": {
+    "en": "This car is not in stock at this site.",
+    "de": "Dieses Fahrzeug ist nicht im Bestand dieses Standorts.",
+    "public": true
+  },
+  "VEHICLE_TRANSPORT_CLAIM_NOT_FOUND": {
+    "en": "Claim not found.",
+    "de": "Reklamation nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS": {
+    "en": "The refund of this claim is already recorded.",
+    "de": "Die Erstattung dieser Reklamation ist schon erfasst.",
     "public": true
   }
 }

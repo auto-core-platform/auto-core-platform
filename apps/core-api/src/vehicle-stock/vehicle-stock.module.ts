@@ -38,6 +38,8 @@ import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
 import { VehiclePayableController } from './payables/vehicle-payable.controller.js';
 import { VehiclePayableService } from './payables/vehicle-payable.service.js';
+import { VehiclePurchaseBillController } from './bills/vehicle-purchase-bill.controller.js';
+import { VehiclePurchaseBillService } from './bills/vehicle-purchase-bill.service.js';
 import { VehicleNovaStatusController } from './nova-status/vehicle-nova-status.controller.js';
 import { VehicleNovaStatusService } from './nova-status/vehicle-nova-status.service.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
@@ -88,6 +90,7 @@ import {
     VehicleOrderController,
     AnkaufvertragController,
     VehiclePayableController,
+    VehiclePurchaseBillController,
     VehicleSaleController,
     VehicleStockController,
     VehicleNovaStatusController,
@@ -106,6 +109,7 @@ import {
     VehiclePurchaseOpeningService,
     VehiclePayableService,
     VehiclePayableContractService,
+    VehiclePurchaseBillService,
     VehicleNovaStatusService,
     VehicleSaleTaxService,
     VehicleSaleLineService,

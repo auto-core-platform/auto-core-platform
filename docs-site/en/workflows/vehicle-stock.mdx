@@ -56,6 +56,11 @@ Reports on standing time and margin live on the stock reports view when your ten
   <Accordion title="Paying open vehicle purchases">
     Every received purchase appears under **Payables → Vehicle purchase** with seller, amount and due date. Administrators and accounting record part or full payments there: **Bank transfer**, **Cash with receipt** (not at German sites) or, for private sellers, **Offset** against an open invoice of the same person. A trade-in counts as settled with the sale. If a paid purchase is cancelled, the list shows the amount you get back. You can upload the signed contract on the purchase. Purchases received before this feature are not listed. Once a purchase is paid or exported, the same seller invoice can no longer be posted as a supplier bill.
   </Accordion>
+  <Accordion title="Match the bill of a vehicle purchase">
+    When a business sends its bill after the car was received, open the purchase under **Payables → Vehicle purchase** and choose **Match supplier bill**: bill number, date, net, VAT and PDF. Administrators and accounting can do this. Net and VAT are prefilled from the purchase; VAT is only possible for purchases with shown VAT. For the same amount, **Confirm amount** is enough. For a different amount, choose **Accept the difference** or **Complain**. A complaint leaves price and debt unchanged. Accepting changes the debt and books the difference separately; the receipt itself stays unchanged.
+
+    For a car in stock or reserved, its cost and margin change. For a car already sold, the difference counts in the result of that sale in the month of the bill; the customer invoice stays the same. For purchases with shown VAT, the net amount counts there. If the sale was under the margin scheme, its tax stays unchanged and ACP shows **Check the tax**. A bill dated in a locked month is booked on the first open day. **Without bill** lists received cars without a bill, with their age. A matched bill cannot also be posted as a supplier bill.
+  </Accordion>
   <Accordion title="Customer vehicles vs stock">
     The **Vehicles** module is customer-owned cars. **Vehicle stock** is inventory you intend to resell. A trade-in can link both records on the sale screen.
   </Accordion>

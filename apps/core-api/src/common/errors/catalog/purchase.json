@@ -375,6 +375,11 @@
     "de": "Bitte einen Stornogrund angeben.",
     "public": true
   },
+  "PURCHASE_PAYMENT_CANCEL_DATE_INVALID": {
+    "en": "The cancellation day is invalid, in the future or before the payment day.",
+    "de": "Das Stornodatum ist ungültig, liegt in der Zukunft oder vor dem Zahlungsdatum.",
+    "public": true
+  },
   "PURCHASE_PAYMENT_DATE_INVALID": {
     "en": "The payment date is invalid, in the future or before the invoice date.",
     "de": "Das Zahlungsdatum ist ungültig, liegt in der Zukunft oder vor dem Rechnungsdatum.",

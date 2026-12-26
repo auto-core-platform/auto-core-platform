@@ -463,4 +463,75 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('gebucht')))
     })
   })
+
+  describe('payment lock date (AUT-4614)', () => {
+    const PAYMENT = deFinance.purchaseBills.payment
+    const lockedError = { response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2027-01-31' } } }
+    const paid = {
+      ...postedBill,
+      invoice_date: '2027-01-05',
+      paid_amount: '100.00',
+      open_amount: '224.00',
+      payments: [{ ...activePayment, paid_at: '2027-01-20T00:00:00.000Z' }],
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // Still 9 February in UTC, already 10 February in Vienna.
+      vi.setSystemTime(new Date('2027-02-09T23:30:00.000Z'))
+      mockQuery({ data: paid, isLoading: false, error: null })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const openCancel = () => {
+      renderPage()
+      fireEvent.click(within(screen.getByTestId('purchase-payment-pay-1')).getByRole('button', { name: PAYMENT.cancel }))
+      const dialog = screen.getByRole('dialog')
+      fireEvent.change(within(dialog).getByLabelText(PAYMENT.cancelReason), { target: { value: 'Fehlbuchung' } })
+      return dialog
+    }
+
+    it('WHEN a payment is cancelled THEN today of the company time zone is pre-filled and sent', async () => {
+      cancelMutate.mockResolvedValue({ id: 'pb-1' })
+      const dialog = openCancel()
+      expect(within(dialog).getByRole('textbox', { name: PAYMENT.cancelDate })).toHaveValue('10.02.2027')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: PAYMENT.cancelConfirm }))
+
+      await waitFor(() =>
+        expect(cancelMutate).toHaveBeenCalledWith({ id: 'pb-1', paymentId: 'pay-1', reason: 'Fehlbuchung', cancelledOn: '2027-02-10' }),
+      )
+    })
+
+    it('WHEN the cancellation day is locked THEN the dialog names the month and asks for an open day', async () => {
+      cancelMutate.mockRejectedValue(lockedError)
+      const dialog = openCancel()
+      const date = within(dialog).getByRole('textbox', { name: PAYMENT.cancelDate })
+      fireEvent.change(date, { target: { value: '30.01.2027' } })
+      fireEvent.blur(date)
+      fireEvent.click(within(dialog).getByRole('button', { name: PAYMENT.cancelConfirm }))
+
+      const alert = await within(dialog).findByRole('alert')
+      expect(alert).toHaveTextContent('Jänner 2027 ist gesperrt')
+      expect(alert).toHaveTextContent('31.01.2027')
+      expect(alert).toHaveTextContent('Offenen Tag wählen')
+    })
+
+    it('WHEN the payment day is locked THEN the dialog names the month and points to the note', async () => {
+      payMutate.mockRejectedValue(lockedError)
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsPaid }))
+      const dialog = screen.getByRole('dialog')
+      const date = within(dialog).getByRole('textbox', { name: PAYMENT.date })
+      fireEvent.change(date, { target: { value: '30.01.2027' } })
+      fireEvent.blur(date)
+      fireEvent.click(within(dialog).getByRole('button', { name: PAYMENT.save }))
+
+      const alert = await within(dialog).findByRole('alert')
+      expect(alert).toHaveTextContent('Jänner 2027 ist gesperrt')
+      expect(alert).toHaveTextContent('echten Zahltag in die Notiz')
+    })
+  })
 })
