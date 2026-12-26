@@ -201,6 +201,35 @@ describe('Workshop payer approval (e2e, AUT-4588)', () => {
     expect(mails.map((mail) => mail.recipient_email)).toEqual([leasing.email]);
   });
 
+  it('finds the estimate by the leasing company and still by the driver', async () => {
+    const { orderId } = await leasedOrder(100);
+    const created = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(admin())
+      .expect(201);
+    const versionId = created.body.versions[0].id as string;
+
+    for (const query of [
+      { customerId: leasingId },
+      { search: 'Muster Leasing' },
+      { customerId: driverId },
+      { search: 'Fahrerin' },
+    ]) {
+      const found = await api()
+        .get('/api/workshop/estimates')
+        .set(admin())
+        .query(query)
+        .expect(200);
+      expect(found.body.data).toContainEqual(
+        expect.objectContaining({
+          version_id: versionId,
+          customer_id: leasingId,
+          customer_name: 'Muster Leasing GmbH',
+        }),
+      );
+    }
+  });
+
   it('sends the pick-up message to the driver, not to the leasing company', async () => {
     const { orderId, taskId } = await leasedOrder(100);
 

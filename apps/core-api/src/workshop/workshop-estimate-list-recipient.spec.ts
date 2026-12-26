@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
+import type { Prisma } from '@prisma/client';
 import { attachEstimateListContact } from './workshop-estimate-list-contact.js';
 import { NO_ESTIMATE_DEVIATION } from './workshop-estimate-list-deviation.js';
+import { buildWorkshopEstimateCursorWhere } from './workshop-estimate-list-cursor.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
 import {
   mapEstimateVersionListRow,
@@ -64,6 +66,52 @@ describe('estimates list row by approver (AUT-4588)', () => {
       });
     },
   );
+
+  const leasingCompany = [
+    {
+      customer: { is: expect.anything() },
+    },
+    {
+      approver_kind: 'PAYER',
+      bill_to_customer: { is: expect.anything() },
+    },
+    {
+      approver_kind: 'CONTACT',
+      approver_customer: { is: expect.anything() },
+    },
+  ];
+
+  it('filters by whoever got the estimate and by the driver', () => {
+    const where = buildWorkshopEstimateCursorWhere(
+      { tenantId: 'tenant-1', siteId: 's1' },
+      { customerId: 'leasing' },
+      'Europe/Vienna',
+    );
+
+    const match = { id: 'leasing', tenant_id: 'tenant-1' };
+    expect(JSON.stringify(where)).toContain(
+      JSON.stringify({
+        OR: [
+          { customer: { is: match } },
+          { approver_kind: 'PAYER', bill_to_customer: { is: match } },
+          { approver_kind: 'CONTACT', approver_customer: { is: match } },
+        ],
+      }),
+    );
+  });
+
+  it('searches the name of whoever got the estimate and of the driver', () => {
+    const where = buildWorkshopEstimateCursorWhere(
+      { tenantId: 'tenant-1', siteId: 's1' },
+      { search: 'Muster Leasing' },
+      'Europe/Vienna',
+    );
+
+    const [, search] = where.AND as Prisma.WorkshopEstimateVersionWhereInput[];
+    expect(search.OR).toContainEqual({
+      estimate: { workshop_order: { OR: leasingCompany } },
+    });
+  });
 
   it('shows the phone and call block of the leasing company', async () => {
     const [mapped] = await attachEstimateListContact(
