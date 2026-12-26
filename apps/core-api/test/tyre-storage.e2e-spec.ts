@@ -3034,8 +3034,11 @@ describe('Tyre storage (e2e)', () => {
           fuel_level: 50,
         },
       });
-      // Both instants come from the injected clock: summer wheels taken in at the winter swap.
-      clock.setOverride(new Date('2031-10-20T10:00:00Z'));
+      // Every instant comes from the injected clock: summer wheels taken in at the winter swap.
+      const year = new Date().getUTCFullYear() + 5;
+      const at = (inYear: number, month: number, day: number) =>
+        new Date(Date.UTC(inYear, month - 1, day, 10));
+      clock.setOverride(at(year, 10, 20));
       const setId: string = (
         await request(app.getHttpServer())
           .post('/api/tyre-sets')
@@ -3083,13 +3086,13 @@ describe('Tyre storage (e2e)', () => {
         expect(has(cursor)).toBe(has(offset));
         return has(offset);
       };
-      expect((await read()).storageFeePeriod).toBe('2031-W');
+      expect((await read()).storageFeePeriod).toBe(`${year}-W`);
 
-      clock.setOverride(new Date('2032-04-11T10:00:00Z'));
+      clock.setOverride(at(year + 1, 4, 11));
       expect((await read()).storageFeeOpen).toBe(false);
       expect(await listed()).toBe(false);
 
-      clock.setOverride(new Date('2032-04-12T10:00:00Z'));
+      clock.setOverride(at(year + 1, 4, 12));
       expect((await read()).storageFeeOpen).toBe(true);
       expect(await listed()).toBe(true);
       await request(app.getHttpServer())
@@ -3097,7 +3100,7 @@ describe('Tyre storage (e2e)', () => {
         .set('Authorization', bearer())
         .send({ workshopOrderId: order.id })
         .expect(200);
-      expect((await read()).storageFeePeriod).toBe('2032-S');
+      expect((await read()).storageFeePeriod).toBe(`${year + 1}-S`);
       expect(await listed()).toBe(false);
     });
 
