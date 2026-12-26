@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS } from '../constants'
 import type { SaveState } from '../types'
 import { NO_MECHANIC_NOTES_DRAFT, type MechanicNotesDraft } from './useMechanicNotesDraft'
+import { useDebouncedSave } from './useDebouncedSave'
 import { useNotesDraftSync } from './useNotesDraftSync'
 import { useNotesAutoFlush } from './useNotesAutoFlush'
 import { useNotesSaveQueue } from './useNotesSaveQueue'
@@ -47,7 +48,6 @@ export function useDiagnosticsAutosave({
   const [notesValue, setNotesValue] = useState('')
   const [notesInitialized, setNotesInitialized] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>('idle')
-  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const notesValueRef = useRef(notesValue)
   const { serverNotesRef, markSaved } = useNotesDraftSync(draft, notesValueRef)
   const restoreDraftRef = useRef<(record: DraftRecord) => void>(() => undefined)
@@ -70,30 +70,15 @@ export function useDiagnosticsAutosave({
     void restoreLocalDraft(draft, serverNotes, () => notesValueRef.current, (record) => restoreDraftRef.current(record))
   }, [initialNotes, notesInitialized, draft, serverNotesRef])
 
-  const cancelPendingSave = useCallback(() => {
-    if (autoSaveTimerRef.current !== null) {
-      clearTimeout(autoSaveTimerRef.current)
-      autoSaveTimerRef.current = null
-    }
-  }, [])
+  const { cancelPendingSave, scheduleSave } = useDebouncedSave()
 
-  const showText = useCallback((value: string) => {
-    notesValueRef.current = value
-    setNotesValue(value)
-  }, [])
-
-  const takeServerNotes = useCallback((text: string) => {
-    serverNotesRef.current = text
-    showText(text)
-    draft.clear()
-    setSaveState('idle')
-  }, [draft, serverNotesRef, showText])
-
-  const { conflict, hold, close, onRefused } = useNotesConflict({
+  const { conflict, hold, close, onRefused, showText, takeServerNotes } = useNotesConflict({
     taskId,
+    draft,
     notesValueRef,
     serverNotesRef,
-    takeServerNotes,
+    setNotesValue,
+    setSaveState,
     cancelPendingSave,
   })
 
@@ -124,16 +109,15 @@ export function useDiagnosticsAutosave({
     setNotesValue(value)
     setSaveState('saving')
     draft.save(value, serverNotesRef.current)
-    cancelPendingSave()
-    autoSaveTimerRef.current = setTimeout(() => {
-      autoSaveTimerRef.current = null
+    scheduleSave(() => {
       void persist(value).catch((err: unknown) => {
         console.error('[MechanicTaskDetail] Auto-save diagnostics failed:', err)
       })
-    }, DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
+    })
   }
 
-  const { restoreDraft, resolveConflict } = useNotesReconcile({
+  const { resolveConflict } = useNotesReconcile({
+    restoreDraftRef,
     draft,
     conflict,
     hold,
@@ -144,10 +128,6 @@ export function useDiagnosticsAutosave({
     setSaveState,
     changeNotes: handleNotesChange,
     persist,
-  })
-
-  useEffect(() => {
-    restoreDraftRef.current = restoreDraft
   })
 
   return {

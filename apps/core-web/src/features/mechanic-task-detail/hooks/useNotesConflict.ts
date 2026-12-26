@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useFetchLatestMechanicNotes } from '@/api/mechanic'
+import type { SaveState } from '../types'
+import type { MechanicNotesDraft } from './useMechanicNotesDraft'
 
 /** The notes changed elsewhere: what the own text started from and what the server holds now. */
 export type NotesConflict = { base: string; theirs: string }
@@ -11,19 +13,22 @@ export type RefusedSaveOutcome = 'retry' | 'taken' | 'kept' | 'unknown'
 
 type UseNotesConflictOptions = {
   taskId: string
-  notesValueRef: { readonly current: string }
+  draft: MechanicNotesDraft
+  notesValueRef: { current: string }
   serverNotesRef: { current: string }
-  /** Shows the server notes in the field. */
-  takeServerNotes: (text: string) => void
+  setNotesValue: (text: string) => void
+  setSaveState: (state: SaveState) => void
   cancelPendingSave: () => void
 }
 
 /** Refused saves of the mechanic notes (AUT-4382); the typed text stays until the mechanic chooses. */
 export function useNotesConflict({
   taskId,
+  draft,
   notesValueRef,
   serverNotesRef,
-  takeServerNotes,
+  setNotesValue,
+  setSaveState,
   cancelPendingSave,
 }: UseNotesConflictOptions) {
   const { t } = useTranslation('workshop')
@@ -39,6 +44,20 @@ export function useNotesConflict({
   }, [])
 
   useEffect(() => setConflict(null), [taskId])
+
+  /** Puts a text into the field; a flush before the next render already sees it. */
+  const showText = useCallback((value: string) => {
+    notesValueRef.current = value
+    setNotesValue(value)
+  }, [notesValueRef, setNotesValue])
+
+  /** Shows the server notes in the field and drops the own text. */
+  const takeServerNotes = useCallback((text: string) => {
+    serverNotesRef.current = text
+    showText(text)
+    draft.clear()
+    setSaveState('idle')
+  }, [draft, serverNotesRef, showText, setSaveState])
 
   /** Keeps the own text next to the newer notes. */
   const hold = useCallback((next: NotesConflict) => {
@@ -76,5 +95,5 @@ export function useNotesConflict({
 
   const close = useCallback(() => setConflict(null), [])
 
-  return { conflict, hold, close, onRefused }
+  return { conflict, hold, close, onRefused, showText, takeServerNotes }
 }
