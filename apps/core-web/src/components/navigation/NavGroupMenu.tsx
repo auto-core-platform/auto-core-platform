@@ -115,6 +115,10 @@ export function SidebarNavItem({ to, label, badge, active, icon, action, onPrefe
   )
 }
 
+const TaskNoticeNavBadge = lazy(() =>
+  import('./TaskNoticeNavBadge').then((m) => ({ default: m.TaskNoticeNavBadge })),
+)
+
 function navItemBadge(itemId: string, activeSiteId: string | null): ReactNode {
   if (itemId === 'stock-transfers' && activeSiteId) return <StockTransferNavBadge activeSiteId={activeSiteId} />
   if (itemId === 'agent-supervision') return <AgentSupervisionNavBadge />
@@ -123,6 +127,13 @@ function navItemBadge(itemId: string, activeSiteId: string | null): ReactNode {
     return (
       <Suspense fallback={null}>
         <PartsDemandNavBadge />
+      </Suspense>
+    )
+  }
+  if (itemId === 'dashboard') {
+    return (
+      <Suspense fallback={null}>
+        <TaskNoticeNavBadge />
       </Suspense>
     )
   }

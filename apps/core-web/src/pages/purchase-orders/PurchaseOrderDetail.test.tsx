@@ -553,7 +553,7 @@ describe('PurchaseOrderDetail behavior', () => {
       setUnbilled([{ purchaseOrderNumber: 'PO-2026-0001' }, { purchaseOrderNumber: 'PO-OTHER' }])
       renderPage()
 
-      expect(purchaseInvoiceApi.useUnbilledReceipts).toHaveBeenCalledWith('vendor-1')
+      expect(purchaseInvoiceApi.useUnbilledReceipts).toHaveBeenCalledWith('vendor-1', undefined, { purchaseOrderId: 'po-1' })
       const button = screen.getByRole('button', { name: 'Eingangsrechnung anlegen (1 Position)' })
       expect(button).toBeEnabled()
       fireEvent.click(button)

@@ -25,6 +25,7 @@ import {
   findUninvoicedBearers,
   isSplitInvoicingEnabled,
 } from './invoice-split-creation.helpers.js';
+import { assertRecallBillingConfirmed } from './recall-billing.helpers.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { loadLineTaxContext } from './line-tax-rate.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
@@ -350,7 +351,11 @@ export function withDraftDiscount(
  */
 export async function executeRegenerateDraftInvoice(
   tx: Prisma.TransactionClient,
-  params: { tenantId: string; invoiceId: string },
+  params: {
+    tenantId: string;
+    invoiceId: string;
+    recallBillingConfirmed?: boolean;
+  },
 ) {
   const { tenantId, invoiceId } = params;
   const unlocked = await findDraft(tx, tenantId, invoiceId);
@@ -371,6 +376,14 @@ export async function executeRegenerateDraftInvoice(
     );
   }
   await assertNoUnbilledBearer(tx, tenantId, draft, order);
+  if (!(await isSplitInvoicingEnabled(tx, tenantId))) {
+    await assertRecallBillingConfirmed(tx, {
+      tenantId,
+      order,
+      lines,
+      confirmed: params.recallBillingConfirmed,
+    });
+  }
   const kept = new Map(
     draft.items
       .filter((item) => item.workshop_task_line_item_id)

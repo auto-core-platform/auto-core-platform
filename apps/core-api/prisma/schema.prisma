@@ -334,6 +334,7 @@ model Tenant {
   vehicleOrders                    VehicleOrder[]
   vehicleOrderOptions              VehicleOrderOption[]
   vehicleOrderDateChanges          VehicleOrderDateChange[]
+  staffTasks StaffTask[]
   fiscal_provider_accounts FiscalProviderAccount[]
   register_receipts RegisterReceipt[]
   register_exports RegisterExport[]
@@ -571,6 +572,7 @@ model TenantMember {
   siteMemberships       SiteMembership[]
   pickerlContactLogs    PickerlContactLog[]
   followUpEntries       FollowUpEntry[]
+  staffTasksAssigned    StaffTask[]            @relation("StaffTaskAssignee")
   pickerlHiddenVehicles PickerlHiddenVehicle[]
   customerNotes         CustomerNote[]
 
@@ -1943,6 +1945,7 @@ model Site {
   cash_registers CashRegister[]
   eInvoiceDocuments EInvoiceDocument[]
   vehicleOrders                  VehicleOrder[]
+  staffTasks StaffTask[]
   vehicle_sale_lines             VehicleSaleLine[]
   vehicle_deposits VehicleDeposit[]
 
@@ -3727,6 +3730,7 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   eInvoiceRequirements EInvoiceRecipientRequirement[]
+  staffTasks StaffTask[]
   dunningNotices DunningNotice[]
   vehicle_deposits VehicleDeposit[]
 
@@ -6755,6 +6759,8 @@ model WorkshopOrder {
   purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
   /// AUT-4049: raised when a full credit note or a supplementary billing reopens the order.
   billing_round Int                 @default(0)
+  /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
+  recall_billing_confirmed_at DateTime?
 
   customer_id               String?
   customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
@@ -7987,6 +7993,8 @@ model WorkshopTask {
   cost_bearer       CostBearer     @default(CUSTOMER)
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4590: created from a recall or service campaign notice, so the manufacturer normally pays.
+  from_recall       Boolean        @default(false)
 
   // Task-level assignments override order-level assignments independently when set.
   // Mechanic precedence: task.mechanic_id > order.mechanic_id.
@@ -10690,4 +10698,72 @@ model VehicleOrderDateChange {
 
   @@index([tenant_id, vehicle_order_id])
   @@map("vehicle_order_date_changes")
+}
+
+// ---------------------------------------------------------------------------
+// AUT-4521 tasks and callbacks for colleagues. Expand-only: new enums and one new table.
+// ---------------------------------------------------------------------------
+
+enum StaffTaskKind {
+  TASK
+  CALLBACK
+}
+
+enum StaffTaskPriority {
+  NORMAL
+  URGENT
+}
+
+enum StaffTaskStatus {
+  OPEN
+  DONE
+}
+
+enum StaffTaskResult {
+  REACHED
+  NOT_REACHED
+  DONE
+}
+
+model StaffTask {
+  id                     String            @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant            @relation(fields: [tenant_id], references: [id])
+  site_id                String
+  site                   Site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  kind                   StaffTaskKind     @default(TASK)
+  priority               StaffTaskPriority @default(NORMAL)
+  status                 StaffTaskStatus   @default(OPEN)
+  text                   String            @db.VarChar(500)
+  due_on                 DateTime          @db.Date
+  /// Optional wall-clock time `HH:MM` in the time zone of the site.
+  due_time               String?           @db.VarChar(5)
+  /// A task is for a person or for a role at the site; a taken role task has both.
+  assignee_member_id     String?
+  assignee_member        TenantMember?     @relation("StaffTaskAssignee", fields: [tenant_id, assignee_member_id], references: [tenant_id, id])
+  assignee_role          TenantMemberRole?
+  /// Members who have not yet seen the in-app notice of this assignment.
+  unread_member_ids      String[]          @default([])
+  /// Derived from the linked record when the record belongs to a customer; drives the customer page and erasure.
+  customer_id            String?
+  customer               Customer?         @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  vehicle_id             String?
+  workshop_order_id      String?
+  invoice_id             String?
+  sales_order_id         String?
+  vehicle_sale_id        String?
+  result                 StaffTaskResult?
+  call_attempts          Int               @default(0)
+  last_attempt_at        DateTime?
+  created_by_member_id   String?
+  completed_by_member_id String?
+  completed_at           DateTime?
+  created_at             DateTime          @default(now())
+  updated_at             DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, status, assignee_member_id])
+  @@index([tenant_id, status, assignee_role, site_id])
+  @@index([tenant_id, customer_id, status])
+  @@map("staff_tasks")
 }

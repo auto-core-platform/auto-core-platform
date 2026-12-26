@@ -57,9 +57,11 @@ export class WorkshopNoticeTaskService {
     );
     await this.planNotice(tenantId, notice, orderId);
     try {
-      return await this.tasks.createTask(orderId, {
-        title: noticeTaskTitle(notice),
-      });
+      return await this.tasks.createTask(
+        orderId,
+        { title: noticeTaskTitle(notice) },
+        { fromRecall: true },
+      );
     } catch (error) {
       await this.unplanNotice(tenantId, notice, orderId);
       throw error;

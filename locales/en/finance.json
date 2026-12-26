@@ -1069,6 +1069,8 @@
       "checkingReceipts": "Checking delivered goods…",
       "filterReceipts": "Filter by order #",
       "receiptOrder": "Order {{number}}",
+      "receiptNoSite": "No site",
+      "otherCompanyLines": "Not from this company: {{lines}}",
       "receiptInBill_one": "{{count}} line · in this bill: {{qty}}",
       "receiptInBill_other": "{{count}} lines · in this bill: {{qty}}",
       "receiptInBillMixed_one": "{{count}} line · in this bill",

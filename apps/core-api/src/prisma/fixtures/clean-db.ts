@@ -665,6 +665,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.customerDunningBlock.deleteMany(),
   },
   {
+    table: 'staff_tasks',
+    clean: (p) => p.staffTask.deleteMany(),
+  },
+  {
     table: 'customer_notes',
     clean: (p) => p.customerNote.deleteMany(),
   },

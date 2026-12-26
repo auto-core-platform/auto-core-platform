@@ -776,6 +776,9 @@ const DEFINITIONS = [
   ['stock.transfer.reject', 'Umlagerung ablehnen', 'Reject stock transfer'],
   ['stock.transfer.return', 'Umlagerung zurückgeben', 'Return stock transfer'],
   ['stock.transfer.ship', 'Umlagerung versenden', 'Ship stock transfer'],
+  ['task.create', 'Aufgabe anlegen', 'Create task'],
+  ['task.read', 'Aufgaben ansehen', 'View tasks'],
+  ['task.update', 'Aufgabe bearbeiten', 'Work on tasks'],
   ['tenant.locale.read', 'Sprache ansehen', 'View locale'],
   ['tenant.locale.update', 'Sprache ändern', 'Edit locale'],
   [

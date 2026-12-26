@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { generateAndDownloadPdfBlob } from '@/lib/async-pdf'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import { recallConfirmation, withRecallBillingConfirmation } from '@/features/workshop/recall-billing'
 import { fetchWithAuth } from './client'
 import { invoiceKeys } from './sales'
 import type { CreateDraftInvoiceResponse, DiscountType, Invoice } from './types'
@@ -9,6 +10,8 @@ import { workshopKeys } from './workshop'
 
 const INVOICES_API = '/api/invoices'
 const SALES_INVOICES_API = '/api/sales/invoices'
+
+const jsonBody = (body: object) => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
 export interface UpdateInvoiceDiscountLine {
   id: string
@@ -35,14 +38,17 @@ export function useCreateDraftInvoice(afterCreate?: (created: CreateDraftInvoice
     mutationKey: [...invoiceKeys.all, 'create-draft'],
     mutationFn: async (input: string | CreateDraftInvoiceInput) => {
       const { orderId, estimateOverrideReason } = typeof input === 'string' ? { orderId: input } : input
-      const response = await fetchWithAuth(`${INVOICES_API}/drafts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workshopOrderId: orderId, estimateOverrideReason }),
+      const response = await withRecallBillingConfirmation(async (confirmed) => {
+        const attempt = await fetchWithAuth(`${INVOICES_API}/drafts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ workshopOrderId: orderId, estimateOverrideReason, ...recallConfirmation(confirmed) }),
+        })
+        if (!attempt.ok) {
+          await throwHttpError(attempt, i18n.t('common:apiErrors.invoices.createDraftFailed'))
+        }
+        return attempt
       })
-      if (!response.ok) {
-        await throwHttpError(response, i18n.t('common:apiErrors.invoices.createDraftFailed'))
-      }
       const created = (await response.json()) as CreateDraftInvoiceResponse
       await afterCreate?.(created)
       return created
@@ -170,10 +176,16 @@ export function useRegenerateDraftInvoice() {
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'regenerate-draft'],
     mutationFn: async (invoiceId: string) => {
-      const response = await fetchWithAuth(`${INVOICES_API}/${invoiceId}/regenerate`, { method: 'PATCH' })
-      if (!response.ok) {
-        await throwHttpError(response, i18n.t('common:apiErrors.invoices.regenerateDraftFailed'))
-      }
+      const response = await withRecallBillingConfirmation(async (confirmed) => {
+        const attempt = await fetchWithAuth(`${INVOICES_API}/${invoiceId}/regenerate`, {
+          method: 'PATCH',
+          ...(confirmed ? jsonBody(recallConfirmation(confirmed)) : {}),
+        })
+        if (!attempt.ok) {
+          await throwHttpError(attempt, i18n.t('common:apiErrors.invoices.regenerateDraftFailed'))
+        }
+        return attempt
+      })
       return response.json() as Promise<Invoice>
     },
     onSuccess: (invoice) => {
