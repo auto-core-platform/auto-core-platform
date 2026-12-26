@@ -2436,6 +2436,8 @@ model CatalogItem {
   /// Generated: sku without separators (AUT-1447); never written by the app.
   sku_search               String?                      @default(dbgenerated())
   name                     String
+  /// Generated: folded name (ß/ss, ö/oe/o, AUT-3131); never written by the app.
+  search_key               String?                      @default(dbgenerated())
   cost_price               Decimal?                     @db.Decimal(10, 2)
   retail_price             Decimal                      @db.Decimal(10, 2)
   unit                     String                       @default("pcs")
@@ -2492,6 +2494,7 @@ model CatalogItem {
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
   @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_search_key_trgm_idx")
   @@map("catalog_items")
 }
 

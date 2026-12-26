@@ -14,6 +14,8 @@ const termMatch = (term: string) => ({
     { sku: { contains: term, mode: 'insensitive' } },
     { sku_search: { contains: term, mode: 'insensitive' } },
     { brand: { name: { contains: term, mode: 'insensitive' } } },
+    // Folded name (AUT-3131); the words used here have no umlaut spelling.
+    { search_key: { contains: term.toLowerCase() } },
   ],
 });
 

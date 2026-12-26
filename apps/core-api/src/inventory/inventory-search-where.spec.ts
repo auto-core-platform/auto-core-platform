@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import {
   assertInventorySearchLength,
+  foldedNameWhere,
   inventoryTermWhere,
 } from './inventory-search-where.js';
 
@@ -21,6 +22,27 @@ describe('inventoryTermWhere', () => {
     expect(JSON.stringify(inventoryTermWhere('%'))).not.toContain('sku_search');
     expect(JSON.stringify(inventoryTermWhere('of-10'))).toContain(
       '"sku_search":{"contains":"of10"',
+    );
+  });
+});
+
+describe('foldedNameWhere (AUT-3131)', () => {
+  it.each(['groesser', 'grosser', 'größer', 'GRÖẞER'])(
+    'folds %s to the same stored spelling',
+    (term) => {
+      expect(foldedNameWhere(term)).toEqual([
+        { search_key: { contains: 'grosser' } },
+      ]);
+    },
+  );
+
+  it('keeps wildcards literal and skips a single folded letter', () => {
+    expect(foldedNameWhere('50%')).toEqual([
+      { search_key: { contains: '50\\%' } },
+    ]);
+    expect(foldedNameWhere('ae')).toEqual([]);
+    expect(JSON.stringify(inventoryTermWhere('ae'))).not.toContain(
+      'search_key',
     );
   });
 });
