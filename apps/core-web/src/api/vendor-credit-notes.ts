@@ -57,8 +57,6 @@ export function useVendorCreditNotes(filter: VendorCreditFilter, enabled = true)
     })
 }
 
-export type ExpectedSupplierCredit = components['schemas']['ExpectedSupplierCreditDto']
-
 /** AUT-4594: bills with a complaint whose supplier credit has not arrived yet. */
 export function useExpectedSupplierCredits(vendorId?: string) {
     return useQuery({

@@ -943,6 +943,12 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill }
 }
 
+/** The server's totals of the saved bill and their difference to the paper total. */
+function useServerTotals(serverInvoice: PurchaseInvoice | undefined, documentTotal: string) {
+  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
+  return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
+}
+
 export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
@@ -1019,8 +1025,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
-  const totalDifference = totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null
+  const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
   const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
     savedSkonto: initial.savedSkonto,

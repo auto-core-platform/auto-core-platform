@@ -170,9 +170,7 @@ export function toListRowWithPaymentSummary<
     skonto_percent?: Prisma.Decimal.Value | null;
     skonto_deadline?: Date | null;
     payments: readonly PaymentAmounts[];
-    lines: ReadonlyArray<
-      LineNetInput & Parameters<typeof missingQuantity>[0]
-    >;
+    lines: ReadonlyArray<LineNetInput & Parameters<typeof missingQuantity>[0]>;
     reverses_invoice_id?: string | null;
     reversals?: readonly unknown[];
   },

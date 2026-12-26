@@ -26,22 +26,24 @@ export function documentTotalDifference(invoice: Pick<PurchaseInvoice, 'total_am
     return Number.isFinite(difference) && difference !== 0 ? difference : null
 }
 
-/** AUT-1521: a member who may post but not edit (ACCOUNTING) posts a draft from the read-only view. */
-export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvoice }) {
+/** The confirmation of the read-only post button, with the choice per difference (AUT-4594). */
+function PostDraftDialog({
+    invoice,
+    post,
+    open,
+    onOpenChange,
+}: {
+    invoice: PurchaseInvoice
+    post: ReturnType<typeof usePostPurchaseInvoice>
+    open: boolean
+    onOpenChange: (open: boolean) => void
+}) {
     const { t } = useTranslation('finance')
     const { t: tc } = useTranslation('common')
-    const access = useAccess()
-    const post = usePostPurchaseInvoice()
-    const [open, setOpen] = useState(false)
     const difference = documentTotalDifference(invoice)
     const differences = invoice.differences ?? []
     const decision = useDifferenceDecision(differences, open)
     const returnBill = useReturnPurchaseInvoice()
-    const { postDraft } = useMemo(() => createPurchaseInvoicePostActions(t), [t])
-    const record = useMemo(() => ({ id: invoice.id, status: invoice.status }), [invoice.id, invoice.status])
-    const runContext = useMemo(() => ({ run: () => setOpen(true) }), [])
-    const list = useMemo(() => [postDraft], [postDraft])
-    usePublishCurrentRecordActions('purchase_bill', record, list, runContext, access, invoice.vendor_invoice_number)
 
     const confirm = async () => {
         try {
@@ -72,6 +74,42 @@ export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvo
     }
 
     return (
+        <AlertDialog open={open} onOpenChange={onOpenChange}>
+            <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {difference === null
+                            ? t('purchaseBills.form.postConfirmDescription')
+                            : t('purchaseBills.form.postDifferenceDescription', { difference: formatCurrency(difference) })}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <BillDifferenceFields differences={differences} decision={decision} />
+                <BillPostFooter
+                    decision={decision}
+                    pending={post.isPending || returnBill.isPending}
+                    postLabel={difference === null ? t('actions.postBill') : t('purchaseBills.form.postAnyway')}
+                    onPost={() => void confirm()}
+                    onReturn={(reason) => void sendBack(reason)}
+                />
+            </AlertDialogContent>
+        </AlertDialog>
+    )
+}
+
+/** AUT-1521: a member who may post but not edit (ACCOUNTING) posts a draft from the read-only view. */
+export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvoice }) {
+    const { t } = useTranslation('finance')
+    const access = useAccess()
+    const post = usePostPurchaseInvoice()
+    const [open, setOpen] = useState(false)
+    const { postDraft } = useMemo(() => createPurchaseInvoicePostActions(t), [t])
+    const record = useMemo(() => ({ id: invoice.id, status: invoice.status }), [invoice.id, invoice.status])
+    const runContext = useMemo(() => ({ run: () => setOpen(true) }), [])
+    const list = useMemo(() => [postDraft], [postDraft])
+    usePublishCurrentRecordActions('purchase_bill', record, list, runContext, access, invoice.vendor_invoice_number)
+
+    return (
         <>
             <RegistryActionButton
                 action={postDraft}
@@ -82,26 +120,7 @@ export function PurchaseBillPostDraftButton({ invoice }: { invoice: PurchaseInvo
                 loading={post.isPending}
                 className="max-md:min-h-11"
             />
-            <AlertDialog open={open} onOpenChange={setOpen}>
-                <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {difference === null
-                                ? t('purchaseBills.form.postConfirmDescription')
-                                : t('purchaseBills.form.postDifferenceDescription', { difference: formatCurrency(difference) })}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <BillDifferenceFields differences={differences} decision={decision} />
-                    <BillPostFooter
-                        decision={decision}
-                        pending={post.isPending || returnBill.isPending}
-                        postLabel={difference === null ? t('actions.postBill') : t('purchaseBills.form.postAnyway')}
-                        onPost={() => void confirm()}
-                        onReturn={(reason) => void sendBack(reason)}
-                    />
-                </AlertDialogContent>
-            </AlertDialog>
+            <PostDraftDialog invoice={invoice} post={post} open={open} onOpenChange={setOpen} />
         </>
     )
 }

@@ -54,10 +54,7 @@ function cancelledPerLine(
     const change = changes.find((c) => c.itemId === item.id);
     gone.set(
       item.id,
-      Decimal.max(
-        billedNotReceived(item).minus(change?.stillExpected ?? 0),
-        0,
-      ),
+      Decimal.max(billedNotReceived(item).minus(change?.stillExpected ?? 0), 0),
     );
   }
   return lines.flatMap((line) => {

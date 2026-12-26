@@ -15,11 +15,16 @@ type DetailInput = Omit<Parameters<typeof openExpectedCredit>[0], 'lines'> & {
       Parameters<typeof missingQuantity>[0] & {
         expected_credit?: Prisma.Decimal;
         purchase_order_item?:
-          | (DifferenceOrderItem & { purchase_invoice_lines?: unknown })
-          | null;
+          (DifferenceOrderItem & { purchase_invoice_lines?: unknown }) | null;
       }
   >;
 };
+
+function without<T extends object, K extends keyof T>(value: T, ...keys: K[]) {
+  const copy = { ...value };
+  for (const key of keys) delete copy[key];
+  return copy as Omit<T, K>;
+}
 
 /** What a draft must still decide before posting. */
 function draftDifferences(invoice: DetailInput) {
@@ -42,15 +47,15 @@ function draftDifferences(invoice: DetailInput) {
 
 /** Detail view of a bill with its differences, the goods still missing and the credit still expected. */
 export function toBilledGoodsDetail<T extends DetailInput>(invoice: T) {
-  const { vendorCreditNotes: _vendorCreditNotes, lines, ...rest } = invoice;
   return {
-    ...rest,
-    lines: lines.map((line) => {
-      const { purchase_order_item: item, ...own } = line;
-      const { purchase_invoice_lines: _billed, ...orderItem } = item ?? {};
+    ...without(invoice, 'vendorCreditNotes', 'lines'),
+    lines: invoice.lines.map((line) => {
+      const item = line.purchase_order_item;
       return {
-        ...own,
-        purchase_order_item: item ? orderItem : item,
+        ...line,
+        purchase_order_item: item
+          ? without(item, 'purchase_invoice_lines')
+          : item,
         missing_quantity: missingQuantity(line).toString(),
       };
     }),

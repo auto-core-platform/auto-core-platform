@@ -592,7 +592,9 @@ export async function executeUpdatePurchaseOrderItem(
         {
           itemId,
           stillExpected: Prisma.Decimal.max(
-            new Prisma.Decimal(updates.quantity).minus(poItem.quantity_received),
+            new Prisma.Decimal(updates.quantity).minus(
+              poItem.quantity_received,
+            ),
             0,
           ),
         },

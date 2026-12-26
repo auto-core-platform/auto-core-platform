@@ -170,31 +170,29 @@ export function calculateTotalDifference(documentTotal: string, grandTotal: numb
 /** An order line with nothing delivered and unbilled: it is billed before the goods (AUT-4594). */
 const isAwaitedOnly = (item: UnbilledReceiptItem) => item.quantityPending <= 0 && (item.quantityAwaited ?? 0) > 0
 
+/** Counts one order line into the summary of its order. */
+function addToSummary(summary: ReceiptSummary, item: UnbilledReceiptItem): void {
+  if (isAwaitedOnly(item)) summary.awaitedLineCount = (summary.awaitedLineCount ?? 0) + 1
+  else summary.lineCount += 1
+  summary.pendingQuantity += item.quantityPending
+  summary.pendingAmount += item.quantityPending * (item.lastUnitCost ?? 0)
+  if (!summary.units.includes(item.unit)) summary.units = [...summary.units, item.unit].sort()
+}
+
 export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): ReceiptSummary[] {
   const grouped = new Map<string, ReceiptSummary>()
 
   for (const item of unbilledItems) {
-    const existing = grouped.get(item.purchaseOrderId)
-    const pendingAmount = item.quantityPending * (item.lastUnitCost ?? 0)
-    const awaited = isAwaitedOnly(item) ? 1 : 0
-
-    if (existing) {
-      existing.lineCount += 1 - awaited
-      if (awaited) existing.awaitedLineCount = (existing.awaitedLineCount ?? 0) + 1
-      existing.pendingQuantity += item.quantityPending
-      existing.pendingAmount += pendingAmount
-      if (!existing.units.includes(item.unit)) existing.units = [...existing.units, item.unit].sort()
-    } else {
-      grouped.set(item.purchaseOrderId, {
-        id: item.purchaseOrderId,
-        number: item.purchaseOrderNumber,
-        lineCount: 1 - awaited,
-        ...(awaited ? { awaitedLineCount: 1 } : {}),
-        pendingQuantity: item.quantityPending,
-        pendingAmount,
-        units: [item.unit],
-      })
+    const summary = grouped.get(item.purchaseOrderId) ?? {
+      id: item.purchaseOrderId,
+      number: item.purchaseOrderNumber,
+      lineCount: 0,
+      pendingQuantity: 0,
+      pendingAmount: 0,
+      units: [],
     }
+    addToSummary(summary, item)
+    grouped.set(item.purchaseOrderId, summary)
   }
 
   return Array.from(grouped.values()).sort((a, b) => a.number.localeCompare(b.number))

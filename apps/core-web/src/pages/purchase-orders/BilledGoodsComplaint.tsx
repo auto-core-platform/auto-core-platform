@@ -34,6 +34,19 @@ export function useBilledGoodsComplaint() {
   };
 }
 
+/** Runs a line save; refused for billed goods, the complaint is offered and repeats it with the flag. */
+export async function saveOfferingComplaint(
+  save: (complaintForBilledGoods?: boolean) => Promise<void>,
+  offer: ReturnType<typeof useBilledGoodsComplaint>["offer"],
+): Promise<void> {
+  try {
+    await save();
+  } catch (error: unknown) {
+    offer(error, () => void save(true).catch(() => undefined));
+    throw error;
+  }
+}
+
 export function BilledGoodsComplaintDialog({
   complaint,
 }: {

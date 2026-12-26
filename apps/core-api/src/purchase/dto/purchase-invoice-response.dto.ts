@@ -419,7 +419,8 @@ export class UnbilledReceiptItemDto {
   quantityPending!: number;
 
   @ApiProperty({
-    description: 'Ordered, not yet delivered and not billed (bill before goods).',
+    description:
+      'Ordered, not yet delivered and not billed (bill before goods).',
   })
   quantityAwaited!: number;
 

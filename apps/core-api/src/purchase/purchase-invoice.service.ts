@@ -169,7 +169,19 @@ export class PurchaseInvoiceService {
           row.quantityAwaited > 0 ||
           row.onCurrentInvoice,
       )
-      .map(({ onCurrentInvoice: _onCurrentInvoice, ...row }) => row);
+      .map((row) => ({
+        purchaseOrderItemId: row.purchaseOrderItemId,
+        purchaseOrderId: row.purchaseOrderId,
+        purchaseOrderNumber: row.purchaseOrderNumber,
+        catalogItemId: row.catalogItemId,
+        catalogItemName: row.catalogItemName,
+        quantityReceived: row.quantityReceived,
+        quantityInvoiced: row.quantityInvoiced,
+        quantityPending: row.quantityPending,
+        quantityAwaited: row.quantityAwaited,
+        lastUnitCost: row.lastUnitCost,
+        unit: row.unit,
+      }));
   }
 
   private async assertVendorExists(tenantId: string, vendorId: string) {

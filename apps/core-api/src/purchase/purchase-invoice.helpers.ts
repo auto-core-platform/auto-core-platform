@@ -1,7 +1,4 @@
-import {
-  BadRequestException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { LegalEntityCountry, Prisma, PurchaseTaxCode } from '@prisma/client';
 
 import type { PrismaService } from '../prisma/prisma.service.js';

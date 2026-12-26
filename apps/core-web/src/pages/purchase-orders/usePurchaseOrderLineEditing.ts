@@ -5,7 +5,7 @@ import { useUpdatePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave";
 import { formatQuantity, formatQuantityInput } from "@/lib/format";
-import { useBilledGoodsComplaint } from "./BilledGoodsComplaint";
+import { saveOfferingComplaint, useBilledGoodsComplaint } from "./BilledGoodsComplaint";
 import { checkQuantity } from "./quantity-input";
 import { useLineSaveGate } from "./use-line-save-gate";
 
@@ -67,12 +67,7 @@ export function usePurchaseOrderLineEditing(
           toast.success(t("purchaseOrders.detail.toast.quantityUpdated", { qty: formatQuantity(snapshot.quantity) }))
         }
       }
-      try {
-        await save()
-      } catch (error: unknown) {
-        offerComplaintRef.current(error, () => void save(true).catch(() => undefined))
-        throw error
-      }
+      await saveOfferingComplaint(save, offerComplaintRef.current)
     },
     [id, confirmSave, record, t],
   )
