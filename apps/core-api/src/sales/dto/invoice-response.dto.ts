@@ -5,6 +5,7 @@ import {
   PriceSource,
   InvoiceStatus,
   InvoiceTaxMode,
+  InvoiceTaxCase,
 } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import {
@@ -320,6 +321,13 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
     required: false,
   })
   tax_mode?: InvoiceTaxMode;
+
+  /** AUT-3330: the Steuerfall; DOMESTIC unless a person confirmed another one. */
+  @ApiPropertyOptional({
+    enum: InvoiceTaxCase,
+    enumName: 'InvoiceTaxCase',
+  })
+  tax_case?: InvoiceTaxCase;
 
   @ApiProperty({
     enum: DiscountType,

@@ -18,6 +18,7 @@ import {
 } from '../../workshop/workshop-estimate-lines.helpers.js';
 import { ORDER_LINES_SELECT } from '../../workshop/workshop-estimate-overrun-sync.js';
 import { loadEstimatePricing } from '../../workshop/workshop-estimate-pricing.js';
+import { ordersPaidByWhere } from '../../invoices/payer/order-payer.js';
 
 const ISSUED_INVOICES: InvoiceStatus[] = [
   InvoiceStatus.ISSUED,
@@ -107,10 +108,7 @@ async function openWorkshopOrders(
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       status: { in: CONFIRMED_WORKSHOP_ORDERS },
       // The payer counts, not the driver or owner of the car.
-      OR: [
-        { bill_to_customer_id: payerId },
-        { bill_to_customer_id: null, customer_id: payerId },
-      ],
+      ...ordersPaidByWhere(payerId),
       invoices: {
         none: { customer_id: payerId, status: { in: ISSUED_INVOICES } },
       },

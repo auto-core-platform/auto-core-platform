@@ -19,6 +19,15 @@ describe('labor-time', () => {
     ).toBeCloseTo(0.6)
   })
 
+  it('takes the planned hours of a fixed-price line, not its quantity (AUT-4352)', () => {
+    expect(
+      plannedLaborHours([
+        { id: '1', type: 'LABOR', description: 'a', qty: 1, plannedHours: 2.5, blocksCompletion: false },
+        { id: '2', type: 'LABOR', description: 'b', qty: 1, plannedHours: 0, blocksCompletion: false },
+      ]),
+    ).toBe(2.5)
+  })
+
   it('ticks live only while running', () => {
     expect(liveLaborMinutes(10, true, 0, 3 * 60_000 + 500)).toBe(13)
     expect(liveLaborMinutes(10, false, 0, 3 * 60_000)).toBe(10)

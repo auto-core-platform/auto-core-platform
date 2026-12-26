@@ -116,6 +116,76 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  describe('AUT-2937: short numbers, plate and order number', () => {
+    const reasonsOf = async (transferId: string, invoiceId: string) => {
+      const response = await listSuggestions(transferId).expect(200);
+      const hit = response.body.data.find(
+        (row: { invoiceId: string }) => row.invoiceId === invoiceId,
+      );
+      return (hit?.reasons ?? []).map(({ code }: { code: string }) => code);
+    };
+
+    it('counts "Rechnung 76" and "Re 76" for one open invoice, not "76" alone, and only "check" for two years', async () => {
+      const invoice = await fixture.invoice('RE-2026-0076', 761);
+      for (const purpose of ['Rechnung 76', 'Re 76']) {
+        const transfer = await fixture.transfer(purpose, 761);
+        expect(await reasonsOf(transfer.id, invoice.id)).toContain(
+          'INVOICE_NO_IN_REFERENCE',
+        );
+      }
+      const bare = await fixture.transfer('76', 761);
+      expect(await reasonsOf(bare.id, invoice.id)).not.toContain(
+        'INVOICE_NO_IN_REFERENCE',
+      );
+
+      await fixture.invoice('RE-2025-0076', 761);
+      const ambiguous = await fixture.transfer('Rechnung 76', 761);
+      const codes = await reasonsOf(ambiguous.id, invoice.id);
+      expect(codes).toContain('INVOICE_NO_AMBIGUOUS');
+      expect(codes).not.toContain('INVOICE_NO_IN_REFERENCE');
+    });
+
+    it('scores and finds an invoice by plate, order number and "2026/0035"', async () => {
+      const invoice = await fixture.invoice('RE-2026-0035', 351);
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: invoice.customer_id,
+          make: 'VW',
+          model: 'Golf',
+          year: 2020,
+          plate: 'W-123UA',
+          plate_normalized: 'W123UA',
+        },
+      });
+      const order = await prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: fixture.site.id,
+          order_number: 'WO-2026-0010',
+          vehicle_id: vehicle.id,
+        },
+      });
+      await prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { vehicle_id: vehicle.id, workshop_order_id: order.id },
+      });
+
+      const transfer = await fixture.transfer('W 123 UA WO-2026-0010', 351);
+      expect(await reasonsOf(transfer.id, invoice.id)).toEqual(
+        expect.arrayContaining(['PLATE_IN_REFERENCE', 'ORDER_NO_IN_REFERENCE']),
+      );
+      for (const q of ['W-123UA', 'WO-2026-0010', '2026/0035']) {
+        const found = await request(app.getHttpServer())
+          .get(`${path(transfer.id)}/candidates`)
+          .query({ q })
+          .set('Authorization', admin)
+          .expect(200);
+        expect(candidateIds(found.body)).toContain(invoice.id);
+      }
+    });
+  });
+
   it('AUT-2918: names customer and dates, and lists equal scores oldest due date first', async () => {
     const customer = await prisma.customer.create({
       data: {

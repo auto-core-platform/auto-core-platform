@@ -1,3 +1,4 @@
+import { isTaxFreeCase } from '../invoices/tax-case/tax-case.js';
 import {
   revenueGroupColumns,
   type DefaultRevenueGroups,
@@ -220,8 +221,13 @@ export function buildFinalizeFigures(
   }
   const inputVat = deductibleInputVat(purchasePrice, tax.basis, taxRate);
   const basis = costBasisOfCurrentCycle(entries).sub(inputVat);
+  // AUT-3330: a tax-free case bills the agreed price without VAT; margin sales cannot take one.
+  const salesTaxRate =
+    tax.standard && isTaxFreeCase(sale.tax_case)
+      ? new Prisma.Decimal(0)
+      : taxRate;
   const vat = tax.standard
-    ? vatInGross(sale.sale_price, taxRate)
+    ? vatInGross(sale.sale_price, salesTaxRate)
     : marginVatGross(
         sale.sale_price.sub(tradeInExcess),
         purchasePrice,
@@ -232,7 +238,7 @@ export function buildFinalizeFigures(
     basis,
     inputVat,
     purchasePrice,
-    taxRate,
+    taxRate: salesTaxRate,
     vat,
     net: sale.sale_price.sub(vat),
     // An unknown model year is left out, never printed as 0 (AUT-4384).
@@ -335,7 +341,8 @@ export function buildVehicleSaleInvoiceData(input: {
   posted: Pick<
     FinalizeSale,
     'customer_id' | 'vehicle_id' | 'id' | 'handed_over_at'
-  >;
+  > &
+    Partial<Pick<FinalizeSale, 'tax_case' | 'tax_case_evidence'>>;
   ownership: { siteId: string; legalEntityId: string };
   invoiceDate: Date;
   dueDate: Date;
@@ -359,6 +366,12 @@ export function buildVehicleSaleInvoiceData(input: {
     customer_id: input.posted.customer_id,
     vehicle_id: input.posted.vehicle_id,
     vehicle_sale_id: input.posted.id,
+    ...(input.posted.tax_case
+      ? {
+          tax_case: input.posted.tax_case,
+          tax_case_evidence: input.posted.tax_case_evidence ?? undefined,
+        }
+      : {}),
     site_id: input.ownership.siteId,
     legal_entity_id: input.ownership.legalEntityId,
     currency: 'EUR',

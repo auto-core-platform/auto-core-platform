@@ -23,6 +23,7 @@ const BOOL_COLUMNS = new Set([
 const MONEY_COLUMNS = new Set([
   'standard_aw',
   'hourly_rate',
+  'fixed_price_net',
   'unit_cost',
   'retail_price',
   'cost_price',

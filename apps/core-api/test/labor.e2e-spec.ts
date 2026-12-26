@@ -613,6 +613,7 @@ describe('Labor Module (e2e)', () => {
       expect(preview.body).toEqual({
         count: 1,
         changedCount: 1,
+        skippedFixedPriceCount: 0,
         applied: false,
       });
       const untouched = await prisma.laborOperation.findFirstOrThrow({
@@ -653,6 +654,55 @@ describe('Labor Module (e2e)', () => {
         .set('Authorization', techBearer)
         .send(body)
         .expect(403);
+    });
+
+    it('AUT-4352: stores a fixed or free price, resolves it and leaves it alone on a rate change', async () => {
+      const create = async (suffix: string, fixedPriceNet: number) => {
+        const res = await request(app.getHttpServer())
+          .post('/api/labor/operations')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            code: `${PREFIX}fixed-${suffix}`,
+            description: 'Fixed',
+            standardAw: 0,
+            hourlyRate: 95,
+            fixedPriceNet,
+          })
+          .expect(201);
+        return (res.body as { id: string }).id;
+      };
+      const fixedId = await create('price', 49);
+      const freeId = await create('free', 0);
+
+      for (const [id, price] of [
+        [fixedId, 49],
+        [freeId, 0],
+      ] as const) {
+        const resolved = await request(app.getHttpServer())
+          .get(`/api/labor/operations/${id}/resolved`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        expect(resolved.body).toMatchObject({ fixedPriceNet: price });
+      }
+
+      const bulk = await request(app.getHttpServer())
+        .post('/api/labor/operations/bulk-rate')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ hourlyRate: 130, search: `${PREFIX}fixed-` })
+        .expect(201);
+      expect(bulk.body).toEqual({
+        count: 2,
+        changedCount: 0,
+        skippedFixedPriceCount: 2,
+        applied: true,
+      });
+
+      const removed = await request(app.getHttpServer())
+        .patch(`/api/labor/operations/${fixedId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ fixedPriceNet: null })
+        .expect(200);
+      expect(removed.body).toMatchObject({ fixedPriceNet: null });
     });
 
     it('rejects a non-positive rate', async () => {

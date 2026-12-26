@@ -166,6 +166,7 @@ export type AccountingProfileReadiness = {
 }
 
 export type AccountingSerializerParams = {
+  bookingRowsPerLine?: boolean | null
   /** Expense account for incoming bills (DATEV and RZL), 1 to 9 digits. */
   purchaseExpenseAccount?: string | null
   /** AUT-3274: expense account per cost type of bill lines. */
@@ -200,6 +201,10 @@ export type AccountingSerializerParams = {
       vat20?: string | null
       vat13?: string | null
       vat10?: string | null
+      icSupply?: string | null
+      reverseCharge?: string | null
+      export?: string | null
+      thirdCountryService?: string | null
     }
   }
   datev?: {

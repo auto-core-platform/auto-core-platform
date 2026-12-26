@@ -112,6 +112,17 @@ vi.mock('@/api/employees', () => ({
   useEmployeeOpenOrders: () => ({ data: { count: 0, orders: [] }, isLoading: false, isError: false }),
 }))
 
+// A company with one site: nothing about sites is shown (EmployeeTable.site.test.tsx covers two).
+vi.mock('@/api/sites', () => ({
+  useSiteDirectory: () => ({ data: [] }),
+  useMySites: () => ({ data: [] }),
+}))
+
+vi.mock('@/api/auth-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/auth-session')>()),
+  useAuthSession: () => ({ data: undefined }),
+}))
+
 vi.mock('@/api/tenant-members', () => ({
   useTenantMembers: vi.fn(),
 }))

@@ -179,7 +179,11 @@ export class WorkshopCapacityService {
                   tenant_id: tenantId,
                   type: WorkshopLineItemType.LABOR,
                 },
-                select: { quantity: true },
+                select: {
+                  quantity: true,
+                  is_fixed_price: true,
+                  standard_aw: true,
+                },
               },
             },
           },

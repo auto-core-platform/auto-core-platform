@@ -12,6 +12,8 @@ export type EmployeeLeaveSummary = {
   leaveCountry: 'AT' | 'DE';
   leaveEntitlementMonths: number;
   leaveRaiseMinutes: number | null;
+  homeSiteId?: string | null;
+  homeSiteName?: string | null;
 };
 
 export type EmployeeAccount = {
@@ -113,6 +115,8 @@ export function mapEmployee(
     leaveServiceFrom: employee.leave_service_from
       ? employee.leave_service_from.toISOString().slice(0, 10)
       : null,
+    homeSiteId: leaveSummary.homeSiteId ?? null,
+    homeSiteName: leaveSummary.homeSiteName ?? null,
     leaveCountry: leaveSummary.leaveCountry,
     leaveEntitlementMonths: leaveSummary.leaveEntitlementMonths,
     leaveRaiseMinutes: leaveSummary.leaveRaiseMinutes,

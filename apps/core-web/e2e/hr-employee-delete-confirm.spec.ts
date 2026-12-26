@@ -32,6 +32,7 @@ async function mockEmployees(
   conflictBody: unknown = { message: 'Conflict' },
   openOrders: unknown[] = [],
   restoredOrderCount = 0,
+  sites: unknown[] = [],
 ) {
   const rows = [employee('e1', 'Anna Aktiv', true), employee('e2', 'Ivo Inaktiv', false), employee('e3', 'Mia Mechanikerin', true)]
   for (const path of ['/api/me/sites', '/api/saved-views']) {
@@ -41,7 +42,7 @@ async function mockEmployees(
     route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })),
   )
   await page.route(/\/api\/employees\/e1\/open-orders$/, (route) =>
-    route.fulfill(json({ count: openOrders.length, orders: openOrders })),
+    route.fulfill(json({ count: openOrders.length, orders: openOrders, sites })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: rows, meta: { total: 3, page: 1, limit: 100, pageCount: 1 } })),
@@ -53,8 +54,8 @@ async function mockEmployees(
       return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify(conflictBody) })
     }
     if (request.method() === 'DELETE') return route.fulfill(json({ id: 'e2', deleted: true }))
-    const body = JSON.parse(request.postData() ?? '{}') as { reassignOpenOrdersTo?: string; restoreOrderIds?: string[] }
-    if (body.reassignOpenOrdersTo !== undefined) {
+    const body = JSON.parse(request.postData() ?? '{}') as { reassignOpenOrdersTo?: string; reassignOpenOrdersBySite?: unknown[]; restoreOrderIds?: string[] }
+    if (body.reassignOpenOrdersTo !== undefined || body.reassignOpenOrdersBySite !== undefined) {
       const ids = (openOrders as { id: string }[]).map((order) => order.id)
       return route.fulfill(json({ ...rows[0], reassignedOrderIds: ids }))
     }
@@ -242,6 +243,41 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     }
   })
 }
+
+test.describe('Employee deactivate with orders at two sites de-375', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('AUT-3044: one picker per site and the confirm button stays reachable', async ({ page }, testInfo) => {
+    const errors = watchErrors(page)
+    const calls: string[] = []
+    const orders = [
+      { id: 'o1', orderNumber: 'A-1', status: 'SCHEDULED', siteId: 's1' },
+      { id: 'o2', orderNumber: 'A-2', status: 'INTAKE', siteId: 's2' },
+    ]
+    const sites = [
+      { siteId: 's2', name: 'Graz', mechanicIds: [] },
+      { siteId: 's1', name: 'Wien', mechanicIds: ['e3'] },
+    ]
+    await mockEmployees(page, calls, false, undefined, orders, 0, sites)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+
+    await openRowMenu(page, 'Anna Aktiv')
+    await menuItem(page, 'Deaktivieren').click()
+    const dialog = page.getByTestId('employee-deactivate-dialog')
+    await expect(dialog.getByRole('combobox')).toHaveCount(2)
+    await expect(dialog).toContainText('Kein Mechaniker an diesem Standort.')
+    await dialog.getByRole('combobox', { name: 'Übergeben an – Wien (1)' }).click()
+    await page.getByRole('option', { name: 'Mia Mechanikerin' }).click()
+    const confirm = dialog.getByRole('button', { name: 'Deaktivieren' })
+    await confirm.scrollIntoViewIfNeeded()
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('employee-deactivate-two-sites-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await confirm.click()
+    await expect.poll(() => calls.join()).toContain('"reassignOpenOrdersBySite"')
+    expect(errors).toEqual([])
+  })
+})
 
 /** AUT-2263: stateful backend, so undo, reload, toast expiry and delete-after-deactivate are checked against real list state. */
 async function mockStatefulEmployees(page: Page, deleted: { value: boolean }, calls: string[]) {

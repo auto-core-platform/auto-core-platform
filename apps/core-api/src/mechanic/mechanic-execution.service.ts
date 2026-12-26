@@ -268,6 +268,8 @@ export class MechanicExecutionService {
             description: true,
             requested_text: true,
             quantity: true,
+            is_fixed_price: true,
+            standard_aw: true,
             part_execution_status: true,
             catalog_item_id: true,
           },

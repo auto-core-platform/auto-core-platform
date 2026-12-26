@@ -687,6 +687,30 @@ describe('useEmployeeTableActions handleDeactivate', () => {
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data })
   })
 
+  it('AUT-3044: hands over per site and undoes with the same entries', async () => {
+    vi.mocked(toast.success).mockClear()
+    const bySite = [{ siteId: 'wien', mechanicId: 'emp-2' }]
+    const mutateAsync = vi.fn().mockResolvedValue({ reassignedOrderIds: ['o1'] })
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1', bySite)
+    })
+    expect(mutateAsync).toHaveBeenLastCalledWith({
+      id: 'emp-1',
+      data: { isActive: false, reassignOpenOrdersBySite: bySite },
+    })
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+    })
+
+    expect(mutateAsync).toHaveBeenLastCalledWith({
+      id: 'emp-1',
+      data: { isActive: true, restoreOrderIds: ['o1'], restoreFromBySite: bySite },
+    })
+  })
+
   it('shows an error toast and no undo when deactivating fails', async () => {
     vi.mocked(toast.success).mockClear()
     vi.mocked(toast.error).mockClear()

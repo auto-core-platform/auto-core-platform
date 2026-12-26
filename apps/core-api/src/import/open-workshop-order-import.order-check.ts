@@ -36,7 +36,7 @@ import {
 import {
   customerRateSelect,
   runningWarrantyWhere,
-} from '../invoices/warranty-payer.helpers.js';
+} from '../invoices/payer/third-party-payer.js';
 
 const TYPE = ImportEntityType.OPEN_WORKSHOP_ORDER;
 const ROW_PAGE = 1_000;

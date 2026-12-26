@@ -1,4 +1,5 @@
 import { escapeLike } from '../common/utils/like-escape.util.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -23,8 +24,60 @@ const CANDIDATE_LIMIT = 20;
 const SCAN_PAGE_SIZE = 200;
 const MAX_SCAN_PAGES = 10;
 
+/** "2026/0035" is also looked up as "2026-0035". */
+function numberSpellings(word: string): string[] {
+  const separated = /^\p{L}*[-/.]?\d+(?:[-/.]\d+)+$/u.test(word);
+  return separated ? [...new Set([word, word.replace(/[/.]/gu, '-')])] : [word];
+}
+
+const containing = (value: string) => ({
+  contains: escapeLike(value),
+  mode: Prisma.QueryMode.insensitive,
+});
+
+/** One word of the query: invoice number, order number or customer name. */
+function wordWhere(word: string, tenantId: string): Prisma.InvoiceWhereInput {
+  const name = containing(word);
+  return {
+    OR: [
+      ...numberSpellings(word).flatMap((spelling) => {
+        const number = containing(spelling);
+        const order = { tenant_id: tenantId, order_number: number };
+        return [
+          { invoice_number: number },
+          { workshop_order: { is: order } },
+          { sales_order: { is: order } },
+        ];
+      }),
+      {
+        customer: {
+          OR: [
+            { company_name: name },
+            { first_name: name },
+            { last_name: name },
+          ],
+        },
+      },
+    ],
+  };
+}
+
+/** The whole query as a licence plate, so "W 123 UA" works too. */
+function plateWhere(
+  q: string,
+  tenantId: string,
+): Prisma.InvoiceWhereInput | null {
+  const plate = normalizePlate(q);
+  if (!plate || plate.length < 3 || !/\d/u.test(plate)) return null;
+  return {
+    vehicle: {
+      is: { tenant_id: tenantId, plate_normalized: containing(plate) },
+    },
+  };
+}
+
 /** Text search is pushed to the database; amount search compares computed balances in memory. */
-export function candidateSearch(raw: string) {
+export function candidateSearch(raw: string, tenantId: string) {
   const q = raw.trim();
   const parsed = parseSearchAmount(q);
   if (parsed !== null) {
@@ -38,31 +91,10 @@ export function candidateSearch(raw: string) {
     };
   }
   const words = q.split(/\s+/).filter(Boolean);
-  return {
-    filter: {
-      AND: words.map((word) => {
-        const contains = {
-          contains: escapeLike(word),
-          mode: Prisma.QueryMode.insensitive,
-        };
-        return {
-          OR: [
-            { invoice_number: contains },
-            {
-              customer: {
-                OR: [
-                  { company_name: contains },
-                  { first_name: contains },
-                  { last_name: contains },
-                ],
-              },
-            },
-          ],
-        };
-      }),
-    } satisfies Prisma.InvoiceWhereInput,
-    matches: () => true,
-  };
+  const text = { AND: words.map((word) => wordWhere(word, tenantId)) };
+  const plate = plateWhere(q, tenantId);
+  const filter: Prisma.InvoiceWhereInput = plate ? { OR: [text, plate] } : text;
+  return { filter, matches: () => true };
 }
 
 @Injectable()
@@ -85,7 +117,7 @@ export class BankCandidatesService {
     if (!allocatable) return { data: [] };
     const { access, transfer, available } = allocatable;
 
-    const { filter, matches } = candidateSearch(query);
+    const { filter, matches } = candidateSearch(query, transfer.tenant_id);
     const found: BankInvoice[] = [];
     let afterId: string | undefined;
     for (let page = 0; page < MAX_SCAN_PAGES; page += 1) {

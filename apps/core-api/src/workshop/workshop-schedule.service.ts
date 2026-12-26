@@ -418,7 +418,12 @@ export class WorkshopScheduleService {
           select: {
             line_items: {
               where: { tenant_id: tenantId, type: 'LABOR' },
-              select: { type: true, quantity: true },
+              select: {
+                type: true,
+                quantity: true,
+                is_fixed_price: true,
+                standard_aw: true,
+              },
             },
           },
         },

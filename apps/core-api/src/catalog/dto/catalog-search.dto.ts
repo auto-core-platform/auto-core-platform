@@ -48,6 +48,13 @@ export class CatalogLaborSearchItemDto {
   @ApiProperty()
   hourlyRate!: number;
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    description: 'Fixed price of the operation; absent without one',
+  })
+  fixedPriceNet?: number;
+
   @ApiProperty({ type: String, nullable: true })
   categoryName!: string | null;
 }

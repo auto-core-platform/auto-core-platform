@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
-import { PAID_BY_THIRD_PARTY } from '../invoices/warranty-payer.helpers.js';
+import { PAID_BY_THIRD_PARTY } from '../invoices/payer/third-party-payer.js';
 
 export const SPLIT_INVOICING_DISABLED_CODE = 'SPLIT_INVOICING_DISABLED';
 

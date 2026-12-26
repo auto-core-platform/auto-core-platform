@@ -138,6 +138,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'InvoicesController.getTaxCase': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'InvoicesController.setTaxCase': op(
+    'invoice.draft.edit',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'InvoicesController.issue': op('invoice.issue', BACK_OFFICE, 'site', [
     'fiscal_lock',
     'business_state',
@@ -505,6 +517,21 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningNoticeStatusController.history': op(
+    'finance.dunning.run',
+    ADMINS,
+    'tenant',
+  ),
+  'DunningNoticeStatusController.send': op(
+    'finance.dunning.approve',
+    ADMINS,
+    'tenant',
+  ),
+  'DunningNoticeStatusController.cancel': op(
+    'finance.dunning.approve',
+    ADMINS,
+    'tenant',
+  ),
   'DunningProposalController.dueSummary': op(
     'finance.dunning.read',
     ADMINS_ACCOUNTING,
@@ -573,6 +600,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'ReceivablesController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'RecapitulativeStatementController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
     'tenant',

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { assertAuthorizedScheduleSite } from './hr-work-schedule.guards.js';
 import { standardFullTimeScheduleDays } from './hr-work-schedule.standard-model.js';
 import type {
   ScheduleDayInput,
@@ -16,8 +18,11 @@ export class HrWorkScheduleSeeder {
     tenantId: string,
     employeeId: string,
     effectiveFrom: Date,
+    requestedSiteId?: string,
   ): Promise<ScheduleWithDays> {
-    const siteId = await this.resolveDefaultSiteId(transaction);
+    const siteId = requestedSiteId
+      ? await this.assertRequestedSite(transaction, tenantId, requestedSiteId)
+      : await this.resolveDefaultSiteId(transaction);
 
     return this.createScheduleVersion(
       transaction,
@@ -27,6 +32,17 @@ export class HrWorkScheduleSeeder {
       standardFullTimeScheduleDays(),
       siteId,
     );
+  }
+
+  /** A chosen site is checked like a manual site assignment. */
+  private async assertRequestedSite(
+    transaction: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+  ): Promise<string> {
+    await assertAuthorizedScheduleSite(this.siteContext, siteId);
+    await lockSitesAndAssertActive(transaction, tenantId, [siteId]);
+    return siteId;
   }
 
   /** The caller's active site, else their first authorized site, else none. */

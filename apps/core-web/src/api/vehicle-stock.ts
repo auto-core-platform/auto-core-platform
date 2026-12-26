@@ -546,7 +546,10 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
     last_name: string
     company_name?: string | null
     email?: string | null
+    address_country?: string | null
   } | null
+  /** AUT-3330: the Steuerfall; DOMESTIC unless a person confirmed another one. */
+  tax_case?: string
 }
 
 export type CreateVehiclePurchaseInput = {

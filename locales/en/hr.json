@@ -32,7 +32,9 @@
       "statusInactive": "Inactive",
       "statusAll": "All",
       "role": "Role",
-      "roleAll": "All roles"
+      "roleAll": "All roles",
+      "site": "Site",
+      "siteAll": "All sites"
     },
     "loadFailed": "Employees could not be loaded",
     "searchPlaceholder": "Search employees...",
@@ -48,6 +50,7 @@
     "columns": {
       "name": "Name",
       "role": "Role",
+      "site": "Site",
       "motherLanguage": "Mother Language",
       "active": "Active",
       "sortOrder": "Planner position",
@@ -61,6 +64,7 @@
       "name": "Name",
       "namePlaceholder": "Employee name",
       "role": "Role",
+      "site": "Site",
       "sortOrder": "Planner position",
       "motherLanguage": "Mother Language",
       "hireDate": "Hire date",
@@ -163,6 +167,9 @@
       "loading": "Loading orders …",
       "loadFailed": "Could not load open orders.",
       "handover": "Hand orders over to",
+      "handoverSite": "Hand over to – {{site}} ({{count}})",
+      "noSite": "No site",
+      "noSiteMechanic": "No mechanic at this site.",
       "unassign": "Remove assignment",
       "confirm": "Deactivate",
       "lockLogin": "Also lock access for {{email}}",

@@ -108,6 +108,8 @@ describe('employee.helpers', () => {
         loginActive: null,
         motherLanguageCode: 'en',
         hiredOn: '2024-05-10',
+        homeSiteId: null,
+        homeSiteName: null,
         leaveServiceFrom: null,
         leaveCountry: 'AT',
         leaveEntitlementMonths: 12,

@@ -1,3 +1,5 @@
+import { STEUERCODE_KEY_BY_TAX_CASE } from '../accounting-profile/accounting-profile.serializer-params.js';
+import type { TaxFreeCase } from '../accounting-profile/accounting-profile.types.js';
 import {
   isCustomerMoneyKind,
   isPlainBookingKind,
@@ -82,8 +84,11 @@ export function formatRzlTimestampUtc(createdAt: Date): string {
 export function resolveRzlSteuercode(
   taxRate: string,
   steuercodes: RzlSteuercodes,
+  taxCase?: TaxFreeCase,
 ): string {
-  const key = RZL_STEUERCODE_KEY_BY_TAX_RATE.get(Number(taxRate).toFixed(2));
+  const key = taxCase
+    ? STEUERCODE_KEY_BY_TAX_CASE[taxCase]
+    : RZL_STEUERCODE_KEY_BY_TAX_RATE.get(Number(taxRate).toFixed(2));
   const code = key ? steuercodes[key] : null;
   if (!code) {
     throw new Error(`No RZL Steuercode is configured for VAT rate ${taxRate}`);
@@ -221,7 +226,8 @@ export function buildRzlFibuImportBookingFields(
     KONTO: quoteRzlText(row.debtorAccount),
     GEGENKONTO: quoteRzlText(row.revenueAccount),
     STEUERCODE:
-      row.roundingSteuercode ?? resolveRzlSteuercode(row.taxRate, steuercodes),
+      row.roundingSteuercode ??
+      resolveRzlSteuercode(row.taxRate, steuercodes, row.taxCase),
     BUCHUNGSTEXT: quoteRzlText(row.bookingText),
     OP_BELEGNUMMER: quoteRzlText(opReference),
     OP_MODUS: unlinkedVendorCredit

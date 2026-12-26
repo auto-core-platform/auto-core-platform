@@ -3,8 +3,8 @@ import { CostBearer, ImportEntityType, type Prisma } from '@prisma/client';
 import {
   laborRateOf,
   pickCostBearerPayer,
-} from '../invoices/invoice-split.helpers.js';
-import { proposePayer } from '../invoices/warranty-payer.helpers.js';
+  proposePayer,
+} from '../invoices/payer/third-party-payer.js';
 import {
   toIsoDate,
   validRateSelect,

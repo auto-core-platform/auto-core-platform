@@ -436,7 +436,8 @@ describe('LaborService', () => {
     it('previews the count without writing (tenant-scoped, active only)', async () => {
       mockPrisma.laborOperation.count
         .mockResolvedValueOnce(143)
-        .mockResolvedValueOnce(140);
+        .mockResolvedValueOnce(5)
+        .mockResolvedValueOnce(135);
 
       const result = await service.bulkUpdateRate({
         hourlyRate: 105,
@@ -444,7 +445,15 @@ describe('LaborService', () => {
         dryRun: true,
       });
 
-      expect(result).toEqual({ count: 143, changedCount: 140, applied: false });
+      expect(result).toEqual({
+        count: 143,
+        changedCount: 135,
+        skippedFixedPriceCount: 5,
+        applied: false,
+      });
+      expect(mockPrisma.laborOperation.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({ fixed_price_net: { not: null } }),
+      });
       expect(mockPrisma.laborOperation.updateMany).not.toHaveBeenCalled();
       expect(mockPrisma.laborOperation.count).toHaveBeenCalledWith({
         where: expect.objectContaining({
@@ -457,8 +466,9 @@ describe('LaborService', () => {
 
     it('applies the rate to the filtered operations of the tenant', async () => {
       mockPrisma.laborOperation.count
-        .mockResolvedValueOnce(2)
-        .mockResolvedValueOnce(3);
+        .mockResolvedValueOnce(3)
+        .mockResolvedValueOnce(1)
+        .mockResolvedValueOnce(2);
       mockPrisma.laborOperation.updateMany.mockResolvedValue({ count: 2 });
 
       const result = await service.bulkUpdateRate({
@@ -466,12 +476,18 @@ describe('LaborService', () => {
         search: 'BRK',
       });
 
-      expect(result).toEqual({ count: 2, changedCount: 2, applied: true });
+      expect(result).toEqual({
+        count: 3,
+        changedCount: 2,
+        skippedFixedPriceCount: 1,
+        applied: true,
+      });
       expect(mockPrisma.laborOperation.updateMany).toHaveBeenCalledWith({
         where: expect.objectContaining({
           tenant_id: 'tenant-1',
           is_active: true,
           OR: expect.any(Array),
+          fixed_price_net: null,
           hourly_rate: { not: 105 },
         }),
         data: { hourly_rate: 105 },
@@ -484,7 +500,12 @@ describe('LaborService', () => {
 
       await expect(
         service.bulkUpdateRate({ hourlyRate: 105 }),
-      ).resolves.toEqual({ count: 0, changedCount: 0, applied: true });
+      ).resolves.toEqual({
+        count: 0,
+        changedCount: 0,
+        skippedFixedPriceCount: 0,
+        applied: true,
+      });
     });
   });
 

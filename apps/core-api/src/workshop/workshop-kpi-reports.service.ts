@@ -71,7 +71,12 @@ import {
   collectOpenEntries,
   openEntriesQuery,
 } from './workshop-kpi-open-entries.js';
-import { indexLineTypes, invoiceLineType } from './workshop-kpi-line-types.js';
+import {
+  indexFixedPriceHours,
+  indexLineTypes,
+  invoiceLineType,
+  soldHoursOf,
+} from './workshop-kpi-line-types.js';
 import {
   creditedHours,
   loadSplitHours,
@@ -82,6 +87,7 @@ import type {
   WorkshopKpiReportResponseDto,
   WorkshopKpiReportRowDto,
 } from './dto/workshop-kpi-reports.dto.js';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 
 const DEFAULT_SLOW_MOVER_DAYS = 90;
 const SLOW_MOVER_LIMIT = 10;
@@ -562,10 +568,13 @@ function invoiceAmounts(
   splitHours: SplitHours,
 ): InvoiceAmounts {
   const index = indexLineTypes(tasks);
+  const fixedHours = indexFixedPriceHours(tasks);
   const amounts = emptyAmounts();
   for (const item of items) {
     const lineNet = item.line_total ?? item.quantity.mul(item.unit_price);
-    const hours = splitHours.sold.get(item.id) ?? item.quantity;
+    const hours =
+      splitHours.sold.get(item.id) ??
+      soldHoursOf(item, item.quantity, fixedHours);
     addLine(amounts, invoiceLineType(item, index), lineNet, hours);
   }
   return scaleToDocumentNet(amounts, documentNet);
@@ -580,7 +589,7 @@ function laborHoursByMechanic(
     const taskHours = task.line_items
       .filter((line) => line.type === WorkshopLineItemType.LABOR)
       .reduce(
-        (total, line) => total.plus(line.quantity),
+        (total, line) => total.plus(laborLineHours(line)),
         new Prisma.Decimal(0),
       );
     const shares = splitTaskHours(
@@ -768,6 +777,7 @@ function creditNoteAmounts(
 ): InvoiceAmounts {
   const order = credit.original_invoice.workshop_order;
   const index = indexLineTypes(order?.tasks ?? []);
+  const fixedHours = indexFixedPriceHours(order?.tasks ?? []);
   const originals = new Map(
     credit.original_invoice.items.map((item) => [item.id, item]),
   );
@@ -778,7 +788,9 @@ function creditNoteAmounts(
     const net = new Prisma.Decimal(
       (item.snapshot as { net?: string | number } | null)?.net ?? 0,
     );
-    const hours = creditedHours(splitHours, credit.id, original.id, item);
+    const hours = creditedHours(splitHours, credit.id, original.id, {
+      quantity: soldHoursOf(original, item.quantity, fixedHours),
+    });
     addLine(amounts, invoiceLineType(original, index), net, hours);
   }
   return scaleToDocumentNet(amounts, credit.total_net);
