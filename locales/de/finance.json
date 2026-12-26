@@ -3146,6 +3146,7 @@
     "expectedCash": "Soll in der Kasse",
     "expectedHint": "Letzter Zählstand plus alle Bargeldbewegungen seither. Kann nicht unter 0,00 € fallen.",
     "entries": "Bewegungen",
+    "loadMore": "Mehr laden",
     "empty": "Noch keine Bewegungen",
     "noAcpRegister": "Dieser Standort hat keine ACP-Kasse.",
     "actions": {
@@ -3262,6 +3263,7 @@
       "safeShort": "Mehr als im Safe ist",
       "target": "Zielkasse wählen",
       "text": "Zweck oder Grund fehlt",
+      "voucher": "Beleg-Datei fehlt",
       "note": "Notiz zur Differenz fehlt",
       "customer": "Kunde fehlt",
       "document": "Nummer, Datum und Betrag ausfüllen",

@@ -15,9 +15,29 @@ import { CashRegisterSiteService } from '../cash-register-site.service.js';
 import { hasTse } from '../payment/register-context.service.js';
 import { hasReceipt } from '../payment/register-payment.view.js';
 import { BOOKED_STATES, expectedCash, safeBalance } from './cash-balance.js';
-import type { CashBookDto, CashBookEntryDto } from './cash-movement.dto.js';
+import type {
+  CashBookDto,
+  CashBookEntryDto,
+  CashBookQueryDto,
+} from './cash-movement.dto.js';
 
 const LIST_SIZE = 50;
+
+/** One more than a page, to know whether there are older rows. */
+function pageAfter(cursor: string | undefined) {
+  return {
+    take: LIST_SIZE + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+  };
+}
+
+function pageOf<Row extends { id: string }>(found: Row[]) {
+  const rows = found.slice(0, LIST_SIZE);
+  return {
+    rows,
+    nextCursor: found.length > LIST_SIZE ? rows[LIST_SIZE - 1].id : null,
+  };
+}
 
 const ENTRY_INCLUDE = {
   lines: {
@@ -121,7 +141,10 @@ export class CashBookService {
     private readonly actors: CashActorService,
   ) {}
 
-  async overview(siteId: string, registerId?: string): Promise<CashBookDto> {
+  async overview(
+    siteId: string,
+    { registerId, entriesCursor, safeCursor }: CashBookQueryDto = {},
+  ): Promise<CashBookDto> {
     const { tenantId, site } = await this.sites.loadSite(siteId);
     const mode = site.legal_entity.rksv_mode;
     const usesRegister =
@@ -142,14 +165,16 @@ export class CashBookService {
     const selected = registerId ?? registers[0]?.id ?? null;
     const db = this.prisma as unknown as Prisma.TransactionClient;
     const [entries, safeEntries, safe] = await Promise.all([
-      selected ? this.entries(tenantId, selected) : [],
+      selected ? this.entries(tenantId, selected, entriesCursor) : [],
       this.prisma.cashSafeEntry.findMany({
         where: { tenant_id: tenantId, site_id: siteId },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: LIST_SIZE,
+        ...pageAfter(safeCursor),
       }),
       safeBalance(db, tenantId, siteId),
     ]);
+    const movements = pageOf(entries);
+    const safeRows = pageOf(safeEntries);
     return {
       usesRegister,
       country: site.legal_entity.country_iso,
@@ -167,8 +192,10 @@ export class CashBookService {
       ),
       registerId: selected,
       safeBalance: safe.toFixed(2),
-      entries: entries.map(toEntry),
-      safeEntries: safeEntries.map((entry) => ({
+      entries: movements.rows.map(toEntry),
+      entriesNextCursor: movements.nextCursor,
+      safeEntriesNextCursor: safeRows.nextCursor,
+      safeEntries: safeRows.rows.map((entry) => ({
         id: entry.id,
         kind: entry.kind,
         amount: entry.amount.toFixed(2),
@@ -179,7 +206,7 @@ export class CashBookService {
     };
   }
 
-  private entries(tenantId: string, registerId: string) {
+  private entries(tenantId: string, registerId: string, cursor?: string) {
     return this.prisma.cashMovement.findMany({
       where: {
         tenant_id: tenantId,
@@ -187,7 +214,7 @@ export class CashBookService {
         signing_state: { in: BOOKED_STATES },
       },
       orderBy: { number: 'desc' },
-      take: LIST_SIZE,
+      ...pageAfter(cursor),
       include: ENTRY_INCLUDE,
     });
   }

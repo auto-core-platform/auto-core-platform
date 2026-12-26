@@ -9,6 +9,7 @@ import {
 } from '@/api/cash-book'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 import { generateId } from '@/lib/id'
@@ -48,6 +49,7 @@ function movementBlocker(kind: MovementKind, values: Values, book: CashBook, til
     }
   }
   if ((kind === 'expense' || kind === 'otherIncome') && !values.text.trim()) return 'text'
+  if (kind === 'expense' && !values.voucher) return 'voucher'
   return null
 }
 
@@ -57,14 +59,15 @@ function movementRequest(kind: MovementKind, values: Values, idempotencyKey: str
   if (kind === 'transfer') {
     const register = values.counterparty === 'REGISTER' ? { targetRegisterId: values.targetRegisterId } : {}
     const { direction, counterparty } = values
-    return { kind, body: { idempotencyKey, amount, direction, counterparty, ...register } }
+    return { kind: 'transfers', body: { idempotencyKey, amount, direction, counterparty, ...register } }
   }
   if (kind === 'private') {
     return { kind: 'private-movements', body: { idempotencyKey, amount, kind: values.privateKind } }
   }
   if (kind === 'expense') {
     const body = { idempotencyKey, amount, purpose: values.text.trim(), vatRate: values.vatRate as '0', ...approval }
-    return { kind, body, voucher: values.voucher }
+    // The blocker keeps the button disabled without a file.
+    return { kind: 'expenses', body, voucher: values.voucher! }
   }
   return { kind: 'other-income', body: { idempotencyKey, amount, reason: values.text.trim(), ...approval } }
 }
@@ -163,10 +166,13 @@ function ExpenseFields({ book, values, update }: Props & FieldProps) {
         onChange={(vatRate) => update({ vatRate })}
       />
       <div className="space-y-1">
-        <Label htmlFor={fileId}>{t('cashBook.movement.voucher')}</Label>
+        <Label htmlFor={fileId} className={REQUIRED_LABEL_CLASS}>
+          {t('cashBook.movement.voucher')}
+        </Label>
         <Input
           id={fileId}
           type="file"
+          aria-required
           accept="application/pdf,image/jpeg,image/png"
           className="min-h-11"
           onChange={(event) => update({ voucher: event.target.files?.[0] ?? null })}

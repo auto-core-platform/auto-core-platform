@@ -132,6 +132,16 @@ function timeBlocks(input: ReceiptInput): TypstBlock {
   };
 }
 
+/** A credit without a credit note names the invoice it stands on, never as a credit note. */
+function receiptEntryText(entry: ReceiptSnapshot['invoices'][number]): string {
+  const reference = `${entry.number} vom ${date(entry.date)}`;
+  if (!entry.refund) {
+    return `Zahlung zu Rechnung ${reference}, ${RECEIPT_TEXTS.vatHint}`;
+  }
+  if (entry.overpayment) return `Auszahlung Guthaben zu Rechnung ${reference}`;
+  return `Auszahlung zu Gutschrift ${reference}${entry.oldInvoice ? `, Rechnung ${entry.oldInvoice}` : ''}`;
+}
+
 function amountBlocks({ snapshot }: ReceiptInput): TypstBlock[] {
   const total = snapshot.tenders.reduce(
     (sum, tender) => sum + Math.round(Number(tender.amount) * 100),
@@ -148,11 +158,7 @@ function amountBlocks({ snapshot }: ReceiptInput): TypstBlock[] {
   return [
     { type: 'rule' },
     ...snapshot.invoices.flatMap((invoice): TypstBlock[] => [
-      line(
-        invoice.refund
-          ? `Auszahlung zu Gutschrift ${invoice.number} vom ${date(invoice.date)}${invoice.oldInvoice ? `, Rechnung ${invoice.oldInvoice}` : ''}`
-          : `Zahlung zu Rechnung ${invoice.number} vom ${date(invoice.date)}, ${RECEIPT_TEXTS.vatHint}`,
-      ),
+      line(receiptEntryText(invoice)),
       { type: 'totals', rows: [{ label: '', value: euro(invoice.amount) }] },
     ]),
     { type: 'rule' },

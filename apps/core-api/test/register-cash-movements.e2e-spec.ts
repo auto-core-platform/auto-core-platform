@@ -38,12 +38,15 @@ describe('German register cash movements (e2e)', () => {
 
   beforeAll(async () => {
     suite = await setupAccountingInvoiceSuite('aut4490', 'DE', (builder) =>
-      tse.configure(builder).overrideProvider(PdfStorage).useValue({
-        publishImmutableObject: (input: { key: string }) => {
-          storedVouchers.push(input.key);
-          return Promise.resolve();
-        },
-      }),
+      tse
+        .configure(builder)
+        .overrideProvider(PdfStorage)
+        .useValue({
+          publishImmutableObject: (input: { key: string }) => {
+            storedVouchers.push(input.key);
+            return Promise.resolve();
+          },
+        }),
     );
     const site = await suite.tenantPrisma.site.findFirstOrThrow({
       where: { tenant_id: suite.tenant.tenantId, id: suite.siteId },
@@ -470,13 +473,15 @@ describe('German register cash movements (e2e)', () => {
     const stored = await movement(row.cash_movement_id!);
     expect(stored.signing_state).toBe('SIGNED');
     expect(stored.tenders[0].amount.toFixed(2)).toBe('-30.00');
+    // No credit note: the receipt must not call the invoice one.
+    expect(stored.request_body).toMatchObject({
+      invoices: [expect.objectContaining({ overpayment: true })],
+    });
     expect((await book()).cash).toBe('70.00');
 
     // Correcting the refund at the register makes the credit available again.
     await request(suite.app.getHttpServer())
-      .post(
-        `/api/sites/${suite.siteId}/register-payments/${stored.id}/correct`,
-      )
+      .post(`/api/sites/${suite.siteId}/register-payments/${stored.id}/correct`)
       .set('Authorization', `Bearer ${suite.authToken}`)
       .send({ idempotencyKey: randomUUID(), reason: 'Falsch' })
       .expect(200);
@@ -512,6 +517,161 @@ describe('German register cash movements (e2e)', () => {
     }).expect(201);
   });
 
+  /** An invoice paid in full and then credited in full by a finalized credit note. */
+  async function creditedInvoice() {
+    const invoice = await suite.createInvoice(true, 50);
+    const where = { id: invoice.id, tenant_id: suite.tenant.tenantId };
+    const row = await suite.tenantPrisma.invoice.findFirstOrThrow({ where });
+    await suite.tenantPrisma.payment.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        invoice_id: invoice.id,
+        site_id: suite.siteId,
+        legal_entity_id: row.legal_entity_id!,
+        status: PaymentStatus.SETTLED,
+        method: PaymentMethod.CASH,
+        amount: Number(invoice.total_gross).toFixed(2),
+        currency: 'EUR',
+        idempotency_key: `credited:${randomUUID()}`,
+        request_hash: 'credit-seed',
+      },
+    });
+    await suite.tenantPrisma.invoice.update({
+      where,
+      data: { status: InvoiceStatus.PAID },
+    });
+    const draft = await request(suite.app.getHttpServer())
+      .post(`/api/invoices/${invoice.id}/credit-notes`)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .send({ date: viennaToday(), reason: 'Ruecknahme', mode: 'FULL' })
+      .expect(201);
+    const { id } = draft.body as { id: string };
+    await request(suite.app.getHttpServer())
+      .post(`/api/credit-notes/${id}/finalize`)
+      .set('Authorization', `Bearer ${suite.authToken}`)
+      .send({ expectedVersion: 1, idempotencyKey: `credit-${randomUUID()}` })
+      .expect(201);
+    const creditNote = await suite.tenantPrisma.creditNote.findFirstOrThrow({
+      where: { id, tenant_id: suite.tenant.tenantId },
+    });
+    return {
+      invoiceId: invoice.id,
+      invoiceNumber: row.invoice_number,
+      creditNote,
+    };
+  }
+
+  it('case 14: WHEN the credit of a finalized credit note is paid out THEN the movement and the receipt name it', async () => {
+    await tillAt(100);
+    const { invoiceId, invoiceNumber, creditNote } = await creditedInvoice();
+
+    await creditPayout(invoiceId, {
+      payoutWay: 'CASH',
+      registerId,
+    }).expect(201);
+
+    const row = await suite.tenantPrisma.payment.findFirstOrThrow({
+      where: {
+        tenant_id: suite.tenant.tenantId,
+        invoice_id: invoiceId,
+        method: PaymentMethod.CREDIT_REFUND,
+      },
+    });
+    const stored = await movement(row.cash_movement_id!);
+    expect(stored.lines[0]).toMatchObject({
+      credit_note_id: creditNote.id,
+      invoice_id: null,
+    });
+    expect(stored.request_body).toMatchObject({
+      invoices: [
+        {
+          number: creditNote.credit_number,
+          refund: true,
+          oldInvoice: invoiceNumber,
+        },
+      ],
+    });
+  });
+
+  it('WHEN a payout is refused because the till is short THEN the same request succeeds once it covers it', async () => {
+    const invoiceId = await creditOf30(PaymentMethod.CASH);
+    const body = {
+      idempotencyKey: randomUUID(),
+      payoutWay: 'CASH',
+      registerId,
+    };
+    await tillAt(0);
+
+    const refused = await creditPayout(invoiceId, body).expect(422);
+    expect(refused.body.code).toBe('CASH_BELOW_ZERO');
+    await tillAt(100);
+    await creditPayout(invoiceId, body).expect(201);
+
+    expect((await book()).cash).toBe('70.00');
+  });
+
+  it('WHEN a correction is refused because the till is short THEN the same request succeeds once it covers it', async () => {
+    await tillAt(0);
+    const booked = await post(at('/other-income'), {
+      idempotencyKey: randomUUID(),
+      amount: '50.00',
+      reason: 'Schrott',
+    }).expect(200);
+    await tillAt(0);
+    const [movementId] = (booked.body as { ids: string[] }).ids;
+    const body = { idempotencyKey: randomUUID(), reason: 'Falsch' };
+    const correct = () =>
+      request(suite.app.getHttpServer())
+        .post(
+          `/api/sites/${suite.siteId}/register-payments/${movementId}/correct`,
+        )
+        .set('Authorization', `Bearer ${suite.authToken}`)
+        .send(body);
+
+    const refused = await correct().expect(422);
+    expect(refused.body.code).toBe('CASH_BELOW_ZERO');
+    await tillAt(50);
+    await correct().expect(200);
+
+    expect((await book()).cash).toBe('0.00');
+  });
+
+  it('WHEN there are more safe entries than one page THEN the older ones follow the cursor', async () => {
+    type Page = {
+      safeBalance: string;
+      entries: { id: string }[];
+      safeEntries: { id: string }[];
+      safeEntriesNextCursor: string | null;
+    };
+    const page = async (query = '') =>
+      (
+        await request(suite.app.getHttpServer())
+          .get(`${base()}?registerId=${registerId}${query}`)
+          .set('Authorization', `Bearer ${suite.authToken}`)
+          .expect(200)
+      ).body as Page;
+    const counted = (await page()).safeBalance;
+    // A count without a difference: an entry that changes no balance.
+    for (let index = 0; index < 51; index += 1) {
+      await post('/safe/counts', {
+        idempotencyKey: randomUUID(),
+        counted,
+      }).expect(204);
+    }
+
+    const first = await page();
+    const older = await page(`&safeCursor=${first.safeEntriesNextCursor}`);
+    const afterNewest = await page(`&entriesCursor=${first.entries[0].id}`);
+
+    expect(first.safeEntries).toHaveLength(50);
+    expect(older.safeEntries.length).toBeGreaterThan(0);
+    const firstIds = new Set(first.safeEntries.map((entry) => entry.id));
+    expect(older.safeEntries.some((entry) => firstIds.has(entry.id))).toBe(
+      false,
+    );
+    expect(afterNewest.entries[0].id).toBe(first.entries[1].id);
+  });
+
   it('WHEN sales, technicians or another site try THEN they are refused', async () => {
     const payout = {
       idempotencyKey: randomUUID(),
@@ -532,9 +692,30 @@ describe('German register cash movements (e2e)', () => {
       .get(base())
       .set('Authorization', `Bearer ${techToken}`)
       .expect(403);
-    for (const path of [at('/transfers'), at('/expenses'), '/safe/counts']) {
+    for (const path of [
+      at('/transfers'),
+      at('/expenses'),
+      at('/other-income'),
+      at('/old-payments'),
+      '/safe/counts',
+      '/safe/bank-deposits',
+    ]) {
       await post(path, {}, techToken).expect(403);
     }
+    const get = (path: string, token: string) =>
+      request(suite.app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`);
+    for (const path of [
+      '/old-documents?kind=payment&number=A',
+      `/movements/${randomUUID()}/voucher`,
+    ]) {
+      await get(`${base()}${path}`, techToken).expect(403);
+    }
+    await get(
+      `/api/invoices/${randomUUID()}/credit-payout-options`,
+      salesToken,
+    ).expect(403);
     await request(suite.app.getHttpServer())
       .get(`/api/sites/${randomUUID()}/cash-book`)
       .set('Authorization', `Bearer ${salesToken}`)

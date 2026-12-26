@@ -7,6 +7,7 @@ export type CashBlocker =
   | 'safeShort'
   | 'target'
   | 'text'
+  | 'voucher'
   | 'note'
   | 'customer'
   | 'document'

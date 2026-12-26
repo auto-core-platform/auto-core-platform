@@ -19,7 +19,6 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
-  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
@@ -28,6 +27,7 @@ import { PurchaseInvoiceDocumentUploadInterceptor } from '../../purchase/purchas
 import { CashBookService } from './cash-book.service.js';
 import {
   CashBookDto,
+  CashBookQueryDto,
   CashExpenseBookingDto,
   CashExpenseUploadDto,
   CashMovementResultDto,
@@ -57,13 +57,9 @@ export class CashMovementController {
 
   @Get()
   @ApiOperation({ summary: 'Expected cash, safe and latest entries' })
-  @ApiQuery({ name: 'registerId', required: false })
   @ApiOkResponse({ type: CashBookDto })
-  overview(
-    @Param('siteId') siteId: string,
-    @Query('registerId') registerId?: string,
-  ) {
-    return this.book.overview(siteId, registerId);
+  overview(@Param('siteId') siteId: string, @Query() query: CashBookQueryDto) {
+    return this.book.overview(siteId, query);
   }
 
   @Post('registers/:registerId/transfers')

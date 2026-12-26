@@ -43,10 +43,13 @@ const germanBook = {
   safeBalance: '200.00',
   entries: [entry],
   safeEntries: [],
+  entriesNextCursor: null,
+  safeEntriesNextCursor: null,
 }
 
 let book: object
 let failures: Record<string, { status: number; code: string }>
+let olderPages: Record<string, object>
 const calls: { url: string; body: unknown }[] = []
 
 function answer(body: unknown, status = 200): Response {
@@ -57,6 +60,7 @@ beforeEach(() => {
   role = 'OWNER'
   book = germanBook
   failures = {}
+  olderPages = {}
   calls.length = 0
   vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body
@@ -64,11 +68,16 @@ beforeEach(() => {
     const path = String(url).split('?')[0]
     const failure = Object.entries(failures).find(([suffix]) => path.endsWith(suffix))?.[1]
     if (failure) return answer({ code: failure.code, message: failure.code }, failure.status)
-    if (path.endsWith('/cash-book')) return answer(book)
+    const query = new URLSearchParams(String(url).split('?')[1])
+    const cursor = query.get('entriesCursor') ?? query.get('safeCursor')
+    if (path.endsWith('/cash-book')) return answer(cursor ? olderPages[cursor] : book)
     if (path.endsWith('/approvals')) return answer({ data: [], nextCursor: null })
     if (path.endsWith('/clearances/expense')) return answer({ approvalId: 'approval-1' })
     if (path.endsWith('/old-documents')) return answer({ earlier: null })
-    return answer({ ids: ['mov-2'] })
+    const booking =
+      /\/(registers\/reg-1\/(transfers|expenses|other-income|private-movements|old-payments|old-payouts)|safe\/(counts|bank-deposits)|register-payments\/mov-1\/correct)$/
+    if (booking.test(path)) return answer({ ids: ['mov-2'] })
+    return answer({ code: 'NOT_FOUND', message: `No such route: ${path}` }, 404)
   })
 })
 
@@ -150,7 +159,7 @@ describe('CashBookPage (AUT-4490)', () => {
     type(text.movement.place.OUT, 'SAFE')
     fireEvent.click(button(text.movement.book))
     await waitFor(() =>
-      expect(posted('/reg-1/transfer')).toMatchObject({ amount: '300.00', direction: 'OUT', counterparty: 'SAFE' }),
+      expect(posted('/reg-1/transfers')).toMatchObject({ amount: '300.00', direction: 'OUT', counterparty: 'SAFE' }),
     )
   })
 
@@ -160,12 +169,35 @@ describe('CashBookPage (AUT-4490)', () => {
     await openAction(text.actions.expense)
     type(text.movement.purpose, 'Werkzeug')
     type(text.amount, '150')
+    expect(reasonLine()).toHaveTextContent(text.blockers.voucher)
+    const voucher = new File(['%PDF-1.4'], 'beleg.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByLabelText(text.movement.voucher, { exact: false }), { target: { files: [voucher] } })
     fireEvent.click(button(text.movement.book))
     expect(await screen.findByText(text.movement.secondPerson)).toBeInTheDocument()
-    expect(posted('/reg-1/expense')).toBeUndefined()
+    expect(posted('/reg-1/expenses')).toBeUndefined()
     fireEvent.click(button(text.movement.bookConfirmed))
-    await waitFor(() => expect(posted('/reg-1/expense')).toBeDefined())
-    expect((posted('/reg-1/expense') as FormData).get('approvalId')).toBe('approval-1')
+    await waitFor(() => expect(posted('/reg-1/expenses')).toBeDefined())
+    expect((posted('/reg-1/expenses') as FormData).get('approvalId')).toBe('approval-1')
+    expect((posted('/reg-1/expenses') as FormData).get('voucher')).toBeInstanceOf(File)
+  })
+
+  it('loads older movements and older safe entries on request', async () => {
+    const safeEntry = { id: 's-1', kind: 'COUNT', amount: '0.00', note: 'erste', userName: null, createdAt: entry.createdAt }
+    book = { ...germanBook, entriesNextCursor: 'mov-1', safeEntries: [safeEntry], safeEntriesNextCursor: 's-1' }
+    olderPages = {
+      'mov-1': { ...germanBook, entries: [{ ...entry, id: 'mov-0', number: 3 }], entriesNextCursor: null },
+      's-1': { ...germanBook, safeEntries: [{ ...safeEntry, id: 's-0', note: 'ältere' }] },
+    }
+    show()
+    await screen.findByText(text.expectedCash)
+    const more = () => screen.queryAllByRole('button', { name: text.loadMore })
+    expect(more()).toHaveLength(2)
+    fireEvent.click(more()[0])
+    expect(await screen.findByText(/#3/)).toBeInTheDocument()
+    await waitFor(() => expect(more()).toHaveLength(1))
+    fireEvent.click(more()[0])
+    expect(await screen.findByText(/ältere/)).toBeInTheDocument()
+    await waitFor(() => expect(more()).toHaveLength(0))
   })
 
   it('needs a note when the counted safe differs', async () => {

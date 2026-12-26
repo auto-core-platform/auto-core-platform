@@ -426,7 +426,13 @@ export class CashMovementService {
         where: {
           tenant_id: actor.tenantId,
           approval_id: approvalId,
-          idempotency_key: { not: idempotencyKey },
+          // This request's own movement, also under the key of a retry.
+          NOT: {
+            OR: [
+              { idempotency_key: idempotencyKey },
+              { idempotency_key: { startsWith: `${idempotencyKey}~` } },
+            ],
+          },
           signing_state: { notIn: ['DRAFT', 'CANCELLED'] },
         },
         select: { id: true },

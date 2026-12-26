@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { components } from './generated/openapi'
+import { useState } from 'react'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { components, paths } from './generated/openapi'
 import { fetchWithAuth } from './client'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -16,6 +17,8 @@ export const cashBookKeys = {
   all: ['cash-book'] as const,
   site: (siteId: string, registerId: string) => ['cash-book', siteId, registerId] as const,
   approvals: (siteId: string, registerId: string) => ['cash-book', siteId, registerId, 'approvals'] as const,
+  older: (siteId: string, registerId: string, list: string, after: string | null) =>
+    ['cash-book', siteId, registerId, 'older', list, after] as const,
 }
 
 const path = (siteId: string) => `/api/sites/${siteId}/cash-book`
@@ -43,23 +46,70 @@ export function useCashBook(siteId: string | undefined, registerId: string) {
   })
 }
 
+/**
+ * Older rows of one cash book list, loaded on request. `after` is the cursor of the first page: after a
+ * booking it moves, and the older pages start again from there.
+ */
+export function useOlderCashRows<L extends 'entries' | 'safeEntries'>(
+  siteId: string,
+  registerId: string,
+  list: L,
+  after: string | null,
+) {
+  const [wanted, setWanted] = useState<string | null>(null)
+  const older = useInfiniteQuery({
+    queryKey: cashBookKeys.older(siteId, registerId, list, after),
+    enabled: after !== null && wanted === after,
+    initialPageParam: after ?? '',
+    queryFn: async ({ pageParam }) => {
+      const query = new URLSearchParams({ [list === 'entries' ? 'entriesCursor' : 'safeCursor']: pageParam })
+      if (registerId) query.set('registerId', registerId)
+      const book = (await (await request(`${path(siteId)}?${query}`)).json()) as CashBook
+      return {
+        rows: book[list] as CashBook[L][number][],
+        nextCursor: (list === 'entries' ? book.entriesNextCursor : book.safeEntriesNextCursor) ?? null,
+      }
+    },
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  })
+  return {
+    rows: older.data?.pages.flatMap((page) => page.rows) ?? [],
+    hasMore: after !== null && (older.data ? older.hasNextPage : true),
+    loading: older.isFetching,
+    failed: older.isError,
+    loadMore: () => {
+      if (older.data) void older.fetchNextPage()
+      else if (older.isError) void older.refetch()
+      else setWanted(after)
+    },
+  }
+}
+
 /** Also after a failure: a movement may already be booked or a request recorded. */
 function useRefreshCashBook() {
   const queryClient = useQueryClient()
   return () => void queryClient.invalidateQueries({ queryKey: cashBookKeys.all })
 }
 
+/** A segment the API really has: a wrong one becomes `never` and no longer compiles. */
+type RegisterRoute<S extends string> =
+  `/api/sites/{siteId}/cash-book/registers/{registerId}/${S}` extends keyof paths ? S : never
+
 export type MovementRequest =
-  | { kind: 'transfer'; body: components['schemas']['CashTransferDto'] }
-  | { kind: 'expense'; body: Omit<components['schemas']['CashExpenseUploadDto'], 'voucher'>; voucher: File | null }
-  | { kind: 'other-income'; body: components['schemas']['CashOtherIncomeDto'] }
-  | { kind: 'private-movements'; body: components['schemas']['CashPrivateMovementDto'] }
+  | { kind: RegisterRoute<'transfers'>; body: components['schemas']['CashTransferDto'] }
+  | {
+      kind: RegisterRoute<'expenses'>
+      body: Omit<components['schemas']['CashExpenseUploadDto'], 'voucher'>
+      voucher: File
+    }
+  | { kind: RegisterRoute<'other-income'>; body: components['schemas']['CashOtherIncomeDto'] }
+  | { kind: RegisterRoute<'private-movements'>; body: components['schemas']['CashPrivateMovementDto'] }
 
 function movementInit(movement: MovementRequest): RequestInit {
-  if (movement.kind !== 'expense') return json(movement.body)
+  if (movement.kind !== 'expenses') return json(movement.body)
   const form = new FormData()
   for (const [key, value] of Object.entries(movement.body)) if (value !== undefined) form.append(key, String(value))
-  if (movement.voucher) form.append('voucher', movement.voucher)
+  form.append('voucher', movement.voucher)
   return { method: 'POST', body: form }
 }
 

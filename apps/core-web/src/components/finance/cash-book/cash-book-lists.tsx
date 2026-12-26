@@ -8,6 +8,7 @@ import {
   useCashApprovals,
   useConfirmCashApproval,
   useCorrectCashEntry,
+  useOlderCashRows,
   type CashApproval,
   type CashBookEntry,
   type CashSafeEntry,
@@ -15,6 +16,7 @@ import {
 import { printRegisterReceipt } from '@/api/register-payments'
 import { ReasonDialog } from '@/components/finance/TransferPaymentDialogs'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createCashBookRowActions, type CashRowDefinition } from '@/features/actions/cash-book-actions'
@@ -126,8 +128,34 @@ function CorrectDialog({ siteId, entry, onClose }: { siteId: string; entry: Cash
   )
 }
 
-export function CashBookEntries({ siteId, entries, access }: { siteId: string; entries: CashBookEntry[]; access: Access }) {
+function OlderButton({ older }: { older: { hasMore: boolean; loading: boolean; failed: boolean; loadMore: () => void } }) {
   const { t } = useTranslation('finance')
+  if (!older.hasMore) return null
+  return (
+    <div className="flex flex-col items-center gap-1 pt-2">
+      {older.failed ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t('cashBook.failed')}
+        </p>
+      ) : null}
+      <Button variant="outline" className="min-h-11" disabled={older.loading} onClick={older.loadMore} data-action-exempt="ui-state">
+        {t('cashBook.loadMore')}
+      </Button>
+    </div>
+  )
+}
+
+type ListProps<Row> = { siteId: string; registerId: string; entries: Row[]; nextCursor: string | null }
+
+export function CashBookEntries({
+  siteId,
+  registerId,
+  entries,
+  nextCursor,
+  access,
+}: ListProps<CashBookEntry> & { access: Access }) {
+  const { t } = useTranslation('finance')
+  const older = useOlderCashRows(siteId, registerId, 'entries', nextCursor)
   const [correcting, setCorrecting] = useState<CashBookEntry | null>(null)
   return (
     <section className="rounded-lg border bg-card p-4" aria-label={t('cashBook.entries')}>
@@ -138,24 +166,26 @@ export function CashBookEntries({ siteId, entries, access }: { siteId: string; e
         </Empty>
       ) : (
         <ul className="divide-y">
-          {entries.map((entry) => (
+          {[...entries, ...older.rows].map((entry) => (
             <EntryRow key={entry.id} siteId={siteId} entry={entry} access={access} onCorrect={setCorrecting} />
           ))}
         </ul>
       )}
+      <OlderButton older={older} />
       {correcting ? <CorrectDialog siteId={siteId} entry={correcting} onClose={() => setCorrecting(null)} /> : null}
     </section>
   )
 }
 
-export function SafeHistory({ entries }: { entries: CashSafeEntry[] }) {
+export function SafeHistory({ siteId, registerId, entries, nextCursor }: ListProps<CashSafeEntry>) {
   const { t } = useTranslation('finance')
+  const older = useOlderCashRows(siteId, registerId, 'safeEntries', nextCursor)
   if (entries.length === 0) return null
   return (
     <section className="rounded-lg border bg-card p-4" aria-label={t('cashBook.safe.history')}>
       <h2 className="font-medium">{t('cashBook.safe.history')}</h2>
       <ul className="divide-y">
-        {entries.map((entry) => (
+        {[...entries, ...older.rows].map((entry) => (
           <li key={entry.id} className="flex items-start justify-between gap-3 py-2 text-sm">
             <div className="min-w-0">
               <p>{t(`cashBook.safe.kinds.${entry.kind as 'COUNT'}`)}</p>
@@ -167,6 +197,7 @@ export function SafeHistory({ entries }: { entries: CashSafeEntry[] }) {
           </li>
         ))}
       </ul>
+      <OlderButton older={older} />
     </section>
   )
 }

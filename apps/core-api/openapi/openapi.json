@@ -44600,7 +44600,23 @@
         "operationId": "CashMovementController_overview",
         "parameters": [
           {
+            "name": "entriesCursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "registerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "safeCursor",
             "required": false,
             "in": "query",
             "schema": {
@@ -111262,6 +111278,14 @@
             "items": {
               "$ref": "#/components/schemas/CashSafeEntryDto"
             }
+          },
+          "entriesNextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "safeEntriesNextCursor": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -111273,7 +111297,9 @@
           "registerId",
           "safeBalance",
           "entries",
-          "safeEntries"
+          "safeEntries",
+          "entriesNextCursor",
+          "safeEntriesNextCursor"
         ]
       },
       "CashTransferDto": {

@@ -49,6 +49,8 @@ const book = {
       hasVoucher: false,
     },
   ],
+  entriesNextCursor: null,
+  safeEntriesNextCursor: null,
   safeEntries: [
     { id: 'safe-1', kind: 'FROM_TILL', amount: '3000.00', note: null, userName: 'Erika Beispiel', createdAt: '2026-09-21T11:00:00.000Z' },
   ],

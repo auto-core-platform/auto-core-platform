@@ -268,13 +268,26 @@ export class RegisterPaymentService {
       siteId,
       original.register_id,
     );
-    const existing = await this.byKey(actor.tenantId, dto.idempotencyKey);
+    const { key, movement: existing } = await this.requestKey(
+      actor.tenantId,
+      dto.idempotencyKey,
+    );
     if (existing?.corrects_movement_id === original.id) {
       return this.view(actor.tenantId, existing.id);
     }
     await this.registers.assertRecordsCash(actor, register);
     await this.assertCorrectable(actor.tenantId, original);
-    const correction = await this.start(actor, register, dto.idempotencyKey);
+    // Refuse before a draft exists; checked again under the lock.
+    const tenders = await this.prisma.cashMovementTender.findMany({
+      where: { tenant_id: actor.tenantId, movement_id: original.id },
+    });
+    await assertTillCovers(
+      this.prisma,
+      actor.tenantId,
+      register.id,
+      cashOf(tenders).negated(),
+    );
+    const correction = await this.start(actor, register, key);
     const cashierName = await this.actors.nameOf(actor.tenantId, actor.userId);
     try {
       await this.prisma.$transaction((tx) =>
@@ -375,6 +388,22 @@ export class RegisterPaymentService {
     });
     if (!movement) throw new NotFoundException('Cash movement not found');
     return movement;
+  }
+
+  /**
+   * AUT-4490: a refused booking leaves a CANCELLED draft that keeps its key for good. Nothing was
+   * booked, so a retry of the same request is stored under the next free key.
+   */
+  async requestKey(tenantId: string, idempotencyKey: string) {
+    for (let attempt = 1; ; attempt++) {
+      const key =
+        attempt === 1 ? idempotencyKey : `${idempotencyKey}~${attempt}`;
+      const movement = await this.byKey(tenantId, key);
+      const refused =
+        movement?.signing_state === CashMovementState.CANCELLED &&
+        !movement.request_hash;
+      if (!refused) return { key, movement };
+    }
   }
 
   private byKey(tenantId: string, idempotencyKey: string) {

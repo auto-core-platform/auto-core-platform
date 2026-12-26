@@ -22,6 +22,8 @@ export type ReceiptSnapshot = {
     refund?: boolean;
     /** AUT-4490: the old-system invoice a payout belongs to. */
     oldInvoice?: string;
+    /** AUT-4490: paid out without a credit note; `number` and `date` name the invoice. */
+    overpayment?: boolean;
   }[];
   tenders: { kind: 'CASH' | 'CARD'; amount: string }[];
   cashGiven: string | null;

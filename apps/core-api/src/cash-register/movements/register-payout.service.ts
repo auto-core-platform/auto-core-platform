@@ -64,7 +64,9 @@ export class RegisterPayoutService {
             date: (creditNote?.date ?? invoice.date).toISOString(),
             amount: amount.toFixed(2),
             refund: true,
-            ...(creditNote ? { oldInvoice: invoice.invoice_number ?? '' } : {}),
+            ...(creditNote
+              ? { oldInvoice: invoice.invoice_number ?? '' }
+              : { overpayment: true }),
           },
         ],
         tenders: [{ kind: input.tender, amount }],

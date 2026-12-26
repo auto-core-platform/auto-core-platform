@@ -321,6 +321,24 @@ export class CashSafeEntryDto {
   @ApiProperty() createdAt!: string;
 }
 
+/** The last id of the page before, for older movements or older safe entries. */
+export class CashBookQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  registerId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4')
+  entriesCursor?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4')
+  safeCursor?: string;
+}
+
 export class CashBookDto {
   @ApiProperty({ description: 'False: this site has no ACP register.' })
   usesRegister!: boolean;
@@ -336,4 +354,8 @@ export class CashBookDto {
   entries!: CashBookEntryDto[];
   @ApiProperty({ type: [CashSafeEntryDto] })
   safeEntries!: CashSafeEntryDto[];
+  @ApiProperty({ type: String, nullable: true })
+  entriesNextCursor!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  safeEntriesNextCursor!: string | null;
 }

@@ -180,10 +180,22 @@ function CashBookContent({ siteId, book, onSelectRegister }: { siteId: string; b
       {registerId ? (
         <>
           <PendingApprovals siteId={siteId} registerId={registerId} access={access} />
-          <CashBookEntries siteId={siteId} entries={book.entries} access={access} />
+          <CashBookEntries
+            key={registerId}
+            siteId={siteId}
+            registerId={registerId}
+            entries={book.entries}
+            nextCursor={book.entriesNextCursor ?? null}
+            access={access}
+          />
         </>
       ) : null}
-      <SafeHistory entries={book.safeEntries} />
+      <SafeHistory
+        siteId={siteId}
+        registerId={registerId ?? ''}
+        entries={book.safeEntries}
+        nextCursor={book.safeEntriesNextCursor ?? null}
+      />
       {open ? (
         <CashBookDialog
           siteId={siteId}

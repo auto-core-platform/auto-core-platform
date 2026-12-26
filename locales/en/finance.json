@@ -3146,6 +3146,7 @@
     "expectedCash": "Expected in the till",
     "expectedHint": "Last count plus all cash movements since. Cannot drop below 0.00.",
     "entries": "Movements",
+    "loadMore": "Load more",
     "empty": "No movements yet",
     "noAcpRegister": "This site has no ACP register.",
     "actions": {
@@ -3262,6 +3263,7 @@
       "safeShort": "More than is in the safe",
       "target": "Choose the target register",
       "text": "Purpose or reason is missing",
+      "voucher": "Voucher file is missing",
       "note": "Note on the difference is missing",
       "customer": "Customer is missing",
       "document": "Fill in number, date and amount",

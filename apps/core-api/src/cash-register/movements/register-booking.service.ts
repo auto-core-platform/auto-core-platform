@@ -71,9 +71,11 @@ export class RegisterBookingService {
     const hash = createHash('sha256')
       .update(JSON.stringify(booking.payload))
       .digest('hex');
-    const keys = parts.map((_, index) =>
-      index ? `${idempotencyKey}:${index + 1}` : idempotencyKey,
+    const { key } = await this.payments.requestKey(
+      actor.tenantId,
+      idempotencyKey,
     );
+    const keys = parts.map((_, index) => (index ? `${key}:${index + 1}` : key));
     const earlier = await this.prisma.cashMovement.findMany({
       where: { tenant_id: actor.tenantId, idempotency_key: { in: keys } },
     });
@@ -89,7 +91,16 @@ export class RegisterBookingService {
     for (const part of parts) {
       await this.registers.assertRecordsCash(actor, part.register);
     }
+    // Refused before a draft exists; both are checked again under the lock.
     await booking.check?.(this.prisma);
+    for (const part of parts) {
+      await assertTillCovers(
+        this.prisma,
+        actor.tenantId,
+        part.register.id,
+        cashOf(part.tenders),
+      );
+    }
     const drafts: CashMovement[] = [];
     try {
       for (const [index, part] of parts.entries()) {

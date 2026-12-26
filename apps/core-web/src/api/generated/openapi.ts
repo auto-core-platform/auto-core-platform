@@ -34980,6 +34980,8 @@ export interface components {
             safeBalance: string;
             entries: components["schemas"]["CashBookEntryDto"][];
             safeEntries: components["schemas"]["CashSafeEntryDto"][];
+            entriesNextCursor: string | null;
+            safeEntriesNextCursor: string | null;
         };
         CashTransferDto: {
             /** Format: uuid */
@@ -62971,7 +62973,9 @@ export interface operations {
     CashMovementController_overview: {
         parameters: {
             query?: {
+                entriesCursor?: string;
                 registerId?: string;
+                safeCursor?: string;
             };
             header?: never;
             path: {
