@@ -12189,6 +12189,15 @@
             }
           },
           {
+            "name": "noDueDate",
+            "required": false,
+            "in": "query",
+            "description": "Only receivables without a due date (no credits, payments or settled items)",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "overdue",
             "required": false,
             "in": "query",
@@ -12316,6 +12325,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "noDueDate",
+            "required": false,
+            "in": "query",
+            "description": "Only receivables without a due date (no credits, payments or settled items)",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -12497,6 +12515,15 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "noDueDate",
+            "required": false,
+            "in": "query",
+            "description": "Only receivables without a due date (no credits, payments or settled items)",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -65647,6 +65674,10 @@
           },
           "aging": {
             "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
+          },
+          "no_due_date_count": {
+            "type": "number",
+            "description": "Receivables without a due date for customer, legal entity and search"
           }
         },
         "required": [
@@ -65658,7 +65689,8 @@
           "total",
           "items",
           "totals",
-          "aging"
+          "aging",
+          "no_due_date_count"
         ]
       },
       "LegacyOpenItemCustomerTotalDto": {
@@ -65729,6 +65761,10 @@
           },
           "aging": {
             "$ref": "#/components/schemas/LegacyOpenItemAgingDto"
+          },
+          "no_due_date_count": {
+            "type": "number",
+            "description": "Receivables without a due date for customer, legal entity and search"
           }
         },
         "required": [
@@ -65740,7 +65776,8 @@
           "page_size",
           "total",
           "totals",
-          "aging"
+          "aging",
+          "no_due_date_count"
         ]
       },
       "LegacyOpenItemCustomerOptionDto": {

@@ -37,6 +37,7 @@ export const OPEN_ITEM_ISSUE_CODES = {
   SNAPSHOT_DATE_IN_FUTURE: 'IMPORT_SNAPSHOT_DATE_IN_FUTURE',
   SNAPSHOT_OLDER_THAN_CURRENT: 'IMPORT_SNAPSHOT_OLDER_THAN_CURRENT',
   POSSIBLE_DUPLICATE: 'IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE',
+  NO_DUE_DATE: 'IMPORT_OPEN_ITEM_NO_DUE_DATE',
 } as const;
 
 export type OpenItemInstalment = { due_date: string; remaining_amount: string };
@@ -421,10 +422,26 @@ export function planOpenItemRows(
       warnings: [
         ...possibleDuplicateWarnings(seenDocuments, rowNo, row),
         ...olderSnapshotWarnings(current),
+        ...noDueDateWarnings(row),
       ],
       normalized: current ? { ...row, current_as_of: current } : row,
     };
   });
+}
+
+/** A receivable without due date and instalments never counts as overdue; the date is not guessed. */
+function noDueDateWarnings(row: NormalizedOpenItemRow): ImportRowIssue[] {
+  const receivable = (parseOpenItemCents(row.remaining_amount) ?? 0n) > 0n;
+  if (!receivable || row.due_date !== null || row.instalments.length > 0) {
+    return [];
+  }
+  return [
+    {
+      code: OPEN_ITEM_ISSUE_CODES.NO_DUE_DATE,
+      message: 'No due date, the invoice never counts as overdue',
+      field: 'due_date',
+    },
+  ];
 }
 
 function olderSnapshotWarnings(current: string | null): ImportRowIssue[] {

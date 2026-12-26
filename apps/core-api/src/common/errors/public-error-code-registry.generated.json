@@ -2477,6 +2477,10 @@
         "date"
       ]
     },
+    "IMPORT_OPEN_ITEM_NO_DUE_DATE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
       "public": true,
       "params": [

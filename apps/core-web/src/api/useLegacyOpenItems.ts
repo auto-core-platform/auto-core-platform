@@ -22,6 +22,7 @@ export type LegacyOpenItemClosureCandidate = components['schemas']['LegacyOpenIt
 export interface LegacyOpenItemFilter {
   overdue?: boolean
   includeSettled?: boolean
+  noDueDate?: boolean
   customerId?: string
   legalEntityId?: string
   search?: string
@@ -52,6 +53,7 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: nu
   }
   if (filter.overdue) params.set('overdue', 'true')
   if (filter.includeSettled) params.set('includeSettled', 'true')
+  if (filter.noDueDate) params.set('noDueDate', 'true')
   // These go into the query under their own name, when set.
   for (const key of ['customerId', 'legalEntityId', 'search', 'bucket', 'sort', 'direction'] as const) {
     const value = filter[key]
