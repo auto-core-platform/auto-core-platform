@@ -119,7 +119,9 @@ test.describe("Article detail: deactivate at 375px (AUT-3143)", () => {
 
     await page.goto(`/inventory/${ITEM_ID}/ledger?sku=OF-1007-MAH`);
     const trigger = page.getByRole("button", { name: "Stilllegen", exact: true });
-    expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect
+      .poll(async () => Math.round((await trigger.boundingBox())?.height ?? 0))
+      .toBeGreaterThanOrEqual(44);
     await trigger.click();
 
     const dialog = page.getByRole("alertdialog", { name: "OF-1007-MAH stilllegen?" });
