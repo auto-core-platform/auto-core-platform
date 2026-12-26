@@ -1,6 +1,8 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useTyreStorageSettings, useUpdateTyreStorageSettings, type TyreStorageSettings } from '@/api/tyre-storage'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
@@ -27,6 +29,7 @@ function NumberField({
   draft,
   invalid,
   monthMax,
+  readOnly,
   onChange,
 }: {
   field: TyreSettingsNumberField
@@ -35,6 +38,7 @@ function NumberField({
   invalid: boolean
   /** Set when the day does not exist in the chosen month. */
   monthMax: number | null
+  readOnly: boolean
   onChange: (field: TyreSettingsNumberField, value: string) => void
 }) {
   const { t } = useTranslation(['settings'])
@@ -47,6 +51,7 @@ function NumberField({
         type="number"
         inputMode="numeric"
         value={draft[field]}
+        readOnly={readOnly}
         aria-invalid={invalid}
         aria-describedby={invalid ? `${id}-error` : undefined}
         className="min-h-11"
@@ -96,6 +101,7 @@ function FlagRow({
 function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }) {
   const { t } = useTranslation(['settings'])
   const updateMutation = useUpdateTyreStorageSettings()
+  const readOnly = !can(useAccess(), 'tyre.settings.update')
   const [draft, setDraft] = React.useState(() => toTyreSettingsDraft(settings))
 
   const errors = getTyreSettingsErrors(draft)
@@ -121,6 +127,7 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
     draft,
     invalid: errors.includes(field),
     monthMax: getSwapDayMonthMax(draft, field),
+    readOnly,
     onChange: setNumber,
   })
 
@@ -131,12 +138,14 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
           id="tyre-settings-qr"
           label={t('settings:tyreStorage.qrScan')}
           checked={draft.tyreQrScanEnabled}
+          disabled={readOnly}
           onChange={(value) => setFlag('tyreQrScanEnabled', value)}
         />
         <FlagRow
           id="tyre-settings-prepare"
           label={t('settings:tyreStorage.prepareList')}
           checked={draft.tyrePrepareListEnabled}
+          disabled={readOnly}
           onChange={(value) => setFlag('tyrePrepareListEnabled', value)}
         />
         <FlagRow
@@ -172,6 +181,7 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
               id="tyre-settings-fee"
               inputMode="decimal"
               value={draft.storageFee}
+              readOnly={readOnly}
               aria-invalid={feeInvalid}
               aria-describedby={feeInvalid ? 'tyre-settings-fee-error' : undefined}
               className="min-h-11"
@@ -189,13 +199,15 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
               id="tyre-settings-fee-text"
               maxLength={120}
               value={draft.storageFeeDescription}
+              readOnly={readOnly}
               className="min-h-11"
               onChange={(e) => setDraft((prev) => ({ ...prev, storageFeeDescription: e.target.value }))}
             />
           </div>
         </div>
       </section>
-      <Button
+      {!readOnly && (
+        <Button
           type="button"
           className="min-h-11"
           disabled={updateMutation.isPending || errors.length > 0 || feeInvalid}
@@ -203,6 +215,7 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
         >
           {t('settings:tyreStorage.save')}
         </Button>
+      )}
     </div>
   )
 }

@@ -127,7 +127,7 @@ export function getSettingsSection(
         description: i18n.t('nav:modules.settings'),
         keywords: i18n.t(`settings:${SETTINGS_SECTION_META[tab].keywordsKey}`),
       })),
-      ...(can(context.access, 'labor.operation.manage')
+      ...(can(context.access, 'labor.read')
         ? [
             {
               href: `${getSettingsSectionPath('labor')}#operations`,
