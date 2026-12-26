@@ -162,6 +162,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'standard_time_source',
     'actual_hours',
     'internal_cost_rate',
+    'stock_prep_cost',
     'deferred_part_reservation',
     'cost_bearer',
     'customer_share_pct',

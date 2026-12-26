@@ -263,7 +263,7 @@ export function marginVatGross(salePrice: Prisma.Decimal, purchasePrice: Prisma.
 | Method | Route | Change |
 |--------|-------|--------|
 | Workshop create | existing workshop create | Accept `purpose`. If `STOCK_PREP`, `customer_id` optional; vehicle must be `USED` in `IN_STOCK` or `RESERVED`; set vehicle `stock_status=IN_PREP`. |
-| Workshop complete | existing complete | If `STOCK_PREP`, **do not** create invoice. Sum task line costs (parts cost + labor internal cost) → ledger `WORKSHOP_COST`. Set vehicle `stock_status` back to `IN_STOCK` (or `RESERVED` if still reserved). |
+| Workshop complete | existing complete | If `STOCK_PREP`, **do not** create invoice. Sum task line costs (parts cost + labor internal cost) → ledger `WORKSHOP_COST`. Each fee line is booked as external cost (`ADJUSTMENT`, category `OTHER`, note = line text); a fee line without a cost blocks finishing until it is entered, 0.00 confirmed (AUT-4682; booking only the difference of a linked supplier bill follows with AUT-4363). Set vehicle `stock_status` back to `IN_STOCK` (or `RESERVED` if still reserved). |
 
 ### OpenAPI Regeneration
 

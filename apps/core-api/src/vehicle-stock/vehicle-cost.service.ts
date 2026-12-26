@@ -94,6 +94,7 @@ export class VehicleCostService {
             entryType: VehicleLedgerEntryType.ADJUSTMENT,
             amount: entry.amount.neg(),
             reversalOfId: entry.id,
+            workshopOrderId: entry.workshop_order_id ?? undefined,
             costCategory: entry.cost_category ?? undefined,
             supplier: entry.supplier ?? undefined,
             documentReference: entry.document_reference ?? undefined,

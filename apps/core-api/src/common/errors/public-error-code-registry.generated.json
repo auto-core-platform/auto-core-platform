@@ -8107,6 +8107,12 @@
         "field_issues"
       ]
     },
+    "WORKSHOP_STOCK_PREP_FEE_COST_MISSING": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
+    },
     "WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING": {
       "public": true,
       "params": [

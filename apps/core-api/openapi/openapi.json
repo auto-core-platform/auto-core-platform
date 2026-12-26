@@ -25943,6 +25943,76 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/fee-costs": {
+      "get": {
+        "operationId": "StockPrepFeeCostController_list",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPrepFeeCostListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Fee lines of a preparation order without a cost",
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "put": {
+        "operationId": "StockPrepFeeCostController_save",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStockPrepFeeCostsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPrepFeeCostListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Enter the cost of preparation fee lines",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
       "post": {
         "operationId": "Autoscout24DmsPushController_push",
@@ -87115,6 +87185,67 @@
         "required": [
           "amount",
           "received_on"
+        ]
+      },
+      "StockPrepFeeCostLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineId",
+          "description"
+        ]
+      },
+      "StockPrepFeeCostListDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "Fee lines that still need a cost.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockPrepFeeCostLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "StockPrepFeeCostEntryDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cost of the whole line."
+          }
+        },
+        "required": [
+          "lineId",
+          "cost"
+        ]
+      },
+      "SaveStockPrepFeeCostsDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockPrepFeeCostEntryDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "Autoscout24DmsPushActionDto": {
