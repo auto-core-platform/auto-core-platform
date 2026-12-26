@@ -5720,6 +5720,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/payer-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_recordPayerApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/payer-approval/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_payerApprovalDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/reschedule-notice": {
         parameters: {
             query?: never;
@@ -17441,6 +17473,8 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -18197,9 +18231,11 @@ export interface components {
             /** @description Bill recall work to the customer although the manufacturer normally pays. */
             recallBillingConfirmed?: boolean;
         };
-        CustomerBlockOverrideDto: {
+        IssueInvoiceDto: {
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+            /** @description AUT-4588: owner and admin issue without the payer numbers, with this reason. */
+            payerReferenceOverrideReason?: string;
         };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
@@ -18389,6 +18425,10 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description As payer, this customer wants an order number (AUT-4588). */
+            requires_order_number?: boolean;
+            /** @description As payer, this customer wants an approval (AUT-4588). */
+            requires_approval?: boolean;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -18547,6 +18587,8 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -18594,6 +18636,10 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description As payer, this customer wants an order number (AUT-4588). */
+            requires_order_number?: boolean;
+            /** @description As payer, this customer wants an approval (AUT-4588). */
+            requires_approval?: boolean;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -21702,6 +21748,8 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -21992,6 +22040,13 @@ export interface components {
             exceeded: boolean;
             /** @description The limit counts as approval: no cost estimate was sent and the order is within it. */
             covers_approval: boolean;
+            /**
+             * @description AUT-4588: PAYER for the limit of a recorded payer approval.
+             * @enum {string}
+             */
+            source: "INTAKE" | "PAYER";
+            /** @description Gross amount above the limit, "0.00" within. */
+            missing_gross: string;
         };
         WorkshopCustomerSummaryDto: {
             id: string;
@@ -22004,6 +22059,8 @@ export interface components {
             phone?: string | null;
             /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
             contact_email_ok?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
         };
         WorkshopBillToCustomerDto: {
             id: string;
@@ -22016,6 +22073,8 @@ export interface components {
             phone?: string | null;
             /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
             contact_email_ok?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
             /** @enum {string} */
             block_level?: "NONE" | "INVOICING" | "ALL";
             block_reason?: string | null;
@@ -22261,6 +22320,20 @@ export interface components {
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
             /** @description Payer (Rechnungsempfänger) when different from the customer. */
             bill_to_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
+            /**
+             * @description AUT-4588: who approves the estimate.
+             * @enum {string}
+             */
+            approver_kind?: "CUSTOMER" | "PAYER" | "CONTACT";
+            approver_customer_id?: string | null;
+            approver_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
+            payer_order_number?: string | null;
+            payer_approval_number?: string | null;
+            payer_approval_limit_cents?: number | null;
+            /** Format: date-time */
+            payer_approval_date?: string | null;
+            payer_approval_name?: string | null;
+            payer_approval_document_name?: string | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             /** @description AUT-1884: set when the order came from an accepted online booking request. */
@@ -22367,6 +22440,18 @@ export interface components {
              * @description Payer; null clears it. Rejected once the order is invoiced.
              */
             billToCustomerId?: string | null;
+            /**
+             * @description AUT-4588: who approves and gets the estimate.
+             * @enum {string}
+             */
+            approverKind?: "CUSTOMER" | "PAYER" | "CONTACT";
+            /**
+             * Format: uuid
+             * @description The other contact; required with approverKind CONTACT.
+             */
+            approverCustomerId?: string;
+            /** @description AUT-4588: the payer's order number; null clears it. */
+            payerOrderNumber?: string | null;
             /** Format: uuid */
             siteId?: string;
             /** Format: uuid */
@@ -23045,6 +23130,10 @@ export interface components {
              */
             warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
         };
+        CustomerBlockOverrideDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+        };
         WorkshopEstimateApprovalDto: {
             id: string;
             /** @enum {string} */
@@ -23505,6 +23594,9 @@ export interface components {
             /** Format: date-time */
             vehicleHandedOverAt: string;
             vehicleHandedOverBy: string | null;
+        };
+        WorkshopPayerApprovalResponseDto: {
+            orderId: string;
         };
         RecordRescheduleNoticeDto: {
             /**
@@ -38141,7 +38233,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+                "application/json": components["schemas"]["IssueInvoiceDto"];
             };
         };
         responses: {
@@ -44182,6 +44274,61 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_recordPayerApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    number?: string;
+                    /** @example 500.00 */
+                    limit_amount?: string;
+                    /** Format: date */
+                    date: string;
+                    name: string;
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPayerApprovalResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_payerApprovalDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
         };
     };

@@ -7374,7 +7374,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomerBlockOverrideDto"
+                "$ref": "#/components/schemas/IssueInvoiceDto"
               }
             }
           }
@@ -18416,6 +18416,103 @@
         "responses": {
           "204": {
             "description": ""
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/payer-approval": {
+      "post": {
+        "operationId": "WorkshopController_recordPayerApproval",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "name"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "string"
+                  },
+                  "limit_amount": {
+                    "type": "string",
+                    "example": "500.00"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPayerApprovalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/payer-approval/document": {
+      "get": {
+        "operationId": "WorkshopController_payerApprovalDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
           }
         },
         "summary": "",
@@ -54470,6 +54567,12 @@
           "show_parts_discount": {
             "type": "boolean"
           },
+          "requires_order_number": {
+            "type": "boolean"
+          },
+          "requires_approval": {
+            "type": "boolean"
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -56700,7 +56803,7 @@
           }
         }
       },
-      "CustomerBlockOverrideDto": {
+      "IssueInvoiceDto": {
         "type": "object",
         "properties": {
           "overrideCustomerBlock": {
@@ -56709,6 +56812,11 @@
           "blockOverrideReason": {
             "type": "string",
             "maxLength": 500
+          },
+          "payerReferenceOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4588: owner and admin issue without the payer numbers, with this reason."
           }
         }
       },
@@ -57408,6 +57516,14 @@
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
           },
+          "requires_order_number": {
+            "type": "boolean",
+            "description": "As payer, this customer wants an order number (AUT-4588)."
+          },
+          "requires_approval": {
+            "type": "boolean",
+            "description": "As payer, this customer wants an approval (AUT-4588)."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,
@@ -58055,6 +58171,12 @@
           "show_parts_discount": {
             "type": "boolean"
           },
+          "requires_order_number": {
+            "type": "boolean"
+          },
+          "requires_approval": {
+            "type": "boolean"
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
@@ -58213,6 +58335,14 @@
           "show_parts_discount": {
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
+          },
+          "requires_order_number": {
+            "type": "boolean",
+            "description": "As payer, this customer wants an order number (AUT-4588)."
+          },
+          "requires_approval": {
+            "type": "boolean",
+            "description": "As payer, this customer wants an approval (AUT-4588)."
           },
           "custom_fields": {
             "type": "object",
@@ -68663,6 +68793,12 @@
           "show_parts_discount": {
             "type": "boolean"
           },
+          "requires_order_number": {
+            "type": "boolean"
+          },
+          "requires_approval": {
+            "type": "boolean"
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -69613,13 +69749,27 @@
           "covers_approval": {
             "type": "boolean",
             "description": "The limit counts as approval: no cost estimate was sent and the order is within it."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "INTAKE",
+              "PAYER"
+            ],
+            "description": "AUT-4588: PAYER for the limit of a recorded payer approval."
+          },
+          "missing_gross": {
+            "type": "string",
+            "description": "Gross amount above the limit, \"0.00\" within."
           }
         },
         "required": [
           "limit_cents",
           "current_gross",
           "exceeded",
-          "covers_approval"
+          "covers_approval",
+          "source",
+          "missing_gross"
         ]
       },
       "WorkshopCustomerSummaryDto": {
@@ -69656,6 +69806,12 @@
           "contact_email_ok": {
             "type": "boolean",
             "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
+          },
+          "requires_order_number": {
+            "type": "boolean"
+          },
+          "requires_approval": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -69699,6 +69855,12 @@
           "contact_email_ok": {
             "type": "boolean",
             "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
+          },
+          "requires_order_number": {
+            "type": "boolean"
+          },
+          "requires_approval": {
+            "type": "boolean"
           },
           "block_level": {
             "type": "string",
@@ -70540,6 +70702,53 @@
               }
             ]
           },
+          "approver_kind": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "PAYER",
+              "CONTACT"
+            ],
+            "description": "AUT-4588: who approves the estimate."
+          },
+          "approver_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "approver_customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopBillToCustomerDto"
+              }
+            ]
+          },
+          "payer_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "payer_approval_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "payer_approval_limit_cents": {
+            "type": "number",
+            "nullable": true
+          },
+          "payer_approval_date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "payer_approval_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "payer_approval_document_name": {
+            "type": "string",
+            "nullable": true
+          },
           "vehicle": {
             "$ref": "#/components/schemas/WorkshopVehicleSummaryDto"
           },
@@ -70867,6 +71076,26 @@
             "format": "uuid",
             "nullable": true,
             "description": "Payer; null clears it. Rejected once the order is invoiced."
+          },
+          "approverKind": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "PAYER",
+              "CONTACT"
+            ],
+            "description": "AUT-4588: who approves and gets the estimate."
+          },
+          "approverCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The other contact; required with approverKind CONTACT."
+          },
+          "payerOrderNumber": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "AUT-4588: the payer's order number; null clears it."
           },
           "siteId": {
             "type": "string",
@@ -72973,6 +73202,18 @@
           "warnings"
         ]
       },
+      "CustomerBlockOverrideDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
       "WorkshopEstimateApprovalDto": {
         "type": "object",
         "properties": {
@@ -74576,6 +74817,17 @@
           "orderId",
           "vehicleHandedOverAt",
           "vehicleHandedOverBy"
+        ]
+      },
+      "WorkshopPayerApprovalResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId"
         ]
       },
       "RecordRescheduleNoticeDto": {

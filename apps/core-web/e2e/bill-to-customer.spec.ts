@@ -115,6 +115,32 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
   })
 })
 
+test.describe('Approval of the payer on the workshop order (AUT-4588)', () => {
+  test('375px: an approval by phone is recorded in the dialog', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    let recorded = 0
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/payer-approval`), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      recorded += 1
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ orderId: ORDER_ID }) })
+    })
+    await openOrder(page, orderWith({ approver_kind: 'PAYER' }))
+
+    await page.getByRole('button', { name: deWorkshop.payerApproval.record }).click()
+    const dialog = page.getByRole('dialog', { name: deWorkshop.payerApproval.record })
+    await dialog.getByLabel(deWorkshop.payerApproval.number).fill('FR-77')
+    await dialog.getByLabel(deWorkshop.payerApproval.limit).fill('500,00')
+    await dialog.getByLabel(`${deWorkshop.payerApproval.name} *`).fill('Herr Leasing')
+    expect(await controlsShorterThan44(dialog)).toEqual([])
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'order-payer-approval-dialog-de-375')
+    await dialog.getByRole('button', { name: deWorkshop.payerApproval.save }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(recorded).toBe(1)
+  })
+})
+
 test.describe('Default bill-to customer on the customer (AUT-638)', () => {
   async function openCustomer(page: Page, extra: Record<string, unknown> = {}) {
     await mockJson(page, /\/api\/tyre-sets\/by-customer\/.*/, [])

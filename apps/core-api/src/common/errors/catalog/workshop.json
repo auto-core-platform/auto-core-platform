@@ -880,5 +880,25 @@
     "en": "Zero unit price.",
     "de": "Stückpreis null.",
     "public": false
+  },
+  "WORKSHOP_PAYER_APPROVAL_ORDER_CLOSED": {
+    "en": "An invoiced or cancelled order takes no approval.",
+    "de": "Ein abgerechneter oder stornierter Auftrag nimmt keine Freigabe an.",
+    "public": true
+  },
+  "WORKSHOP_PAYER_APPROVAL_PDF_ONLY": {
+    "en": "Only a PDF file is allowed.",
+    "de": "Nur eine PDF-Datei ist erlaubt.",
+    "public": true
+  },
+  "WORKSHOP_PAYER_REFERENCE_MISSING": {
+    "en": "The bill-to party requires numbers that are not on the order.",
+    "de": "Für den Rechnungsempfänger fehlen Nummern im Auftrag.",
+    "public": true
+  },
+  "WORKSHOP_PAYER_REFERENCE_OVERRIDE_FORBIDDEN": {
+    "en": "Only owner or admin can issue without these numbers.",
+    "de": "Ohne diese Nummern dürfen nur Inhaber oder Admin ausstellen.",
+    "public": true
   }
 }

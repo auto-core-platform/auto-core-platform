@@ -9,6 +9,7 @@ import { CustomerConsentService } from '../customer-consent/customer-consent.ser
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertEstimateFollowUpAllowed } from '../follow-up/follow-up.service.js';
 import { estimateFollowUpCallBlockReason } from './workshop-estimate-follow-up-call.js';
+import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 
 /** Result of "Kunde will keine Anrufe": when and by whom the customer was blocked. */
 export type EstimateNoCallsResult = {
@@ -114,7 +115,15 @@ export class WorkshopEstimateFollowUpCallService {
         estimate: {
           select: {
             requested_by_customer: true,
-            workshop_order: { select: { customer_id: true } },
+            workshop_order: {
+              select: {
+                customer_id: true,
+                approver_kind: true,
+                customer: { select: { id: true } },
+                bill_to_customer: { select: { id: true } },
+                approver_customer: { select: { id: true } },
+              },
+            },
           },
         },
       },
@@ -126,7 +135,10 @@ export class WorkshopEstimateFollowUpCallService {
       validUntil: row.valid_until,
       createdAt: row.createdAt,
       requestedByCustomer: row.estimate.requested_by_customer,
-      customerId: row.estimate.workshop_order.customer_id,
+      // AUT-4588: the call goes to whoever got the estimate, not to the driver.
+      customerId:
+        resolveEstimateRecipient(row.estimate.workshop_order)?.id ??
+        row.estimate.workshop_order.customer_id,
     };
   }
 }
