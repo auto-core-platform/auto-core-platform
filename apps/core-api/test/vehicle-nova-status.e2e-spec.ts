@@ -307,4 +307,46 @@ describe('Vehicle NoVA status (e2e)', () => {
       await setSuiteCountry(suite, 'AT');
     }
   });
+
+  it('judges a draft by its own site when the active site is another one', async () => {
+    const { lot, site } = await suite.createAdditionalLotSite({
+      code: 'NOVADE',
+      grantMembership: true,
+      separateLegalEntity: true,
+    });
+    await suite.prisma.legalEntity.update({
+      where: { id: site.legal_entity_id },
+      data: { country_iso: 'DE' },
+    });
+    const draft = await request(http())
+      .post('/api/vehicle-purchases')
+      .set('Authorization', owner())
+      .send({
+        seller_type: 'VENDOR',
+        vendor_id: suite.vendorId,
+        vin: vin('NOVA11'),
+        make: 'Volkswagen',
+        model: 'Golf',
+        year: 2018,
+        purchase_price: 10000,
+        contained_nova_amount: 1450,
+      })
+      .expect(201);
+    const patch = (body: object) =>
+      request(http())
+        .patch(`/api/vehicle-purchases/${draft.body.id}`)
+        .set('Authorization', owner())
+        .send(body);
+
+    // Moved to the German site: the amount goes with no one there to see it.
+    const moved = await patch({ site_id: site.id, location_id: lot.id }).expect(
+      200,
+    );
+    expect(moved.body.contained_nova_amount).toBeNull();
+
+    // The active site is still Austrian, the draft is German.
+    const refused = await patch({ contained_nova_amount: 2 }).expect(403);
+    expect(refused.body.code).toBe('CAPABILITY_UNAVAILABLE');
+    await patch({ color: 'Blau' }).expect(200);
+  });
 });

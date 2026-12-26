@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
@@ -6,6 +6,7 @@ import { fetchVehicleNovaDocument, useVehicleNovaStatus, type VehicleNovaEntry }
 import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleNovaDocumentAction } from '@/features/actions/vehicle-nova-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
@@ -28,21 +29,45 @@ function NovaEntryFacts({ entry }: { entry: VehicleNovaEntry }) {
   )
 }
 
+/** Opens the proof of one entry in a new tab. */
+function useOpenNovaDocument(vehicleId: string) {
+  const { t } = useTranslation('vehicleStock')
+  return useCallback(
+    (entry: VehicleNovaEntry) => {
+      openDocumentInNewTab(() => fetchVehicleNovaDocument(vehicleId, entry.id), entry.document_filename ?? 'nova').catch(
+        (error: unknown) => toast.error(getErrorMessage(error, t('nova.loadFailed'))),
+      )
+    },
+    [t, vehicleId],
+  )
+}
+
+/** Cmd+K opens the newest document; older ones stay on their rows. */
+function usePublishNovaDocument(vehicleId: string, entries: VehicleNovaEntry[] | undefined) {
+  const { t } = useTranslation('vehicleStock')
+  const access = useActionAccess()
+  const open = useOpenNovaDocument(vehicleId)
+  const latest = entries?.find((entry) => entry.document_filename)
+  const definitions = useMemo(() => (latest ? [createVehicleNovaDocumentAction(t)] : []), [latest, t])
+  const record = useMemo(() => ({ id: vehicleId }), [vehicleId])
+  const runContext = useMemo(
+    () => ({
+      open: () => {
+        if (latest) open(latest)
+      },
+    }),
+    [latest, open],
+  )
+  usePublishCurrentRecordActions('vehicle_stock', record, definitions, runContext, access, t('nova.title'))
+}
+
 function HistoryRow({ vehicleId, entry }: { vehicleId: string; entry: VehicleNovaEntry }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
   const action = useMemo(() => createVehicleNovaDocumentAction(t), [t])
   const record = useMemo(() => ({ id: entry.id }), [entry.id])
-  const runContext = useMemo(
-    () => ({
-      open: () => {
-        openDocumentInNewTab(() => fetchVehicleNovaDocument(vehicleId, entry.id), entry.document_filename ?? 'nova').catch(
-          (error: unknown) => toast.error(getErrorMessage(error, t('nova.loadFailed'))),
-        )
-      },
-    }),
-    [entry.document_filename, entry.id, t, vehicleId],
-  )
+  const open = useOpenNovaDocument(vehicleId)
+  const runContext = useMemo(() => ({ open: () => open(entry) }), [entry, open])
   return (
     <li data-testid="nova-history-entry" className="text-sm">
       <div>
@@ -66,6 +91,21 @@ function HistoryRow({ vehicleId, entry }: { vehicleId: string; entry: VehicleNov
   )
 }
 
+function NovaHistory({ vehicleId, entries }: { vehicleId: string; entries: VehicleNovaEntry[] }) {
+  const { t } = useTranslation('vehicleStock')
+  if (entries.length === 0) return null
+  return (
+    <div className="space-y-2">
+      <h3 className="text-xs text-muted-foreground">{t('nova.history')}</h3>
+      <ul className="space-y-2">
+        {entries.map((entry) => (
+          <HistoryRow key={entry.id} vehicleId={vehicleId} entry={entry} />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** AUT-4568: whether NoVA was paid for this car, with the history of every change. Austrian companies only. */
 export function NovaStatusPanel({ vehicleId }: { vehicleId: string }) {
   const { t } = useTranslation('vehicleStock')
@@ -73,6 +113,7 @@ export function NovaStatusPanel({ vehicleId }: { vehicleId: string }) {
   const { data, isError } = useVehicleNovaStatus(vehicleId)
   const [editing, setEditing] = useState(false)
   const current = data?.entries[0]
+  usePublishNovaDocument(vehicleId, data?.entries)
 
   return (
     <div className="space-y-3 rounded-lg border p-4" data-testid="nova-status-panel">
@@ -92,16 +133,7 @@ export function NovaStatusPanel({ vehicleId }: { vehicleId: string }) {
               {t('nova.change')}
             </Button>
           ) : null}
-          {data.entries.length > 0 ? (
-            <div className="space-y-2">
-              <h3 className="text-xs text-muted-foreground">{t('nova.history')}</h3>
-              <ul className="space-y-2">
-                {data.entries.map((entry) => (
-                  <HistoryRow key={entry.id} vehicleId={vehicleId} entry={entry} />
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <NovaHistory vehicleId={vehicleId} entries={data.entries} />
         </>
       ) : null}
     </div>

@@ -8,6 +8,7 @@ import { assertPurchaseIdentityInput } from './vehicle-purchase.identity.js';
 import * as ops from './vehicle-purchase.helpers.js';
 import {
   assertNovaSite,
+  containedNovaPatch,
   recordPurchaseNova,
 } from './nova-status/vehicle-nova-status.helpers.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
@@ -44,7 +45,9 @@ export class VehiclePurchaseService {
   async create(dto: CreateVehiclePurchaseDto) {
     assertPurchaseIdentityInput(dto);
     const { tenantId, siteId } = await this.currentScope();
-    await this.assertContainedNovaAllowed(tenantId, siteId, dto);
+    if (dto.contained_nova_amount != null) {
+      await assertNovaSite(this.prisma, tenantId, siteId);
+    }
     return ops.executeCreatePurchaseFlow({
       prisma: this.prisma,
       tenantId,
@@ -91,10 +94,12 @@ export class VehiclePurchaseService {
     const { tenantId, siteId } = await this.currentScope();
     const purchase = await this.findOne(id);
     assertNotTradeInKind(purchase.acquisition_kind, 'edited');
-    await this.assertContainedNovaAllowed(
+    const patch = await containedNovaPatch(
+      this.prisma,
       tenantId,
-      dto.site_id ?? dto.siteId ?? siteId,
+      dto.siteId ?? dto.site_id ?? purchase.site_id ?? siteId,
       dto,
+      purchase.contained_nova_amount,
     );
     return ops.executeDraftUpdateFlow({
       prisma: this.prisma,
@@ -103,7 +108,7 @@ export class VehiclePurchaseService {
       siteId,
       id,
       purchase,
-      dto,
+      dto: patch,
     });
   }
 
@@ -132,16 +137,6 @@ export class VehiclePurchaseService {
       }
       return received;
     });
-  }
-
-  /** Setting a contained NoVA needs an Austrian site; clearing it is always possible. */
-  private async assertContainedNovaAllowed(
-    tenantId: string,
-    siteId: string,
-    dto: { contained_nova_amount?: number | null },
-  ): Promise<void> {
-    if (dto.contained_nova_amount == null) return;
-    await assertNovaSite(this.prisma, tenantId, siteId);
   }
 
   async cancel(id: string) {

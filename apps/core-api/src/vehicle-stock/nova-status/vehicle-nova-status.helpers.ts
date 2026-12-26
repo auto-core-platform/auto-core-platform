@@ -20,6 +20,29 @@ export async function assertNovaSite(
   });
 }
 
+/**
+ * The contained NoVA of a draft after an update, judged by the site the draft will belong to. Setting
+ * it needs an Austrian site; a draft that ends up elsewhere loses a stored amount, which nobody there
+ * could see or clear.
+ */
+export async function containedNovaPatch<
+  Dto extends { contained_nova_amount?: number | null },
+>(
+  db: Pick<Prisma.TransactionClient, 'site'>,
+  tenantId: string,
+  draftSiteId: string,
+  dto: Dto,
+  storedAmount: Prisma.Decimal | null,
+): Promise<Dto> {
+  if (dto.contained_nova_amount != null) {
+    await assertNovaSite(db, tenantId, draftSiteId);
+    return dto;
+  }
+  if (storedAmount == null) return dto;
+  if (await isNovaSite(db, tenantId, draftSiteId)) return dto;
+  return { ...dto, contained_nova_amount: null };
+}
+
 async function isNovaSite(
   db: Pick<Prisma.TransactionClient, 'site'>,
   tenantId: string,

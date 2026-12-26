@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import * as novaApi from '@/api/vehicle-nova-status'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { openDocumentInNewTab } from '@/lib/open-document'
 import { viennaToday } from '@/lib/remaining-days'
 import { deVehicleStock } from '@/test/de-vehicleStock'
@@ -152,5 +153,27 @@ describe('NovaStatusPanel (AUT-4568)', () => {
     fireEvent.click(within(screen.getByTestId('nova-history-entry')).getByRole('button', { name: nova.openDocument }))
 
     expect(openDocumentInNewTab).toHaveBeenCalledWith(expect.any(Function), 'nova.pdf')
+  })
+
+  it('WHEN entries have documents THEN Cmd+K opens the newest one', () => {
+    const older = { ...paidEntry, id: 'entry-0', document_filename: 'alt.pdf' }
+    const newest = { ...paidEntry, id: 'entry-2', document_filename: null }
+    mockStatus({ data: { status: 'PAID', entries: [newest, paidEntry, older] } })
+    render(<NovaStatusPanel vehicleId="veh-1" />)
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'vehicle_stock', id: 'veh-1' }))
+
+    const items = palette.result.current.filter((item) => item.label === nova.openDocument)
+    expect(items).toHaveLength(1)
+    act(() => items[0]!.onSelect())
+
+    expect(openDocumentInNewTab).toHaveBeenCalledWith(expect.any(Function), 'nova.pdf')
+  })
+
+  it('WHEN no entry has a document THEN Cmd+K offers none', () => {
+    mockStatus({ data: { status: 'UNKNOWN', entries: [] } })
+    render(<NovaStatusPanel vehicleId="veh-1" />)
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'vehicle_stock', id: 'veh-1' }))
+
+    expect(palette.result.current.map((item) => item.label)).not.toContain(nova.openDocument)
   })
 })
