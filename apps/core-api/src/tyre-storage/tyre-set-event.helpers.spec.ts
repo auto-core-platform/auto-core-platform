@@ -86,7 +86,7 @@ describe('tyre-set-event.helpers', () => {
     );
     expect(patch.status).toBe('IN_STORAGE');
     expect(patch.location_id).toBe('loc-a');
-    expect(patch.stored_since).toEqual(occurredAt);
+    expect(patch.stored_since).toEqual(new Date('2026-04-01T00:00:00.000Z'));
   });
 
   it('rejects check-out and move when status is NEW', () => {
@@ -111,5 +111,20 @@ describe('tyre-set-event.helpers', () => {
         response: { code: 'TYRE_MOVE_NOT_IN_STORAGE' },
       }),
     );
+  });
+});
+
+describe('stored_since is the local day (AUT-4469)', () => {
+  it.each([
+    ['winter, first of the month', '2026-01-31T23:30:00.000Z', '2026-02-01'],
+    ['summer, first of the month', '2026-06-30T22:30:00.000Z', '2026-07-01'],
+  ])('stores the site day for a check-in at 00:30 in %s', (_name, at, day) => {
+    const patch = applyTyreSetEvent(
+      { status: 'NEW', location_id: null, stored_since: null },
+      'CHECK_IN',
+      'loc-a',
+      new Date(at),
+    );
+    expect(patch.stored_since).toEqual(new Date(`${day}T00:00:00.000Z`));
   });
 });

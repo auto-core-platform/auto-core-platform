@@ -364,6 +364,7 @@
       }
     },
     "taskDetail": {
+      "notesUnsaved": "Notizen nicht gespeichert. Aufgabe erneut öffnen.",
       "loading": "Aufgabe wird geladen…",
       "notFound": "Aufgabe nicht gefunden oder Zugriff verweigert.",
       "backToQueue": "Zurück zur Warteschlange",
@@ -1584,7 +1585,8 @@
       "notes": "Interne Notizen",
       "reportedIssue": "Gemeldetes Problem",
       "priority": "Priorität",
-      "pickupPromisedAt": "Abholung zugesagt"
+      "pickupPromisedAt": "Abholung zugesagt",
+      "mechanicNotes": "Mechaniker-Notizen"
     },
     "undoNotes": {
       "action": "Rückgängig"
@@ -1711,11 +1713,7 @@
       "title": "Kunde evtl. schon vorhanden",
       "useExisting": "Diesen Kunden verwenden",
       "createNew": "Trotzdem neu anlegen",
-      "emailNotSaved": "Die E-Mail {{email}} gehört schon {{name}} und wird beim neuen Kunden nicht gespeichert.",
-      "otherEmail": "Andere E-Mail (optional)",
-      "otherEmailInvalid": "Bitte eine gültige E-Mail eingeben",
-      "createWithoutEmail": "Ohne E-Mail anlegen",
-      "createWithEmail": "Mit neuer E-Mail anlegen",
+      "emailShared": "Adresse schon bei {{name}}",
       "phoneReplace": "{{name}} hat {{old}}. {{phone}} als Telefon speichern?",
       "phoneAdd": "Telefon {{phone}} bei {{name}} speichern?",
       "phoneSave": "Telefon übernehmen",

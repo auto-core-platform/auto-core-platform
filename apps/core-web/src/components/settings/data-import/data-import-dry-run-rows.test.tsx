@@ -110,6 +110,32 @@ describe('DataImportDryRunRows shared email (AUT-3476)', () => {
   })
 })
 
+describe('DataImportDryRunRows customer on a shared address (AUT-4311)', () => {
+  const warned = (normalized: Record<string, unknown>) =>
+    ({
+      ...row(1, normalized),
+      warnings: [{ code: 'CUSTOMER_EMAIL_IN_USE', field: 'email' }],
+    }) as unknown as ImportJobRow
+
+  it.each([
+    ['de', deErrorsBundle],
+    ['en', enErrors],
+  ] as const)('WHEN the row names no other holder THEN the cell shows the warning in %s', async (language, bundle) => {
+    await changeUiLanguage(language)
+    renderRows('CUSTOMER', [warned({})])
+
+    expect(screen.getByRole('table').textContent).toContain(bundle.codes.CUSTOMER_EMAIL_IN_USE)
+    await changeUiLanguage('de')
+  })
+
+  it('WHEN the row names the holder THEN the hint replaces the warning', () => {
+    renderRows('CUSTOMER', [warned({ email_match: { name: 'Anna Mayr', selectable: false } })])
+
+    expect(screen.getByTestId('dry-run-email-match-1')).toBeInTheDocument()
+    expect(screen.getByRole('table').textContent).not.toContain(deErrorsBundle.codes.CUSTOMER_EMAIL_IN_USE)
+  })
+})
+
 describe('DataImportDryRunRows supplier e-mail (AUT-3705)', () => {
   const match = {
     email_match: { name: 'Teile Müller GmbH', account_number: '70001', selectable: true },

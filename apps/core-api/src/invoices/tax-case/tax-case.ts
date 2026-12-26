@@ -277,6 +277,23 @@ export function buildSnapshotTaxCase(
   };
 }
 
+/**
+ * A down payment is invoiced with domestic VAT. Deducting it from a tax-free invoice would leave that VAT
+ * charged and take only the net off, so the combination is refused.
+ */
+export function assertNoDownPaymentOnTaxCase(
+  taxCase: SnapshotTaxCase | undefined,
+  deductedDownPayments: readonly unknown[] | undefined,
+): void {
+  if (!taxCase || !deductedDownPayments?.length) return;
+  throw new UnprocessableEntityException({
+    code: 'INVOICE_TAX_CASE_NOT_ALLOWED',
+    message:
+      'A down payment with domestic VAT is deducted here. Cancel it first or choose the domestic tax case.',
+    missingFields: ['down_payment'],
+  });
+}
+
 export function assertViesDateNotFuture(
   checkedOn: string | null | undefined,
   today: string,

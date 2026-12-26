@@ -241,7 +241,7 @@ describe('ImportService customer import (characterization)', () => {
       });
     });
 
-    it('AUT-3476: creates a second person with the same email as an own customer without it', async () => {
+    it('AUT-4311: creates a second person with the same email and keeps it', async () => {
       const text = csvOf(
         withCells({
           [COL.externalId]: 'K-1',
@@ -266,7 +266,7 @@ describe('ImportService customer import (characterization)', () => {
           expect.objectContaining({ code: 'CUSTOMER_EMAIL_IN_USE' }),
         ],
         normalized_json: expect.objectContaining({
-          email: null,
+          email: 'familie@x.at',
           email_match: {
             name: 'Anna Mayr',
             external_id: 'K-1',
@@ -278,7 +278,7 @@ describe('ImportService customer import (characterization)', () => {
       });
     });
 
-    it('flags a second new customer with the same name and email, case-insensitively', async () => {
+    it('AUT-4311: keeps both new customers with the same name and email and reports it', async () => {
       const text = csvOf(
         withCells({
           [COL.externalId]: 'K-1',
@@ -298,14 +298,11 @@ describe('ImportService customer import (characterization)', () => {
 
       expect(second).toMatchObject({
         row_no: 2,
-        action: ImportRowAction.ERROR,
-        errors_json: [
-          {
-            code: IMPORT_ERROR_CODES.DUPLICATE_EMAIL_IN_FILE,
-            message: 'Duplicate email in file (first seen on row 1)',
-            field: 'email',
-          },
-        ],
+        action: ImportRowAction.CREATE,
+        warnings_json: expect.arrayContaining([
+          expect.objectContaining({ code: 'CUSTOMER_EMAIL_IN_USE' }),
+        ]),
+        normalized_json: expect.objectContaining({ email: 'dup@x.at' }),
       });
     });
 

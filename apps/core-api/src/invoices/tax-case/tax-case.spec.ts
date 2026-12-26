@@ -4,6 +4,7 @@ import {
   assertViesConfirmed,
   buildSnapshotTaxCase,
   isNewVehicle,
+  assertNoDownPaymentOnTaxCase,
   missingTaxCaseConditions,
   parseTaxCaseEvidence,
   assertViesDateNotFuture,
@@ -275,5 +276,22 @@ describe('VIES check of a tax case (AUT-3330)', () => {
     expect(parseTaxCaseEvidence(stored, 'DE999999999')).toEqual({
       proofPresent: true,
     });
+  });
+});
+
+describe('down payments on a tax case (AUT-3330)', () => {
+  const taxCase = buildSnapshotTaxCase('REVERSE_CHARGE', context(), {});
+
+  it('refuses a tax-free invoice that deducts a down payment', () => {
+    expect(() => assertNoDownPaymentOnTaxCase(taxCase, [{}])).toThrow(
+      'down payment',
+    );
+  });
+
+  it('allows a tax-free invoice without one and a domestic one with one', () => {
+    expect(() =>
+      assertNoDownPaymentOnTaxCase(taxCase, undefined),
+    ).not.toThrow();
+    expect(() => assertNoDownPaymentOnTaxCase(undefined, [{}])).not.toThrow();
   });
 });

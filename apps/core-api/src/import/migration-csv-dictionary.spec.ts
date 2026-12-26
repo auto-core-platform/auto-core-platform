@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   MIGRATION_CSV_FILE_SPECS,
+  columnsForHeaders,
   expectedHeadersForFile,
 } from './migration-csv-dictionary.js';
 import { serializeCsv } from './csv-parse.util.js';
@@ -131,5 +132,18 @@ describe('legacy_documents.csv due_date column (AUT-4370)', () => {
       expect.objectContaining({ field: 'due_date' }),
     ]);
     expect(validate([...withoutColumn, 'due_date'])).not.toEqual([]);
+  });
+});
+
+describe('legacy_documents.csv corrected_doc_no column (AUT-4371)', () => {
+  const headers = expectedHeadersForFile('legacy_documents.csv');
+  const names = (of: string[]) =>
+    columnsForHeaders('legacy_documents.csv', of).map((column) => column.name);
+
+  it('may be left out, and stands last when present', () => {
+    const without = headers.filter((h) => h !== 'corrected_doc_no');
+    expect(headers.at(-1)).toBe('corrected_doc_no');
+    expect(names(headers)).toEqual(headers);
+    expect(names(without)).toEqual(without);
   });
 });

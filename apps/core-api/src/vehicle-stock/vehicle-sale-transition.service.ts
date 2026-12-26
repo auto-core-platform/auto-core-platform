@@ -7,6 +7,7 @@ import {
 import {
   AuditLogAction,
   Prisma,
+  type CustomerType,
   VehicleSaleStatus,
   type VehiclePurchase,
 } from '@prisma/client';
@@ -36,14 +37,24 @@ import {
   buildCorrectionGuardWhere,
   buildDraftWarrantyFacts,
   computeSaleWarrantySnapshot,
+  saleWarrantySeller,
 } from './vehicle-sale.warranty.js';
+import {
+  contractFieldData,
+  warrantyExclusionData,
+} from './vehicle-sale.contract-fields.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
 import { assertBuyerIsNotDriver } from './financing/vehicle-sale-financing.errors.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { syncLinesAfterDraftSave } from './lines/vehicle-sale-line.sync.js';
 
 type DraftSaleForUpdate = Prisma.VehicleSaleGetPayload<{
-  include: { vehicle: { include: { location: true } }; financing: true };
+  include: {
+    vehicle: { include: { location: true } };
+    financing: true;
+    customer: { select: { type: true } };
+    site: { select: { legal_entity: { select: { country_iso: true } } } };
+  };
 }>;
 
 /** Moves an existing sale: edits a draft (including moving it to another site) and corrects an invoiced one. */
@@ -96,9 +107,10 @@ export class VehicleSaleTransitionService {
     if (isRetargeting) {
       await this.assertRetargetAllowed(tenantId, sale, tradeIn, targetSiteId);
     }
+    let buyer: { type: CustomerType } | undefined;
     if (dto.customer_id) {
       assertBuyerIsNotDriver(dto.customer_id, sale.financing);
-      await this.sales.assertSellable(
+      buyer = await this.sales.assertSellable(
         tenantId,
         sale.vehicle_id,
         dto.customer_id,
@@ -122,9 +134,17 @@ export class VehicleSaleTransitionService {
     const warrantySnapshot = computeSaleWarrantySnapshot(
       warrantyFacts,
       sale.vehicle?.first_registration_date ?? null,
+      saleWarrantySeller(sale),
     );
     const warrantyFields = {
       ...resolveDraftGarantie(sale, dto),
+      ...contractFieldData(dto),
+      ...warrantyExclusionData({
+        requested: dto.warranty_excluded,
+        stored: sale.warranty_excluded,
+        buyerType: buyer?.type ?? sale.customer?.type,
+        buyerIsConsumer: warrantyFacts.buyer_is_consumer,
+      }),
       ...warrantyFacts,
       ...warrantySnapshot,
     };
@@ -191,7 +211,10 @@ export class VehicleSaleTransitionService {
           },
         },
       },
-      include: { vehicle: true },
+      include: {
+        vehicle: true,
+        site: { select: { legal_entity: { select: { country_iso: true } } } },
+      },
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${id} not found`);
@@ -211,6 +234,7 @@ export class VehicleSaleTransitionService {
     const warrantySnapshot = computeSaleWarrantySnapshot(
       warrantyFacts,
       sale.vehicle.first_registration_date,
+      saleWarrantySeller(sale),
     );
     const { before, after } = buildCorrectionAudit(
       sale,
@@ -270,7 +294,12 @@ export class VehicleSaleTransitionService {
           is: { tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
         },
       },
-      include: { vehicle: { include: { location: true } }, financing: true },
+      include: {
+        vehicle: { include: { location: true } },
+        financing: true,
+        customer: { select: { type: true } },
+        site: { select: { legal_entity: { select: { country_iso: true } } } },
+      },
     });
     if (!sale) {
       throw new NotFoundException(`Vehicle sale ${id} not found`);

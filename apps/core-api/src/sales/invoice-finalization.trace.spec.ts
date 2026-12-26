@@ -69,6 +69,7 @@ describe('InvoiceFinalizationService span', () => {
       findFirst: jest.fn(),
     },
     inventoryTransaction: { createMany: jest.fn() },
+    invoiceDownPayment: { findMany: jest.fn(async () => []) },
     invoice: {
       count: jest.fn(async () => 0),
       updateMany: asyncMock(),

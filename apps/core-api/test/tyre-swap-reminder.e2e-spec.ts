@@ -281,6 +281,67 @@ describe('Tyre swap reminder (AUT-2100 e2e)', () => {
     });
   });
 
+  it('WHEN two customers share an address THEN each mail holds only that customer’s data (AUT-4311)', async () => {
+    const site = await tenantPrisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId, code: 'MAIN' },
+    });
+    const legalEntity = await tenantPrisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantId, is_active: true },
+    });
+    const email = `familie-${tenantId}@example.test`;
+    const holder = async (first_name: string) => {
+      const customer = await tenantPrisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          type: 'PRIVATE',
+          first_name,
+          last_name: 'Gemeinsam',
+          email,
+        },
+      });
+      await tenantPrisma.customerConsent.create({
+        data: {
+          tenant_id: tenantId,
+          controller_legal_entity_id: legalEntity.id,
+          customer_id: customer.id,
+          channel: 'EMAIL',
+          purpose: 'SERVICE_REMINDER',
+          status: 'GRANTED',
+          basis: 'CONSENT',
+          sequence: 1,
+          occurred_at: new Date(),
+          source: 'PROFILE',
+          text_version: 'v1',
+          text_snapshot: 'Erinnerungen zum Reifenwechsel per E-Mail',
+        },
+      });
+      return createSet(
+        tenantPrisma,
+        tenantId,
+        customer.id,
+        site.id,
+        `Satz ${first_name}`,
+      );
+    };
+    const annaSet = await holder('Anton');
+    const berndSet = await holder('Berta');
+
+    await reminders([annaSet, berndSet]).expect(200);
+
+    const mails = await tenantPrisma.notificationOutbox.findMany({
+      where: { tenant_id: tenantId, recipient_email: email },
+    });
+    expect(mails).toHaveLength(2);
+    for (const [own, other] of [
+      ['Anton', 'Berta'],
+      ['Berta', 'Anton'],
+    ]) {
+      const mail = mails.find((row) => row.body?.includes(`Satz ${own}`));
+      expect(mail?.body).toContain(own);
+      expect(mail?.body).not.toContain(other);
+    }
+  });
+
   it('mails one customer once for two sets and skips booked and blocked customers (AUT-4170)', async () => {
     const site = await tenantPrisma.site.findFirstOrThrow({
       where: { tenant_id: tenantId, code: 'MAIN' },

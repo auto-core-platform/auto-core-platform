@@ -128,40 +128,23 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
     expect(patched).toBe(false)
   })
 
-  test('create new anyway sends createNewCustomer', async ({ page }) => {
+  test('create new anyway keeps the shared email', async ({ page }, testInfo) => {
     const bodies: Record<string, unknown>[] = []
     await mockRegister(page, bodies)
     const { dialog, copy } = await submitWithSharedEmail(page, 'de')
-    await dialog.getByRole('button', { name: copy.match.createNew }).click()
-    await dialog.getByRole('button', { name: copy.match.createWithoutEmail }).click()
-
-    await expect.poll(() => bodies.length).toBe(2)
-    expect(bodies[1]).toMatchObject({ createNewCustomer: true, firstName: 'Susanne' })
-    expect(bodies[1]).not.toHaveProperty('customerId')
-  })
-
-  test('create new warns the email is not saved and takes another email', async ({ page }, testInfo) => {
-    const bodies: Record<string, unknown>[] = []
-    await mockRegister(page, bodies)
-    const { dialog, copy } = await submitWithSharedEmail(page, 'de')
-    await dialog.getByRole('button', { name: copy.match.createNew }).click()
-
-    const step = dialog.getByTestId('customer-match-new')
-    await expect(step).toContainText('Die E-Mail max@example.at gehört schon Max Mustermann und wird beim neuen Kunden nicht gespeichert.')
-    await expect(step.getByRole('button', { name: copy.match.createWithoutEmail })).toBeInViewport({ ratio: 1 })
-    expect(bodies).toHaveLength(1)
-    await testInfo.attach('quick-register-match-email-not-saved-de-375', {
+    await expect(dialog.getByTestId('customer-match-shared-email')).toHaveText('Adresse schon bei Max Mustermann')
+    await testInfo.attach('quick-register-match-shared-email-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    await dialog.getByRole('button', { name: copy.match.createNew }).click()
 
-    await step.getByLabel(copy.match.otherEmail).fill('susanne@example.at')
-    await step.getByRole('button', { name: copy.match.createWithEmail }).click()
     await expect.poll(() => bodies.length).toBe(2)
-    expect(bodies[1]).toMatchObject({ createNewCustomer: true, email: 'susanne@example.at', firstName: 'Susanne' })
+    expect(bodies[1]).toMatchObject({ createNewCustomer: true, email: 'max@example.at', firstName: 'Susanne' })
+    expect(bodies[1]).not.toHaveProperty('customerId')
   })
 
-  test('phone match with an unused email: no email warning, the typed email is kept', async ({ page }, testInfo) => {
+  test('phone match with an unused email: no shared-address note, the typed email is kept', async ({ page }, testInfo) => {
     const bodies: Record<string, unknown>[] = []
     const phoneMatch = { ...conflictBody, candidateEmailMatch: undefined }
     await mockRegister(page, bodies, phoneMatch)
@@ -169,24 +152,9 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
     await dialog.getByRole('button', { name: copy.match.createNew }).click()
 
     await expect.poll(() => bodies.length).toBe(2)
-    await expect(dialog.getByTestId('customer-match-new')).toHaveCount(0)
+    await expect(dialog.getByTestId('customer-match-shared-email')).toHaveCount(0)
     expect(bodies[1]).toMatchObject({ createNewCustomer: true, email: 'susanne@example.at' })
     await testInfo.attach('quick-register-match-phone-only-no-email-warning-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-  })
-
-  test('another email that is malformed shows an error and sends nothing', async ({ page }, testInfo) => {
-    const bodies: Record<string, unknown>[] = []
-    await mockRegister(page, bodies)
-    const { dialog, copy } = await submitWithSharedEmail(page, 'de')
-    await dialog.getByRole('button', { name: copy.match.createNew }).click()
-    await dialog.getByLabel(copy.match.otherEmail).fill('susanne')
-    await dialog.getByRole('button', { name: copy.match.createWithEmail }).click()
-    await expect(dialog.getByText(copy.match.otherEmailInvalid)).toBeVisible()
-    expect(bodies).toHaveLength(1)
-    await testInfo.attach('quick-register-match-email-invalid-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -204,7 +172,7 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
 test.describe('AUT-2403: Werkstattauftrag anlegen (Auftragsliste)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('asks before dropping the email and before replacing the phone, like the intake page', async ({ page }, testInfo) => {
+  test('names the shared address and asks before replacing the phone, like the intake page', async ({ page }, testInfo) => {
     const problems = watchForErrors(page, EXPECTED_409)
     const bodies: Record<string, unknown>[] = []
     await mockCursorList(page, { path: '/api/workshop/orders', rows: [] })
@@ -218,13 +186,11 @@ test.describe('AUT-2403: Werkstattauftrag anlegen (Auftragsliste)', () => {
         await open.getByRole('button', { name: 'Neu anlegen', exact: true }).click()
       },
     })
-    await dialog.getByRole('button', { name: copy.match.createNew }).click()
-    await expect(dialog.getByTestId('customer-match-new')).toContainText('wird beim neuen Kunden nicht gespeichert')
-    await testInfo.attach('order-list-match-email-not-saved-de-375', {
+    await expect(dialog.getByTestId('customer-match-shared-email')).toHaveText('Adresse schon bei Max Mustermann')
+    await testInfo.attach('order-list-match-shared-email-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
-    await dialog.getByRole('button', { name: copy.match.back }).click()
     await dialog.getByRole('button', { name: copy.match.useExisting }).click()
     await expect(dialog.getByTestId('customer-match-phone')).toContainText('0699 1111111 als Telefon speichern?')
     await testInfo.attach('order-list-match-phone-offer-de-375', {

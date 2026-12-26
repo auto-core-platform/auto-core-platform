@@ -368,10 +368,11 @@ const LEGACY_DOCUMENT_FIELDS: ImportTemplateDefinition['fields'] = [
   { key: 'summary_text', label_de: 'summary_text', required: false },
   { key: 'pdf_asset_name', label_de: 'pdf_asset_name', required: false },
   { key: 'legal_hold', label_de: 'legal_hold', required: false },
+  { key: 'corrected_doc_no', label_de: 'corrected_doc_no', required: false },
 ];
 
 const LEGACY_DOCUMENT_CSV_HEADER =
-  'external_id;doc_type;origin;doc_no;doc_date;due_date;order_no;legal_entity_code;site_code;customer_external_id;bill_to_customer_external_id;vehicle_external_id;vin_snapshot;mileage;currency;net_total;vat_total;gross_total;vat_breakdown;detail_level;summary_text;pdf_asset_name;legal_hold';
+  'external_id;doc_type;origin;doc_no;doc_date;due_date;order_no;legal_entity_code;site_code;customer_external_id;bill_to_customer_external_id;vehicle_external_id;vin_snapshot;mileage;currency;net_total;vat_total;gross_total;vat_breakdown;detail_level;summary_text;pdf_asset_name;legal_hold;corrected_doc_no';
 
 export const LEGACY_INVOICE_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.LEGACY_INVOICE,

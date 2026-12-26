@@ -42,16 +42,6 @@ describe('markRefusedFields by code (AUT-2369)', () => {
     expect(setError).toHaveBeenCalledWith('vat_id', expect.objectContaining({ type: 'server', message: expect.stringContaining('UID') }))
   })
 
-  it('names the existing customer at the e-mail field for CUSTOMER_EMAIL_TAKEN', () => {
-    const setError = vi.fn()
-    const error = Object.assign(new Error('conflict'), {
-      status: 409,
-      data: { code: 'CUSTOMER_EMAIL_TAKEN', existingCustomerId: 'c-1', existingCustomerName: 'Max Mustermann' },
-    })
-    expect(markRefusedFields(error, names, setError, t)).toBe(1)
-    expect(setError).toHaveBeenCalledWith('email', expect.objectContaining({ message: expect.stringContaining('Max Mustermann') }))
-  })
-
   it('AUT-2477: marks the fields named in field_issues of VALIDATION_FAILED', () => {
     const setError = vi.fn()
     const error = Object.assign(new Error('bad'), {

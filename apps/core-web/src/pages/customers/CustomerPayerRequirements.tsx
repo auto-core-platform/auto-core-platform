@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -6,6 +6,7 @@ import { useUpdateCustomer } from '@/api/customers'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
+import { toastCustomerSaved } from '@/components/customers/customer-values'
 import { getErrorMessage } from '@/lib/error-utils'
 
 type Props = { customerId: string; orderNumber: boolean; approval: boolean }
@@ -26,16 +27,19 @@ export function CustomerPayerRequirements({ customerId, orderNumber, approval }:
   const { t } = useTranslation('customers')
   const update = useUpdateCustomer()
   const [draft, setDraft] = useState({ orderNumber, approval })
+  // A value saved by somebody else replaces the draft, so a save never sends a box the user did not see.
+  useEffect(() => setDraft({ orderNumber, approval }), [orderNumber, approval])
   const unchanged = draft.orderNumber === orderNumber && draft.approval === approval
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     try {
-      await update.mutateAsync({
+      const result = await update.mutateAsync({
         id: customerId,
         data: { requires_order_number: draft.orderNumber, requires_approval: draft.approval },
+        seen: { requires_order_number: orderNumber, requires_approval: approval },
       })
-      toast.success(t('payerRequirements.saved'))
+      toastCustomerSaved(result, t('payerRequirements.saved'), t('conflict.kept'))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('payerRequirements.saveFailed')))
     }

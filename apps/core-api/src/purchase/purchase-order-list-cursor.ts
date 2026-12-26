@@ -8,6 +8,7 @@ import {
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../common/list-cursor/index.js';
+import { siteDayDate } from '../common/i18n/vienna-date-time.js';
 
 export const PURCHASE_ORDER_CURSOR_ENDPOINT =
   LIST_CURSOR_ENDPOINT.purchaseOrders;
@@ -78,12 +79,11 @@ export function resolvePurchaseOrderCursorLimit(limit?: string): number {
 /** Derived list filter: an open (sent or partly received) order whose delivery day has passed. */
 export const PURCHASE_ORDER_OVERDUE_FILTER = 'OVERDUE';
 
-/** Delivery day is a calendar date: due today is not overdue yet (same UTC cut-off as the invoice list). */
+/** Delivery day is a calendar date: due today (site day) is not overdue yet. Same cut-off as the web badge. */
 export function purchaseOrderOverdueWhere(
   now: Date = new Date(),
 ): Prisma.PurchaseOrderWhereInput {
-  const today = new Date(now);
-  today.setUTCHours(0, 0, 0, 0);
+  const today = siteDayDate(now);
   return {
     status: { in: [PurchaseOrderStatus.SENT, PurchaseOrderStatus.PARTIAL] },
     expected_delivery_date: { lt: today },

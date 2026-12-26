@@ -31,7 +31,7 @@ const expectedPacks = [
     capabilities: {
       nova: false,
       pickerl57a: false,
-      kaufvertragAt: false,
+      kaufvertragAt: true,
       willhabenExport: false,
     },
     defaultVatRate: 19,

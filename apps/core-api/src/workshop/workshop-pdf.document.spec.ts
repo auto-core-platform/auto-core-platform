@@ -1,9 +1,13 @@
 import { Prisma } from '@prisma/client';
 import type { DisplayLanguage } from '@prisma/client';
+import sharp from 'sharp';
 import type { PdfRenderMode } from '../common/i18n/pdf-render-mode.js';
 import type { TypstBlock } from '../pdf-typst/typst-document.js';
 import { buildWorkshopOrderDocument } from './workshop-pdf.document.js';
-import { buildWorkshopPdfFixtureOrder } from './workshop-pdf.fixture.js';
+import {
+  buildWorkshopPdfFixtureOrder,
+  buildWorkshopPdfFixtureOrderWithCheckIn,
+} from './workshop-pdf.fixture.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
 
 const build = (
@@ -209,5 +213,35 @@ describe('buildWorkshopOrderDocument', () => {
     expect(await textOf(order, 'en', 'localized')).toContain(notice);
     expect(await textOf(order, 'de', 'localized')).not.toContain(notice);
     expect(await textOf(order, 'en', 'legacy')).not.toContain(notice);
+  });
+});
+
+describe('check-in signature time (AUT-4469)', () => {
+  const signedAt = async (at: string, timeZone?: string) => {
+    const picture = await sharp({
+      create: { width: 4, height: 4, channels: 3, background: '#000' },
+    })
+      .png()
+      .toBuffer();
+    const order = buildWorkshopPdfFixtureOrderWithCheckIn();
+    order.check_in!.embedded.signatureDataUrl = `data:image/png;base64,${picture.toString('base64')}`;
+    order.check_in!.snapshot.signature.signed_at = at;
+    order.check_in!.time_zone = timeZone;
+    return textOf(order);
+  };
+
+  it.each([
+    ['winter, first of the month', '2026-01-31T23:30:00.000Z', '01.02.2026'],
+    ['summer, first of the month', '2026-06-30T22:30:00.000Z', '01.07.2026'],
+  ])('prints local time without UTC at 00:30 in %s', async (_n, at, day) => {
+    const text = await signedAt(at);
+    expect(text).toContain(`${day}, 00:30`);
+    expect(text).not.toContain('UTC');
+  });
+
+  it('uses the time zone of the site', async () => {
+    expect(
+      await signedAt('2026-01-31T23:30:00.000Z', 'Europe/London'),
+    ).toContain('31.01.2026, 23:30');
   });
 });

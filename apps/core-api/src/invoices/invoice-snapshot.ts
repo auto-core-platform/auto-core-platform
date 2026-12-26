@@ -59,12 +59,17 @@ export type InvoiceSnapshot = {
 
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
   payer_reference?: InvoicePayerReference;
+  /** AUT-4423 */
+  order_number?: string;
+  mileage?: number;
+  first_registration_date?: string;
 
   /** AUT-3583: trade-in car taken as part payment, printed below the total. */
   in_kind_offset?: { description: string; amount: string };
 
   /** AUT-4444: money already received as deposit, printed below the total. */
   deposit_paid?: { amount: string; received_on: string };
+  down_payment?: true;
 
   items: Array<{
     description: string;
@@ -75,6 +80,8 @@ export type InvoiceSnapshot = {
     line_discount_value: string | null;
     line_total: string | null;
     revenue_group_name: string | null;
+    unit?: string;
+    part_number?: string;
   }>;
 
   snapshot_created_at: string;

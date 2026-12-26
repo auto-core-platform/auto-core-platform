@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { parseTyreDot } from '../tyre-measurement/tyre-dot.js';
+import { siteDay } from '../common/i18n/vienna-date-time.js';
 
 const DOT_ERROR_CODES = new Set([
   'TYRE_DOT_INVALID_FORMAT',
@@ -38,7 +39,7 @@ function assertDotCodes(dotCodes: string[], now: Date): void {
 }
 
 function assertSwapDateNotPast(plannedSwapOn: string, now: Date): void {
-  if (plannedSwapOn.slice(0, 10) < now.toISOString().slice(0, 10)) {
+  if (plannedSwapOn.slice(0, 10) < siteDay(now)) {
     throw new BadRequestException({ code: 'TYRE_SET_SWAP_DATE_PAST' });
   }
 }

@@ -10,6 +10,7 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { getErrorMessage } from '@/lib/error-utils'
 import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-detail-model'
+import { toastCustomerSaved } from '@/components/customers/customer-values'
 
 type Payer = { id: string; name: string } | null
 
@@ -19,8 +20,13 @@ function CustomerBillToEditor({ customer, value, onDone }: { customer: CustomerD
 
   const save = async (next: Payer) => {
     try {
-      await updateCustomer.mutateAsync({ id: customer.id, data: { default_bill_to_customer_id: next?.id ?? null } })
-      toast.success(t('billTo.saved'))
+      const result = await updateCustomer.mutateAsync({
+        id: customer.id,
+        data: { default_bill_to_customer_id: next?.id ?? null },
+        seen: { default_bill_to_customer_id: value?.id ?? null },
+        shown: { default_bill_to_customer_id: next?.name ?? t('billTo.none') },
+      })
+      toastCustomerSaved(result, t('billTo.saved'), t('conflict.kept'))
       onDone()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('billTo.saveFailed')))

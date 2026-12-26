@@ -75,7 +75,7 @@ describe('CustomerBillToField (AUT-638)', () => {
     fireEvent.click(await screen.findByText('Leasing Beispiel GmbH'))
 
     await waitFor(() =>
-      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { default_bill_to_customer_id: 'cust-2' } }),
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { default_bill_to_customer_id: 'cust-2' }, seen: { default_bill_to_customer_id: null }, shown: expect.any(Object) }),
     )
     expect(toast.success).toHaveBeenCalledWith(deCustomers.billTo.saved)
   })
@@ -87,7 +87,7 @@ describe('CustomerBillToField (AUT-638)', () => {
     fireEvent.click(screen.getByRole('button', { name: deCustomers.billTo.clear }))
 
     await waitFor(() =>
-      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { default_bill_to_customer_id: null } }),
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'cust-1', data: { default_bill_to_customer_id: null }, seen: expect.any(Object), shown: expect.any(Object) }),
     )
   })
 

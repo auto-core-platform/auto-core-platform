@@ -344,5 +344,48 @@
     "en": "Enter the VIES check or confirm issuing without it.",
     "de": "VIES-Prüfung eintragen oder das Ausstellen ohne Prüfung bestätigen.",
     "public": true
+  },
+  "DOWN_PAYMENT_UNPAID": {
+    "en": "Cancel the down payment invoice {{number}} first: it is not fully paid by this customer.",
+    "de": "Stornieren Sie zuerst die Anzahlungsrechnung {{number}}: Sie ist nicht vollständig von diesem Kunden bezahlt.",
+    "public": true,
+    "params": [
+      "number"
+    ]
+  },
+  "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": {
+    "en": "A down payment of this invoice is deducted on a newer invoice. The credit note cannot be reversed.",
+    "de": "Eine Anzahlung dieser Rechnung ist auf einer neueren Rechnung abgezogen. Die Gutschrift kann nicht storniert werden.",
+    "public": true
+  },
+  "DOWN_PAYMENT_ALREADY_DEDUCTED": {
+    "en": "This down payment is deducted on a final invoice. Cancel the final invoice first.",
+    "de": "Diese Anzahlung ist auf einer Schlussrechnung abgezogen. Stornieren Sie zuerst die Schlussrechnung.",
+    "public": true
+  },
+  "DOWN_PAYMENT_MISMATCH": {
+    "en": "The down payment no longer fits the sale. Cancel the down payment invoice first.",
+    "de": "Die Anzahlung passt nicht mehr zum Verkauf. Stornieren Sie zuerst die Anzahlungsrechnung.",
+    "public": true
+  },
+  "DOWN_PAYMENT_EXCEEDS_TOTAL": {
+    "en": "The down payments would be higher than the order or invoice.",
+    "de": "Die Anzahlungen wären höher als Auftrag oder Rechnung.",
+    "public": true
+  },
+  "DOWN_PAYMENT_AMOUNT_INVALID": {
+    "en": "Enter an amount or a percentage above zero.",
+    "de": "Geben Sie einen Betrag oder Prozentsatz über null ein.",
+    "public": true
+  },
+  "DOWN_PAYMENT_ORDER_CLOSED": {
+    "en": "This order is already invoiced or cancelled.",
+    "de": "Dieser Auftrag ist bereits verrechnet oder storniert.",
+    "public": true
+  },
+  "DOWN_PAYMENT_E_INVOICE_UNSUPPORTED": {
+    "en": "An invoice with a down payment cannot be an e-invoice yet.",
+    "de": "Eine Rechnung mit Anzahlung kann noch nicht als E-Rechnung erstellt werden.",
+    "public": true
   }
 }

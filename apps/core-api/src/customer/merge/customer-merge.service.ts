@@ -1,3 +1,4 @@
+import { lockSingleTenantTableRow } from '../../purchase/purchase-lock.helpers.js';
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { AuditLogAction, type Customer, type Prisma } from '@prisma/client';
@@ -49,32 +50,31 @@ async function loadPair(
 }
 
 /**
- * Locks both rows. Changing the source's unique email takes the row lock that also blocks new references to it,
- * and frees the address for the target; the row is deleted at the end of the transaction.
+ * Locks both rows. `FOR UPDATE` also blocks new references to them (their foreign keys need a key share lock);
+ * the `updatedAt` guard refuses a row that changed since it was read.
  */
 async function lockPair(
   tx: Prisma.TransactionClient,
   source: Customer,
   target: Customer,
 ): Promise<void> {
-  const locked = [
-    await tx.customer.updateMany({
-      where: {
-        tenant_id: source.tenant_id,
-        id: source.id,
-        updatedAt: source.updatedAt,
-      },
-      data: { email: `merged-${source.id}@invalid` },
-    }),
-    await tx.customer.updateMany({
-      where: {
-        tenant_id: target.tenant_id,
-        id: target.id,
-        updatedAt: target.updatedAt,
-      },
-      data: { updatedAt: new Date() },
-    }),
-  ];
+  // Id order, so that two merges of the same pair cannot deadlock.
+  for (const id of [source.id, target.id].sort()) {
+    await lockSingleTenantTableRow(tx, 'customers', source.tenant_id, id);
+  }
+  const locked: Prisma.BatchPayload[] = [];
+  for (const row of [source, target]) {
+    locked.push(
+      await tx.customer.updateMany({
+        where: {
+          tenant_id: row.tenant_id,
+          id: row.id,
+          updatedAt: row.updatedAt,
+        },
+        data: { updatedAt: new Date() },
+      }),
+    );
+  }
   if (locked.some((result) => result.count !== 1)) throw mergeCustomerChanged();
 }
 

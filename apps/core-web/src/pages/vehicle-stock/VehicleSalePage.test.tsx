@@ -43,6 +43,7 @@ const buyerRecord = vi.hoisted(() => ({ value: undefined as { block_level: strin
 // The tax case card has its own test (components/tax-case).
 vi.mock('@/components/tax-case/TaxCaseCard', () => ({ TaxCaseCard: () => null }))
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
+vi.mock('@/components/down-payments/DownPaymentsCard', () => ({ DownPaymentsCard: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),

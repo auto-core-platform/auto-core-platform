@@ -10,15 +10,21 @@ import {
   logoPng,
 } from '../../pdf-typst/typst-pdf.spec.support.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
+import { MARGIN_SCHEME_LEGAL_NOTES } from '../../invoices/margin-scheme-legal-notes.js';
 import { buildKaufvertragDocument } from './kaufvertrag-pdf.document.js';
 import { KaufvertragPdfRenderer } from './kaufvertrag-pdf.renderer.js';
 import {
   buildKaufvertragSnapshot,
   type KaufvertragSnapshotInput,
 } from './kaufvertrag-snapshot.js';
+import type { KaufvertragContract } from './kaufvertrag-contract.js';
+import { BASE_CONTRACT } from './kaufvertrag-contract.spec.support.js';
 
 const TENANT = 'tenant-a';
-const BASE_INPUT: KaufvertragSnapshotInput = {
+type SpecInput = KaufvertragSnapshotInput & { contract: KaufvertragContract };
+
+const BASE_INPUT: SpecInput = {
+  contract: BASE_CONTRACT,
   sale: {
     id: '00000000-0000-4000-8000-0000000000a1',
     sale_number: 'VS-2026-0001',
@@ -116,14 +122,14 @@ function blockText(value: unknown): string {
 }
 
 describe('Kaufvertrag document blocks', () => {
-  const documentOf = (overrides: Partial<KaufvertragSnapshotInput> = {}) =>
+  const documentOf = (overrides: Partial<SpecInput> = {}) =>
     buildKaufvertragDocument(
       TENANT,
       buildKaufvertragSnapshot({ ...BASE_INPUT, ...overrides }),
       undefined,
       'DRAFT',
     ).snapshot;
-  const textOf = (overrides: Partial<KaufvertragSnapshotInput> = {}) =>
+  const textOf = (overrides: Partial<SpecInput> = {}) =>
     blockText(documentOf(overrides).blocks).replace(/\s+/g, ' ');
   const b2b = {
     ...BASE_INPUT.warranty,
@@ -140,38 +146,215 @@ describe('Kaufvertrag document blocks', () => {
     company_name: 'Beispiel GmbH',
   };
 
-  it('states the two-year period and its computed end date for a consumer', () => {
+  const shortened = {
+    ...BASE_INPUT.warranty,
+    regime: 'CONSUMER_SHORTENED' as const,
+    basePeriodYears: 1,
+    baseEndsOn: new Date('2027-10-08T00:00:00.000Z'),
+  };
+  const tradeIn = {
+    make: 'Demo',
+    model: 'Alt 1.2',
+    vin: 'DEMOVIN0000000009',
+    plate: 'W-DEMO1',
+    mileage: 150000,
+    value: '4000.00',
+    loan_open: false,
+    loan_bank: null,
+    loan_amount: null,
+    known_accidents: null,
+    known_defects: 'Delle an der Tür',
+    payoff: null,
+  };
+  const germany = (overrides: Partial<SpecInput> = {}) =>
+    textOf({
+      seller: { ...BASE_INPUT.seller, country_iso: 'DE' },
+      contract: { ...BASE_CONTRACT, country: 'DE' },
+      ...overrides,
+    });
+
+  it('states the two-year period, its end date and the extension after a repair (AT consumer)', () => {
     const text = textOf();
 
-    expect(text).toContain('zwei Jahre ab Übergabe');
-    expect(text).toContain(
-      'Das Ende der Gewährleistungsfrist ist der 08.10.2028.',
-    );
+    expect(text).toContain('Die Basisfrist beträgt zwei Jahre ab Übergabe');
+    expect(text).toContain('Basisfrist bis 08.10.2028');
+    expect(text).toContain('vermutet, dass er schon bei der Übergabe');
+    expect(text).toContain('verlängert sich die Frist einmal um ein Jahr');
+    expect(text).not.toContain('Gesonderte Unterschrift');
+    expect(text).not.toContain('Rechercheangabe');
+    expect(text).not.toContain('Rechtsberatung');
   });
 
-  it('states the negotiated one-year period when it applies', () => {
+  it('omits the extension sentence for a contract before 01.10.2026', () => {
     const text = textOf({
-      warranty: {
-        ...BASE_INPUT.warranty,
-        regime: 'CONSUMER_SHORTENED',
-        basePeriodYears: 1,
-        baseEndsOn: new Date('2027-10-08T00:00:00.000Z'),
+      contract: { ...BASE_CONTRACT, improvement_extends: false },
+    });
+
+    expect(text).not.toContain('verlängert sich die Frist');
+  });
+
+  it('gives the agreed one-year period its own signature (AT)', () => {
+    const text = textOf({ warranty: shortened });
+
+    expect(text).toContain(
+      'dass die Frist ein Jahr ab Übergabe beträgt, also bis 08.10.2027',
+    );
+    expect(text).toContain('mehr als ein Jahr vergangen');
+    expect(text).toContain(
+      'Gesonderte Unterschrift Käufer (Verkürzung auf ein Jahr)',
+    );
+    expect(text).not.toContain('(bekannte Mängel)');
+  });
+
+  it('gives known defects their own consent box and signature for a consumer', () => {
+    const text = textOf({
+      contract: { ...BASE_CONTRACT, known_defects: 'Kratzer am Heck' },
+    });
+
+    expect(text).toContain('Kratzer am Heck');
+    expect(text).toContain('stimme ihnen ausdrücklich zu');
+    expect(text).toContain('Gesonderte Unterschrift Käufer (bekannte Mängel)');
+    expect(textOf()).toContain('keine bekannt');
+  });
+
+  it('keeps the full price and credits trade-in and deposit down to the amount due', () => {
+    const text = textOf({
+      contract: {
+        ...BASE_CONTRACT,
+        trade_in: tradeIn,
+        deposit: { amount: '500.00', paid_on: '2026-09-20' },
+        amount_due: '14000.00',
+        payment_method: 'Überweisung',
       },
     });
 
-    expect(text).toContain('individuell auf ein Jahr ab Übergabe verkürzt');
-    expect(text).toContain(
-      'Das Ende der Gewährleistungsfrist ist der 08.10.2027.',
-    );
-    expect(text).not.toContain('zwei Jahre ab Übergabe');
+    for (const expected of [
+      'Kaufpreis (brutto) 18.500,00 €',
+      'Anrechnung Altfahrzeug − 4.000,00 €',
+      'Anzahlung vom 20.09.2026 − 500,00 €',
+      'Restbetrag 14.000,00 €',
+      'Zahlungsart Überweisung',
+      'Altfahrzeug',
+      'DEMOVIN0000000009',
+      'Es ist nicht finanziert oder verpfändet.',
+      'Delle an der Tür',
+    ]) {
+      expect(text).toContain(expected);
+    }
   });
 
-  it('states per-contract wording without an end date for a B2B buyer', () => {
-    const text = textOf({ buyer: company, warranty: b2b });
+  it('prints the bank part of a loan as its own row and what is owed on top', () => {
+    const tradeIn = {
+      make: 'Demo',
+      model: 'Alt 1.2',
+      vin: null,
+      plate: null,
+      mileage: null,
+      value: '4000.00',
+      loan_open: true,
+      loan_bank: 'Demo Bank',
+      loan_amount: '4500.00',
+      known_accidents: null,
+      known_defects: null,
+      payoff: { bank_part: '4000.00', owed_extra: '500.00' },
+    };
+    const text = textOf({
+      contract: { ...BASE_CONTRACT, trade_in: tradeIn },
+    });
 
-    expect(text).toContain('Die Gewährleistung richtet sich nach dem Vertrag.');
-    expect(text).not.toContain('Gewährleistungsfrist ist der');
-    expect(text).not.toContain('Vermutungsfrist');
+    expect(text).toContain('davon Ablöse an die Bank + 4.000,00 €');
+    expect(text).toContain('Differenz von 500,00 € schuldet der Käufer');
+  });
+
+  it('prints no trade-in clause without a trade-in', () => {
+    const text = textOf();
+
+    expect(text).not.toContain('Altfahrzeug');
+    expect(text).toContain('Restbetrag 18.500,00 €');
+  });
+
+  it('names an open loan on the trade-in', () => {
+    const text = textOf({
+      contract: {
+        ...BASE_CONTRACT,
+        trade_in: {
+          ...tradeIn,
+          loan_open: true,
+          loan_bank: 'Demo Bank',
+          loan_amount: '1200.00',
+        },
+      },
+    });
+
+    expect(text).toContain('Offener Kredit bei Demo Bank über 1.200,00 €.');
+  });
+
+  it('prints the margin scheme note, and net and tax only on a standard sale', () => {
+    // The wording of the invoice, followed by the sentence on the tax.
+    const notShown = 'Die Umsatzsteuer wird nicht gesondert ausgewiesen.';
+    expect(textOf()).toContain(`${MARGIN_SCHEME_LEGAL_NOTES.AT} ${notShown}`);
+    expect(germany()).toContain(`${MARGIN_SCHEME_LEGAL_NOTES.DE} ${notShown}`);
+
+    const standard = textOf({
+      contract: {
+        ...BASE_CONTRACT,
+        vat: { rate: '20', net: '15416.67', tax: '3083.33' },
+      },
+    });
+    expect(standard).toContain('Umsatzsteuer 20 % 3.083,33 €');
+    expect(standard).not.toContain('Differenzbesteuerung');
+  });
+
+  it('uses German law, HSN / TSN and the two-year limitation for a German seller', () => {
+    const text = germany({ warranty: shortened });
+
+    expect(text).toContain('Ansprüche verjähren in zwei Jahren ab Übergabe');
+    expect(text).toContain('Verjährungsfrist für Sachmängel');
+    expect(text).toContain('Es gilt deutsches Recht');
+    expect(text).toContain('1234 / ABC');
+    expect(text).not.toContain('Erstzulassung mehr als');
+    expect(text).not.toContain('Basisfrist');
+    expect(text).toContain('USt-IdNr.: ATU12345678');
+    expect(text).toContain('Handelsregisternummer: FN 123456a');
+    expect(text).toContain('Registergericht: Handelsgericht Wien');
+    expect(text).not.toContain('Firmenbuch');
+    expect(text).not.toContain('UID:');
+  });
+
+  it('uses Austrian field names and no HSN / TSN for an Austrian seller', () => {
+    const text = textOf({
+      contract: { ...BASE_CONTRACT, pickerl_valid_until: '2027-05' },
+    });
+
+    expect(text).toContain('Pickerl gültig bis 05/2027');
+    expect(text).toContain('Es gilt österreichisches Recht');
+    expect(text).toContain('UID: ATU12345678');
+    expect(text).toContain('Firmenbuchnummer: FN 123456a');
+    expect(text).not.toContain('HSN');
+    expect(text).not.toContain('1234 / ABC');
+  });
+
+  it('writes a foreign buyer country out', () => {
+    const text = textOf({
+      buyer: { ...BASE_INPUT.buyer, address_country: 'DE' },
+    });
+
+    expect(text).toContain('Linz Deutschland');
+  });
+
+  it('keeps the statutory warranty for a business until the exclusion is chosen', () => {
+    const open = textOf({ buyer: company, warranty: b2b });
+    expect(open).toContain('Es gilt die gesetzliche Gewährleistung.');
+    expect(open).not.toContain('ausgeschlossen');
+
+    const excluded = textOf({
+      buyer: company,
+      warranty: b2b,
+      contract: { ...BASE_CONTRACT, warranty_excluded: true },
+    });
+    expect(excluded).toContain('Die Gewährleistung ist ausgeschlossen');
+    expect(excluded).not.toContain('Es gilt die gesetzliche Gewährleistung');
+    expect(excluded).not.toContain('Basisfrist');
   });
 
   it('labels the buyer by the warranty regime, so party block and warranty section agree', () => {
@@ -184,21 +367,14 @@ describe('Kaufvertrag document blocks', () => {
     expect(b2bPrivate).not.toContain('Linz Verbraucher');
   });
 
-  it('prints the presumption as a research note that is not legal advice', () => {
-    const text = textOf();
-
-    expect(text).toContain('Rechercheangabe');
-    expect(text).toContain('keine Rechtsberatung');
-    expect(text).toContain('Vermutungsfrist bis 08.10.2027');
-  });
-
-  it('adds the labelled Garantie only when configured, also on an EN contract', () => {
+  it('adds the Garantie clause only when configured, also on an EN contract', () => {
     const garantie = { months: 12, terms: '<script>alert("x")</script>' };
 
     for (const documentLocale of ['de', 'en'] as const) {
       const text = textOf({ garantie, documentLocale });
       expect(text).toContain('Freiwillige Garantie');
-      expect(text).toContain('Dauer: 12 Monate ab Übergabe');
+      expect(text).toContain('Garantiegeber Demo Autohaus GmbH');
+      expect(text).toContain('12 Monate ab Übergabe');
       expect(text).toContain('<script>alert("x")</script>');
     }
     expect(textOf()).not.toContain('Freiwillige Garantie');
@@ -257,17 +433,63 @@ describe('Kaufvertrag document', () => {
       'Handelsgericht Wien',
       'Erika Musterfrau',
       'DEMOVIN0000000001',
-      '1234 / ABC',
       '84.500 km',
       '18.500,00 €',
       'zwei Jahre ab Übergabe',
       '08.10.2028',
-      'Vermutungsfrist bis 08.10.2027',
       'Seite 1 von',
     ]) {
       expect(text).toContain(expected);
     }
     expect(text).not.toContain('Freiwillige Garantie'.toUpperCase());
+  });
+
+  it('renders a draft with trade-in, deposit, defects and both signature fields', async () => {
+    const snapshot = buildKaufvertragSnapshot({
+      ...BASE_INPUT,
+      warranty: {
+        ...BASE_INPUT.warranty,
+        regime: 'CONSUMER_SHORTENED',
+        basePeriodYears: 1,
+        baseEndsOn: new Date('2027-10-08T00:00:00.000Z'),
+      },
+      contract: {
+        ...BASE_CONTRACT,
+        plate: 'W-DEMO2',
+        trade_in: {
+          payoff: null,
+          make: 'Demo',
+          model: 'Alt 1.2',
+          vin: 'DEMOVIN0000000009',
+          plate: 'W-DEMO1',
+          mileage: 150000,
+          value: '4000.00',
+          loan_open: false,
+          loan_bank: null,
+          loan_amount: null,
+          known_accidents: null,
+          known_defects: null,
+        },
+        deposit: { amount: '500.00', paid_on: '2026-09-20' },
+        amount_due: '14000.00',
+        known_defects: 'Kratzer am Heck',
+      },
+    });
+
+    // A draft refuses any glyph the fonts lack, so this also proves the minus and the box.
+    const { text } = await render(snapshot);
+
+    for (const expected of [
+      'W-DEMO2',
+      'DEMOVIN0000000009',
+      '4.000,00 €',
+      '14.000,00 €',
+      'Kratzer am Heck',
+      '(bekannte Mängel)',
+      '(Verkürzung auf ein Jahr)',
+    ]) {
+      expect(text).toContain(expected);
+    }
   });
 
   it('prints the voluntary guarantee with long terms over several pages', async () => {

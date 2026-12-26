@@ -527,14 +527,17 @@ describe('Invoice tax case (e2e)', () => {
       .patch(`/api/sales/invoices/${id}`)
       .set('Authorization', auth())
       .send({
+        customerId: customers.euCompany,
         items: [
           {
+            catalogItemId,
             description: 'Brake Pad',
-            quantity: 2,
+            quantity: 1,
             unitPrice: 100,
             taxRate: 20,
           },
         ],
+        notes: 'saved after the tax case',
         expectedUpdatedAt: saved.body.draftUpdatedAt,
       })
       .expect(200);

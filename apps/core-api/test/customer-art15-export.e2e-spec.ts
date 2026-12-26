@@ -440,6 +440,26 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     expect(text).not.toContain('W-FREMD1');
   });
 
+  it('WHEN two customers share the address THEN a mail known only by address is in neither export (AUT-4311)', async () => {
+    const first = await seedContact('Gemeinsam', 'Erste');
+    await seedMail(first.email!, { body: 'Nur an die Adresse' });
+    const alone = await art15(first.id).expect(200);
+    expect(alone.body.emails).toEqual([
+      expect.objectContaining({ body: 'Nur an die Adresse' }),
+    ]);
+
+    const second = await seedContact('Gemeinsam', 'Zweite');
+    await db.customer.update({
+      where: { id: second.id },
+      data: { email: first.email },
+    });
+
+    for (const id of [first.id, second.id]) {
+      const { body } = await art15(id).expect(200);
+      expect(body.emails).toEqual([]);
+    }
+  });
+
   it('WHEN another person’s request is attached to the customer’s order THEN their contact data stays out', async () => {
     const owner = await seedContact('Carla', 'Besitzer');
     const order = await seedOrder(owner.id, {

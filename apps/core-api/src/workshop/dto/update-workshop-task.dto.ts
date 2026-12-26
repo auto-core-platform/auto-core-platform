@@ -8,6 +8,7 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
+import { EXPECTED_TASK_NOTES_MAX_LENGTH } from '../workshop-task-notes-conflict.helpers.js';
 
 export class UpdateWorkshopTaskDto {
   @IsString()
@@ -21,6 +22,17 @@ export class UpdateWorkshopTaskDto {
   @IsString()
   @IsOptional()
   mechanicNotes?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite.',
+  })
+  @IsString()
+  @IsOptional()
+  @MaxLength(EXPECTED_TASK_NOTES_MAX_LENGTH)
+  expectedMechanicNotes?: string | null;
 
   @ApiPropertyOptional({
     enum: CostBearer,

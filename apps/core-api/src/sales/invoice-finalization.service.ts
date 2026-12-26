@@ -19,6 +19,10 @@ import {
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
+import {
+  applyDownPayments,
+  markPaidWhenPrepaid,
+} from '../invoices/down-payment-settlement.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import {
@@ -163,11 +167,25 @@ export class InvoiceFinalizationService {
             confirmed: blockContext?.dropUnbilledQuantity === true,
           });
 
+          const downPayments = await applyDownPayments(tx, tenantId, {
+            source: { sales_order_id: invoice.sales_order_id },
+            invoice: fullInvoice,
+            eInvoice: eInvoicePreflight !== null,
+          });
+          const billed = downPayments
+            ? {
+                ...fullInvoice,
+                ...downPayments.totals,
+                items: downPayments.items,
+              }
+            : fullInvoice;
+
           span.setAttribute('step', 'prepare_snapshot');
           const prepared = await this.snapshotCommit.prepareV2Snapshot({
             tx,
             tenantId,
-            invoice: fullInvoice,
+            invoice: billed,
+            downPayments: downPayments?.deducted,
             invoiceNumber: fullInvoice.invoice_number ?? '',
             commitmentContext,
             lockInvoiceRow: false,
@@ -184,7 +202,7 @@ export class InvoiceFinalizationService {
             },
             sourceId: invoice.sales_order_id,
             draftUpdatedAt: fullInvoice.updatedAt,
-            invoice: fullInvoice,
+            invoice: billed,
             prepared,
             preflight: eInvoicePreflight,
           });
@@ -238,6 +256,11 @@ export class InvoiceFinalizationService {
             },
           );
           await eInvoice.persist(tx, invoice.id);
+          await markPaidWhenPrepaid(
+            tx,
+            { tenantId, invoiceId: invoice.id, from: InvoiceStatus.FINALIZED },
+            downPayments,
+          );
 
           span.setAttribute('step', 'reload_invoice');
           const updatedInvoice = await tx.invoice.findFirst({
