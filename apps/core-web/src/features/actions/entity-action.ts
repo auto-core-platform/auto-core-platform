@@ -452,6 +452,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleSaleAddLine: 'vehicleSale.addLine',
   vehicleSaleEditLine: 'vehicleSale.editLine',
   vehicleSaleRemoveLine: 'vehicleSale.removeLine',
+  vehicleSaleCreateInternalOrder: 'vehicleSale.createInternalOrder',
   vehicleSaleMarginWaiver: 'vehicleSale.marginWaiver',
   vehiclePhotoUpload: 'vehiclePhoto.upload',
   vehiclePhotoCamera: 'vehiclePhoto.camera',

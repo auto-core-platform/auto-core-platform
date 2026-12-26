@@ -6316,11 +6316,23 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_INTERNAL_ORDER_NOTHING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_LINES_STANDARD_ONLY": {
       "public": true,
       "params": []
     },
     "VEHICLE_SALE_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_LINE_IN_INTERNAL_ORDER": {
       "public": true,
       "params": []
     },

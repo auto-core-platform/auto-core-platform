@@ -1541,3 +1541,22 @@ describe('VehicleSalePage blocked buyer (AUT-3573)', () => {
     expect(button).toBeEnabled()
   })
 })
+
+describe('VehicleSalePage open internal order (AUT-4551)', () => {
+  afterEach(cleanup)
+
+  it('WHEN the internal order is open THEN invoicing is disabled and the reason shows', () => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: { ...existingSale, open_internal_order: { id: 'wo-1', order_number: 'WO-1' } },
+    })
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: stockVehicle })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+    const button = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription('Interner Auftrag WO-1 ist noch offen')
+  })
+})

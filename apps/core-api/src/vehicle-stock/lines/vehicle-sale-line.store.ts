@@ -1,9 +1,6 @@
-import {
-  Prisma,
-  VehicleSaleLineType,
-  type VehicleSaleLine,
-} from '@prisma/client';
+import { Prisma, VehicleSaleLineType } from '@prisma/client';
 import { loadSiteVatRate } from '../vehicle-sale-vat.js';
+import { INTERNAL_ORDER_LINK_INCLUDE } from './vehicle-sale-internal-order.js';
 
 export type LineSaleRef = {
   tenantId: string;
@@ -15,8 +12,9 @@ export function findSaleLines(
   tx: Prisma.TransactionClient,
   tenantId: string,
   saleId: string,
-): Promise<VehicleSaleLine[]> {
+) {
   return tx.vehicleSaleLine.findMany({
+    include: INTERNAL_ORDER_LINK_INCLUDE,
     where: { tenant_id: tenantId, vehicle_sale_id: saleId },
     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
   });

@@ -77,6 +77,8 @@ export type VehicleSaleActionRecord = {
   taxBlocked?: boolean
   /** The car is out on a loaner booking (AUT-3982). */
   vehicleOnLoan?: boolean
+  /** The car's internal order is not finished (AUT-4551). */
+  internalOrderOpen?: boolean
 }
 
 export type VehicleSaleActionContext = {
@@ -380,7 +382,8 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
       !record.buyerBlocked &&
       !record.purchasePriceMissing &&
       !record.taxBlocked &&
-      !record.vehicleOnLoan,
+      !record.vehicleOnLoan &&
+      !record.internalOrderOpen,
     whenUnavailable: 'disable',
     confirm: (record) => ({
       title: t('sale.confirm.title'),

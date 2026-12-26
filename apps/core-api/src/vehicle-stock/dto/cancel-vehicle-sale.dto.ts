@@ -11,6 +11,10 @@ import {
   DEPOSIT_RESOLUTIONS,
   type DepositResolution,
 } from '../vehicle-deposit.js';
+import {
+  INTERNAL_ORDER_RESOLUTIONS,
+  type InternalOrderResolution,
+} from '../lines/vehicle-sale-internal-order.js';
 
 const VEHICLE_SALE_CANCEL_REASON_MAX = 500;
 
@@ -32,4 +36,10 @@ export class CancelVehicleSaleDto {
   @IsOptional()
   @IsIn(DEPOSIT_RESOLUTIONS)
   reservation_deposit_resolution?: DepositResolution;
+
+  /** Required while the sale's positions are on an open internal order. */
+  @ApiPropertyOptional({ enum: INTERNAL_ORDER_RESOLUTIONS })
+  @IsOptional()
+  @IsIn(INTERNAL_ORDER_RESOLUTIONS)
+  internal_order_resolution?: InternalOrderResolution;
 }
