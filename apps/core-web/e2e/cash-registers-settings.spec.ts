@@ -15,7 +15,8 @@ const SITE = {
 }
 
 test.describe('Cash registers setup (AUT-4488)', () => {
-  test.use({ viewport: { width: 375, height: 812 } })
+  // Touch: a toast that opens under a resting mouse pointer never closes and covers the next button.
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
 
   test('WHEN an admin creates a register for a German site THEN it is listed as test register awaiting setup', async ({
     page,
