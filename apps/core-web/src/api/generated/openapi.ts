@@ -15816,6 +15816,11 @@ export interface components {
         CancelPurchaseInvoicePaymentDto: {
             /** @description Blank values are rejected with a specific error code. */
             reason: string;
+            /**
+             * @description Day of the cancellation (YYYY-MM-DD), checked against the lock date. Defaults to today.
+             * @example 2026-12-10
+             */
+            cancelledOn?: string;
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
