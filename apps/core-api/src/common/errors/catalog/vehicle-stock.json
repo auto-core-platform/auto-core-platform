@@ -589,6 +589,21 @@
     "de": "Bitte die Zahlungsart der Anzahlung erfassen.",
     "public": true
   },
+  "RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED": {
+    "en": "Say how the deposit is paid back.",
+    "de": "Bitte angeben, wie die Anzahlung zurückgezahlt wird.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_RECEIPT_REQUIRED": {
+    "en": "Enter the receipt number of the cash register.",
+    "de": "Bitte die Belegnummer der Kassa angeben.",
+    "public": true
+  },
+  "RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED": {
+    "en": "This site takes a deposit by bank transfer only.",
+    "de": "An diesem Standort ist die Anzahlung nur per Überweisung möglich.",
+    "public": true
+  },
   "RESERVATION_DEPOSIT_RESOLUTION_REQUIRED": {
     "en": "Say whether the deposit is paid back or kept as credit.",
     "de": "Bitte angeben, ob die Anzahlung zurückgezahlt wird oder als Guthaben bleibt.",
