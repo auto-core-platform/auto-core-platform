@@ -36,7 +36,9 @@ VALUES
   ('document_brand_quota_events'),
   ('document_brand_quota_locks'),
   ('domain_event_consumer_progress'),
+  ('dunning_approvals'),
   ('dunning_levels'),
+  ('dunning_notice_sequences'),
   ('employees'),
   ('ended_session_lineages'),
   ('finance_settings'),
@@ -129,6 +131,7 @@ VALUES
   ('customer_notes'),
   ('document_brand_extractions'),
   ('domain_events'),
+  ('dunning_notices'),
   ('e_invoice_recipient_requirements'),
   ('employee_work_schedules'),
   ('fiscal_registers'),
@@ -225,6 +228,7 @@ VALUES
   ('workshop_estimate_versions'),
   ('workshop_tasks'),
   ('credit_notes'),
+  ('dunning_notice_positions'),
   ('follow_up_entries'),
   ('inspection_measurements'),
   ('invoice_brand_asset_references'),
@@ -461,7 +465,16 @@ VALUES
   ('domain_event_consumer_progress', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('domain_events', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('domain_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('dunning_approvals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('dunning_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('dunning_notice_positions', 'dunning_notices', 'tenant_id,notice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('dunning_notice_positions', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('dunning_notice_positions', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('dunning_notice_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('dunning_notices', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('dunning_notices', 'dunning_approvals', 'tenant_id,approval_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('dunning_notices', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('dunning_notices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('e_invoice_artifacts', 'e_invoice_documents', 'tenant_id,document_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('e_invoice_artifacts', 'e_invoice_validations', 'tenant_id,validation_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('e_invoice_artifacts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1430,6 +1443,8 @@ DELETE FROM public."inspection_measurements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."follow_up_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dunning_notice_positions"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."credit_notes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_tasks"
@@ -1622,6 +1637,8 @@ DELETE FROM public."employee_work_schedules"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."e_invoice_recipient_requirements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dunning_notices"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."domain_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."document_brand_extractions"
@@ -1807,7 +1824,11 @@ DELETE FROM public."ended_session_lineages"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."employees"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dunning_notice_sequences"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."dunning_levels"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dunning_approvals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."domain_event_consumer_progress"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

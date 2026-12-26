@@ -72,7 +72,7 @@ type Evaluation =
   | { kind: 'missing'; entry: PaymentTermMissing }
   | { kind: 'position'; customerId: string; position: ProposalPosition };
 
-function isBlocked(row: ProposalInvoiceRow, today: string): boolean {
+export function isBlocked(row: ProposalInvoiceRow, today: string): boolean {
   const state = row.dunning_state;
   const customerBlock = row.customer.dunning_block;
   return (

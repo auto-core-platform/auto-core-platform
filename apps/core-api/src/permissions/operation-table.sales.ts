@@ -441,6 +441,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningApprovalController.approve': op(
+    'finance.dunning.approve',
+    ADMINS,
+    'tenant',
+  ),
   'DunningProposalController.dueSummary': op(
     'finance.dunning.read',
     ADMINS_ACCOUNTING,

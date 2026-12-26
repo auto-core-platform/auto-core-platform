@@ -3095,6 +3095,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DunningApprovalController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -17330,6 +17346,57 @@ export interface components {
             invoiceCount: number;
             /** @description Decimal string, EUR. */
             outstandingTotal: string;
+        };
+        ApproveDunningPositionDto: {
+            invoiceId: string;
+            /** @description Level the proposal showed for this invoice. */
+            level: number;
+        };
+        ApproveDunningDto: {
+            /** Format: uuid */
+            legalEntityId: string;
+            positions: components["schemas"]["ApproveDunningPositionDto"][];
+        };
+        DunningNoticePositionDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            level: number;
+            /** @description Decimal string, EUR. */
+            outstanding: string;
+            /** @description No VAT. */
+            fee: string | null;
+        };
+        DunningNoticeDto: {
+            id: string;
+            /** @description MA-YYYY-NNNN. */
+            noticeNumber: string;
+            customerId: string;
+            level: number;
+            /** @description YYYY-MM-DD (Europe/Vienna). */
+            noticeDate: string;
+            /** @description YYYY-MM-DD. */
+            newDeadline: string;
+            /** @description YYYY-MM-DD. */
+            retainUntil: string;
+            /** @enum {string} */
+            language: "de" | "en";
+            outstandingTotal: string;
+            fee: string | null;
+            /** @description Outstanding plus fee. */
+            total: string;
+            positions: components["schemas"]["DunningNoticePositionDto"][];
+        };
+        DunningDroppedPositionDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            /** @enum {string} */
+            reason: "PAID" | "BLOCKED" | "PAYMENT_PENDING" | "ALREADY_NOTICED" | "LEVEL_CHANGED" | "NOT_ELIGIBLE";
+        };
+        DunningApprovalDto: {
+            approvalId: string;
+            notices: components["schemas"]["DunningNoticeDto"][];
+            /** @description Approved positions left out because they changed meanwhile. */
+            dropped: components["schemas"]["DunningDroppedPositionDto"][];
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
@@ -36203,6 +36270,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningDueSummaryDto"];
+                };
+            };
+        };
+    };
+    DunningApprovalController_approve: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveDunningDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningApprovalDto"];
                 };
             };
         };

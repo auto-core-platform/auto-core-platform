@@ -145,6 +145,7 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'CustomerDunningBlock',
   'CustomerNote',
   'CustomerPrivacyNoticeReceipt',
+  'DunningNotice',
   'Invoice',
   'LegacyDocument',
   'LoanerBooking',
@@ -225,6 +226,7 @@ async function getCustomerReferenceCounts(
     costBearerPayers,
     signatureProofs,
     privacyReceipts,
+    dunningNotices,
     vehicleDeposits,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
@@ -273,6 +275,7 @@ async function getCustomerReferenceCounts(
       },
     }),
     prisma.customerPrivacyNoticeReceipt.count({ where: tenantScoped }),
+    prisma.dunningNotice.count({ where: tenantScoped }),
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehicleDeposit.count({ where: tenantScoped }),
   ]);
@@ -294,6 +297,7 @@ async function getCustomerReferenceCounts(
     costBearerPayers,
     signatureProofs,
     privacyReceipts,
+    dunningNotices,
     vehicleDeposits,
   };
 }
@@ -742,6 +746,8 @@ export class CustomerService {
       counts.loanerBookings,
       counts.tyreSets,
       counts.legacyDocuments,
+      // Retained dunning letters (AUT-1082) keep their customer.
+      counts.dunningNotices,
       // Received money stays traceable to who paid it, also when it was paid back (AUT-4444).
       counts.vehicleDeposits,
     ].some((count) => count > 0);
