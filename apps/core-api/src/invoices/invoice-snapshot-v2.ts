@@ -6,6 +6,7 @@ import {
   CustomerType,
   type CustomerSalutation,
   DiscountType,
+  InvoiceItemNonRevenue,
   InvoiceLineKind,
   InvoiceTaxMode,
   Prisma,
@@ -162,6 +163,8 @@ export type InvoiceSnapshotV2Item = {
   gross: string;
   revenue_group_name: string | null;
   accounting_allocation: ResolvedAccountingAllocation;
+  /** AUT-4550: money that is not revenue; absent on every other line. */
+  non_revenue?: InvoiceItemNonRevenue;
   /** AUT-644: absent on ordinary lines. */
   line_kind?: InvoiceLineKind;
   linked_line_id?: string;
@@ -293,6 +296,7 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   isFixedPrice?: boolean;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
+  nonRevenue?: InvoiceItemNonRevenue | null;
   lineKind?: InvoiceLineKind | null;
   linkedLineId?: string | null;
   refundAllocation?: ResolvedAccountingAllocation;
@@ -938,6 +942,7 @@ export function buildInvoiceSnapshotV2(
         gross: moneyString(gross),
         revenue_group_name: line.revenueGroupName,
         accounting_allocation: line.accountingAllocation,
+        ...(line.nonRevenue ? { non_revenue: line.nonRevenue } : {}),
         ...coreSnapshotFields(line),
         ...line.references,
       };

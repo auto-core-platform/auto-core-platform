@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { presentPassThrough } from './invoice-pass-through.js';
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
 import {
@@ -110,7 +111,7 @@ export function toRenderableInvoiceSnapshot(
     currency: snapshot.currency,
     ...(snapshot.tax_mode === 'MARGIN_SCHEME'
       ? {}
-      : { tax_breakdown: snapshot.tax_breakdown }),
+      : presentPassThrough(snapshot)),
     ...(localeFields ?? {}),
   };
 }

@@ -26,7 +26,10 @@ import {
   buildStockAdjustmentRows,
   isCreditNoteSnapshotV2,
   parseAllocation,
+  passThroughIssue,
 } from './accounting-export-booking-rows.js';
+import { isPassThroughAllocation } from '../accounting-profile/pass-through-allocation.js';
+import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import { readSnapshotDocumentFacts as documentFacts } from './accounting-export-document-facts.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import {
@@ -227,6 +230,20 @@ function withRowTextBlocker<
   };
 }
 
+/** Money paid for the customer has no tax code; it needs its own account (AUT-4550). */
+function lineRateIssues(
+  allocation: ResolvedAccountingAllocation,
+  rules: AccountingExportAllocationRules,
+): AccountingExportRuleIssue[] {
+  const issues = isPassThroughAllocation(allocation)
+    ? [passThroughIssue(rules)]
+    : [
+        rules.taxRateIssue(allocation.taxRate, allocation.sourceCategoryKey),
+        rules.allocationIssue?.(allocation) ?? null,
+      ];
+  return issues.filter((issue) => issue !== null);
+}
+
 export function collectBlockersForInvoice(
   invoice: {
     id: string;
@@ -363,22 +380,9 @@ export function collectBlockersForInvoice(
     }
     const lineGross = snapshot.items.find((line) => line.id === item.id)?.gross;
     if (lineGross !== '0.00') {
-      const taxRateIssue = rules.taxRateIssue(
-        allocation.taxRate,
-        allocation.sourceCategoryKey,
-      );
-      if (taxRateIssue) {
+      for (const issue of lineRateIssues(allocation, rules)) {
         blockers.push({
-          ...taxRateIssue,
-          documentId: invoice.id,
-          documentKind: 'INVOICE',
-          documentNumber: invoice.invoice_number,
-        });
-      }
-      const allocationIssue = rules.allocationIssue?.(allocation);
-      if (allocationIssue) {
-        blockers.push({
-          ...allocationIssue,
+          ...issue,
           documentId: invoice.id,
           documentKind: 'INVOICE',
           documentNumber: invoice.invoice_number,
@@ -483,22 +487,9 @@ export function collectBlockersForCreditNote(
       });
     }
     if (item.gross !== '0.00') {
-      const taxRateIssue = rules.taxRateIssue(
-        allocation.taxRate,
-        allocation.sourceCategoryKey,
-      );
-      if (taxRateIssue) {
+      for (const issue of lineRateIssues(allocation, rules)) {
         blockers.push({
-          ...taxRateIssue,
-          documentId: creditNote.id,
-          documentKind: 'CREDIT_NOTE',
-          documentNumber: creditNote.credit_number,
-        });
-      }
-      const allocationIssue = rules.allocationIssue?.(allocation);
-      if (allocationIssue) {
-        blockers.push({
-          ...allocationIssue,
+          ...issue,
           documentId: creditNote.id,
           documentKind: 'CREDIT_NOTE',
           documentNumber: creditNote.credit_number,

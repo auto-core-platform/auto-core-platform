@@ -129,6 +129,7 @@
       "totals": {
         "taxBreakdownTitle": "VAT breakdown",
         "taxRateRow": "{{rate}}% VAT (net {{net}})",
+        "passThrough": "Paid in your name (no VAT)",
         "net": "Net",
         "tax": "Tax",
         "totalSavings": "Total Savings",
