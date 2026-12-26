@@ -61,6 +61,23 @@ export class PurchaseOrderSalesLinkDto {
   decision!: SalesPartCancelDecision | null;
 }
 
+export class PurchaseOrderReplacementRefDto {
+  @ApiProperty()
+  replacementId!: string;
+
+  @ApiProperty({ description: 'The other order line.' })
+  itemId!: string;
+
+  @ApiProperty()
+  sku!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({ description: 'Units of the ordered part replaced.' })
+  quantity!: number;
+}
+
 export class PurchaseOrderItemResponseDto {
   @ApiProperty()
   id!: string;
@@ -87,6 +104,26 @@ export class PurchaseOrderItemResponseDto {
 
   @ApiProperty({ description: 'Over-delivery returned to the vendor' })
   quantity_rejected!: number;
+
+  @ApiProperty({
+    required: false,
+    description: 'Ordered units of this line replaced by other parts.',
+  })
+  quantity_replaced?: number;
+
+  @ApiProperty({
+    type: () => [PurchaseOrderReplacementRefDto],
+    required: false,
+    description: 'New order lines that replace units of this line.',
+  })
+  replaced_by?: PurchaseOrderReplacementRefDto[];
+
+  @ApiProperty({
+    type: () => [PurchaseOrderReplacementRefDto],
+    required: false,
+    description: 'Order lines this line replaces.',
+  })
+  replaces?: PurchaseOrderReplacementRefDto[];
 
   @ApiProperty({
     type: String,

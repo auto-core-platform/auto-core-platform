@@ -1029,6 +1029,59 @@
         "forCustomerOrder": "Kundenauftrag {{number}}",
         "orderPrice": "Es gilt der Bestellpreis {{price}}"
       }
+    },
+    "replacement": {
+      "title": "Teil ersetzen",
+      "undo": "Ersatz rückgängig",
+      "undoConfirm": "Bestellung, Auftrag und Bestand stehen wieder auf dem alten Teil.",
+      "undone": "Ersatz rückgängig gemacht",
+      "saved": "Ersatz gespeichert",
+      "saveFailed": "Ersatz nicht gespeichert",
+      "undoFailed": "Rückgängig nicht möglich",
+      "loadFailed": "Teiledaten nicht geladen",
+      "replaces": "Ersetzt {{sku}}",
+      "replacedBy": "Ersetzt durch {{sku}} ({{quantity}})",
+      "successor": "Nachfolger laut Katalog: {{sku}} · {{name}}",
+      "apply": "{{sku}} übernehmen",
+      "number": "Neue Teilenummer",
+      "match": "Im Katalog: {{name}} · {{price}}",
+      "kindQuestion": "Ersatz für {{part}}?",
+      "kinds": {
+        "replacement": "Ja, Ersatz",
+        "wrong": "Falsch geliefert"
+      },
+      "wrongHint": "Nicht als {{part}} buchen und zurücksenden. Die Position bleibt offen.",
+      "units": "Menge {{part}}, die ersetzt wird",
+      "perUnit": "Stück je altem Teil",
+      "unitCost": "EK-Preis",
+      "newArticle": "Neuer Artikel",
+      "name": "Bezeichnung",
+      "listPrice": "Listenpreis",
+      "salesPrice": "VK-Preis",
+      "addPart": "Weiteres Teil",
+      "alsoReplaces": "Ersetzt außerdem",
+      "unitsOf": "Menge {{part}}",
+      "source": "Quelle",
+      "sources": {
+        "SUPPLIER_CONFIRMATION": "Bestätigung Lieferant",
+        "GOODS_RECEIPT": "Wareneingang",
+        "MANUAL": "Von Hand"
+      },
+      "remember": "Gilt das immer?",
+      "approvedPrice": "Freigegeben: Kundenpreis {{price}} bleibt ({{document}}).",
+      "priceQuestion": "Das neue Teil ist teurer. Kundenpreis?",
+      "keepPrice": "{{price}} behalten",
+      "newPrice": "{{price}} nehmen",
+      "submit": "Ersatz speichern",
+      "reasons": {
+        "numberRequired": "Neue Teilenummer fehlt",
+        "checking": "Teilenummer wird geprüft",
+        "kindRequired": "Ersatz oder falsch geliefert?",
+        "quantityInvalid": "Menge prüfen",
+        "samePart": "Das ist das bestellte Teil",
+        "priceInvalid": "Preis prüfen",
+        "salesPriceRequired": "VK- oder Listenpreis fehlt"
+      }
     }
   },
   "purchaseBills": {

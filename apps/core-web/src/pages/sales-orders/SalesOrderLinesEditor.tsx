@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
@@ -76,6 +77,15 @@ export function SalesOrderLinesEditor({
       <SalesOrderSaveState status={saveStatus} canRetry={!conflict} onRetry={() => void flush()} />
       {leaveDialog}
       {conflict && <SalesOrderConflictNotice conflict={conflict} onSave={saveOwnChanges} />}
+      {order.items.map((item) => (
+        <ReplacedPartNote
+          key={item.id}
+          itemNo={item.catalog_item?.sku}
+          replacesItemNo={item.replaces_item_no}
+          listPrice={item.replacement_list_price}
+          unitPrice={item.unit_price}
+        />
+      ))}
       <SalesOrderLinesCard
         form={form}
         lines={lines}

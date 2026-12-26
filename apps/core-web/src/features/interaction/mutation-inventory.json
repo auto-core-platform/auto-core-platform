@@ -303,6 +303,20 @@
       "serverConfirmedReason": "A reversal books stock, order and reservation back and may be refused. The result stays server-confirmed."
     },
     {
+      "operationId": "purchase-order.replace-part",
+      "owningHook": "useReplacePart",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A replacement moves order lines, reservation and customer price and may be refused or ask for a price. The result stays server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.undo-replacement",
+      "owningHook": "useUndoReplacement",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The undo moves stock demand and customer lines back and may be refused. The result stays server-confirmed."
+    },
+    {
       "operationId": "purchase-order.correct-receipt",
       "owningHook": "useCorrectReceipt",
       "sourceFile": "api/purchase-orders.ts",
@@ -1941,6 +1955,27 @@
       "sourceFile": "api/useAccountingExportNotExported.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
+    },
+    {
+      "operationId": "workshop.warranty-setting.save",
+      "owningHook": "useSaveWarrantyBrandSetting",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server validates the whole brand setting; the list shows only what it accepted."
+    },
+    {
+      "operationId": "workshop.warranty-setting.delete",
+      "owningHook": "useDeleteWarrantyBrandSetting",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting a brand setting changes which fields draft claims ask for; the list updates only after the server confirms."
+    },
+    {
+      "operationId": "workshop.warranty-answer.import",
+      "owningHook": "useImportWarrantyAnswers",
+      "sourceFile": "api/warranty-brands.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server can read the file and decide which claims change."
     },
     {
       "operationId": "staffTask.create",

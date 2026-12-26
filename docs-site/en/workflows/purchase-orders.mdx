@@ -47,3 +47,14 @@ You cannot receive after **Completed**. Fiscal lock still applies to dated recei
 </Warning>
 
 When the site has several warehouses, **Receive goods** asks for **Target warehouse**. With one warehouse there is no choice. At the default sort the list loads more as you scroll (up to **2,000**). Search: **Search orders…** New lines show **Cost**, not the sales price.
+
+## A different part than ordered
+
+When the vendor confirms or delivers another part number, press **Replace part** on the line (before receiving). If the catalog knows the successor, **Use …** is enough. Otherwise enter the **New part number** and choose **Yes, replacement** or **Wrong delivery**. Do not book a wrong part; the line stays open.
+
+- Quantity, **Pieces per old part**, further parts and **Also replaces** cover partial quantities, sets and merged parts.
+- An unknown part is created with the brand and groups of the old one. Without a list price the sales price is required.
+- **Applies always?** stores the successor in the catalog.
+- Stock, the workshop reservation, the sales order, the scanner and the purchase bill follow the new part. Stock of the old part stays.
+- An approved customer price stays. Without approval the dialog asks when the new part costs more.
+- **Undo replacement** works until the new part is first received, after that only once the receipt is reversed.

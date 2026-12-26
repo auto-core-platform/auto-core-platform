@@ -840,6 +840,45 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'WarrantyFieldsController.listSettings': op(
+    'finance.settings.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'WarrantyFieldsController.saveSetting': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'WarrantyFieldsController.removeSetting': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
+  'WarrantyFieldsController.readiness': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WarrantyFieldsController.fields': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WarrantyFieldsController.transferFile': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WarrantyFieldsController.importAnswers': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WarrantyClaimController.list': op(
     'warranty_claim.read',
     BACK_OFFICE,
