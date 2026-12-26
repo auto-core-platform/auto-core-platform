@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { expect, test } from './fixtures/test'
 
 import { AutoCorePage } from './pom/AutoCorePage'
 import { json, mockBookablePreview, mockEmptyPlanner, mockHrLeave, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
