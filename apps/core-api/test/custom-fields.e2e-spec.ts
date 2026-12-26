@@ -1053,11 +1053,12 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     });
 
     it('WHEN an existing reserved-key field is saved on a customer THEN flags and history stay and the list reports it', async () => {
+      const storedAt = new Date().toISOString();
       const flags = {
         mail_stop: true,
         mail_stop_origin: 'PERSON',
-        mail_stop_at: '2026-01-02T03:04:05.000Z',
-        privacy_objection_removed_at: '2026-02-03T04:05:06.000Z',
+        mail_stop_at: storedAt,
+        privacy_objection_removed_at: storedAt,
         privacy_objection_removed_reason: 'Widerruf',
       };
       await prismaA.customFieldDefinition.createMany({
