@@ -144,7 +144,8 @@ export function createVehicleOrderCustomerActions(t: TFunction<'vehicleStock'>) 
     label: t('orders.customer.edit'),
     icon: PenLine,
     isAllowed: update,
-    isEnabled: (record) => isOpen(record.status) && record.hasCustomer && !signed(record),
+    // Also when signed: salesperson and deposit note are not part of the signature.
+    isEnabled: (record) => isOpen(record.status) && record.hasCustomer,
     run: (_record, { openCustomer }) => openCustomer(),
   }
 

@@ -39,7 +39,7 @@ export class VehicleOrderCustomerService {
     private readonly sales: VehicleSaleService,
   ) {}
 
-  /** Gives a stock order to a customer, or changes what was agreed while it is not signed. */
+  /** Gives a stock order to a customer, or changes what was agreed. A signed price stays. */
   async setCustomer(
     id: string,
     dto: SetVehicleOrderCustomerDto,
@@ -47,9 +47,6 @@ export class VehicleOrderCustomerService {
     const tenantId = await this.tenantContext.getTenantId();
     const current = await this.orders.findOne(id);
     assertEditable(current.status);
-    if (current.signature_state === VehicleOrderSignature.SIGNED) {
-      throw signedLocked();
-    }
     if (current.customer_id && current.customer_id !== dto.customer_id) {
       throw new ConflictException({
         code: 'VEHICLE_ORDER_CUSTOMER_SET',
@@ -63,6 +60,13 @@ export class VehicleOrderCustomerService {
         code: 'VEHICLE_ORDER_PRICE_REQUIRED',
         message: 'A customer order needs the agreed price.',
       });
+    }
+    // The customer signed the price; the salesperson and the deposit note are not part of the signature.
+    if (
+      current.signature_state === VehicleOrderSignature.SIGNED &&
+      price !== Number(current.agreed_price_gross)
+    ) {
+      throw signedLocked();
     }
     if (
       dto.seller_employee_id &&
@@ -136,6 +140,7 @@ export class VehicleOrderCustomerService {
           id,
           tenant_id: tenantId,
           status: current.status,
+          customer_id: customerId,
           signature_state: VehicleOrderSignature.SIGNED,
         },
         data: { signature_state: VehicleOrderSignature.REOPENED },

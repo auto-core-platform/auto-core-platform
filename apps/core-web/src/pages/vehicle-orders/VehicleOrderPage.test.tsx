@@ -224,7 +224,18 @@ describe('VehicleOrderPage (AUT-4544)', () => {
     expect(confirm).toBeDisabled()
     fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Doppelt bestellt' } })
     fireEvent.click(confirm)
-    await waitFor(() => expect(mocks.cancel).toHaveBeenCalledWith({ id: 'o-1', reason: 'Doppelt bestellt', depositChecked: true }))
+    await waitFor(() => expect(mocks.cancel).toHaveBeenCalledWith({ id: 'o-1', reason: 'Doppelt bestellt', depositChecked: false }))
+  })
+
+  it('WHEN an order with a noted deposit is cancelled THEN the dialog names it and it counts as checked', async () => {
+    mocks.order = order({ status: 'ORDERED', vendor_id: 'vendor-1', deposit_note: '500 bar' })
+    open('o-1')
+    fireEvent.click(await screen.findByRole('button', { name: 'orders.cancel' }))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('orders.cancelDialog.deposit')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Modell entfällt' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'orders.cancelDialog.submit' }))
+    await waitFor(() => expect(mocks.cancel).toHaveBeenCalledWith({ id: 'o-1', reason: 'Modell entfällt', depositChecked: true }))
   })
 
   it('WHEN the page is left during the first save THEN the order is stored and the user is not pulled back', async () => {

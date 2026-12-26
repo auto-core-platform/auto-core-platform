@@ -69,6 +69,29 @@ function SignatureBadge({ state }: { state: VehicleOrder['signature_state'] }) {
   )
 }
 
+const openSignedPdf = (order: VehicleOrder, document: VehicleOrder['documents'][number], failed: string) =>
+  openDocumentInNewTab(
+    () => fetchVehicleOrderDocument(order.id, document.id),
+    `${order.order_number}-v${document.version}.pdf`,
+  ).catch((error: unknown) => {
+    toast.error(getErrorMessage(error, failed))
+  })
+
+/** Strg+K opens the newest signed PDF; older ones stay on their rows. */
+function usePublishNewestDocument(order: VehicleOrder) {
+  const { t } = useTranslation('vehicleStock')
+  const access = useAccess()
+  // The list comes newest first.
+  const newest = order.documents[0]
+  const definitions = useMemo(() => (newest ? [createVehicleOrderDocumentAction(t)] : []), [newest, t])
+  const record = useMemo(() => ({ id: order.id }), [order.id])
+  const context = useMemo(
+    () => ({ open: () => (newest ? openSignedPdf(order, newest, t('orders.loadFailed')) : undefined) }),
+    [order, newest, t],
+  )
+  usePublishCurrentRecordActions('vehicle_order', record, definitions, context, access, t('orders.title'))
+}
+
 function SignedDocuments({ order }: { order: VehicleOrder }) {
   const { t, i18n } = useTranslation('vehicleStock')
   const access = useAccess()
@@ -88,13 +111,7 @@ function SignedDocuments({ order }: { order: VehicleOrder }) {
             action={action}
             record={document}
             runContext={{
-              open: () =>
-                openDocumentInNewTab(
-                  () => fetchVehicleOrderDocument(order.id, document.id),
-                  `${order.order_number}-v${document.version}.pdf`,
-                ).catch((error: unknown) => {
-                  toast.error(getErrorMessage(error, t('orders.loadFailed')))
-                }),
+              open: () => openSignedPdf(order, document, t('orders.loadFailed')),
             }}
             access={access}
             size="sm"
@@ -166,6 +183,7 @@ type CustomerCardProps = { order: VehicleOrder; flush: () => Promise<boolean> }
 function CustomerCard({ order, flush }: CustomerCardProps) {
   const { t } = useTranslation('vehicleStock')
   const { access, record, context, definitions, dialog, close } = useCustomerActions(order, flush)
+  usePublishNewestDocument(order)
   return (
     <Card data-testid="vehicle-order-customer">
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">

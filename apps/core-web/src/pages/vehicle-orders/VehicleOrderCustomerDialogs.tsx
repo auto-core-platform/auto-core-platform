@@ -152,7 +152,9 @@ export function CustomerDialog({ order, onClose }: DialogProps) {
           id={priceId}
           kind="amount"
           aria-required
-          className="max-sm:min-h-11"
+          // The customer signed the price; "Bestellung ändern" opens it.
+          readOnly={order.signature_state === 'SIGNED'}
+          className="read-only:bg-muted max-sm:min-h-11"
           value={price}
           onValueChange={setPrice}
         />

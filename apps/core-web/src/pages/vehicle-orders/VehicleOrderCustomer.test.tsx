@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import type { VehicleOrder } from '@/api/vehicle-orders'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { VehicleOrderCustomer } from './VehicleOrderCustomer'
 
 const mocks = vi.hoisted(() => ({
@@ -125,10 +126,35 @@ describe('VehicleOrderCustomer (AUT-4548)', () => {
     show(signedOrder)
     expect(screen.getByTestId('vehicle-order-signature')).toHaveTextContent('orders.customer.signature.SIGNED')
     expect(screen.getByTestId('vehicle-order-customer')).toHaveTextContent('Sam Seller')
-    expect(button('orders.customer.edit')).not.toBeInTheDocument()
     expect(button('orders.customer.upload')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /orders.customer.openDocument/ }))
     await waitFor(() => expect(mocks.fetchDocument).toHaveBeenCalledWith('o-1', 'd-1'))
+  })
+
+  it('WHEN a deposit is noted after signing THEN the price stays read-only and the note is saved', async () => {
+    show(signedOrder)
+    fireEvent.click(button('orders.customer.edit')!)
+    const dialog = await screen.findByTestId('vehicle-order-customer-dialog')
+    expect(within(dialog).getByLabelText(/orders.customer.price/)).toHaveAttribute('readonly')
+    fireEvent.change(within(dialog).getByLabelText('orders.customer.depositNote'), { target: { value: '1000 Bank' } })
+    fireEvent.click(submit(dialog, 'orders.customer.save'))
+    await waitFor(() =>
+      expect(mocks.setCustomer).toHaveBeenCalledWith({
+        id: 'o-1',
+        data: { customer_id: 'c-1', agreed_price_gross: 34800, seller_employee_id: 'e-1', deposit_note: '1000 Bank' },
+      }),
+    )
+  })
+
+  it('WHEN Strg+K is used on a signed order THEN it opens the newest signed PDF', async () => {
+    mocks.fetchDocument.mockRejectedValue(new Error('gone'))
+    const newest = { ...signedOrder.documents[0], id: 'd-2', version: 2 }
+    show({ ...signedOrder, documents: [newest, ...signedOrder.documents] })
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'vehicle_order', id: 'o-1' }))
+    const open = palette.result.current.filter((item) => item.label === 'orders.customer.openDocument')
+    expect(open).toHaveLength(1)
+    act(() => open[0]!.onSelect())
+    await waitFor(() => expect(mocks.fetchDocument).toHaveBeenCalledWith('o-1', 'd-2'))
   })
 
   it('WHEN a signed order is changed THEN a reason is required', async () => {
@@ -159,6 +185,10 @@ describe('VehicleOrderCustomer (AUT-4548)', () => {
     expect(within(dialog).getByText('orders.customer.signedOnMissing')).toBeInTheDocument()
     expect(submit(dialog, 'orders.customer.save')).toBeDisabled()
     expect(mocks.upload).not.toHaveBeenCalled()
+    fireEvent.change(within(dialog).getByLabelText(/orders.customer.signedOn/), { target: { value: '01.03.2026' } })
+    fireEvent.blur(within(dialog).getByLabelText(/orders.customer.signedOn/))
+    fireEvent.click(submit(dialog, 'orders.customer.save'))
+    await waitFor(() => expect(mocks.upload).toHaveBeenCalledWith({ id: 'o-1', file, signedOn: '2026-03-01' }))
   })
 
   it('WHEN a customer with a noted deposit withdraws THEN the deposit must be checked', async () => {

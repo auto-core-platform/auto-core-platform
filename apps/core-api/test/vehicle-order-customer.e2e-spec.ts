@@ -236,6 +236,14 @@ describe('Vehicle order for a customer (AUT-4548 e2e)', () => {
       const refused = await attempt().expect(409);
       expect(refused.body.code).toMatch(/SIGNED/);
     }
+    // Salesperson and deposit note are not signed: they change without a new signature.
+    const noted = await giveTo(orderId, customer.id, {
+      deposit_note: '1000 by transfer',
+    }).expect(200);
+    expect(noted.body).toMatchObject({
+      deposit_note: '1000 by transfer',
+      signature_state: 'SIGNED',
+    });
     // List price, expected price and the unchanged form are not part of the lock.
     await call('patch', `${ORDERS}/${orderId}`, owner, {
       make: 'Volkswagen',
@@ -325,6 +333,19 @@ describe('Vehicle order for a customer (AUT-4548 e2e)', () => {
     await giveTo(orderId, next.id).expect(200);
   });
 
+  it('cancels an order with a noted deposit only after it was checked', async () => {
+    const { orderId } = await customerOrder({ deposit_note: '500 cash' });
+    const cancel = (body: object) =>
+      call('post', `${ORDERS}/${orderId}/cancel`, owner, {
+        reason: 'Model discontinued',
+        ...body,
+      });
+
+    const unchecked = await cancel({}).expect(400);
+    expect(unchecked.body.code).toBe('VEHICLE_ORDER_DEPOSIT_UNCHECKED');
+    await cancel({ deposit_checked: true }).expect(201);
+  });
+
   it('ends the customer part when the order is cancelled at the supplier', async () => {
     const { customer, orderId } = await customerOrder();
 
@@ -370,6 +391,17 @@ describe('Vehicle order for a customer (AUT-4548 e2e)', () => {
   });
 
   describe('customer data', () => {
+    /** The audit log keeps IDs; the free text about the customer must never reach it. */
+    async function expectNotInAuditLog(orderId: string, ...texts: string[]) {
+      const rows = await suite.prisma.auditLog.findMany({
+        where: { tenant_id: suite.tenantId, entity_id: orderId },
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      for (const text of texts) {
+        expect(JSON.stringify(rows)).not.toContain(text);
+      }
+    }
+
     /** A customer who signed, then withdrew: only the history still names them. */
     async function formerCustomer() {
       const made = await customerOrder({ deposit_note: 'former-note' });
@@ -451,6 +483,7 @@ describe('Vehicle order for a customer (AUT-4548 e2e)', () => {
 
       const after = (await call('get', `${ORDERS}/${orderId}`).expect(200))
         .body;
+      await expectNotInAuditLog(orderId, 'former-note');
       for (const change of after.customer_changes) {
         expect(change).toMatchObject({
           customer_id: customer.id,
@@ -463,9 +496,12 @@ describe('Vehicle order for a customer (AUT-4548 e2e)', () => {
     });
 
     it('erases the free text of a cancelled order of a customer', async () => {
-      const { customer, orderId } = await customerOrder();
+      const { customer, orderId } = await customerOrder({
+        deposit_note: 'cancel-note',
+      });
       await call('post', `${ORDERS}/${orderId}/cancel`, owner, {
         reason: 'cancel-reason',
+        deposit_checked: true,
       }).expect(201);
 
       await call(
@@ -478,6 +514,7 @@ describe('Vehicle order for a customer (AUT-4548 e2e)', () => {
       const after = (await call('get', `${ORDERS}/${orderId}`).expect(200))
         .body;
       expect(after.cancel_reason).not.toContain('cancel-reason');
+      await expectNotInAuditLog(orderId, 'cancel-reason', 'cancel-note');
     });
 
     it('refuses to delete a current or former customer of an order', async () => {

@@ -132,14 +132,14 @@ function useOrderActions(order: VehicleOrder | undefined, form: VehicleOrderForm
       cancel: async (reason: string) => {
         if (!(await flushRef.current())) return
         try {
-          // The confirm dialog names the noted deposit.
-          await cancelOrder({ id, reason, depositChecked: true })
+          // Confirmed only if the dialog named a noted deposit; otherwise the server refuses a note added meanwhile.
+          await cancelOrder({ id, reason, depositChecked: Boolean(order?.deposit_note) })
         } catch (error) {
           toast.error(getErrorMessage(error, t('orders.saveFailed')))
         }
       },
     }),
-    [navigate, id, markOrdered, copyOrder, cancelOrder, t],
+    [navigate, id, order?.deposit_note, markOrdered, copyOrder, cancelOrder, t],
   )
   const published = useMemo(
     () => (id ? [actions.back, actions.markOrdered, actions.copy, actions.cancel] : []),

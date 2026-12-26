@@ -52,6 +52,12 @@ test('WHEN a signed customer order is opened THEN the customer part and its PDF 
   await expect(card.getByTestId('vehicle-order-documents')).toContainText('Version 1')
   await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
   await testInfo.attach('vehicle-order-customer-signed-de-375', { body: await card.screenshot(), contentType: 'image/png' })
+
+  await card.getByRole('button', { name: 'Kunde tritt zurück' }).click()
+  const withdrawal = page.getByTestId('vehicle-order-withdraw-dialog')
+  await expect(withdrawal).toContainText('1.000 € per Überweisung')
+  await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
+  await testInfo.attach('vehicle-order-withdraw-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN a stock order is given to a customer THEN the dialog asks for customer and price on a phone', async ({ page }, testInfo) => {
@@ -63,4 +69,19 @@ test('WHEN a stock order is given to a customer THEN the dialog asks for custome
   await expect(dialog.getByText('Bitte einen Kunden wählen')).toBeVisible()
   await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
   await testInfo.attach('vehicle-order-customer-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN the signed order of a customer is uploaded THEN the dialog asks for PDF and signing date on a phone', async ({ page }, testInfo) => {
+  await mockVehicleOrders(page, {
+    customer_id: 'customer-order-1',
+    customer_name: 'Erika Mustermann',
+    agreed_price_gross: '34800.00',
+  })
+
+  await new AutoCorePage(page, 'VO-2026-0001').navigate('/vehicle-stock/orders/vehicle-order-a11y-1')
+  await page.getByRole('button', { name: 'Unterschrift hochladen' }).click()
+  const dialog = page.getByTestId('vehicle-order-upload-dialog')
+  await expect(dialog.getByText('Bitte ein PDF wählen')).toBeVisible()
+  await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
+  await testInfo.attach('vehicle-order-upload-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
