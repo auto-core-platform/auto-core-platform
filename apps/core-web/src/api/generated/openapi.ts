@@ -7075,6 +7075,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-sales/{id}/trade-in-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/arrival": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["TradeInRevaluationController_saveArrival"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_propose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/proposals/{revaluationId}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/take-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_takeOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/revaluations/{revaluationId}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/statement/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/capped-count": {
         parameters: {
             query?: never;
@@ -19645,7 +19757,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -19679,14 +19791,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -19781,7 +19893,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -19840,7 +19952,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -19884,7 +19996,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -24789,6 +24901,13 @@ export interface components {
             model: string;
             year: number;
             mileage?: number;
+            /** @description Condition agreed in the contract for the trade-in. */
+            agreed_condition?: string;
+            /**
+             * Format: date
+             * @description Last day the agreed value holds.
+             */
+            valid_until?: string;
             /** Format: date */
             first_registration_date?: string;
             plate?: string;
@@ -24805,6 +24924,67 @@ export interface components {
             buyer_is_consumer: boolean;
             gewaehrleistung_shortened_negotiated: boolean;
             gewaehrleistung_note?: string | null;
+        };
+        TradeInLoanSplitDto: {
+            bank: string | null;
+            loan_amount: string;
+            /** @description Paid to the bank out of the trade-in value. */
+            to_bank: string;
+            /** @description Value less the loan; negative when the value no longer covers it. */
+            remainder: string;
+        };
+        TradeInFactsDto: {
+            purchase_id: string;
+            /** @description The car is already booked into stock. */
+            received: boolean;
+            vehicle_label: string;
+            value: string;
+            agreed_mileage: number | null;
+            agreed_condition: string | null;
+            /** Format: date */
+            valid_until: string | null;
+            arrival_mileage: number | null;
+            arrival_condition: string | null;
+            mileage_difference: number | null;
+            loan_split: components["schemas"]["TradeInLoanSplitDto"] | null;
+        };
+        TradeInRevaluationDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "NEW_VALUE" | "TAKEN_OUT";
+            /** @enum {string} */
+            status: "PROPOSED" | "APPLIED";
+            old_value: string;
+            new_value: string;
+            difference: string;
+            reason: string;
+            photo_count: number;
+            signed: boolean;
+            /** @description Booked against the issued invoice; only then is there a statement. */
+            invoiced: boolean;
+            created_at: string;
+            applied_at: string | null;
+            loan_split: components["schemas"]["TradeInLoanSplitDto"] | null;
+        };
+        TradeInValueStateDto: {
+            /** @enum {string} */
+            sale_status: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
+            /** @enum {string|null} */
+            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | null;
+            invoice_number: string | null;
+            /** @description Still open on the invoice; null for a draft. */
+            open_amount: string | null;
+            trade_in: components["schemas"]["TradeInFactsDto"] | null;
+            revaluations: components["schemas"]["TradeInRevaluationDto"][];
+        };
+        SaveTradeInArrivalDto: {
+            /** @description Mileage of the car as it arrived. */
+            mileage: number;
+            /** @description Condition of the car as it arrived. */
+            condition?: string;
+        };
+        TakeOutTradeInDto: {
+            reason: string;
         };
         VehicleStockMarginRoleTotalsDto: {
             count: number;
@@ -40429,7 +40609,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
@@ -46728,6 +46908,179 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TradeInRevaluationController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_saveArrival: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTradeInArrivalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_propose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    new_value: number;
+                    reason: string;
+                    photos?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                revaluationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    signature: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_takeOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeOutTradeInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_getFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file: string;
+                id: string;
+                revaluationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_getStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
         };
     };

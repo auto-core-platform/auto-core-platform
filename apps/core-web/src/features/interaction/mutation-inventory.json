@@ -754,6 +754,12 @@
       "serverConfirmedReason": "Waiving the margin scheme changes the VAT of the sale; the server recalculates every figure and audits it."
     },
     {
+      "operationId": "vehicle-stock.sale.trade-in-value",
+      "owningHook": "useTradeInValueMutation",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Arrival values, a new trade-in value, its signature and taking it out change payments, the purchase price and stock; the server checks and books them."
+    },
+    {
       "operationId": "vehicle-stock.sale.finalize",
       "owningHook": "useFinalizeVehicleSale",
       "classification": "server-confirmed",

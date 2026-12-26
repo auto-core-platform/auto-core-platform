@@ -66,6 +66,24 @@ export class UpsertVehicleSaleTradeInDto {
   @Min(0)
   mileage?: number;
 
+  @ApiPropertyOptional({
+    description: 'Condition agreed in the contract for the trade-in.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  agreed_condition?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date',
+    description: 'Last day the agreed value holds.',
+  })
+  @Type(() => Date)
+  @IsOptional()
+  @IsDate()
+  valid_until?: Date;
+
   @ApiPropertyOptional({ type: String, format: 'date' })
   @Type(() => Date)
   @IsOptional()

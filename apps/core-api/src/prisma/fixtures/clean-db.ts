@@ -717,6 +717,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     },
   },
   {
+    table: 'vehicle_trade_in_revaluations',
+    clean: (p) => p.vehicleTradeInRevaluation.deleteMany(),
+  },
+  {
     table: 'vehicle_sale_financings',
     clean: (p) => p.vehicleSaleFinancing.deleteMany(),
   },
