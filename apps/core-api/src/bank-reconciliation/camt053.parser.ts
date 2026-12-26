@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { BankStatementField } from './bank-matching.errors.js';
+import { assignFallbackRefs } from './bank-fallback-ref.js';
 import { decodeCamt053 } from './camt053.encoding.js';
 
 /** The XML is well-formed camt.053 but the file contains no statement text at all. */
@@ -37,6 +38,8 @@ export type ParsedCamt053Entry = {
    * stored the booking as one row is recognised and not doubled.
    */
   collectiveParent?: { bankRef: string; amount: string };
+  /** The bank sent no reference: `bankRef` is built from the content (AUT-2929). */
+  hasFallbackRef?: boolean;
   /** Payments of a collective booking kept as one entry (amounts missing or not adding up). */
   collectiveCount?: number;
 };
@@ -322,11 +325,8 @@ function extractBankRef(
   entry: XmlNode,
   txDtls: XmlNode | undefined,
   isCredit: boolean,
-  bookingDate: string,
-  amount: string,
-  currency: string,
   entryIndex: number,
-): string {
+): string | null {
   const ref =
     textOf(child(entry, 'AcctSvcrRef')) ??
     pathText(txDtls, 'Refs', 'AcctSvcrRef') ??
@@ -340,7 +340,7 @@ function extractBankRef(
       'REFERENCE',
     );
   }
-  return `DBIT-${bookingDate}-${amount}-${currency}-${entryIndex}`;
+  return null;
 }
 
 function extractRemitterName(
@@ -462,15 +462,7 @@ function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
 
   const txList = children(child(entry, 'NtryDtls'), 'TxDtls');
   const txDtls = txList[0];
-  const bankRef = extractBankRef(
-    entry,
-    txDtls,
-    isCredit,
-    bookingDate,
-    amount,
-    currency,
-    entryIndex,
-  );
+  const bankRef = extractBankRef(entry, txDtls, isCredit, entryIndex);
 
   const base: ParsedCamt053Entry = {
     isCredit,
@@ -479,7 +471,9 @@ function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
     ...entryFlags(entry, txDtls, isCredit, currency),
     bookingDate,
     valueDate,
-    bankRef,
+    // Filled in per statement by assignFallbackRefs when the bank sent none.
+    bankRef: bankRef ?? '',
+    ...(bankRef === null ? { hasFallbackRef: true } : {}),
     remitterName: extractRemitterName(txDtls, isCredit),
     remitterIban: extractRemitterIban(txDtls, isCredit),
     referenceText: extractReferenceText(entry, txDtls),
@@ -543,6 +537,7 @@ function expandCollective(
     amounts.every((a) => a!.gt(0));
   if (splittable) {
     const refs = splitRefs(txList);
+    const collectiveParent = { bankRef: base.bankRef, amount: base.amount };
     return txList.map((tx, i) => ({
       ...base,
       amount: amounts[i]!.toFixed(2),
@@ -550,7 +545,7 @@ function expandCollective(
       remitterName: extractRemitterName(tx, base.isCredit),
       remitterIban: extractRemitterIban(tx, base.isCredit),
       referenceText: extractReferenceText(entry, tx),
-      collectiveParent: { bankRef: base.bankRef, amount: base.amount },
+      collectiveParent,
     }));
   }
   const texts = joinDistinct(
@@ -635,6 +630,13 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
   }
 
   const messagePage = child(child(bkToCstmrStmt, 'GrpHdr'), 'MsgPgntn');
+  // Pages of one statement share their Id and count identical bookings together.
+  const fallbackCounts = new Map<string, Map<string, number>>();
+  const countsOf = (key: string) => {
+    const counts = fallbackCounts.get(key) ?? new Map<string, number>();
+    fallbackCounts.set(key, counts);
+    return counts;
+  };
   const statements: ParsedCamt053Statement[] = stmtNodes.map((stmt, idx) => {
     const rawIban = pathText(stmt, 'Acct', 'Id', 'IBAN');
     if (!rawIban) {
@@ -644,12 +646,14 @@ export function parseCamt053(xmlInput: string | Buffer): ParsedCamt053File {
       );
     }
     const ntries = children(stmt, 'Ntry');
-    const entries = ntries.flatMap((entry, entryIdx) =>
-      parseEntry(entry, entryIdx),
+    const statementId = textOf(child(stmt, 'Id'));
+    const entries = assignFallbackRefs(
+      ntries.flatMap((entry, entryIdx) => parseEntry(entry, entryIdx)),
+      countsOf(statementId ?? `#${idx}`),
     );
 
     return {
-      statementId: textOf(child(stmt, 'Id')),
+      statementId,
       receivingIban: normalizeIban(rawIban),
       periodFrom: isoDatePart(pathText(stmt, 'FrToDt', 'FrDtTm')),
       periodTo: isoDatePart(pathText(stmt, 'FrToDt', 'ToDtTm')),
