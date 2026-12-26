@@ -136,7 +136,7 @@ These are binding for implementation unless Product Owner overrides them in revi
 7. **Default allowance 25 days (AT-style) at create**, stored as `annual_leave_minutes = 25 × avg_expected_minutes_per_workday` in the same transaction as schedule seed. `annual_leave_minutes` has **no** `@default(25)` on the column. Copied onto that year's `EmployeeLeaveBalance.allowance_minutes` on first `GET /api/hr/me/leave` or first leave create. **Dual-write (ruling 7):** `POST/PATCH /api/employees` that sets `annualLeaveMinutes` must also change the current local-year `allowance_minutes` when a balance row exists, by the difference to the old annual value (ruling 22). `PATCH .../leave-balance` `allowanceMinutes` for the current local year is the new annual value: it sets `Employee.annual_leave_minutes` and changes the balance by the same difference. For other years it replaces the stored balance. Carryover PATCH is in minutes (if UI accepts "days", convert at save with current `avg`).
 10. **RBAC (Phase 2 additions).** `hiredOn`, `annualLeaveMinutes`, work schedule **writes**, and leave-balance writes are OWNER/ADMIN only (`403` for SALES). Since AUT-3057 (see § RBAC) SALES neither reads work schedules nor writes on `/api/employees`.
 15. **Chargeable leave minutes** use employee schedule + shop fully-closed gate (see algorithm). Short shop holidays (`is_closed = false`) charge **full employee workday minutes**, not the shop's shortened window.
-16. **`remainingLeaveMinutes` is always a number.** If no balance row exists, use `annualLeaveMinutes + 0 carryover − 0 booked`. Never return null. UI may show derived `approxRemainingDays = remainingMinutes / current_avg` (display only).
+16. **`remainingLeaveMinutes` is always a number.** If no balance row exists, use `annualLeaveMinutes + 0 carryover − 0 booked`. Never null, except in the colleague view (§ RBAC, AUT-3057). UI may show derived `approxRemainingDays = remainingMinutes / current_avg` (display only).
 18. **Employee work schedule is versioned.** POST new version with later `effective_from`; PATCH corrects times on existing version (`effective_from` immutable on PATCH). Exactly seven ISO weekday rows (1–7) required on POST/PATCH; missing weekday → `400`. Duplicate `effective_from` → `409`. Schedule rows cascade on employee hard-delete — **not** a separate 409 reason.
 19. **"Current" schedule** for `avg`, UI, and granting allowance: greatest `effective_from <= tenant-local today`. Not `max(effective_from)` when a future version exists.
 20. **Zero `is_working` days in current schedule:** use `480` minute fallback for `avg` (same as no opening-hour rows).
@@ -450,7 +450,7 @@ workSchedule: (employeeId: string) =>
 - [ ] Zero `is_working` days → `480` avg fallback
 - [ ] Migration: remaining minutes invariant (`remaining_days × avg`)
 - [ ] Employee hard-delete with only schedule rows succeeds (cascade)
-- [ ] SALES `403` on schedule POST/PATCH and `annualLeaveMinutes`; SALES `200` on schedule GET
+- [ ] SALES `403` on schedule POST/PATCH and `annualLeaveMinutes`; SALES `403` on schedule GET
 - [ ] No `hourly_rate` / wage fields on HR schema (grep test)
 - [ ] All Phase 1 attendance/leave tests updated for minute field names
 
@@ -486,7 +486,8 @@ None. Attendance, schedules, and leave are not invoices and do not touch `lock_d
 Decision 2026-12-20 (AUT-3057): SALES sees of a colleague only name, role and attendance (active status and team absences).
 
 - Creating, changing, account linking, deactivating and deleting employees, productivity and the work schedule are OWNER/ADMIN (`403` for SALES). This includes SALES' own employee role, and the account list (`GET /api/tenant-members`).
-- `GET /api/employees` and `/:id` stay open to SALES. Without `employee.details.read` (OWNER, ADMIN, DEMO) every other field of a colleague is `null`; the caller's own record stays complete.
+- `GET /api/employees` and `/:id` stay open to SALES. Without `employee.details.read` (held by OWNER, ADMIN, DEMO) a colleague's account link, language, hire and service dates and leave figures are `null` (`sortOrder`, `leaveCountry`, `leaveBalanceYear` and timestamps stay); the caller's own record stays complete.
+- `GET /api/hr/leave`: without leave-management rights a colleague's `minutesCharged` is `null`, like the notes.
 
 Decision 2026-12-20 (AUT-3018): ACCOUNTING reads the team month report and both of its CSVs for payroll (`hr.attendance.report.read`: `GET /api/hr/attendance`, `/attendance/day-totals`, `/attendance/calendar`, `/attendance/report-context`, `/attendance/hints`). Punching, correcting and the other team attendance reads stay OWNER/ADMIN.
 

@@ -24,7 +24,7 @@ export function sortLeaveRows(rows: LeaveRequest[], field?: string, descending =
   const direction = descending ? -1 : 1
 
   return [...rows].sort((left, right) => {
-    if (field === 'minutesCharged') return direction * (left.minutesCharged - right.minutesCharged)
+    if (field === 'minutesCharged') return direction * ((left.minutesCharged ?? 0) - (right.minutesCharged ?? 0))
     if (field === 'status') return direction * formatStatusLabel(left.status).localeCompare(formatStatusLabel(right.status), 'de')
     if (field === 'note') return direction * (left.note ?? '').localeCompare(right.note ?? '')
     return direction * left.startOn.localeCompare(right.startOn)

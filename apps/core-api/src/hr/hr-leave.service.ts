@@ -544,12 +544,14 @@ export class HrLeaveService {
     const myEmployeeId = canManageLeave
       ? null
       : await this.resolveOptionalEmployeeId(tenantId);
-    return rows.map((row) =>
-      toLeaveRequestDto(row, {
+    return rows.map((row) => {
+      const foreign = !canManageLeave && row.employee_id !== myEmployeeId;
+      return toLeaveRequestDto(row, {
         maskSick: !canManageLeave,
-        maskNotes: !canManageLeave && row.employee_id !== myEmployeeId,
-      }),
-    );
+        maskNotes: foreign,
+        maskMinutes: foreign,
+      });
+    });
   }
 
   async updateLeave(

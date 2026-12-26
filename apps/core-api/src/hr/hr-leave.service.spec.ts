@@ -573,6 +573,7 @@ describe('HrLeaveService', () => {
           {
             ...rows[0],
             id: 'foreign-special',
+            minutes_charged: 480,
             employee_id: 'emp-colleague',
             leave_type: 'SPECIAL',
             note: 'Arzttermin Gynäkologin',
@@ -582,6 +583,7 @@ describe('HrLeaveService', () => {
           {
             ...rows[0],
             id: 'own-vacation',
+            minutes_charged: 450,
             employee_id: 'emp-sales',
             leave_type: 'VACATION',
             note: 'Familienurlaub',
@@ -599,6 +601,7 @@ describe('HrLeaveService', () => {
         expect(result[0]).toMatchObject({
           id: 'foreign-special',
           leaveType: 'SPECIAL',
+          minutesCharged: null,
           note: null,
           cancelReason: null,
           rejectReason: null,
@@ -606,6 +609,7 @@ describe('HrLeaveService', () => {
         expect(result[1]).toMatchObject({
           id: 'own-vacation',
           leaveType: 'VACATION',
+          minutesCharged: 450,
           note: 'Familienurlaub',
           cancelReason: 'Selbst storniert',
           rejectReason: 'Eigene Ablehnung',

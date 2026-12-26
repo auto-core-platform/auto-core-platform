@@ -251,13 +251,18 @@ export function deductsFromBalance(leaveType: LeaveType): boolean {
  * OWNER/ADMIN) it shows only "ABSENT" without the note. With `maskNotes`
  * (foreign bookings in the team list for roles without leave-management
  * rights) private note, cancelReason and rejectReason are also redacted on
- * every leave type.
+ * every leave type, and so are the charged minutes: for a single day they are
+ * the colleague's scheduled working time (AUT-3057).
  */
 export function toLeaveRequestDto(
   booking: LeaveRequest & {
     employee?: { id: string; name: string; role: EmployeeRole };
   },
-  options: { maskSick?: boolean; maskNotes?: boolean } = {},
+  options: {
+    maskSick?: boolean;
+    maskNotes?: boolean;
+    maskMinutes?: boolean;
+  } = {},
 ): LeaveRequestResponseDto {
   const masked = options.maskSick === true && booking.leave_type === 'SICK';
   const hideNotes = masked || options.maskNotes === true;
@@ -268,7 +273,7 @@ export function toLeaveRequestDto(
     endOn: formatUtcDateOnly(booking.end_on),
     status: booking.status,
     leaveType: masked ? 'ABSENT' : booking.leave_type,
-    minutesCharged: booking.minutes_charged,
+    minutesCharged: options.maskMinutes ? null : booking.minutes_charged,
     dayPart: booking.day_part,
     note: hideNotes ? null : booking.note,
     cancelReason: hideNotes ? null : booking.cancel_reason,

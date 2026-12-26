@@ -28855,10 +28855,10 @@ export interface components {
              */
             leaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER" | "ABSENT";
             /**
-             * @description Working minutes covered by the absence; deducted from the balance only for VACATION
+             * @description Working minutes covered by the absence; deducted from the balance only for VACATION. Null for a colleague's booking in the team list without leave-management rights.
              * @example 2850
              */
-            minutesCharged: number;
+            minutesCharged: number | null;
             /**
              * @description FULL, or MORNING/AFTERNOON for a half-day booking
              * @enum {string}

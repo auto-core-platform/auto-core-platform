@@ -93151,8 +93151,9 @@
           },
           "minutesCharged": {
             "type": "number",
+            "nullable": true,
             "example": 2850,
-            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION"
+            "description": "Working minutes covered by the absence; deducted from the balance only for VACATION. Null for a colleague's booking in the team list without leave-management rights."
           },
           "dayPart": {
             "type": "string",
