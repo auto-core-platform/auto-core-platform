@@ -8,6 +8,9 @@ export type VehicleSaleLineActionRecord = {
   /** The sale for adding, the position for changing and removing. */
   id: string
   canChange: boolean
+  /** The position's description and whether removing it takes a discount along. */
+  name?: string
+  hasDiscount?: boolean
 }
 
 export type VehicleSaleLineRunContext = {
@@ -47,6 +50,15 @@ export function createVehicleSaleLineActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('sale.lines.remove'),
     icon: Trash2,
+    destructive: true,
+    confirm: (record) =>
+      record.hasDiscount
+        ? {
+            title: t('sale.lines.removeAria', { name: record.name }),
+            description: t('sale.lines.removeWithDiscount'),
+            confirmLabel: t('sale.lines.remove'),
+          }
+        : null,
     run: (record, context) => context.remove(record.id),
   }
   return { add, edit, remove }

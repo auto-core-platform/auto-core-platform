@@ -76,12 +76,14 @@ function useLineChanges(saleId: string, beforeChange: LinesProps['beforeChange']
 function LineRow({
   line,
   targetName,
+  hasDiscount,
   editable,
   pending,
   context,
 }: {
   line: VehicleSaleLine
   targetName: string | null
+  hasDiscount: boolean
   editable: boolean
   pending: boolean
   context: VehicleSaleLineRunContext
@@ -90,7 +92,7 @@ function LineRow({
   const access = useActionAccess()
   const typeLabel = useLineTypeLabel()
   const actions = useMemo(() => createVehicleSaleLineActions(t), [t])
-  const record = { id: line.id ?? '', canChange: !pending }
+  const record = { id: line.id ?? '', canChange: !pending, name: line.description, hasDiscount }
   const quantity = Number(line.quantity)
   const detail = [
     typeLabel(line.line_type),
@@ -139,7 +141,15 @@ function LineList({
               <span className="whitespace-nowrap">{formatCurrency(signedLineTotal(line))}</span>
             </li>
           ) : (
-            <LineRow key={line.id} line={line} targetName={targetName(line)} editable={standard} pending={pending} context={context} />
+            <LineRow
+              key={line.id}
+              line={line}
+              targetName={targetName(line)}
+              hasDiscount={extras.some((other) => other.discount_target_line_id === line.id)}
+              editable={standard}
+              pending={pending}
+              context={context}
+            />
           ),
         )}
       </ul>
@@ -189,7 +199,8 @@ export function VehicleSaleLines({ sale, saleId, locked, standard, beforeChange 
       {canAdd ? <AddLine saleId={saleId} pending={changes.pending} context={context} /> : null}
       {dialog ? (
         <VehicleSaleLineDialog
-          line={sale?.lines?.find((line) => line.id === dialog.lineId) ?? null}
+          // No id means adding: the car of a sale without stored lines has none either.
+          line={dialog.lineId === null ? null : (sale?.lines?.find((line) => line.id === dialog.lineId) ?? null)}
           targets={discountTargets(sale)}
           pending={changes.pending}
           onSubmit={(change) => void changes.apply(change)}

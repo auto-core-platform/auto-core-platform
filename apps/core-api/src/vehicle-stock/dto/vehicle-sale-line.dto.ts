@@ -9,6 +9,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { MAX_LINE_AMOUNT } from '../lines/vehicle-sale-line.rules.js';
 
@@ -58,7 +59,8 @@ export class CreateVehicleSaleLineDto {
 
 export class PatchVehicleSaleLineDto {
   @ApiPropertyOptional({ maxLength: 200 })
-  @IsOptional()
+  // Not `IsOptional`: that also lets `null` through, which is no description.
+  @ValidateIf((_dto, value) => value !== undefined)
   @IsString()
   @MaxLength(200)
   description?: string;

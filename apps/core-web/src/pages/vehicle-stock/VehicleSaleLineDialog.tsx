@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { toLineChange, useLineTypeLabel, type LineFormValues } from './vehicle-sale-line-form'
+import { toLineChange, UNSTORED_CAR_TARGET, useLineTypeLabel, type LineFormValues } from './vehicle-sale-line-form'
 
 const ADDABLE_TYPES = ['ACCESSORY', 'FITTING', 'TRANSFER', 'OTHER', 'DISCOUNT'] as const
 
@@ -20,7 +20,7 @@ function initialValues(line: VehicleSaleLine | null, targets: readonly VehicleSa
     description: line?.description ?? '',
     quantity: line ? String(Number(line.quantity)).replace('.', ',') : '1',
     price: line ? String(line.unit_price_gross) : '',
-    targetId: targets[0]?.id ?? '',
+    targetId: targets[0] ? (targets[0].id ?? UNSTORED_CAR_TARGET) : '',
   }
 }
 
@@ -61,7 +61,7 @@ function TypeAndTarget({
             </SelectTrigger>
             <SelectContent>
               {targets.map((target) => (
-                <SelectItem key={target.id} value={target.id ?? ''}>
+                <SelectItem key={target.id} value={target.id ?? UNSTORED_CAR_TARGET}>
                   {target.line_type === 'VEHICLE' ? typeLabel('VEHICLE') : target.description}
                 </SelectItem>
               ))}

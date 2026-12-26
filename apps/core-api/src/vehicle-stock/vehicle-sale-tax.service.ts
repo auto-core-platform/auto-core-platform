@@ -60,9 +60,6 @@ export class VehicleSaleTaxService {
       }
       if (waived) {
         assertWaiverApplicable(sale.vehicle);
-      } else if (!isStandardSale(sale.vehicle, false)) {
-        // AUT-4545: back on the margin scheme a sale cannot keep lines with their own VAT.
-        assertNoExtraLines(await findSaleLines(tx, tenantId, id));
       }
       const updated = await tx.vehicleSale.updateMany({
         where: {
@@ -74,6 +71,11 @@ export class VehicleSaleTaxService {
       });
       if (updated.count === 0) {
         throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+      }
+      // AUT-4545: back on the margin scheme a sale cannot keep lines with their own VAT. Checked under the row
+      // lock of the update, so no line can be added meanwhile; the refusal rolls the update back.
+      if (!waived && !isStandardSale(sale.vehicle, false)) {
+        assertNoExtraLines(await findSaleLines(tx, tenantId, id));
       }
       await this.auditService.recordTenantMutation(
         {

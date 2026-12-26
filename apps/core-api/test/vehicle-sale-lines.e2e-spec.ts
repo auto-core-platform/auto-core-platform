@@ -262,6 +262,58 @@ describe('Vehicle sale positions (e2e)', () => {
     expect((await read(saleId)).lines).toHaveLength(1);
   });
 
+  it('removes the discount of a position with it', async () => {
+    const saleId = await draftSale(15000);
+    const lineId = (await addLine(saleId, accessory)).lines[1].id as string;
+    await addLine(saleId, {
+      line_type: 'DISCOUNT',
+      description: 'Discount',
+      unit_price_gross: 95,
+      discount_target_line_id: lineId,
+    });
+
+    await call('delete', `/api/vehicle-sales/${saleId}/lines/${lineId}`).expect(
+      200,
+    );
+
+    const sale = await read(saleId);
+    expect(sale.lines.map((line) => line.line_type)).toEqual(['VEHICLE']);
+    expect(Number(sale.sale_price)).toBe(15000);
+  });
+
+  it('refuses null as the description of a position', async () => {
+    const saleId = await draftSale(15000);
+    const lineId = (await addLine(saleId, accessory)).lines[1].id as string;
+
+    await call('patch', `/api/vehicle-sales/${saleId}/lines/${lineId}`, {
+      description: null,
+    }).expect(400);
+  });
+
+  it.each([
+    ['the confirmed positions as stored', 595, 201],
+    ['a confirmed position with another amount', 600, 409],
+  ])('invoices with %s', async (_case, confirmedTotal, status) => {
+    const saleId = await draftSale(15000);
+    const line = (await addLine(saleId, accessory)).lines[1];
+
+    await call('post', `/api/vehicle-sales/${saleId}/finalize`, {
+      confirmed: {
+        sale_price: 15595,
+        customer_id: suite.buyerId,
+        trade_in: null,
+        lines: [
+          {
+            id: line.id,
+            description: accessory.description,
+            quantity: 1,
+            total_gross: confirmedTotal,
+          },
+        ],
+      },
+    }).expect(status);
+  });
+
   it('stops the invoice when a position changed after the confirmation', async () => {
     const saleId = await draftSale(15000);
     await addLine(saleId, accessory);

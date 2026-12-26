@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import type { VehicleSale, VehicleSaleLine } from '@/api/vehicle-stock'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { confirmedVehicleSale } from './vehicle-sale-confirm'
 import { saleTotal, storedCarPrice } from './vehicle-sale-lines'
@@ -82,6 +83,45 @@ describe('VehicleSaleLines (AUT-4545)', () => {
       data: { line_type: 'ACCESSORY', description: 'Winterräder', quantity: 2, unit_price_gross: 297.5 },
     })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('adds a discount on a sale stored before positions existed, whose car has no id', async () => {
+    // The Radix select needs these, which jsdom lacks.
+    Element.prototype.scrollIntoView = vi.fn()
+    Element.prototype.hasPointerCapture = vi.fn(() => false)
+    show({ sale: sale([{ ...car, id: null }], 30000) })
+    fireEvent.click(addButton())
+    const dialog = screen.getByRole('dialog', { name: copy.addTitle })
+    fireEvent.keyDown(within(dialog).getByRole('combobox', { name: copy.type }), { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('option', { name: copy.types.DISCOUNT }))
+    expect(within(dialog).getByRole('combobox', { name: copy.target }).textContent).toContain(copy.types.VEHICLE)
+    fireEvent.change(within(dialog).getByLabelText(copy.name), { target: { value: 'Nachlass' } })
+    fireEvent.change(within(dialog).getByLabelText(copy.discountAmount), { target: { value: '340' } })
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: copy.save })))
+
+    // Without a target the server takes the car.
+    expect(changeLine).toHaveBeenCalledWith({
+      type: 'add',
+      data: { line_type: 'DISCOUNT', description: 'Nachlass', quantity: 1, unit_price_gross: 340 },
+    })
+  })
+
+  it('says before removing a position that its discount goes too', async () => {
+    const hitch = line('Kupplung', 'ACCESSORY', 595)
+    const off = line('Aktion', 'DISCOUNT', 50, { discount_target_line_id: 'Kupplung' })
+    render(
+      <>
+        <VehicleSaleLines sale={sale([car, hitch, off], 30545)} saleId="sale-1" locked={false} standard beforeChange={beforeChange} />
+        <EntityActionConfirmHost />
+      </>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Kupplung entfernen' }))
+    const confirm = screen.getByRole('alertdialog')
+    expect(confirm.textContent).toContain(copy.removeWithDiscount)
+    expect(changeLine).not.toHaveBeenCalled()
+
+    await act(async () => fireEvent.click(within(confirm).getByRole('button', { name: copy.remove })))
+    expect(changeLine).toHaveBeenCalledWith({ type: 'remove', lineId: 'Kupplung' })
   })
 
   it('keeps the dialog open when the server refuses', async () => {

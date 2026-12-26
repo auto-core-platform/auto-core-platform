@@ -307,6 +307,7 @@
       "edit": "Position ändern",
       "remove": "Position entfernen",
       "editAria": "{{name}} ändern",
+      "removeWithDiscount": "Der Rabatt auf diese Position wird mit entfernt.",
       "removeAria": "{{name}} entfernen",
       "addTitle": "Position hinzufügen",
       "editTitle": "Position ändern",

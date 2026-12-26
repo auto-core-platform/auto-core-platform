@@ -13,6 +13,9 @@ export type LineFormValues = {
   targetId: string
 }
 
+/** Select value for the car of a sale without stored lines: it has no id, and a select item needs one. */
+export const UNSTORED_CAR_TARGET = 'car'
+
 /** Literal keys, so the i18n check sees every label as used. */
 export function useLineTypeLabel(): (type: VehicleSaleLineType) => string {
   const { t } = useTranslation('vehicleStock')
@@ -41,7 +44,7 @@ export function toLineChange(values: LineFormValues, line: VehicleSaleLine | nul
     data: {
       ...data,
       line_type: values.type as Exclude<VehicleSaleLineType, 'VEHICLE'>,
-      ...(discount ? { discount_target_line_id: values.targetId || undefined } : {}),
+      ...(discount ? { discount_target_line_id: values.targetId === UNSTORED_CAR_TARGET ? undefined : values.targetId || undefined } : {}),
     },
   }
 }
