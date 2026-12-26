@@ -403,9 +403,9 @@ export const LABOR_STANDARD_TIME_TEMPLATE: ImportTemplateDefinition = {
 export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.VENDOR,
   fields: [
-    { key: 'external_id', label_de: 'Lieferanten-Nr', required: true },
+    { key: 'external_id', label_de: 'Lieferanten-Nr', required: false },
     { key: 'name', label_de: 'Name', required: true },
-    { key: 'account_number', label_de: 'Kontonummer', required: true },
+    { key: 'account_number', label_de: 'Kontonummer', required: false },
     { key: 'email', label_de: 'E-Mail', required: false },
     { key: 'address_street', label_de: 'Straße', required: false },
     { key: 'address_zip', label_de: 'PLZ', required: false },
@@ -416,11 +416,43 @@ export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
       label_de: 'Unterstützte Marken',
       required: false,
     },
+    { key: 'phone', label_de: 'Telefon', required: false },
+    { key: 'contact_name', label_de: 'Ansprechpartner', required: false },
+    {
+      key: 'contact_role',
+      label_de: 'Ansprechpartner Funktion',
+      required: false,
+    },
+    {
+      key: 'contact_phone',
+      label_de: 'Ansprechpartner Telefon',
+      required: false,
+    },
+    {
+      key: 'contact_email',
+      label_de: 'Ansprechpartner E-Mail',
+      required: false,
+    },
+    { key: 'vat_id', label_de: 'UID', required: false },
+    { key: 'iban', label_de: 'IBAN', required: false },
+    { key: 'bic', label_de: 'BIC', required: false },
+    {
+      key: 'own_customer_number',
+      label_de: 'Unsere Kundennummer',
+      required: false,
+    },
+    {
+      key: 'payment_term_days',
+      label_de: 'Zahlungsziel Tage',
+      required: false,
+    },
+    { key: 'skonto_days', label_de: 'Skonto Tage', required: false },
+    { key: 'skonto_percent', label_de: 'Skonto Prozent', required: false },
   ],
   csv_header:
-    'Lieferanten-Nr;Name;Kontonummer;E-Mail;Straße;PLZ;Ort;Land;Unterstützte Marken',
+    'Lieferanten-Nr;Name;Kontonummer;E-Mail;Straße;PLZ;Ort;Land;Unterstützte Marken;Telefon;Ansprechpartner;Ansprechpartner Funktion;Ansprechpartner Telefon;Ansprechpartner E-Mail;UID;IBAN;BIC;Unsere Kundennummer;Zahlungsziel Tage;Skonto Tage;Skonto Prozent',
   example_row:
-    'L-100;Muster Teilehandel GmbH;70001;office@example.com;Industriestraße 5;4020;Linz;Österreich;VW, Audi',
+    'L-100;Muster Teilehandel GmbH;70001;office@example.com;Industriestraße 5;4020;Linz;Österreich;VW, Audi;0732 123456;Maria Muster;Verkauf;0732 123457;maria.muster@example.com;ATU12345678;AT61 1904 3002 3457 3201;BKAUATWW;4711;30;14;2,5',
 };
 
 export const PART_TEMPLATE: ImportTemplateDefinition = {

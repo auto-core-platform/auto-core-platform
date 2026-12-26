@@ -31836,9 +31836,7 @@ export interface components {
              *         "entity_type": "VENDOR",
              *         "wizard": true,
              *         "required_fields": [
-             *           "external_id",
-             *           "name",
-             *           "account_number"
+             *           "name"
              *         ]
              *       },
              *       {

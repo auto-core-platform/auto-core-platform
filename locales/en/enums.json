@@ -359,7 +359,19 @@
       "address_zip": "Postal code",
       "address_city": "City",
       "address_country": "Country",
-      "supported_brands": "Supported brands"
+      "supported_brands": "Supported brands",
+      "phone": "Phone",
+      "contact_name": "Contact person",
+      "contact_role": "Contact role",
+      "contact_phone": "Contact phone",
+      "contact_email": "Contact email",
+      "vat_id": "VAT ID",
+      "iban": "IBAN",
+      "bic": "BIC",
+      "own_customer_number": "Our customer number",
+      "payment_term_days": "Payment term days",
+      "skonto_days": "Cash discount days",
+      "skonto_percent": "Cash discount percent"
     },
     "part": {
       "external_id": "Part number",
