@@ -172,66 +172,15 @@ export class WorkshopCarAwayService {
       const order = await this.readPlan(tx, scope, orderId);
       assertCanLeave(order);
       const leftAt = new Date();
-      // Claim first: a completion running in parallel changes the status and this matches nothing.
-      const claimed = await tx.workshopOrder.updateMany({
-        where: {
-          ...this.orderWhere(scope, orderId),
-          status: WorkshopOrderStatus.IN_PROGRESS,
-          car_with_customer_since: null,
-          bay_id: order.bay_id,
-          mechanic_id: order.mechanic_id,
-          scheduled_start_at: order.scheduled_start_at,
-          scheduled_end_at: order.scheduled_end_at,
-        },
-        data: {
-          car_with_customer_since: leftAt,
-          bay_id: null,
-          mechanic_id: null,
-          scheduled_start_at: null,
-          scheduled_end_at: null,
-        },
-      });
-      if (claimed.count === 0) {
-        assertCanLeave(await this.readPlan(tx, scope, orderId));
-        throw conflict(
-          'WORKSHOP_SCHEDULE_CHANGED',
-          'The appointment was changed in the meantime.',
-        );
-      }
+      await this.claimDeparture(tx, scope, order, leftAt);
       await this.assertNoRunningTime(tx, scope, orderId);
-      const loanerOut = await tx.loanerBooking.count({
-        where: {
-          tenant_id: scope.tenantId,
-          workshop_order_id: orderId,
-          status: LoanerBookingStatus.HANDED_OVER,
-        },
-      });
-      if (loanerOut > 0 && dto.loanerReturns === undefined) {
-        throw new UnprocessableEntityException({
-          code: WORKSHOP_CAR_AWAY_CODES.LOANER_ANSWER_REQUIRED,
-          message: 'Say whether the loaner car comes back.',
-        });
-      }
+      const loanerReturns = await this.loanerAnswer(tx, scope, orderId, dto);
       await tx.workshopOrderVisit.create({
         data: {
+          ...departureData(order, dto, leftAt),
           tenant_id: scope.tenantId,
-          workshop_order_id: orderId,
-          planned_start_at: order.scheduled_start_at,
-          planned_end_at: order.scheduled_end_at,
-          bay_id: order.bay_id,
-          bay_name: order.bay?.name ?? null,
-          mechanic_id: order.mechanic_id,
-          mechanic_name: order.mechanic?.name ?? null,
-          left_at: leftAt,
-          left_odometer: dto.odometer,
-          reason: dto.reason,
-          reason_note: dto.reasonNote ?? null,
-          taken_by: dto.takenBy,
-          drivable: dto.drivable,
-          safety_note: dto.safetyNote || null,
-          manager_reason: dto.drivable ? null : (dto.managerReason ?? null),
           confirmed_by_user_id: actorUserId,
-          loaner_returns: loanerOut > 0 ? (dto.loanerReturns ?? null) : null,
+          loaner_returns: loanerReturns,
         },
       });
       await advanceVehicleMileage(
@@ -348,6 +297,63 @@ export class WorkshopCarAwayService {
       });
       return { bayRestored: visit.bay_id === null || bayId !== null };
     });
+  }
+
+  /** Claim first: a completion running in parallel changes the status and this matches nothing. */
+  private async claimDeparture(
+    tx: Prisma.TransactionClient,
+    scope: EstimateScope,
+    order: PlanOrder,
+    leftAt: Date,
+  ): Promise<void> {
+    const claimed = await tx.workshopOrder.updateMany({
+      where: {
+        ...this.orderWhere(scope, order.id),
+        status: WorkshopOrderStatus.IN_PROGRESS,
+        car_with_customer_since: null,
+        bay_id: order.bay_id,
+        mechanic_id: order.mechanic_id,
+        scheduled_start_at: order.scheduled_start_at,
+        scheduled_end_at: order.scheduled_end_at,
+      },
+      data: {
+        car_with_customer_since: leftAt,
+        bay_id: null,
+        mechanic_id: null,
+        scheduled_start_at: null,
+        scheduled_end_at: null,
+      },
+    });
+    if (claimed.count > 0) return;
+    assertCanLeave(await this.readPlan(tx, scope, order.id));
+    throw conflict(
+      'WORKSHOP_SCHEDULE_CHANGED',
+      'The appointment was changed in the meantime.',
+    );
+  }
+
+  /** The loan car question is only asked, and only stored, while one is handed out. */
+  private async loanerAnswer(
+    tx: Prisma.TransactionClient,
+    scope: EstimateScope,
+    orderId: string,
+    dto: TakeCarAwayDto,
+  ): Promise<boolean | null> {
+    const loanerOut = await tx.loanerBooking.count({
+      where: {
+        tenant_id: scope.tenantId,
+        workshop_order_id: orderId,
+        status: LoanerBookingStatus.HANDED_OVER,
+      },
+    });
+    if (loanerOut === 0) return null;
+    if (dto.loanerReturns === undefined) {
+      throw new UnprocessableEntityException({
+        code: WORKSHOP_CAR_AWAY_CODES.LOANER_ANSWER_REQUIRED,
+        message: 'Say whether the loaner car comes back.',
+      });
+    }
+    return dto.loanerReturns;
   }
 
   private async freeBay(
@@ -524,6 +530,27 @@ export class WorkshopCarAwayService {
       tenantId: scope.tenantId,
     });
   }
+}
+
+/** The visit that ends now: what was planned, and what was recorded at the departure. */
+function departureData(order: PlanOrder, dto: TakeCarAwayDto, leftAt: Date) {
+  return {
+    workshop_order_id: order.id,
+    planned_start_at: order.scheduled_start_at,
+    planned_end_at: order.scheduled_end_at,
+    bay_id: order.bay_id,
+    bay_name: order.bay?.name ?? null,
+    mechanic_id: order.mechanic_id,
+    mechanic_name: order.mechanic?.name ?? null,
+    left_at: leftAt,
+    left_odometer: dto.odometer,
+    reason: dto.reason,
+    reason_note: dto.reasonNote ?? null,
+    taken_by: dto.takenBy,
+    drivable: dto.drivable,
+    safety_note: dto.safetyNote || null,
+    manager_reason: dto.drivable ? null : (dto.managerReason ?? null),
+  };
 }
 
 function assertCanLeave(order: PlanOrder): void {
