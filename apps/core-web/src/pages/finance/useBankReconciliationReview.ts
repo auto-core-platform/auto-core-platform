@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Archive, Check, EyeOff, Link2, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
+import { Archive, Check, EyeOff, Layers, Link2, FileSpreadsheet, Undo2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -52,9 +52,15 @@ import { useBankBulkMatch } from './useBankBulkMatch'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/format'
+import { useBankCollectiveDialog } from './useBankCollectiveDialog'
 import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
 const NO_ALLOCATIONS: readonly BankTransactionAllocation[] = []
+/** A debit over several bills is undone as a whole, never bill by bill (AUT-4617). */
+function isCollectiveDebit(tx: BankTransactionItem | null): boolean {
+  return tx !== null && !tx.is_credit && (tx.allocations?.length ?? 0) > 1
+}
+
 const NO_RECORDED_TRANSFERS: readonly BankRecordedTransfer[] = []
 
 function recordedTransfersOf(data: BankSuggestionsResponse | undefined) {
@@ -62,7 +68,7 @@ function recordedTransfersOf(data: BankSuggestionsResponse | undefined) {
 }
 
 function allocationsOf(tx: BankTransactionItem | null): readonly BankTransactionAllocation[] {
-  return tx?.allocations ?? NO_ALLOCATIONS
+  return isCollectiveDebit(tx) ? NO_ALLOCATIONS : (tx?.allocations ?? NO_ALLOCATIONS)
 }
 
 const UNDO_TOAST_DURATION_MS = 6000
@@ -88,6 +94,17 @@ function isBankTransactionUndoEligible(tx: BankTransactionItem | null): boolean 
   return tx.status === 'MATCHED' || isManuallyIgnored(tx)
 }
 
+/** What the dialog names: the latest allocation, or for a collective debit the whole line. */
+function undoSubject(tx: BankTransactionItem) {
+  const collective = isCollectiveDebit(tx)
+  const latest = tx.status === 'MATCHED' && !collective ? tx.latest_allocation_amount : null
+  return {
+    collective,
+    amount: latest ?? tx.amount,
+    invoiceNumber: latest ? (tx.latest_allocation_invoice_number ?? undefined) : undefined,
+  }
+}
+
 /** Only invoice payments of a credit get a reversal booking; removing a link and supplier debits do not. */
 function reversalPaymentDay(tx: BankTransactionItem, linked: boolean): string | undefined {
   return tx.is_credit && !linked && tx.status === 'MATCHED' ? tx.booking_date.slice(0, 10) : undefined
@@ -101,12 +118,8 @@ function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | nul
     expectedVersion: tx.version,
     status: tx.status,
     remitterName: tx.remitter_name,
-    amount: tx.status === 'MATCHED' ? (tx.latest_allocation_amount ?? tx.amount) : tx.amount,
+    ...undoSubject(tx),
     currency: tx.currency,
-    invoiceNumber:
-      tx.status === 'MATCHED' && tx.latest_allocation_amount
-        ? (tx.latest_allocation_invoice_number ?? undefined)
-        : undefined,
     linked,
     paymentDay: reversalPaymentDay(tx, linked),
   }
@@ -413,10 +426,16 @@ function referencePaletteItems(params: {
   ]
 }
 
+function collectivePaletteItems(t: TFunction<'finance'>, onCollect: (() => void) | undefined) {
+  if (!onCollect) return []
+  return [{ id: ENTITY_ACTION_IDS.bankTransactionCollective, label: t('bankReconciliation.collective.open'), description: '', icon: Layers, onSelect: onCollect }]
+}
+
 function useBankReconciliationPalette(params: {
   canManageReconciliation: boolean
   isOpenTx: boolean
   canIgnore: boolean
+  onCollect: (() => void) | undefined
   hasSuggestion: boolean
   canConfirmReturn: boolean
   recordedTransfers: readonly BankRecordedTransfer[]
@@ -443,6 +462,7 @@ function useBankReconciliationPalette(params: {
     canManageReconciliation,
     isOpenTx,
     canIgnore,
+    onCollect,
     hasSuggestion,
     canConfirmReturn,
     recordedTransfers,
@@ -476,6 +496,7 @@ function useBankReconciliationPalette(params: {
       ...(isOpenTx
         ? referencePaletteItems({ t, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy })
         : []),
+      ...collectivePaletteItems(t, onCollect),
       ...(canIgnore
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionIgnore, label: t('bankReconciliation.actions.ignore'), description: '', icon: EyeOff, onSelect: onIgnore }]
         : []),
@@ -499,7 +520,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy, isOpenTx, canIgnore, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, bulkItems, t])
+  }, [canUndo, allocations, onUndoAllocation, hasSuggestion, canConfirmReturn, onConfirmReturn, recordedTransfers, onLinkRecorded, legacyOpenItems, onFileLegacy, isOpenTx, canIgnore, onCollect, canManageReconciliation, onConfirm, onIgnore, onUndo, onUpload, onOpenAccounting, bulkItems, t])
 }
 
 function useBankIgnoreDialog(canManage: boolean, canIgnore: boolean, ignore: (reason: string) => Promise<void>) {
@@ -1035,6 +1056,14 @@ function useBankListData(params: {
   return { bulk, data }
 }
 
+/** The two flows a debit of the statement can start: taking back a returned direct debit, or paying several bills. */
+function useDebitFlows(selectedTx: BankTransactionItem | null, canManage: boolean) {
+  return {
+    returnDebit: useBankReturnDebit(selectedTx, canManage),
+    collective: useBankCollectiveDialog(selectedTx, canManage),
+  }
+}
+
 export function useBankReconciliationReview(onTriggerUpload: () => void, compact: boolean, onOpenAccounting: () => void) {
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
@@ -1102,7 +1131,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     canManageReconciliation,
   )
 
-  const returnDebit = useBankReturnDebit(data.selectedTx, canManageReconciliation)
+  const { returnDebit, collective } = useDebitFlows(data.selectedTx, canManageReconciliation)
 
   useBankReconciliationPalette({
     canConfirmReturn: returnDebit.canConfirm,
@@ -1110,6 +1139,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     canManageReconciliation,
     isOpenTx,
     canIgnore,
+    onCollect: collective.request,
     hasSuggestion: Boolean(confirmTarget),
     recordedTransfers: data.recordedTransfers,
     onLinkRecorded: (transfer) => void mutations.handleLink(transfer),
@@ -1147,6 +1177,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void, compact
     canConfirm: Boolean(confirmTarget),
     tiedCount,
     canUndoTransaction,
+    collective,
     returnDebit,
     canManageReconciliation,
     requestUndoConfirmation,

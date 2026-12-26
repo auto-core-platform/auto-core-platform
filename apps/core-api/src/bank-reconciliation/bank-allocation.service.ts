@@ -83,6 +83,11 @@ import {
   isSupplierDebit,
   type DebitAllocation,
 } from './bank-payable.service.js';
+import type {
+  BankCollectiveOptionsDto,
+  ConfirmBankCollectiveDto,
+} from './bank-collective.dto.js';
+import { BankCollectiveService } from './bank-collective.service.js';
 import {
   hasRecordedTransferOfAmount,
   recordedTransferWhere,
@@ -341,6 +346,16 @@ function debitResponse(context: ActionContext): BankTransactionActionDto {
   };
 }
 
+function assertOpenSupplierDebit(transfer: BankTransaction) {
+  if (transfer.currency !== 'EUR') throw bankForeignCurrency();
+  if (
+    !isSupplierDebit(transfer) ||
+    transfer.status !== BankTransactionStatus.UNMATCHED
+  ) {
+    throw bankMatchConflict();
+  }
+}
+
 function actionResponse(context: ActionContext): BankTransactionActionDto {
   if (isSupplierDebit(context.transfer)) return debitResponse(context);
   const { transfer, payments, access } = context;
@@ -510,7 +525,82 @@ export class BankAllocationService {
     private readonly tenantContext: TenantContextService,
     private readonly payables: BankPayableService,
     private readonly permissions: PermissionResolver,
+    private readonly collective: BankCollectiveService,
   ) {}
+
+  /** AUT-4617: open bills and credits of one supplier for a debit, with what ACP would tick. */
+  async collectiveOptions(
+    id: string,
+    vendorId: string | undefined,
+  ): Promise<BankCollectiveOptionsDto> {
+    const canOverrideSkonto = await this.canOverrideSkonto();
+    return this.runAction(id, async ({ tx, transfer }) => {
+      assertOpenSupplierDebit(transfer);
+      return {
+        ...(await this.collective.options(tx, transfer, vendorId)),
+        canOverrideSkonto,
+      };
+    });
+  }
+
+  /** AUT-4617: one debit settles several bills of a supplier less their credits, all or nothing. */
+  async confirmCollective(
+    id: string,
+    dto: ConfirmBankCollectiveDto,
+  ): Promise<BankTransactionActionDto> {
+    const canOverrideSkonto = await this.canOverrideSkonto();
+    return this.runAction(id, (context) =>
+      this.bookCollective(context, dto, canOverrideSkonto),
+    );
+  }
+
+  private canOverrideSkonto() {
+    return callerHoldsPermission(
+      this.tenantContext,
+      this.permissions,
+      'purchase.invoice.skonto_override',
+    );
+  }
+
+  private async bookCollective(
+    context: ActionContext,
+    dto: ConfirmBankCollectiveDto,
+    canOverrideSkonto: boolean,
+  ) {
+    const { tx, transfer, access } = context;
+    if (await this.collective.isBooked(context, dto)) {
+      return debitResponse({
+        ...context,
+        debitAllocations: await this.payables.allocations(
+          tx,
+          access.tenantId,
+          transfer.id,
+        ),
+      });
+    }
+    assertBankVersion(transfer.version, dto.expectedVersion);
+    assertOpenSupplierDebit(transfer);
+    assertBankBookingNotFuture(transfer.booking_date);
+    await assertBookingDayOpen(
+      tx,
+      access.tenantId,
+      transfer.legal_entity_id,
+      transfer.booking_date,
+    );
+    const { allocations, audit } = await this.collective.book(
+      context,
+      dto,
+      canOverrideSkonto,
+    );
+    return this.commitAction(
+      { ...context, debitAllocations: allocations },
+      BankTransactionStatus.MATCHED,
+      {
+        event: 'bank_reconciliation.confirm_collective',
+        ...(JSON.parse(JSON.stringify(audit)) as Prisma.InputJsonObject),
+      },
+    );
+  }
 
   confirm(
     id: string,
@@ -716,10 +806,10 @@ export class BankAllocationService {
     );
   }
 
-  private async runAction(
+  private async runAction<T = BankTransactionActionDto>(
     id: string,
-    action: (context: ActionContext) => Promise<BankTransactionActionDto>,
-  ): Promise<BankTransactionActionDto> {
+    action: (context: ActionContext) => Promise<T>,
+  ): Promise<T> {
     const tenantId = await this.tenantContext.getTenantId();
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);

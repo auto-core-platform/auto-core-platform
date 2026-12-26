@@ -17,7 +17,9 @@ import { createVehicleSaleReverseAction } from '../vehicle-sale-reversal-actions
 import { createTradeInValueActions } from '../vehicle-sale-trade-in-value-actions'
 import {
   createVehicleOrderActions,
+  createVehicleOrderCustomerActions,
   createVehicleOrderDateAction,
+  createVehicleOrderDocumentAction,
   createVehicleOrderListActions,
 } from '../vehicle-order-actions'
 import {
@@ -48,6 +50,8 @@ export const registeredVehicleStockActions = () => [
   ...Object.values(createVehicleOrderListActions(tVehicleStock)),
   ...Object.values(createVehicleOrderActions(tVehicleStock)),
   createVehicleOrderDateAction(tVehicleStock),
+  ...Object.values(createVehicleOrderCustomerActions(tVehicleStock)),
+  createVehicleOrderDocumentAction(tVehicleStock),
   ...Object.values(createVehiclePhotoActions(tVehicleStock)),
   ...Object.values(createVehiclePurchaseActions(tVehicleStock)),
   createVehiclePurchaseConfirmTaxAction(tVehicleStock),

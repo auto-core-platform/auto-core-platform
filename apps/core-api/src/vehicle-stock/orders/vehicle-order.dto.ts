@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -19,8 +20,10 @@ import {
 } from 'class-validator';
 import {
   VehicleInventoryRole,
+  VehicleOrderCustomerChangeKind,
   VehicleOrderDateKind,
   VehicleOrderDateSource,
+  VehicleOrderSignature,
   VehicleOrderStatus,
   VehiclePurchaseTaxBasis,
 } from '@prisma/client';
@@ -49,6 +52,9 @@ export const VEHICLE_ORDER_VIEWS = [
   'all',
 ] as const;
 export type VehicleOrderView = (typeof VEHICLE_ORDER_VIEWS)[number];
+
+export const VEHICLE_ORDER_KINDS = ['customer', 'stock'] as const;
+export type VehicleOrderKind = (typeof VEHICLE_ORDER_KINDS)[number];
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -221,9 +227,53 @@ export class CancelVehicleOrderDto {
   @IsNotEmpty()
   @MaxLength(REASON_MAX)
   reason!: string;
+
+  @ApiPropertyOptional({
+    description: 'Required when a deposit is noted on the order.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  deposit_checked?: boolean;
+}
+
+/** Gives the order to a customer, or changes what was agreed. */
+export class SetVehicleOrderCustomerDto {
+  @ApiProperty()
+  @IsUUID()
+  customer_id!: string;
+
+  @ApiProperty({ type: Number, description: 'Required for a customer order.' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @MaxVehiclePrice()
+  agreed_price_gross?: number | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsUUID()
+  seller_employee_id?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: REASON_MAX })
+  @IsOptional()
+  @Transform(trimToNull)
+  @IsString()
+  @MaxLength(REASON_MAX)
+  deposit_note?: string | null;
+}
+
+export class UploadVehicleOrderDocumentDto {
+  @ApiProperty({ type: String, format: 'date' })
+  @IsCalendarDate('VEHICLE_ORDER_DATE_INVALID')
+  signed_on!: string;
 }
 
 export class VehicleOrderListQueryDto {
+  @ApiPropertyOptional({ enum: VEHICLE_ORDER_KINDS })
+  @IsOptional()
+  @IsIn(VEHICLE_ORDER_KINDS)
+  kind?: VehicleOrderKind;
+
   @ApiPropertyOptional({ enum: VEHICLE_ORDER_VIEWS })
   @IsOptional()
   @IsIn(VEHICLE_ORDER_VIEWS)
@@ -264,6 +314,12 @@ export class VehicleOrderRowDto {
   @ApiProperty({ type: String, nullable: true }) vendor_name!: string | null;
   @ApiProperty({ type: String, nullable: true })
   supplier_order_number!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Empty for a stock order.',
+  })
+  customer_name!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true })
   promised_date!: string | null;
   @ApiProperty({ type: String, format: 'date', nullable: true })
@@ -300,7 +356,43 @@ export class VehicleOrderDateChangeDto {
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
 }
 
+export class VehicleOrderDocumentDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() version!: number;
+  @ApiProperty({ type: String, format: 'date' }) signed_on!: string;
+  @ApiProperty() size_bytes!: number;
+  @ApiProperty({ description: 'Who signed this version.' })
+  customer_name!: string;
+  @ApiProperty({ type: String, nullable: true }) user_name!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+}
+
+export class VehicleOrderCustomerChangeDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: VehicleOrderCustomerChangeKind })
+  kind!: VehicleOrderCustomerChangeKind;
+  @ApiProperty() customer_id!: string;
+  @ApiProperty() customer_name!: string;
+  @ApiProperty({ type: String, nullable: true }) reason!: string | null;
+  @ApiProperty({ type: String, nullable: true }) user_name!: string | null;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: string;
+}
+
 export class VehicleOrderDetailDto extends VehicleOrderRowDto {
+  @ApiProperty({ type: String, nullable: true }) customer_id!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  agreed_price_gross!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  seller_employee_id!: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  contract_date!: string | null;
+  @ApiProperty({ type: String, nullable: true }) deposit_note!: string | null;
+  @ApiProperty({ enum: VehicleOrderSignature })
+  signature_state!: VehicleOrderSignature;
+  @ApiProperty({ type: [VehicleOrderDocumentDto] })
+  documents!: VehicleOrderDocumentDto[];
+  @ApiProperty({ type: [VehicleOrderCustomerChangeDto] })
+  customer_changes!: VehicleOrderCustomerChangeDto[];
   @ApiProperty({ type: String, nullable: true }) interior!: string | null;
   @ApiProperty({ type: Number, nullable: true }) model_year!: number | null;
   @ApiProperty({ enum: VEHICLE_ORDER_ROLES })
