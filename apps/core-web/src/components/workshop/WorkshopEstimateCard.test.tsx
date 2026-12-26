@@ -18,6 +18,7 @@ import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { LineNumberInput } from './LineNumberInput'
 import { workshopKeys } from '@/api/workshop'
 import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
+import { estimateCardCustomerOf, type PayerOrder } from '@/features/workshop/payer-references'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
 
 vi.mock('@/api/workshop-estimates', async () => {
@@ -171,6 +172,15 @@ const CUSTOMER = { id: 'cust-1', type: 'PRIVATE' as const, first_name: 'Erika', 
 const customerRecord: { contact_email_ok: boolean } = { contact_email_ok: false }
 let orderCustomer: typeof CUSTOMER | null = null
 
+/** The customer the order panel gives the card when the leasing company approves (AUT-4588). */
+function leasingApproves(driver: object, leasing: object): typeof CUSTOMER {
+  return estimateCardCustomerOf({
+    approver_kind: 'PAYER',
+    customer: { ...CUSTOMER, ...driver },
+    bill_to_customer: { ...CUSTOMER, id: 'cust-leasing', ...leasing },
+  } as unknown as PayerOrder) as unknown as typeof CUSTOMER
+}
+
 function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: string): ReactElement {
   return (
     <WorkshopEstimateCard
@@ -261,7 +271,7 @@ afterEach(() => {
 
 describe('WorkshopEstimateCard', () => {
   it('shows the exceeded intake approval limit of the order, also before an estimate exists (AUT-3894)', () => {
-    approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false }
+    approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false, source: 'INTAKE', missing_gross: '0.00' }
     renderCard()
 
     expect(screen.getByTestId('approval-limit-line').textContent).toContain('Rückfrage nötig')
@@ -294,6 +304,22 @@ describe('WorkshopEstimateCard', () => {
         blockOverrideReason: 'Barzahlung',
       }),
     )
+  })
+
+  it('asks for the override for a blocked driver although the leasing company is not blocked (AUT-4588)', () => {
+    authRole.role = 'OWNER'
+    orderCustomer = leasingApproves({ block_level: 'ALL' }, {})
+    renderCard('INTAKE')
+
+    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeDisabled()
+    expect(screen.getByLabelText('Sperre als Inhaber übersteuern')).toBeTruthy()
+  })
+
+  it('does not stop the creation for a blocked leasing company, as the API accepts it (AUT-4588)', () => {
+    orderCustomer = leasingApproves({}, { block_level: 'ALL' })
+    renderCard('INTAKE')
+
+    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeEnabled()
   })
 
   it('keeps an invoiced order read-only: old versions stay downloadable, nothing new can be created', () => {

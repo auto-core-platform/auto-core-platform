@@ -46,6 +46,10 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),
 }))
+// The handover card has its own tests (TradeInValueCard.test.tsx).
+vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
+  useTradeInValueState: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => ({ data: id ? buyerRecord.value : undefined }) }))

@@ -46,6 +46,10 @@ import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
+import { TradeInRevaluationApplyService } from './trade-in-revaluation/trade-in-revaluation-apply.service.js';
+import { TradeInRevaluationController } from './trade-in-revaluation/trade-in-revaluation.controller.js';
+import { TradeInRevaluationService } from './trade-in-revaluation/trade-in-revaluation.service.js';
+import { TradeInStatementService } from './trade-in-revaluation/trade-in-statement.service.js';
 import { VehicleSaleCancelService } from './vehicle-sale-cancel.service.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
 import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
@@ -87,6 +91,7 @@ import {
     VehiclePayableController,
     VehiclePurchaseBillController,
     VehicleSaleController,
+    TradeInRevaluationController,
     VehicleStockController,
     VehicleNovaStatusController,
     VehicleMediaController,
@@ -114,6 +119,9 @@ import {
     VehicleSaleTransitionService,
     VehicleSaleFinalizeService,
     VehicleSaleTradeInService,
+    TradeInRevaluationService,
+    TradeInRevaluationApplyService,
+    TradeInStatementService,
     VehicleSaleCancelService,
     VehicleSaleReversalService,
     VehicleSaleTradeInReturnService,

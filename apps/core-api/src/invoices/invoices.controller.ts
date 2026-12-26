@@ -36,7 +36,7 @@ import { InvoicePdfService } from './invoice-pdf.service.js';
 import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
 import { OrderCostBearerSummaryDto } from './dto/order-cost-bearer-summary.dto.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
-import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+import { IssueInvoiceDto } from './dto/issue-invoice.dto.js';
 import { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
 
 interface InvoicePdfPayload {
@@ -139,7 +139,7 @@ export class InvoicesController {
   @ApiOkResponse({ type: InvoiceResponseDto })
   issue(
     @Param('id', ResourceIdPipe) id: string,
-    @Body() body?: CustomerBlockOverrideDto,
+    @Body() body?: IssueInvoiceDto,
   ) {
     return body
       ? this.invoicesService.issueInvoice(id, body)

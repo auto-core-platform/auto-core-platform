@@ -6,11 +6,15 @@ import {
   ESTIMATE_OVERRIDE_AUDIT_SOURCE,
 } from './workshop-estimate-approval-gate.js';
 
-type Version = { status: string };
+type Version = { status: string; approvals?: { decided_at: Date }[] };
+type Payer = { limitCents: number; recordedAt: Date };
 
-function order(limitCents: number) {
+function order(limitCents: number, payer?: Payer) {
   return {
     approval_limit_cents: limitCents,
+    payer_approval_date: payer?.recordedAt ?? null,
+    payer_approval_limit_cents: payer?.limitCents ?? null,
+    payer_approval_recorded_at: payer?.recordedAt ?? null,
     site_id: 'site-1',
     tasks: [
       {
@@ -34,6 +38,7 @@ function buildTx(options: {
   acknowledged?: boolean;
   /** The order with its intake approval limit and one labor line of 120.00 gross. */
   limitCents?: number;
+  payer?: Payer;
 }) {
   const auditCreate = jest.fn().mockResolvedValue({});
   const estimateFind = jest.fn().mockResolvedValue(
@@ -59,7 +64,9 @@ function buildTx(options: {
       findFirst: jest
         .fn()
         .mockResolvedValue(
-          options.limitCents === undefined ? null : order(options.limitCents),
+          options.limitCents === undefined
+            ? null
+            : order(options.limitCents, options.payer),
         ),
     },
     site: {
@@ -122,6 +129,27 @@ describe('assertEstimateApprovedOrAcknowledged', () => {
     const { tx, auditCreate } = buildTx({
       versions: [{ status }],
       limitCents,
+    });
+    const result = assertEstimateApprovedOrAcknowledged(tx, base);
+    await (passes
+      ? expect(result).resolves.toBeUndefined()
+      : expect(result).rejects.toBeInstanceOf(ConflictException));
+    expect(auditCreate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['blocks a KVA declined after the payer approval', '2026-12-02', false],
+    ['passes an approval recorded after the decline', '2026-12-04', true],
+  ])('%s (AUT-4588)', async (_name, recordedOn, passes) => {
+    const { tx, auditCreate } = buildTx({
+      versions: [
+        {
+          status: 'DECLINED',
+          approvals: [{ decided_at: new Date('2026-12-03T10:00:00.000Z') }],
+        },
+      ],
+      limitCents: 1,
+      payer: { limitCents: 50000, recordedAt: new Date(recordedOn) },
     });
     const result = assertEstimateApprovedOrAcknowledged(tx, base);
     await (passes

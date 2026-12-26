@@ -10,6 +10,7 @@ import {
 } from '../signature/signature-provider.port.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import type { EstimateSignatureOptionsDto } from './dto/estimate-signature-options.dto.js';
+import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import {
   resolveEstimateScope,
   scopedVersionWhere,
@@ -39,7 +40,7 @@ export class WorkshopEstimateSignatureOptionsService {
       siteContext: this.siteContext,
     });
     const version = await this.loadVersion(versionId, scope);
-    const customer = version.estimate.workshop_order.customer;
+    const customer = resolveEstimateRecipient(version.estimate.workshop_order);
     const customerHasEmail =
       !!customer?.contact_email_ok && isPlainEmailAddress(customer.email ?? '');
     const connection = await this.usableConnection(
@@ -72,7 +73,14 @@ export class WorkshopEstimateSignatureOptionsService {
           select: {
             workshop_order: {
               select: {
+                approver_kind: true,
                 customer: { select: { email: true, contact_email_ok: true } },
+                bill_to_customer: {
+                  select: { email: true, contact_email_ok: true },
+                },
+                approver_customer: {
+                  select: { email: true, contact_email_ok: true },
+                },
               },
             },
           },

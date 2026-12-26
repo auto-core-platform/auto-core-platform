@@ -102,6 +102,7 @@ model Tenant {
   vehicles                         Vehicle[]
   vehiclePurchases                 VehiclePurchase[]
   vehiclePurchaseContracts         VehiclePurchaseContractVersion[]
+  vehicleTradeInRevaluations       VehicleTradeInRevaluation[]
   vehiclePurchaseBills             VehiclePurchaseBill[]
   vehicleSales                     VehicleSale[]
   vehicleSaleFinancings VehicleSaleFinancing[]
@@ -3816,6 +3817,9 @@ model Customer {
   /// AUT-4520: "sofort" or "auf Rechnung". NULL (customers from before) behaves as ON_ACCOUNT; a DB trigger
   /// fills it on insert from the tenant setting (ON_ACCOUNT when the row brings own payment days).
   payment_mode                   CustomerPaymentMode?
+  /// AUT-4588: as payer, this customer wants an order number / an approval on the invoice.
+  requires_order_number          Boolean             @default(false)
+  requires_approval              Boolean             @default(false)
   /// AUT-4520: optional credit limit, gross; NULL = no limit.
   credit_limit                   Decimal?            @db.Decimal(12, 2)
   default_bill_to_customer_id    String?
@@ -3831,6 +3835,7 @@ model Customer {
   invoices                   Invoice[]
   sales_orders               SalesOrder[]
   workshop_orders            WorkshopOrder[]                   @relation("WorkshopOrderCustomer")
+  approver_workshop_orders   WorkshopOrder[]                   @relation("WorkshopOrderApprover")
   bill_to_workshop_orders    WorkshopOrder[]                   @relation("WorkshopOrderBillTo")
   cost_bearer_payers         CostBearerPayer[]
   vehicle_purchases          VehiclePurchase[]                 @relation("VehiclePurchaseSeller")
@@ -4584,6 +4589,12 @@ model VehiclePurchase {
   key_count                   Int?
   handed_over_documents       String?
   contract_versions           VehiclePurchaseContractVersion[]
+  /// AUT-4602: what the trade-in contract promised beside the mileage, and what arrived.
+  agreed_condition            String?
+  valid_until                 DateTime?                      @db.Date
+  arrival_mileage             Int?
+  arrival_condition           String?
+  trade_in_revaluations       VehicleTradeInRevaluation[]
   ledger_entries              VehicleLedgerEntry[]
   trade_in_sales              VehicleSale[]                  @relation("VehicleSaleTradeIn")
   equipmentSelections         VehicleEquipmentSelection[]
@@ -4906,6 +4917,7 @@ model VehicleSale {
   /// AUT-4545: sum of all lines of the sale; null for sales without lines (read as `sale_price`).
   total_gross                          Decimal?              @db.Decimal(12, 2)
   lines                                VehicleSaleLine[]
+  trade_in_revaluations                VehicleTradeInRevaluation[]
   financing                            VehicleSaleFinancing?
   createdAt                            DateTime              @default(now())
   updatedAt                            DateTime              @updatedAt
@@ -7023,6 +7035,23 @@ model WorkshopOrder {
   customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
   bill_to_customer_id       String?
   bill_to_customer          Customer?               @relation("WorkshopOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4588: who approves the estimate (customer, payer or another contact); the estimate goes there.
+  approver_kind                   WorkshopApproverKind @default(CUSTOMER)
+  approver_customer_id            String?
+  approver_customer               Customer?            @relation("WorkshopOrderApprover", fields: [tenant_id, approver_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4588: the payer's own order number (Bestellnummer).
+  payer_order_number              String?              @db.VarChar(100)
+  /// AUT-4588: the payer's approval, entered by hand (portal or phone). Recorded once the date is set.
+  payer_approval_number           String?              @db.VarChar(100)
+  payer_approval_limit_cents      Int?
+  payer_approval_date             DateTime?            @db.Date
+  payer_approval_name             String?              @db.VarChar(120)
+  /// AUT-4588: when the approval was entered; a KVA declined later goes before it.
+  payer_approval_recorded_at      DateTime?
+  payer_approval_document_bucket  String?
+  payer_approval_document_key     String?
+  payer_approval_document_name    String?
+
   vehicle_id                String
   vehicle                   Vehicle                 @relation(fields: [vehicle_id], references: [id])
   staging_location_id       String?
@@ -7105,6 +7134,12 @@ model WorkshopOrder {
   @@index([tenant_id, bay_id, scheduled_start_at], map: "idx_workshop_orders_bay_schedule")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_orders_order_number_trgm_idx")
   @@map("workshop_orders")
+}
+
+enum WorkshopApproverKind {
+  CUSTOMER
+  PAYER
+  CONTACT
 }
 
 enum WorkshopEstimateStatus {
@@ -10942,6 +10977,51 @@ model EInvoiceArtifact {
   @@unique([tenant_id, document_id, kind])
   @@unique([tenant_id, bucket, object_key, object_generation])
   @@map("e_invoice_artifacts")
+}
+
+enum VehicleTradeInRevaluationKind {
+  NEW_VALUE
+  TAKEN_OUT
+}
+
+enum VehicleTradeInRevaluationStatus {
+  PROPOSED
+  APPLIED
+}
+
+/// AUT-4602: a new value for a trade-in that turned out worse than described, or its removal after the invoice.
+model VehicleTradeInRevaluation {
+  id                  String                          @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                          @relation(fields: [tenant_id], references: [id])
+  vehicle_sale_id     String
+  vehicle_sale        VehicleSale                     @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
+  vehicle_purchase_id String
+  vehicle_purchase    VehiclePurchase                 @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: Cascade)
+  kind                VehicleTradeInRevaluationKind   @default(NEW_VALUE)
+  status              VehicleTradeInRevaluationStatus @default(PROPOSED)
+  old_value           Decimal                         @db.Decimal(12, 2)
+  /// Zero when the trade-in is taken out.
+  new_value           Decimal                         @db.Decimal(12, 2)
+  reason              String
+  /// Stored photos: { bucket, key, content_type }.
+  photos              Json
+  signature_bucket    String?
+  signature_key       String?
+  signature_type      String?
+  /// Applied to an issued invoice: the accounting export writes its counter entry once.
+  invoiced            Boolean                         @default(false)
+  /// The car was already booked into stock, so the purchase price in the books falls too.
+  stock_booked        Boolean                         @default(false)
+  applied_at          DateTime?
+  export_booked_at    DateTime?
+  createdAt           DateTime                        @default(now())
+  updatedAt           DateTime                        @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, vehicle_sale_id])
+  @@index([tenant_id, vehicle_purchase_id])
+  @@map("vehicle_trade_in_revaluations")
 }
 
 /// AUT-4544: a car ordered from a supplier before a VIN exists. One order is one car and never counts as stock.

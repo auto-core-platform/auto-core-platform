@@ -2682,6 +2682,7 @@
         "WRITE_OFF": "Write-off",
         "VEHICLE_PURCHASE": "Vehicle purchase",
         "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+        "VEHICLE_TRADE_IN_CORRECTION": "Trade-in value correction",
         "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
         "VEHICLE_COST_OF_SALE": "Vehicle cost of sale",
         "CUSTOMER_PAYMENT": "Customer bank payment",

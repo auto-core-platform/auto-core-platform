@@ -447,6 +447,8 @@ export type VehicleSaleTradeInPurchase = {
   model: string
   year: number
   mileage: number | null
+  agreed_condition?: string | null
+  valid_until?: string | null
   first_registration_date: string | null
   plate: string | null
   color: string | null

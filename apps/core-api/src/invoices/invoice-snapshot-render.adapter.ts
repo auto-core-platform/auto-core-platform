@@ -73,6 +73,9 @@ export function toRenderableInvoiceSnapshot(
     ...(snapshot.ordering_customer
       ? { ordering_customer: snapshot.ordering_customer }
       : {}),
+    ...(snapshot.payer_reference
+      ? { payer_reference: snapshot.payer_reference }
+      : {}),
     vehicle: snapshot.vehicle,
     items: snapshot.items.map((item) => ({
       description: descriptionWithTaxReason(item.description, item.tax_reason),

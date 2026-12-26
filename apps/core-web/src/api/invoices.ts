@@ -120,7 +120,19 @@ export type IssueInvoiceInput =
       invoiceId: string
       overrideCustomerBlock?: boolean
       blockOverrideReason?: string
+      /** AUT-4588: owner and admin issue without the payer's numbers. */
+      payerReferenceOverrideReason?: string
     }
+
+function issueBody(input: IssueInvoiceInput): string | undefined {
+  if (typeof input === 'string') return undefined
+  const { overrideCustomerBlock, blockOverrideReason, payerReferenceOverrideReason } = input
+  if (!overrideCustomerBlock && !payerReferenceOverrideReason) return undefined
+  return JSON.stringify({
+    ...(overrideCustomerBlock ? { overrideCustomerBlock: true, blockOverrideReason } : {}),
+    ...(payerReferenceOverrideReason ? { payerReferenceOverrideReason } : {}),
+  })
+}
 
 export function useIssueInvoice() {
   const queryClient = useQueryClient()
@@ -128,13 +140,7 @@ export function useIssueInvoice() {
     mutationKey: [...invoiceKeys.all, 'issue'],
     mutationFn: async (input: IssueInvoiceInput) => {
       const invoiceId = typeof input === 'string' ? input : input.invoiceId
-      const body =
-        typeof input === 'string' || !input.overrideCustomerBlock
-          ? undefined
-          : JSON.stringify({
-              overrideCustomerBlock: true,
-              blockOverrideReason: input.blockOverrideReason,
-            })
+      const body = issueBody(input)
       const response = await fetchWithAuth(
         `${INVOICES_API}/${invoiceId}/issue`,
         body
