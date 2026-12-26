@@ -2,11 +2,11 @@ import { LegacyDocumentType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { cell } from './canonical-csv-cell.util.js';
 import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
+import { ImportFileCache } from './import-file-cache.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
 import { normalizeLegacyDocumentRow } from './legacy-document-import.logic.js';
 
 const KEY_CHUNK = 1_000;
-const CACHED_FILES = 4;
 
 /** Numbers only match within one company of the file (`legal_entity_code`). */
 export function correctedInvoiceKey(
@@ -53,7 +53,7 @@ function addFileInvoices(
  * batch at a time, so it reads the file through `input.fileSlices` and remembers the result per file.
  */
 export class CorrectedInvoiceFileIndex {
-  private readonly cache = new Map<string, Promise<Invoices>>();
+  private readonly cache = new ImportFileCache<Invoices>();
 
   load(input: ImportDryRunInput, parsed: ParsedCsv): Promise<Invoices> {
     const { fileSlices } = input;
@@ -67,23 +67,13 @@ export class CorrectedInvoiceFileIndex {
       input.mapping,
       input.options.cutover_date,
     ]);
-    const cached = this.cache.get(key);
-    if (cached) {
-      return cached;
-    }
-    const loading = (async () => {
+    return this.cache.load(key, async () => {
       const invoices: Invoices = new Map();
       for await (const slice of fileSlices()) {
         addFileInvoices(invoices, slice, input);
       }
       return invoices;
-    })();
-    this.cache.set(key, loading);
-    loading.catch(() => this.cache.delete(key));
-    if (this.cache.size > CACHED_FILES) {
-      this.cache.delete(this.cache.keys().next().value as string);
-    }
-    return loading;
+    });
   }
 }
 

@@ -30,31 +30,24 @@ const FIXTURE_MANIFEST = JSON.parse(
 
 describe('Legacy document import and read API (e2e)', () => {
   const suite = setupImportE2eSuite('aut629-legacy');
-  const docs = createImportTestClient(suite, {
-    entityType: 'LEGACY_INVOICE',
-    sourceSystem: SOURCE,
-    headers: Object.keys(LEGACY_DOC_MAPPING),
-    auditEntityTypes: ['LegacyDocument'],
-  });
-  const serviceOrders = createImportTestClient(suite, {
-    entityType: 'LEGACY_SERVICE_ORDER',
-    sourceSystem: SOURCE,
-    headers: Object.keys(LEGACY_DOC_MAPPING),
-    auditEntityTypes: ['LegacyDocument'],
-  });
-  const lines = createImportTestClient(suite, {
-    entityType: 'LEGACY_INVOICE',
-    sourceSystem: SOURCE,
-    headers: Object.keys(LEGACY_LINE_MAPPING),
-    auditEntityTypes: ['LegacyDocument'],
-  });
-
-  const correctionDocs = createImportTestClient(suite, {
-    entityType: 'LEGACY_INVOICE',
-    sourceSystem: SOURCE,
-    headers: [...Object.keys(LEGACY_DOC_MAPPING), 'corrected_doc_no'],
-    auditEntityTypes: ['LegacyDocument'],
-  });
+  const client = (
+    entityType: 'LEGACY_INVOICE' | 'LEGACY_SERVICE_ORDER',
+    headers: string[],
+  ) =>
+    createImportTestClient(suite, {
+      entityType,
+      sourceSystem: SOURCE,
+      headers,
+      auditEntityTypes: ['LegacyDocument'],
+    });
+  const documentHeaders = Object.keys(LEGACY_DOC_MAPPING);
+  const docs = client('LEGACY_INVOICE', documentHeaders);
+  const serviceOrders = client('LEGACY_SERVICE_ORDER', documentHeaders);
+  const lines = client('LEGACY_INVOICE', Object.keys(LEGACY_LINE_MAPPING));
+  const correctionDocs = client('LEGACY_INVOICE', [
+    ...documentHeaders,
+    'corrected_doc_no',
+  ]);
 
   beforeEach(async () => {
     for (const t of [suite.tenant, suite.otherTenant]) {
