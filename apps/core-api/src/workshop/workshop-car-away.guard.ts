@@ -11,14 +11,15 @@ export function carWithCustomerConflict(): ConflictException {
   });
 }
 
+type CarAwayOrderRef = { tenantId: string; siteId: string; orderId: string };
+
 /** AUT-4621: an order cannot be completed while the customer has the car. */
 export async function assertCarNotWithCustomer(
   tx: Prisma.TransactionClient,
-  tenantId: string,
-  orderId: string,
+  { tenantId, siteId, orderId }: CarAwayOrderRef,
 ): Promise<void> {
   const order = await tx.workshopOrder.findFirst({
-    where: { id: orderId, tenant_id: tenantId },
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     select: { car_with_customer_since: true },
   });
   if (order?.car_with_customer_since) throw carWithCustomerConflict();

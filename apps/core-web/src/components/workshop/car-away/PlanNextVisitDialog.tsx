@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder, useWorkshopResources } from '@/api/workshop'
@@ -13,6 +14,18 @@ import { ChoiceField, Field } from './CarAwayFields'
 
 const NO_MECHANIC = 'none'
 
+/** Why the visit cannot be booked yet; null once it can. */
+function missingSlotKey(date: string, bayId: string, window: object | null) {
+  if (!date || !bayId) return 'carAway.missing.slot'
+  return window ? null : 'carAway.missing.endAfterStart'
+}
+
+/** The server's refusal in words; a taken bay names who holds it. */
+function planErrorText(error: unknown, t: TFunction<'workshop'>): string | null {
+  if (!error) return null
+  return bayOccupiedMessage(error, t, DEFAULT_TIME_ZONE) ?? getErrorMessage(error, t('carAway.failed'))
+}
+
 /** Books the next visit with the existing reschedule write, so the planner checks the bay. */
 export function PlanNextVisitDialog({ orderId, onClose }: { orderId: string; onClose: () => void }) {
   const { t } = useTranslation('workshop')
@@ -26,7 +39,7 @@ export function PlanNextVisitDialog({ orderId, onClose }: { orderId: string; onC
   const today = formatLocalDateInZone(new Date(), DEFAULT_TIME_ZONE)
   // Noon UTC is the same calendar day in the workshop time zone.
   const window = date && start && end ? scheduleFromLocalTimes(`${date}T12:00:00Z`, start, end, DEFAULT_TIME_ZONE) : null
-  const missing = !date || !bayId ? 'carAway.missing.slot' : !window ? 'carAway.missing.endAfterStart' : null
+  const missing = missingSlotKey(date, bayId, window)
 
   const submit = () => {
     if (!window) return
@@ -42,11 +55,7 @@ export function PlanNextVisitDialog({ orderId, onClose }: { orderId: string; onC
       submitLabel={t('carAway.confirmPlan')}
       reason={missing ? t(missing) : null}
       pending={update.isPending}
-      error={
-        update.error
-          ? (bayOccupiedMessage(update.error, t, DEFAULT_TIME_ZONE) ?? getErrorMessage(update.error, t('carAway.failed')))
-          : null
-      }
+      error={planErrorText(update.error, t)}
       onSubmit={submit}
       onClose={onClose}
     >

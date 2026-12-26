@@ -359,7 +359,11 @@ export async function completeLaborAndTask(
     });
     if (completed.count === 0) {
       // AUT-4621: with the car away the whole task completion is refused.
-      await assertCarNotWithCustomer(tx, tenantId, orderId);
+      await assertCarNotWithCustomer(tx, {
+        tenantId,
+        siteId: params.siteId,
+        orderId,
+      });
     }
     if (completed.count > 0) {
       await appendWorkshopOrderStatusChangedIfSited(tx, domainEventStore, {
