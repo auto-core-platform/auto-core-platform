@@ -43,6 +43,8 @@ export const workshopEstimateKeys = {
     [...workshopEstimateKeys.all, 'capped-count', filters] as const,
   order: (orderId: string) => [...workshopEstimateKeys.all, 'order', orderId] as const,
   version: (versionId: string) => [...workshopEstimateKeys.all, 'version', versionId] as const,
+  quoteTarget: (customerId: string, vehicleId: string) =>
+    [...workshopEstimateKeys.all, 'quote-target', customerId, vehicleId] as const,
 }
 
 async function readJson<T>(response: Response, fallbackMessage: string): Promise<T> {
@@ -210,7 +212,7 @@ type WorkshopEstimateQuoteTarget = components['schemas']['WorkshopEstimateQuoteT
 /** AUT-2843: what the create above would do. Never cached: the orders of the vehicle may have changed. */
 export function useWorkshopEstimateQuoteTarget(customerId: string, vehicleId: string, enabled: boolean) {
   return useQuery({
-    queryKey: [...workshopEstimateKeys.all, 'quote-target', customerId, vehicleId],
+    queryKey: workshopEstimateKeys.quoteTarget(customerId, vehicleId),
     queryFn: async (): Promise<WorkshopEstimateQuoteTarget> => {
       const params = new URLSearchParams({ customerId, vehicleId })
       const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/quote-target?${params.toString()}`)
