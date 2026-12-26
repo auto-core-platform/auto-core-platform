@@ -206,11 +206,13 @@ export class CreditNoteReversalService {
     });
     await reopenInvoiceWithOpenAmount(tx, tenantId, invoice.id);
     await restoreDownPayments(tx, tenantId, invoice);
-    await syncSaleNovaStatus(tx, {
-      tenantId,
-      invoiceId: invoice.id,
-      actorId: () => findAuditActorId(tx, this.tenantContext, tenantId),
-    });
+    if (invoice.vehicle_sale_id) {
+      await syncSaleNovaStatus(tx, {
+        tenantId,
+        invoiceId: invoice.id,
+        actorId: () => findAuditActorId(tx, this.tenantContext, tenantId),
+      });
+    }
     if (invoice.workshop_order_id && invoice.fully_credited_at) {
       await restoreReversedCreditInvoice(tx, this.domainEventStore, {
         tenantId,

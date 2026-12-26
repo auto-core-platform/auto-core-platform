@@ -1028,11 +1028,13 @@ export class CreditNotesService {
       });
 
       await eInvoice.persist(tx, id);
-      await syncSaleNovaStatus(tx, {
-        tenantId,
-        invoiceId: invoice.id,
-        actorId: () => findAuditActorId(tx, this.tenantContext, tenantId),
-      });
+      if (invoice.vehicle_sale_id) {
+        await syncSaleNovaStatus(tx, {
+          tenantId,
+          invoiceId: invoice.id,
+          actorId: () => findAuditActorId(tx, this.tenantContext, tenantId),
+        });
+      }
 
       const row = await tx.creditNote.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
