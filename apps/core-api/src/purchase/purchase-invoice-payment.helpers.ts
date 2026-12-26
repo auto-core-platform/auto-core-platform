@@ -5,6 +5,10 @@ import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
+import {
+  BILLED_LINES_SELECT,
+  missingQuantity,
+} from './purchase-billed-goods.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -14,6 +18,7 @@ export const PURCHASE_PAYMENT_ERROR_CODES = {
   EXCEEDS_OPEN: 'PURCHASE_PAYMENT_EXCEEDS_OPEN_AMOUNT',
   NOT_FOUND: 'PURCHASE_PAYMENT_NOT_FOUND',
   ALREADY_CANCELLED: 'PURCHASE_PAYMENT_ALREADY_CANCELLED',
+  COLLECTIVE_DEBIT: 'PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT',
   DATE_INVALID: 'PURCHASE_PAYMENT_DATE_INVALID',
   CANCEL_DATE_INVALID: 'PURCHASE_PAYMENT_CANCEL_DATE_INVALID',
   CANCEL_REASON_REQUIRED: 'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED',
@@ -93,7 +98,18 @@ export function withPaymentSummary<
 
 /** Relation a list query loads so each row can carry its net and VAT. */
 export const PURCHASE_INVOICE_LIST_LINES = {
-  select: { quantity: true, unit_price: true },
+  select: {
+    quantity: true,
+    unit_price: true,
+    shortage_quantity: true,
+    released_quantity: true,
+    purchase_order_item: {
+      select: {
+        quantity_received: true,
+        purchase_invoice_lines: BILLED_LINES_SELECT,
+      },
+    },
+  },
 } as const;
 
 type LineNetInput = {
@@ -158,13 +174,20 @@ export function toListRowWithPaymentSummary<
     skonto_percent?: Prisma.Decimal.Value | null;
     skonto_deadline?: Date | null;
     payments: readonly PaymentAmounts[];
-    lines: readonly LineNetInput[];
+    lines: ReadonlyArray<LineNetInput & Parameters<typeof missingQuantity>[0]>;
     reverses_invoice_id?: string | null;
     reversals?: readonly unknown[];
   },
 >(row: T) {
   const { payments, lines, ...rest } = row;
+  const settledByReversal =
+    Boolean(row.reverses_invoice_id) || (row.reversals?.length ?? 0) > 0;
   return {
+    // AUT-4594: the payment list marks a bill whose goods are still missing.
+    has_missing_goods:
+      !settledByReversal &&
+      row.status !== 'CANCELLED' &&
+      lines.some((line) => missingQuantity(line).gt(0)),
     ...withPaymentSummary(omitDocumentStorage(rest), payments),
     ...netAndTaxAmounts(rest.total_amount, lines),
     skonto_amount: skontoAtStake(row, payments),

@@ -14,7 +14,7 @@ const employee = (id: string, name: string, isActive: boolean) => ({
   createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 })
 
-async function openAs(page: Page, role: 'ADMIN' | 'SALES' | 'DEMO' | 'ACCOUNTING', path: string) {
+async function openAs(page: Page, role: 'SALES' | 'DEMO' | 'ACCOUNTING', path: string) {
   const errors = { consoleErrors: [] as string[], employeeRequests: 0 }
   // No backend runs here: unmocked endpoints answer 502, so only page errors and failed employee calls count.
   page.on('console', (message) => {
@@ -91,13 +91,17 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await testInfo.attach(`hr-employees-delete-hidden-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('SALES (employee.delete) sees the delete item for an inactive employee', async ({ page }, testInfo) => {
+    test('SALES sees colleagues with name and role only, without create, rename or row actions (AUT-3057)', async ({ page }, testInfo) => {
       const errors = await openAs(page, 'SALES', '/hr/employees?filter_status=all')
-      await expect(page.getByText('Ivo Inaktiv').first()).toBeVisible()
-      await openRowMenu(page, 'Ivo Inaktiv')
-      await expect(menuItem(page, 'Endgültig löschen')).toBeVisible()
+      await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
+      await expect(page.getByText('Mechaniker').first()).toBeVisible()
+      await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Umbenennen' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Anna Aktiv' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /Zeilenaktionen/ })).toHaveCount(0)
+      await expect(page.getByText('Rest (Tage)')).toHaveCount(0)
       expect(errors.consoleErrors).toEqual([])
-      await testInfo.attach(`hr-employees-delete-shown-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`hr-employees-sales-colleague-view-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('settings: SALES links to the HR employees page instead of a second table', async ({ page }, testInfo) => {
@@ -122,74 +126,6 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       expect(errors.employeeRequests).toBe(0)
       await testInfo.attach(`settings-employees-no-access-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors.consoleErrors).toEqual([])
-    })
-
-    test('SALES (employee.update) changes name and role in the detail and saves, hire date and leave stay read-only', async ({ page }, testInfo) => {
-      const errors = await openAs(page, 'SALES', '/hr/employees')
-      const patches: unknown[] = []
-      await page.route(AutoCorePage.apiRouteMatcher('/api/employees/e1'), (route) => {
-        if (route.request().method() !== 'PATCH') return route.fallback()
-        patches.push(route.request().postDataJSON())
-        return route.fulfill(json({ ...employee('e1', 'Anna Neu', true), role: 'SALES' }))
-      })
-      await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
-      await openRowMenu(page, 'Anna Aktiv')
-      await menuItem(page, 'Details').click()
-      await expect(page.locator('#employee-edit-active')).toBeEnabled()
-      await expect(page.locator('input#employee-edit-hired-on')).toHaveCount(0)
-      await expect(page.locator('p#employee-edit-hired-on')).toContainText('2024')
-
-      await page.locator('#employee-edit-name').fill('Anna Neu')
-      await page.locator('#employee-edit-role').click()
-      await page.getByRole('option', { name: 'Verkauf', exact: true }).click()
-      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
-      await expect.poll(() => patches).toEqual([{ name: 'Anna Neu', role: 'SALES' }])
-      await expect(page.getByText('Mitarbeiter aktualisiert').first()).toBeVisible()
-      await testInfo.attach(`hr-employees-sales-detail-saved-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      await page.getByRole('button', { name: 'Urlaub', exact: true }).click()
-      const carryover = page.getByLabel('Übertrag dieses Jahr')
-      await expect(carryover).toBeDisabled()
-      await carryover.scrollIntoViewIfNeeded()
-      await testInfo.attach(`hr-employees-sales-detail-leave-readonly-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(errors.consoleErrors).toEqual([])
-    })
-
-    test('SALES (employee.update) links a login account in the detail and saves', async ({ page }, testInfo) => {
-      const errors = await openAs(page, 'SALES', '/hr/employees')
-      const patches: unknown[] = []
-      const memberRow = {
-        id: 'm-u1', tenantId: 'tenant-1', userId: 'u-1', email: 'markus.huber@example.com', firstName: 'Markus', lastName: 'Huber',
-        role: 'TECH', isActive: true, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
-      }
-      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
-        route.fulfill(json({ data: [memberRow], meta: { total: 1, page: 1, limit: 100, totalPages: 1 } })),
-      )
-      await page.route(AutoCorePage.apiRouteMatcher('/api/employees/e1'), (route) => {
-        if (route.request().method() !== 'PATCH') return route.fallback()
-        patches.push(route.request().postDataJSON())
-        return route.fulfill(json({ ...employee('e1', 'Anna Aktiv', true), userId: 'u-1' }))
-      })
-      await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
-      await openRowMenu(page, 'Anna Aktiv')
-      await menuItem(page, 'Details').click()
-
-      await page.getByLabel('Benutzerkonto').click()
-      await page.getByRole('option', { name: 'Markus Huber (markus.huber@example.com)' }).click()
-      await page.getByRole('button', { name: 'Stammdaten speichern' }).click()
-      await expect.poll(() => patches).toEqual([{ userId: 'u-1' }])
-      await expect(page.getByText('Benutzerkonto verknüpft').first()).toBeVisible()
-      await testInfo.attach(`hr-employees-sales-account-linked-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
-      expect(errors.consoleErrors).toEqual([])
-    })
-
-    test('SALES (employee.create/update) sees create and rename on the HR page', async ({ page }, testInfo) => {
-      const errors = await openAs(page, 'SALES', '/hr/employees')
-      await expect(page.getByText('Anna Aktiv').first()).toBeVisible()
-      await expect(page.getByRole('button', { name: /Mitarbeiter/ }).first()).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Umbenennen' }).first()).toBeVisible()
-      expect(errors.consoleErrors).toEqual([])
-      await testInfo.attach(`hr-employees-sales-editable-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

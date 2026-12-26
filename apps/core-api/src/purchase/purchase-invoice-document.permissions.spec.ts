@@ -31,8 +31,7 @@ function canActivate(role: string, handler: HandlerName): Promise<boolean> {
   } as never);
   const context = {
     getClass: () => PurchaseInvoiceController,
-    getHandler: () =>
-      PurchaseInvoiceController.prototype[handler] as Handler,
+    getHandler: () => PurchaseInvoiceController.prototype[handler] as Handler,
     switchToHttp: () => ({
       getRequest: () => ({
         user: { userId: 'uid-1', tenantId: 'tenant-1', role },
@@ -68,10 +67,13 @@ describe('purchase bill document permissions (AUT-1538)', () => {
     );
   });
 
-  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'])('allows %s both routes', async (role) => {
-    await expect(canActivate(role, 'uploadDocument')).resolves.toBe(true);
-    await expect(canActivate(role, 'downloadDocument')).resolves.toBe(true);
-  });
+  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'])(
+    'allows %s both routes',
+    async (role) => {
+      await expect(canActivate(role, 'uploadDocument')).resolves.toBe(true);
+      await expect(canActivate(role, 'downloadDocument')).resolves.toBe(true);
+    },
+  );
 
   it('lets DEMO read the document', async () => {
     await expect(canActivate('DEMO', 'downloadDocument')).resolves.toBe(true);

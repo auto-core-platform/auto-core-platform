@@ -1,5 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VehicleSaleStatus } from '@prisma/client';
+import { VehicleBankPaymentDto } from './vehicle-bank-payment.dto.js';
 
 export const VEHICLE_SALE_REVERSAL_BLOCKED_CODES = [
   'VEHICLE_SALE_REVERSAL_NOT_INVOICED',
@@ -13,6 +14,7 @@ export const VEHICLE_SALE_TRADE_IN_RETURN_BLOCKED_CODES = [
   'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD',
   'VEHICLE_PURCHASE_REVERSAL_IN_PREP',
   'VEHICLE_PURCHASE_REVERSAL_RESERVED',
+  'VEHICLE_PURCHASE_REVERSAL_BANK_PAID',
   'FISCAL_PERIOD_LOCKED',
   'VEHICLE_SALE_TRADE_IN_CREDIT_USED',
 ] as const;
@@ -29,6 +31,11 @@ export class VehicleSaleTradeInReturnDto {
     type: String,
   })
   returnBlockedCode!: VehicleSaleTradeInReturnBlockedCode | null;
+  @ApiPropertyOptional({
+    type: () => VehicleBankPaymentDto,
+    description: 'Only when the bank was paid: that payment (AUT-4601)',
+  })
+  bankPayment?: VehicleBankPaymentDto;
 }
 
 /** Whether a sale may be taken back into stock, and if not, why. */

@@ -5,6 +5,7 @@ import { useCancelPurchaseOrder } from "@/api/purchase-orders";
 import type { PurchaseOrder } from "@/api/types";
 import { SubmitButtonPending } from "@/components/data-table/data-table-states";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -22,10 +23,17 @@ import { REQUIRED_LABEL_CLASS } from "@/components/ui/required-label";
 import { Textarea } from "@/components/ui/textarea";
 import { getErrorMessage } from "@/lib/error-utils";
 import { formatQuantity } from "@/lib/format";
+import { isBilledNotReceivedError } from "./BilledGoodsComplaint";
 
 /** Quantity already delivered on the order; a non-zero value turns "cancel" into "cancel remainder". */
 export function receivedQuantity(po: Pick<PurchaseOrder, "items">): number {
   return po.items.reduce((sum, item) => sum + Number(item.quantity_received), 0);
+}
+
+/** What still keeps the order from being cancelled. */
+function cancelBlockedReason(reason: string, needsComplaint: boolean) {
+  if (reason.trim() === "") return "purchaseOrders.detail.cancel.reasonRequired" as const;
+  return needsComplaint ? ("purchaseBills.differences.chooseComplaint" as const) : null;
 }
 
 /** Cancels a sent order with a mandatory reason; goods receipts stay (AUT-2575). */
@@ -45,20 +53,32 @@ export function PurchaseOrderCancelDialog({
   const cancel = useCancelPurchaseOrder();
   const received = receivedQuantity(po);
   const isRest = po.status === "PARTIAL";
-  const missingReason =
-    reason.trim() === "" ? t("purchaseOrders.detail.cancel.reasonRequired") : null;
+  // AUT-4594: set after the server found billed goods that would no longer come.
+  const [billedNotice, setBilledNotice] = useState<string | null>(null);
+  const [complaint, setComplaint] = useState(false);
+  const missingInput = cancelBlockedReason(reason, billedNotice !== null && !complaint);
+  const missingReason = missingInput ? t(missingInput) : null;
 
   useEffect(() => {
-    if (open) setReason("");
+    if (!open) return;
+    setReason("");
+    setBilledNotice(null);
+    setComplaint(false);
   }, [open]);
 
   const submit = async () => {
     try {
-      await cancel.mutateAsync({ id: po.id, reason: reason.trim() });
+      await cancel.mutateAsync({
+        id: po.id,
+        reason: reason.trim(),
+        ...(complaint ? { complaintForBilledGoods: true } : {}),
+      });
       toast.success(t("purchaseOrders.detail.cancel.done"));
       onOpenChange(false);
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t("purchaseOrders.detail.cancel.failed")));
+      const message = getErrorMessage(error, t("purchaseOrders.detail.cancel.failed"));
+      if (isBilledNotReceivedError(error)) setBilledNotice(message);
+      else toast.error(message);
     }
   };
 
@@ -96,6 +116,15 @@ export function PurchaseOrderCancelDialog({
             onChange={(event) => setReason(event.target.value)}
           />
         </div>
+        {billedNotice && (
+          <div className="space-y-1" data-testid="po-cancel-complaint">
+            <p role="alert" className="text-sm text-destructive">{billedNotice}</p>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+              <Checkbox checked={complaint} onCheckedChange={(checked) => setComplaint(checked === true)} />
+              {t("purchaseBills.differences.openComplaint")}
+            </label>
+          </div>
+        )}
         <DialogFooter className="gap-2 max-sm:flex-col">
           <Button
             type="button"

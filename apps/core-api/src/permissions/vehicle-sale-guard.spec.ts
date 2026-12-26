@@ -1,6 +1,7 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants.js';
 import { describe, expect, it } from '@jest/globals';
+import { TradeInRevaluationController } from '../vehicle-stock/trade-in-revaluation/trade-in-revaluation.controller.js';
 import { VehicleSaleController } from '../vehicle-stock/vehicle-sale.controller.js';
 import { VehicleMediaController } from '../vehicle-stock/vehicle-media/vehicle-media.controller.js';
 import { VehicleListingController } from '../vehicle/listing/vehicle-listing.controller.js';
@@ -17,6 +18,10 @@ const WRITES: ReadonlyArray<[Controller, string]> = [
   [VehicleSaleController, 'finalize'],
   [VehicleSaleController, 'upsertTradeIn'],
   [VehicleSaleController, 'removeTradeIn'],
+  [TradeInRevaluationController, 'saveArrival'],
+  [TradeInRevaluationController, 'propose'],
+  [TradeInRevaluationController, 'sign'],
+  [TradeInRevaluationController, 'takeOut'],
   [VehicleSaleController, 'correctGewaehrleistungSnapshot'],
   [VehicleSaleController, 'generateKaufvertragPdf'],
   [VehicleSaleController, 'reverse'],
@@ -33,6 +38,9 @@ const READS: ReadonlyArray<[Controller, string]> = [
   [VehicleSaleController, 'findOne'],
   [VehicleSaleController, 'getKaufvertragPdf'],
   [VehicleSaleController, 'getReversalStatus'],
+  [TradeInRevaluationController, 'getState'],
+  [TradeInRevaluationController, 'getFile'],
+  [TradeInRevaluationController, 'getStatement'],
 ];
 
 function guardFor(role: string): PermissionGuard {

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PartCancellationChannel, PartCancellationWish } from '@prisma/client';
 import {
+  IsBoolean,
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
@@ -84,6 +85,14 @@ export class AnswerPartCancellationDto extends CancellationCostDto {
   @ApiProperty({ enum: ['CONFIRMED', 'REFUSED'] })
   @IsIn(['CONFIRMED', 'REFUSED'])
   answer!: 'CONFIRMED' | 'REFUSED';
+
+  @ApiPropertyOptional({
+    description:
+      'Opens the complaint for cancelled goods that are billed but not delivered (AUT-4594).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  complaintForBilledGoods?: boolean;
 }
 
 export class DecidePartCancellationDto {

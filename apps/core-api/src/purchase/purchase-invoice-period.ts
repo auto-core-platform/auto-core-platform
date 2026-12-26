@@ -1,9 +1,13 @@
 import { Prisma } from '@prisma/client';
 import { resolveLegalEntityId } from '../finance/legal-entity-finance-settings.helpers.js';
-import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
+import {
+  lockFinanceSettingsAndAssertOpen,
+  lockFinanceSettingsAndLoadLockDate,
+} from '../finance/fiscal-lock.helpers.js';
 
 /**
- * AUT-2878: posting or cancelling a bill changes the books of the bill's period, so the lock date applies. The same
+ * AUT-2878: posting or cancelling a bill changes the books of the period of its posting date (AUT-4613), so the lock
+ * date applies. The same
  * holds for the day of a payment or of its cancellation (AUT-4614).
  * The owner is resolved like in the accounting export: the legal entity stored on the bill (AUT-2882); older bills
  * without one use the entities of the sites of their purchase orders (a bill spanning several entities must be open
@@ -25,7 +29,29 @@ export async function assertBillPeriodOpen(
   }
 }
 
-async function billLegalEntityIds(
+/** The latest lock date of the bill's legal entities, the one that closes the most days (AUT-4613). */
+export async function lockBillLockDate(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+): Promise<Date | null> {
+  const entityIds = await billLegalEntityIds(tx, tenantId, invoiceId);
+  if (entityIds.size === 0) {
+    return lockFinanceSettingsAndLoadLockDate(tx, tenantId, null);
+  }
+  let latest: Date | null = null;
+  for (const entityId of entityIds) {
+    const lockDate = await lockFinanceSettingsAndLoadLockDate(
+      tx,
+      tenantId,
+      entityId,
+    );
+    if (lockDate && (!latest || lockDate > latest)) latest = lockDate;
+  }
+  return latest;
+}
+
+export async function billLegalEntityIds(
   tx: Prisma.TransactionClient,
   tenantId: string,
   invoiceId: string,

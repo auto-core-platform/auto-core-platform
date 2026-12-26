@@ -381,6 +381,61 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'site_membership'],
   ),
+  // AUT-4603: arrival check and transport claims.
+  'VehicleArrivalController.candidates': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.forVehicle': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.listClaims': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.damagePhoto': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.create': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.clear': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.linkRepairOrder': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.updateClaim': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.recordRefund': op(
+    'vehicle_stock.cost.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
   // AUT-4509: purchase contract; rights follow the purchase it belongs to.
   'AnkaufvertragController.getText': op(
     'vehicle_purchase.read',
@@ -441,6 +496,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'VehiclePayableController.payBank': op(
+    'purchase.invoice.pay',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'VehiclePayableController.cancelPayment': op(
     'purchase.invoice.pay',
     ADMINS_ACCOUNTING,
@@ -456,6 +517,43 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   'VehiclePayableController.downloadContract': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  // AUT-4601: open financing; rights follow the purchase, paying the bank is a payment.
+  'VehicleLoanController.view': op(
+    'vehicle_purchase.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleLoanController.downloadLetter': op(
+    'vehicle_purchase.read',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleLoanController.save': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehicleLoanController.remove': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'VehicleLoanController.papers': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleLoanController.uploadLetter': op(
+    'vehicle_purchase.update',
+    BACK_OFFICE,
     'site',
     ['document_site'],
   ),
@@ -498,6 +596,36 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.setCustomer': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.withdraw': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.reopen': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.uploadDocument': op(
+    'vehicle_order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleOrderController.downloadDocument': op(
+    'vehicle_order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
   ),
   'VehicleOrderController.cancel': op(
     'vehicle_order.cancel',
@@ -677,6 +805,48 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehicleSaleController.reverse': op(
     'vehicle_sale.reverse',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'TradeInRevaluationController.getState': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'TradeInRevaluationController.getFile': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'TradeInRevaluationController.getStatement': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'TradeInRevaluationController.saveArrival': op(
+    'vehicle_sale.trade_in.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'TradeInRevaluationController.propose': op(
+    'vehicle_sale.trade_in.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'TradeInRevaluationController.sign': op(
+    'vehicle_sale.trade_in.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'TradeInRevaluationController.takeOut': op(
+    'vehicle_sale.trade_in.remove',
     BACK_OFFICE,
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],

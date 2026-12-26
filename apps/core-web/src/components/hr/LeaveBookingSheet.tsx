@@ -269,7 +269,8 @@ function LeaveBookingDetails({
           <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.end')}</dt>
           <dd className='text-sm'>{formatIsoDateOnly(booking.endOn)}</dd>
         </div>
-        {deductsLeave(booking.leaveType) ? (
+        {/* The API sends no charged minutes for a colleague's booking (AUT-3057). */}
+        {deductsLeave(booking.leaveType) && booking.minutesCharged !== null ? (
           <div>
             <dt className='text-sm font-medium text-muted-foreground'>{t('leave.bookingSheet.chargedDays')}</dt>
             <dd className='text-sm'>

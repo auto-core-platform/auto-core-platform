@@ -67,9 +67,11 @@ function TextField({
   )
 }
 
-export function VehicleOrderCarFields(props: FieldsProps) {
+export function VehicleOrderCarFields({ locked, ...fieldProps }: FieldsProps & { locked: boolean }) {
   const { t } = useTranslation('vehicleStock')
-  const { form, onChange, disabled } = props
+  const { form, onChange } = fieldProps
+  const disabled = fieldProps.disabled || locked
+  const props = { ...fieldProps, disabled }
   return (
     <Card>
       <CardHeader>
@@ -118,7 +120,8 @@ export function VehicleOrderCarFields(props: FieldsProps) {
               id={id}
               kind="amount"
               className="max-sm:min-h-11"
-              disabled={disabled}
+              // The list price is not part of what the customer signs.
+              disabled={fieldProps.disabled}
               value={form.listPrice}
               onValueChange={(listPrice) => onChange({ listPrice })}
             />

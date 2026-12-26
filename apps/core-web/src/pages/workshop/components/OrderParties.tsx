@@ -1,9 +1,13 @@
 import { useActionAccess } from '@/features/actions/use-action-access'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useUpdateWorkshopOrder } from '@/api/workshop'
+import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
+import { PayerBlockNotice } from '@/components/workshop/PayerBlockNotice'
+import { Button } from '@/components/ui/button'
+import { usePayerBlock } from '@/features/workshop/use-payer-block'
 import type { WorkshopOrder } from '@/api/types'
 import { createOrderBillToAction } from '@/features/actions/bill-to-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
@@ -45,17 +49,27 @@ function OrderBillToEditor({ order, value, onDone }: { order: WorkshopOrder; val
   const { t } = useTranslation('workshop')
   const updateOrder = useUpdateWorkshopOrder()
 
-  const save = async (next: Payer) => {
+  const payerBlock = usePayerBlock(order.id, order.customer_id ?? undefined)
+  const [refused, setRefused] = useState<Payer>(null)
+
+  const save = async (next: Payer, exception?: CustomerBlockOverridePayload) => {
     try {
-      await updateOrder.mutateAsync({ id: order.id, billToCustomerId: next?.id ?? null })
+      await updateOrder.mutateAsync({ id: order.id, billToCustomerId: next?.id ?? null, ...exception })
       toast.success(t('orderParties.saved'))
       onDone()
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('orderParties.saveFailed')))
+      if (payerBlock.capture(error)) setRefused(next)
+      else toast.error(getErrorMessage(error, t('orderParties.saveFailed')))
     }
   }
 
+  const saveWithException = (event: FormEvent) => {
+    event.preventDefault()
+    void save(refused, payerBlock.override.payloadFor(true))
+  }
+
   return (
+    <form className='space-y-2' onSubmit={saveWithException}>
     <BillToCustomerPicker
       value={value}
       excludeId={order.customer_id ?? undefined}
@@ -70,6 +84,13 @@ function OrderBillToEditor({ order, value, onDone }: { order: WorkshopOrder; val
         ariaLabel: t('orderParties.billTo'),
       }}
     />
+    <PayerBlockNotice block={payerBlock} offerPicker={false} />
+    {payerBlock.refusal && payerBlock.override.overrideEnabled && (
+      <Button type='submit' className='min-h-11' disabled={updateOrder.isPending}>
+        {t('orderParties.saveException')}
+      </Button>
+    )}
+    </form>
   )
 }
 

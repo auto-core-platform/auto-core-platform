@@ -42,6 +42,11 @@ import { BankExportService } from './bank-export.service.js';
 import { BankFollowUpService } from './bank-follow-up.service.js';
 import { BankAllocationService } from './bank-allocation.service.js';
 import {
+  BankCollectiveOptionsDto,
+  BankCollectiveOptionsQueryDto,
+  ConfirmBankCollectiveDto,
+} from './bank-collective.dto.js';
+import {
   BankCandidatesDto,
   BankCandidatesQueryDto,
   BankMatchOverviewDto,
@@ -116,6 +121,25 @@ export class BankReconciliationController {
   @ApiOkResponse({ type: BankTransactionActionDto })
   confirm(@Param('id') id: string, @Body() dto: ConfirmBankTransactionDto) {
     return this.allocations.confirm(id, dto);
+  }
+
+  @Get('transactions/:id/collective')
+  @ApiOkResponse({ type: BankCollectiveOptionsDto })
+  collectiveOptions(
+    @Param('id') id: string,
+    @Query() query: BankCollectiveOptionsQueryDto,
+  ): Promise<BankCollectiveOptionsDto> {
+    return this.allocations.collectiveOptions(id, query.vendorId);
+  }
+
+  @Post('transactions/:id/confirm-collective')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: BankTransactionActionDto })
+  confirmCollective(
+    @Param('id') id: string,
+    @Body() dto: ConfirmBankCollectiveDto,
+  ) {
+    return this.allocations.confirmCollective(id, dto);
   }
 
   @Post('transactions/:id/link-payment')

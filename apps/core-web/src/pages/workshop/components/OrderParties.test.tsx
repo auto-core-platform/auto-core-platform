@@ -7,6 +7,7 @@ import { useCurrentRecordActions } from '@/features/actions/use-current-record-a
 import enWorkshop from '../../../../../../locales/en/workshop.json'
 import { deWorkshop } from '@/test/de-workshop'
 import { i18n } from '@/lib/i18n'
+import { createHttpError } from '@/lib/error-utils'
 import * as workshopApi from '@/api/workshop'
 import * as customersApi from '@/api/customers'
 import { OrderBillToField, OrderPartiesSummary } from './OrderParties'
@@ -145,6 +146,7 @@ describe('order parties (AUT-638)', () => {
       fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
 
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: null }))
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
     })
 
     it('reports a refused change with the German fallback', async () => {
@@ -160,6 +162,69 @@ describe('order parties (AUT-638)', () => {
     it('has no bill-to field for a stock-prep order without a customer', () => {
       const { container } = render(<OrderBillToField order={order({ customer_id: null })} />)
       expect(container).toBeEmptyDOMElement()
+    })
+  })
+
+  describe('blocked payer (AUT-4624)', () => {
+    const refusal = createHttpError('refused', 400, {
+      code: 'CUSTOMER_PAYER_BLOCKED_ORDERS',
+      params: { name: 'Leasing Beispiel GmbH', blockReason: 'Offene Rechnungen' },
+    })
+    const pickLeasing = async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.set }))
+      fireEvent.click(screen.getByRole('combobox'))
+      fireEvent.click(await screen.findByText('Leasing Beispiel GmbH'))
+      await screen.findByTestId('payer-block')
+    }
+
+    it('names the blocked payer and lets the owner save with a reason', async () => {
+      authState.role = 'OWNER'
+      mutateAsync.mockRejectedValueOnce(refusal)
+      render(<OrderBillToField order={order()} />)
+      await pickLeasing()
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Leasing Beispiel GmbH')
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(screen.queryByRole('button', { name: deWorkshop.orderParties.saveException })).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Kulanz' } })
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.saveException }))
+
+      await waitFor(() =>
+        expect(mutateAsync).toHaveBeenLastCalledWith({
+          id: 'wo-1',
+          billToCustomerId: 'cust-2',
+          overrideCustomerBlock: true,
+          blockOverrideReason: 'Kulanz',
+        }),
+      )
+    })
+
+    it('only clears the payer after a refusal with the exception ticked', async () => {
+      authState.role = 'OWNER'
+      mutateAsync.mockRejectedValueOnce(refusal)
+      const { rerender } = render(<OrderBillToField order={order()} />)
+      await pickLeasing()
+      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Kulanz' } })
+      rerender(<OrderBillToField order={order(withBillTo)} />)
+      mutateAsync.mockClear()
+
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalled())
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: null })
+    })
+
+    it('offers no exception to a role that may not override', async () => {
+      mutateAsync.mockRejectedValueOnce(refusal)
+      render(<OrderBillToField order={order()} />)
+      await pickLeasing()
+
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      expect(screen.getByRole('combobox')).toBeInTheDocument()
     })
   })
 

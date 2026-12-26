@@ -5,8 +5,6 @@ import {
   type TypstDocument,
 } from '../pdf-typst/typst-document.js';
 import {
-  FOOTER_DECORATIVE_MAX_LINES,
-  FOOTER_DECORATIVE_WIDTH_MM,
   HEADER_DECORATIVE_MAX_LINES,
   HEADER_DECORATIVE_WIDTH_MM,
   wrapAndEllipsizeDecorativeText,
@@ -37,22 +35,13 @@ export function createDocumentBrandPreview(
 ): { document: TypstDocument; warnings: string[]; themeHash: string } {
   const theme = validateDocumentBrandTheme(input);
   const invoice = SAMPLES[sample];
-  const warnings = [
-    ...(wrapAndEllipsizeDecorativeText(
-      theme.headerText,
-      HEADER_DECORATIVE_WIDTH_MM,
-      HEADER_DECORATIVE_MAX_LINES,
-    ).truncated
-      ? ['HEADER_TEXT_MAY_BE_CLIPPED']
-      : []),
-    ...(wrapAndEllipsizeDecorativeText(
-      theme.footerText,
-      FOOTER_DECORATIVE_WIDTH_MM,
-      FOOTER_DECORATIVE_MAX_LINES,
-    ).truncated
-      ? ['FOOTER_TEXT_MAY_BE_CLIPPED']
-      : []),
-  ];
+  const warnings = wrapAndEllipsizeDecorativeText(
+    theme.headerText,
+    HEADER_DECORATIVE_WIDTH_MM,
+    HEADER_DECORATIVE_MAX_LINES,
+  ).truncated
+    ? ['HEADER_TEXT_MAY_BE_CLIPPED']
+    : [];
   const themeHash = createHash('sha256')
     .update(JSON.stringify(theme))
     .digest('hex');

@@ -1,9 +1,15 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import {
   VehicleOrderDateKind,
   VehicleOrderStatus,
   type Prisma,
 } from '@prisma/client';
-import type { VehicleOrderView } from './vehicle-order.dto.js';
+import type {
+  UpdateVehicleOrderDto,
+  VehicleOrderDetailDto,
+  VehicleOrderKind,
+  VehicleOrderView,
+} from './vehicle-order.dto.js';
 
 /** Not received and not cancelled: counted as overdue, blocks the deactivation of its site. */
 export const OPEN_VEHICLE_ORDER_STATUSES: VehicleOrderStatus[] = [
@@ -75,4 +81,61 @@ export function vehicleOrderViewWhere(
     return { ...open, expected_date: { gte: from, lt: to } };
   }
   return open;
+}
+
+export function vehicleOrderKindWhere(
+  kind: VehicleOrderKind | undefined,
+): Prisma.VehicleOrderWhereInput {
+  if (kind === 'customer') return { customer_id: { not: null } };
+  if (kind === 'stock') return { customer_id: null };
+  return {};
+}
+
+/** Until AUT-4559: a deposit noted on the order must be looked at before the customer's part ends. */
+export function assertDepositChecked(
+  depositNote: string | null | undefined,
+  checked: boolean | undefined,
+): void {
+  if (depositNote && !checked) {
+    throw new BadRequestException({
+      code: 'VEHICLE_ORDER_DEPOSIT_UNCHECKED',
+      message: 'Check the noted deposit first.',
+    });
+  }
+}
+
+/** The configuration the customer signs. List prices and the expected purchase price are not part of it. */
+const SIGNED_FIELDS = [
+  'make',
+  'model',
+  'variant',
+  'color',
+  'interior',
+  'model_year',
+  'inventory_role',
+] as const;
+
+const signedOptions = (
+  options: { code?: string | null; text: string }[],
+): string => JSON.stringify(options.map((o) => [o.code ?? null, o.text]));
+
+/** The page saves the whole form, so only a changed value counts. */
+export function assertLockedFieldsUnchanged(
+  current: VehicleOrderDetailDto,
+  dto: UpdateVehicleOrderDto,
+): void {
+  const changed =
+    SIGNED_FIELDS.some(
+      (field) => dto[field] !== undefined && dto[field] !== current[field],
+    ) ||
+    (dto.options !== undefined &&
+      signedOptions(dto.options) !== signedOptions(current.options));
+  if (changed) throw signedLocked();
+}
+
+export function signedLocked(): ConflictException {
+  return new ConflictException({
+    code: 'VEHICLE_ORDER_SIGNED_LOCKED',
+    message: 'The order is signed. Open it again with a reason first.',
+  });
 }

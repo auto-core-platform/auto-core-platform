@@ -6,7 +6,9 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
+  VehicleOrderCustomerChangeKind,
   VehicleOrderDateKind,
+  VehicleOrderSignature,
   VehicleOrderStatus,
 } from '@prisma/client';
 import { resolveAuditActors } from '../../audit/audit-actor.resolver.js';
@@ -23,6 +25,7 @@ import { SiteDeactivationGuardService } from '../../site/site-deactivation-guard
 import { normalizeVehicleMakeAlias } from '../../catalog/vehicle-make-alias.util.js';
 import { resolveVehicleMakeBrandId } from '../../vehicle/vehicle-make-brand.js';
 import { findAuditActorId } from '../vehicle-sale.audit.js';
+import { customerDisplayName } from '../vehicle-reservation.js';
 import type {
   ChangeVehicleOrderDateDto,
   CreateVehicleOrderDto,
@@ -34,10 +37,13 @@ import type {
   VehicleOrderRowDto,
 } from './vehicle-order.dto.js';
 import {
+  assertDepositChecked,
+  assertLockedFieldsUnchanged,
   fromDay,
   isOpenVehicleOrder,
   toDay,
   vehicleOrderDateFlags,
+  vehicleOrderKindWhere,
   vehicleOrderViewWhere,
 } from './vehicle-order.rules.js';
 
@@ -46,16 +52,30 @@ type Tx = Prisma.TransactionClient;
 const DEFAULT_PREFIX = 'VO-{YYYY}-';
 const DEFAULT_PAGE_SIZE = 25;
 
-const ROW_INCLUDE = { vendor: { select: { name: true } } } as const;
+const CUSTOMER_NAME = {
+  select: { first_name: true, last_name: true, company_name: true },
+} as const;
+const ROW_INCLUDE = {
+  vendor: { select: { name: true } },
+  customer: CUSTOMER_NAME,
+} as const;
 const DETAIL_INCLUDE = {
   ...ROW_INCLUDE,
   options: { orderBy: { position: 'asc' } },
   date_changes: { orderBy: { createdAt: 'desc' } },
+  documents: {
+    orderBy: { version: 'desc' },
+    include: { customer: CUSTOMER_NAME },
+  },
+  customer_changes: {
+    orderBy: { createdAt: 'desc' },
+    include: { customer: CUSTOMER_NAME },
+  },
 } as const;
 
 type OrderRow = Prisma.VehicleOrderGetPayload<{ include: typeof ROW_INCLUDE }>;
 
-function changedMeanwhile(): ConflictException {
+export function changedMeanwhile(): ConflictException {
   return new ConflictException({
     code: 'VEHICLE_ORDER_CHANGED',
     message: 'The order was changed in the meantime.',
@@ -107,8 +127,18 @@ async function mapSupplierNumberTaken<T>(write: Promise<T>): Promise<T> {
   }
 }
 
+/** A stock order: what is cleared when the customer's part ends. */
+export const NO_CUSTOMER = {
+  customer_id: null,
+  agreed_price_gross: null,
+  seller_employee_id: null,
+  contract_date: null,
+  deposit_note: null,
+  signature_state: VehicleOrderSignature.NONE,
+} as const;
+
 /** Cancelled and received orders are final. */
-function assertEditable(status: VehicleOrderStatus): void {
+export function assertEditable(status: VehicleOrderStatus): void {
   if (!isOpenVehicleOrder(status)) {
     throw new ConflictException({
       code: 'VEHICLE_ORDER_CLOSED',
@@ -182,6 +212,7 @@ function toRow(order: OrderRow, today: string): VehicleOrderRowDto {
     color: order.color,
     vendor_name: order.vendor?.name ?? null,
     supplier_order_number: order.supplier_order_number,
+    customer_name: customerDisplayName(order.customer),
     promised_date: toDay(order.promised_date),
     expected_date: toDay(order.expected_date),
     ...vehicleOrderDateFlags(order, today),
@@ -211,6 +242,7 @@ export class VehicleOrderService {
       site_id: siteId,
       AND: [
         vehicleOrderViewWhere(query.view ?? 'open', today),
+        vehicleOrderKindWhere(query.kind),
         contains
           ? {
               OR: [
@@ -219,6 +251,8 @@ export class VehicleOrderService {
                 { model: contains },
                 { supplier_order_number: contains },
                 { vendor: { is: { name: contains } } },
+                { customer: { is: { company_name: contains } } },
+                { customer: { is: { last_name: contains } } },
               ],
             }
           : {},
@@ -243,6 +277,20 @@ export class VehicleOrderService {
     };
   }
 
+  /** An order that can still change and has a customer: withdrawing, reopening and signing need one. */
+  async findCustomerOrder(id: string) {
+    const current = await this.findOne(id);
+    assertEditable(current.status);
+    const customerId = current.customer_id;
+    if (!customerId) {
+      throw new BadRequestException({
+        code: 'VEHICLE_ORDER_CUSTOMER_MISSING',
+        message: 'This is a stock order; give it to a customer first.',
+      });
+    }
+    return { current, customerId };
+  }
+
   async findOne(id: string): Promise<VehicleOrderDetailDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
@@ -256,7 +304,11 @@ export class VehicleOrderService {
       resolveAuditActors(
         this.prisma,
         tenantId,
-        order.date_changes.map((change) => change.actor_user_id),
+        [
+          ...order.date_changes,
+          ...order.documents,
+          ...order.customer_changes,
+        ].map((entry) => entry.actor_user_id),
       ),
     ]);
     return {
@@ -271,6 +323,30 @@ export class VehicleOrderService {
       vendor_id: order.vendor_id,
       cancel_reason: order.cancel_reason,
       cancelled_at: order.cancelled_at?.toISOString() ?? null,
+      customer_id: order.customer_id,
+      agreed_price_gross: order.agreed_price_gross?.toFixed(2) ?? null,
+      seller_employee_id: order.seller_employee_id,
+      contract_date: toDay(order.contract_date),
+      deposit_note: order.deposit_note,
+      signature_state: order.signature_state,
+      documents: order.documents.map((document) => ({
+        id: document.id,
+        version: document.version,
+        signed_on: toDay(document.signed_on) as string,
+        size_bytes: document.size_bytes,
+        customer_name: customerDisplayName(document.customer) as string,
+        user_name: actors.get(document.actor_user_id ?? '')?.name ?? null,
+        createdAt: document.createdAt.toISOString(),
+      })),
+      customer_changes: order.customer_changes.map((change) => ({
+        id: change.id,
+        kind: change.kind,
+        customer_id: change.customer_id,
+        customer_name: customerDisplayName(change.customer) as string,
+        reason: change.reason,
+        user_name: actors.get(change.actor_user_id ?? '')?.name ?? null,
+        createdAt: change.createdAt.toISOString(),
+      })),
       options: order.options.map((option) => ({
         id: option.id,
         code: option.code,
@@ -326,11 +402,19 @@ export class VehicleOrderService {
       throw vendorRequired();
     }
     const { options, ...fields } = dto;
+    if (current.signature_state === VehicleOrderSignature.SIGNED) {
+      assertLockedFieldsUnchanged(current, dto);
+    }
     await mapSupplierNumberTaken(
       this.prisma.$transaction(async (tx) => {
         await assertVendor(tx, tenantId, fields.vendor_id);
         const result = await tx.vehicleOrder.updateMany({
-          where: { id, tenant_id: tenantId, status: current.status },
+          where: {
+            id,
+            tenant_id: tenantId,
+            status: current.status,
+            signature_state: current.signature_state,
+          },
           data: {
             ...fields,
             ...(fields.make === undefined
@@ -418,20 +502,48 @@ export class VehicleOrderService {
     return this.findOne(id);
   }
 
-  /** Cancelled at the supplier; final. */
-  async cancel(id: string, reason: string): Promise<VehicleOrderDetailDto> {
+  /** Cancelled at the supplier; final. It also ends the customer's part. */
+  async cancel(
+    id: string,
+    reason: string,
+    depositChecked?: boolean,
+  ): Promise<VehicleOrderDetailDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const current = await this.findOne(id);
     assertEditable(current.status);
-    const result = await this.prisma.vehicleOrder.updateMany({
-      where: { id, tenant_id: tenantId, status: current.status },
-      data: {
-        status: VehicleOrderStatus.CANCELLED,
-        cancelled_at: new Date(),
-        cancel_reason: reason,
-      },
+    assertDepositChecked(current.deposit_note, depositChecked);
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.vehicleOrder.updateMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: current.status,
+          customer_id: current.customer_id,
+        },
+        data: {
+          status: VehicleOrderStatus.CANCELLED,
+          cancelled_at: new Date(),
+          cancel_reason: reason,
+          ...NO_CUSTOMER,
+        },
+      });
+      if (result.count === 0) throw changedMeanwhile();
+      if (!current.customer_id) return;
+      await tx.vehicleOrderCustomerChange.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_order_id: id,
+          customer_id: current.customer_id,
+          kind: VehicleOrderCustomerChangeKind.CANCELLED,
+          reason,
+          actor_user_id: await findAuditActorId(
+            tx,
+            this.tenantContext,
+            tenantId,
+          ),
+        },
+      });
     });
-    if (result.count === 0) throw changedMeanwhile();
     return this.findOne(id);
   }
 
@@ -489,7 +601,7 @@ export class VehicleOrderService {
     }
   }
 
-  private async today(tenantId: string, siteId: string): Promise<string> {
+  async today(tenantId: string, siteId: string): Promise<string> {
     const timeZone = await resolveSiteTimeZone(this.prisma, tenantId, siteId);
     return calendarDateInTimeZone(new Date(), timeZone);
   }

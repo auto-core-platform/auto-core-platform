@@ -7,7 +7,9 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDateTime } from '@/lib/format'
 import { LoanerDamageSection } from './LoanerDamageSection'
+import { LoanerFeeCorrectionNotice } from './LoanerFeeCorrectionNotice'
 import { LoanerFuelField } from './LoanerFuelField'
+import { LoanerTimeField } from './LoanerTimeField'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
 import { LoanerReturnJumpConfirm } from './LoanerReturnJumpConfirm'
 import { useLoanerReturnCorrection } from './use-loaner-return-correction'
@@ -47,12 +49,15 @@ function CorrectionForm({ booking, onClose }: { booking: LoanerBooking; onClose:
   const form = useLoanerReturnCorrection(booking, onClose)
   const photoReason = form.damage.photoPending ? t('loaner.damage.photoPending') : null
   const disabledReason = photoReason ?? (form.reason.trim() === '' ? t('loaner.correction.reasonMissing') : null)
+  if (form.keptFee) return <LoanerFeeCorrectionNotice fee={form.keptFee} />
   return (
     <form className='space-y-4' noValidate onSubmit={form.handleSubmit}>
       <p className='text-sm text-muted-foreground' data-testid='loaner-correction-booking'>
         {getLoanerBookingCustomerLabel(booking)}
         {booking.returnedAt ? ` · ${formatDateTime(booking.returnedAt)}` : null}
       </p>
+      <LoanerTimeField id='correction-handed-over' label={t('loaner.time.handedOver')} time={form.handedOver} />
+      <LoanerTimeField id='correction-returned' label={t('loaner.time.returned')} time={form.returned} />
       <LoanerNumberField
         id='correction-odometer'
         label={t('loaner.odometer')}

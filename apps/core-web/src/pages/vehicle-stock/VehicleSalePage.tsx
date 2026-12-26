@@ -14,7 +14,7 @@ import {
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectOpenRecalls } from '@/pages/vehicles/vehicle-notice-model'
-import { useVehicleSale } from '@/api/vehicle-stock'
+import { useVehicleSale, type VehicleSale } from '@/api/vehicle-stock'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
@@ -29,9 +29,12 @@ import { useVehicleSaleAutosave, type VehicleSaleDraft } from './useVehicleSaleA
 import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
+import { VehicleSaleTradeInValue } from '@/components/vehicle-stock/trade-in-value/VehicleSaleTradeInValue'
 import { BuyerBlockNotice } from './buyer-block'
 import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
 import { confirmedVehicleSale } from './vehicle-sale-confirm'
+import { tradeInCredit } from '@/lib/vehicle-sale-trade-in'
+import { PurchaseLoanSection } from '@/components/vehicle-stock/loan/VehicleLoanSection'
 import { useVehicleSaleConfirmSummary } from './useVehicleSaleConfirmSummary'
 import { saleTax } from './sale-tax'
 import { saleTotal } from './vehicle-sale-lines'
@@ -200,6 +203,24 @@ function useConfirmedFinalize({
   }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded])
 }
 
+/** AUT-4601: until the bank sent the papers, selling this car carries a warning. */
+function VehicleSalePapersWarning({ sale }: { sale: VehicleSale | undefined }) {
+  const { t } = useTranslation('vehicleStock')
+  if (!sale?.loan_papers_missing) return null
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>{t('loan.papersMissing')}</AlertDescription>
+    </Alert>
+  )
+}
+
+/** What the trade-in takes off the price: the value less the bank's loan. */
+const tradeInBankAmount = (sale: VehicleSale | undefined) => sale?.trade_in_loan?.bank_amount
+
+function tradeInAllowanceAfterBank(tradeIn: TradeInSummary | null, sale: VehicleSale | undefined) {
+  return tradeIn ? tradeInCredit(tradeIn.purchase_price, sale?.trade_in_loan?.bank_amount) : undefined
+}
+
 function SaleChangedNotice({ show }: { show: boolean }) {
   const { t } = useTranslation('vehicleStock')
   if (!show) return null
@@ -266,11 +287,11 @@ function VehicleSaleView({
     vehicle,
     buyerId: person?.id,
     price: total,
-    tradeInAllowance: currentTradeIn?.purchase_price,
+    tradeInAllowance: tradeInAllowanceAfterBank(currentTradeIn, existing),
   })
   const { taxScheme, taxBlock } = saleTax(existing, vehicle)
   const openInternalOrder = existing?.open_internal_order?.order_number
-  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, deposit, openNotices, taxScheme, financing: existing?.financing })
+  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: tradeInBankAmount(existing), deposit, openNotices, taxScheme, financing: existing?.financing })
 
   useVehicleSaleRegistryActions({
     t,
@@ -338,6 +359,7 @@ function VehicleSaleView({
       <VehicleSaleTaxControls sale={existing} locked={locked} block={taxBlock} />
       <VehicleNoticeBanner vehicleId={vehicleId} />
       <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
+      <VehicleSalePapersWarning sale={existing} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">
@@ -367,8 +389,10 @@ function VehicleSaleView({
             purchase={tradeInPurchase}
             editable={!locked}
             customer={person}
+            bankAmount={tradeInBankAmount(existing)}
             onCurrentChange={setCurrentTradeIn}
           />
+          <PurchaseLoanSection purchase={tradeInPurchase} />
         </div>
         <div className="space-y-4">
           <label className="block space-y-1 text-sm">
@@ -419,6 +443,7 @@ function VehicleSaleView({
 
       <VehicleSaleTaxPreview sale={existing} vehicle={vehicle} />
       <VehicleSaleTradeInSummary sale={existing} />
+      <VehicleSaleTradeInValue sale={existing} draft={draft} tradeInRef={tradeInRef} reloadSale={reloadSale} onReload={onRefresh} />
       <RecordTasksCard type="vehicle_sale" id={existing?.id} />
       <VehicleSaleLeaveGuard draft={draft} tradeInRef={tradeInRef} locked={locked} />
     </div>

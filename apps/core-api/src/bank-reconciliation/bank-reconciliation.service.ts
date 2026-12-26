@@ -833,7 +833,11 @@ export class BankReconciliationService {
           select: BANK_PAYMENT_SELECT,
         },
         purchase_payments: {
-          where: { tenant_id: tenantId, cancelled_at: null },
+          where: {
+            tenant_id: tenantId,
+            cancelled_at: null,
+            vendor_credit_note_id: null,
+          },
           select: PURCHASE_PAYMENT_SELECT,
         },
       },

@@ -1,4 +1,5 @@
 import type { ImportEntityType } from '@prisma/client';
+import request from 'supertest';
 import { getImportTemplate } from '../src/import/import-entity-type.registry.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import {
@@ -148,6 +149,58 @@ describe('German export files (AUT-3481, e2e)', () => {
     ]);
   });
 
+  it('imports only usable customer country, e-mail and phone values (AUT-3489)', async () => {
+    const customer = {
+      'Kunden-Nr': 'K-1',
+      Vorname: 'Max',
+      Nachname: 'Muster',
+      'E-Mail': 'max@example.com',
+      Telefon: '01 2345678',
+      Land: 'D',
+    };
+    const job = await customers.dryRun([
+      customer,
+      {
+        ...customer,
+        'Kunden-Nr': 'K-2',
+        Vorname: 'Erika',
+        'E-Mail': 'keineemail',
+        Telefon: 'kein telefon',
+        Land: 'XX',
+      },
+      {
+        'Kunden-Nr': 'K-3',
+        Typ: 'GmbH',
+        Firmenname: 'Muster Bau GmbH',
+        Land: 'Schweiz',
+      },
+    ]);
+    expect(job.totals).toMatchObject({ create: 3, error: 0 });
+    await customers.applyJob(job.id);
+
+    const stored = await suite.prisma.customer.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    const byFirst = (name: string) =>
+      stored.find((entry) => entry.first_name === name);
+    expect(byFirst('Max')).toMatchObject({
+      email: 'max@example.com',
+      phone: '01 2345678',
+      address_country: 'DE',
+    });
+    // An unknown country is read like an empty cell: the company's country applies.
+    expect(byFirst('Erika')).toMatchObject({
+      email: null,
+      phone: null,
+      address_country: 'AT',
+    });
+    expect(byFirst('')).toMatchObject({
+      type: 'COMPANY',
+      company_name: 'Muster Bau GmbH',
+      address_country: 'CH',
+    });
+  });
+
   it('imports a tyre set with German words, German days and wheel columns', async () => {
     const custJob = await customers.dryRun([
       { 'Kunden-Nr': 'K-1', Vorname: 'Max', Nachname: 'Muster' },
@@ -190,5 +243,52 @@ describe('German export files (AUT-3481, e2e)', () => {
       dot_codes: ['1024'],
       stored_since: new Date(`${storedSince}T00:00:00.000Z`),
     });
+  });
+
+  it('refuses a file with an unclosed quote and names the line', async () => {
+    const response = await request(suite.app.getHttpServer())
+      .post('/api/imports')
+      .set('Authorization', `Bearer ${suite.token}`)
+      .field('entityType', 'CUSTOMER')
+      .field('sourceSystem', SOURCE)
+      .field('mapping', JSON.stringify(germanColumns('CUSTOMER').mapping))
+      .attach(
+        'file',
+        Buffer.from('Kunden-Nr;Vorname;Nachname\nK-1;"Jörg;Groß\nK-2;A;B\n'),
+        'synthetic-import.csv',
+      )
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      code: 'IMPORT_CSV_UNCLOSED_QUOTE',
+      line: 2,
+    });
+    expect(
+      await suite.prisma.importJob.count({
+        where: { tenant_id: suite.tenant.tenantId },
+      }),
+    ).toBe(0);
+  });
+
+  it('warns on each row with too few or too many columns', async () => {
+    const job = await customers.dryRun(
+      Buffer.from(
+        'Kunden-Nr;Vorname;Nachname\nK-1;Max;Muster\nK-2;Max\nK-3;"Max\nMoritz";Muster;extra\n',
+      ),
+    );
+
+    expect(job.totals).toMatchObject({ rows: 3 });
+    const rows = await customers.rowsOf(job.id);
+    expect(
+      rows.map((row) =>
+        row.warnings
+          .filter((issue) => issue.code === 'IMPORT_CSV_COLUMN_COUNT')
+          .map((issue) => issue.params),
+      ),
+    ).toEqual([
+      [],
+      [{ actual: '2', expected: '3' }],
+      [{ actual: '4', expected: '3' }],
+    ]);
   });
 });

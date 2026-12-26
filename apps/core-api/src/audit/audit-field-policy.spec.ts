@@ -105,6 +105,10 @@ describe('audit field policy (AUT-2667)', () => {
         }
       }
       expect(AUDIT_DENIED_FIELDS.Vehicle).toContain('reservation_note');
+      for (const field of ['deposit_note', 'cancel_reason']) {
+        expect(isAuditFieldAllowed('VehicleOrder', field)).toBe(false);
+      }
+      expect(isAuditFieldAllowed('VehicleOrder', 'customer_id')).toBe(true);
     });
   });
 

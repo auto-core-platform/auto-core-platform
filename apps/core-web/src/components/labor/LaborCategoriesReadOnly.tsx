@@ -22,7 +22,7 @@ export function LaborCategoriesReadOnly() {
         <SettingsTabLoadingState label={t("labor.categories.loading")} />
       ) : rows.length === 0 ? (
         <Empty>
-          <EmptyDescription>{t("labor.categories.empty")}</EmptyDescription>
+          <EmptyDescription>{t("labor.categories.emptyReadOnly")}</EmptyDescription>
         </Empty>
       ) : (
         <ul className="divide-y rounded-md border" data-testid="labor-categories-read-only">

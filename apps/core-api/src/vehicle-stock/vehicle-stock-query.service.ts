@@ -136,6 +136,12 @@ const VEHICLE_LIST_INCLUDE = {
   },
   // Cover photo: the list shows it as a small thumbnail.
   media: { where: { is_cover: true }, select: { id: true }, take: 1 },
+  // AUT-4603: an open finding of the arrival check: the car is not deliverable.
+  arrivalChecks: {
+    where: { has_findings: true, cleared_at: null },
+    select: { id: true },
+    take: 1,
+  },
   // Open campaigns and recalls: the list flags vehicles that must not be handed over yet.
   _count: {
     select: {
@@ -394,12 +400,17 @@ export function mapDraftVehiclePurchase(
   };
 }
 
+/** Only true is sent: a car without open findings carries no flag. */
+function notDeliverableFlag(openChecks: readonly unknown[] | undefined) {
+  return openChecks?.length ? { not_deliverable: true } : {};
+}
+
 export function mapStockVehicle(
   vehicle: Prisma.VehicleGetPayload<{
     include: typeof VEHICLE_LIST_INCLUDE;
   }>,
 ) {
-  const { _count, listings, media, ...row } = vehicle;
+  const { _count, listings, media, arrivalChecks, ...row } = vehicle;
   return {
     ...stripVehicleIdentityResolutionState(row),
     listing_price_gross_eur: listings[0]?.price_gross_eur ?? null,
@@ -408,6 +419,7 @@ export function mapStockVehicle(
     created_at: null,
     open_notice_count: _count.notices,
     cover_photo_id: media[0]?.id ?? null,
+    ...notDeliverableFlag(arrivalChecks),
   };
 }
 
@@ -712,6 +724,7 @@ export class VehicleStockQueryService {
           orderBy: { createdAt: 'desc' },
           take: 10,
         },
+        arrivalChecks: VEHICLE_LIST_INCLUDE.arrivalChecks,
       },
     });
     if (!vehicle) {
@@ -768,8 +781,10 @@ export class VehicleStockQueryService {
       const name = customerDisplayName(customer);
       if (name) customerNames.set(customer.id, name);
     }
+    const { arrivalChecks, ...row } = vehicle;
     return {
-      ...stripVehicleIdentityResolutionState(vehicle),
+      ...stripVehicleIdentityResolutionState(row),
+      ...notDeliverableFlag(arrivalChecks),
       ...heldDepositFields(heldDeposit),
       loaner_bookings: loanerBookings,
       reservation_history: mapReservationHistory(

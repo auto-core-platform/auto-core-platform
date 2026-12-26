@@ -24,6 +24,75 @@ describe('datev-serializer', () => {
     isEnabled: true,
   };
 
+  describe('supplier bill with its own posting date (AUT-4613)', () => {
+    function fieldsOf(
+      documentDate: string,
+      postingDate: string | undefined,
+      serializerParams: Record<string, unknown> = {},
+    ) {
+      const result = serializeDatevBuchungsstapel({
+        profile: { ...profile, serializerParams },
+        dateFrom: '2027-01-01',
+        dateTo: '2027-01-31',
+        createdAt: new Date('2027-02-01T10:00:00.000Z'),
+        rows: [
+          {
+            documentId: 'bill-1',
+            documentKind: 'PURCHASE_INVOICE',
+            documentNumber: 'ER-1',
+            documentDate,
+            postingDate,
+            lineId: 'line-1',
+            polarity: 'H',
+            net: '100.00',
+            tax: '19.00',
+            taxRate: '19.00',
+            gross: '119.00',
+            debtorAccount: '70001',
+            revenueAccount: '3400',
+            buKey: '9',
+            bookingText: 'ER ER-1',
+          },
+        ],
+      });
+      const fields = result.csvText.split('\r\n')[2].split(';');
+      return {
+        belegdatum: fields[9],
+        leistungsdatum: fields[114],
+        steuerperiode: fields[115],
+      };
+    }
+    const on = { datev: { writeSupplyPeriod: true } };
+
+    it('keeps the bill date as Belegdatum and writes no posting day by default', () => {
+      expect(fieldsOf('2027-01-28', '2027-02-01')).toEqual({
+        belegdatum: '2801',
+        leistungsdatum: '',
+        steuerperiode: '',
+      });
+    });
+
+    it('writes both dates when the profile writes supply and tax period', () => {
+      expect(fieldsOf('2027-01-28', '2027-02-01', on)).toEqual({
+        belegdatum: '2801',
+        leistungsdatum: '28012027',
+        steuerperiode: '01022027',
+      });
+    });
+
+    it('leaves the fields empty for a bill posted in its own month', () => {
+      expect(fieldsOf('2027-01-28', undefined, on)).toEqual({
+        belegdatum: '2801',
+        leistungsdatum: '',
+        steuerperiode: '',
+      });
+    });
+
+    it('writes the posting day as Belegdatum for a bill of the year before, which the file could not tell apart', () => {
+      expect(fieldsOf('2026-12-28', '2027-01-02').belegdatum).toBe('0201');
+    });
+  });
+
   it('serializes pinned Buchungsstapel format with CRLF, semicolons and decimal comma', () => {
     const createdAt = new Date('2026-01-15T10:04:04.000Z');
     const result = serializeDatevBuchungsstapel({

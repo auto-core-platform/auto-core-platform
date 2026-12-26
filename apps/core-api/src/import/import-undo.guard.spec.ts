@@ -173,6 +173,20 @@ describe('import-undo.guard', () => {
       );
     });
 
+    it.each(['vehicleOrder', 'vehicleOrderCustomerChange'] as const)(
+      'returns BLOCKED when a %s names the customer (AUT-4548)',
+      async (model) => {
+        mockCustomer();
+        mockRows(client, model, [{ id: 'vo-1', customer_id: 'cust-1' }]);
+
+        const results = await checkCustomer();
+
+        expect(results.get('cust-1')?.reason).toBe(
+          UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_ORDER,
+        );
+      },
+    );
+
     it('keeps the first blocking reference when several exist', async () => {
       mockCustomer();
       mockRows(client, 'salesOrder', [{ id: 'so-1', customer_id: 'cust-1' }]);

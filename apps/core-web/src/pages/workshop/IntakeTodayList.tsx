@@ -64,6 +64,11 @@ function IntakeTodayRowContent({ row, showDate }: { row: IntakeTodayRow; showDat
   )
 }
 
+/** A second visit is not accepted again: its arrival is checked in on the order (AUT-4621). */
+function canBeAccepted(row: IntakeTodayRow): boolean {
+  return Boolean(row.customerId && row.vehicleId) && !row.secondVisit
+}
+
 /** An open appointment is accepted via the service dialog (SCHEDULED -> INTAKE); everything else opens the order. */
 function IntakeTodayRowItem({ row, showDate, onAccept }: { row: IntakeTodayRow; showDate: boolean; onAccept?: (row: IntakeTodayRow) => void }) {
   const { t } = useTranslation('workshop')
@@ -113,7 +118,7 @@ function IntakeTodaySection({
         ) : (
           <ul className="divide-y">
             {rows.map((row) => (
-              <IntakeTodayRowItem key={row.orderId} row={row} showDate={showDate} onAccept={row.customerId && row.vehicleId ? onAccept : undefined} />
+              <IntakeTodayRowItem key={row.orderId} row={row} showDate={showDate} onAccept={canBeAccepted(row) ? onAccept : undefined} />
             ))}
           </ul>
         )}

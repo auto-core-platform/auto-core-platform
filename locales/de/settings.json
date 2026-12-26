@@ -186,6 +186,8 @@
       "toggleHint": "Pro Kostenträger und Empfänger entsteht eine eigene Rechnung mit eigener Nummer. Interne Arbeit bekommt keine Rechnung. Nur der Inhaber kann das ändern.",
       "ownerOnly": "Nur Inhaber",
       "payers": {
+        "company": "Firma",
+        "allCompanies": "Alle Firmen",
         "title": "Empfänger Garantie und Kulanz",
         "info": "Diesen Empfänger (z. B. Importeur) bekommen Garantie- und Kulanzpositionen. Eine Marke hat Vorrang vor „Alle Marken“. Ohne Empfänger ist die Rechnung gesperrt.",
         "bearer": "Kostenträger",
@@ -674,6 +676,7 @@
     "searchPlaceholder": "API-Schlüssel suchen…",
     "emptyState": "Noch keine API-Schlüssel vorhanden. Legen Sie einen an, um eine Integration anzubinden.",
     "unknownCreator": "Unbekannter Ersteller",
+    "createdByLocked": "Angelegt von {{user}} (gesperrt)",
     "never": "Nie",
     "columns": {
       "name": "Name",
@@ -1561,6 +1564,7 @@
       "title": "Arbeitskategorien",
       "loading": "Kategorien werden geladen…",
       "empty": "Keine Kategorien vorhanden. Mit Formular anlegen.",
+      "emptyReadOnly": "Keine Kategorien",
       "notSet": "Nicht festgelegt",
       "invalidRate": "Ungültiges Format für den Stundensatz",
       "invalidCostRate": "Ungültiges Format für den Kostensatz",
@@ -2058,6 +2062,12 @@
       "deactivate": "Mitglied deaktivieren",
       "reactivate": "Mitglied reaktivieren",
       "resendInvite": "Einladung erneut senden",
+      "apiKeys": {
+        "active_one": "Diese Person hat {{count}} aktiven API-Schlüssel angelegt.",
+        "active_other": "Diese Person hat {{count}} aktive API-Schlüssel angelegt.",
+        "loadFailed": "API-Schlüssel nicht prüfbar.",
+        "review": "Jetzt prüfen"
+      },
       "lock": {
         "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
         "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."
@@ -2689,6 +2699,7 @@
         "WRITE_OFF": "Ausbuchung",
         "VEHICLE_PURCHASE": "Fahrzeugankauf",
         "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
+        "VEHICLE_TRADE_IN_CORRECTION": "Korrektur Inzahlungnahme",
         "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
         "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug",
         "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",
@@ -3109,6 +3120,7 @@
           "DOWNSTREAM_PURCHASE_ORDER": "Mit Einkaufsbestellung verknüpft",
           "DOWNSTREAM_SALES_ORDER": "Mit Kundenauftrag verknüpft",
           "DOWNSTREAM_VEHICLE_SALE": "Mit Fahrzeugverkauf verknüpft",
+          "DOWNSTREAM_VEHICLE_ORDER": "Mit Fahrzeugbestellung verknüpft",
           "DOWNSTREAM_VEHICLE_PURCHASE": "Mit Fahrzeugankauf verknüpft",
           "DOWNSTREAM_LOANER_BOOKING": "Mit Ersatzfahrzeug-Buchung verknüpft",
           "DOWNSTREAM_CUSTOMER_CONSENT": "Mit Datenschutzeinwilligung verknüpft",

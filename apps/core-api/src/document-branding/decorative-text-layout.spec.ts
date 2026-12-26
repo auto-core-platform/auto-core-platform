@@ -1,5 +1,4 @@
 import {
-  FOOTER_DECORATIVE_WIDTH_MM,
   HEADER_DECORATIVE_WIDTH_MM,
   wrapAndEllipsizeDecorativeText,
 } from './decorative-text-layout.js';
@@ -26,19 +25,6 @@ describe('wrapAndEllipsizeDecorativeText', () => {
     expect(result.lines).toHaveLength(2);
     expect(result.lines[0]).toMatch(/^Workshop & North/);
     expect(result.lines[1]).toMatch(/…$/);
-    expect(result.truncated).toBe(true);
-  });
-
-  it('keeps one measured footer line and appends an ellipsis when it overflows', () => {
-    const result = wrapAndEllipsizeDecorativeText(
-      'Service footer '.repeat(12),
-      FOOTER_DECORATIVE_WIDTH_MM,
-      1,
-    );
-
-    expect(result.lines).toHaveLength(1);
-    expect(result.lines[0]).toMatch(/^Service footer/);
-    expect(result.lines[0]).toMatch(/…$/);
     expect(result.truncated).toBe(true);
   });
 });

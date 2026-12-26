@@ -1,6 +1,5 @@
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { useChangeVehicleOrderDate, type ChangeVehicleOrderDateInput, type VehicleOrder } from '@/api/vehicle-orders'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
@@ -16,8 +15,8 @@ import type { EntityActionDefinition } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleOrderDateAction } from '@/features/actions/vehicle-order-actions'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime, formatIsoDateOnlyLocalized } from '@/lib/format/display'
+import { saveAndClose } from './saveAndClose'
 
 type Kind = ChangeVehicleOrderDateInput['kind']
 
@@ -43,14 +42,12 @@ function DateDialog({ order, kind, onClose }: { order: VehicleOrder; kind: Kind;
   const missingKey = missingInput(date, needsReason, reason)
   const missing = missingKey ? t(missingKey) : null
 
-  const submit = async () => {
-    try {
-      await change.mutateAsync({ id: order.id, data: { kind, date, reason: reason.trim() || undefined } })
-      onClose()
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('orders.saveFailed')))
-    }
-  }
+  const submit = () =>
+    saveAndClose(
+      () => change.mutateAsync({ id: order.id, data: { kind, date, reason: reason.trim() || undefined } }),
+      onClose,
+      t('orders.saveFailed'),
+    )
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>

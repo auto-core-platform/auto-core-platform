@@ -444,8 +444,8 @@ test.describe('Online booking settings (AUT-1147)', () => {
     })
   }
 
-  test('Scenario 1: WHEN an advisor creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: true, role: 'SALES' })
+  test('Scenario 1: WHEN an admin creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'ADMIN' })
     await mockSettingsBootstrap(page)
     await mockOnlineBooking(page, { enabled: true })
 
@@ -453,7 +453,6 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await page.goto('/settings/online-booking')
     await expect(page.getByTestId('online-booking-types')).toBeVisible()
     await expect(page.getByText('Keine Terminarten')).toBeVisible()
-    await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeDisabled()
 
     await page.getByRole('button', { name: 'Terminart', exact: true }).click()
     await page.getByLabel('Name').fill('§57a')
@@ -465,7 +464,28 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await expect(list.getByText('§57a', { exact: true })).toBeVisible()
     await expect(list.getByText('60 Min.')).toBeVisible()
     await expectNoOverflow(page)
-    await attach(page, testInfo, 'online-booking-advisor-created-type-de-375')
+    await attach(page, testInfo, 'online-booking-admin-created-type-de-375')
+  })
+
+  test('AUT-3453: WHEN an advisor opens online booking THEN the types are listed without any change button', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+    const errors = watchBrowserErrors(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    const list = page.getByTestId('online-booking-types')
+    await expect(list.getByText('§57a-Begutachtung')).toBeVisible()
+    await expect(page.getByTestId('settings-read-only-hint')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeDisabled()
+    for (const name of ['Terminart', 'Bearbeiten', 'Deaktivieren']) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
+    }
+    await expectNoOverflow(page)
+    expect(errors).toEqual([])
+    await list.scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'online-booking-advisor-read-only-types-de-375')
   })
 
   test('AUT-2182: WHEN the active site has no link THEN every site is listed and the link can be created', async ({ page }, testInfo) => {
@@ -507,7 +527,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
   })
 
   test('AUT-2184: WHEN a type has 45 minutes THEN list and dialog show the 60 minutes customers see', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: true, role: 'SALES' })
+    await setFlags(page, { enabled: true, role: 'ADMIN' })
     await mockSettingsBootstrap(page)
     await mockOnlineBooking(page, {
       enabled: true,
@@ -529,7 +549,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
   })
 
   test('AUT-2617: WHEN the duration matches the grid THEN the dialog shows no grid hint', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: true, role: 'SALES' })
+    await setFlags(page, { enabled: true, role: 'ADMIN' })
     await mockSettingsBootstrap(page)
     await mockOnlineBooking(page, {
       enabled: true,
@@ -545,7 +565,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
   })
 
   test('AUT-2184: WHEN the duration is 0 THEN a field hint names the allowed range', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: true, role: 'SALES' })
+    await setFlags(page, { enabled: true, role: 'ADMIN' })
     await mockSettingsBootstrap(page)
     await mockOnlineBooking(page, { enabled: true })
 
@@ -562,7 +582,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
   })
 
   test('AUT-2153: WHEN a type requires an alignment rig THEN the choice is saved with the type', async ({ page }, testInfo) => {
-    await setFlags(page, { enabled: true, role: 'SALES' })
+    await setFlags(page, { enabled: true, role: 'ADMIN' })
     await mockSettingsBootstrap(page)
     await mockOnlineBooking(page, { enabled: true })
 

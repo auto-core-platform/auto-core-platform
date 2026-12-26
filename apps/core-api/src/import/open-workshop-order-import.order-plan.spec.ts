@@ -208,14 +208,24 @@ describe('planOpenOrderRow', () => {
     });
   });
 
-  it('lets a blocked or incomplete bill-to in with a warning, not a blocked customer', () => {
+  it('refuses a fully blocked customer or bill-to and only warns for an invoicing block', () => {
     const ctx = context({
       customers: new Map([
         ['C001', customer('c-1')],
         ['C002', customer('c-2', { block_level: 'ALL', address_street: null })],
+        [
+          'C003',
+          customer('c-3', { block_level: 'INVOICING', address_street: null }),
+        ],
       ]),
     });
     expect(plan({ bill_to_external_id: 'C002' }, ctx)).toMatchObject({
+      action: 'ERROR',
+      codes: expect.arrayContaining(['CUSTOMER_BLOCKED_ORDERS']) as string[],
+    });
+    expect(
+      plan({ external_id: 'O003', bill_to_external_id: 'C003' }, ctx),
+    ).toMatchObject({
       action: 'CREATE',
       codes: ['CUSTOMER_IDENTITY_INCOMPLETE', 'CUSTOMER_BLOCKED_INVOICING'],
     });

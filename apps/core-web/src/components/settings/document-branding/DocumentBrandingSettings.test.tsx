@@ -416,7 +416,6 @@ describe("DocumentBrandingSettings", () => {
   it("translates preview warnings instead of showing the code", () => {
     fixtures.previewWarnings = [
       "HEADER_TEXT_MAY_BE_CLIPPED",
-      "FOOTER_TEXT_MAY_BE_CLIPPED",
       "SOME_FUTURE_WARNING",
     ];
     render(<DocumentBrandingSettings entity={entity} />);
@@ -426,9 +425,6 @@ describe("DocumentBrandingSettings", () => {
     });
     expect(warnings.textContent).toContain(
       deEnums.documentBrandPreviewWarning.HEADER_TEXT_MAY_BE_CLIPPED,
-    );
-    expect(warnings.textContent).toContain(
-      deEnums.documentBrandPreviewWarning.FOOTER_TEXT_MAY_BE_CLIPPED,
     );
     expect(warnings.textContent).toContain(
       deEnums.documentBrandPreviewWarning.generic,

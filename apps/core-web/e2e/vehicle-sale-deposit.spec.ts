@@ -153,3 +153,72 @@ test.describe('Cancelling a sale draft (375)', () => {
     await shot(page, testInfo, 'sale-cancel-dialog-de-375');
   });
 });
+
+/** AUT-4602: a trade-in that is worse than described when it is handed over. */
+test.describe('Trade-in value at the handover (375)', () => {
+  // Tall, so that the whole card is captured without the sticky bars over it.
+  test.use({ viewport: { width: 375, height: 2600 } });
+
+  test('WHEN the customer signs the new value on screen THEN the open amount and statement are shown', async ({ page }, testInfo) => {
+    const tradeInPurchase = {
+      id: 'purchase-1', purchase_number: 'VP-2026-0001', status: 'DRAFT', vin: 'TRDNB000000000001',
+      make: 'Skoda', model: 'Octavia', year: 2019, mileage: 60000, first_registration_date: '2019-03-01',
+      plate: null, color: null, purchase_price: '8000.00',
+    };
+    const proposal = {
+      id: 'reval-1', kind: 'NEW_VALUE', status: 'PROPOSED', old_value: '8000.00', new_value: '6800.00',
+      difference: '1200.00', reason: 'Hagelschaden', photo_count: 2, signed: false,
+      created_at: '2026-01-08T09:00:00.000Z', applied_at: null, invoiced: false, loan_split: null,
+    };
+    let signed = false;
+    const state = () => ({
+      sale_status: 'INVOICED', blocked_code: null, invoice_number: 'RE-1', open_amount: signed ? '8200.00' : '7000.00',
+      trade_in: {
+        purchase_id: 'purchase-1', received: false, vehicle_label: '2019 Skoda Octavia',
+        value: signed ? '6800.00' : '8000.00', agreed_mileage: 60000, agreed_condition: 'keine Schäden',
+        valid_until: null, arrival_mileage: 72000, arrival_condition: 'Hagelschaden', mileage_difference: 12000,
+        loan_split: null,
+      },
+      revaluations: [
+        signed ? { ...proposal, status: 'APPLIED', signed: true, invoiced: true, applied_at: '2026-01-08T10:00:00.000Z' } : proposal,
+      ],
+    });
+    await mockSale(
+      page,
+      () => sale({ status: 'INVOICED', reservation_deposit: null, trade_in_purchase: tradeInPurchase }),
+      { ...reservedVehicle, reservation_deposit: null },
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in-value`), (route) =>
+      json(route, state()),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in-value/proposals/reval-1/signature`),
+      (route) => {
+        signed = true;
+        return json(route, state(), 201);
+      },
+    );
+    await open(page, `/vehicle-stock/sales/${SALE_ID}`);
+
+    const card = page.getByTestId('trade-in-value');
+    await expect(card.getByTestId('trade-in-mileage-hint')).toContainText('+12.000 km');
+    await expect(card.getByTestId('trade-in-pending-proposal')).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('trade-in-value-proposal-de-375', { body: await card.screenshot(), contentType: 'image/png' });
+
+    const canvas = card.getByTestId('trade-in-signature-canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + 20, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + 80, { steps: 5 });
+    await page.mouse.up();
+    await card.getByRole('button', { name: deVehicleStock.tradeInValue.signature.apply }).click();
+
+    await expect(card.getByTestId('trade-in-open-amount')).toContainText('8.200,00');
+    await expect(card.getByRole('button', { name: deVehicleStock.tradeInValue.statement.download })).toBeVisible();
+    // The success toast slides in from past the edge; the page is checked once it has settled.
+    await expect(() => expectNoPageScroll(page)).toPass();
+    await testInfo.attach('trade-in-value-applied-de-375', { body: await card.screenshot(), contentType: 'image/png' });
+  });
+});

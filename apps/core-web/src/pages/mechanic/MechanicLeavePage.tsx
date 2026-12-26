@@ -87,7 +87,7 @@ function CancelDialog({
                   employeeName: booking.employee?.name ?? employeeName,
                   startOn: booking.startOn,
                   endOn: booking.endOn,
-                  minutesCharged: booking.minutesCharged,
+                  minutesCharged: booking.minutesCharged ?? 0,
                   avgMinutesPerWorkday,
                   leaveType: booking.leaveType,
                 })

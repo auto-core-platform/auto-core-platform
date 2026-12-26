@@ -223,7 +223,7 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
       .expect(403);
     await api('patch', `/api/labor/categories/${categoryId}`, sales)
       .send({ sort_order: 3 })
-      .expect(200);
+      .expect(403); // AUT-3453: SALES only reads labor categories
   });
 
   it('WHEN a member without the cost right adds an operation line THEN the rate is stored but not returned', async () => {

@@ -972,6 +972,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/posting-lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lock day that applies to the posting date of a supplier document */
+        get: operations["PurchaseInvoiceController_postingLock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/capped-count": {
         parameters: {
             query?: never;
@@ -1105,6 +1122,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/return-to-vendor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return a wrong draft bill to the supplier with a reason */
+        post: operations["PurchaseInvoiceController_returnToVendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/copy-as-draft": {
         parameters: {
             query?: never;
@@ -1197,6 +1231,23 @@ export interface paths {
         put?: never;
         /** Record a supplier credit note with its document (PDF, JPG, PNG) */
         post: operations["VendorCreditNoteController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/expected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credits expected from complaints and not yet covered (AUT-4594) */
+        get: operations["VendorCreditNoteController_expected"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1649,7 +1700,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get accounting profile for a legal entity (OWNER/ADMIN) */
+        /** Get accounting profile for a legal entity (OWNER/ADMIN/ACCOUNTING) */
         get: operations["LegalEntityController_getAccountingProfile"];
         put?: never;
         post?: never;
@@ -2403,6 +2454,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["InvoicesController_getOrderCostBearers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/workshop-orders/{orderId}/payer-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_getWarrantyPayerOptions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3994,6 +4061,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["BankReconciliationController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/collective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BankReconciliationController_collectiveOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bank-reconciliation/transactions/{id}/confirm-collective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BankReconciliationController_confirmCollective"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5754,6 +5853,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/car-away": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopCarAwayController_getState"];
+        put?: never;
+        post: operations["WorkshopCarAwayController_takeAway"];
+        delete: operations["WorkshopCarAwayController_undo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/car-away/arrival": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopCarAwayController_recordArrival"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/payer-approval": {
         parameters: {
             query?: never;
@@ -6627,6 +6758,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-orders/{id}/customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["VehicleOrderController_setCustomer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_reopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_uploadDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleOrderController_downloadDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-orders/{id}/copy": {
         parameters: {
             query?: never;
@@ -6788,6 +6999,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-purchase-payables/{id}/loan/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the payment to the bank; ACP moves no money (AUT-4601) */
+        post: operations["VehiclePayableController_payBank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchase-payables/{id}/payments/{paymentId}/cancel": {
         parameters: {
             query?: never;
@@ -6814,6 +7042,55 @@ export interface paths {
         get: operations["VehiclePayableController_downloadContract"];
         put?: never;
         post: operations["VehiclePayableController_uploadContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/loan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open financing of the car (AUT-4601) */
+        get: operations["VehicleLoanController_view"];
+        put: operations["VehicleLoanController_save"];
+        post?: never;
+        delete: operations["VehicleLoanController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/loan/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleLoanController_papers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/loan/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleLoanController_downloadLetter"];
+        put?: never;
+        post: operations["VehicleLoanController_uploadLetter"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7103,6 +7380,118 @@ export interface paths {
         get: operations["VehicleSaleController_getKaufvertragPdf"];
         put?: never;
         post: operations["VehicleSaleController_generateKaufvertragPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/arrival": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["TradeInRevaluationController_saveArrival"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_propose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/proposals/{revaluationId}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/take-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_takeOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/revaluations/{revaluationId}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/statement/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getStatement"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7407,6 +7796,150 @@ export interface paths {
         post?: never;
         /** Delete a vehicle stock photo */
         delete: operations["VehicleMediaController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_listClaims"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/damages/{damageId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_damagePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/vehicle/{vehicleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_forVehicle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleArrivalController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/{id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleArrivalController_clear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/{id}/repair-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleArrivalController_linkRepairOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/claims/{claimId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["VehicleArrivalController_updateClaim"];
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/claims/{claimId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleArrivalController_recordRefund"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -15552,6 +16085,8 @@ export interface components {
             phone?: string | null;
             /** @description Our customer number at this supplier (AUT-1831) */
             own_customer_number?: string | null;
+            /** @description Days until an open transport claim is followed up (AUT-4603) */
+            claim_follow_up_days?: number | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
             bic?: string | null;
@@ -15758,6 +16293,8 @@ export interface components {
         CancelPurchaseOrderDto: {
             /** @description Why the order is cancelled (mandatory). Shown in the order history with the user. */
             reason: string;
+            /** @description Opens a complaint for goods a posted bill waits for and that are now cancelled. */
+            complaintForBilledGoods?: boolean;
         };
         SendPurchaseOrderDto: {
             /** @description Recipient address. Defaults to the vendor e-mail on the purchase order. */
@@ -15840,6 +16377,8 @@ export interface components {
              * @example 25.5
              */
             unitCost?: number;
+            /** @description Opens a complaint for billed goods that a lower quantity cancels. */
+            complaintForBilledGoods?: boolean;
         };
         ReplacementArticleDto: {
             catalogItemId: string;
@@ -15898,6 +16437,8 @@ export interface components {
              * @enum {string}
              */
             priceDecision?: "KEEP" | "NEW";
+            /** @description Opens the complaint for replaced goods that are billed but not delivered (AUT-4594). */
+            complaintForBilledGoods?: boolean;
         };
         /** @enum {string} */
         PurchaseTaxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
@@ -15923,6 +16464,8 @@ export interface components {
             vendorInvoiceNumber: string;
             invoiceDate: string;
             dueDate: string;
+            /** @description Posting date, not before the bill date. Omit to keep, null for the default: the bill date, or the first open day when that is locked. */
+            postingDate?: string | null;
             skontoDeadline?: string | null;
             skontoPercent?: number | null;
             /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
@@ -15942,6 +16485,8 @@ export interface components {
             unit_cost: string | null;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
+        /** @enum {string} */
+        PurchaseShortageChoice: "GOODS_FOLLOW" | "COMPLAINT";
         PurchaseInvoiceLineResponseDto: {
             id: string;
             purchase_invoice_id: string;
@@ -15957,6 +16502,12 @@ export interface components {
             export_tax_rate?: number | null;
             /** @example 10.00 */
             line_total: string;
+            /**
+             * @description Billed goods of this line that are not delivered yet.
+             * @example 4
+             */
+            missing_quantity?: string;
+            shortage_choice?: components["schemas"]["PurchaseShortageChoice"] | null;
         };
         PurchaseInvoicePaymentUserDto: {
             id: string;
@@ -16000,6 +16551,15 @@ export interface components {
             /** Format: date-time */
             invoice_date?: string;
         };
+        PurchaseInvoiceDifferenceDto: {
+            purchaseOrderItemId: string;
+            description: string;
+            /** @example 4 */
+            shortageQuantity: string;
+            /** @example 2.00 */
+            priceExcess: string;
+            goodsCanFollow: boolean;
+        };
         PurchaseInvoiceResponseDto: {
             id: string;
             vendor_id: string;
@@ -16012,6 +16572,11 @@ export interface components {
             status: components["schemas"]["PurchaseInvoiceStatus"];
             /** Format: date-time */
             invoice_date: string;
+            /**
+             * Format: date-time
+             * @description AUT-4613 posting date; null = the bill date.
+             */
+            posting_date?: string | null;
             /** Format: date-time */
             due_date: string;
             skonto_deadline?: string | null;
@@ -16059,6 +16624,17 @@ export interface components {
             reversals?: components["schemas"]["PurchaseInvoiceRefDto"][];
             /** Format: date-time */
             createdAt: string;
+            /** @description Billed goods are not delivered yet (list rows only). */
+            has_missing_goods?: boolean;
+            /** @description Differences a draft must decide before posting (detail). */
+            differences?: components["schemas"]["PurchaseInvoiceDifferenceDto"][];
+            /** @example 48.00 */
+            expected_credit_total?: string;
+            /**
+             * @description Expected credit no supplier credit covers yet (detail).
+             * @example 48.00
+             */
+            expected_credit_open?: string;
         };
         PurchaseTaxPolicyResponseDto: {
             /** @enum {string} */
@@ -16067,6 +16643,13 @@ export interface components {
             allowedRates: number[];
             /** @description Standard rate preselected for new lines. */
             defaultRate: number;
+        };
+        PurchasePostingLockResponseDto: {
+            /**
+             * @description Last locked day (yyyy-MM-dd), or null when nothing is locked.
+             * @example 2026-01-31
+             */
+            lockDay: string | null;
         };
         PurchaseInvoiceSummaryBucketDto: {
             count: number;
@@ -16092,9 +16675,23 @@ export interface components {
             /** Format: uuid */
             legalEntityId: string;
         };
+        /**
+         * @description Billed above the order price: accept it, or a complaint.
+         * @enum {string}
+         */
+        PurchasePriceChoice: "ACCEPTED" | "COMPLAINT";
+        PurchaseInvoiceDifferenceChoiceDto: {
+            /** Format: uuid */
+            purchaseOrderItemId: string;
+            /** @description Billed but not delivered: the goods follow, or a complaint. */
+            shortageChoice?: components["schemas"]["PurchaseShortageChoice"];
+            /** @description Billed above the order price: accept it, or a complaint. */
+            priceChoice?: components["schemas"]["PurchasePriceChoice"];
+        };
         PostPurchaseInvoiceDto: {
             /** @description Confirms posting although the bill total differs from the document total. */
             acknowledgeTotalDifference?: boolean;
+            differences?: components["schemas"]["PurchaseInvoiceDifferenceChoiceDto"][];
         };
         CancelPurchaseInvoiceDto: {
             /** @description Why the posted bill is reversed. */
@@ -16110,6 +16707,9 @@ export interface components {
              * @description Why the counter-entry is created.
              * @example Zahlendreher im gesperrten Monat
              */
+            reason: string;
+        };
+        ReturnPurchaseInvoiceDto: {
             reason: string;
         };
         RecordPurchaseInvoicePaymentDto: {
@@ -16150,6 +16750,8 @@ export interface components {
             quantityReceived: number;
             quantityInvoiced: number;
             quantityPending: number;
+            /** @description Ordered, not yet delivered and not billed (bill before goods). */
+            quantityAwaited: number;
             /** @description Order unit cost; null while the order line has no price. */
             lastUnitCost: number | null;
             /** @description Received without a price: lastUnitCost is only an estimate until a bill sets it. */
@@ -16166,6 +16768,11 @@ export interface components {
             credit_number: string;
             /** Format: date-time */
             credit_date: string;
+            /**
+             * Format: date-time
+             * @description AUT-4613 posting date; null = the credit date.
+             */
+            posting_date: string | null;
             /** @description Decimal string */
             total_amount: string;
             /** @description Decimal string, not yet offset */
@@ -16191,6 +16798,17 @@ export interface components {
             /** @description Decimal string: open credit of all matching notes, not only of this page */
             open_total: string;
         };
+        ExpectedSupplierCreditDto: {
+            purchase_invoice_id: string;
+            purchase_invoice_number: string;
+            vendor_id: string;
+            vendor_name: string;
+            /** @example 48.00 */
+            open_amount: string;
+        };
+        ExpectedSupplierCreditListDto: {
+            data: components["schemas"]["ExpectedSupplierCreditDto"][];
+        };
         CreateVendorCreditNoteDto: {
             vendorId: string;
             /** @description Bill the credit note belongs to. */
@@ -16199,6 +16817,11 @@ export interface components {
             creditNumber: string;
             /** @example 2026-12-19 */
             creditDate: string;
+            /**
+             * @description Posting date, not before the credit date. Omit for the default: the credit date, or the first open day when that is locked.
+             * @example 2027-01-02
+             */
+            postingDate?: string;
             /** @description Gross amount, positive. */
             amount: number;
             taxRate: number;
@@ -16453,6 +17076,8 @@ export interface components {
             costNote?: string;
             /** @enum {string} */
             answer: "CONFIRMED" | "REFUSED";
+            /** @description Opens the complaint for cancelled goods that are billed but not delivered (AUT-4594). */
+            complaintForBilledGoods?: boolean;
         };
         DecidePartCancellationDto: {
             /** @enum {string} */
@@ -17536,6 +18161,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            is_warranty_payer?: boolean;
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
@@ -18159,6 +18785,31 @@ export interface components {
             /** @description AUT-4590: recall tasks whose cost bearer has no payer set up. */
             recall_tasks_without_payer: string[];
         };
+        PayerProposalDto: {
+            task_id: string;
+            cost_bearer: components["schemas"]["CostBearer"];
+            /** @description Null when no payer is found. */
+            payer_customer_id: string | null;
+            payer_name: string | null;
+            /** @enum {string|null} */
+            source: "VEHICLE_WARRANTY" | "SETTING" | null;
+        };
+        TaskPayerDto: {
+            task_id: string;
+            payer_customer_id: string;
+            payer_name: string;
+        };
+        PossiblePayerDto: {
+            id: string;
+            name: string;
+        };
+        WarrantyPayerOptionsDto: {
+            /** @description Per task, who its warranty and goodwill lines are proposed to be billed to. */
+            task_proposals: components["schemas"]["PayerProposalDto"][];
+            task_payers: components["schemas"]["TaskPayerDto"][];
+            /** @description Customers marked as possible payers, offered first. */
+            possible_payers: components["schemas"]["PossiblePayerDto"][];
+        };
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
@@ -18491,6 +19142,8 @@ export interface components {
             show_parts_discount?: boolean;
             /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
             vat_flat_rate_farmer?: boolean;
+            /** @description AUT-4587: offered first as payer of warranty and goodwill work. */
+            is_warranty_payer?: boolean;
             /** @description As payer, this customer wants an order number (AUT-4588). */
             requires_order_number?: boolean;
             /** @description As payer, this customer wants an approval (AUT-4588). */
@@ -18653,6 +19306,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            is_warranty_payer?: boolean;
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
@@ -18705,6 +19359,8 @@ export interface components {
             show_parts_discount?: boolean;
             /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
             vat_flat_rate_farmer?: boolean;
+            /** @description AUT-4587: offered first as payer of warranty and goodwill work. */
+            is_warranty_payer?: boolean;
             /** @description As payer, this customer wants an order number (AUT-4588). */
             requires_order_number?: boolean;
             /** @description As payer, this customer wants an approval (AUT-4588). */
@@ -18732,7 +19388,7 @@ export interface components {
         };
         ErasureBlockerItemDto: {
             /** @enum {string} */
-            category: "OPEN_INVOICE" | "OPEN_LEGACY_ITEM" | "OPEN_CREDIT" | "OPEN_WORKSHOP_ORDER" | "OPEN_SALES_ORDER" | "OPEN_WARRANTY_CLAIM" | "STORED_TYRE_SET" | "LOANER_OUT" | "OPEN_LOANER_FEE";
+            category: "OPEN_INVOICE" | "OPEN_LEGACY_ITEM" | "OPEN_CREDIT" | "OPEN_WORKSHOP_ORDER" | "OPEN_SALES_ORDER" | "OPEN_WARRANTY_CLAIM" | "OPEN_VEHICLE_ORDER" | "STORED_TYRE_SET" | "LOANER_OUT" | "OPEN_LOANER_FEE";
             id: string;
             reference: string;
             amount: string | null;
@@ -19246,6 +19902,7 @@ export interface components {
             /** @enum {string} */
             cost_bearer: "WARRANTY" | "GOODWILL";
             brand_id: number | null;
+            legal_entity_id: string | null;
             payer_customer_id: string;
             payer_name: string | null;
             labor_price_group_id: string | null;
@@ -19256,6 +19913,8 @@ export interface components {
             cost_bearer: "WARRANTY" | "GOODWILL";
             /** @description Vehicle make (brand). Omitted = default payer for all makes. */
             brand_id?: number | null;
+            /** @description Company (legal entity). Omitted = every company. */
+            legal_entity_id?: string | null;
             /** @description Customer record of the importer/manufacturer. */
             payer_customer_id: string;
             /** @description Labor price group (e.g. warranty rate) applied to the lines. */
@@ -19714,7 +20373,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -19748,14 +20407,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -19850,7 +20509,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -19909,7 +20568,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -19953,7 +20612,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -20364,6 +21023,67 @@ export interface components {
             source: "MANUAL" | "RULES";
             /** @description AUT-2913: set to book the amount although a transfer of the same amount was recorded on the invoice without a statement. */
             acknowledgeRecordedTransfer?: boolean;
+        };
+        BankCollectiveVendorDto: {
+            /** Format: uuid */
+            vendorId: string;
+            name: string;
+        };
+        BankCollectiveBillDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            number: string;
+            /** @example 2026-11-10 */
+            dueDate: string;
+            openAmount: string;
+            /** @description Cash discount available on the booking day. */
+            discount: string;
+            preselected: boolean;
+        };
+        BankCollectiveCreditDto: {
+            /** Format: uuid */
+            creditNoteId: string;
+            number: string;
+            remainingAmount: string;
+            preselected: boolean;
+        };
+        BankCollectiveOptionsDto: {
+            vendors: components["schemas"]["BankCollectiveVendorDto"][];
+            /** Format: uuid */
+            vendorId: string | null;
+            /** @enum {string} */
+            preselection: "REFERENCE" | "DUE_DAY" | "NONE";
+            /** @description Whether the caller may deviate from the discount terms. */
+            canOverrideSkonto: boolean;
+            bills: components["schemas"]["BankCollectiveBillDto"][];
+            credits: components["schemas"]["BankCollectiveCreditDto"][];
+        };
+        ConfirmCollectiveBillDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            /** @description Open amount the user saw; a change refuses the whole debit. */
+            openAmount: string;
+            /** @description Cash discount taken on this bill. */
+            discount?: string;
+            /** @description Pay only this part of the bill (one bill per debit). */
+            amount?: string;
+        };
+        ConfirmCollectiveCreditDto: {
+            /** Format: uuid */
+            creditNoteId: string;
+            /** @description Remaining credit the user saw; it is used up. */
+            remainingAmount: string;
+        };
+        ConfirmBankCollectiveDto: {
+            expectedVersion: number;
+            /** Format: uuid */
+            vendorId: string;
+            bills: components["schemas"]["ConfirmCollectiveBillDto"][];
+            credits?: components["schemas"]["ConfirmCollectiveCreditDto"][];
+            /** @description Required to write off a rest up to 0.05. */
+            restReason?: string;
+            /** @description Required when a discount deviates from the terms of a bill. */
+            skontoNote?: string;
         };
         LinkBankPaymentDto: {
             /** @description Version of the transaction the client saw. */
@@ -21251,6 +21971,8 @@ export interface components {
             vehicle: components["schemas"]["PlannerVehicleDto"];
             /** @description True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise. */
             customerNotInformed?: boolean;
+            /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
+            carWithCustomer?: boolean;
             /** @description Reason for the visit as reported on the order; absent when empty. */
             reportedIssue?: string;
             /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
@@ -21280,6 +22002,8 @@ export interface components {
             scheduledEndAt?: string | null;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
+            /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
+            carWithCustomer?: boolean;
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -21817,6 +22541,7 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            is_warranty_payer?: boolean;
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
@@ -21984,6 +22709,8 @@ export interface components {
             scheduledStartAt?: string | null;
             /** Format: date-time */
             scheduledEndAt?: string | null;
+            /** @description The customer has the car; the order is not on the yard (AUT-4621). */
+            carWithCustomer?: boolean;
             /**
              * Format: date-time
              * @description Pickup time promised to the customer (AUT-3739).
@@ -22095,7 +22822,7 @@ export interface components {
         };
         WorkshopOrderBlockerDto: {
             /** @enum {string} */
-            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START";
+            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START" | "CAR_WITH_CUSTOMER" | "CALL_CUSTOMER";
             /** @description Null while the appointment is still ahead. */
             since: string | null;
             count?: number;
@@ -22388,6 +23115,13 @@ export interface components {
             pickup_promised_at?: string | null;
             /** @description When the vehicle was handed to the customer; null = not handed over (AUT-2650). */
             vehicle_handed_over_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Set while the customer has the car (AUT-4621).
+             */
+            car_with_customer_since?: string | null;
+            /** @description The car has left with the customer at least once (AUT-4621). */
+            has_car_visits?: boolean;
             vehicle_handed_over_by?: string | null;
             mechanic_id?: string | null;
             /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
@@ -22449,6 +23183,8 @@ export interface components {
             updatedAt: string;
             /** @description Ready-for-pickup email state when the order is COMPLETED (AUT-357). Null while the job is still open. */
             ready_email_notice?: components["schemas"]["WorkshopReadyEmailNoticeDto"] | null;
+            /** @description AUT-4624: customers whose current block was lifted for this order with a reason. Order detail only. */
+            block_exception_customer_ids?: string[];
         };
         WorkshopOrderCursorPageResponseDto: {
             data: components["schemas"]["WorkshopOrderResponseDto"][];
@@ -22531,6 +23267,9 @@ export interface components {
              * @description Payer; null clears it. Rejected once the order is invoiced.
              */
             billToCustomerId?: string | null;
+            /** @description Allows a blocked new payer; needs blockOverrideReason. */
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
             /**
              * @description AUT-4588: who approves and gets the estimate.
              * @enum {string}
@@ -22850,6 +23589,11 @@ export interface components {
              * @description Warranty claim of the order this task belongs to.
              */
             warrantyClaimId?: string | null;
+            /**
+             * Format: uuid
+             * @description AUT-4587: payer of the warranty or goodwill lines of this task; null = the proposal.
+             */
+            payerCustomerId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
@@ -23699,6 +24443,66 @@ export interface components {
             vehicleHandedOverAt: string;
             vehicleHandedOverBy: string | null;
         };
+        CarAwayVisitDto: {
+            id: string;
+            /** Format: date-time */
+            plannedStartAt: string | null;
+            /** Format: date-time */
+            plannedEndAt: string | null;
+            bayName: string | null;
+            mechanicName: string | null;
+            /** Format: date-time */
+            leftAt: string;
+            leftOdometer: number;
+            /** @enum {string} */
+            reason: "PART_MISSING" | "CUSTOMER_NEEDS_CAR" | "AWAITING_APPROVAL" | "OTHER";
+            reasonNote: string | null;
+            takenBy: string;
+            drivable: boolean;
+            safetyNote: string | null;
+            managerReason: string | null;
+            loanerReturns: boolean | null;
+            /** Format: date-time */
+            returnedAt: string | null;
+            returnedOdometer: number | null;
+            odometerLowerReason: string | null;
+            newDamageNote: string | null;
+        };
+        CarAwayStateDto: {
+            /** Format: date-time */
+            carWithCustomerSince: string | null;
+            /** @description A loaner car of this order is out right now. */
+            loanerOut: boolean;
+            /** @description No next visit is planned and no part is missing: call the customer. */
+            callCustomer: boolean;
+            visits: components["schemas"]["CarAwayVisitDto"][];
+        };
+        TakeCarAwayDto: {
+            /** @enum {string} */
+            reason: "PART_MISSING" | "CUSTOMER_NEEDS_CAR" | "AWAITING_APPROVAL" | "OTHER";
+            /** @description Required for reason OTHER. */
+            reasonNote?: string;
+            odometer: number;
+            /** @description Who takes the car. */
+            takenBy: string;
+            /** @description The signed-in workshop person confirms the car may (true) or must not (false) be driven. */
+            drivable: boolean;
+            safetyNote?: string;
+            /** @description Required when drivable is false; only a workshop manager, owner or admin may give it. */
+            managerReason?: string;
+            /** @description Whether the loaner car comes back now; asked while one is out. */
+            loanerReturns?: boolean;
+        };
+        CarArrivalDto: {
+            odometer: number;
+            /** @description Required when the reading is below the one at departure. */
+            odometerLowerReason?: string;
+            newDamageNote?: string;
+        };
+        CarAwayUndoDto: {
+            /** @description False when the previous bay was taken in the meantime. */
+            bayRestored: boolean;
+        };
         WorkshopPayerApprovalResponseDto: {
             orderId: string;
         };
@@ -24042,6 +24846,16 @@ export interface components {
             /** @description When the last return recorded this reading; null if it comes from the vehicle record only. */
             recordedAt: string | null;
         };
+        LoanerFeeCorrectionDto: {
+            /** @enum {string} */
+            outcome: "UPDATED" | "BILLED" | "MANUAL";
+            oldDays: number;
+            newDays: number;
+            /** @description Incl. VAT. */
+            oldCents: number;
+            /** @description Incl. VAT. Null without a daily rate. */
+            newCents: number | null;
+        };
         LoanerBookingCustomerSummaryDto: {
             id: string;
             firstName: string;
@@ -24124,6 +24938,8 @@ export interface components {
              * @enum {string}
              */
             feeOutcome?: "ATTACHED" | "NOT_CHARGED" | "NO_ORDER" | "ORDER_INVOICED";
+            /** @description Set on a time correction that changes the loan days: what happened with the cost. */
+            feeCorrection?: components["schemas"]["LoanerFeeCorrectionDto"];
             /** @description Set on return: number of new damages recorded. */
             newDamageCount?: number;
             /**
@@ -24197,6 +25013,16 @@ export interface components {
         };
         HandOverLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
+            /**
+             * Format: date-time
+             * @description Real time of the handover; default now, never later.
+             */
+            handedOverAt?: string;
+            /**
+             * @description Required for a time more than 15 minutes back.
+             * @enum {string}
+             */
+            timeReason?: "KEY_BOX" | "FORGOTTEN" | "OTHER";
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;
@@ -24225,6 +25051,16 @@ export interface components {
         };
         ReturnLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
+            /**
+             * Format: date-time
+             * @description Real time of the return; default now, never later.
+             */
+            returnedAt?: string;
+            /**
+             * @description Required for a time more than 15 minutes back.
+             * @enum {string}
+             */
+            timeReason?: "KEY_BOX" | "FORGOTTEN" | "OTHER";
             odometerIn: number;
             /** @description Confirms an unusually long distance for the duration of the loan. */
             confirmOdometerJump?: boolean;
@@ -24244,6 +25080,16 @@ export interface components {
         };
         CorrectLoanerReturnDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
+            /**
+             * Format: date-time
+             * @description Corrected handover time; omit to keep it.
+             */
+            handedOverAt?: string;
+            /**
+             * Format: date-time
+             * @description Corrected return time; omit to keep it.
+             */
+            returnedAt?: string;
             odometerIn: number;
             fuelIn: number;
             /** @description Omit to keep the text, send an empty string to clear it. */
@@ -24365,13 +25211,22 @@ export interface components {
             /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
             confirm_stock_data_overwrite?: boolean;
         };
+        VehicleBankPaymentDto: {
+            bank: string;
+            /** @description Decimal string */
+            amount: string;
+            /** Format: date */
+            paidOn: string;
+        };
         VehiclePurchaseReversalStatusDto: {
             purchaseId: string;
             /** @enum {string} */
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
             eligible: boolean;
             /** @enum {string|null} */
-            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "FISCAL_PERIOD_LOCKED" | null;
+            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | null;
+            /** @description Only when the bank was paid: that payment (AUT-4601) */
+            bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
             /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
             plateNotRestored?: string;
         };
@@ -24390,6 +25245,8 @@ export interface components {
             color: string | null;
             vendor_name: string | null;
             supplier_order_number: string | null;
+            /** @description Empty for a stock order. */
+            customer_name: string | null;
             /** Format: date */
             promised_date: string | null;
             /** Format: date */
@@ -24407,6 +25264,29 @@ export interface components {
         VehicleOrderListDto: {
             data: components["schemas"]["VehicleOrderRowDto"][];
             meta: components["schemas"]["VehicleOrderListMetaDto"];
+        };
+        VehicleOrderDocumentDto: {
+            id: string;
+            version: number;
+            /** Format: date */
+            signed_on: string;
+            size_bytes: number;
+            /** @description Who signed this version. */
+            customer_name: string;
+            user_name: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        VehicleOrderCustomerChangeDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "ASSIGNED" | "WITHDRAWN" | "CANCELLED" | "REOPENED";
+            customer_id: string;
+            customer_name: string;
+            reason: string | null;
+            user_name: string | null;
+            /** Format: date-time */
+            createdAt: string;
         };
         VehicleOrderOptionResponseDto: {
             id: string;
@@ -24440,6 +25320,8 @@ export interface components {
             color: string | null;
             vendor_name: string | null;
             supplier_order_number: string | null;
+            /** @description Empty for a stock order. */
+            customer_name: string | null;
             /** Format: date */
             promised_date: string | null;
             /** Format: date */
@@ -24448,6 +25330,16 @@ export interface components {
             overdue: ("PROMISED" | "EXPECTED")[];
             /** @description The expected date is after the promised one. */
             at_risk: boolean;
+            customer_id: string | null;
+            agreed_price_gross: string | null;
+            seller_employee_id: string | null;
+            /** Format: date */
+            contract_date: string | null;
+            deposit_note: string | null;
+            /** @enum {string} */
+            signature_state: "NONE" | "SIGNED" | "REOPENED";
+            documents: components["schemas"]["VehicleOrderDocumentDto"][];
+            customer_changes: components["schemas"]["VehicleOrderCustomerChangeDto"][];
             interior: string | null;
             model_year: number | null;
             /** @enum {string} */
@@ -24515,6 +25407,15 @@ export interface components {
         };
         CancelVehicleOrderDto: {
             reason: string;
+            /** @description Required when a deposit is noted on the order. */
+            deposit_checked?: boolean;
+        };
+        SetVehicleOrderCustomerDto: {
+            customer_id: string;
+            /** @description Required for a customer order. */
+            agreed_price_gross: number;
+            seller_employee_id?: string | null;
+            deposit_note?: string | null;
         };
         PurchaseContractTextDto: {
             version: string;
@@ -24575,6 +25476,8 @@ export interface components {
             paid_amount: string;
             /** @description Decimal string */
             open_amount: string;
+            /** @description Decimal string: the part of the open amount owed to the seller (AUT-4601) */
+            seller_open_amount: string;
             /** @description Decimal string: paid on a cancelled purchase, to get back */
             refund_amount: string;
             /** Format: date */
@@ -24609,6 +25512,8 @@ export interface components {
             receipt_number: string | null;
             invoice_number: string | null;
             note: string | null;
+            /** @description Paid to the bank that financed the car */
+            to_bank: boolean;
             cancelled: boolean;
             cancel_reason: string | null;
         };
@@ -24637,9 +25542,22 @@ export interface components {
             tax_check_required: boolean;
         };
         VehiclePayableLoanDto: {
+            /** @description False: only declared in the contract */
+            recorded: boolean;
             bank: string | null;
+            contract_number: string | null;
+            /** Format: date */
+            valid_until: string | null;
             /** @description Decimal string */
             amount: string | null;
+            /** @description Decimal string: the seller part */
+            customer_share: string;
+            /** @description Decimal string: owed by the seller */
+            customer_owes: string;
+            /** Format: date */
+            bank_paid_on: string | null;
+            /** Format: date */
+            papers_received_on: string | null;
         };
         VehiclePayableDetailDto: {
             id: string;
@@ -24653,6 +25571,8 @@ export interface components {
             paid_amount: string;
             /** @description Decimal string */
             open_amount: string;
+            /** @description Decimal string: the part of the open amount owed to the seller (AUT-4601) */
+            seller_open_amount: string;
             /** @description Decimal string: paid on a cancelled purchase, to get back */
             refund_amount: string;
             /** Format: date */
@@ -24672,7 +25592,7 @@ export interface components {
             can_enter_bill: boolean;
             /** @description VAT contained in the received price while a bill can be entered (decimal string) */
             included_vat: string | null;
-            /** @description Loan on the car that the seller declared as open */
+            /** @description Open financing on the car (AUT-4601) */
             open_loan: components["schemas"]["VehiclePayableLoanDto"] | null;
         };
         RecordVehiclePayablePaymentDto: {
@@ -24687,8 +25607,68 @@ export interface components {
             invoiceId?: string;
             note?: string;
         };
+        PayVehicleLoanDto: {
+            /** @description Calendar day YYYY-MM-DD */
+            paidAt: string;
+        };
         CancelVehiclePayablePaymentDto: {
             reason: string;
+        };
+        VehicleLoanAmountDto: {
+            /** @description Decimal string */
+            amount: string;
+            /** Format: date */
+            valid_until: string | null;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        VehicleLoanRecordDto: {
+            bank: string;
+            contract_number: string;
+            /** @description Decimal string */
+            amount: string | null;
+            /** Format: date */
+            valid_until: string | null;
+            letter_filename: string | null;
+            /** Format: date */
+            papers_received_on: string | null;
+            amounts: components["schemas"]["VehicleLoanAmountDto"][];
+        };
+        VehicleLoanDeclaredDto: {
+            bank: string | null;
+            /** @description Decimal string */
+            amount: string | null;
+        };
+        VehicleLoanSplitDto: {
+            /** @description Decimal string */
+            bank_amount: string | null;
+            /** @description Decimal string: the seller part; null where it would show a purchase price the caller may not see */
+            customer_share: string | null;
+            /** @description Decimal string: owed by the seller; null like the seller part */
+            customer_owes: string | null;
+        };
+        VehicleLoanViewDto: {
+            record: components["schemas"]["VehicleLoanRecordDto"] | null;
+            /** @description What the seller declared in the contract */
+            declared: components["schemas"]["VehicleLoanDeclaredDto"] | null;
+            split: components["schemas"]["VehicleLoanSplitDto"] | null;
+            /** @enum {string|null} */
+            state: "LETTER_REQUESTED" | "AMOUNT_KNOWN" | "PAID" | "PAPERS_RECEIVED" | null;
+            /** Format: date */
+            bank_paid_on: string | null;
+            cancelled: boolean;
+        };
+        SaveVehicleLoanDto: {
+            bank: string;
+            contract_number: string;
+            /** @description Missing while the letter is requested */
+            amount?: number;
+            /** @description Calendar day YYYY-MM-DD */
+            valid_until?: string;
+        };
+        ReceiveVehiclePapersDto: {
+            /** @description Calendar day YYYY-MM-DD */
+            receivedOn: string;
         };
         MissingVehicleBillRowDto: {
             id: string;
@@ -24864,7 +25844,9 @@ export interface components {
         VehicleSaleTradeInReturnDto: {
             vehicleLabel: string;
             /** @enum {string|null} */
-            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            /** @description Only when the bank was paid: that payment (AUT-4601) */
+            bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
         };
         VehicleSaleReversalStatusDto: {
             saleId: string;
@@ -24893,6 +25875,13 @@ export interface components {
             model: string;
             year: number;
             mileage?: number;
+            /** @description Condition agreed in the contract for the trade-in. */
+            agreed_condition?: string;
+            /**
+             * Format: date
+             * @description Last day the agreed value holds.
+             */
+            valid_until?: string;
             /** Format: date */
             first_registration_date?: string;
             plate?: string;
@@ -24909,6 +25898,67 @@ export interface components {
             buyer_is_consumer: boolean;
             gewaehrleistung_shortened_negotiated: boolean;
             gewaehrleistung_note?: string | null;
+        };
+        TradeInLoanSplitDto: {
+            bank: string | null;
+            loan_amount: string;
+            /** @description Paid to the bank out of the trade-in value. */
+            to_bank: string;
+            /** @description Value less the loan; negative when the value no longer covers it. */
+            remainder: string;
+        };
+        TradeInFactsDto: {
+            purchase_id: string;
+            /** @description The car is already booked into stock. */
+            received: boolean;
+            vehicle_label: string;
+            value: string;
+            agreed_mileage: number | null;
+            agreed_condition: string | null;
+            /** Format: date */
+            valid_until: string | null;
+            arrival_mileage: number | null;
+            arrival_condition: string | null;
+            mileage_difference: number | null;
+            loan_split: components["schemas"]["TradeInLoanSplitDto"] | null;
+        };
+        TradeInRevaluationDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "NEW_VALUE" | "TAKEN_OUT";
+            /** @enum {string} */
+            status: "PROPOSED" | "APPLIED";
+            old_value: string;
+            new_value: string;
+            difference: string;
+            reason: string;
+            photo_count: number;
+            signed: boolean;
+            /** @description Booked against the issued invoice; only then is there a statement. */
+            invoiced: boolean;
+            created_at: string;
+            applied_at: string | null;
+            loan_split: components["schemas"]["TradeInLoanSplitDto"] | null;
+        };
+        TradeInValueStateDto: {
+            /** @enum {string} */
+            sale_status: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
+            /** @enum {string|null} */
+            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | null;
+            invoice_number: string | null;
+            /** @description Still open on the invoice; null for a draft. */
+            open_amount: string | null;
+            trade_in: components["schemas"]["TradeInFactsDto"] | null;
+            revaluations: components["schemas"]["TradeInRevaluationDto"][];
+        };
+        SaveTradeInArrivalDto: {
+            /** @description Mileage of the car as it arrived. */
+            mileage: number;
+            /** @description Condition of the car as it arrived. */
+            condition?: string;
+        };
+        TakeOutTradeInDto: {
+            reason: string;
         };
         VehicleStockMarginRoleTotalsDto: {
             count: number;
@@ -25245,6 +26295,50 @@ export interface components {
             /** @description Full ordered list of photo ids belonging to this vehicle (tenant-scoped). */
             mediaIds: string[];
         };
+        ArrivalDamageDto: {
+            place: string;
+            note?: string;
+            photo_data_url?: string;
+        };
+        CreateArrivalCheckDto: {
+            client_request_id: string;
+            /** Format: uuid */
+            vehicle_id: string;
+            /** @enum {string} */
+            origin?: "DELIVERY" | "TRADE_IN" | "TRANSFER";
+            /** Format: uuid */
+            carrier_vendor_id?: string;
+            mileage?: number;
+            key_count?: number;
+            papers_present?: boolean;
+            missing_items?: string[];
+            damages?: components["schemas"]["ArrivalDamageDto"][];
+            driver_name?: string;
+            signature_data_url?: string;
+        };
+        LinkArrivalRepairOrderDto: {
+            /** Format: uuid */
+            workshop_order_id: string;
+        };
+        UpdateTransportClaimDto: {
+            /** Format: uuid */
+            vendor_id?: string | null;
+            /** Format: date */
+            reported_on?: string | null;
+            claim_number?: string | null;
+            expected_amount?: number | null;
+            /** Format: date */
+            follow_up_on?: string | null;
+            /** @description Stored on the carrier for its later claims. */
+            carrier_follow_up_days?: number;
+            /** @enum {string} */
+            status?: "OPEN" | "CLOSED";
+        };
+        RecordClaimRefundDto: {
+            amount: number;
+            /** Format: date */
+            received_on: string;
+        };
         /** @enum {string} */
         Autoscout24DmsPushActionDto: "UPSERT" | "DEACTIVATE";
         Autoscout24DmsPushRequestDto: {
@@ -25294,6 +26388,11 @@ export interface components {
             intakeId?: string;
         };
         CreateRegistrationIntakeOrderDto: {
+            /**
+             * Format: uuid
+             * @description Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.
+             */
+            billToCustomerId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
             /** @description Pickup time promised to the customer (ISO 8601). */
@@ -28323,26 +29422,26 @@ export interface components {
             /** @enum {string} */
             leaveCountry: "AT" | "DE";
             /**
-             * @description Twelfths of the annual allowance entitled in the leave balance year (0-12).
+             * @description Twelfths of the annual allowance entitled in the leave balance year (0-12). Like the other leave fields null for a colleague without employee.details.read.
              * @example 12
              */
-            leaveEntitlementMonths: number;
+            leaveEntitlementMonths: number | null;
             /** @description AT, 25 years of service: annual minutes to suggest (36 Werktage), or null. Never applied automatically. */
             leaveRaiseMinutes: number | null;
-            annualLeaveMinutes: number;
-            carryoverMinutes: number;
+            annualLeaveMinutes: number | null;
+            carryoverMinutes: number | null;
             leaveBalanceYear: number;
-            remainingLeaveMinutes: number;
+            remainingLeaveMinutes: number | null;
             /**
              * @description Entitled allowance minutes of the leave balance year: full or pro rata in the hire year (country rule), 0 before it.
              * @example 3850
              */
-            entitledLeaveMinutes: number;
+            entitledLeaveMinutes: number | null;
             /**
              * @description Average working minutes per workday of the current work schedule; basis for showing leave minutes as days.
              * @example 480
              */
-            averageWorkdayMinutes: number;
+            averageWorkdayMinutes: number | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -28774,15 +29873,15 @@ export interface components {
             /** @enum {string} */
             status: "BOOKED" | "CANCELLED" | "REQUESTED" | "REJECTED";
             /**
-             * @description Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy).
+             * @description Kind of absence. In the team list, roles without leave-management rights see every colleague booking as ABSENT (privacy); their own bookings keep the type.
              * @enum {string}
              */
             leaveType: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER" | "ABSENT";
             /**
-             * @description Working minutes covered by the absence; deducted from the balance only for VACATION
+             * @description Working minutes covered by the absence; deducted from the balance only for VACATION. Null for a colleague's booking in the team list without leave-management rights.
              * @example 2850
              */
-            minutesCharged: number;
+            minutesCharged: number | null;
             /**
              * @description FULL, or MORNING/AFTERNOON for a half-day booking
              * @enum {string}
@@ -33037,6 +34136,10 @@ export interface components {
             createdAt: string;
             /** Format: email */
             createdByEmail?: string | null;
+            /** Format: uuid */
+            createdByUserId?: string | null;
+            /** @description True when the creator is deactivated in this tenant. The key keeps working (ADR-0026). */
+            createdByDeactivated: boolean;
             /** Format: date-time */
             lastUsedAt?: string | null;
             /** Format: date-time */
@@ -33084,6 +34187,10 @@ export interface components {
             createdAt: string;
             /** Format: email */
             createdByEmail?: string | null;
+            /** Format: uuid */
+            createdByUserId?: string | null;
+            /** @description True when the creator is deactivated in this tenant. The key keeps working (ADR-0026). */
+            createdByDeactivated: boolean;
             /** Format: date-time */
             lastUsedAt?: string | null;
             /** Format: date-time */
@@ -35466,7 +36573,9 @@ export interface operations {
     };
     PurchaseController_deleteItem: {
         parameters: {
-            query?: never;
+            query?: {
+                complaintForBilledGoods?: boolean;
+            };
             header?: never;
             path: {
                 id: string;
@@ -35695,6 +36804,28 @@ export interface operations {
                             totalAmount: number;
                         } | null;
                     };
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_postingLock: {
+        parameters: {
+            query?: {
+                billId?: string;
+                legalEntityId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePostingLockResponseDto"];
                 };
             };
         };
@@ -35966,6 +37097,31 @@ export interface operations {
             };
         };
     };
+    PurchaseInvoiceController_returnToVendor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnPurchaseInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseInvoiceController_copyAsDraft: {
         parameters: {
             query?: never;
@@ -36127,6 +37283,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_expected: {
+        parameters: {
+            query?: {
+                vendorId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpectedSupplierCreditListDto"];
                 };
             };
         };
@@ -38228,6 +39405,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderCostBearerSummaryDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_getWarrantyPayerOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyPayerOptionsDto"];
                 };
             };
         };
@@ -40533,7 +41731,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
@@ -41028,6 +42226,54 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmBankTransactionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankTransactionActionDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_collectiveOptions: {
+        parameters: {
+            query?: {
+                vendorId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BankCollectiveOptionsDto"];
+                };
+            };
+        };
+    };
+    BankReconciliationController_confirmCollective: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmBankCollectiveDto"];
             };
         };
         responses: {
@@ -44435,6 +45681,98 @@ export interface operations {
             };
         };
     };
+    WorkshopCarAwayController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAwayStateDto"];
+                };
+            };
+        };
+    };
+    WorkshopCarAwayController_takeAway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeCarAwayDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAwayStateDto"];
+                };
+            };
+        };
+    };
+    WorkshopCarAwayController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAwayUndoDto"];
+                };
+            };
+        };
+    };
+    WorkshopCarAwayController_recordArrival: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CarArrivalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAwayStateDto"];
+                };
+            };
+        };
+    };
     WorkshopController_recordPayerApproval: {
         parameters: {
             query?: never;
@@ -45501,7 +46839,10 @@ export interface operations {
     };
     LoanerBookingsController_returnCostPreview: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Real time of the return; default now. */
+                returnedAt?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -45878,6 +47219,7 @@ export interface operations {
     VehicleOrderController_findAll: {
         parameters: {
             query?: {
+                kind?: "customer" | "stock";
                 limit?: number;
                 page?: number;
                 search?: string;
@@ -46035,6 +47377,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_setCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehicleOrderCustomerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_reopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_uploadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description Signed order as PDF, at most 10 MB
+                     */
+                    file: string;
+                    /** Format: date */
+                    signed_on: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_downloadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
@@ -46291,6 +47763,31 @@ export interface operations {
             };
         };
     };
+    VehiclePayableController_payBank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayVehicleLoanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePayableDetailDto"];
+                };
+            };
+        };
+    };
     VehiclePayableController_cancelPayment: {
         parameters: {
             query?: never;
@@ -46366,6 +47863,152 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleLoanController_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
+            };
+        };
+    };
+    VehicleLoanController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveVehicleLoanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
+            };
+        };
+    };
+    VehicleLoanController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
+            };
+        };
+    };
+    VehicleLoanController_papers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePapersDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
+            };
+        };
+    };
+    VehicleLoanController_downloadLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    VehicleLoanController_uploadLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLoanViewDto"];
+                };
             };
         };
     };
@@ -46886,6 +48529,179 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TradeInRevaluationController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_saveArrival: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTradeInArrivalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_propose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    new_value: number;
+                    reason: string;
+                    photos?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                revaluationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    signature: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_takeOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeOutTradeInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_getFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file: string;
+                id: string;
+                revaluationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_getStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
         };
     };
@@ -47421,6 +49237,192 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_candidates: {
+        parameters: {
+            query: {
+                search: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_listClaims: {
+        parameters: {
+            query?: {
+                page?: number;
+                status?: "OPEN" | "CLOSED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_damagePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                damageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_forVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateArrivalCheckDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_linkRepairOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkArrivalRepairOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_updateClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTransportClaimDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_recordRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordClaimRefundDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

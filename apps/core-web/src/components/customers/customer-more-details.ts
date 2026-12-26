@@ -12,6 +12,7 @@ export const MORE_DETAILS_FIELDS = [
   'payment_terms_text',
   'labor_price_group_id',
   'parts_price_group_id',
+  'is_warranty_payer',
   'block_level',
   'block_reason',
 ] as const satisfies readonly (keyof Customer)[]
@@ -31,6 +32,7 @@ export function hasMoreDetails(
   return (
     shown.some((name) => {
       if (name === 'address_country') return hasText(country) && country !== companyCountry
+      if (name === 'is_warranty_payer') return customer.is_warranty_payer === true
       if (name === 'block_level') return !!customer.block_level && customer.block_level !== 'NONE'
       if (name === 'payment_terms_days' || name === 'labor_price_group_id' || name === 'parts_price_group_id') return customer[name] != null
       return hasText(customer[name] as string | null | undefined)

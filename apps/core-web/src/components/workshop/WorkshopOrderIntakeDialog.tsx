@@ -69,6 +69,7 @@ import { describeIntakeCreateError } from './intake-create-error'
 import { useIntakeCreateError } from './use-intake-create-error'
 import { useSingleFlight } from './use-single-flight'
 import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
+import { PayerBlockNotice } from './PayerBlockNotice'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -177,6 +178,8 @@ export function WorkshopOrderIntakeDialog({
     customerMode,
     vehicleCustomer: orderVehicle?.customer,
     selectedCustomer,
+    orderVehicle,
+    scheduledOrderId,
   })
   const identity = useIntakeCustomerIdentity({
     activeTab,
@@ -370,12 +373,14 @@ export function WorkshopOrderIntakeDialog({
         // An attempt the user cancelled must not leave its reason in a reopened dialog.
         onCreateFailed: (error) =>
           attempt === attemptRef.current &&
-          showCreateError(
-            describeIntakeCreateError(error, {
-              createFailed: t('orderIntake.toastCreateFailed'),
-              fuelLevel: t('orderIntake.errors.fuelLevel'),
-            }),
-          ),
+          // The blocked payer has its own notice.
+          (blockOverride.payer.capture(error) ||
+            showCreateError(
+              describeIntakeCreateError(error, {
+                createFailed: t('orderIntake.toastCreateFailed'),
+                fuelLevel: t('orderIntake.errors.fuelLevel'),
+              }),
+            )),
       },
     }))
   }
@@ -521,6 +526,8 @@ export function WorkshopOrderIntakeDialog({
               onOverrideReasonChange={blockOverride.setOverrideReason}
             />
           ) : null}
+
+          <PayerBlockNotice block={blockOverride.payer} />
 
           <ScheduledOrderChoiceField decision={decision} />
 

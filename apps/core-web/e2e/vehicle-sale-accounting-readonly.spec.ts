@@ -50,6 +50,10 @@ test.describe('Vehicle sale as ACCOUNTING (AUT-2355)', () => {
         if (route.request().method() !== 'GET') writes.push(route.request().method());
         return route.fulfill(json(sale(status)));
       });
+      // AUT-4602: an invoiced sale asks whether a trade-in was agreed anew or taken out; this one never had one.
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in-value`), (route) =>
+        route.fulfill(json({ sale_status: status, blocked_code: null, invoice_number: null, open_amount: null, trade_in: null, revaluations: [] })),
+      );
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => {
         stockCalls.push(route.request().url());
         return route.fulfill(json({ code: 'HTTP_403' }, 403));

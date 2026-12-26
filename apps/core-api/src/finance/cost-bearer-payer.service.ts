@@ -11,6 +11,7 @@ const PAYER_SELECT = {
   id: true,
   cost_bearer: true,
   brand_id: true,
+  legal_entity_id: true,
   payer_customer_id: true,
   labor_price_group_id: true,
   parts_price_group_id: true,
@@ -28,6 +29,7 @@ function toResponse(row: {
   id: string;
   cost_bearer: CostBearer;
   brand_id: number | null;
+  legal_entity_id: string | null;
   payer_customer_id: string;
   labor_price_group_id: string | null;
   parts_price_group_id: string | null;
@@ -60,6 +62,8 @@ export class CostBearerPayerService {
     const tenantId = await this.tenantContext.getTenantId();
     const brandId = dto.brand_id ?? null;
     const laborPriceGroupId = dto.labor_price_group_id ?? null;
+    const legalEntityId = dto.legal_entity_id ?? null;
+    await this.assertCompanyBelongsToTenant(tenantId, legalEntityId);
     await this.assertReferencesBelongToTenant(
       tenantId,
       dto.payer_customer_id,
@@ -76,6 +80,7 @@ export class CostBearerPayerService {
         tenant_id: tenantId,
         cost_bearer: dto.cost_bearer,
         brand_id: brandId,
+        legal_entity_id: legalEntityId,
       },
       select: { id: true },
     });
@@ -95,6 +100,7 @@ export class CostBearerPayerService {
             tenant_id: tenantId,
             cost_bearer: dto.cost_bearer,
             brand_id: brandId,
+            legal_entity_id: legalEntityId,
             ...data,
           },
           select: PAYER_SELECT,
@@ -111,6 +117,18 @@ export class CostBearerPayerService {
     if (count === 0) {
       throw new NotFoundException(`Cost bearer payer ${id} not found`);
     }
+  }
+
+  private async assertCompanyBelongsToTenant(
+    tenantId: string,
+    legalEntityId: string | null,
+  ): Promise<void> {
+    if (legalEntityId === null) return;
+    const company = await this.prisma.legalEntity.findFirst({
+      where: { id: legalEntityId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!company) throw new NotFoundException('Company not found');
   }
 
   private async assertReferencesBelongToTenant(

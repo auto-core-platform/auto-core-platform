@@ -16,10 +16,16 @@ import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.
 import { AnkaufvertragArchiveService } from './ankaufvertrag/ankaufvertrag-archive.service.js';
 import { AnkaufvertragController } from './ankaufvertrag/ankaufvertrag.controller.js';
 import { AnkaufvertragService } from './ankaufvertrag/ankaufvertrag.service.js';
+import { PushModule } from '../push/push.module.js';
+import { VehicleArrivalController } from './arrival/vehicle-arrival.controller.js';
+import { VehicleArrivalService } from './arrival/vehicle-arrival.service.js';
+import { VehicleTransportClaimService } from './arrival/vehicle-transport-claim.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehicleOrderController } from './orders/vehicle-order.controller.js';
 import { VehicleOrderService } from './orders/vehicle-order.service.js';
+import { VehicleOrderCustomerService } from './orders/vehicle-order-customer.service.js';
+import { VehicleOrderDocumentService } from './orders/vehicle-order-document.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
@@ -31,6 +37,9 @@ import { VehicleSaleAccessoryService } from './lines/vehicle-sale-accessory.serv
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { VehicleSaleLineService } from './lines/vehicle-sale-line.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
+import { VehicleLoanController } from './loan/vehicle-loan.controller.js';
+import { VehicleLoanLetterService } from './loan/vehicle-loan-letter.service.js';
+import { VehicleLoanService } from './loan/vehicle-loan.service.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
 import { VehiclePayableController } from './payables/vehicle-payable.controller.js';
 import { VehiclePayableService } from './payables/vehicle-payable.service.js';
@@ -46,6 +55,10 @@ import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
+import { TradeInRevaluationApplyService } from './trade-in-revaluation/trade-in-revaluation-apply.service.js';
+import { TradeInRevaluationController } from './trade-in-revaluation/trade-in-revaluation.controller.js';
+import { TradeInRevaluationService } from './trade-in-revaluation/trade-in-revaluation.service.js';
+import { TradeInStatementService } from './trade-in-revaluation/trade-in-statement.service.js';
 import { VehicleSaleCancelService } from './vehicle-sale-cancel.service.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
 import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
@@ -78,6 +91,7 @@ import {
     DocumentBrandingModule,
     Autoscout24DmsModule,
     CustomerConsentModule,
+    PushModule,
     InventoryModule,
   ],
   controllers: [
@@ -85,11 +99,14 @@ import {
     VehicleOrderController,
     AnkaufvertragController,
     VehiclePayableController,
+    VehicleLoanController,
     VehiclePurchaseBillController,
     VehicleSaleController,
+    TradeInRevaluationController,
     VehicleStockController,
     VehicleNovaStatusController,
     VehicleMediaController,
+    VehicleArrivalController,
   ],
   providers: [
     VehicleCostVisibility,
@@ -98,11 +115,15 @@ import {
     VehicleCostService,
     VehiclePurchaseService,
     VehicleOrderService,
+    VehicleOrderCustomerService,
+    VehicleOrderDocumentService,
     VehiclePurchaseReversalService,
     VehiclePurchaseTaxService,
     VehiclePurchaseOpeningService,
     VehiclePayableService,
     VehiclePayableContractService,
+    VehicleLoanService,
+    VehicleLoanLetterService,
     VehiclePurchaseBillService,
     VehicleNovaStatusService,
     VehicleSaleTaxService,
@@ -114,6 +135,9 @@ import {
     VehicleSaleTransitionService,
     VehicleSaleFinalizeService,
     VehicleSaleTradeInService,
+    TradeInRevaluationService,
+    TradeInRevaluationApplyService,
+    TradeInStatementService,
     VehicleSaleCancelService,
     VehicleSaleReversalService,
     VehicleSaleTradeInReturnService,
@@ -133,6 +157,8 @@ import {
     GcsVehicleMediaStorage,
     { provide: VEHICLE_MEDIA_STORAGE, useExisting: GcsVehicleMediaStorage },
     VehicleMediaService,
+    VehicleArrivalService,
+    VehicleTransportClaimService,
   ],
   exports: [
     VehicleCostVisibility,

@@ -12,8 +12,13 @@ import {
 import { vatInGross } from '../../vehicle-stock/vehicle-tax.js';
 import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
+import { uncreditedDrop } from '../../vehicle-stock/loan/vehicle-loan.split.js';
 import { parseAllocation } from './accounting-export-booking-rows.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
+import {
+  buildTradeInCorrectionCandidates,
+  findExportCorrections,
+} from './accounting-export-trade-in-corrections.js';
 import { TRADE_IN_ACCOUNT_MISSING_MESSAGE } from './accounting-export-margin.js';
 import {
   buildExportDocumentDateFilter,
@@ -52,9 +57,34 @@ const PURCHASE_SELECT = {
   site_id: true,
   vendor_id: true,
   seller_invoice_number: true,
+  trade_in_revaluations: {
+    where: { applied_at: { not: null } },
+    select: {
+      old_value: true,
+      new_value: true,
+      stock_booked: true,
+      invoiced: true,
+    },
+  },
   vendor: { select: { id: true, name: true, account_number: true } },
   customer: {
     select: { first_name: true, last_name: true, company_name: true },
+  },
+  loan: { select: { amount: true } },
+  trade_in_sales: {
+    where: { status: { in: ['INVOICED', 'REVERSED'] } },
+    select: {
+      invoice: {
+        select: {
+          snapshot: true,
+          payments: {
+            where: { method: 'TRADE_IN_OFFSET' },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      },
+    },
   },
 } satisfies Prisma.VehiclePurchaseSelect;
 
@@ -169,9 +199,116 @@ function sellerAccountIssue(purchase: ExportVehiclePurchase): {
   };
 }
 
+/** `current_price` is set once `atBookedPrice` has put the booked price in `purchase_price`. */
+type PricedPurchase = ExportVehiclePurchase & {
+  current_price?: Prisma.Decimal;
+};
+
 /**
- * RZL and BMD book no trade-in sale, so its car is entered by hand with it. With one account for both,
- * the sale invoice has already debited the stock account.
+ * AUT-4601: the part of a financed trade-in that goes to the bank, which the sale invoice does not book.
+ * The invoice decides once there is one; until then the loan itself.
+ */
+function bankShare(purchase: PricedPurchase): Prisma.Decimal {
+  const invoice = purchase.trade_in_sales?.[0]?.invoice;
+  if (invoice?.snapshot) return invoicedBankShare(purchase, invoice);
+  return Prisma.Decimal.min(
+    purchase.loan?.amount ?? 0,
+    purchase.current_price ?? purchase.purchase_price,
+  );
+}
+
+/**
+ * The frozen offset decides, even if the loan was removed afterwards. Without one, the invoice booked
+ * nothing when there is a loan or a later offset payment (the loan was not below the price).
+ */
+function invoicedBankShare(
+  purchase: PricedPurchase,
+  invoice: NonNullable<
+    ExportVehiclePurchase['trade_in_sales'][number]['invoice']
+  >,
+): Prisma.Decimal {
+  // The offset is frozen, so it compares with the value the invoice used (AUT-4602).
+  const invoicedValue = purchase.trade_in_revaluations
+    .filter((row) => row.invoiced)
+    .reduce(
+      (sum, row) => sum.add(row.old_value).sub(row.new_value),
+      purchase.current_price ?? purchase.purchase_price,
+    );
+  const { in_kind_offset: offset } = invoice.snapshot as {
+    in_kind_offset?: { amount: string };
+  };
+  if (offset) {
+    return lessUncredited(purchase, invoicedValue.minus(offset.amount));
+  }
+  const financed = Boolean(purchase.loan) || Boolean(invoice.payments?.length);
+  return financed
+    ? lessUncredited(purchase, invoicedValue)
+    : new Prisma.Decimal(0);
+}
+
+/**
+ * A value lowered after the invoice also lowers what reaches the stock account. Before the car was in
+ * stock the purchase row takes that off; afterwards the correction does, and a cancellation takes back
+ * the current figure.
+ */
+function lessUncredited(
+  purchase: PricedPurchase,
+  share: Prisma.Decimal,
+): Prisma.Decimal {
+  if (share.isZero()) return share;
+  const booking = purchase.current_price !== undefined;
+  return purchase.trade_in_revaluations
+    .filter((row) => row.invoiced && !(booking && row.stock_booked))
+    .reduce(
+      (rest, row) =>
+        rest.sub(uncreditedDrop(row.old_value, row.new_value, purchase.loan)),
+      share,
+    );
+}
+
+/** With one account for both, the sale invoice debits the stock account with the trade-in credit. */
+function sharesStockAccount(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+): boolean {
+  return (
+    isTradeIn(purchase) &&
+    Boolean(rules.vehiclePurchaseStockAccount) &&
+    rules.marginScheme.tradeInAccount === rules.vehiclePurchaseStockAccount
+  );
+}
+
+/** VAT shown or a tax-free EU delivery: booked like a supplier bill, at the full price for the VAT. */
+const isTaxed = (purchase: ExportVehiclePurchase) =>
+  purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
+
+/** With one account and no tax to declare, the sale invoice has already booked the car. */
+function bookedByTheSale(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+): boolean {
+  return !isTaxed(purchase) && sharesStockAccount(purchase, rules);
+}
+
+/**
+ * Then only the bank share is missing on the stock account. It is owed like a private purchase, so it
+ * is booked against the account of private sellers, where the payment to the bank clears it.
+ */
+function toBookable(
+  purchase: ExportVehiclePurchase,
+  rules: AccountingExportAllocationRules,
+): ExportVehiclePurchase {
+  if (!bookedByTheSale(purchase, rules)) return purchase;
+  return {
+    ...purchase,
+    acquisition_kind: 'DIRECT',
+    purchase_price: bankShare(purchase),
+    vendor: null,
+  };
+}
+
+/**
+ * RZL and BMD book no trade-in sale, so its car is entered by hand with it.
  */
 function booksPurchase(
   purchase: ExportVehiclePurchase,
@@ -179,13 +316,7 @@ function booksPurchase(
 ): boolean {
   if (!isTradeIn(purchase)) return true;
   if (!rules.marginScheme.switchable) return false;
-  const taxed =
-    purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
-  return (
-    taxed ||
-    !rules.vehiclePurchaseStockAccount ||
-    rules.marginScheme.tradeInAccount !== rules.vehiclePurchaseStockAccount
-  );
+  return !bookedByTheSale(purchase, rules) || bankShare(purchase).gt(0);
 }
 
 const POLARITY_REVERSED = { S: 'H', H: 'S' } as const;
@@ -332,6 +463,80 @@ function untaxedPurchaseCandidate(
   };
 }
 
+/**
+ * AUT-4601: a taxed trade-in is booked at its full price, but with one account the sale invoice has only
+ * debited the seller's part. The bank share is a row of its own, owed like a private purchase.
+ */
+function withBankShare(
+  candidate: AccountingExportCandidate,
+  purchase: PricedPurchase,
+  date: string,
+  rules: AccountingExportAllocationRules,
+): AccountingExportCandidate {
+  if (!sharesStockAccount(purchase, rules)) return candidate;
+  const share = bankShare(purchase);
+  if (!share.gt(0)) return candidate;
+  const head = {
+    id: purchase.id,
+    kind: 'VEHICLE_PURCHASE' as const,
+    number: purchase.purchase_number,
+  };
+  const account = rules.vehiclePurchaseSellerAccount?.trim() ?? '';
+  const missing = ACCOUNT_NUMBER_PATTERN.test(account)
+    ? []
+    : [
+        sellerAccountIssue({
+          ...purchase,
+          acquisition_kind: 'DIRECT',
+          vendor: null,
+        }),
+      ];
+  const blockers = [...candidate.blockers, ...toBlockers(missing, head)];
+  return {
+    ...candidate,
+    snapshotHash: computeSnapshotHash({
+      purchase: candidate.snapshotHash,
+      bankShare: share.toFixed(2),
+      account,
+    }),
+    blockers,
+    rows:
+      blockers.length > 0
+        ? []
+        : [
+            ...candidate.rows,
+            {
+              ...plainRow({
+                ...head,
+                date,
+                amount: share,
+                account: rules.vehiclePurchaseStockAccount!,
+                counterAccount: account,
+                text: `FZ ${purchase.purchase_number} Bank`,
+              }),
+              lineId: `${purchase.id}:bank`,
+            },
+          ],
+  };
+}
+
+/**
+ * The price the car was booked in with. A value agreed anew after that is a booking of its own (AUT-4602),
+ * so the purchase keeps being exported at the earlier price; a cancellation takes back the current one.
+ */
+function atBookedPrice(purchase: ExportVehiclePurchase): PricedPurchase {
+  return {
+    ...purchase,
+    current_price: purchase.purchase_price,
+    purchase_price: purchase.trade_in_revaluations
+      .filter((row) => row.stock_booked)
+      .reduce(
+        (sum, row) => sum.add(row.old_value).sub(row.new_value),
+        purchase.purchase_price,
+      ),
+  };
+}
+
 export function buildVehiclePurchaseCandidate(
   purchase: ExportVehiclePurchase,
   isReversal: boolean,
@@ -340,11 +545,15 @@ export function buildVehiclePurchaseCandidate(
   const date = calendarDateInTimeZone(
     isReversal ? purchase.payable_cancelled_at! : purchase.received_at!,
   );
-  const taxed =
-    purchase.tax_basis === 'VAT_SHOWN' || purchase.tax_basis === 'EU_TAX_FREE';
-  const candidate = taxed
-    ? taxedPurchaseCandidate(purchase, date, rules)
-    : untaxedPurchaseCandidate(purchase, date, rules);
+  const bookable = toBookable(purchase, rules);
+  const candidate = isTaxed(purchase)
+    ? withBankShare(
+        taxedPurchaseCandidate(bookable, date, rules),
+        purchase,
+        date,
+        rules,
+      )
+    : untaxedPurchaseCandidate(bookable, date, rules);
   return isReversal ? asReversal(candidate) : candidate;
 }
 
@@ -556,12 +765,13 @@ async function findExportOffsets(
 async function findVehicleBookings(
   ...args: Parameters<typeof findExportPurchases>
 ) {
-  const [purchases, offsets, differences] = await Promise.all([
+  const [purchases, offsets, differences, corrections] = await Promise.all([
     findExportPurchases(...args),
     findExportOffsets(...args),
     findExportBillDifferences(...args),
+    findExportCorrections(...args),
   ]);
-  return { purchases, offsets, differences };
+  return { purchases, offsets, differences, corrections };
 }
 
 export async function loadVehiclePurchaseCandidates(
@@ -572,18 +782,20 @@ export async function loadVehiclePurchaseCandidates(
   dateTo: Date,
   rules: AccountingExportAllocationRules,
 ): Promise<AccountingExportCandidate[]> {
-  const { purchases, offsets, differences } = await findVehicleBookings(
-    prisma,
-    tenantId,
-    legalEntityId,
-    dateFrom,
-    dateTo,
-  );
+  const { purchases, offsets, differences, corrections } =
+    await findVehicleBookings(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    );
   const written = (candidate: AccountingExportCandidate, at: Date | null) =>
     at ? { ...candidate, alreadyExported: true } : candidate;
   const books = (row: ExportVehiclePurchase) => booksPurchase(row, rules);
   return [
     ...purchases.booked
+      .map(atBookedPrice)
       .filter(books)
       .map((row) =>
         written(
@@ -611,6 +823,7 @@ export async function loadVehiclePurchaseCandidates(
         row.export_reversed_at,
       ),
     ),
+    ...buildTradeInCorrectionCandidates(corrections, rules),
     ...differences.map((row) =>
       written(buildVehicleBillCandidate(row, rules), row.export_booked_at),
     ),
@@ -625,13 +838,14 @@ export async function listVehiclePurchaseSiteIds(
   dateFrom: Date,
   dateTo: Date,
 ): Promise<string[]> {
-  const { purchases, offsets, differences } = await findVehicleBookings(
-    prisma,
-    tenantId,
-    legalEntityId,
-    dateFrom,
-    dateTo,
-  );
+  const { purchases, offsets, differences, corrections } =
+    await findVehicleBookings(
+      prisma,
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    );
   return [
     ...differences.map((row) => row.vehicle_purchase!),
     ...purchases.booked,
@@ -639,6 +853,7 @@ export async function listVehiclePurchaseSiteIds(
     ...[...offsets.booked, ...offsets.reversed].map(
       (offset) => offset.vehicle_purchase,
     ),
+    ...corrections.map((row) => row.vehicle_purchase),
   ].flatMap((purchase) => (purchase.site_id ? [purchase.site_id] : []));
 }
 
@@ -691,6 +906,11 @@ export async function markVehicleBookingsExported(
       ],
       field: 'export_booked_at',
     },
+    {
+      model: 'correction',
+      ids: idsOf('VEHICLE_TRADE_IN_CORRECTION', false),
+      field: 'export_booked_at',
+    },
   ] as const;
   for (const claim of claims) {
     if (claim.ids.length === 0) continue;
@@ -704,6 +924,7 @@ export async function markVehicleBookingsExported(
       purchase: tx.vehiclePurchase,
       offset: tx.vehiclePurchasePayment,
       ledger: tx.vehicleLedgerEntry,
+      correction: tx.vehicleTradeInRevaluation,
     };
     const table = tables[claim.model] as typeof tx.vehiclePurchase;
     const updated = await table.updateMany({ where, data });

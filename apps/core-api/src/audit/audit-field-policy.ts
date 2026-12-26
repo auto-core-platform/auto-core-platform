@@ -131,6 +131,13 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     ...TIMESTAMPS,
   ],
   VehicleParty: ['role', 'valid_from', 'valid_to', 'source', ...TIMESTAMPS],
+  /** AUT-4601: the split and the state of an open loan; bank and contract number stay in the record. */
+  VehiclePurchaseLoan: [
+    'amount',
+    'valid_until',
+    'papers_received_on',
+    ...TIMESTAMPS,
+  ],
   /** AUT-2656: title and mechanic notes are free text; the log keeps state and ordering, the title is read live. */
   WorkshopTask: [
     'status',
@@ -335,10 +342,12 @@ const POLICY_ALIASES: Readonly<Record<string, string>> = {
  * - Vehicle: the reference columns are IDs, the free-text reservation note is not.
  * - WorkshopCheckIn: the signed snapshot holds the customer's contact data and request (AUT-3907), and the signer
  *   name is usually the customer's; `content_sha256` still proves the content.
+ * - VehicleOrder: the deposit note and the cancel reason are free text about the customer, which an erasure removes.
  */
 export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
   {
     Vehicle: ['reservation_note'],
+    VehicleOrder: ['deposit_note', 'cancel_reason'],
     WorkshopCheckIn: ['snapshot_json', 'signed_by_name'],
   };
 

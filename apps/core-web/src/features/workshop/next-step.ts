@@ -9,6 +9,7 @@ export type NextStep =
   | { kind: 'AWAITING_APPROVAL'; since: Date | null; estimateVersion: number }
   | { kind: 'OVER_APPROVAL'; amount: number; estimateVersion: number | null }
   | { kind: 'PARTS_MISSING'; count: number }
+  | { kind: 'CAR_WITH_CUSTOMER'; call: boolean }
   | { kind: 'READY_FOR_BILLING' }
   | { kind: 'WORK_RUNNING'; done: number; total: number }
   | { kind: 'NO_TASKS' }
@@ -31,7 +32,14 @@ export interface NextStepInvoice {
 }
 
 export interface NextStepInput {
-  order: { status: string; tasks?: ReadonlyArray<NextStepTask> | null; invoices?: ReadonlyArray<NextStepInvoice> | null }
+  order: {
+    status: string
+    tasks?: ReadonlyArray<NextStepTask> | null
+    invoices?: ReadonlyArray<NextStepInvoice> | null
+    car_with_customer_since?: unknown
+    scheduled_start_at?: string | null
+    scheduledStartAt?: string | null
+  }
   estimate?: Pick<WorkshopEstimate, 'versions' | 'current_total_gross' | 'overrun_warning'> | null
   /** The vehicle check-in is not completed yet (only meaningful while the order is in Annahme or In Arbeit). */
   checkInOpen: boolean
@@ -70,6 +78,14 @@ function tasksStep(status: string, tasks: ReadonlyArray<NextStepTask>): NextStep
   return status === 'SCHEDULED' ? { kind: 'WAITING_FOR_ARRIVAL' } : { kind: 'WAITING_TO_START' }
 }
 
+/** AUT-4621: the customer has the car; without a next visit and with every part there, call them. */
+function carAway(order: NextStepInput['order']): NextStep | null {
+  // Editing tasks can derive INTAKE again while the car is away.
+  if (!order.car_with_customer_since || !['IN_PROGRESS', 'INTAKE'].includes(order.status)) return null
+  const planned = order.scheduledStartAt ?? order.scheduled_start_at
+  return { kind: 'CAR_WITH_CUSTOMER', call: !planned && openPartCount(order.tasks ?? []) === 0 }
+}
+
 /** Whether any billable line leaves the customer something to pay. */
 function hasCustomerShare(tasks: ReadonlyArray<NextStepTask>): boolean {
   return tasks.some((task) =>
@@ -102,6 +118,8 @@ function openDrafts(order: NextStepInput['order']): NextStep | null {
 export function deriveNextStep({ order, estimate, checkInOpen }: NextStepInput): NextStep | null {
   const { status } = order
   if (!['SCHEDULED', 'INTAKE', 'IN_PROGRESS', 'COMPLETED'].includes(status)) return null
-  if (checkInOpen && (status === 'INTAKE' || status === 'IN_PROGRESS')) return { kind: 'CHECK_IN_OPEN' }
-  return openDrafts(order) ?? awaitingApproval(estimate) ?? overApproval(estimate) ?? tasksStep(status, order.tasks ?? [])
+  if (checkInOpen && !order.car_with_customer_since && (status === 'INTAKE' || status === 'IN_PROGRESS')) return { kind: 'CHECK_IN_OPEN' }
+  return (
+    openDrafts(order) ?? awaitingApproval(estimate) ?? overApproval(estimate) ?? carAway(order) ?? tasksStep(status, order.tasks ?? [])
+  )
 }

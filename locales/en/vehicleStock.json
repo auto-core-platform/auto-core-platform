@@ -211,7 +211,8 @@
         "reserved": "Release the reservation first",
         "periodLocked": "The period is locked",
         "workshopCost": "Workshop costs were booked",
-        "moved": "The car was moved"
+        "moved": "The car was moved",
+        "bankPaid": "{{bank}} got {{amount}} on {{date}}. Cancel that payment first."
       }
     },
     "leave": {
@@ -478,7 +479,9 @@
         "saving": "Saving…",
         "saved": "Saved",
         "error": "Save failed"
-      }
+      },
+      "agreedCondition": "Agreed condition (optional)",
+      "validUntil": "Valuation valid until (optional)"
     },
     "confirm": {
       "title": "Issue invoice?",
@@ -495,6 +498,7 @@
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open.",
       "loanerReservation": "Warning: loaner reserved for {{name}} from {{from}}.",
+      "tradeInBank": "Loan paid to the bank",
       "financingNotApproved": "Warning: the financing is not approved. Continue anyway?",
       "financingNotPaid": "Warning: the bank has not paid yet."
     },
@@ -1078,6 +1082,53 @@
       "mileage": "Mileage is missing"
     }
   },
+  "loan": {
+    "title": "Open financing",
+    "bank": "Bank",
+    "contractNumber": "Contract number",
+    "amount": "Payoff amount (€)",
+    "validUntil": "Valid until",
+    "validUntilLine": "Valid until {{date}}",
+    "save": "Save",
+    "saved": "Financing saved",
+    "amountUnknown": "Amount open: no payout",
+    "history": "Amounts from the bank",
+    "letterFile": "Letter from the bank",
+    "letterSaved": "Letter saved",
+    "papersSaved": "Papers received",
+    "removeTitle": "Remove financing?",
+    "removeText": "The split is removed.",
+    "keep": "Keep",
+    "removed": "Financing removed",
+    "loadFailed": "Financing could not be loaded",
+    "saveFailed": "Saving failed",
+    "papersMissing": "The bank still holds the car papers.",
+    "split": {
+      "title": "Split",
+      "bank": "To the bank",
+      "customer": "Customer part",
+      "owes": "Customer owes"
+    },
+    "state": {
+      "LETTER_REQUESTED": "Letter requested",
+      "AMOUNT_KNOWN": "Amount known",
+      "PAID": "Bank paid",
+      "PAPERS_RECEIVED": "Papers received"
+    },
+    "reason": {
+      "bank": "Enter the bank",
+      "contractNumber": "Enter the contract number",
+      "amount": "Enter a valid amount",
+      "amountRequired": "Enter the amount"
+    },
+    "actions": {
+      "record": "Record financing",
+      "remove": "Remove financing",
+      "papers": "Papers received",
+      "uploadLetter": "Upload letter",
+      "openLetter": "Open letter"
+    }
+  },
   "orders": {
     "title": "Vehicle orders",
     "createTitle": "New order",
@@ -1136,7 +1187,8 @@
     "sections": {
       "car": "Car",
       "supplier": "Supplier",
-      "dates": "Dates"
+      "dates": "Dates",
+      "customer": "Customer"
     },
     "fields": {
       "make": "Make",
@@ -1188,7 +1240,213 @@
       "title": "Cancel order",
       "reason": "Reason",
       "submit": "Cancel for good",
-      "description": "Cancelling is final."
+      "description": "Cancelling is final.",
+      "deposit": "Cancelling is final. Check the deposit: {{note}}"
+    },
+    "kinds": {
+      "customer": "Customer orders",
+      "stock": "Stock orders"
+    },
+    "customer": {
+      "assign": "Assign customer",
+      "edit": "Edit customer details",
+      "upload": "Upload signature",
+      "reopen": "Change order",
+      "withdraw": "Customer withdraws",
+      "withdrawSubmit": "Record withdrawal",
+      "openDocument": "Open PDF",
+      "save": "Save",
+      "price": "Agreed gross price",
+      "seller": "Salesperson",
+      "noSeller": "No salesperson",
+      "contractDate": "Contract date",
+      "depositNote": "Deposit (note)",
+      "file": "Signed PDF",
+      "signedOn": "Signed on",
+      "reason": "Reason",
+      "version": "Version {{version}}",
+      "lockedLabel": "What is locked?",
+      "lockedHint": "Price, customer and configuration are locked. “Change order” opens them with a reason.",
+      "customerMissing": "Choose a customer",
+      "priceMissing": "Enter the price",
+      "fileMissing": "Choose a PDF",
+      "signedOnMissing": "Choose the signing date",
+      "reasonMissing": "Enter a reason",
+      "depositUnchecked": "Check the deposit",
+      "withdrawDescription": "The order becomes a stock order.",
+      "notedDeposit": "Noted deposit: {{note}}",
+      "depositChecked": "Deposit checked",
+      "signature": {
+        "SIGNED": "Signed",
+        "REOPENED": "New signature needed"
+      },
+      "changes": {
+        "ASSIGNED": "Assigned",
+        "WITHDRAWN": "Withdrawn",
+        "CANCELLED": "Cancelled",
+        "REOPENED": "Opened for changes"
+      },
+      "reopenDialog": {
+        "title": "Change the order?",
+        "description": "A new signature is needed afterwards. Old PDFs stay."
+      }
+    }
+  },
+  "arrival": {
+    "title": "Arrival check",
+    "search": "Enter VIN",
+    "scan": "Scan VIN",
+    "scanFailed": "No VIN found",
+    "loadFailed": "Loading failed",
+    "noCars": "No cars to check",
+    "allOk": "All is well",
+    "withFindings": "Record a finding",
+    "save": "Save check",
+    "saved": "Check saved",
+    "saveFailed": "Saving failed",
+    "offline": "No network: check and {{count}} photos not sent yet. Keep this page open.",
+    "origin": "Origin",
+    "origins": {
+      "DELIVERY": "Delivery",
+      "TRANSFER": "Other site"
+    },
+    "carrier": "Carrier",
+    "noCarrier": "No carrier",
+    "mileage": "Mileage",
+    "keys": "Number of keys",
+    "papers": "Papers present",
+    "notChecked": "Not checked",
+    "yes": "Yes",
+    "no": "No",
+    "damages": "Damage",
+    "addDamage": "Add damage",
+    "removeDamage": "Remove damage",
+    "place": "Place *",
+    "placeMissing": "Give a place for every damage",
+    "note": "Note",
+    "photo": "Photo",
+    "photoFailed": "The photo could not be read",
+    "missing": "Missing equipment",
+    "noOptions": "No equipment recorded",
+    "otherMissing": "Other missing part",
+    "driver": "Driver's name",
+    "signature": "Driver's signature",
+    "signatureClear": "Clear",
+    "notDeliverable": "Not deliverable",
+    "missingItem": "Missing: {{item}}",
+    "clear": "Deliverable again",
+    "clearTitle": "Finding dealt with?",
+    "clearDescription": "The car may then be delivered again.",
+    "keep": "Cancel",
+    "repairOrder": "Create repair order",
+    "repairNote": "Transport damage",
+    "repairFailed": "Order not created",
+    "openRepairOrder": "Open repair order",
+    "start": "Check the car",
+    "claims": {
+      "title": "Open transport damages",
+      "empty": "No open transport damages",
+      "edit": "Edit claim",
+      "refund": "Record refund",
+      "against": {
+        "CARRIER": "Against carrier",
+        "MANUFACTURER": "Against manufacturer"
+      },
+      "number": "Claim number",
+      "reportedOn": "Reported on",
+      "followUp": "Follow-up",
+      "days": "Follow up after days",
+      "expected": "Expected amount",
+      "refundOnCar": "Refund (car cost)",
+      "refundSeparate": "Refund (separate)",
+      "repairCost": "Repair cost",
+      "difference": "Difference",
+      "closed": "Closed",
+      "amount": "Amount",
+      "receivedOn": "Received on",
+      "refundBlocked": "Enter amount and date",
+      "loadMore": "Load more",
+      "amountInvalid": "Enter an amount, e.g. 1,200.00",
+      "daysInvalid": "Enter days from 0 to 365",
+      "checkInputs": "Check your entries"
+    },
+    "numberInvalid": "Enter a whole number up to {{max}}",
+    "showPhoto": "View photo",
+    "photoPending": "Processing photo …"
+  },
+  "tradeInValue": {
+    "title": "Value at handover",
+    "infoAria": "About the value at handover",
+    "info": "A new value only applies with the customer's signature. After the invoice the sale price and VAT stay the same: the trade-in is only a payment and is corrected with counter entries.",
+    "loadFailed": "The value at handover could not be loaded",
+    "retry": "Load again",
+    "saveFailed": "Could not be saved",
+    "downloadFailed": "The file could not be loaded",
+    "bank": "the bank",
+    "loanSplit": "Open loan: {{toBank}} to {{bank}}, rest for the customer {{remainder}}",
+    "photo": "Photo {{number}}",
+    "photoCount_one": "{{count}} photo selected",
+    "photoCount_other": "{{count}} photos selected",
+    "signatureFile": "Signature",
+    "facts": {
+      "value": "Current value",
+      "agreedMileage": "Agreed mileage",
+      "agreedCondition": "Agreed condition",
+      "validUntil": "Valid until",
+      "expired": "The valuation has expired."
+    },
+    "arrival": {
+      "title": "On arrival",
+      "mileage": "Mileage on arrival (km)",
+      "condition": "Condition on arrival",
+      "mileageDifference": "{{difference}} km against the contract ({{agreed}} km)",
+      "save": "Save arrival values",
+      "saved": "Arrival values saved",
+      "mileageMissing": "Enter the mileage on arrival."
+    },
+    "proposal": {
+      "title": "New value agreed",
+      "value": "New value (EUR)",
+      "reason": "Reason",
+      "photos": "Choose photos",
+      "save": "Propose new value",
+      "saved": "Proposal saved",
+      "valueMissing": "Enter a value below {{value}}.",
+      "reasonMissing": "Enter a reason."
+    },
+    "pending": {
+      "title": "Only a proposal, not signed yet",
+      "values": "{{from}} → {{to}} ({{difference}} less)"
+    },
+    "signature": {
+      "draw": "Customer's signature",
+      "clear": "Clear",
+      "apply": "Sign and apply",
+      "upload": "Upload signature as PDF/PNG",
+      "missing": "The customer has to sign.",
+      "applied": "New value applied"
+    },
+    "history": {
+      "title": "History",
+      "newValue": "{{from}} → {{to}}",
+      "takenOut": "Trade-in taken out ({{from}})"
+    },
+    "statement": {
+      "openAmount": "Open on invoice {{invoice}}: {{amount}}",
+      "download": "Statement of the open amount (PDF)"
+    },
+    "takeOut": {
+      "title": "No agreement",
+      "reason": "Reason",
+      "action": "Take out trade-in",
+      "reasonMissing": "Enter a reason.",
+      "done": "Trade-in taken out",
+      "confirmTitle": "Take out the trade-in?",
+      "confirmDescription": "The customer then owes the full amount. The purchase is cancelled."
+    },
+    "blocked": {
+      "carSold": "The traded-in car is already sold. Settle the difference by hand: bill the customer and correct it in accounting.",
+      "notChangeable": "The value can no longer be changed here."
     }
   }
 }

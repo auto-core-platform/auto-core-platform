@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
-import { resolveCostBearerPayer } from '../invoices/invoice-split.helpers.js';
+import { loadPayerBook } from '../invoices/warranty-payer.helpers.js';
 import type { WorkshopExtraWorkIssuedLineDto } from './dto/resolve-workshop-extra-work.dto.js';
 import { findBilledLineIds } from './workshop-billed-line.guard.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
@@ -70,14 +70,18 @@ export async function assertGoodwillPayer(
 ): Promise<void> {
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    select: { vehicle: { select: { make_brand_id: true } } },
+    select: {
+      vehicle_id: true,
+      vehicle: { select: { make_brand_id: true } },
+    },
   });
-  await resolveCostBearerPayer(
-    tx,
+  const book = await loadPayerBook(tx, {
     tenantId,
-    CostBearer.GOODWILL,
-    order?.vehicle?.make_brand_id ?? null,
-  );
+    siteId,
+    vehicleId: order?.vehicle_id ?? null,
+    brandId: order?.vehicle?.make_brand_id ?? null,
+  });
+  book.propose(CostBearer.GOODWILL);
 }
 
 export async function hasGoodwillPayer(

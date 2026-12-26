@@ -200,4 +200,5 @@ export interface VendorArticle {
 
 export type OrderCostBearerSummary = OpenApiSchemas['OrderCostBearerSummaryDto']
 export type OrderCostBearerGroup = OpenApiSchemas['OrderCostBearerGroupDto']
+export type WarrantyPayerOptions = OpenApiSchemas['WarrantyPayerOptionsDto']
 export type WorkshopInvoiceSummary = OpenApiSchemas['WorkshopInvoiceSummaryDto']

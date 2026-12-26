@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Archive, Check, EyeOff, Link2, FileSpreadsheet, ListChecks, Undo2, Upload } from 'lucide-react'
+import { Archive, Check, EyeOff, Layers, Link2, FileSpreadsheet, ListChecks, Undo2, Upload } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -16,6 +16,7 @@ export type BankReconciliationActionContext = {
   linkRecordedTransfer?: () => void | Promise<void>
   fileLegacyItem?: () => void | Promise<void>
   ignoreTransaction?: () => void | Promise<void>
+  collectDebit?: () => void | Promise<void>
   undoTransaction?: () => void | Promise<void>
   reviewMatches?: () => void | Promise<void>
   bookMatches?: () => void | Promise<void>
@@ -92,6 +93,17 @@ export function createBankReconciliationActions<
       isEnabled: () => true,
       run: (_record, context) => {
         void context.fileLegacyItem?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.bankTransactionCollective,
+      kind: 'run',
+      label: t('bankReconciliation.collective.open'),
+      icon: Layers,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
+      isEnabled: () => true,
+      run: (_record, context) => {
+        void context.collectDebit?.()
       },
     },
     {

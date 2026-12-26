@@ -4,6 +4,7 @@ import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplet
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
 import { type PointerEvent, type SyntheticEvent } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -350,6 +351,11 @@ function QuickAssignMenu({
   )
 }
 
+function CarWithCustomerBadge({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  return show ? <Badge variant="outline">{t('carAway.markShort')}</Badge> : null
+}
+
 function OrderBadgesRow({
   order,
   targets = [],
@@ -370,6 +376,7 @@ function OrderBadgesRow({
       <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
       <PartsStatusBadge order={order} />
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />
+      <CarWithCustomerBadge show={order.carWithCustomer === true} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
         targets={readOnly ? [] : targets}

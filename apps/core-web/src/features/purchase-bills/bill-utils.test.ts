@@ -15,8 +15,6 @@ import {
   summarizeReceiptInBill,
   receiptQuantityUnit,
   getBillLineLimitError,
-  getOverDelivery,
-  hasOverDelivery,
   serverBillTotals,
   lineNetAmount,
   groupReceiptSummaries,
@@ -147,6 +145,7 @@ describe('groupReceiptSummaries', () => {
         quantityReceived: 2,
         quantityInvoiced: 0,
         quantityPending: 2,
+        quantityAwaited: 0,
         lastUnitCost: 10,
         unit: 'pcs',
         priceEstimated: false,
@@ -162,6 +161,7 @@ describe('groupReceiptSummaries', () => {
         quantityReceived: 1,
         quantityInvoiced: 0,
         quantityPending: 1,
+        quantityAwaited: 0,
         lastUnitCost: 5,
         unit: 'l',
         priceEstimated: false,
@@ -177,6 +177,7 @@ describe('groupReceiptSummaries', () => {
         quantityReceived: 3,
         quantityInvoiced: 1,
         quantityPending: 2,
+        quantityAwaited: 0,
         lastUnitCost: 4,
         unit: 'pcs',
         priceEstimated: false,
@@ -347,22 +348,6 @@ describe('buildInvoiceItems', () => {
 })
 
 describe('applyBillLineUpdates', () => {
-  it('keeps a quantity above maxQuantity so it can be flagged (AUT-1547)', () => {
-    const next = applyBillLineUpdates(
-      { ...manualLine, maxQuantity: 6, quantity: 6 },
-      { quantity: 10 },
-    )
-    expect(next.quantity).toBe(10)
-    expect(getOverDelivery(next)).toEqual({ max: 6, excess: 4 })
-    expect(hasOverDelivery([next])).toBe(true)
-  })
-
-  it('reports no over-delivery within or without maxQuantity', () => {
-    expect(getOverDelivery({ ...manualLine, maxQuantity: 6, quantity: 6 })).toBeNull()
-    expect(getOverDelivery({ ...manualLine, quantity: 50 })).toBeNull()
-    expect(hasOverDelivery([manualLine])).toBe(false)
-  })
-
   it('keeps a negative quantity but no negative unit cost or tax rate (AUT-3263)', () => {
     const next = applyBillLineUpdates(manualLine, {
       quantity: -1,
@@ -605,6 +590,7 @@ describe('groupReceiptSummaries delivery notes (AUT-4595)', () => {
     purchaseOrderId: 'po-a',
     purchaseOrderNumber: 'PO-1',
     siteName: null,
+    quantityAwaited: 0,
     catalogItemId: `cat-${purchaseOrderItemId}`,
     catalogItemName: 'Hose',
     quantityReceived: 1,

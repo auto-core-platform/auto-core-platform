@@ -280,7 +280,12 @@ export class PartCancellationService {
         ...costs(dto),
       });
       if (dto.answer === 'CONFIRMED') {
-        await removeOpenQuantity(tx, scope, locked);
+        await removeOpenQuantity(
+          tx,
+          scope,
+          locked,
+          dto.complaintForBilledGoods === true,
+        );
       }
     });
   }

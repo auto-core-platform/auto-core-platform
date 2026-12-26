@@ -161,6 +161,7 @@ export class WorkshopCapacityService {
           mechanic_id: true,
           scheduled_start_at: true,
           scheduled_end_at: true,
+          car_with_customer_since: true,
           vehicle: { select: { plate: true, make: true, model: true } },
           customer: {
             select: { first_name: true, last_name: true, company_name: true },

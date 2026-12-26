@@ -11,6 +11,7 @@ import {
   Max,
   MaxLength,
 } from 'class-validator';
+import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { VENDOR_CREDIT_NOTE_MAX_AMOUNT } from '../vendor-credit-note.helpers.js';
 
 /** Multipart fields of a new supplier credit note; the document is the `file` part. */
@@ -36,6 +37,15 @@ export class CreateVendorCreditNoteDto {
   @IsString()
   @MaxLength(10)
   creditDate!: string;
+
+  @ApiPropertyOptional({
+    example: '2027-01-02',
+    description:
+      'Posting date, not before the credit date. Omit for the default: the credit date, or the first open day when that is locked.',
+  })
+  @IsOptional()
+  @IsCalendarDate('DATE_INVALID')
+  postingDate?: string;
 
   @ApiProperty({ description: 'Gross amount, positive.' })
   @Type(() => Number)
@@ -93,6 +103,14 @@ export class VendorCreditNoteResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   credit_date!: Date;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'AUT-4613 posting date; null = the credit date.',
+  })
+  posting_date!: Date | null;
+
   @ApiProperty({ description: 'Decimal string' })
   total_amount!: string;
 
@@ -144,4 +162,26 @@ export class VendorCreditNoteListResponseDto {
       'Decimal string: open credit of all matching notes, not only of this page',
   })
   open_total!: string;
+}
+
+export class ExpectedSupplierCreditDto {
+  @ApiProperty()
+  purchase_invoice_id!: string;
+
+  @ApiProperty()
+  purchase_invoice_number!: string;
+
+  @ApiProperty()
+  vendor_id!: string;
+
+  @ApiProperty()
+  vendor_name!: string;
+
+  @ApiProperty({ type: String, example: '48.00' })
+  open_amount!: string;
+}
+
+export class ExpectedSupplierCreditListDto {
+  @ApiProperty({ type: [ExpectedSupplierCreditDto] })
+  data!: ExpectedSupplierCreditDto[];
 }

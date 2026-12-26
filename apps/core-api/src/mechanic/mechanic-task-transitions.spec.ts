@@ -395,7 +395,13 @@ describe('mechanic-task-transitions', () => {
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
             count,
           },
-          workshopOrder: { updateMany: orderUpdate },
+          workshopOrder: {
+            updateMany: orderUpdate,
+            // AUT-4621: asked when the completing write matched nothing.
+            findFirst: jest
+              .fn()
+              .mockResolvedValue({ car_with_customer_since: null }),
+          },
         } as unknown as Prisma.TransactionClient;
 
         await completeLaborAndTask(

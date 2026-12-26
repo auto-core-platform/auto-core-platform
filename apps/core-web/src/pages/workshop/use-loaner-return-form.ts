@@ -41,7 +41,12 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   }
 
   useEffect(() => {
-    setCostFormValue(preview ? initialReturnCostForm(preview) : null)
+    // Another return time brings another proposal; the chosen payer and reason stay.
+    setCostFormValue((previous) =>
+      preview
+        ? { ...initialReturnCostForm(preview), ...(previous && { bearer: previous.bearer, reason: previous.reason }) }
+        : null,
+    )
   }, [preview])
 
   const diff = computeLoanerReturnDiff({

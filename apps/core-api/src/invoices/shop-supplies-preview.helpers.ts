@@ -80,7 +80,6 @@ export async function loadShopSuppliesPreview(
         shopSupplies,
         costBearer: CostBearer.CUSTOMER,
         splitInvoicing: true,
-        tolerateMissingPayer: true,
         tax,
       })
     : draftLineInputsFromOrder(open, shopSupplies);

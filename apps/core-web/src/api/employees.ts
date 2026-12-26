@@ -3,10 +3,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 
 export type EmployeeRole = components['schemas']['EmployeeRole']
-export type Employee = Omit<components['schemas']['EmployeeResponseDto'], 'userId' | 'motherLanguageCode'> & {
-  userId?: string | null
-  motherLanguageCode?: string | null
-}
+/**
+ * The API sends these as null for a colleague when the caller lacks `employee.details.read` (AUT-3057).
+ * The screens that show them need that right; shared readers have to accept null (see `leave-employees.ts`).
+ */
+type LeaveFigure =
+  | 'leaveEntitlementMonths'
+  | 'annualLeaveMinutes'
+  | 'carryoverMinutes'
+  | 'remainingLeaveMinutes'
+  | 'entitledLeaveMinutes'
+  | 'averageWorkdayMinutes'
+export type Employee = Omit<
+  components['schemas']['EmployeeResponseDto'],
+  'userId' | 'motherLanguageCode' | LeaveFigure
+> &
+  Record<LeaveFigure, number> & {
+    userId?: string | null
+    motherLanguageCode?: string | null
+  }
 export type EmployeesListResponse = components['schemas']['EmployeesListResponseDto']
 export type CreateEmployeePayload = Omit<components['schemas']['CreateEmployeeDto'], 'motherLanguageCode'> & {
   motherLanguageCode?: string | null

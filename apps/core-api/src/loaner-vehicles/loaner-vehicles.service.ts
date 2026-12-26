@@ -41,6 +41,12 @@ import type {
   LoanerAvailabilityQueryDto,
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
+import {
+  assertLoanerTimeFree,
+  assertLoanerTimeReason,
+  boundLoanerReturnTime,
+  resolveLoanerActualTime,
+} from './loaner-actual-time.helpers.js';
 import { getLoanerNow } from './loaner-clock.js';
 import { fleetListHolderFilter } from './loaner-fleet-holder.js';
 import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
@@ -57,7 +63,10 @@ import {
   assertReturnOdometerPlausible,
   findLoanerLastOdometer,
 } from './loaner-odometer.helpers.js';
-import { applyLoanerReturnCorrection } from './loaner-return-correction.helpers.js';
+import {
+  applyLoanerReturnCorrection,
+  resolveCorrectedTimes,
+} from './loaner-return-correction.helpers.js';
 import { advanceVehicleMileage } from '../workshop/workshop-odometer.helpers.js';
 import {
   computeLoanerReturnCost,
@@ -997,6 +1006,9 @@ export class LoanerVehiclesService {
     );
 
     const now = getLoanerNow();
+    const handedOverAt = resolveLoanerActualTime(dto.handedOverAt, now);
+    assertLoanerTimeReason(handedOverAt, now, dto.timeReason);
+    const enteredById = await this.resolveActorUserId(tenantId);
     const early = isEarlyLoanerHandover(existing.planned_from, now);
     if (early && !dto.confirmEarlyHandover) {
       throw loanerEarlyHandoverConfirmRequiredException(existing.planned_from);
@@ -1008,11 +1020,20 @@ export class LoanerVehiclesService {
           tenantId,
           fleetVehicle.vehicle_id,
         );
+        const start = dto.handedOverAt
+          ? await assertLoanerTimeFree(tx, {
+              tenantId,
+              loanerVehicleId: existing.loaner_vehicle_id,
+              bookingId: id,
+              from: handedOverAt,
+              to: null,
+            })
+          : handedOverAt;
         if (early) {
           const conflict = await this.findOverlappingPeriod(tx, {
             tenantId,
             vehicleId: existing.loaner_vehicle_id,
-            from: now,
+            from: start,
             to: existing.planned_to,
             excludeBookingId: id,
           });
@@ -1029,8 +1050,11 @@ export class LoanerVehiclesService {
           },
           data: {
             status: LoanerBookingStatus.HANDED_OVER,
-            handed_over_at: now,
-            ...(early && { planned_from: now }),
+            handed_over_at: start,
+            handover_entered_at: now,
+            handover_entered_by_user_id: enteredById,
+            handover_time_reason: dto.timeReason ?? null,
+            ...(early && { planned_from: start }),
             odometer_out: dto.odometerOut,
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,
@@ -1142,10 +1166,16 @@ export class LoanerVehiclesService {
     }
 
     const now = getLoanerNow();
+    const returnedAt = boundLoanerReturnTime(
+      resolveLoanerActualTime(dto.returnedAt, now),
+      existing.handed_over_at,
+    );
+    assertLoanerTimeReason(returnedAt, now, dto.timeReason);
+    const enteredById = await this.resolveActorUserId(tenantId);
     assertReturnOdometerPlausible(
       existing,
       dto.odometerIn,
-      now,
+      returnedAt,
       dto.confirmOdometerJump,
     );
     const fee = await this.resolveReturnFee(
@@ -1153,11 +1183,20 @@ export class LoanerVehiclesService {
       siteId,
       existing,
       dto,
-      now,
+      returnedAt,
     );
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await assertSplitInvoicingAllowedFor(tx, tenantId, [fee.costBearer]);
+      if (dto.returnedAt && existing.handed_over_at) {
+        await assertLoanerTimeFree(tx, {
+          tenantId,
+          loanerVehicleId: existing.loaner_vehicle_id,
+          bookingId: id,
+          from: existing.handed_over_at,
+          to: returnedAt,
+        });
+      }
       const result = await tx.loanerBooking.updateMany({
         where: {
           tenant_id: tenantId,
@@ -1167,7 +1206,10 @@ export class LoanerVehiclesService {
         },
         data: {
           status: LoanerBookingStatus.RETURNED,
-          returned_at: now,
+          returned_at: returnedAt,
+          return_entered_at: now,
+          return_entered_by_user_id: enteredById,
+          return_time_reason: dto.timeReason ?? null,
           odometer_in: dto.odometerIn,
           fuel_in: dto.fuelIn,
           damage_notes_in: dto.damageNotesIn ?? null,
@@ -1272,11 +1314,17 @@ export class LoanerVehiclesService {
     ) {
       throw loanerOdometerInInvalidException(existing.odometer_out);
     }
+    const now = getLoanerNow();
+    const times = resolveCorrectedTimes(
+      { ...existing, returned_at: existing.returned_at },
+      dto,
+      now,
+    );
     if (dto.odometerIn !== existing.odometer_in) {
       assertReturnOdometerPlausible(
-        existing,
+        { ...existing, handed_over_at: times.handedOverAt },
         dto.odometerIn,
-        existing.returned_at,
+        times.returnedAt,
         dto.confirmOdometerJump,
       );
     }
@@ -1286,23 +1334,32 @@ export class LoanerVehiclesService {
       existing.loaner_vehicle_id,
     );
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      await applyLoanerReturnCorrection(tx, {
-        tenantId,
-        siteId,
-        booking: existing,
-        vehicleId: fleetVehicle.vehicle_id,
-        dto,
-        reason: dto.reason,
-        now: getLoanerNow(),
-      });
-      return tx.loanerBooking.findFirstOrThrow({
-        where: { tenant_id: tenantId, id },
-        include: LOANER_BOOKING_INCLUDE,
-      });
-    });
+    const enteredById = await this.resolveActorUserId(tenantId);
+    const { booking, feeCorrection } = await this.prisma.$transaction(
+      async (tx) => {
+        const feeCorrection = await applyLoanerReturnCorrection(tx, {
+          tenantId,
+          siteId,
+          booking: existing,
+          vehicleId: fleetVehicle.vehicle_id,
+          dto,
+          times,
+          enteredById,
+          reason: dto.reason,
+          now,
+        });
+        const booking = await tx.loanerBooking.findFirstOrThrow({
+          where: { tenant_id: tenantId, id },
+          include: LOANER_BOOKING_INCLUDE,
+        });
+        return { booking, feeCorrection };
+      },
+    );
 
-    return mapLoanerBooking(updated, await this.canReadCustomer());
+    return {
+      ...mapLoanerBooking(booking, await this.canReadCustomer()),
+      ...(feeCorrection && { feeCorrection }),
+    };
   }
 
   private async throwReturnNotAllowed(
@@ -1366,7 +1423,7 @@ export class LoanerVehiclesService {
   }
 
   /** Cost proposal for the return dialog (actual duration up to now). */
-  async getReturnCostPreview(id: string) {
+  async getReturnCostPreview(id: string, returnedAt?: string) {
     this.authorization.assertWriteAccess();
     const [tenantId, siteId] = await Promise.all([
       this.tenantContext.getTenantId(),
@@ -1377,7 +1434,7 @@ export class LoanerVehiclesService {
       plannedFrom: booking.planned_from,
       plannedTo: booking.planned_to,
       handedOverAt: booking.handed_over_at,
-      returnedAt: getLoanerNow(),
+      returnedAt: resolveLoanerActualTime(returnedAt, getLoanerNow()),
       dailyRateCents: await this.findDailyRateCents(
         tenantId,
         siteId,
@@ -2072,6 +2129,13 @@ export class LoanerVehiclesService {
       select: { id: true },
     });
     return employee?.id ?? null;
+  }
+
+  private async resolveActorUserId(tenantId: string): Promise<string | null> {
+    const authUser = this.tenantContext.getAuthenticatedUser();
+    return authUser?.userId
+      ? this.resolveInternalUserId(authUser.userId, tenantId)
+      : null;
   }
 
   private async resolveInternalUserId(

@@ -30,6 +30,7 @@ export class ErasureBlockerItemDto {
       'OPEN_WORKSHOP_ORDER',
       'OPEN_SALES_ORDER',
       'OPEN_WARRANTY_CLAIM',
+      'OPEN_VEHICLE_ORDER',
       'STORED_TYRE_SET',
       'LOANER_OUT',
       'OPEN_LOANER_FEE',

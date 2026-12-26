@@ -25,13 +25,31 @@ export type BillToCustomerPickerProps = {
   disabled?: boolean
   required?: boolean
   testId?: string
+  /** AUT-4587: offered first; the general list appears once a term is typed. */
+  suggestions?: ReadonlyArray<{ id: string; name: string }>
+  /** False hides the clear button for a value that is only proposed. */
+  clearable?: boolean
   onChange: (customer: { id: string; name: string } | null) => void
 }
 
 /** Searches the tenant's customers while typing and picks one as payer; the pick can be cleared again. */
-export function BillToCustomerPicker({ value, labels, excludeId, disabled, required, testId, onChange }: BillToCustomerPickerProps) {
+export function BillToCustomerPicker({
+  value,
+  labels,
+  excludeId,
+  disabled,
+  required,
+  testId,
+  suggestions = [],
+  clearable = true,
+  onChange,
+}: BillToCustomerPickerProps) {
   const [open, setOpen] = useState(false)
   const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open, excludeId)
+  const options =
+    input.trim() === '' && suggestions.length > 0
+      ? suggestions
+      : customers.map((customer) => ({ id: customer.id, name: getCustomerListRowLabel(customer) }))
 
   return (
     <div className="flex min-w-0 items-center gap-1" data-testid={testId}>
@@ -56,18 +74,18 @@ export function BillToCustomerPicker({ value, labels, excludeId, disabled, requi
             <CommandList>
               <CommandEmpty>{isLoading ? labels.loading : labels.empty}</CommandEmpty>
               <CommandGroup>
-                {customers.map((customer) => (
+                {options.map((option) => (
                   <CommandItem
-                    key={customer.id}
-                    value={customer.id}
+                    key={option.id}
+                    value={option.id}
                     className="min-h-11 sm:min-h-0"
                     onSelect={() => {
-                      onChange({ id: customer.id, name: getCustomerListRowLabel(customer) })
+                      onChange({ id: option.id, name: option.name })
                       setOpen(false)
                     }}
                   >
-                    <Check className={cn('mr-2 h-4 w-4', customer.id === value?.id ? 'opacity-100' : 'opacity-0')} />
-                    <span className="truncate">{getCustomerListRowLabel(customer)}</span>
+                    <Check className={cn('mr-2 h-4 w-4', option.id === value?.id ? 'opacity-100' : 'opacity-0')} />
+                    <span className="truncate">{option.name}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -75,8 +93,10 @@ export function BillToCustomerPicker({ value, labels, excludeId, disabled, requi
           </Command>
         </PopoverContent>
       </Popover>
-      {value && !disabled ? (
+      {value && clearable && !disabled ? (
         <Button
+          // Not a submit: the picker also sits inside forms (AUT-4624).
+          type="button"
           variant="ghost"
           size="icon"
           className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"

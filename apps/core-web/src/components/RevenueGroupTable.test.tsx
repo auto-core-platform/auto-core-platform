@@ -47,7 +47,7 @@ describe('RevenueGroupTable missing assignment (AUT-2599)', () => {
     const assignments = new Map([[1, { missing: [{ id: 'le-1', name: 'Werkstatt Nord' }], deviating: [] }]])
     render(
       <MemoryRouter>
-        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />
+        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} canEditMapping />
       </MemoryRouter>,
     )
     expect(screen.getByText('Fehlt bei Werkstatt Nord')).toBeInTheDocument()
@@ -61,7 +61,7 @@ describe('RevenueGroupTable missing assignment (AUT-2599)', () => {
     const assignments = new Map([[1, { missing: [], deviating: [{ entity, account: '4005' }] }]])
     render(
       <MemoryRouter>
-        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />
+        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} canEditMapping />
       </MemoryRouter>,
     )
     expect(screen.getByText('Werkstatt Nord: Abweichend, Profil 4005')).toBeInTheDocument()
@@ -69,11 +69,24 @@ describe('RevenueGroupTable missing assignment (AUT-2599)', () => {
     expect(screen.queryByText(deSettings.revenueGroups.table.assigned)).not.toBeInTheDocument()
   })
 
+  it('names the company without a mapping link when the user may not edit the mapping (AUT-3473)', () => {
+    const entity = { id: 'le-1', name: 'Werkstatt Nord' }
+    const assignments = new Map([[1, { missing: [entity], deviating: [] }]])
+    render(
+      <MemoryRouter>
+        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('columnheader', { name: deSettings.revenueGroups.table.assignment })).toBeInTheDocument()
+    expect(screen.getByText('Fehlt bei Werkstatt Nord')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('shows no text and no link for an assigned group', () => {
     const assignments = new Map([[1, { missing: [], deviating: [] }]])
     render(
       <MemoryRouter>
-        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} />
+        <RevenueGroupTable groups={[group(1, 20)]} assignments={assignments as never} canEditMapping />
       </MemoryRouter>,
     )
     expect(screen.queryByRole('link', { name: /Zuordnung öffnen/ })).not.toBeInTheDocument()

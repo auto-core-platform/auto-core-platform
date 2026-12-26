@@ -43,6 +43,7 @@ import {
   standingTier,
   type StandingTier,
 } from './vehicle-stock-list-format'
+import { NotDeliverableBadge } from './arrival/ArrivalBlockedBadge'
 
 function useVehicleStockDraftActions(rows: VehicleStockRow[], access: Access) {
   const { t } = useTranslation('vehicleStock')
@@ -283,6 +284,7 @@ export default function VehicleStockList() {
               <StatusBadge status={row.original.stock_status} />
             ) : null}
             <ReservationListInfo row={row.original} />
+            {row.original.not_deliverable ? <NotDeliverableBadge /> : null}
             {(row.original.open_notice_count ?? 0) > 0 ? (
               <Badge variant="destructive" data-testid="stock-open-recall-badge">
                 {t('stockList.openNoticeBadge')}

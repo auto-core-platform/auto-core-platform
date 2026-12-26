@@ -78,6 +78,7 @@ export type PermissionId =
   | 'document_branding.upload'
   | 'employee.create'
   | 'employee.delete'
+  | 'employee.details.read'
   | 'employee.read'
   | 'employee.update'
   | 'finance.dunning.approve'

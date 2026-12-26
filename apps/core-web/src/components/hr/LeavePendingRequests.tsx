@@ -84,7 +84,7 @@ function PendingRow({
         <p className='text-sm text-muted-foreground'>
           {formatIsoDateOnly(request.startOn)}–{formatIsoDateOnly(request.endOn)}
           {' · '}
-          <LeaveMinutesSummary minutes={request.minutesCharged} avgMinutesPerWorkday={avgMinutes} />
+          <LeaveMinutesSummary minutes={request.minutesCharged ?? 0} avgMinutesPerWorkday={avgMinutes} />
         </p>
         {request.note ? <p className='truncate text-sm text-muted-foreground'>{request.note}</p> : null}
       </div>

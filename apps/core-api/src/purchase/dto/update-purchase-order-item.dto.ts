@@ -1,4 +1,4 @@
-import { IsOptional, IsNumber, Min } from 'class-validator';
+import { IsOptional, IsBoolean, IsNumber, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdatePurchaseOrderItemDto {
@@ -24,4 +24,12 @@ export class UpdatePurchaseOrderItemDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   unitCost?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Opens a complaint for billed goods that a lower quantity cancels.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  complaintForBilledGoods?: boolean;
 }

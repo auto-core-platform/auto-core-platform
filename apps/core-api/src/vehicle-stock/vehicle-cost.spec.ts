@@ -84,6 +84,13 @@ describe('vehicle-cost', () => {
       },
     );
 
+    it('lowers the price of the open cycle by a value correction (AUT-4602)', () => {
+      const entries = [row('PURCHASE', '8000', 1), row('PURCHASE', '-1200', 2)];
+
+      expect(taxPurchasePrice(entries)?.toFixed(2)).toBe('6800.00');
+      expect(costBasisOfCurrentCycle(entries).toFixed(2)).toBe('6800.00');
+    });
+
     it('keeps the purchase price after take-back, for a split and for a legacy combined row', () => {
       const split = [
         ...sold,

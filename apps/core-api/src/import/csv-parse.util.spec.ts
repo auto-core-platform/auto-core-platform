@@ -1,3 +1,4 @@
+import type { BadRequestException } from '@nestjs/common';
 import { parseCsvFile, rowToRecord, serializeCsv } from './csv-parse.util.js';
 import { buildImportErrorReportCsv } from './import-job.serializer.js';
 import { parseCsvBufferHeadersOnly } from './import-csv-batch.util.js';
@@ -158,5 +159,51 @@ describe('rowToRecord with repeated headings', () => {
     );
     expect(record['Telefon (Spalte 2)']).toBe('111');
     expect(record['Telefon (Spalte 3)']).toBe('222');
+  });
+});
+
+describe('unclosed quote', () => {
+  const readers = [
+    ['full upload', parseCsvFile],
+    ['header assessment', parseCsvBufferHeadersOnly],
+  ] as const;
+  const refusal = (parse: (buffer: Buffer) => unknown, csv: string) => {
+    try {
+      parse(Buffer.from(csv));
+    } catch (error) {
+      return (error as BadRequestException).getResponse();
+    }
+    return null;
+  };
+
+  it.each(readers)('%s refuses it with the line of the quote', (_, parse) => {
+    expect(refusal(parse, 'id;first;last\nE11;"Jörg;Groß\nE12;A;B\n')).toEqual(
+      expect.objectContaining({ code: 'IMPORT_CSV_UNCLOSED_QUOTE', line: 2 }),
+    );
+  });
+
+  it.each(readers)(
+    '%s counts CRLF lines and keeps the opening line past escaped quotes',
+    (_, parse) => {
+      expect(
+        refusal(parse, 'id;text\r\n1;ok\r\n2;"a ""b""\r\n3;c\r\n'),
+      ).toEqual(expect.objectContaining({ line: 3 }));
+    },
+  );
+
+  it.each(readers)('%s refuses one in the heading line', (_, parse) => {
+    expect(refusal(parse, '"id;text\n1;a\n')).toEqual(
+      expect.objectContaining({ line: 1 }),
+    );
+  });
+
+  it('keeps a line break inside a closed quoted cell', () => {
+    const parsed = parseCsvFile(
+      Buffer.from('id;text\n1;"first\nsecond ""x"""\n2;""\n'),
+    );
+    expect(parsed.rows).toEqual([
+      ['1', 'first\nsecond "x"'],
+      ['2', ''],
+    ]);
   });
 });

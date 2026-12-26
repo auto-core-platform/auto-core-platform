@@ -1005,8 +1005,16 @@ describe('TyreStorageService', () => {
         }),
       };
       mockPrisma.workshopTask = {
-        findFirst: jest.fn().mockResolvedValue({ id: 'task-1' }),
-        create: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'task-1',
+            title: 'Service',
+            sequence: 0,
+            cost_bearer: 'CUSTOMER',
+            line_items: [],
+          },
+        ]),
+        create: jest.fn().mockResolvedValue({ id: 'task-own' }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       };
       mockPrisma.workshopTaskLineItem = {
@@ -1033,6 +1041,7 @@ describe('TyreStorageService', () => {
           type: 'FEE',
           item_no: 'EINL',
           description: 'Einlagerung Saison',
+          cost_bearer: 'CUSTOMER',
         }),
         select: { id: true },
       });
@@ -1047,6 +1056,40 @@ describe('TyreStorageService', () => {
           workshop_order: { site_id: expect.any(String) },
         },
         data: { line_items_version: { increment: 1 } },
+      });
+    });
+
+    it('creates an own task when the order has only a warranty task', async () => {
+      mockPrisma.workshopTask.findMany.mockResolvedValue([
+        {
+          id: 'task-1',
+          title: 'Getriebe',
+          sequence: 2,
+          cost_bearer: 'WARRANTY',
+          line_items: [],
+        },
+      ]);
+      await service.create({ customerId, label: 'Set 1', season: 'WINTER' });
+      await service.checkIn(setId, {
+        locationId,
+        workshopOrderId: orderId,
+        billStorageFee: true,
+      });
+
+      expect(mockPrisma.workshopTask.create).toHaveBeenCalledWith({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          title: 'Reifeneinlagerung',
+          sequence: 3,
+        },
+        select: { id: true },
+      });
+      expect(
+        mockPrisma.workshopTaskLineItem.create.mock.calls[0][0].data,
+      ).toMatchObject({
+        workshop_task_id: 'task-own',
+        cost_bearer: 'CUSTOMER',
       });
     });
 

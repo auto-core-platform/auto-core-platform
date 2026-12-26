@@ -36,6 +36,7 @@ import {
   type PartDraft,
   type ReplacementDraft,
 } from "./replacement-form";
+import { BilledGoodsComplaintDialog, useBilledGoodsComplaint } from "./BilledGoodsComplaint";
 import { ApprovedPriceNote, ReplacementOptions } from "./ReplacementOptions";
 import { ReplacementNumberField, ReplacementPartDetails } from "./ReplacementPartFields";
 
@@ -53,11 +54,12 @@ function usePreviews(orderId: string, itemId: string, parts: PartDraft[]) {
   };
 }
 
-/** Saving, and the one question the server asks back: which customer price applies. */
+/** Saving, and what the server asks back: which customer price applies, a complaint for billed goods. */
 function useReplacementSave(orderId: string, onDone: () => void) {
   const { t } = useTranslation("finance");
   const replace = useReplacePart();
   const [question, setQuestion] = useState<PriceQuestion | null>(null);
+  const complaint = useBilledGoodsComplaint();
   const save = (request: ReplacementRequest) =>
     replace.mutate(
       { orderId, request },
@@ -72,11 +74,12 @@ function useReplacementSave(orderId: string, onDone: () => void) {
             setQuestion({ request, oldPrice: Number(params?.oldPrice), newPrice: Number(params?.newPrice) });
             return;
           }
+          if (complaint.offer(error, () => save({ ...request, complaintForBilledGoods: true }))) return;
           toast.error(getErrorMessage(error, t("purchaseOrders.replacement.saveFailed")));
         },
       },
     );
-  return { save, question, clearQuestion: () => setQuestion(null), isPending: replace.isPending };
+  return { save, question, clearQuestion: () => setQuestion(null), complaint, isPending: replace.isPending };
 }
 
 function PriceChoice({
@@ -286,6 +289,19 @@ function ReplacementFooter({
   );
 }
 
+/** The ordered part, and whether its previews could not be loaded. */
+function OrderedPart({ item, failed }: { item: PurchaseOrderItem; failed: boolean }) {
+  const { t } = useTranslation("finance");
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        {item.catalog_item?.sku} · {item.catalog_item?.name}
+      </p>
+      {failed ? <p role="alert" className="text-sm text-destructive">{t("purchaseOrders.replacement.loadFailed")}</p> : null}
+    </>
+  );
+}
+
 function ReplacementForm({
   po,
   item,
@@ -298,7 +314,7 @@ function ReplacementForm({
   const { t, i18n } = useTranslation("finance");
   const [draft, setDraft] = useState(() => initialDraft(item, i18n.language));
   const { previews, base, failed } = usePreviews(po.id, item.id, draft.parts);
-  const { save, question, clearQuestion, isPending } = useReplacementSave(po.id, onClose);
+  const { save, question, clearQuestion, complaint, isPending } = useReplacementSave(po.id, onClose);
   const sku = item.catalog_item?.sku ?? "";
 
   const change = (changes: Partial<ReplacementDraft>) => {
@@ -319,10 +335,7 @@ function ReplacementForm({
         <DialogTitle>{t("purchaseOrders.replacement.title")}</DialogTitle>
       </DialogHeader>
       <div className="grid gap-4">
-        <p className="text-sm text-muted-foreground">
-          {item.catalog_item?.sku} · {item.catalog_item?.name}
-        </p>
-        {failed ? <p role="alert" className="text-sm text-destructive">{t("purchaseOrders.replacement.loadFailed")}</p> : null}
+        <OrderedPart item={item} failed={failed} />
         {first.number ? null : (
           <SuccessorProposal
             preview={base}
@@ -352,6 +365,7 @@ function ReplacementForm({
         onSubmit={save}
         onClose={onClose}
       />
+      <BilledGoodsComplaintDialog complaint={complaint} />
     </DialogContent>
   );
 }

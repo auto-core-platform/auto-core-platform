@@ -20,6 +20,8 @@ export const APP_ROUTE_PATHS = {
   vehicleStockAlias: '/vehicles/stock',
   vehicleStock: '/vehicle-stock',
   vehicleStockReports: '/vehicle-stock/reports',
+  vehicleStockArrival: '/vehicle-stock/arrival',
+  vehicleStockTransportDamages: '/vehicle-stock/transport-damages',
   vehicleOrders: '/vehicle-stock/orders',
   vehicleOrderNew: '/vehicle-stock/orders/new',
   vehicleOrderDetail: '/vehicle-stock/orders/:id',

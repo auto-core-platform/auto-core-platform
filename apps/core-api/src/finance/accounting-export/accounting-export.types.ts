@@ -8,6 +8,7 @@ export type AccountingExportDocumentKind =
   | 'WRITE_OFF'
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
+  | 'VEHICLE_TRADE_IN_CORRECTION'
   | 'VEHICLE_PREPARATION_COST'
   | 'VEHICLE_COST_OF_SALE'
   | 'CUSTOMER_PAYMENT'
@@ -95,6 +96,8 @@ export type AccountingExportBookingRow = {
   documentKind: Exclude<AccountingExportDocumentKind, 'WRITE_OFF'>;
   documentNumber: string;
   documentDate: string;
+  /** AUT-4613: posting day of a supplier bill or credit; set only when it differs from `documentDate`. */
+  postingDate?: string;
   /** AUT-4535: date of supply of an invoice or credit note; absent on other kinds. */
   supplyDate?: string;
   /** AUT-4535: day that decides the VAT period; set together with `supplyDate`. */
@@ -124,6 +127,7 @@ type PlainBookingKind =
   | 'STOCK_ADJUSTMENT'
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
+  | 'VEHICLE_TRADE_IN_CORRECTION'
   | 'VEHICLE_PREPARATION_COST'
   | 'VEHICLE_COST_OF_SALE'
   | CustomerMoneyKind;
@@ -147,6 +151,7 @@ export function isPlainBookingKind(
     kind === 'STOCK_ADJUSTMENT' ||
     kind === 'VEHICLE_PURCHASE' ||
     kind === 'VEHICLE_PURCHASE_OFFSET' ||
+    kind === 'VEHICLE_TRADE_IN_CORRECTION' ||
     kind === 'VEHICLE_PREPARATION_COST' ||
     kind === 'VEHICLE_COST_OF_SALE' ||
     isCustomerMoneyKind(kind)
@@ -172,6 +177,8 @@ export type AccountingExportCandidate = {
   kind: AccountingExportDocumentKind;
   number: string | null;
   date: string;
+  /** AUT-4613: day that puts the document into a period (posting date); set only when it differs from `date`. */
+  periodDate?: string;
   siteId: string;
   // Catalog item of a STOCK_ADJUSTMENT; used for the deep link (AUT-1308).
   inventoryItemId?: string;

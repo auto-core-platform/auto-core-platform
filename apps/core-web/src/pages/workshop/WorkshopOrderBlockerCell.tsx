@@ -20,6 +20,8 @@ const REASONS: Record<Blocker['kind'], (t: TFunction<'workshop'>, blocker: Block
   WORK_RUNNING: (t, blocker) => t('nextStep.workRunning', { done: blocker.count ?? 0, total: blocker.total ?? 0 }),
   WAITING_FOR_ARRIVAL: (t) => t('nextStep.waitingForArrival'),
   WAITING_TO_START: (t) => t('nextStep.waitingToStart'),
+  CAR_WITH_CUSTOMER: (t) => t('carAway.markShort'),
+  CALL_CUSTOMER: (t) => t('carAway.callCustomer'),
 }
 
 function sinceText(t: TFunction<'workshop'>, since: string): string {

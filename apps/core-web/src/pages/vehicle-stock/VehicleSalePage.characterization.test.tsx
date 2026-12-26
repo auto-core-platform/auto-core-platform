@@ -36,8 +36,14 @@ const {
   employees: { list: [] as Array<{ id: string; name: string; isActive: boolean; userId: string | null }> },
 }))
 
+// The handover card has its own tests (TradeInValueCard.test.tsx).
+vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
+  useTradeInValueState: () => ({ data: undefined, isError: false, refetch: vi.fn() }),
+}))
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
+// The open financing has its own component tests (AUT-4601).
+vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ PurchaseLoanSection: () => null }))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: employees.list } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))

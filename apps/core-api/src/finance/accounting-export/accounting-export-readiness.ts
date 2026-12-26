@@ -105,6 +105,7 @@ const DOCUMENT_PAGE_PATH: Record<AccountingExportDocumentKind, string> = {
   // Payables are listed on the payables page, under the vehicle purchase type.
   VEHICLE_PURCHASE: '/finance/payables?type=vehicle',
   VEHICLE_PURCHASE_OFFSET: '/finance/payables?type=vehicle',
+  VEHICLE_TRADE_IN_CORRECTION: '/vehicle-stock/sales/:itemId',
   VEHICLE_PREPARATION_COST: '/vehicle-stock/:itemId',
   VEHICLE_COST_OF_SALE: '/vehicle-stock/sales/:itemId',
   // Payments have no page of their own: the link opens the invoice they settle.
@@ -165,6 +166,7 @@ const KIND_SEARCH_LABEL: Record<AccountingExportDocumentKind, string> = {
   WRITE_OFF: 'write-off',
   VEHICLE_PURCHASE: 'vehicle purchase',
   VEHICLE_PURCHASE_OFFSET: 'vehicle purchase offset',
+  VEHICLE_TRADE_IN_CORRECTION: 'trade-in value correction',
   VEHICLE_PREPARATION_COST: 'vehicle preparation cost',
   VEHICLE_COST_OF_SALE: 'vehicle cost of sale',
   CUSTOMER_PAYMENT: 'customer payment',

@@ -200,6 +200,14 @@ for (const { name, width, height } of [
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-sales/sale-1'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SALE_DETAIL) }),
     );
+    // AUT-4602: an invoiced sale asks whether a trade-in was agreed anew or taken out; this one never had one.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-sales/sale-1/trade-in-value'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ sale_status: 'INVOICED', blocked_code: null, invoice_number: null, open_amount: null, trade_in: null, revaluations: [] }),
+      }),
+    );
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SALE_VEHICLE) }),
     );

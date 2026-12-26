@@ -4,33 +4,31 @@ import { createMockListResponse, createMockPurchaseBill, createMockVendor } from
 import { trackFlowErrors } from './helpers/flow-errors'
 import { DE_FINANCE } from './helpers/de-finance'
 
-/** AUT-1547: a quantity above the delivered quantity is flagged at the line, not capped silently (synthetic data). */
+/** AUT-4594: a bill for more than was delivered keeps the paper quantity and asks what happens to the rest (synthetic data). */
 const BILL_ID = 'bill-over-delivery-1547'
 const VENDOR_ID = 'vendor-over-delivery-1547'
-const VIEWPORTS = [
-  { width: 375, height: 812 },
-  { width: 1280, height: 800 },
-] as const
+const VIEWPORT = { width: 375, height: 812 }
 
 async function openDraft(page: Page) {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
   const bill = createMockPurchaseBill({ id: BILL_ID, vendor_invoice_number: 'RE-1547', vendor, status: 'DRAFT', lines: [], total_amount: '100.00' })
-  const state = { posted: 0, saved: [] as number[] }
+  const state = { saved: 0, post: null as unknown }
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/post`), (route) => {
-    state.posted += 1
+    state.post = route.request().postDataJSON()
     return route.fulfill(json(bill))
   })
-  // Like the backend (validatePoItemsAvailability): a quantity above the 6 pending is a 400.
+  // Like the backend: the saved draft names what is billed above the 6 delivered.
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}`), (route) => {
     if (route.request().method() !== 'GET') {
       const items = (route.request().postDataJSON() as { items?: { quantity: number }[] }).items ?? []
-      items.forEach((item) => state.saved.push(Number(item.quantity)))
-      if (items.some((item) => Number(item.quantity) > 6)) {
-        return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Only 6 pending' }) })
-      }
+      state.saved = Number(items[0]?.quantity ?? 0)
     }
-    return route.fulfill(json(bill))
+    const differences =
+      state.saved > 6
+        ? [{ purchaseOrderItemId: 'poi-1547', description: 'Ölfilter', shortageQuantity: String(state.saved - 6), priceExcess: '0.00', goodsCanFollow: true }]
+        : []
+    return route.fulfill(json({ ...bill, differences }))
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill(json(vendor)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
@@ -46,6 +44,7 @@ async function openDraft(page: Page) {
           purchaseOrderItemId: 'poi-1547',
           catalogItemName: 'Ölfilter',
           quantityPending: 6,
+          quantityAwaited: 4,
           lastUnitCost: 8,
         },
       ]),
@@ -59,46 +58,34 @@ async function openDraft(page: Page) {
   return state
 }
 
-for (const viewport of VIEWPORTS) {
-  test.describe(`Bill over-delivery (AUT-1547) ${viewport.width}px`, () => {
-    test.use({ viewport })
+test.describe('Bill for more than was delivered (AUT-4594)', () => {
+  test.use({ viewport: VIEWPORT })
 
-    test('quantity 10 of 6 is kept, flagged at the line and blocks posting', async ({ page }, testInfo) => {
-      const flowErrors = trackFlowErrors(page)
-      const state = await openDraft(page)
-      const qty = page.locator('tbody').getByRole('textbox', { name: DE_FINANCE.columns.qty }).first()
-      await expect(qty).toHaveValue('6')
-      await expect(page.getByText('von 6')).toBeVisible()
-      await expect(page.getByTestId('over-delivery')).toHaveCount(0)
+  test('WHEN 10 are billed and 6 arrived THEN posting asks what happens to the other 4', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page)
+    const state = await openDraft(page)
+    const qty = page.locator('tbody').getByRole('textbox', { name: DE_FINANCE.columns.qty }).first()
+    await expect(qty).toHaveValue('6')
+    await qty.fill('10')
+    await expect(page.getByTestId('not-delivered')).toHaveText('4 Stück noch nicht geliefert')
 
-      await qty.fill('10')
-      await expect(qty).toHaveValue('10')
-      const hint = page.getByTestId('over-delivery')
-      await expect(hint).toContainText('+4 über Lieferung (6)')
-      await expect(page.getByText('Alle Änderungen gespeichert')).toHaveCount(0)
-      await page.waitForTimeout(1500) // autosave debounce: nothing may be sent
-      expect(state.saved.filter((quantity) => quantity > 6)).toEqual([])
-      await hint.scrollIntoViewIfNeeded()
-      await testInfo.attach(`bill-over-delivery-hint-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-
-      await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).first().click()
-      await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
-      await expect(page.getByText('Menge über Lieferung: Positionen prüfen, dann buchen')).toBeVisible()
-      expect(state.posted).toBe(0)
-      await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
-      await hint.scrollIntoViewIfNeeded()
-      await testInfo.attach(`bill-over-delivery-post-blocked-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      })
-
-      await qty.fill('6')
-      await expect(page.getByTestId('over-delivery')).toHaveCount(0)
-      expect(flowErrors.failedResponses).toEqual([])
-      expect(flowErrors.consoleErrors).toEqual([])
+    await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).first().click()
+    const dialog = page.getByRole('alertdialog')
+    const confirm = dialog.getByRole('button', { name: DE_FINANCE.actions.postBill })
+    await expect(dialog.getByTestId('bill-difference')).toContainText('4 Stück noch nicht geliefert')
+    await expect(confirm).toBeDisabled()
+    await dialog.getByText(DE_FINANCE.purchaseBills.differences.goodsFollow).click()
+    await expect(confirm).toBeEnabled()
+    await testInfo.attach('bill-missing-goods-post-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
     })
+
+    await confirm.click()
+    await expect.poll(() => state.post).toMatchObject({
+      differences: [{ purchaseOrderItemId: 'poi-1547', shortageChoice: 'GOODS_FOLLOW' }],
+    })
+    expect(flowErrors.failedResponses).toEqual([])
+    expect(flowErrors.consoleErrors).toEqual([])
   })
-}
+})

@@ -19,6 +19,10 @@ function buildTx() {
   return {
     workshopOrder: { updateMany: jest.fn() },
     costBearerPayer: { findMany: jest.fn().mockResolvedValue([]) },
+    site: {
+      findFirst: jest.fn().mockResolvedValue({ legal_entity_id: 'le-1' }),
+    },
+    customer: { findMany: jest.fn().mockResolvedValue([]) },
   };
 }
 
@@ -72,17 +76,39 @@ describe('findRecallTasksWithoutPayer (AUT-4590)', () => {
   it('lists only recall tasks whose cost bearer has no payer', async () => {
     const tx = buildTx();
     await expect(
-      findRecallTasksWithoutPayer(tx as never, 't-1', { tasks }),
+      findRecallTasksWithoutPayer(tx as never, 't-1', {
+        site_id: 's-1',
+        tasks,
+      }),
     ).resolves.toEqual(['recall']);
   });
 
   it('lists nothing once a payer is set up', async () => {
     const tx = buildTx();
     tx.costBearerPayer.findMany.mockResolvedValue([
-      { brand_id: null, payer_customer_id: 'c', labor_price_group: null },
+      {
+        cost_bearer: 'WARRANTY',
+        brand_id: null,
+        legal_entity_id: null,
+        payer_customer_id: 'c',
+        labor_price_group: null,
+      },
     ]);
     await expect(
-      findRecallTasksWithoutPayer(tx as never, 't-1', { tasks }),
+      findRecallTasksWithoutPayer(tx as never, 't-1', {
+        site_id: 's-1',
+        tasks,
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('counts a payer chosen on the task (AUT-4587)', async () => {
+    const tx = buildTx();
+    await expect(
+      findRecallTasksWithoutPayer(tx as never, 't-1', {
+        site_id: 's-1',
+        tasks: [{ ...tasks[0], payer_customer_id: 'chosen' }],
+      }),
     ).resolves.toEqual([]);
   });
 });

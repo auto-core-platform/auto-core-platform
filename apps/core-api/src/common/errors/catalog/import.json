@@ -65,6 +65,25 @@
     "de": "Pfand- und Altteilbeträge werden nur als Merkmal gespeichert. Die steuerliche Behandlung folgt nach Prüfung.",
     "public": true
   },
+  "IMPORT_CSV_COLUMN_COUNT": {
+    "en": "Wrong number of columns: {{actual}} instead of {{expected}}",
+    "de": "Spaltenzahl weicht ab: {{actual}} statt {{expected}}",
+    "public": true,
+    "params": [
+      "actual",
+      "expected"
+    ],
+    "note": "AUT-3486: dry-run row warning."
+  },
+  "IMPORT_CSV_UNCLOSED_QUOTE": {
+    "en": "Quote in line {{line}} is not closed. Check the file.",
+    "de": "Anführungszeichen in Zeile {{line}} nicht geschlossen. Bitte prüfen Sie die Datei.",
+    "public": true,
+    "params": [
+      "line"
+    ],
+    "note": "AUT-3486: the file ends inside a quoted cell."
+  },
   "IMPORT_CUSTOMER_ANONYMIZED": {
     "en": "Customer is anonymized and was skipped.",
     "de": "Der Kunde ist anonymisiert und wurde übersprungen.",
@@ -74,6 +93,18 @@
     "en": "The existing customer block is kept. An import never lowers it.",
     "de": "Die bestehende Kundensperre bleibt. Ein Import senkt sie nie.",
     "public": true
+  },
+  "IMPORT_CUSTOMER_COUNTRY_UNKNOWN": {
+    "en": "Unknown country – value not imported.",
+    "de": "Unbekanntes Land – nicht übernommen.",
+    "public": true,
+    "note": "AUT-3489: customer import row warning."
+  },
+  "IMPORT_CUSTOMER_EMAIL_INVALID": {
+    "en": "Invalid email – value not imported.",
+    "de": "E-Mail ungültig – nicht übernommen.",
+    "public": true,
+    "note": "AUT-3489: customer import row warning."
   },
   "IMPORT_CUSTOMER_GDPR_INACTIVE": {
     "en": "Customer was skipped due to inactivity without open matters.",
@@ -86,11 +117,23 @@
     "public": true,
     "note": "AUT-2261: was public only by a prefix rule and never allowlisted, so clients saw HTTP_<status>."
   },
+  "IMPORT_CUSTOMER_PHONE_INVALID": {
+    "en": "Phone number has no digit – not imported.",
+    "de": "Telefonnummer ohne Ziffer – nicht übernommen.",
+    "public": true,
+    "note": "AUT-3489: customer import row warning."
+  },
   "IMPORT_CUSTOMER_TYPE_UNKNOWN": {
     "en": "Unknown customer type – imported as private.",
     "de": "Kundentyp unbekannt – als Privatkunde importiert.",
     "public": true,
     "note": "AUT-2261: was public only by a prefix rule and never allowlisted, so clients saw HTTP_<status>."
+  },
+  "IMPORT_CUSTOMER_TYPE_UNKNOWN_COMPANY": {
+    "en": "Unknown customer type – imported as company.",
+    "de": "Kundentyp unbekannt – als Firma importiert.",
+    "public": true,
+    "note": "AUT-3489: customer import row warning."
   },
   "IMPORT_DESCRIPTION_REQUIRED": {
     "en": "The description is missing. Enter a description for this row.",

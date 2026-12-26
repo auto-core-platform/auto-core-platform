@@ -7,6 +7,7 @@ import type { LoanerReturnTarget } from './loaner-return-summary'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import type { LoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { toDamagePayload, type LoanerDamageDraft, type LoanerDamageZone } from './loaner-damage'
+import type { LoanerTimeReason } from './loaner-actual-time'
 import { parseLoanerKm } from './loaner-km'
 import { loanerLimitIssues } from './loaner-limit-issues'
 import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
@@ -23,6 +24,7 @@ type Input = {
     fuel: string
     damageNotes: string
     billing: LoanerReturnBilling
+    time: { iso: string | undefined; timeReason: LoanerTimeReason | undefined }
     jump: { confirmed: boolean; reject: (message: string) => void }
   }
   /** The damages to save, or null when the form is not complete. */
@@ -44,6 +46,8 @@ function buildReturnPayload(
 ) {
   const cost = preview && costForm ? buildReturnCostPayload(costForm, preview) : {}
   return {
+    returnedAt: values.time.iso,
+    timeReason: values.time.timeReason,
     odometerIn: parseLoanerKm(values.odometer) as number,
     confirmOdometerJump: values.jump.confirmed || undefined,
     fuelIn: Number(values.fuel),

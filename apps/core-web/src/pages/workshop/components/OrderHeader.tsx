@@ -21,6 +21,7 @@ import type { InlineEditPickerOption } from '@/components/inline-edit/InlineEdit
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { OrderStatusMenu } from './OrderStatusMenu'
 import { OrderHandoverControl } from '@/components/workshop/OrderHandoverControl'
+import { OrderCarAway } from '@/components/workshop/car-away/OrderCarAway'
 import { CatalogSourceBanner } from '@/components/workshop/CatalogSourceBanner'
 import type { CatalogProviderOemConcern, WorkshopOrder } from '@/api/types'
 import { isWorkshopOrderLockedStatus, isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
@@ -151,6 +152,7 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
           <OrderOnlineRequestBadge order={order} />
           <OrderCheckInOpenBadge orderId={order.id} checkInHref={checkInHref ?? null} />
           <OrderHandoverControl order={order} />
+          <OrderCarAway order={order} />
           {/* A booked loaner and its actions sit in the facts bar; the header only offers the booking. */}
           {order.loanerBooking ? null : <OrderLoanerActions order={order} customerName={customerName} />}
           <OrderTopBarCatalogBanners catalogSearchSession={catalogSearchSession} oemConcernCode={oemConcernCode} />

@@ -79,6 +79,7 @@ import {
   ensureOrderInProgress,
   pauseReasonToTaskStatus,
   startLaborAndTransitionTask,
+  lockOrderForWorkStart,
 } from './mechanic-task-transitions.js';
 import {
   processVoiceNoteDraft,
@@ -124,6 +125,8 @@ export class MechanicExecutionService {
         status: { not: WorkshopTaskStatus.DONE },
         workshop_order: {
           status: { in: QUEUE_ORDER_STATUSES },
+          // AUT-4621: no work on a car the customer has.
+          car_with_customer_since: null,
           ...mechanicSiteWhere(memberSiteIds),
         },
         // Scheduled-date filter: today's tasks, unscheduled tasks, or
@@ -478,6 +481,12 @@ export class MechanicExecutionService {
           employeeId: mechanicId,
           clockIn,
         });
+        await lockOrderForWorkStart(tx, {
+          tenantId,
+          siteId: task.workshop_order.site_id,
+          orderId: task.workshop_order_id,
+          taskIds: [taskId],
+        });
         for (const openEntryId of stuckEntryIds) {
           await closeStuckLaborEntry(tx, { tenantId, openEntryId });
         }
@@ -628,6 +637,12 @@ export class MechanicExecutionService {
           tenantId,
           employeeId: mechanicId,
           clockIn: dto.clockIn === true,
+        });
+        await lockOrderForWorkStart(tx, {
+          tenantId,
+          siteId: targetTask.workshop_order.site_id,
+          orderId: targetTask.workshop_order_id,
+          taskIds: [previousTaskId, taskId],
         });
         // Close previous labor entry and transition previous task.
         const previousMoved = await closeLaborEntryAndTransitionTask(tx, {

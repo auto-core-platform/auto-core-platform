@@ -309,6 +309,13 @@ export class BoardOrderDto {
   scheduledEndAt?: Date | null;
 
   @ApiProperty({
+    required: false,
+    description:
+      'The customer has the car; the order is not on the yard (AUT-4621).',
+  })
+  carWithCustomer?: boolean;
+
+  @ApiProperty({
     type: Date,
     nullable: true,
     required: false,

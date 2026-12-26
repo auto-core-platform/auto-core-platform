@@ -186,6 +186,8 @@
       "toggleHint": "Each cost bearer and payer gets its own invoice with its own number. Internal work gets no invoice. Only the owner can change this.",
       "ownerOnly": "Owner only",
       "payers": {
+        "company": "Company",
+        "allCompanies": "All companies",
         "title": "Warranty and goodwill payer",
         "info": "Warranty and goodwill lines are billed to this payer (e.g. importer). A make beats “All makes”. Without a payer, invoicing is blocked.",
         "bearer": "Cost bearer",
@@ -674,6 +676,7 @@
     "searchPlaceholder": "Search API keys...",
     "emptyState": "No API keys yet. Create one to connect an integration.",
     "unknownCreator": "Unknown creator",
+    "createdByLocked": "Created by {{user}} (locked)",
     "never": "Never",
     "columns": {
       "name": "Name",
@@ -1561,6 +1564,7 @@
       "title": "Labor Categories",
       "loading": "Loading categories...",
       "empty": "No categories yet. Create one with the form.",
+      "emptyReadOnly": "No categories",
       "notSet": "Not set",
       "invalidRate": "Invalid hourly rate format",
       "invalidCostRate": "Invalid cost rate format",
@@ -2058,6 +2062,12 @@
       "deactivate": "Deactivate Member",
       "reactivate": "Reactivate Member",
       "resendInvite": "Resend invitation",
+      "apiKeys": {
+        "active_one": "This person created {{count}} active API key.",
+        "active_other": "This person created {{count}} active API keys.",
+        "loadFailed": "Could not check API keys.",
+        "review": "Review now"
+      },
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."
@@ -2689,6 +2699,7 @@
         "WRITE_OFF": "Write-off",
         "VEHICLE_PURCHASE": "Vehicle purchase",
         "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
+        "VEHICLE_TRADE_IN_CORRECTION": "Trade-in value correction",
         "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
         "VEHICLE_COST_OF_SALE": "Vehicle cost of sale",
         "CUSTOMER_PAYMENT": "Customer bank payment",
@@ -3109,6 +3120,7 @@
           "DOWNSTREAM_PURCHASE_ORDER": "Linked to purchase order",
           "DOWNSTREAM_SALES_ORDER": "Linked to sales order",
           "DOWNSTREAM_VEHICLE_SALE": "Linked to vehicle sale",
+          "DOWNSTREAM_VEHICLE_ORDER": "Linked to vehicle order",
           "DOWNSTREAM_VEHICLE_PURCHASE": "Linked to vehicle purchase",
           "DOWNSTREAM_LOANER_BOOKING": "Linked to loaner vehicle booking",
           "DOWNSTREAM_CUSTOMER_CONSENT": "Linked to customer consent",

@@ -49,6 +49,41 @@ async function findBookingRequestIds(
   return [...ids];
 }
 
+/**
+ * AUT-4548: the free text staff wrote about a customer on vehicle orders, also about a former customer. The history
+ * keeps the customer ID only; signed PDFs are business records and stay.
+ */
+export async function anonymizeVehicleOrderTexts(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  // site-scope-exempt: an erasure covers the records of every site
+  await tx.vehicleOrder.updateMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      deposit_note: { not: null },
+    },
+    data: { deposit_note: null },
+  });
+  // site-scope-exempt: an erasure covers the records of every site
+  await tx.vehicleOrder.updateMany({
+    where: {
+      tenant_id: tenantId,
+      customer_changes: {
+        some: { customer_id: customerId, kind: 'CANCELLED' },
+      },
+      cancel_reason: { not: null },
+    },
+    data: { cancel_reason: ERASED_BOOKING_NAME },
+  });
+  await tx.vehicleOrderCustomerChange.updateMany({
+    where: { tenant_id: tenantId, customer_id: customerId },
+    data: { reason: null },
+  });
+}
+
 /** Removes name, e-mail, phone, free text and OTP hash of the customer's booking requests. */
 export async function anonymizeBookingRequests(
   tx: Prisma.TransactionClient,

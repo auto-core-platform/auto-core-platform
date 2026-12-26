@@ -26,6 +26,15 @@ export function createMockVehicleOrder(overrides: Record<string, unknown> = {}) 
     expected_purchase_price_net: '26500.00',
     expected_tax_basis: 'VAT_SHOWN',
     cancel_reason: null,
+    customer_id: null,
+    customer_name: null,
+    agreed_price_gross: null,
+    seller_employee_id: null,
+    contract_date: null,
+    deposit_note: null,
+    signature_state: 'NONE',
+    documents: [],
+    customer_changes: [],
     options: [{ id: 'option-1', code: 'WR1', text: 'Winterräder', list_price_net: '900.00' }],
     date_changes: [
       {
@@ -46,8 +55,8 @@ export function createMockVehicleOrder(overrides: Record<string, unknown> = {}) 
 }
 
 /** The list, one order and the supplier it names. */
-export async function mockVehicleOrders(page: Page) {
-  const order = createMockVehicleOrder()
+export async function mockVehicleOrders(page: Page, overrides: Record<string, unknown> = {}) {
+  const order = createMockVehicleOrder(overrides)
   const answer = async (path: RegExp, body: unknown) => {
     await page.route(path, async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -59,4 +68,6 @@ export async function mockVehicleOrders(page: Page) {
     id: order.vendor_id,
     name: order.vendor_name,
   })
+  // The customer card names the seller.
+  await answer(AutoCorePage.apiRouteMatcher('/api/employees'), { data: [] })
 }

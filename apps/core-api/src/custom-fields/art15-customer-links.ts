@@ -77,6 +77,9 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'Vehicle.customer_id': { section: 'vehicles' },
   'Vehicle.reserved_for_customer_id': { section: 'vehicle_reservations' },
   'VehicleDeposit.customer_id': { section: 'vehicle_deposits' },
+  'VehicleOrder.customer_id': { section: 'vehicle_orders' },
+  'VehicleOrderCustomerChange.customer_id': { section: 'vehicle_orders' },
+  'VehicleOrderDocument.customer_id': { section: 'vehicle_orders' },
   'VehicleParty.customer_id': { section: 'vehicle_roles' },
   'VehiclePurchase.customer_id': { section: 'vehicle_purchases' },
   'VehiclePurchase.previous_owner_customer_id': {
@@ -86,6 +89,10 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'VehicleSaleFinancing.driver_customer_id': { section: 'vehicle_sales' },
   'WorkshopBookingRequest.customer_name': { section: 'booking_requests' },
   'WorkshopOrder.customer_id': { section: 'workshop_orders' },
+  'WorkshopTask.payer_customer_id': {
+    leftOut:
+      'Which company pays warranty or goodwill work on a task; billing setup, not data about the person beyond the master data.',
+  },
   'WorkshopOrder.bill_to_customer_id': {
     section: 'workshop_orders_billed_to',
   },

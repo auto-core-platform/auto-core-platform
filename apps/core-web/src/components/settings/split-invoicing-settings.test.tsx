@@ -6,8 +6,14 @@ import deSettings from '../../../../../locales/de/settings.json'
 import { SplitInvoicingSettings } from './split-invoicing-settings'
 
 const mockUpdate = vi.fn()
-const state = { enabled: false, role: 'OWNER', payers: [] as Array<Record<string, unknown>> }
+const state = {
+  enabled: false,
+  role: 'OWNER',
+  payers: [] as Array<Record<string, unknown>>,
+  companies: [] as Array<{ id: string; name: string }>,
+}
 
+vi.mock('@/api/site-admin', () => ({ useLegalEntities: () => ({ data: state.companies }) }))
 vi.mock('@/api/parts-pricing', () => ({ usePartsPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/useFinance', () => ({
   useFinanceSettings: () => ({ data: { split_invoicing_enabled: state.enabled } }),
@@ -40,6 +46,7 @@ describe('SplitInvoicingSettings (AUT-640)', () => {
     state.enabled = false
     state.role = 'OWNER'
     state.payers = []
+    state.companies = []
     mockUpdate.mockReset()
     mockUpdate.mockResolvedValue({})
   })
@@ -86,5 +93,33 @@ describe('SplitInvoicingSettings (AUT-640)', () => {
     const list = screen.getByTestId('cost-bearer-payer-list').textContent ?? ''
     expect(list).toContain('Skoda')
     expect(list).not.toContain('17')
+  })
+
+  it('WHEN there are several companies THEN a payer can be set per company and the list names it (AUT-4587)', () => {
+    state.enabled = true
+    state.companies = [
+      { id: 'le-1', name: 'Autohaus Nord' },
+      { id: 'le-2', name: 'Autohaus Sued' },
+    ]
+    state.payers = [
+      {
+        id: 'p3',
+        cost_bearer: 'WARRANTY',
+        brand_id: null,
+        legal_entity_id: 'le-2',
+        payer_customer_id: 'c1',
+        payer_name: 'Importer GmbH',
+      },
+    ]
+    render(<SplitInvoicingSettings />)
+    expect(screen.getByLabelText(deSettings.finance.splitInvoicing.payers.company)).toBeTruthy()
+    expect(screen.getByTestId('cost-bearer-payer-list').textContent).toContain('Autohaus Sued')
+  })
+
+  it('WHEN there is one company THEN no company select is shown (AUT-4587)', () => {
+    state.enabled = true
+    state.companies = [{ id: 'le-1', name: 'Autohaus Nord' }]
+    render(<SplitInvoicingSettings />)
+    expect(screen.queryByLabelText(deSettings.finance.splitInvoicing.payers.company)).toBeNull()
   })
 })

@@ -106,7 +106,7 @@ Produce one EXTF administration header, the complete official column-name row an
 | Konto | Frozen debtor account; slice 1 uses accountant-approved collective debtor, not an invented per-customer ledger |
 | Gegenkonto | Frozen revenue account |
 | BU-Schlüssel | Frozen explicit key when mapping uses manual tax handling; empty for approved automatic-tax account; never both mechanisms |
-| Belegdatum | Frozen document date in required DATEV representation, interpreted in header fiscal year |
+| Belegdatum | Frozen document date in required DATEV representation, interpreted in header fiscal year (incoming documents: see “Date of Supply and Tax Period”, AUT-4613) |
 | Belegfeld 1 | This invoice/credit's own number, at most 36 characters of `A-Z a-z 0-9 $ & % * + - /` (umlauts transliterated, others `-`); a shortened number ends in a hash of the full number (`datev-belegfeld.ts`) |
 | Belegfeld 2 | Left empty in slice 1; do not misuse a due-date-sensitive field for original reference |
 | Buchungstext | Bounded deterministic document reference; credits include original invoice number; verbose labels remain in manifest |
@@ -236,7 +236,9 @@ Accountant release evidence must identify the reviewer/date, official schema rev
 
 Germany taxes a supply in its month, not in the month of the invoice. The switch `serializerParams.datev.writeSupplyPeriod` of the legal entity's export profile is **off by default**; while it is off the file does not change. The settings screen says "Mit dem Steuerbüro abstimmen", and the readiness check of a German legal entity shows a hint while the switch is off. The hint blocks nothing.
 
-When it is on, every row of an invoice, credit note and credit-note reversal that has a frozen date of supply carries both fields, also when supply and invoice are the same day. No other kind carries them.
+When it is on, every row of an invoice, credit note and credit-note reversal that has a frozen date of supply carries both fields, also when supply and invoice are the same day. Apart from the incoming documents below, no other kind carries them.
+
+**Incoming bills and supplier credits with their own posting date (AUT-4613).** The export period is that of the posting date. DATEV has no booking-date column in this file: `Belegdatum` stays the bill or credit date and decides the DATEV period. With the switch on, a document posted in another month than its date also carries field 115 = document date (assumed to stand for the date of supply) and field 116 = posting date. With the switch off the file does not say that it was posted later. Exception: a document dated before the fiscal year of the batch is written with the posting date as `Belegdatum`, because `TTMM` has no year. Open for the tax adviser and a test import (AUT-4493): both rules, and whether DATEV accepts a `Belegdatum` before the header range.
 
 | Document | Field 115 `Leistungsdatum` | Field 116 `Datum Zuord. Steuerperiode` |
 |---|---|---|

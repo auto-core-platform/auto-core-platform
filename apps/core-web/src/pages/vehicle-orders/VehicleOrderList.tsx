@@ -4,7 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useAccess } from '@/access/use-access'
-import { useVehicleOrders, vehicleOrderDetailQueryOptions, type VehicleOrderRow, type VehicleOrderView } from '@/api/vehicle-orders'
+import {
+  useVehicleOrders,
+  vehicleOrderDetailQueryOptions,
+  type VehicleOrderKind,
+  type VehicleOrderRow,
+  type VehicleOrderView,
+} from '@/api/vehicle-orders'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusQuickFilterToggle } from '@/components/data-table/data-table-status-quick-filters'
@@ -20,6 +26,8 @@ import { VehicleOrderBadges } from './vehicle-order-badges'
 
 const VIEWS = ['open', 'overdue', 'arrives_this_month', 'cancelled', 'all'] as const satisfies readonly VehicleOrderView[]
 
+const KINDS = ['customer', 'stock'] as const satisfies readonly VehicleOrderKind[]
+
 const detailPath = (id: string) => APP_ROUTE_PATHS.vehicleOrderDetail.replace(':id', id)
 
 export default function VehicleOrderList() {
@@ -32,9 +40,11 @@ export default function VehicleOrderList() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const view = VIEWS.find((entry) => entry === searchParams.get('view')) ?? 'open'
+  const kind = KINDS.find((entry) => entry === searchParams.get('for'))
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { data, isLoading, isError, isFetching, refetch } = useVehicleOrders({
     view,
+    kind,
     search: queryParams.search ?? '',
     page: queryParams.page,
     limit: queryParams.pageSize,
@@ -45,6 +55,17 @@ export default function VehicleOrderList() {
     setSearchParams((previous) => {
       const params = new URLSearchParams(previous)
       params.set('view', next)
+      params.delete('page')
+      return params
+    })
+  }
+
+  /** "For customer" and "for stock" switch each other off; pressing the active one shows both. */
+  const toggleKind = (next: VehicleOrderKind) => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous)
+      if (kind === next) params.delete('for')
+      else params.set('for', next)
       params.delete('page')
       return params
     })
@@ -79,13 +100,12 @@ export default function VehicleOrderList() {
         header: header(t('orders.columns.car')),
         cell: ({ row }) => [row.original.make, row.original.model, row.original.variant].filter(Boolean).join(' '),
       },
-      // Every order is for stock until customer orders exist.
       {
         id: 'customer',
         enableSorting: false,
         meta: { mobile: 'additional' as const },
         header: header(t('orders.columns.customer')),
-        cell: () => t('orders.forStock'),
+        cell: ({ row }) => row.original.customer_name ?? t('orders.forStock'),
       },
       {
         id: 'vendor',
@@ -160,6 +180,16 @@ export default function VehicleOrderList() {
                 onClick={() => selectView(entry)}
               >
                 {t(`orders.views.${entry}`)}
+              </StatusQuickFilterToggle>
+            ))}
+            {KINDS.map((entry) => (
+              <StatusQuickFilterToggle
+                key={entry}
+                testId={`vehicle-order-for-${entry}`}
+                pressed={kind === entry}
+                onClick={() => toggleKind(entry)}
+              >
+                {t(`orders.kinds.${entry}`)}
               </StatusQuickFilterToggle>
             ))}
           </div>

@@ -130,9 +130,9 @@ describe('BMD profile release gate', () => {
     }
 
     expect(caught).toBeInstanceOf(UnprocessableEntityException);
-    expect((caught as UnprocessableEntityException).getResponse()).toMatchObject(
-      { code: 'EXPORT_PROFILE_DISABLED' },
-    );
+    expect(
+      (caught as UnprocessableEntityException).getResponse(),
+    ).toMatchObject({ code: 'EXPORT_PROFILE_DISABLED' });
   });
 
   it('serializes once the flag is on', () => {

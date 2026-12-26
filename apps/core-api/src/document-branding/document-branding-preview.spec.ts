@@ -56,17 +56,14 @@ describe('createDocumentBrandPreview', () => {
     }
   });
 
-  it('shows clipping warnings and cuts the two-line header and one-line footer', async () => {
-    const built = preview({
-      headerText: 'W'.repeat(120),
-      footerText: 'REPAIR SHOP '.repeat(10).trim(),
-    });
+  it('warns about and cuts an overflowing header, never the footer', async () => {
+    const footerText = 'REPAIR SHOP '.repeat(10).trim();
+    const built = preview({ headerText: 'W'.repeat(120), footerText });
 
-    expect(built.warnings).toEqual([
-      'HEADER_TEXT_MAY_BE_CLIPPED',
-      'FOOTER_TEXT_MAY_BE_CLIPPED',
-    ]);
-    expect((await pdfText(built)).match(/…/g)).toHaveLength(2);
+    expect(built.warnings).toEqual(['HEADER_TEXT_MAY_BE_CLIPPED']);
+    const text = await pdfText(built);
+    expect(text.match(/…/g)).toHaveLength(1);
+    expect(text.replace(/\s+/g, '')).toContain(footerText.replace(/ /g, ''));
   });
 
   it.each([

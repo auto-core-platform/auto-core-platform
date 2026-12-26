@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   EMPTY_TRADE_IN_DRAFT,
   buildTradeInInput,
+  tradeInCredit,
   tradeInDraftFromPurchase,
   type TradeInDraft,
 } from './vehicle-sale-trade-in'
@@ -18,6 +19,8 @@ const validDraft: TradeInDraft = {
   mileage: '98000',
   firstRegistrationDate: '2016-03-01',
   plate: '',
+  agreedCondition: '',
+  validUntil: '',
   color: ' ',
 }
 
@@ -128,6 +131,15 @@ describe('buildTradeInInput', () => {
   })
 })
 
+describe('the contract facts of a trade-in', () => {
+  it('sends the agreed condition and the last day the valuation counts, and leaves empty ones out', () => {
+    const filled = buildTradeInInput({ ...validDraft, agreedCondition: ' gepflegt ', validUntil: '2030-05-31' }, 20000, TODAY)
+    expect(filled).toMatchObject({ input: { agreed_condition: 'gepflegt', valid_until: '2030-05-31' } })
+    const empty = buildTradeInInput(validDraft, 20000, TODAY)
+    expect(empty).toMatchObject({ input: { agreed_condition: undefined, valid_until: undefined } })
+  })
+})
+
 describe('tradeInDraftFromPurchase', () => {
   it('hydrates the form from a saved trade-in purchase', () => {
     expect(
@@ -143,6 +155,8 @@ describe('tradeInDraftFromPurchase', () => {
         first_registration_date: '2016-03-01T00:00:00.000Z',
         plate: null,
         color: 'Silver',
+        agreed_condition: 'keine Schäden',
+        valid_until: '2016-05-31T00:00:00.000Z',
         purchase_price: '15000.00',
       }),
     ).toEqual({
@@ -155,10 +169,22 @@ describe('tradeInDraftFromPurchase', () => {
       firstRegistrationDate: '2016-03-01',
       plate: '',
       color: 'Silver',
+      agreedCondition: 'keine Schäden',
+      validUntil: '2016-05-31',
     })
   })
 
   it('returns an empty draft when there is no trade-in', () => {
     expect(tradeInDraftFromPurchase(null)).toEqual(EMPTY_TRADE_IN_DRAFT)
+  })
+})
+
+describe('tradeInCredit (AUT-4601)', () => {
+  it.each([
+    [15000, '9000.00', 6000],
+    [9000, '11000.00', 0],
+    [15000, null, 15000],
+  ])('takes %s with a loan of %s off the price as %s', (allowance, bank, credit) => {
+    expect(tradeInCredit(allowance, bank)).toBe(credit)
   })
 })

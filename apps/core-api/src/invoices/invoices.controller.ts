@@ -34,6 +34,8 @@ import { InvoicePreviewService } from './invoice-preview.service.js';
 import { InvoicePreviewThrottlerGuard } from './invoice-preview.throttling.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
 import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
+import { WarrantyPayerOptionsService } from './warranty-payer-options.service.js';
+import { WarrantyPayerOptionsDto } from './dto/warranty-payer-options.dto.js';
 import { OrderCostBearerSummaryDto } from './dto/order-cost-bearer-summary.dto.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { IssueInvoiceDto } from './dto/issue-invoice.dto.js';
@@ -86,6 +88,7 @@ export class InvoicesController {
     private readonly invoicePdfService: InvoicePdfService,
     private readonly invoicePreviewService: InvoicePreviewService,
     private readonly costBearerSummaryService: OrderCostBearerSummaryService,
+    private readonly payerOptionsService: WarrantyPayerOptionsService,
     private readonly eInvoiceArchive: EInvoiceArchiveReader,
   ) {}
 
@@ -93,6 +96,12 @@ export class InvoicesController {
   @ApiOkResponse({ type: OrderCostBearerSummaryDto })
   getOrderCostBearers(@Param('orderId', ResourceIdPipe) orderId: string) {
     return this.costBearerSummaryService.getSummary(orderId);
+  }
+
+  @Get('workshop-orders/:orderId/payer-options')
+  @ApiOkResponse({ type: WarrantyPayerOptionsDto })
+  getWarrantyPayerOptions(@Param('orderId', ResourceIdPipe) orderId: string) {
+    return this.payerOptionsService.getOptions(orderId);
   }
 
   @Post('drafts')

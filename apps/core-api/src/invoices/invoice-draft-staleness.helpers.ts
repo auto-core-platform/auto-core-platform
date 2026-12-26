@@ -69,6 +69,7 @@ type DraftForCheck = {
   workshop_order_id: string | null;
   site_id: string | null;
   cost_bearer: CostBearer | null;
+  customer_id?: string;
   global_discount_type?: DraftItemRow['line_discount_type'];
   global_discount_value?: Prisma.Decimal | null;
   items: DraftItemRow[];
@@ -191,6 +192,7 @@ async function loadCurrentLines(
     shopSupplies,
     tax,
     costBearer: invoice.cost_bearer,
+    payerCustomerId: invoice.customer_id,
     splitInvoicing,
     draftId: invoice.id,
   });

@@ -5,6 +5,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
+import { checkPayerBlock } from '../workshop/workshop-payer-block.helpers.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type { CreateWorkshopOrderDto } from '../workshop/dto/create-workshop-order.dto.js';
 import { createEstimateForOrderInTx } from '../workshop/workshop-estimate-create.command.js';
@@ -112,6 +113,12 @@ async function assertOrderAllowed(
     action: 'ORDERS',
     targetEntityType: 'WorkshopOrder',
     targetEntityId: customer.id,
+  });
+  await checkPayerBlock({
+    db: tx,
+    tenantId,
+    payerId: payload.bill_to_customer_id,
+    customerId: payload.customer_id,
   });
   await assertVehicleFree(tx, tenantId, payload);
 }

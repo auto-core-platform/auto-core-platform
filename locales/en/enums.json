@@ -420,7 +420,6 @@
   },
   "documentBrandPreviewWarning": {
     "HEADER_TEXT_MAY_BE_CLIPPED": "The header text may be clipped in the document.",
-    "FOOTER_TEXT_MAY_BE_CLIPPED": "The footer text may be clipped in the document.",
     "generic": "The layout may differ in the printed document."
   },
   "letterheadSource": {

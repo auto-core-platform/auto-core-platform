@@ -340,6 +340,8 @@ function buildTradeInIdentity(
     first_registration_date: dto.first_registration_date ?? null,
     plate: dto.plate ?? null,
     color: dto.color ?? null,
+    agreed_condition: dto.agreed_condition?.trim() || null,
+    valid_until: dto.valid_until ?? null,
     purchase_price: allowance,
   };
 }
