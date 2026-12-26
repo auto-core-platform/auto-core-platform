@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 
 import {
   useCancelVehicleSale,
-  type DepositResolution,
   type InternalOrderResolution,
   type VehicleSale,
 } from '@/api/vehicle-stock'
@@ -24,6 +23,7 @@ import { formatDate } from '@/lib/format'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { DepositResolutionField } from './deposit-fields'
 import { InternalOrderChoice } from './InternalOrderChoice'
+import { answerPatch, missingAnswer, NO_DEPOSIT_ANSWER, type DepositAnswer } from './stock-reservation'
 import { openOrderNumber } from './vehicle-sale-lines'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 
@@ -31,6 +31,7 @@ const REASON_MAX = 500
 const STALE_SALE_CODES = [
   'VEHICLE_SALE_NOT_DRAFT',
   'RESERVATION_DEPOSIT_RESOLUTION_REQUIRED',
+  'RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED',
   'VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED',
 ]
 
@@ -62,18 +63,19 @@ function cancelBlockReason(
   {
     reason,
     deposit,
-    resolution,
+    answer,
     orderNumber,
     internalOrder,
   }: {
     reason: string
     deposit: string | null
-    resolution: DepositResolution | null
+    answer: DepositAnswer
     orderNumber: string | null
     internalOrder: InternalOrderResolution | null
   },
 ) {
-  if (deposit && !resolution) return t('reservation.blocked.resolution')
+  const missing = deposit ? missingAnswer(answer) : null
+  if (missing) return t(`reservation.blocked.${missing}`)
   if (orderNumber && !internalOrder) return t('sale.lines.internalOrder.choose')
   return reason.trim() === '' ? t('sale.cancel.reasonRequired') : null
 }
@@ -81,11 +83,11 @@ function cancelBlockReason(
 /** The answers the request needs beyond the reason. */
 function cancelAnswers(
   deposit: string | null,
-  resolution: DepositResolution | null,
+  answer: DepositAnswer,
   internalOrder: InternalOrderResolution | null,
 ) {
   return {
-    ...(deposit && resolution ? { reservation_deposit_resolution: resolution } : {}),
+    ...(deposit ? answerPatch(answer) : {}),
     ...(internalOrder ? { internal_order_resolution: internalOrder } : {}),
   }
 }
@@ -101,7 +103,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
   const reasonId = useId()
   const reasonHintId = useId()
   const [reason, setReason] = useState('')
-  const [resolution, setResolution] = useState<DepositResolution | null>(null)
+  const [answer, setAnswer] = useState<DepositAnswer>(NO_DEPOSIT_ANSWER)
   const [internalOrder, setInternalOrder] = useState<InternalOrderResolution | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const cancel = useCancelVehicleSale()
@@ -109,7 +111,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
   const orderNumber = openOrderNumber(sale.lines)
   const downPayment = useDownPaymentCancel({ vehicleSaleId: sale.id })
   const blockedReason =
-    downPayment.blockedReason ?? cancelBlockReason(t, { reason, deposit, resolution, orderNumber, internalOrder })
+    downPayment.blockedReason ?? cancelBlockReason(t, { reason, deposit, answer, orderNumber, internalOrder })
 
   const finish = () => {
     onOpenChange(false)
@@ -123,7 +125,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
       await cancel.mutateAsync({
         id: sale.id,
         reason: reason.trim(),
-        ...cancelAnswers(deposit, resolution, internalOrder),
+        ...cancelAnswers(deposit, answer, internalOrder),
         ...downPayment.answer,
       })
       toast.success(t('sale.cancel.done'))
@@ -149,7 +151,7 @@ function CancelContent({ sale, onOpenChange, reloadSale, onReload, ...saves }: P
       </DialogHeader>
       {deposit ? (
         <div data-testid="vehicle-sale-cancel-deposit">
-          <DepositResolutionField amount={deposit} value={resolution} onChange={setResolution} />
+          <DepositResolutionField amount={deposit} value={answer} onChange={setAnswer} />
         </div>
       ) : null}
       {downPayment.field}

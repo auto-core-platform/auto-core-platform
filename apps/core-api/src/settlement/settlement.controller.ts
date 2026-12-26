@@ -9,6 +9,8 @@ import {
 } from './dto/record-settlement.dto.js';
 import { SettlementResponseDto } from './dto/settlement-response.dto.js';
 import {
+  AdvanceCandidatesDto,
+  RecordAdvanceOffsetDto,
   RecordCreditOffsetDto,
   RecordCreditPayoutDto,
   RecordTransferPaymentDto,
@@ -120,6 +122,30 @@ export class SettlementController {
     @Body() dto: RecordCreditOffsetDto,
   ) {
     return this.creditMovements.offset(id, dto);
+  }
+
+  @Get(':id/customer-advances')
+  @ApiOperation({
+    summary:
+      'Customer credit without an invoice that can pay this one (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: AdvanceCandidatesDto })
+  advanceCandidates(@Param('id') id: string) {
+    return this.creditMovements.advanceCandidates(id);
+  }
+
+  @Post(':id/customer-advances/:advanceId/offset')
+  @ApiOperation({
+    summary:
+      'Offset customer credit without an invoice (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiOkResponse({ type: SettlementResponseDto })
+  recordAdvanceOffset(
+    @Param('id') id: string,
+    @Param('advanceId') advanceId: string,
+    @Body() dto: RecordAdvanceOffsetDto,
+  ) {
+    return this.creditMovements.offsetAdvance(id, advanceId, dto);
   }
 
   @Post(':id/credit-movements/:paymentId/reverse')

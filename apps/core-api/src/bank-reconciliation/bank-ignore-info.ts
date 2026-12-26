@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { BANK_FILED_AS, type BankFiledAs } from './bank-customer-money.js';
 import {
   BANK_USER_NAME_SELECT,
   userDisplayName,
@@ -12,6 +13,8 @@ export type BankIgnoreInfo = {
   returnDebitId: string | null;
   /** Set when the credit was filed under an open item of the previous system (AUT-2978). */
   legacyDocNo: string | null;
+  /** AUT-2925: set when the credit was kept as customer credit or as a supplier bonus. */
+  filedAs: BankFiledAs | null;
   by: string | null;
   at: Date;
 };
@@ -61,6 +64,7 @@ export async function loadBankIgnoreInfo(
       reason?: unknown;
       returnDebitId?: unknown;
       legacyDocNo?: unknown;
+      filedAs?: unknown;
     } | null;
     result.set(event.entity_id, {
       reason: typeof after?.reason === 'string' ? after.reason : null,
@@ -68,6 +72,7 @@ export async function loadBankIgnoreInfo(
         typeof after?.returnDebitId === 'string' ? after.returnDebitId : null,
       legacyDocNo:
         typeof after?.legacyDocNo === 'string' ? after.legacyDocNo : null,
+      filedAs: BANK_FILED_AS.find((kind) => kind === after?.filedAs) ?? null,
       by:
         userDisplayName(
           event.actor_user_id ? actorById.get(event.actor_user_id) : null,

@@ -201,6 +201,28 @@ export function LocationField({ item, editable }: Pick<ItemFieldProps, 'item' | 
   )
 }
 
+/** EAN and OE numbers; only the item detail carries them. */
+export function ItemNumbersInfo({ item }: { item: InventoryItem & { ean?: string | null; oem_numbers?: string[] } }) {
+  const { t } = useTranslation('inventory')
+
+  return (
+    <>
+      {item.ean ? (
+        <div className="min-w-0 space-y-1" data-testid="item-ean">
+          <FieldLabel>{t('itemNumbers.ean')}</FieldLabel>
+          <p className="break-all font-medium">{item.ean}</p>
+        </div>
+      ) : null}
+      {item.oem_numbers?.length ? (
+        <div className="min-w-0 space-y-1" data-testid="item-oem-numbers">
+          <FieldLabel>{t('itemNumbers.oem')}</FieldLabel>
+          <p className="break-all font-medium">{item.oem_numbers.join(', ')}</p>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 export function RevenueGroupField({ item }: Pick<ItemFieldProps, 'item'>) {
   const { t } = useTranslation('inventory')
   const { data: groups = [] } = useRevenueGroups({ enabled: item.revenue_group_id != null })

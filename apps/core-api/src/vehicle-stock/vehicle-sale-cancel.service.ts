@@ -43,6 +43,7 @@ import {
 } from './vehicle-reservation.js';
 import {
   syncReservationDeposit,
+  type PayBackMethod,
   type DepositResolution,
 } from './vehicle-deposit.js';
 import {
@@ -92,6 +93,7 @@ export class VehicleSaleCancelService {
     reason: string,
     depositResolution?: DepositResolution,
     internalOrder?: InternalOrderResolution,
+    paybackMethod?: PayBackMethod,
     downPaymentResolution?: DownPaymentResolution,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
@@ -113,7 +115,10 @@ export class VehicleSaleCancelService {
       await this.markCancelled(tx, scope, sale, reason);
       await this.letGoOfInternalOrder(tx, scope, sale, internalOrder);
       const tradeIn = await this.removeTradeIn(tx, scope, sale);
-      await this.releaseReservation(tx, scope, sale, depositResolution);
+      await this.releaseReservation(tx, scope, sale, {
+        resolution: depositResolution,
+        paybackMethod,
+      });
       const credited = await this.downPayments.creditOpenDownPayments(tx, {
         tenantId,
         source: { vehicle_sale_id: sale.id },
@@ -233,7 +238,10 @@ export class VehicleSaleCancelService {
     tx: Prisma.TransactionClient,
     { tenantId, siteId, actorUserId }: CancelScope,
     sale: DraftSale,
-    resolution: DepositResolution | undefined,
+    answer: {
+      resolution: DepositResolution | undefined;
+      paybackMethod: PayBackMethod | undefined;
+    },
   ): Promise<void> {
     // A leasing sale's reservation is usually the driver's.
     const buyerIds = [...new Set([sale.customer_id, privatePartyId(sale)])];
@@ -269,7 +277,7 @@ export class VehicleSaleCancelService {
     const depositResolution = await syncReservationDeposit(
       tx,
       { tenantId, siteId, vehicleId: reserved.id, actorUserId },
-      { customerId: null, amount: null, resolution },
+      { customerId: null, amount: null, ...answer },
     );
     await this.auditService.recordTenantMutation(
       reservationAuditParams(

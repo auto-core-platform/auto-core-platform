@@ -5,13 +5,14 @@ import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-
 
 export type KeptDeposit = { id: string; customerName: string; amount: string }
 export type VehicleDepositPayBackRecord = { deposits: KeptDeposit[] }
-export type VehicleDepositPayBackContext = { payBack: (depositId: string) => Promise<void> | void }
+/** `ask` opens the dialog that asks how the money goes back and confirms. */
+export type VehicleDepositPayBackContext = { ask: (depositId: string) => void }
 
 export const vehicleDepositPayBackId = (depositId: string) => `${ids.vehicleDepositPayBack}.${depositId}`
 
 /**
  * Pays a deposit kept as customer credit back (AUT-4444): one child per kept credit, for the row button and Cmd+K.
- * Each asks first, because it cannot be undone.
+ * Each asks first how the money goes back (AUT-4688), because it cannot be undone.
  */
 export function createVehicleDepositPayBackAction(
   t: TFunction<'finance'>,
@@ -29,13 +30,7 @@ export function createVehicleDepositPayBackAction(
         return {
           id: vehicleDepositPayBackId(deposit.id),
           label: `${deposit.customerName} · ${amount}`,
-          confirm: {
-            title: t('receivables.deposits.payBackTitle'),
-            description: t('receivables.deposits.payBackDescription', { amount, name: deposit.customerName }),
-            confirmLabel: t('receivables.deposits.payBack'),
-            cancelLabel: t('receivables.deposits.cancel'),
-          },
-          run: (_record, { payBack }) => payBack(deposit.id),
+          run: (_record, { ask }) => ask(deposit.id),
         }
       }),
     run: () => undefined,

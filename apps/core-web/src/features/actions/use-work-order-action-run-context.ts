@@ -1,6 +1,7 @@
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { useCallback, useMemo } from 'react'
 import { confirmFinishForTaskStatus } from '@/features/workshop/finish-order-gate'
+import { askStockPrepFeeCosts } from '@/features/workshop/stock-prep-fee-costs'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
@@ -83,6 +84,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
           previousStatus,
           {
             reason: reasonText,
+            onFeeCostMissing: (resume) => askStockPrepFeeCosts(orderId, resume),
             // The server refused: the shared warning offers the options (AUT-2023).
             onNotApproved: (estimateNumber) =>
               void estimateApprovalGate.request({

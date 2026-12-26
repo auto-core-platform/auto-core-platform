@@ -1,10 +1,18 @@
 import { ConflictException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  InvoiceLineKind,
+  Prisma,
+  WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 
 export const WORKSHOP_STOCK_PREP_PART_COST_MISSING =
   'WORKSHOP_STOCK_PREP_PART_COST_MISSING';
 export const WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING =
   'WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING';
+export const WORKSHOP_STOCK_PREP_FEE_COST_MISSING =
+  'WORKSHOP_STOCK_PREP_FEE_COST_MISSING';
 
 const MAX_NAMED_LINES = 5;
 
@@ -34,6 +42,67 @@ export function laborRateMissing(names: readonly string[]): ConflictException {
   });
 }
 
+export type StockPrepFeeLine = {
+  id: string;
+  type: WorkshopLineItemType;
+  description: string;
+  quantity: Prisma.Decimal;
+  part_execution_status: WorkshopPartLineExecutionStatus | null;
+  deduction_reason: string | null;
+  line_kind: InvoiceLineKind | null;
+  stock_prep_cost: Prisma.Decimal | null;
+  cost_price_est: Prisma.Decimal | null;
+  catalog_item?: { cost_price: Prisma.Decimal | null } | null;
+};
+
+/** A fee line that costs the car something: not a deduction, a core charge or a deposit. */
+function isFeeCostLine(line: StockPrepFeeLine): boolean {
+  return (
+    line.type === WorkshopLineItemType.FEE &&
+    line.part_execution_status !== WorkshopPartLineExecutionStatus.CANCELLED &&
+    !line.deduction_reason &&
+    (!line.line_kind || line.line_kind === InvoiceLineKind.STANDARD)
+  );
+}
+
+/**
+ * The cost of the whole line: the one entered for it, else its purchase price times the quantity. Null while
+ * unknown: a purchase price of 0 is not a confirmed cost.
+ */
+function feeLineCost(line: StockPrepFeeLine): Prisma.Decimal | null {
+  if (line.stock_prep_cost) return line.stock_prep_cost;
+  const unitCost = line.catalog_item?.cost_price ?? line.cost_price_est;
+  return unitCost?.gt(0)
+    ? unitCost.mul(line.quantity).toDecimalPlaces(2)
+    : null;
+}
+
+export function feeLinesWithoutCost<T extends StockPrepFeeLine>(
+  lines: readonly T[],
+): T[] {
+  return lines.filter(
+    (line) => isFeeCostLine(line) && feeLineCost(line) === null,
+  );
+}
+
+/** What each fee line adds to the car (AUT-4682). Throws while a fee line has no cost. */
+export function resolveFeeCosts(
+  lines: readonly StockPrepFeeLine[],
+): Array<{ description: string; cost: Prisma.Decimal }> {
+  const missing = feeLinesWithoutCost(lines);
+  if (missing.length > 0) {
+    throw new ConflictException({
+      code: WORKSHOP_STOCK_PREP_FEE_COST_MISSING,
+      message: 'Cannot complete STOCK_PREP while a fee line has no cost.',
+      lines: namedLines(missing.map((line) => line.description)),
+    });
+  }
+  return lines.filter(isFeeCostLine).flatMap((line) => {
+    const cost = feeLineCost(line)!;
+    return cost.gt(0) ? [{ description: line.description, cost }] : [];
+  });
+}
+
 export type StockPrepLaborLine = {
   id: string;
   description: string;
@@ -41,6 +110,42 @@ export type StockPrepLaborLine = {
   labor_operation_id: string | null;
   labor_category_id: string | null;
 };
+
+/**
+ * Cost of the consumption rows of an order: an issue has a negative quantity, its undo a positive one that takes it
+ * back (AUT-4681). Every row must have a cost basis.
+ */
+export function stockPrepPartsCost(
+  consumption: ReadonlyArray<{
+    quantity: Prisma.Decimal;
+    cost_basis: Prisma.Decimal | null;
+  }>,
+): Prisma.Decimal {
+  return consumption.reduce(
+    (sum, entry) => sum.sub(entry.quantity.mul(entry.cost_basis!)),
+    new Prisma.Decimal(0),
+  );
+}
+
+/** Cost of rated labor lines: the actual hours, else the hours of the line. */
+export function stockPrepLaborCost(
+  lines: ReadonlyArray<
+    Parameters<typeof laborLineHours>[0] & {
+      actual_hours: Prisma.Decimal | null;
+      internal_cost_rate: Prisma.Decimal;
+    }
+  >,
+): Prisma.Decimal {
+  return lines.reduce(
+    (sum, line) =>
+      sum.add(
+        (line.actual_hours ?? laborLineHours(line)).mul(
+          line.internal_cost_rate,
+        ),
+      ),
+    new Prisma.Decimal(0),
+  );
+}
 
 type DefaultRates = {
   operations: Map<string, Prisma.Decimal | null>;

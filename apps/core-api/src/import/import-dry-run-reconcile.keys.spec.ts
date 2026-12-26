@@ -1,5 +1,10 @@
 import { ImportEntityType } from '@prisma/client';
 import { computeImportDryRunReconcileUnits } from './import-dry-run-reconcile.units.js';
+import {
+  IMPORT_RECONCILE_GROUP_MAX_ROWS,
+  oversizedRowNosFromImportJobRows,
+} from './import-dry-run-group-limit.js';
+import { collectReconcileKeyGroups } from './import-dry-run-reconcile.keys.js';
 
 describe('computeImportDryRunReconcileUnits (key components)', () => {
   function prismaWithRows(
@@ -159,5 +164,49 @@ describe('computeImportDryRunReconcileUnits (key components)', () => {
       batchSize: 500,
     });
     expect(units.map((unit) => unit.replan_row_nos)).toEqual([[1, 600]]);
+  });
+});
+
+describe('supplier price list reconcile keys', () => {
+  const row = (row_no: number, external_id: string, ean: string | null) => ({
+    row_no,
+    external_id,
+    normalized_json: { ean },
+  });
+
+  it('joins rows of one EAN and of one number in another spelling', () => {
+    const groups = collectReconcileKeyGroups(
+      ImportEntityType.SUPPLIER_PRICE_LIST,
+      [
+        row(1, 'ab1', '4012345678901'),
+        row(2, 'AB1', null),
+        row(3, '2002', '4012345678901'),
+      ],
+    );
+
+    expect(groups.get('article:AB1')).toEqual([1, 2]);
+    expect(groups.get('ean:4012345678901')).toEqual([1, 3]);
+  });
+
+  it('does not join or refuse a long list with one unreadable EAN text', () => {
+    const rows = Array.from(
+      { length: IMPORT_RECONCILE_GROUP_MAX_ROWS + 1 },
+      (_, index) => row(index + 1, `ART-${index}`, '4,00612E+12'),
+    );
+
+    const groups = collectReconcileKeyGroups(
+      ImportEntityType.SUPPLIER_PRICE_LIST,
+      rows,
+    );
+
+    expect([...groups.values()].every((rowNos) => rowNos.length === 1)).toBe(
+      true,
+    );
+    expect(
+      oversizedRowNosFromImportJobRows(
+        ImportEntityType.SUPPLIER_PRICE_LIST,
+        rows,
+      ).size,
+    ).toBe(0);
   });
 });

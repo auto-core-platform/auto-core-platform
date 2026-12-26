@@ -39,7 +39,7 @@ export function countSharedEmail(
   }
 }
 
-export function countSupplierOfferOnly(
+export function countSupplierRow(
   totals: ImportJobTotals,
   row: DryRunTotalsRow,
 ): void {
@@ -48,6 +48,9 @@ export function countSupplierOfferOnly(
     row.normalized?.price_scope === SUPPLIER_ONLY_SCOPE
   ) {
     totals.supplier_offer_only = (totals.supplier_offer_only ?? 0) + 1;
+  }
+  if (row.normalized?.brand_unconfirmed === true) {
+    totals.brand_unconfirmed = (totals.brand_unconfirmed ?? 0) + 1;
   }
 }
 
@@ -140,7 +143,7 @@ export function computeDryRunTotals(
     totals.rows += 1;
     countAction(totals, row.action);
     countPriceCheck(totals, row.normalized?.price_check);
-    countSupplierOfferOnly(totals, row);
+    countSupplierRow(totals, row);
     countSharedEmail(totals, row);
     if (isPriceJumpFlagged(row)) {
       totals.flagged_jumps = (totals.flagged_jumps ?? 0) + 1;

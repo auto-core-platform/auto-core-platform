@@ -266,6 +266,15 @@ export class BankTransactionItemDto {
       'The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable.',
   })
   ignored_return_debit_id!: string | null;
+
+  @ApiProperty({
+    type: String,
+    enum: ['CUSTOMER_CREDIT', 'SUPPLIER_BONUS'],
+    nullable: true,
+    description:
+      'AUT-2925: the credit was kept as customer credit or as a supplier bonus.',
+  })
+  ignored_filed_as!: 'CUSTOMER_CREDIT' | 'SUPPLIER_BONUS' | null;
 }
 
 /** Filters shared by the transaction list and its summary. */

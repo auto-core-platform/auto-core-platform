@@ -60,6 +60,26 @@ export type IssueTransaction = {
   createdAt: Date;
 };
 
+function noteLatestIssue(
+  issuesByItem: Map<string, Date>,
+  transaction: IssueTransaction,
+): void {
+  if (!transaction.quantity.lt(0)) return;
+  const latestIssue = issuesByItem.get(transaction.item_id);
+  if (!latestIssue || transaction.createdAt > latestIssue) {
+    issuesByItem.set(transaction.item_id, transaction.createdAt);
+  }
+}
+
+/** A workshop issue, the undo of one (positive quantity, AUT-4681) or a counter sale. */
+function countsTowardsIssuedCost(transaction: IssueTransaction): boolean {
+  if (transaction.type === TransactionType.WORKSHOP_CONSUMPTION) return true;
+  return (
+    transaction.type === TransactionType.SALE_ISSUE &&
+    transaction.quantity.lt(0)
+  );
+}
+
 /**
  * Issues are workshop consumption and counter sales; transfers and
  * adjustments are no issue.
@@ -73,21 +93,16 @@ export function summarizeIssues(
   let counterIssuedCost = new Prisma.Decimal(0);
   const issuesByItem = new Map<string, Date>();
   for (const transaction of transactions) {
-    const isWorkshop =
-      transaction.type === TransactionType.WORKSHOP_CONSUMPTION;
-    const isCounter = transaction.type === TransactionType.SALE_ISSUE;
-    if (!(isWorkshop || isCounter) || !transaction.quantity.lt(0)) continue;
+    if (!countsTowardsIssuedCost(transaction)) continue;
     const inRange =
       transaction.createdAt >= rangeStart && transaction.createdAt < rangeEnd;
     if (inRange && transaction.cost_basis) {
-      const cost = transaction.quantity.abs().mul(transaction.cost_basis);
-      if (isWorkshop) workshopIssuedCost = workshopIssuedCost.plus(cost);
-      else counterIssuedCost = counterIssuedCost.plus(cost);
+      const cost = transaction.quantity.negated().mul(transaction.cost_basis);
+      if (transaction.type === TransactionType.WORKSHOP_CONSUMPTION) {
+        workshopIssuedCost = workshopIssuedCost.plus(cost);
+      } else counterIssuedCost = counterIssuedCost.plus(cost);
     }
-    const latestIssue = issuesByItem.get(transaction.item_id);
-    if (!latestIssue || transaction.createdAt > latestIssue) {
-      issuesByItem.set(transaction.item_id, transaction.createdAt);
-    }
+    noteLatestIssue(issuesByItem, transaction);
   }
   return { workshopIssuedCost, counterIssuedCost, issuesByItem };
 }

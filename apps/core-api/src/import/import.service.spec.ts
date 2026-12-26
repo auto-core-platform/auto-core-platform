@@ -254,7 +254,6 @@ describe('ImportService - Supplier Price List', () => {
         id: 'vendor-1',
         name: 'Vendor 1',
       });
-      h.prisma.vendorArticle.findFirst.mockResolvedValue(null);
 
       bindApplyJob(
         {
@@ -334,24 +333,12 @@ describe('ImportService - Supplier Price List', () => {
           import_job_id: 'job-1',
         }),
       });
-      expect(h.prisma.vendorArticle.upsert).toHaveBeenCalledWith({
-        where: {
-          tenant_id_vendor_id_vendor_article_no: {
-            tenant_id: 'tenant-1',
-            vendor_id: 'vendor-1',
-            vendor_article_no: 'ART-100',
-          },
-        },
-        create: expect.objectContaining({
+      expect(h.prisma.vendorArticle.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
           tenant_id: 'tenant-1',
           vendor_id: 'vendor-1',
           catalog_item_id: 'item-1',
           vendor_article_no: 'ART-100',
-          last_cost: 100,
-          last_rrp: 180,
-        }),
-        update: expect.objectContaining({
-          catalog_item_id: 'item-1',
           last_cost: 100,
           last_rrp: 180,
         }),
@@ -430,24 +417,12 @@ describe('ImportService - Supplier Price List', () => {
       expect(h.prisma.catalogPriceHistory.create).not.toHaveBeenCalled();
 
       // But VendorArticle IS upserted
-      expect(h.prisma.vendorArticle.upsert).toHaveBeenCalledWith({
-        where: {
-          tenant_id_vendor_id_vendor_article_no: {
-            tenant_id: 'tenant-1',
-            vendor_id: 'vendor-1',
-            vendor_article_no: 'ART-100',
-          },
-        },
-        create: expect.objectContaining({
+      expect(h.prisma.vendorArticle.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
           tenant_id: 'tenant-1',
           vendor_id: 'vendor-1',
           catalog_item_id: 'item-1',
           vendor_article_no: 'ART-100',
-          last_cost: 50,
-          last_rrp: 100,
-        }),
-        update: expect.objectContaining({
-          catalog_item_id: 'item-1',
           last_cost: 50,
           last_rrp: 100,
         }),
@@ -609,8 +584,6 @@ describe('ImportService - Supplier Price List', () => {
           id: 'vendor-1',
           name: 'Vendor 1',
         });
-        h.prisma.vendorArticle.findFirst.mockResolvedValue(null);
-        h.prisma.vendorArticle.upsert.mockResolvedValue({});
         h.prisma.catalogPriceHistory.create.mockResolvedValue({});
         const rowActions = new Map<number, ImportRowAction>();
         for (const row of rows as Array<{

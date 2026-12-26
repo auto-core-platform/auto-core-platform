@@ -325,6 +325,11 @@
       "title": "Zahlung neuer Kunden",
       "label": "Neue Kunden zahlen",
       "info": "Bestehende Kunden bleiben unverändert."
+    },
+    "customerAdvanceDays": {
+      "title": "Guthaben ohne Rechnung",
+      "label": "Aufgabe nach Tagen",
+      "info": "Ist Kundengeld ohne Rechnung älter, steht es in den offenen Posten als „Zuordnen oder zurückzahlen“."
     }
   },
   "revenueGroups": {
@@ -2588,6 +2593,24 @@
     }
   },
   "accountingExport": {
+    "withdraw": {
+      "action": "Lauf zurücknehmen",
+      "title": "Exportlauf zurücknehmen",
+      "infoAria": "Hinweis zum Zurücknehmen anzeigen",
+      "info": "Alles aus diesem Lauf kommt in den nächsten Export. Die Datei bleibt abrufbar.",
+      "reason": "Grund",
+      "reasonPlaceholder": "Grund auswählen",
+      "reasonMissing": "Grund auswählen.",
+      "reasons": {
+        "NOT_IMPORTED": "Nicht importiert",
+        "DELETED_AT_TAX_ADVISER": "Beim Steuerberater gelöscht"
+      },
+      "confirm": "Zurücknehmen",
+      "success": "Lauf zurückgenommen",
+      "failed": "Lauf konnte nicht zurückgenommen werden",
+      "badge": "Zurückgenommen",
+      "notice": "Zurückgenommen am {{at}} von {{name}}"
+    },
     "noAccess": {
       "title": "Buchhaltungsexport",
       "description": "Nur Mandanten-Benutzer mit der Rolle OWNER oder ADMIN und vollständigem Standortzugriff können DATEV-Buchhaltungsexporte in der Vorschau ansehen oder herunterladen."
@@ -2647,7 +2670,7 @@
     "overlap": {
       "title": "Überlappende Exportläufe",
       "item": "{{from}} → {{to}} · {{documents}} Belege · {{createdAt}}",
-      "warning": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt.",
+      "warning": "Die neue Datei enthält nur, was noch nicht geliefert wurde. Frühere Dateien ebenfalls in {{system}} importieren. Importstatus unbekannt.",
       "systems": {
         "datev": "DATEV",
         "rzl": "RZL",
@@ -2656,7 +2679,7 @@
       },
       "acknowledge": "Neuen Lauf trotz Überlappung erstellen",
       "dialogTitle": "Überlappenden Export bestätigen",
-      "dialogDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt.",
+      "dialogDescription": "Die neue Datei enthält nur, was noch nicht geliefert wurde. Frühere Dateien ebenfalls in {{system}} importieren. Importstatus unbekannt.",
       "infoAria": "Hinweis zu überlappenden Exporten anzeigen"
     },
     "history": {
@@ -2896,7 +2919,10 @@
         "includeReturnedHistory": "Rückgaben (letzte 12 Monate)",
         "rrpBasis": "UVP in der Datei",
         "rrpGross": "UVP ist brutto",
-        "rrpNet": "UVP ist netto"
+        "rrpNet": "UVP ist netto",
+        "fileBrand": "Marke der Datei",
+        "fileBrandNone": "Keine Angabe",
+        "fileBrandReason": "Marke wählen oder Markenspalte zuordnen"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",
@@ -2964,6 +2990,8 @@
         "title": "Zugeordnete eigene Felder",
         "entry": "{{field}}: {{count}}"
       },
+      "confirmBrand": "Marke für Teile ohne Marke bestätigen",
+      "confirmBrandCount": "Marke bestätigen ({{value}} Teile ohne Marke)",
       "rerunRequired": "(Testlauf erneut starten erforderlich)",
       "priceJumps": {
         "accept": "Preissprünge akzeptieren",
@@ -4077,7 +4105,7 @@
     "blockedMode": "Betriebsart des Rechtsträgers ist nicht „ACP mit TSE“.",
     "openLegalEntities": "Rechtsträger öffnen",
     "hintLabel": "Info zu Kassen",
-    "info": "Eine neue Kasse ist noch nicht bei der TSE eingerichtet und nimmt keine Zahlungen an. Testkassen erzeugen keine gültigen Belege.",
+    "info": "Eine neue Kasse nimmt erst nach der Einrichtung Zahlungen an. Testkassen erzeugen keine gültigen Belege.",
     "state": {
       "PENDING_SETUP": "Nicht eingerichtet",
       "ACTIVE": "Aktiv",
@@ -4206,6 +4234,37 @@
       "saved": "Benutzer gespeichert",
       "saveFailed": "Benutzer konnten nicht gespeichert werden",
       "loadFailed": "Benutzer konnten nicht geladen werden"
+    },
+    "tse": {
+      "serial": "TSE-Seriennummer",
+      "running": "Einrichtung läuft, bitte warten.",
+      "unfinished": "Einrichtung unterbrochen: keine Zahlung möglich.",
+      "continueSetup": "Weiter einrichten",
+      "endPending": "TSE-Abschluss offen.",
+      "continueEnd": "Abschluss fortsetzen",
+      "decommissionText": "Die Kasse nimmt dann keine Zahlungen mehr an. Mit der letzten Kasse endet auch die TSE, nach dem Export. Nicht rückgängig zu machen."
+    },
+    "taxReport": {
+      "open": "Daten fürs Finanzamt",
+      "title": "Daten fürs Finanzamt",
+      "hintLabel": "Info zur Meldung",
+      "info": "Kassen und TSE sind dem Finanzamt innerhalb eines Monats zu melden (§ 146a Abs. 4 AO). Die Meldung reichen Sie selbst ein, ACP sendet nichts.",
+      "loadFailed": "Daten konnten nicht geladen werden",
+      "company": "Unternehmen",
+      "taxNumber": "Steuernummer",
+      "vatId": "USt-IdNr.",
+      "address": "Anschrift",
+      "site": "Betriebsstätte",
+      "tse": "TSE",
+      "tseKind": "Art",
+      "tseKindValue": "Cloud-TSE (fiskaly SIGN DE)",
+      "certification": "Zertifizierungs-ID",
+      "serial": "Seriennummer",
+      "acquired": "Angeschafft",
+      "ended": "Außer Betrieb",
+      "registers": "Kassen ({{count}})",
+      "registerKind": "Art: Software-Kasse ACP",
+      "noTse": "Noch keine TSE eingerichtet."
     }
   },
   "purchaseContractText": {

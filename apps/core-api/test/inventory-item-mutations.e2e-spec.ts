@@ -1515,4 +1515,133 @@ describe('Inventory item mutations (e2e)', () => {
       ).rejects.toThrow(/immutable/i);
     });
   });
+  describe('EAN, OEM numbers and successor (AUT-3132)', () => {
+    const EAN = '4006381333931';
+    const auth = () => ({ Authorization: `Bearer ${authTokenAdmin}` });
+    const create = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/inventory')
+        .set(auth())
+        .send({ cost_price: 1, retail_price: 2, name: 'Part', ...body });
+    const patch = (id: string, body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .patch(`/api/inventory/${id}`)
+        .set(auth())
+        .send({
+          sku: 'DEMO-PART-001',
+          name: 'Demo filter',
+          cost_price: 4.5,
+          retail_price: 9.99,
+          ...body,
+        });
+    const detail = async (id: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/inventory/${id}`)
+          .set(auth())
+          .expect(200)
+      ).body as Record<string, unknown>;
+
+    it('stores them on create, finds the article by OE number and shows them in the detail', async () => {
+      const created = await create({
+        sku: 'NEW-EAN',
+        ean: ` ${EAN} `,
+        oem_numbers: ['04E 115 561 H'],
+        superseded_by_id: catalogItemId,
+      }).expect(201);
+      const id = (created.body as { id: string }).id;
+
+      await expect(detail(id)).resolves.toMatchObject({
+        ean: EAN,
+        oem_numbers: ['04E 115 561 H'],
+        superseded_by: { id: catalogItemId, sku: 'DEMO-PART-001' },
+      });
+      const found = await request(app.getHttpServer())
+        .get('/api/inventory')
+        .query({ search: '04e115561h' })
+        .set(auth())
+        .expect(200);
+      expect((found.body as { data: { id: string }[] }).data[0]?.id).toBe(id);
+    });
+
+    it('edits and clears them; an omitted field stays', async () => {
+      await patch(catalogItemId, {
+        ean: EAN,
+        oem_numbers: ['A 1', 'B 2'],
+      }).expect(200);
+      await patch(catalogItemId, {}).expect(200);
+      await expect(detail(catalogItemId)).resolves.toMatchObject({
+        ean: EAN,
+        oem_numbers: ['A 1', 'B 2'],
+      });
+
+      await patch(catalogItemId, { ean: null, oem_numbers: [] }).expect(200);
+      await expect(detail(catalogItemId)).resolves.toMatchObject({
+        ean: null,
+        oem_numbers: [],
+      });
+    });
+
+    it('refuses a second article with the same EAN in the tenant, not in another one', async () => {
+      await patch(catalogItemId, { ean: EAN }).expect(200);
+      const refused = await create({ sku: 'DUP-EAN', ean: EAN }).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'INVENTORY_ITEM_EAN_EXISTS',
+        sku: 'DEMO-PART-001',
+        itemId: catalogItemId,
+      });
+
+      const other = await createTestTenant(prisma, 'inventory-mutations-other');
+      try {
+        await request(app.getHttpServer())
+          .post('/api/inventory')
+          .set({
+            Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), other)}`,
+          })
+          .send({
+            sku: 'DUP-EAN',
+            name: 'Part',
+            cost_price: 1,
+            retail_price: 2,
+            ean: EAN,
+          })
+          .expect(201);
+        await create({
+          sku: 'FOREIGN',
+          superseded_by_id: (
+            await createTenantAwarePrisma(
+              prisma,
+              other.tenantId,
+            ).catalogItem.findFirstOrThrow({
+              where: { tenant_id: other.tenantId },
+            })
+          ).id,
+        })
+          .expect(400)
+          .expect((response) =>
+            expect(response.body).toMatchObject({
+              code: 'INVENTORY_ITEM_SUCCESSOR_NOT_FOUND',
+            }),
+          );
+      } finally {
+        await cleanupTestTenantGraph(prisma, other.tenantId);
+      }
+    });
+
+    it('refuses a successor that leads back (A -> B -> A)', async () => {
+      const created = await create({
+        sku: 'B-PART',
+        superseded_by_id: catalogItemId,
+      }).expect(201);
+      const refused = await patch(catalogItemId, {
+        superseded_by_id: (created.body as { id: string }).id,
+      }).expect(400);
+      expect(refused.body).toMatchObject({
+        code: 'INVENTORY_ITEM_SUCCESSOR_CYCLE',
+      });
+      await expect(detail(catalogItemId)).resolves.toMatchObject({
+        superseded_by: null,
+      });
+    });
+  });
 });

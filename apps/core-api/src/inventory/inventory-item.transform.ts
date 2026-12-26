@@ -2,6 +2,7 @@ import { LocationType, Prisma } from '@prisma/client';
 import type { AtpService, AtpStockInput } from './atp.service.js';
 import { pickPrimaryStockLocation } from './primary-stock-location.js';
 import { catalogItemRevisionToJsonInteger } from './catalog-item-revision-json.util.js';
+import { toOemNumberList } from './catalog-item-numbers.js';
 
 type CatalogItemWithStocksAndBrand = Prisma.CatalogItemGetPayload<{
   include: {
@@ -169,6 +170,8 @@ export function transformInventoryDetailItem(
   return {
     ...transformInventoryListItem(item, atpService, siteId),
     cost_price: Number(item.cost_price ?? 0),
+    ean: item.ean ?? null,
+    oem_numbers: toOemNumberList(item.oem_numbers),
     available_successor: availableSuccessor,
   };
 }

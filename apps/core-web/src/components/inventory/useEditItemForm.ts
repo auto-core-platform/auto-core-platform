@@ -19,6 +19,9 @@ export function useEditItemForm(item: InventoryItemDetail) {
   const set = <F extends EditItemField>(field: F, value: EditItemValues[F]) =>
     setState((previous) => ({ ...previous, values: { ...previous.values, [field]: value } }))
 
+  const patch = (values: Partial<EditItemValues>) =>
+    setState((previous) => ({ ...previous, values: { ...previous.values, ...values } }))
+
   const rebase = (current: InventoryItemDetail) =>
     setState((previous) => {
       const base = editItemValues(current)
@@ -26,5 +29,5 @@ export function useEditItemForm(item: InventoryItemDetail) {
       return { base, values, revision: current.revision, conflict: { current, overwrites } }
     })
 
-  return { ...state, set, rebase }
+  return { ...state, set, patch, rebase }
 }

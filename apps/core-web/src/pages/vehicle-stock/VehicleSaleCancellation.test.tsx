@@ -40,8 +40,10 @@ const draftSale = {
 } as unknown as VehicleSale
 const plainSale = { ...draftSale, reservation_deposit: null }
 
-const choosePaidBack = () =>
+const choosePaidBack = () => {
   fireEvent.click(screen.getByRole('radio', { name: deVehicleStock.reservation.resolutions.PAID_BACK }))
+  fireEvent.click(screen.getByRole('radio', { name: deVehicleStock.reservation.payBackMethods.CASH }))
+}
 
 const reloadSale = vi.fn()
 
@@ -165,6 +167,8 @@ describe('VehicleSaleCancellation', () => {
     const button = screen.getByRole('button', { name: de.submit })
     expect(button).toBeDisabled()
     expect(button).toHaveAccessibleDescription(deVehicleStock.reservation.blocked.resolution)
+    fireEvent.click(screen.getByRole('radio', { name: deVehicleStock.reservation.resolutions.PAID_BACK }))
+    expect(button).toHaveAccessibleDescription(deVehicleStock.reservation.blocked.payBackMethod)
     choosePaidBack()
     expect(button).toHaveAccessibleDescription(de.reasonRequired)
     typeReason('   ')
@@ -190,6 +194,7 @@ describe('VehicleSaleCancellation', () => {
       id: 'sale-1',
       reason: 'Kunde hat es sich anders überlegt',
       reservation_deposit_resolution: 'PAID_BACK',
+      reservation_deposit_payback_method: 'CASH',
     })
     expect(toast.success).toHaveBeenCalledWith(de.done)
     expect(onOpenChange).toHaveBeenCalledWith(false)
