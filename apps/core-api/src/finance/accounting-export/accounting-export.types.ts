@@ -9,7 +9,10 @@ export type AccountingExportDocumentKind =
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
   | 'VEHICLE_PREPARATION_COST'
-  | 'VEHICLE_COST_OF_SALE';
+  | 'VEHICLE_COST_OF_SALE'
+  | 'CUSTOMER_PAYMENT'
+  | 'CUSTOMER_REFUND'
+  | 'CUSTOMER_OFFSET';
 
 export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
@@ -35,6 +38,9 @@ export type AccountingExportBlockerCode =
   | 'VEHICLE_WORK_ACCOUNT_MISSING'
   | 'VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING'
   | 'VEHICLE_COST_OF_SALE_ACCOUNT_MISSING'
+  | 'CUSTOMER_PAYMENT_SOURCE_MISSING'
+  | 'CUSTOMER_PAYMENT_ACCOUNT_MISSING'
+  | 'CUSTOMER_OFFSET_ACCOUNT_MISSING'
   | 'PURCHASE_RATED_LINE_NOT_EXPORTABLE';
 
 export type AccountingExportBlocker = {
@@ -52,6 +58,8 @@ export type AccountingExportBlockedLine = {
   /** 1-based position on the document. */
   lineNumber: number;
   description: string;
+  /** Invoice of the line when the blocked document is not that invoice (a customer payment). */
+  invoiceId?: string;
 };
 
 export type AccountingExportLeftOutDocument = {
@@ -109,14 +117,29 @@ export type AccountingExportBookingRow = {
   originalInvoiceNumber?: string;
 };
 
+type CustomerMoneyKind =
+  'CUSTOMER_PAYMENT' | 'CUSTOMER_REFUND' | 'CUSTOMER_OFFSET';
+
 type PlainBookingKind =
   | 'STOCK_ADJUSTMENT'
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
   | 'VEHICLE_PREPARATION_COST'
-  | 'VEHICLE_COST_OF_SALE';
+  | 'VEHICLE_COST_OF_SALE'
+  | CustomerMoneyKind;
 
-/** Account and counter account without tax or open item: stock adjustments and vehicle bookings. */
+/** Money movements on the customer account (AUT-4531): settled by open item, never part of a turnover sum. */
+export function isCustomerMoneyKind(
+  kind: AccountingExportDocumentKind,
+): kind is CustomerMoneyKind {
+  return (
+    kind === 'CUSTOMER_PAYMENT' ||
+    kind === 'CUSTOMER_REFUND' ||
+    kind === 'CUSTOMER_OFFSET'
+  );
+}
+
+/** Account and counter account without tax or open item: stock adjustments, vehicle bookings and customer payments. */
 export function isPlainBookingKind(
   kind: AccountingExportDocumentKind,
 ): kind is PlainBookingKind {
@@ -125,7 +148,8 @@ export function isPlainBookingKind(
     kind === 'VEHICLE_PURCHASE' ||
     kind === 'VEHICLE_PURCHASE_OFFSET' ||
     kind === 'VEHICLE_PREPARATION_COST' ||
-    kind === 'VEHICLE_COST_OF_SALE'
+    kind === 'VEHICLE_COST_OF_SALE' ||
+    isCustomerMoneyKind(kind)
   );
 }
 
@@ -153,7 +177,7 @@ export type AccountingExportCandidate = {
   inventoryItemId?: string;
   /** Vehicle of a preparation cost or sale of a cost of sale; used for the deep link (AUT-4528). */
   linkedId?: string;
-  /** Invoice of a WRITE_OFF; used for the deep link. */
+  /** Invoice of a WRITE_OFF or a customer payment; used for the deep link. */
   invoiceId?: string;
   snapshotHash: string;
   rows: AccountingExportBookingRow[];

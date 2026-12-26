@@ -58,6 +58,13 @@
       "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
     },
     {
+      "operationId": "vehicleNovaStatus.record",
+      "owningHook": "useRecordVehicleNovaStatus",
+      "sourceFile": "api/vehicle-nova-status.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Appends a tax-relevant history row with an optional uploaded file; the server validates day, source and file and sets user and time."
+    },
+    {
       "operationId": "vendorCreditNote.create",
       "owningHook": "useCreateVendorCreditNote",
       "sourceFile": "api/vendor-credit-notes.ts",
@@ -690,6 +697,12 @@
       "serverConfirmedReason": "Taking a vehicle back changes sale status, stock status, cost basis and the ledger; authoritative on the server."
     },
     {
+      "operationId": "vehicle-stock.sale.cancel",
+      "owningHook": "useCancelVehicleSale",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
+    },
+    {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
       "owningHook": "useUpsertVehicleSaleTradeIn",
       "classification": "server-confirmed",
@@ -868,6 +881,13 @@
       "sourceFile": "api/useTransferPayments.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A reversal reopens the invoice and writes an audit entry. The server checks role, reason and period lock; the card marks it only after the server confirmed it."
+    },
+    {
+      "operationId": "e-invoice.document.send",
+      "owningHook": "useSendEInvoice",
+      "sourceFile": "api/e-invoice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending a legal invoice leaves the system. The server checks site, approvals and recipient and reports the delivery state."
     },
     {
       "operationId": "purchase-invoice.create",
@@ -1448,11 +1468,53 @@
       "serverConfirmedReason": "Reactivating restores access, so the client waits for the server's answer."
     },
     {
+      "operationId": "settings.cashRegister.setLimits",
+      "owningHook": "useSetCashLimits",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The limits decide who needs a second person, so the dialog stays open until the server has stored them."
+    },
+    {
+      "operationId": "settings.cashRegister.setUsers",
+      "owningHook": "useSetCashRegisterUsers",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The user list controls who may use the register, so the dialog stays open until the server has checked and stored it."
+    },
+    {
       "operationId": "settings.cashRegister.create",
       "owningHook": "useCreateCashRegister",
       "sourceFile": "api/cash-registers.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server assigns the serial number and refuses taken names and sites without ACP with TSE; the dialog stays open until the response."
+    },
+    {
+      "operationId": "settings.cashRegister.finanzOnlineUser",
+      "owningHook": "useSaveFinanzOnlineUser",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "FinanzOnline decides at the signing provider whether the user is valid; the dialog stays open until the response."
+    },
+    {
+      "operationId": "settings.cashRegister.setUp",
+      "owningHook": "useSetUpCashRegister",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The provider creates the register and FinanzOnline checks its start receipt; only the server knows the result."
+    },
+    {
+      "operationId": "settings.cashRegister.decommission",
+      "owningHook": "useDecommissionCashRegister",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Irreversible: the provider creates the final receipt and the data export first."
+    },
+    {
+      "operationId": "settings.cashRegister.receiptPrinted",
+      "owningHook": "useMarkReceiptPrinted",
+      "sourceFile": "api/cash-registers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server records when a receipt was printed."
     },
     {
       "operationId": "settings.site.create",
@@ -1824,6 +1886,34 @@
       "sourceFile": "api/useAccountingExportNotExported.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The mark records who decided and when; the server keeps the first one, so the client cannot predict the result."
+    },
+    {
+      "operationId": "purchase-order.orderType.set",
+      "owningHook": "useSetOrderType",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The order type decides the content of the order file; the server checks that the supplier still accepts a change."
+    },
+    {
+      "operationId": "purchase-order.orderFile.download",
+      "owningHook": "useDownloadOrderFile",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server builds the file, checks every line and records the download with checksum and user."
+    },
+    {
+      "operationId": "purchase-order.orderFile.confirm",
+      "owningHook": "useConfirmOrderUpload",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming the upload marks the order as sent once all files are confirmed; only the server can decide that."
+    },
+    {
+      "operationId": "order-setup.manage",
+      "owningHook": "useOrderSetupMutations",
+      "sourceFile": "api/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving, deleting and previewing formats and ordering settings are validated by the server."
     }
   ]
 }

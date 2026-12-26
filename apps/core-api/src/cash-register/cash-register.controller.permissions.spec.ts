@@ -27,8 +27,15 @@ function guardFor(role: string, handler: Handler) {
   return { guard: new PermissionGuard(resolver), context };
 }
 
-const { listCashRegisters, createCashRegister } =
-  CashRegisterController.prototype;
+const {
+  listCashRegisters,
+  createCashRegister,
+  saveFinanzOnlineUser,
+  setUpCashRegister,
+  decommissionCashRegister,
+  listRegisterReceipts,
+  markRegisterReceiptPrinted,
+} = CashRegisterController.prototype;
 
 describe('CashRegisterController role matrix (AUT-4488)', () => {
   it.each([
@@ -49,6 +56,46 @@ describe('CashRegisterController role matrix (AUT-4488)', () => {
     ['create', 'TECH', createCashRegister],
   ] as const)('%s: %s is denied (403)', async (_name, role, handler) => {
     const { guard, context } = guardFor(role, handler);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+});
+
+describe('CashRegisterController role matrix, Austria (AUT-4498)', () => {
+  const manage = [
+    saveFinanzOnlineUser,
+    setUpCashRegister,
+    decommissionCashRegister,
+    markRegisterReceiptPrinted,
+  ] as Handler[];
+
+  it.each(['OWNER', 'ADMIN'])('%s may run every step', async (role) => {
+    for (const handler of [...manage, listRegisterReceipts as Handler]) {
+      const { guard, context } = guardFor(role, handler);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    }
+  });
+
+  it('ACCOUNTING may only read the receipts', async () => {
+    const read = guardFor('ACCOUNTING', listRegisterReceipts);
+    await expect(read.guard.canActivate(read.context)).resolves.toBe(true);
+  });
+
+  it.each(['ACCOUNTING', 'SALES', 'TECH'])(
+    '%s is denied every change (403)',
+    async (role) => {
+      for (const handler of manage) {
+        const { guard, context } = guardFor(role, handler);
+        await expect(guard.canActivate(context)).rejects.toThrow(
+          ForbiddenException,
+        );
+      }
+    },
+  );
+
+  it.each(['SALES', 'TECH'])('%s cannot read receipts (403)', async (role) => {
+    const { guard, context } = guardFor(role, listRegisterReceipts);
     await expect(guard.canActivate(context)).rejects.toThrow(
       ForbiddenException,
     );

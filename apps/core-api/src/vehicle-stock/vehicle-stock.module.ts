@@ -28,6 +28,8 @@ import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
 import { VehiclePayableController } from './payables/vehicle-payable.controller.js';
 import { VehiclePayableService } from './payables/vehicle-payable.service.js';
+import { VehicleNovaStatusController } from './nova-status/vehicle-nova-status.controller.js';
+import { VehicleNovaStatusService } from './nova-status/vehicle-nova-status.service.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { VehicleSaleController } from './vehicle-sale.controller.js';
@@ -36,6 +38,7 @@ import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
+import { VehicleSaleCancelService } from './vehicle-sale-cancel.service.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung/gewaehrleistung-due-contact.service.js';
 import { CustomerConsentModule } from '../customer-consent/customer-consent.module.js';
 import { GewaehrleistungDueListReadService } from './gewaehrleistung/gewaehrleistung-due-list.read.js';
@@ -74,6 +77,7 @@ import {
     VehiclePayableController,
     VehicleSaleController,
     VehicleStockController,
+    VehicleNovaStatusController,
     VehicleMediaController,
   ],
   providers: [
@@ -87,12 +91,14 @@ import {
     VehiclePurchaseOpeningService,
     VehiclePayableService,
     VehiclePayableContractService,
+    VehicleNovaStatusService,
     VehicleSaleTaxService,
     VehicleSaleLineService,
     VehicleSaleService,
     VehicleSaleTransitionService,
     VehicleSaleFinalizeService,
     VehicleSaleTradeInService,
+    VehicleSaleCancelService,
     VehicleSaleReversalService,
     VehicleSaleTradeInReturnService,
     KaufvertragPdfRenderer,

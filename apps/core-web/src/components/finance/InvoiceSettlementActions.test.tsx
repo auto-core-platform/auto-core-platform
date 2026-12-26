@@ -1,3 +1,4 @@
+import type { FiscalisationBlocker } from '@/api/useInvoiceSettlement'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { todayInputValue } from '@/lib/date-utils'
@@ -500,7 +501,7 @@ describe('split payment (AUT-3318)', () => {
 })
 
 describe('ACP register cannot take the invoice (AUT-4344)', () => {
-  const renderWith = (fiscalisationBlocker: 'ACP_COUNTRY' | 'ACP_VAT_RATE' | null) => {
+  const renderWith = (fiscalisationBlocker: FiscalisationBlocker | null) => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: {
         rksvMode: 'REQUIRED_ACP_RKSV',
@@ -518,7 +519,7 @@ describe('ACP register cannot take the invoice (AUT-4344)', () => {
   }
   const recordButton = () => screen.queryByRole('button', { name: 'Abrechnung erfassen' })
 
-  it.each(['ACP_COUNTRY', 'ACP_VAT_RATE'] as const)('%s: says so instead of showing the form', (blocker) => {
+  it.each(['ACP_COUNTRY', 'ACP_VAT_RATE', 'ACP_REGISTER_NOT_READY', 'ACP_TEST_REGISTER'] as const)('%s: says so instead of showing the form', (blocker) => {
     renderWith(blocker)
 
     expect(screen.getByText(deFinance.settlement.blocked[blocker])).toBeInTheDocument()

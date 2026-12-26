@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 14;
+export const PERMISSION_CATALOGUE_VERSION = 15;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -85,8 +85,53 @@ const DEFINITIONS = [
   ['brand.delete', 'Marke löschen', 'Delete brand'],
   ['brand.read', 'Marken ansehen', 'View brands'],
   ['brand.update', 'Marke ändern', 'Edit brand'],
-  ['cash_register.manage', 'Kassen anlegen', 'Create cash registers'],
+  [
+    'cash_register.approval.confirm',
+    'Kassenaktion als zweite Person bestätigen',
+    'Confirm a cash action as second person',
+  ],
+  [
+    'cash_register.closing.create',
+    'Kassensturz und Tagesabschluss',
+    'Count and close the cash day',
+  ],
+  [
+    'cash_register.credit.pay_out',
+    'Kundenguthaben aus der Kasse auszahlen',
+    'Pay out customer credit from the register',
+  ],
+  [
+    'cash_register.expense.record',
+    'Kleinausgabe und sonstige Einlage buchen',
+    'Record small expense or other money in',
+  ],
+  [
+    'cash_register.manage',
+    'Kassen einrichten und Limits ändern',
+    'Set up cash registers and limits',
+  ],
+  [
+    'cash_register.payment.correct',
+    'Kassenzahlung korrigieren',
+    'Correct a register payment',
+  ],
+  ['cash_register.payment.take', 'Kassieren', 'Take register payments'],
+  [
+    'cash_register.private.record',
+    'Privatbewegung in der Kasse buchen',
+    'Record private cash movement',
+  ],
   ['cash_register.read', 'Kassen ansehen', 'View cash registers'],
+  [
+    'cash_register.receipt.reprint',
+    'Kassenbeleg erneut drucken',
+    'Reprint register receipt',
+  ],
+  [
+    'cash_register.transfer.record',
+    'Bankeinzahlung, Wechselgeld und Umbuchung',
+    'Bank deposit, change money and transfer',
+  ],
   [
     'catalog.external.read',
     'Externen Katalog durchsuchen',
@@ -95,6 +140,7 @@ const DEFINITIONS = [
   ['catalog.read', 'Katalog durchsuchen', 'Search catalogue'],
   ['credit_note.create', 'Gutschrift anlegen', 'Create credit note'],
   ['credit_note.edit', 'Gutschrift bearbeiten', 'Edit credit note'],
+  ['credit_note.einvoice.send', 'E-Gutschrift versenden', 'Send e-credit note'],
   ['credit_note.finalize', 'Gutschrift ausstellen', 'Issue credit note'],
   [
     'credit_note.pdf.generate',
@@ -364,6 +410,7 @@ const DEFINITIONS = [
   ],
   ['invoice.draft.create', 'Rechnungsentwurf anlegen', 'Create invoice draft'],
   ['invoice.draft.edit', 'Rechnungsentwurf bearbeiten', 'Edit invoice draft'],
+  ['invoice.einvoice.send', 'E-Rechnung versenden', 'Send e-invoice'],
   ['invoice.issue', 'Rechnung ausstellen', 'Issue invoice'],
   ['invoice.pdf.generate', 'Rechnungs-PDF erzeugen', 'Generate invoice PDF'],
   ['invoice.read', 'Rechnungen ansehen', 'View invoices'],
@@ -841,6 +888,7 @@ const DEFINITIONS = [
     'Reverse received vehicle purchase',
   ],
   ['vehicle_purchase.update', 'Fahrzeugankauf ändern', 'Edit vehicle purchase'],
+  ['vehicle_sale.cancel', 'Fahrzeugverkauf stornieren', 'Cancel vehicle sale'],
   [
     'vehicle_sale.contract.generate',
     'Kaufvertrag-PDF erzeugen',

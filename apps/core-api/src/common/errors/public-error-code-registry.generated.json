@@ -727,11 +727,43 @@
       "public": true,
       "params": []
     },
+    "CASH_APPROVAL_ALREADY_CONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_APPROVAL_SAME_PERSON": {
+      "public": true,
+      "params": []
+    },
+    "CASH_CORRECTION_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_NAME_TAKEN": {
       "public": true,
       "params": []
     },
     "CASH_REGISTER_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_NOT_READY": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_RECEIPTS_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_STATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_USER_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_USER_NOT_LISTED": {
       "public": true,
       "params": []
     },
@@ -1170,6 +1202,18 @@
     },
     "CUSTOMER_NO_CHANGES": {
       "public": true,
+      "params": []
+    },
+    "CUSTOMER_OFFSET_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_SOURCE_MISSING": {
+      "public": false,
       "params": []
     },
     "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
@@ -1676,7 +1720,19 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_DELIVERY_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_DELIVERY_KEY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_FACTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_IDEMPOTENCY_KEY_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -1685,6 +1741,10 @@
       "params": []
     },
     "E_INVOICE_NOT_ENTITLED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_NOT_READY": {
       "public": true,
       "params": []
     },
@@ -1697,6 +1757,10 @@
       "params": []
     },
     "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_RECIPIENT_INVALID": {
       "public": true,
       "params": []
     },
@@ -1726,6 +1790,18 @@
     },
     "E_RECEIPT_NOT_FOUND": {
       "public": false,
+      "params": []
+    },
+    "FINANZONLINE_COMPANY_DATA_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FINANZONLINE_LOGIN_REJECTED": {
+      "public": true,
+      "params": []
+    },
+    "FINANZONLINE_USER_MISSING": {
+      "public": true,
       "params": []
     },
     "FIRST_REGISTRATION_MISSING": {
@@ -1783,6 +1859,14 @@
       "params": []
     },
     "FISCAL_REGISTER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_REGISTER_NOT_LIVE": {
+      "public": true,
+      "params": []
+    },
+    "FISKALY_SETUP_REJECTED": {
       "public": true,
       "params": []
     },
@@ -3972,6 +4056,46 @@
       "public": true,
       "params": []
     },
+    "ORDER_FILE_ALREADY_DOWNLOADED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_LINES_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_NOT_DOWNLOADED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_SETTING_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_SHORT_NUMBERS_USED_UP": {
+      "public": true,
+      "params": []
+    },
     "OUTCOME_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -6078,6 +6202,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOVA_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DOCUMENT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_PAID_DETAILS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NO_CHANGES": {
       "public": true,
       "params": []
@@ -6309,6 +6453,10 @@
       "params": []
     },
     "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOT_DRAFT": {
       "public": true,
       "params": []
     },

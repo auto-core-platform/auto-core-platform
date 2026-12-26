@@ -27,6 +27,8 @@ import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
 import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
+import { VehicleSaleCancelService } from './vehicle-sale-cancel.service.js';
+import { CancelVehicleSaleDto } from './dto/cancel-vehicle-sale.dto.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
 import { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import { FinalizeVehicleSaleDto } from './dto/finalize-vehicle-sale.dto.js';
@@ -77,6 +79,7 @@ export class VehicleSaleController {
     private readonly kaufvertragPdf: VehicleSaleKaufvertragPdfService,
     private readonly costVisibility: VehicleCostVisibility,
     private readonly tax: VehicleSaleTaxService,
+    private readonly cancellation: VehicleSaleCancelService,
     private readonly lines: VehicleSaleLineService,
   ) {}
 
@@ -128,6 +131,17 @@ export class VehicleSaleController {
   finalize(@Param('id') id: string, @Body() dto: FinalizeVehicleSaleDto) {
     return this.costVisibility.project(
       this.finalizer.finalize(id, dto.confirmed),
+    );
+  }
+
+  @Post(':id/cancel')
+  cancel(@Param('id') id: string, @Body() dto: CancelVehicleSaleDto) {
+    return this.costVisibility.project(
+      this.cancellation.cancel(
+        id,
+        dto.reason,
+        dto.reservation_deposit_resolution,
+      ),
     );
   }
 

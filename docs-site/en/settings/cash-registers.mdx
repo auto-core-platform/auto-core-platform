@@ -15,4 +15,24 @@ Under **Settings → Cash registers** you create the registers of a site. Only *
   </Step>
 </Steps>
 
-Each register shows its serial number, state (new: **Not set up**) and environment (**Test environment**). Setup for Austrian sites comes later.
+Each register shows its serial number, state (new: **Not set up**) and environment (**Test environment**).
+
+## Austria
+
+The fiscal mode **ACP RKSV** is not generally selectable yet. If the legal entity has it, set up a register like this:
+
+<Steps>
+  <Step title="Enter the FinanzOnline user">
+    Select **Enter user** and give the **cash register web service user** (not your normal login). ACP sends it to the signature provider and does not store it.
+  </Step>
+
+  <Step title="Set up the register">
+    Select **Set up**. The register becomes **Active** and takes payments only after FinanzOnline has confirmed the **start receipt**. Otherwise the register shows why; **Check again** repeats the step without creating a second register.
+  </Step>
+
+  <Step title="Print receipts">
+    **Receipts** holds the start receipt and the final receipt for printing.
+  </Step>
+</Steps>
+
+**Take out of use** creates the final receipt and the data export and cannot be undone. It is not possible while receipts wait for signing. A test register takes no payments in live operation.

@@ -162,7 +162,7 @@ test('WHEN exporting THEN both CSVs carry days, absences, holiday work and month
   expect(days.name).toBe(`anwesenheit_monat_${prevMonth}.csv`)
   expect(days.csv).toContain('Personalnummer;Name;Datum;Wochentag;Beginn;Ende;Pause (h);Arbeit (h);Abwesenheitsart;Abwesenheit (h);Feiertag;Sonntag;Stunden 20–6 Uhr;Hinweis')
   expect(days.csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-03;\\p{L}+;07:20;17:00;0,50;9,17;`, 'u'))
-  expect(days.csv).toMatch(/;Testfeiertag;(ja|nein);0,00;Arbeit am Feiertag\r\n/)
+  expect(days.csv).toMatch(/;Testfeiertag;(ja|nein);0,00;Arbeit am Feiertag;\r\n/)
   expect(days.csv).toContain(';Urlaub;8,00;')
   const totals = await readDownload(page, 'month-attendance-export-totals')
   expect(totals.name).toBe(`anwesenheit_summen_${prevMonth}.csv`)
@@ -361,7 +361,7 @@ for (const width of [1280, 375]) {
       const { csv } = await readDownload(page, 'month-attendance-export')
       expect(csv).toMatch(new RegExp(`;Anna Leiter;${prevMonth}-03;\\p{L}+;07:20;17:00;0,02;10,00;[^\\r]*;Pause zu kurz: 0:01 von 0:30 h`, 'u'))
       const totals = await readDownload(page, 'month-attendance-export-totals')
-      expect(totals.csv).toMatch(/;Anna Leiter;20,00;0,50;[^\r]*;2(\r|$)/)
+      expect(totals.csv).toMatch(/;Anna Leiter;20,00;0,50;[^\r]*;2;(\r|$)/)
 
       const link = hint.getByRole('link').first()
       await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
