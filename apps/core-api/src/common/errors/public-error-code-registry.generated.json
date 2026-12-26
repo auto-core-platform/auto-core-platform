@@ -4526,6 +4526,12 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
+    },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": [

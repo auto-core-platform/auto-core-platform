@@ -15227,6 +15227,8 @@ export interface components {
             purchaseOrderItemId: string;
             purchaseOrderId: string;
             purchaseOrderNumber: string;
+            /** @description Site of the order; null for orders without a site. */
+            siteName: string | null;
             catalogItemId: string;
             catalogItemName: string;
             quantityReceived: number;
@@ -34257,6 +34259,8 @@ export interface operations {
         parameters: {
             query?: {
                 invoiceId?: string;
+                legalEntityId?: string;
+                purchaseOrderId?: string;
             };
             header?: never;
             path: {
