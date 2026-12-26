@@ -271,25 +271,15 @@ describe('HR leave year end (AUT-3093, e2e)', () => {
   });
 
   it('shows a hand-entered carryover and leaves it alone in the one click', async () => {
-    const key = {
-      tenant_id_employee_id_year: {
-        tenant_id: tenantId,
-        employee_id: noRestId,
-        year: currentYear,
-      },
-    };
+    // Nobody without a rest was carried over, so this year has neither a balance row nor a record yet.
     await runWithTenantContext(tenantId, () =>
-      prisma.employeeLeaveBalance.update({
-        where: key,
-        data: { carryover_minutes: 960 },
-      }),
-    );
-    await runWithTenantContext(tenantId, () =>
-      prisma.employeeLeaveCarryover.deleteMany({
-        where: {
+      prisma.employeeLeaveBalance.create({
+        data: {
           tenant_id: tenantId,
           employee_id: noRestId,
           year: currentYear,
+          allowance_minutes: ANNUAL,
+          carryover_minutes: 960,
         },
       }),
     );

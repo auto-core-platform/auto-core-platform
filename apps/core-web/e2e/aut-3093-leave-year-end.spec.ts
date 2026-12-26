@@ -28,6 +28,7 @@ test('WHEN HR opens the year end THEN rests, proposals and possible expiry fit 3
             averageWorkdayMinutes: 480,
             hasLogin: true,
             restMinutes: 11280,
+            proposedMinutes: 11280,
             carryoverMinutes: 0,
             status: 'OPEN',
             lots: [
