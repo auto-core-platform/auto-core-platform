@@ -5531,6 +5531,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/quote-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_quoteTarget"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/estimates": {
         parameters: {
             query?: never;
@@ -24035,11 +24051,24 @@ export interface components {
             version: number;
             /** @description True when the vehicle already had an open order (and estimate) that was reused. */
             reused: boolean;
+            /** @description False when the open order already had an estimate, which is returned unchanged (AUT-2843). */
+            estimateCreated: boolean;
             /**
              * @description Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).
              * @example []
              */
             warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
+        };
+        WorkshopEstimateQuoteTargetResponseDto: {
+            /**
+             * @description NEW_ORDER: a new intake order is created. OPEN_ORDER: a new estimate on the open order. EXISTING_ESTIMATE: the estimate of the open order is opened, nothing is created. ORDER_CONFLICT: the live order cannot be reused (409).
+             * @enum {string}
+             */
+            target: "NEW_ORDER" | "OPEN_ORDER" | "EXISTING_ESTIMATE" | "ORDER_CONFLICT";
+            /** @description Number of the live order. */
+            orderNumber?: string;
+            /** @description Set for EXISTING_ESTIMATE. */
+            estimateNumber?: string;
         };
         CustomerBlockOverrideDto: {
             overrideCustomerBlock?: boolean;
@@ -45195,6 +45224,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopEstimateQuoteResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_quoteTarget: {
+        parameters: {
+            query: {
+                customerId: string;
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateQuoteTargetResponseDto"];
                 };
             };
         };

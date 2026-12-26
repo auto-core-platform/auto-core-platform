@@ -205,6 +205,23 @@ export function useCreateWorkshopEstimateQuote() {
   })
 }
 
+type WorkshopEstimateQuoteTarget = components['schemas']['WorkshopEstimateQuoteTargetResponseDto']
+
+/** AUT-2843: what the create above would do. Never cached: the orders of the vehicle may have changed. */
+export function useWorkshopEstimateQuoteTarget(customerId: string, vehicleId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...workshopEstimateKeys.all, 'quote-target', customerId, vehicleId],
+    queryFn: async (): Promise<WorkshopEstimateQuoteTarget> => {
+      const params = new URLSearchParams({ customerId, vehicleId })
+      const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/quote-target?${params.toString()}`)
+      return readJson<WorkshopEstimateQuoteTarget>(response, 'Auftrag konnte nicht geprüft werden.')
+    },
+    enabled: enabled && Boolean(customerId && vehicleId),
+    gcTime: 0,
+    retry: false,
+  })
+}
+
 /** A revision is a new DRAFT version under the same number. The sent versions stay readable. */
 export function useReviseWorkshopEstimate() {
   const queryClient = useQueryClient()

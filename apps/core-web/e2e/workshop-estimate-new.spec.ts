@@ -51,7 +51,12 @@ function estimateWithVersion(version: number) {
   }
 }
 
-async function mockQuoteApis(page: Page, quoteResponse: { status: number; body: unknown }, version = 1) {
+async function mockQuoteApis(
+  page: Page,
+  quoteResponse: { status: number; body: unknown },
+  version = 1,
+  target: Record<string, string> = { target: 'NEW_ORDER' },
+) {
   const posted: unknown[] = []
   let taskCreated = false
   await mockCursorList(page, { path: '/api/workshop/estimates', rows: [] })
@@ -60,6 +65,7 @@ async function mockQuoteApis(page: Page, quoteResponse: { status: number; body: 
     posted.push(route.request().postDataJSON())
     return route.fulfill(json(quoteResponse.body, quoteResponse.status))
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/quote-target'), (route) => route.fulfill(json(target)))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
     route.fulfill(
       json(
@@ -153,6 +159,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
             estimateNumber: 'KV-2026-0011',
             version,
             reused,
+            estimateCreated: true,
           },
         },
         version,
@@ -267,11 +274,11 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
   }
 
   const CUSTOMER_PATH = `/customers/${CUSTOMER_ID}`
-  const CREATED = { orderId: ORDER_ID, orderNumber: 'WO-2026-0900', estimateId: 'est-1', estimateNumber: 'KV-2026-0011', version: 1, reused: false }
+  const CREATED = { orderId: ORDER_ID, orderNumber: 'WO-2026-0900', estimateId: 'est-1', estimateNumber: 'KV-2026-0011', version: 1, reused: false, estimateCreated: true }
 
-  async function openFromCustomer(page: Page, width: number, body: unknown = CREATED) {
+  async function openFromCustomer(page: Page, width: number, body: unknown = CREATED, target?: Record<string, string>) {
     await page.setViewportSize({ width, height: width === 375 ? 844 : 800 })
-    const posted = await mockQuoteApis(page, { status: 201, body })
+    const posted = await mockQuoteApis(page, { status: 201, body }, 1, target)
     await new AutoCorePage(page, '').navigate(CUSTOMER_PATH)
     const button = page.getByRole('button', { name: 'Neuer Kostenvoranschlag' })
     await expect(button).toBeVisible()
@@ -289,6 +296,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
       await expect(page).toHaveURL(new RegExp(`${CUSTOMER_PATH}$`))
       await expect(page).not.toHaveURL(/quoteCustomerId|\/workshop\/estimates/)
       await expect(dialog.getByRole('combobox', { name: 'Fahrzeug' })).toContainText('W-12345AB')
+      await expect(dialog.getByText('Legt einen Werkstattauftrag (Annahme) mit KVA-Entwurf an.')).toBeVisible()
       await attach(testInfo, `estimate-new-customer-dialog-de-${width}`, page)
     })
 
@@ -328,6 +336,22 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
       await testInfo.attach(`estimate-new-customer-remove-de-${width}`, { body: await dialog.screenshot(), contentType: 'image/png' })
     })
   }
+
+  test('customer detail names the open order, and the result matches (AUT-2843, 375px)', async ({ page }, testInfo) => {
+    const opened = { ...CREATED, reused: true, estimateCreated: false }
+    const { dialog } = await openFromCustomer(page, 375, opened, {
+      target: 'EXISTING_ESTIMATE',
+      orderNumber: 'WO-2026-0900',
+      estimateNumber: 'KV-2026-0011',
+    })
+
+    await expect(dialog.getByText('Öffnet KV-2026-0011 in Auftrag WO-2026-0900, kein neuer KVA')).toBeVisible()
+    await expectNoPageScroll(page)
+    await attach(testInfo, 'estimate-new-open-order-de-375', page)
+    await dialog.getByRole('button', { name: 'KVA öffnen' }).click()
+
+    await expect(page.getByText('Kostenvoranschlag KV-2026-0011 in Auftrag WO-2026-0900 geöffnet')).toBeVisible()
+  })
 
   test('Strg+K offers Neuer Kostenvoranschlag with the customer of the open record', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })

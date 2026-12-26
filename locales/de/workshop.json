@@ -4202,6 +4202,12 @@
     "defaultTaskTitle": "Kostenvoranschlag",
     "created": "Kostenvoranschlag {{number}} angelegt",
     "reused": "Kostenvoranschlag {{number}} in Auftrag {{order}} angelegt",
+    "intoOrder": "Kommt in den offenen Auftrag {{order}}",
+    "opensExisting": "Öffnet {{number}} in Auftrag {{order}}, kein neuer KVA",
+    "orderConflict": "Fahrzeug hat schon Auftrag {{order}}",
+    "submitIntoOrder": "KVA anlegen",
+    "submitOpen": "KVA öffnen",
+    "opened": "Kostenvoranschlag {{number}} in Auftrag {{order}} geöffnet",
     "failed": "Kostenvoranschlag konnte nicht angelegt werden.",
     "requestedByCustomer": "Vom Kunden angefragt"
   },

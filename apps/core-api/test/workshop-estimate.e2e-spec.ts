@@ -784,6 +784,45 @@ describe('Workshop estimates (e2e)', () => {
     });
   });
 
+  it('GET /workshop/estimates/quote-target announces what the create does (AUT-2843)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2021,
+        vin: `VIN-KVT-${randomUUID()}`,
+        customer_id: customerId,
+      },
+    });
+    const body = { customerId, vehicleId: vehicle.id };
+    const target = (auth: { Authorization: string }) =>
+      api().get('/api/workshop/estimates/quote-target').query(body).set(auth);
+
+    const before = await target(adminAuth()).expect(200);
+    expect(before.body).toEqual({ target: 'NEW_ORDER' });
+
+    const created = await api()
+      .post('/api/workshop/estimates')
+      .set(adminAuth())
+      .send(body)
+      .expect(201);
+    expect(created.body).toMatchObject({ estimateCreated: true });
+
+    const after = await target(adminAuth()).expect(200);
+    expect(after.body).toEqual({
+      target: 'EXISTING_ESTIMATE',
+      orderNumber: created.body.orderNumber,
+      estimateNumber: created.body.estimateNumber,
+    });
+
+    const otherTenant = await createTestTenant(basePrisma);
+    const foreign = await target({
+      Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), otherTenant)}`,
+    }).expect(200);
+    expect(foreign.body).toEqual({ target: 'NEW_ORDER' });
+  });
+
   it('answers a foreign-tenant version id like an unknown one (AUT-2658)', async () => {
     const { orderId } = await createOrderWithLabor();
     const created = await createEstimate(orderId);

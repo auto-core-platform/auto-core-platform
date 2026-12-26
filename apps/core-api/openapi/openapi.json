@@ -17848,6 +17848,46 @@
         ]
       }
     },
+    "/api/workshop/estimates/quote-target": {
+      "get": {
+        "operationId": "WorkshopEstimateController_quoteTarget",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateQuoteTargetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/estimates": {
       "post": {
         "operationId": "WorkshopEstimateController_create",
@@ -75720,6 +75760,10 @@
             "type": "boolean",
             "description": "True when the vehicle already had an open order (and estimate) that was reused."
           },
+          "estimateCreated": {
+            "type": "boolean",
+            "description": "False when the open order already had an estimate, which is returned unchanged (AUT-2843)."
+          },
           "warnings": {
             "type": "array",
             "description": "Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).",
@@ -75740,7 +75784,34 @@
           "versionId",
           "version",
           "reused",
+          "estimateCreated",
           "warnings"
+        ]
+      },
+      "WorkshopEstimateQuoteTargetResponseDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "NEW_ORDER",
+              "OPEN_ORDER",
+              "EXISTING_ESTIMATE",
+              "ORDER_CONFLICT"
+            ],
+            "description": "NEW_ORDER: a new intake order is created. OPEN_ORDER: a new estimate on the open order. EXISTING_ESTIMATE: the estimate of the open order is opened, nothing is created. ORDER_CONFLICT: the live order cannot be reused (409)."
+          },
+          "orderNumber": {
+            "type": "string",
+            "description": "Number of the live order."
+          },
+          "estimateNumber": {
+            "type": "string",
+            "description": "Set for EXISTING_ESTIMATE."
+          }
+        },
+        "required": [
+          "target"
         ]
       },
       "CustomerBlockOverrideDto": {
