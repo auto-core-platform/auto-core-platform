@@ -368,7 +368,11 @@ describe('InventoryService', () => {
         confirm_similar_sku: true,
       });
 
-      expect(mockPrismaService.catalogItem.create).toHaveBeenCalled();
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sku: 'AUOEL5W30' }),
+        }),
+      );
     });
 
     it('creates when only another brand holds the number', async () => {
@@ -382,7 +386,11 @@ describe('InventoryService', () => {
           where: expect.objectContaining({ brand_id: 7 }),
         }),
       );
-      expect(mockPrismaService.catalogItem.create).toHaveBeenCalled();
+      expect(mockPrismaService.catalogItem.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ sku: 'AUOEL5W30', brand_id: 7 }),
+        }),
+      );
     });
 
     it('lists similar parts of every brand with the stock of the active site', async () => {
