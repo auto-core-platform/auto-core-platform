@@ -34,6 +34,8 @@ import { VehicleSaleLoanNotice, selectSaleLoan } from './sale-loan'
 import { confirmedVehicleSale } from './vehicle-sale-confirm'
 import { useVehicleSaleConfirmSummary } from './useVehicleSaleConfirmSummary'
 import { saleTax } from './sale-tax'
+import { saleTotal } from './vehicle-sale-lines'
+import { VehicleSaleLines } from './VehicleSaleLines'
 import { VehicleSaleTaxControls } from './VehicleSaleTaxControls'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { saleDeposit } from './sale-deposit'
@@ -164,9 +166,11 @@ function useConfirmedFinalize({
   tradeInRef,
   facts,
   currentTradeIn,
+  existing,
   reloadSale,
   onReloaded,
 }: {
+  existing: ReturnType<typeof useVehicleSale>['data']
   invoicing: ReturnType<typeof useVehicleSaleInvoicing>
   draft: VehicleSaleDraft
   tradeInRef: RefObject<VehicleSaleTradeInHandle | null>
@@ -176,13 +180,13 @@ function useConfirmedFinalize({
   onReloaded: (saleId: string) => void
 }) {
   return useCallback(() => {
-    const confirmed = confirmedVehicleSale(facts, currentTradeIn)
+    const confirmed = confirmedVehicleSale(facts, currentTradeIn, existing)
     void invoicing.finalize(draft, tradeInRef, confirmed, async () => {
       const reloaded = await reloadSale()
       if (reloaded) onReloaded(draft.saleId)
       return reloaded
     })
-  }, [invoicing, draft, tradeInRef, facts, currentTradeIn, reloadSale, onReloaded])
+  }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded])
 }
 
 function SaleChangedNotice({ show }: { show: boolean }) {
@@ -231,16 +235,18 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
   const onDownload = useCallback(() => guardDateSave(kaufvertrag.downloadKaufvertragPdf)(), [kaufvertrag])
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
-  const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, reloadSale, onReloaded })
+  const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, existing, reloadSale, onReloaded })
+  // The car as typed plus the stored further positions: what the buyer pays.
+  const total = saleTotal(existing, form.priceNumber)
   const deposit = saleDeposit({
     sale: existing,
     vehicle,
     buyerId: form.customer?.id,
-    price: form.priceNumber,
+    price: total,
     tradeInAllowance: currentTradeIn?.purchase_price,
   })
   const { taxScheme, taxBlock } = saleTax(existing, vehicle)
-  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, tradeIn: currentTradeIn, deposit, openNotices, taxScheme })
+  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, deposit, openNotices, taxScheme })
 
   useVehicleSaleRegistryActions({
     t,
@@ -319,7 +325,7 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
           <VehicleSaleTradeInSection
             ref={tradeInRef}
             saleId={draft.saleId}
-            salePrice={form.priceNumber}
+            salePrice={total}
             purchase={tradeInPurchase}
             editable={!locked}
             customer={form.customer}
@@ -337,6 +343,13 @@ function VehicleSaleView({ saleChanged, onReloaded }: { saleChanged: boolean; on
             />
           </label>
           <VehicleSalePriceNotes form={form} listingPrice={listingPrice} vehicle={vehicle} hideMargin={taxScheme === 'standard'} />
+          <VehicleSaleLines
+            sale={existing}
+            saleId={draft.saleId}
+            locked={locked}
+            standard={taxScheme === 'standard'}
+            beforeChange={draft.saveIfChanged}
+          />
           <VehicleSaleDepositNotice deposit={deposit} />
           <VehicleSaleWarrantySection
             form={form}

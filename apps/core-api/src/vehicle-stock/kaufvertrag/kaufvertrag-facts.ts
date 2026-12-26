@@ -1,5 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import type { VehicleSaleStatus } from '@prisma/client';
+import type { Prisma, VehicleSaleStatus } from '@prisma/client';
 import { computeGewaehrleistung } from '../gewaehrleistung/compute-gewaehrleistung.js';
 import {
   resolveGewaehrleistungRuleSet,
@@ -13,7 +13,8 @@ export type KaufvertragRefusalCode =
   | 'KAUFVERTRAG_VIN_REQUIRED'
   | 'KAUFVERTRAG_CONTRACT_DATE_REQUIRED'
   | 'KAUFVERTRAG_HANDOVER_DATE_REQUIRED'
-  | 'KAUFVERTRAG_GEWAEHRLEISTUNG_SNAPSHOT_STALE';
+  | 'KAUFVERTRAG_GEWAEHRLEISTUNG_SNAPSHOT_STALE'
+  | 'KAUFVERTRAG_TOTAL_DIFFERS';
 
 export type KaufvertragSaleEligibilityInput<
   TSeller extends { country_iso: string },
@@ -21,6 +22,11 @@ export type KaufvertragSaleEligibilityInput<
   status: VehicleSaleStatus;
   vin: string | null;
   seller: TSeller | null;
+  /** AUT-4545: the contract prints `sale_price` only; `total_gross` is set when the sale has lines. */
+  price?: {
+    sale_price: Prisma.Decimal;
+    total_gross: Prisma.Decimal | null;
+  };
 };
 
 export type KaufvertragGewaehrleistungInput = {
@@ -90,6 +96,13 @@ export function assertKaufvertragSaleEligible<
     throw refusal(
       'KAUFVERTRAG_VIN_REQUIRED',
       'Für den Kaufvertrag ist die Fahrgestellnummer (FIN) erforderlich.',
+    );
+  }
+  const total = input.price?.total_gross;
+  if (total && !total.equals(input.price!.sale_price)) {
+    throw refusal(
+      'KAUFVERTRAG_TOTAL_DIFFERS',
+      'Der Kaufvertrag druckt nur den Fahrzeugpreis. Dieser Verkauf hat Positionen außerhalb davon.',
     );
   }
   return { vin, seller: input.seller };

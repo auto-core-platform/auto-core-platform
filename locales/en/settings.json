@@ -227,7 +227,10 @@
         "labor": "Labor",
         "fee": "Ancillary service",
         "vehicleMargin": "Vehicle sale (margin)",
-        "manual": "Manual lines"
+        "manual": "Manual lines",
+        "vehicleStandard": "Vehicle sale (standard)",
+        "accessory": "Vehicle sale accessories",
+        "transfer": "Vehicle transfer"
       }
     },
     "estimateOverrun": {

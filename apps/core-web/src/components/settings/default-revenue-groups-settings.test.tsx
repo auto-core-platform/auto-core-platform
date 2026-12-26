@@ -15,6 +15,9 @@ vi.mock('@/api/useFinance', () => ({
       default_revenue_group_fee_id: null,
       default_revenue_group_vehicle_margin_id: null,
       default_revenue_group_manual_id: null,
+      default_revenue_group_vehicle_standard_id: null,
+      default_revenue_group_accessory_id: null,
+      default_revenue_group_transfer_id: null,
     },
   }),
   useRevenueGroups: () => ({
@@ -42,7 +45,7 @@ describe('DefaultRevenueGroupsSettings (AUT-2595)', () => {
   })
   afterEach(cleanup)
 
-  it('shows the four sources with the chosen group', () => {
+  it('shows the seven sources with the chosen group', () => {
     render(<DefaultRevenueGroupsSettings />)
     for (const label of Object.values(copy.sources)) {
       expect(screen.getByRole('combobox', { name: label })).toBeTruthy()

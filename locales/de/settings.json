@@ -227,7 +227,10 @@
         "labor": "Arbeit",
         "fee": "Nebenleistung",
         "vehicleMargin": "Fahrzeugverkauf (Marge)",
-        "manual": "Manuelle Positionen"
+        "manual": "Manuelle Positionen",
+        "vehicleStandard": "Fahrzeugverkauf (Regel)",
+        "accessory": "Zubehör beim Fahrzeugverkauf",
+        "transfer": "Überstellung"
       }
     },
     "estimateOverrun": {
