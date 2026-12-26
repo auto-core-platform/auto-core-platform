@@ -255,7 +255,7 @@ describe('PurchaseInvoiceService', () => {
       'WHEN a %s mixed bill has no company THEN it can still be assigned',
       async (status) => {
         billWith(status);
-        jest.spyOn(service, 'findOne').mockResolvedValue({});
+        jest.spyOn(service, 'findOne').mockImplementation(jest.fn());
 
         await service.assignLegalEntity('inv-1', 'le-a');
 
