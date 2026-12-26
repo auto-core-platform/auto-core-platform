@@ -110,9 +110,39 @@ describe('Accounting export: bank credits that are not exported (e2e, AUT-4673)'
     });
   }
 
-  /** One credit of each kind: 80 booked with 40 left over, 450 for an old item, 30 ignored. */
+  /** A customer account on the line, so that an export run can book the payment. */
+  async function exportableInvoice(number: string, gross: number) {
+    const invoice = await fixture.invoice(number, gross);
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        items: {
+          create: {
+            tenant_id: fixture.ownership.tenant_id,
+            description: 'Brake Disc',
+            quantity: 1,
+            unit_price: gross,
+            tax_rate: 20,
+            accounting_snapshot: {
+              revenueAccount: '8400',
+              debtorAccount: '10000',
+              taxMode: 'STANDARD',
+              taxRate: '20.00',
+              countryIso: 'AT',
+            },
+          },
+        },
+      },
+    });
+    return invoice;
+  }
+
+  /**
+   * One credit of each kind: 80 booked with 40 left over, 450 for an old item, 30 ignored, 250 kept as customer
+   * credit, and 60 booked on an invoice that can never get a customer account.
+   */
   async function seedCredits() {
-    const invoice = await fixture.invoice('RE-4673-1', 80);
+    const invoice = await exportableInvoice('RE-4673-1', 80);
     invoiceId = invoice.id;
     const paid = await fixture.transfer('RE-4673-1', 120);
     await post(`/transactions/${paid.id}/confirm`, {
@@ -130,13 +160,27 @@ describe('Accounting export: bank credits that are not exported (e2e, AUT-4673)'
       expectedVersion: 1,
       reason: 'Private Einlage',
     });
+    const customer = await prisma.customer.findFirstOrThrow({
+      where: { tenant_id: fixture.ownership.tenant_id, last_name: 'Muster' },
+    });
+    const kept = await fixture.transfer('Anzahlung', 250);
+    await post(`/transactions/${kept.id}/customer-credit`, {
+      expectedVersion: 1,
+      customerId: customer.id,
+    });
+    const beyondRepair = await fixture.invoice('RE-4673-2', 60);
+    const leftOut = await fixture.transfer('RE-4673-2', 60);
+    await post(`/transactions/${leftOut.id}/confirm`, {
+      invoiceId: beyondRepair.id,
+      transactionVersion: 1,
+    });
   }
 
   const sum = () => ({
     month: month(),
     iban: fixture.receivingIban,
-    received: '600.00',
-    notExported: '520.00',
+    received: '910.00',
+    notExported: '830.00',
   });
 
   it('shows no control total for a month without money received', async () => {
@@ -171,6 +215,24 @@ describe('Accounting export: bank credits that are not exported (e2e, AUT-4673)'
     ]);
     expect(await items('OVERPAYMENT_REST')).toEqual([
       expect.objectContaining({ reference: 'RE-4673-1', amount: '40.00' }),
+    ]);
+  });
+
+  it('lists a credit kept as customer credit exactly once', async () => {
+    const all = (await get('/list', period())).body as {
+      kind: string;
+      amount: string;
+    }[];
+
+    expect(all.filter((item) => item.amount === '250.00')).toEqual([
+      expect.objectContaining({ kind: 'CUSTOMER_CREDIT' }),
+    ]);
+    expect(all.map((item) => item.kind).sort()).toEqual([
+      'CUSTOMER_CREDIT',
+      'IGNORED_CREDIT',
+      'LEGACY_OPEN_ITEM_PAYMENT',
+      'OVERPAYMENT_REST',
+      'SALES_DOCUMENT_UNSUPPORTED',
     ]);
   });
 

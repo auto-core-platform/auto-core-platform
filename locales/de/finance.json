@@ -166,6 +166,9 @@
         "mismatch": "Summe passt nicht",
         "loadError": "Kontrollsumme konnte nicht geladen werden",
         "iban": "Bankkonto"
+      },
+      "reasons": {
+        "SUPPLIER_BONUS": "Lieferantenbonus"
       }
     },
     "creditorAccount": {

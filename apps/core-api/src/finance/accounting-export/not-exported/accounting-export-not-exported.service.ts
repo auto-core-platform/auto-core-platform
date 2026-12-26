@@ -77,6 +77,24 @@ export class AccountingExportNotExportedService {
     return buildNotExportedRows(items, marks);
   }
 
+  /** Every item of every month the period touches, loaded once. */
+  async getList(query: {
+    legalEntityId: string;
+    dateFrom: string;
+    dateTo: string;
+  }): Promise<NotExportedItem[]> {
+    const { tenantId, userId, dateFrom, dateTo } =
+      await this.wholeMonths(query);
+    const items = await this.loadItems(
+      tenantId,
+      userId,
+      query.legalEntityId,
+      dateFrom,
+      dateTo,
+    );
+    return items.sort((a, b) => a.date.localeCompare(b.date));
+  }
+
   /** Per bank account and month: what the bank received against what is booked or listed. */
   async getControlSums(query: {
     legalEntityId: string;

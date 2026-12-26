@@ -698,6 +698,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'AccountingExportNotExportedController.list': op(
+    'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'AccountingExportNotExportedController.items': op(
     'accounting_export.read',
     ADMINS_ACCOUNTING,

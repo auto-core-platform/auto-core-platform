@@ -166,6 +166,9 @@
         "mismatch": "Totals do not match",
         "loadError": "Could not load the control total",
         "iban": "Bank account"
+      },
+      "reasons": {
+        "SUPPLIER_BONUS": "Supplier bonus"
       }
     },
     "creditorAccount": {

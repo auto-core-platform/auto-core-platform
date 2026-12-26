@@ -13,6 +13,7 @@ import { PermissionGuard } from '../../../permissions/permission.guard.js';
 import {
   NotExportedControlSumDto,
   NotExportedItemDto,
+  NotExportedListItemDto,
   NotExportedRowDto,
   NotExportedSummaryQueryDto,
   NotExportedTargetDto,
@@ -34,6 +35,12 @@ export class AccountingExportNotExportedController {
   @ApiOkResponse({ type: [NotExportedItemDto] })
   items(@Query() query: NotExportedTargetDto) {
     return this.service.getItems(query);
+  }
+
+  @Get('list')
+  @ApiOkResponse({ type: [NotExportedListItemDto] })
+  list(@Query() query: NotExportedSummaryQueryDto) {
+    return this.service.getList(query);
   }
 
   @Get('control-sums')

@@ -89,8 +89,21 @@ export class NotExportedItemDto {
   @ApiProperty({ type: String, nullable: true, required: false })
   reason?: string | null;
 
+  @ApiProperty({
+    type: String,
+    enum: ['SUPPLIER_BONUS'],
+    nullable: true,
+    required: false,
+  })
+  reasonCode?: 'SUPPLIER_BONUS' | null;
+
   @ApiProperty()
   href!: string;
+}
+
+export class NotExportedListItemDto extends NotExportedItemDto {
+  @ApiProperty({ enum: NOT_EXPORTED_KINDS })
+  kind!: NotExportedKind;
 }
 
 export class NotExportedControlSumDto {

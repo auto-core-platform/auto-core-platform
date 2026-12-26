@@ -11,8 +11,10 @@ import { formatCurrency, formatIsoDatePartsLocalized } from '@/lib/format/displa
 
 const differs = (sum: NotExportedControlSum) => Number(sum.difference) !== 0
 
-export function useHasDifference(period: NotExportedPeriod): boolean {
-  return useNotExportedControlSums(period).data?.some(differs) ?? false
+/** True only once the totals are loaded and every one fits. */
+export function useControlSumsFit(period: NotExportedPeriod): boolean {
+  const sums = useNotExportedControlSums(period).data
+  return sums !== undefined && !sums.some(differs)
 }
 
 /** Per bank account and month: what the bank received against what is exported or listed (AUT-4673). */

@@ -28,7 +28,9 @@ export function buildControlSums(credits: readonly BankCredit[]): ControlSum[] {
       group.reduce((total, credit) => total.plus(amountOf(credit)), ZERO);
     const received = sum((credit) => credit.amount);
     const exported = sum((credit) => credit.exported);
-    const notExported = sum((credit) => credit.notExported?.amount ?? ZERO);
+    const notExported = sum((credit) =>
+      credit.leftOut.plus(credit.notExported?.amount ?? ZERO),
+    );
     return {
       month: key.slice(0, 7),
       iban: group[0].iban,

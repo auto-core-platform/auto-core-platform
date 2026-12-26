@@ -35,5 +35,7 @@ export type NotExportedItem = {
   discount: string | null;
   /** Why an ignored credit was ignored. */
   reason?: string | null;
+  /** A reason ACP set itself; the UI names it. */
+  reasonCode?: 'SUPPLIER_BONUS' | null;
   href: string;
 };

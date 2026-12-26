@@ -9,6 +9,7 @@ const API = '/api/finance/accounting-export-not-exported'
 
 export type NotExportedRow = components['schemas']['NotExportedRowDto']
 export type NotExportedItem = components['schemas']['NotExportedItemDto']
+export type NotExportedListItem = components['schemas']['NotExportedListItemDto']
 export type NotExportedKind = NotExportedRow['kind']
 export type NotExportedControlSum = components['schemas']['NotExportedControlSumDto']
 
@@ -35,6 +36,11 @@ export function useNotExportedSummary({ legalEntityId, dateFrom, dateTo }: NotEx
     queryFn: async () => (await request(`${API}?${new URLSearchParams(period)}`)).json(),
     enabled: Boolean(legalEntityId && dateFrom && dateTo),
   })
+}
+
+/** Every item of the period in one request. */
+export async function fetchNotExportedList({ legalEntityId, dateFrom, dateTo }: NotExportedPeriod): Promise<NotExportedListItem[]> {
+  return (await request(`${API}/list?${new URLSearchParams({ legalEntityId, dateFrom, dateTo })}`)).json()
 }
 
 export async function fetchNotExportedControlSums({ legalEntityId, dateFrom, dateTo }: NotExportedPeriod): Promise<NotExportedControlSum[]> {

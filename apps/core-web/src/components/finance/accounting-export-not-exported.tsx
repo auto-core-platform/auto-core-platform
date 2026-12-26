@@ -6,9 +6,9 @@ import { useAccess } from '@/access/use-access'
 import {
   fetchNotExportedControlSums,
   fetchNotExportedItems,
+  fetchNotExportedList,
   useNotExportedSummary,
   useSetNotExportedMark,
-  type NotExportedKind,
   type NotExportedPeriod,
   type NotExportedRow,
 } from '@/api/useAccountingExportNotExported'
@@ -21,7 +21,7 @@ import { usePublishPageActions } from '@/features/actions/use-current-record-act
 import { downloadCsv } from '@/lib/csv'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDate, formatIsoDatePartsLocalized } from '@/lib/format/display'
-import { NotExportedControlSums, useHasDifference } from './accounting-export-control-sums'
+import { NotExportedControlSums, useControlSumsFit } from './accounting-export-control-sums'
 import { notExportedCsv, notExportedListCsv } from './accounting-export-not-exported-csv'
 import { NotExportedItems } from './accounting-export-not-exported-items'
 
@@ -42,7 +42,7 @@ export function AccountingExportNotExported(period: NotExportedPeriod) {
     [summary.data, legalEntityId, t, i18n.language],
   )
   const actions = useNotExportedEntryActions(entries, period)
-  const hasDifference = useHasDifference(period)
+  const sumsFit = useControlSumsFit(period)
 
   return (
     <section aria-labelledby="not-exported-title" className="mt-8 space-y-3">
@@ -67,7 +67,7 @@ export function AccountingExportNotExported(period: NotExportedPeriod) {
       <SummaryState
         loading={summary.isLoading}
         error={summary.error}
-        empty={summary.data?.length === 0 && !hasDifference}
+        empty={summary.data?.length === 0 && sumsFit}
       />
       <ul className="space-y-2">
         {entries.map((entry) => (
@@ -92,16 +92,11 @@ function SummaryState({ loading, error, empty }: { loading: boolean; error: unkn
   return empty ? <p className="text-sm">{t('accountingExportReadiness.notExported.nothingMissing')}</p> : null
 }
 
-/** The items of every row on screen plus the control totals, in one file. */
-async function downloadWholeList(entries: Entry[], period: NotExportedPeriod, t: TFunction<'finance'>) {
+/** Every item of the period plus the control totals, in one file. */
+async function downloadWholeList(period: NotExportedPeriod, t: TFunction<'finance'>) {
   try {
-    const [groups, sums] = await Promise.all([
-      Promise.all(
-        entries.map(async (entry) => ({ kind: entry.kind as NotExportedKind, month: entry.month, items: await fetchNotExportedItems(entry) })),
-      ),
-      fetchNotExportedControlSums(period),
-    ])
-    downloadCsv(notExportedListCsv(groups, sums, t), `not-exported_${period.dateFrom}_${period.dateTo}.csv`)
+    const [items, sums] = await Promise.all([fetchNotExportedList(period), fetchNotExportedControlSums(period)])
+    downloadCsv(notExportedListCsv(items, sums, t), `not-exported_${period.dateFrom}_${period.dateTo}.csv`)
   } catch (error) {
     toast.error(getErrorMessage(error))
   }
@@ -129,14 +124,14 @@ function useNotExportedEntryActions(entries: Entry[], period: NotExportedPeriod)
         toast.error(getErrorMessage(error))
       }
     }
-    const allCsv = () => void downloadWholeList(entries, { legalEntityId, dateFrom, dateTo }, t)
+    const allCsv = () => void downloadWholeList({ legalEntityId, dateFrom, dateTo }, t)
     return {
       mark: { run: setMark(true) },
       unmark: { run: setMark(false) },
       csv: { run: (entry: Entry) => void csv(entry) },
       allCsv: { run: allCsv },
     }
-  }, [mutate, t, entries, legalEntityId, dateFrom, dateTo])
+  }, [mutate, t, legalEntityId, dateFrom, dateTo])
 
   const records = useMemo(
     () => ({

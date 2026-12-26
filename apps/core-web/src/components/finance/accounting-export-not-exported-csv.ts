@@ -1,7 +1,12 @@
 import type { TFunction } from 'i18next'
-import type { NotExportedControlSum, NotExportedItem, NotExportedKind } from '@/api/useAccountingExportNotExported'
+import type { NotExportedControlSum, NotExportedItem, NotExportedListItem } from '@/api/useAccountingExportNotExported'
 import { csvDecimal, serializeCsv } from '@/lib/csv'
 import { formatIsoDateOnly } from '@/lib/format/display'
+
+/** The typed reason, or the name of the one ACP set itself. */
+export function itemReason(item: NotExportedItem, t: TFunction<'finance'>): string | null {
+  return item.reasonCode ? t(`accountingExportReadiness.notExported.reasons.${item.reasonCode}`) : (item.reason ?? null)
+}
 
 const ITEM_COLUMNS = ['date', 'reference', 'party', 'quantity', 'amount', 'discount', 'reason'] as const
 
@@ -13,7 +18,7 @@ function itemCells(item: NotExportedItem, t: TFunction<'finance'>) {
     csvDecimal(item.quantity),
     item.amount === null ? t('accountingExportReadiness.notExported.noCost') : csvDecimal(item.amount),
     csvDecimal(item.discount),
-    item.reason ?? null,
+    itemReason(item, t),
   ]
 }
 
@@ -25,13 +30,11 @@ export function notExportedCsv(items: readonly NotExportedItem[], t: TFunction<'
   return serializeCsv([header(ITEM_COLUMNS, t), ...items.map((item) => itemCells(item, t))])
 }
 
-export type NotExportedCsvGroup = { kind: NotExportedKind; month: string; items: readonly NotExportedItem[] }
-
 const SUM_COLUMNS = ['received', 'exported', 'notExported', 'difference'] as const
 
 /** The whole list of the period for the tax adviser, followed by the control total per bank account. */
 export function notExportedListCsv(
-  groups: readonly NotExportedCsvGroup[],
+  items: readonly NotExportedListItem[],
   sums: readonly NotExportedControlSum[],
   t: TFunction<'finance'>,
 ): string {
@@ -41,9 +44,11 @@ export function notExportedListCsv(
       t('accountingExportReadiness.notExported.columns.month'),
       ...header(ITEM_COLUMNS, t),
     ],
-    ...groups.flatMap(({ kind, month, items }) =>
-      items.map((item) => [t(`accountingExportReadiness.notExported.kinds.${kind}`), month, ...itemCells(item, t)]),
-    ),
+    ...items.map((item) => [
+      t(`accountingExportReadiness.notExported.kinds.${item.kind}`),
+      item.date.slice(0, 7),
+      ...itemCells(item, t),
+    ]),
   ]
   if (sums.length > 0) {
     rows.push(

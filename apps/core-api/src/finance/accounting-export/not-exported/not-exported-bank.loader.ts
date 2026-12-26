@@ -20,7 +20,8 @@ export async function loadBankCreditItems(
   const credits = await loadBankCredits(scope);
   return credits.flatMap((credit): NotExportedItem[] => {
     const part = credit.notExported;
-    if (!part) return [];
+    // Customer credit is listed by its own loader.
+    if (!part || part.kind === 'CUSTOMER_CREDIT') return [];
     return [
       {
         id: part.id,
@@ -33,6 +34,7 @@ export async function loadBankCreditItems(
         amount: part.amount.toFixed(2),
         discount: null,
         reason: part.reason,
+        reasonCode: part.reasonCode,
         href: bankHref(credit),
       },
     ];

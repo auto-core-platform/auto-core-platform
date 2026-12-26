@@ -1,8 +1,12 @@
 import { PaymentStatus, Prisma } from '@prisma/client';
-import { loadBankIgnoreInfo } from '../../../bank-reconciliation/bank-ignore-info.js';
+import {
+  loadBankIgnoreInfo,
+  type BankIgnoreInfo,
+} from '../../../bank-reconciliation/bank-ignore-info.js';
 import { loadFilingCustomerNames } from '../../../bank-reconciliation/bank-legacy-filing.js';
 import { buildExportDocumentDateFilter } from '../accounting-export-period.js';
 import type { NotExportedKind } from './not-exported-kinds.js';
+import { loadLeftOutPaymentIds } from './not-exported-left-out-payments.js';
 import type { NotExportedScope } from './not-exported-scope.js';
 
 const ZERO = new Prisma.Decimal(0);
@@ -15,6 +19,8 @@ export type BankCredit = {
   date: string;
   amount: Prisma.Decimal;
   exported: Prisma.Decimal;
+  /** Booked payments the export leaves out; the list shows them as documents. */
+  leftOut: Prisma.Decimal;
   /** Sites of the payments booked from this credit. */
   siteIds: string[];
   status: 'UNMATCHED' | 'MATCHED' | 'IGNORED';
@@ -28,6 +34,7 @@ export type BankCredit = {
     reference: string;
     party: string | null;
     reason: string | null;
+    reasonCode: 'SUPPLIER_BONUS' | null;
   } | null;
 };
 
@@ -46,6 +53,8 @@ type CreditRow = Prisma.BankTransactionGetPayload<{
   select: typeof CREDIT_SELECT;
 }> & {
   payments: {
+    id: string;
+    invoice_id: string;
     site_id: string;
     amount: Prisma.Decimal;
     export_booked_at: Date | null;
@@ -57,26 +66,11 @@ type CreditRow = Prisma.BankTransactionGetPayload<{
   }[];
 };
 
-/** Where the accounting program reads the bank statement itself, every booked payment is in the books. */
-async function booksFromBankStatement({
-  prisma,
-  tenantId,
-  legalEntityId,
-}: NotExportedScope): Promise<boolean> {
-  const profile = await prisma.legalEntityAccountingProfile.findFirst({
-    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
-    select: { serializer_params: true },
-  });
-  const params = profile?.serializer_params as {
-    customerPaymentSource?: unknown;
-  } | null;
-  return params?.customerPaymentSource === 'BANK_STATEMENT';
-}
-
 type Context = {
   fromStatement: boolean;
+  leftOutIds: ReadonlySet<string>;
   names: ReadonlyMap<string, string>;
-  reason: string | null;
+  ignore: BankIgnoreInfo | undefined;
 };
 
 function legacyPart(
@@ -91,6 +85,26 @@ function legacyPart(
     reference: filing.doc_no,
     party: names.get(filing.legacy_document_id) || row.remitter_name,
     reason: null,
+    reasonCode: null,
+  };
+}
+
+/**
+ * How an ignored credit is listed. Money filed as customer credit has its own entry (AUT-2925), so it only
+ * counts in the control total here.
+ */
+function ignoredAs(ignore: BankIgnoreInfo | undefined) {
+  if (ignore?.filedAs === 'CUSTOMER_CREDIT') {
+    return {
+      kind: 'CUSTOMER_CREDIT' as const,
+      reason: null,
+      reasonCode: null,
+    };
+  }
+  return {
+    kind: 'IGNORED_CREDIT' as const,
+    reason: ignore?.reason ?? null,
+    reasonCode: ignore?.filedAs === 'SUPPLIER_BONUS' ? ignore.filedAs : null,
   };
 }
 
@@ -98,7 +112,7 @@ function legacyPart(
 function restPart(
   row: CreditRow,
   settled: Prisma.Decimal,
-  reason: string | null,
+  ignore: BankIgnoreInfo | undefined,
 ): BankCredit['notExported'] {
   const ignored = row.status === 'IGNORED';
   const open = row.status === 'UNMATCHED' || (!ignored && !row.payments.length);
@@ -106,23 +120,24 @@ function restPart(
   if (open || rest.lte(0)) return null;
   return {
     id: row.id,
-    kind: ignored ? 'IGNORED_CREDIT' : 'OVERPAYMENT_REST',
+    ...(ignored
+      ? ignoredAs(ignore)
+      : { kind: 'OVERPAYMENT_REST' as const, reason: null, reasonCode: null }),
     amount: rest,
     reference: row.reference_text || row.bank_ref,
     party: row.remitter_name,
-    reason: ignored ? reason : null,
   };
 }
 
 function notExportedPart(
   row: CreditRow,
   settled: Prisma.Decimal,
-  { names, reason }: Context,
+  { names, ignore }: Context,
 ): BankCredit['notExported'] {
   const filing = row.legacy_filings[0];
   return filing
     ? legacyPart(row, filing, names)
-    : restPart(row, settled, reason);
+    : restPart(row, settled, ignore);
 }
 
 function toBankCredit(row: CreditRow, context: Context): BankCredit {
@@ -132,12 +147,19 @@ function toBankCredit(row: CreditRow, context: Context): BankCredit {
   const booked = context.fromStatement
     ? row.payments
     : row.payments.filter((payment) => payment.export_booked_at);
+  const leftOut = context.fromStatement
+    ? []
+    : row.payments.filter(
+        (payment) =>
+          !payment.export_booked_at && context.leftOutIds.has(payment.id),
+      );
   return {
     id: row.id,
     iban: row.receiving_iban,
     date: row.booking_date.toISOString().slice(0, 10),
     amount: row.amount,
     exported: sum(booked),
+    leftOut: sum(leftOut),
     siteIds: row.payments.map((payment) => payment.site_id),
     status: row.status,
     bankRef: row.bank_ref,
@@ -167,7 +189,13 @@ export async function loadBankCredits(
       ...CREDIT_SELECT,
       payments: {
         where: { tenant_id: tenantId, status: PaymentStatus.SETTLED },
-        select: { site_id: true, amount: true, export_booked_at: true },
+        select: {
+          id: true,
+          invoice_id: true,
+          site_id: true,
+          amount: true,
+          export_booked_at: true,
+        },
       },
       legacy_filings: {
         where: { tenant_id: tenantId, reversed_at: null },
@@ -177,8 +205,23 @@ export async function loadBankCredits(
     orderBy: [{ booking_date: 'asc' }, { id: 'asc' }],
   });
   if (rows.length === 0) return [];
-  const [fromStatement, names, ignored] = await Promise.all([
-    booksFromBankStatement(scope),
+  const profile = await prisma.legalEntityAccountingProfile.findFirst({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: { profile_code: true, serializer_params: true },
+  });
+  // Where the accounting program reads the bank statement itself, every booked payment is in the books.
+  const fromStatement =
+    (profile?.serializer_params as { customerPaymentSource?: unknown } | null)
+      ?.customerPaymentSource === 'BANK_STATEMENT';
+  const unbooked = rows.flatMap((row) =>
+    row.payments.filter((payment) => !payment.export_booked_at),
+  );
+  const [leftOutIds, names, ignored] = await Promise.all([
+    loadLeftOutPaymentIds(
+      scope,
+      profile,
+      fromStatement ? [] : unbooked.map((payment) => payment.invoice_id),
+    ),
     loadFilingCustomerNames(
       prisma,
       tenantId,
@@ -193,12 +236,8 @@ export async function loadBankCredits(
     ),
   ]);
   return rows.flatMap((row) => {
-    const info = ignored.get(row.id);
-    if (row.status === 'IGNORED' && info?.returnDebitId) return [];
-    return toBankCredit(row, {
-      fromStatement,
-      names,
-      reason: info?.reason ?? null,
-    });
+    const ignore = ignored.get(row.id);
+    if (row.status === 'IGNORED' && ignore?.returnDebitId) return [];
+    return toBankCredit(row, { fromStatement, leftOutIds, names, ignore });
   });
 }
