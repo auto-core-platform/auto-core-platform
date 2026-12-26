@@ -13,6 +13,7 @@ import {
   type SupplierPriceListCatalogItem,
   type SupplierPriceListMatchContext,
 } from './supplier-price-list-import.logic.js';
+import { suppliesSeveralBrands } from './supplier-price-list-brand-required.js';
 import {
   brandsOfOtherSuppliers,
   indexSupplierOffers,
@@ -70,7 +71,8 @@ async function loadSupplierDryRunData(
         id: true,
         name: true,
         normalized_name: true,
-        // The suppliers of the make: they decide whose list may set a part's price.
+        // The suppliers of the make: they decide whose list may set a part's price
+        // and whether the list needs a brand per row.
         vendors: {
           where: { OR: [{ is_active: true }, { id: vendorId }] },
           select: { id: true },
@@ -134,8 +136,8 @@ function indexCatalogItems(items: CatalogItemRecord[]) {
 function indexVendorArticles(
   articles: VendorArticleRecord[],
   byId: Map<string, SupplierPriceListCatalogItem>,
-): Map<string, SupplierPriceListCatalogItem> {
-  const byVendorArticleNo = new Map<string, SupplierPriceListCatalogItem>();
+): Map<string, SupplierPriceListCatalogItem[]> {
+  const byVendorArticleNo = new Map<string, SupplierPriceListCatalogItem[]>();
   for (const article of articles) {
     const itemDto =
       byId.get(article.catalog_item_id) ??
@@ -143,9 +145,11 @@ function indexVendorArticles(
     if (!itemDto) {
       continue;
     }
-    const artNo = article.vendor_article_no.trim();
-    byVendorArticleNo.set(artNo, itemDto);
-    byVendorArticleNo.set(artNo.toUpperCase(), itemDto);
+    const artNo = article.vendor_article_no.trim().toUpperCase();
+    byVendorArticleNo.set(artNo, [
+      ...(byVendorArticleNo.get(artNo) ?? []),
+      itemDto,
+    ]);
   }
   return byVendorArticleNo;
 }
@@ -180,6 +184,7 @@ function resolvePriceJumpThreshold(
 function buildSupplierMatchContext(
   data: SupplierDryRunData,
   vendorId: string,
+  mapping: Record<string, string>,
   options: ImportJobOptions,
   taxRateFor: TaxRateResolver,
 ): SupplierPriceListMatchContext {
@@ -188,7 +193,7 @@ function buildSupplierMatchContext(
   const catalog = indexCatalogItems(catalogItems);
   return {
     catalogItemByEan: catalog.byEan,
-    catalogItemByVendorArticleNo: indexVendorArticles(
+    catalogItemsByVendorArticleNo: indexVendorArticles(
       vendorArticles,
       catalog.byId,
     ),
@@ -204,6 +209,11 @@ function buildSupplierMatchContext(
     articleNoSeenInFile: new Map<string, number>(),
     otherSupplierBrandIds: brandsOfOtherSuppliers(brands, vendorId),
     offerByVendorArticleNo: indexSupplierOffers(vendorArticles),
+    // A mapped brand column wins; the choice for the whole file is only for lists without one.
+    fileBrandId: mapping.brand ? null : (options.brand_id ?? null),
+    requireBrand: suppliesSeveralBrands(brands, vendorId),
+    plannedSkus: new Set<string>(),
+    claimedBrandByItemId: new Map<string, number>(),
   };
 }
 
@@ -250,6 +260,7 @@ export async function planSupplierPriceListRows(
   const context = buildSupplierMatchContext(
     data,
     input.vendorId,
+    input.mapping,
     input.options,
     await loadTaxRateResolver(prisma, input.tenantId),
   );

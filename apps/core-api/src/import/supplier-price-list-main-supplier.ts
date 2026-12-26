@@ -77,6 +77,10 @@ function toNumber(value: unknown): number | null {
   return value == null ? null : Number(value);
 }
 
+function offerKey(articleNo: string, catalogItemId: string): string {
+  return JSON.stringify([articleNo.trim().toUpperCase(), catalogItemId]);
+}
+
 export function indexSupplierOffers(
   articles: Array<{
     vendor_article_no: string;
@@ -92,9 +96,10 @@ export function indexSupplierOffers(
       last_cost: toNumber(article.last_cost),
       last_rrp: toNumber(article.last_rrp),
     };
-    const articleNo = article.vendor_article_no.trim();
-    offers.set(articleNo, offer);
-    offers.set(articleNo.toUpperCase(), offer);
+    offers.set(
+      offerKey(article.vendor_article_no, article.catalog_item_id),
+      offer,
+    );
   }
   return offers;
 }
@@ -138,10 +143,11 @@ export function planSupplierOfferRow(
   const cost = Math.round(row.cost_price * 100) / 100;
   const offers = context.offerByVendorArticleNo;
   const rrp = rrpPrices(row.rrp, item.revenue_group_id, context, options);
-  const unchanged = offerUnchanged(
-    offers?.get(articleNo) ?? offers?.get(articleNo.toUpperCase()),
-    { catalog_item_id: item.id, last_cost: cost, last_rrp: rrp.gross },
-  );
+  const unchanged = offerUnchanged(offers?.get(offerKey(articleNo, item.id)), {
+    catalog_item_id: item.id,
+    last_cost: cost,
+    last_rrp: rrp.gross,
+  });
   return {
     row_no: match.rowNo,
     external_id: row.supplier_article_no,

@@ -32185,6 +32185,8 @@ export interface components {
             price_no_markup?: number;
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
             supplier_offer_only?: number;
+            /** @description Supplier price list dry run: rows waiting until the brand of a part without one is confirmed. */
+            brand_unconfirmed?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             /** @description Stock opening dry run: rows refused because an opening of another cutover date is still in stock. */
             opening_other_date?: components["schemas"]["ImportOpeningOtherDateDto"];

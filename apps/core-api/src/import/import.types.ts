@@ -9,6 +9,10 @@ export type ImportJobOptions = {
   create_new_catalog_items?: boolean;
   /** Supplier price list: also write part prices when the supplier is not the part's main supplier. */
   use_as_part_price?: boolean;
+  /** Supplier price list: brand of every row when the file has no brand column. */
+  brand_id?: number;
+  /** Supplier price list: parts without a brand get the brand of their row. */
+  confirm_unbranded_brand?: boolean;
   /** Supplier price list: the file's UVP excludes VAT (default: it includes VAT). */
   rrp_is_net?: boolean;
   include_returned_history?: boolean;
@@ -147,6 +151,8 @@ export type ImportJobTotals = {
   price_no_markup?: number;
   /** Supplier price list dry run: updated rows that change only the supplier's article. */
   supplier_offer_only?: number;
+  /** Supplier price list dry run: rows waiting for the brand confirmation of a part. */
+  brand_unconfirmed?: number;
   /** Stock opening dry-run valuation against the manifest control sum. */
   stock_value?: {
     total: string;

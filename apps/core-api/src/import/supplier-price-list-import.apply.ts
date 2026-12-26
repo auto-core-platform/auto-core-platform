@@ -11,6 +11,15 @@ import {
   type VendorArticleSnapshot,
 } from './supplier-price-list-snapshot.js';
 import { isSupplierOnly } from './supplier-price-list-main-supplier.js';
+import {
+  applyRowBrand,
+  pickSupplierLink,
+  SUPPLIER_LINK_SELECT,
+  writeSupplierLink,
+  type LinkTarget,
+  type SupplierLink,
+  type SupplierLinkWrite,
+} from './supplier-link.js';
 import type { ImportJobTotals } from './import.types.js';
 
 export type SupplierApplyContext = {
@@ -161,48 +170,24 @@ async function writePartPrices(
 }
 
 /**
- * Points the supplier's article number at a catalog item. An existing mapping is matched
- * case-insensitively and keeps its stored spelling.
+ * Points the supplier's article number at a catalog item. An existing mapping of the same brand
+ * is matched case-insensitively and keeps its stored spelling.
  */
 async function linkVendorArticle(
   tx: Prisma.TransactionClient,
   ctx: SupplierApplyContext,
-  catalogItemId: string,
+  target: LinkTarget,
   articleNo: string,
   prices: SupplierPrices,
 ): Promise<VendorArticleSnapshot> {
-  const existingMapping = await tx.vendorArticle.findFirst({
-    where: {
-      tenant_id: ctx.tenantId,
-      vendor_id: ctx.vendorId,
-      vendor_article_no: { equals: articleNo, mode: 'insensitive' },
-    },
-  });
-  const effectiveArtNo = existingMapping
-    ? existingMapping.vendor_article_no
-    : articleNo;
-
-  await tx.vendorArticle.upsert({
-    where: {
-      tenant_id_vendor_id_vendor_article_no: {
-        tenant_id: ctx.tenantId,
-        vendor_id: ctx.vendorId,
-        vendor_article_no: effectiveArtNo,
-      },
-    },
-    create: {
-      tenant_id: ctx.tenantId,
-      vendor_id: ctx.vendorId,
-      catalog_item_id: catalogItemId,
-      vendor_article_no: effectiveArtNo,
-      last_cost: prices.newCost,
-      last_rrp: prices.rrp,
-    },
-    update: {
-      catalog_item_id: catalogItemId,
-      last_cost: prices.newCost,
-      last_rrp: prices.rrp,
-    },
+  const catalogItemId = target.id;
+  const existingMapping = await writeSupplierLink(tx, {
+    tenant_id: ctx.tenantId,
+    vendor_id: ctx.vendorId,
+    vendor_article_no: articleNo,
+    target,
+    last_cost: prices.newCost,
+    last_rrp: prices.rrp,
   });
   return vendorArticleSnapshot({
     itemId: catalogItemId,
@@ -230,12 +215,13 @@ async function updateSupplierArticle(
   if (!catalogItem) {
     throw new ApplyRowStaleError('Artikel wurde zwischenzeitlich gelöscht');
   }
+  const brandId = await applyRowBrand(tx, ctx.tenantId, catalogItem, payload);
 
   await writePartPrices(tx, ctx, catalogItem, payload, prices);
   const snapshot = await linkVendorArticle(
     tx,
     ctx,
-    catalogItem.id,
+    { id: catalogItem.id, brandId },
     articleNo,
     prices,
   );
@@ -257,7 +243,7 @@ async function createSupplierArticle(
   articleNo: string,
   prices: SupplierPrices,
 ): Promise<{ action: ImportRowAction }> {
-  const { description, unit, ean, brandId } = parseCreateFields(
+  const { description, unit, ean, brandId, sku } = parseCreateFields(
     payload,
     articleNo,
   );
@@ -271,7 +257,7 @@ async function createSupplierArticle(
     data: {
       revenue_group_id: revenueGroupId,
       tenant_id: ctx.tenantId,
-      sku: articleNo,
+      sku,
       name: description,
       cost_price: prices.newCost,
       retail_price: prices.newRetail,
@@ -284,7 +270,7 @@ async function createSupplierArticle(
   const snapshot = await linkVendorArticle(
     tx,
     ctx,
-    createdItem.id,
+    { id: createdItem.id, brandId },
     articleNo,
     prices,
   );
@@ -359,6 +345,8 @@ type ParsedChunkCreate = {
   unit: string;
   brandId: number | null;
   ean: string | null;
+  /** The article number, or prefixed when another brand holds it. */
+  sku: string;
 };
 
 type ParsedSupplierChunk = {
@@ -385,7 +373,9 @@ function parseCreateFields(
       ? payload.ean.trim()
       : null;
   const brandId = payload.brand_id != null ? Number(payload.brand_id) : null;
-  return { description, unit, ean, brandId };
+  const sku =
+    typeof payload.sku === 'string' && payload.sku ? payload.sku : articleNo;
+  return { description, unit, ean, brandId, sku };
 }
 
 function parseSupplierChunkRows(chunk: ImportApplyRow[]): ParsedSupplierChunk {
@@ -451,10 +441,15 @@ async function loadSupplierChunkLookups(
     entityIds.length > 0
       ? await tx.catalogItem.findMany({
           where: { tenant_id: ctx.tenantId, id: { in: entityIds } },
-          select: { id: true, cost_price: true, retail_price: true },
+          select: {
+            id: true,
+            cost_price: true,
+            retail_price: true,
+            brand_id: true,
+          },
         })
       : [];
-  const itemById = new Map<string, CatalogPriceFields>(
+  const itemById = new Map<string, ChunkItem>(
     existingItems.map((item) => [item.id, { ...item }]),
   );
   for (const entry of updates) {
@@ -462,6 +457,7 @@ async function loadSupplierChunkLookups(
     if (!item) {
       throw new ApplyRowStaleError('Artikel wurde zwischenzeitlich gelöscht');
     }
+    item.brand_id = await applyRowBrand(tx, ctx.tenantId, item, entry.payload);
     if (!isSupplierOnly(entry.payload)) {
       assertCatalogPricesUnchanged(item, entry.payload, entry.prices);
     }
@@ -480,24 +476,10 @@ async function loadSupplierChunkLookups(
               vendor_article_no: { equals: articleNo, mode: 'insensitive' },
             })),
           },
-          select: {
-            vendor_article_no: true,
-            catalog_item_id: true,
-            last_cost: true,
-            last_rrp: true,
-          },
+          select: SUPPLIER_LINK_SELECT,
         })
       : [];
-  const vendorArticleByLowerNo = new Map<string, string>(
-    existingVendorArticles.map((m) => [
-      m.vendor_article_no.toLowerCase(),
-      m.vendor_article_no,
-    ]),
-  );
-  const previousByLowerNo = new Map(
-    existingVendorArticles.map((m) => [m.vendor_article_no.toLowerCase(), m]),
-  );
-  return { itemById, vendorArticleByLowerNo, previousByLowerNo };
+  return { itemById, links: existingVendorArticles };
 }
 
 async function createSupplierChunkItems(
@@ -520,7 +502,7 @@ async function createSupplierChunkItems(
     data: creates.map((entry) => ({
       revenue_group_id: revenueGroupId,
       tenant_id: ctx.tenantId,
-      sku: entry.articleNo,
+      sku: entry.sku,
       name: entry.description,
       cost_price: entry.prices.newCost,
       retail_price: entry.prices.newRetail,
@@ -543,7 +525,7 @@ async function createSupplierChunkItems(
         },
       },
       data: {
-        entity_id: createdIdBySku.get(entry.articleNo)!,
+        entity_id: createdIdBySku.get(entry.sku)!,
         ...(entry === creates[0] ? { before_snapshot_json: snapshots } : {}),
       },
     }),
@@ -551,44 +533,29 @@ async function createSupplierChunkItems(
   return createdIdBySku;
 }
 
-type VendorArticleWrite = {
-  tenant_id: string;
-  vendor_id: string;
-  catalog_item_id: string;
-  vendor_article_no: string;
-  last_cost: number;
-  last_rrp: number | null;
-};
+type ChunkItem = CatalogPriceFields & { brand_id: number | null };
 
-function queueVendorArticleWrite(
-  vendorArticleByLowerNo: Map<string, string>,
-  pendingCreatesByLowerNo: Map<string, VendorArticleWrite>,
-  updatesByArtNo: Map<string, VendorArticleWrite>,
-  ctx: SupplierApplyContext,
-  catalogItemId: string,
-  articleNo: string,
-  prices: SupplierPrices,
-) {
-  const lower = articleNo.toLowerCase();
-  const existingArtNo = vendorArticleByLowerNo.get(lower);
-  if (existingArtNo) {
-    updatesByArtNo.set(existingArtNo, {
-      tenant_id: ctx.tenantId,
-      vendor_id: ctx.vendorId,
-      catalog_item_id: catalogItemId,
-      vendor_article_no: existingArtNo,
-      last_cost: prices.newCost,
-      last_rrp: prices.rrp,
-    });
-    return;
-  }
-  pendingCreatesByLowerNo.set(lower, {
-    tenant_id: ctx.tenantId,
-    vendor_id: ctx.vendorId,
-    catalog_item_id: catalogItemId,
-    vendor_article_no: articleNo,
-    last_cost: prices.newCost,
-    last_rrp: prices.rrp,
+/** The part each operation writes to, and the supplier link it takes over. */
+function planChunkLinks(
+  parsed: ParsedSupplierChunk,
+  links: SupplierLink[],
+  itemById: Map<string, ChunkItem>,
+  createdIdBySku: Map<string, string>,
+): Array<{
+  op: ParsedChunkUpdate | ParsedChunkCreate;
+  target: LinkTarget;
+  existing: SupplierLink | undefined;
+}> {
+  return parsed.operations.map((op) => {
+    const target =
+      op.kind === 'create'
+        ? { id: createdIdBySku.get(op.sku)!, brandId: op.brandId }
+        : { id: op.entityId, brandId: itemById.get(op.entityId)!.brand_id };
+    const sameNo = links.filter(
+      (link) =>
+        link.vendor_article_no.toLowerCase() === op.articleNo.toLowerCase(),
+    );
+    return { op, target, existing: pickSupplierLink(sameNo, target) };
   });
 }
 
@@ -596,53 +563,46 @@ function buildSupplierChunkWrites(
   ctx: SupplierApplyContext,
   parsed: ParsedSupplierChunk,
   itemById: Map<string, CatalogPriceFields>,
-  vendorArticleByLowerNo: Map<string, string>,
-  createdIdBySku: Map<string, string>,
+  planned: ReturnType<typeof planChunkLinks>,
 ) {
   const catalogUpdatesById = new Map<
     string,
     { id: string; newCost: number; newRetail: number }
   >();
   const priceHistoryCreates: Prisma.CatalogPriceHistoryCreateManyInput[] = [];
-  const pendingVendorCreates = new Map<string, VendorArticleWrite>();
-  const vendorUpdatesByArtNo = new Map<string, VendorArticleWrite>();
+  const vendorWrites = new Map<string, SupplierLinkWrite>();
 
-  for (const op of parsed.operations) {
+  for (const { op, target, existing } of planned) {
+    vendorWrites.set(
+      existing?.id ?? JSON.stringify([op.articleNo.toLowerCase(), target.id]),
+      {
+        id: existing?.id,
+        data: {
+          tenant_id: ctx.tenantId,
+          vendor_id: ctx.vendorId,
+          catalog_item_id: target.id,
+          vendor_article_no: existing?.vendor_article_no ?? op.articleNo,
+          last_cost: op.prices.newCost,
+          last_rrp: op.prices.rrp,
+        },
+      },
+    );
     if (op.kind === 'create') {
-      const itemId = createdIdBySku.get(op.articleNo)!;
       priceHistoryCreates.push({
         tenant_id: ctx.tenantId,
-        catalog_item_id: itemId,
+        catalog_item_id: target.id,
         old_cost: null,
         new_cost: op.prices.newCost,
         old_retail: null,
         new_retail: op.prices.newRetail,
         import_job_id: ctx.jobId,
       });
-      queueVendorArticleWrite(
-        vendorArticleByLowerNo,
-        pendingVendorCreates,
-        vendorUpdatesByArtNo,
-        ctx,
-        itemId,
-        op.articleNo,
-        op.prices,
-      );
       continue;
     }
 
     const item = itemById.get(op.entityId)!;
     if (isSupplierOnly(op.payload)) {
       priceHistoryCreates.push(offerOnlyHistory(ctx, item.id));
-      queueVendorArticleWrite(
-        vendorArticleByLowerNo,
-        pendingVendorCreates,
-        vendorUpdatesByArtNo,
-        ctx,
-        item.id,
-        op.articleNo,
-        op.prices,
-      );
       continue;
     }
     const currentCost = currentCostOf(item);
@@ -670,22 +630,14 @@ function buildSupplierChunkWrites(
       item.cost_price = op.prices.newCost;
       item.retail_price = op.prices.newRetail;
     }
-    queueVendorArticleWrite(
-      vendorArticleByLowerNo,
-      pendingVendorCreates,
-      vendorUpdatesByArtNo,
-      ctx,
-      item.id,
-      op.articleNo,
-      op.prices,
-    );
   }
 
+  const writes = [...vendorWrites.values()];
   return {
     catalogUpdates: [...catalogUpdatesById.values()],
     priceHistoryCreates,
-    vendorCreates: [...pendingVendorCreates.values()],
-    vendorUpdates: [...vendorUpdatesByArtNo.values()],
+    vendorCreates: writes.filter((w) => !w.id).map((w) => w.data),
+    vendorUpdates: writes.filter((w) => w.id),
   };
 }
 
@@ -703,21 +655,23 @@ export async function applySupplierImportChunk(
     return parsed.counts;
   }
 
-  const { itemById, vendorArticleByLowerNo, previousByLowerNo } =
-    await loadSupplierChunkLookups(tx, ctx, parsed.updates, parsed.creates);
+  const { itemById, links } = await loadSupplierChunkLookups(
+    tx,
+    ctx,
+    parsed.updates,
+    parsed.creates,
+  );
   const snapshotsJson = (createdIds: Map<string, string>) =>
     vendorArticleSnapshotsJson(
-      [...parsed.updates, ...parsed.creates].map((entry) =>
-        vendorArticleSnapshot({
-          itemId:
-            entry.kind === 'update'
-              ? entry.entityId
-              : createdIds.get(entry.articleNo)!,
-          vendorId: ctx.vendorId,
-          articleNo: entry.articleNo,
-          existing: previousByLowerNo.get(entry.articleNo.toLowerCase()),
-          writtenCost: entry.prices.newCost,
-        }),
+      planChunkLinks(parsed, links, itemById, createdIds).map(
+        ({ op, target, existing }) =>
+          vendorArticleSnapshot({
+            itemId: target.id,
+            vendorId: ctx.vendorId,
+            articleNo: op.articleNo,
+            existing,
+            writtenCost: op.prices.newCost,
+          }),
       ),
     );
   const createdIdBySku = await createSupplierChunkItems(
@@ -740,8 +694,7 @@ export async function applySupplierImportChunk(
     ctx,
     parsed,
     itemById,
-    vendorArticleByLowerNo,
-    createdIdBySku,
+    planChunkLinks(parsed, links, itemById, createdIdBySku),
   );
 
   if (writes.catalogUpdates.length > 0) {
@@ -763,17 +716,11 @@ export async function applySupplierImportChunk(
   if (writes.vendorUpdates.length > 0) {
     await chunkedPromiseAll(writes.vendorUpdates, (u) =>
       tx.vendorArticle.update({
-        where: {
-          tenant_id_vendor_id_vendor_article_no: {
-            tenant_id: u.tenant_id,
-            vendor_id: u.vendor_id,
-            vendor_article_no: u.vendor_article_no,
-          },
-        },
+        where: { id: u.id },
         data: {
-          catalog_item_id: u.catalog_item_id,
-          last_cost: u.last_cost,
-          last_rrp: u.last_rrp,
+          catalog_item_id: u.data.catalog_item_id,
+          last_cost: u.data.last_cost,
+          last_rrp: u.data.last_rrp,
         },
       }),
     );
