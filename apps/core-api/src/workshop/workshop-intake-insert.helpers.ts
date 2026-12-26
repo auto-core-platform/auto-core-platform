@@ -118,16 +118,24 @@ export function intakeCommitmentData(dto: CreateWorkshopOrderDto) {
 /** Like a payer change on the order: a new payer has given none of the old approval (AUT-4588). */
 async function changeTakenOverPayer(
   tx: Prisma.TransactionClient,
-  where: { id: string; tenant_id: string; site_id: string },
+  order: { id: string; tenantId: string; siteId: string },
   billToCustomerId: string | null,
 ): Promise<void> {
   const stored = await tx.workshopOrder.findFirst({
-    where,
+    where: {
+      id: order.id,
+      tenant_id: order.tenantId,
+      site_id: order.siteId,
+    },
     select: { bill_to_customer_id: true },
   });
   if (stored?.bill_to_customer_id === billToCustomerId) return;
   await tx.workshopOrder.updateMany({
-    where,
+    where: {
+      id: order.id,
+      tenant_id: order.tenantId,
+      site_id: order.siteId,
+    },
     data: payerUpdateData({ billToCustomerId }),
   });
 }
@@ -186,7 +194,7 @@ export async function tryPromoteScheduledOrder(
   if (billToCustomerId !== undefined) {
     await changeTakenOverPayer(
       tx,
-      { id: target.id, tenant_id: tenantId, site_id: siteId },
+      { id: target.id, tenantId, siteId },
       billToCustomerId,
     );
   }
