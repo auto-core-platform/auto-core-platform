@@ -389,9 +389,7 @@ function useLeaveSubmit({
   isManager,
   blocked,
   interruption,
-  employeeName,
   onBooked,
-  onInterrupted,
   setErrorMessage,
   t,
 }: {
@@ -399,9 +397,7 @@ function useLeaveSubmit({
   isManager: boolean
   blocked: boolean
   interruption: SickInterruptionState
-  employeeName: string
   onBooked: (booking: LeaveRequest) => void
-  onInterrupted: () => void
   setErrorMessage: (message: string | null) => void
   t: TFunction<'hr'>
 }) {
@@ -430,8 +426,7 @@ function useLeaveSubmit({
     if (blocked) return
     try {
       if (interruption.applies) {
-        await interruption.book(employeeName)
-        onInterrupted()
+        await interruption.book()
       } else {
         onBooked(await book())
       }
@@ -585,29 +580,29 @@ export function LeaveBookingSheet({
   }, [employee, initialEmployeeId, initialStartOn, initialEndOn, open, timezone, minStartOn])
 
   const endBeforeStart = isEndBeforeStart(formState)
-  const planned = useLeavePlannedOrders(formState.employeeId, formState.startOn, formState.endOn, timezone, open && !booking)
+  const entering = open && !booking
+  const planned = useLeavePlannedOrders(formState.employeeId, formState.startOn, formState.endOn, timezone, entering)
 
   const previewOwner = [employee, ...employees].find((candidate) => candidate.id === formState.employeeId)
   const previewState = useLeaveBookingPreview(formState, {
     isManager,
-    active: open && !booking,
+    active: entering,
     averageWorkdayMinutes: previewOwner?.averageWorkdayMinutes,
   })
   const notifyBooked = useLeaveBookedToast([employee, ...employees], onShowMonth)
   const interruption = useSickInterruption(formState, {
-    active: open && !booking && isManager,
-    averageWorkdayMinutes: previewOwner?.averageWorkdayMinutes,
+    active: entering,
+    owner: previewOwner,
+    onInterrupted: () => {
+      onOpenChange(false)
+      planned.notify()
+    },
   })
   const { isPending, handleSubmit } = useLeaveSubmit({
     formState,
     isManager,
     blocked: endBeforeStart,
     interruption,
-    employeeName: previewOwner?.name ?? t('leave.bookingSheet.employeeFallback'),
-    onInterrupted: () => {
-      onOpenChange(false)
-      planned.notify()
-    },
     onBooked: (booked) => {
       onOpenChange(false)
       notifyBooked(booked)

@@ -1107,7 +1107,7 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
           name,
           role: 'MECHANIC',
           annualLeaveMinutes,
-          hiredOn: new Date('2026-01-01T00:00:00.000Z'),
+          hiredOn: new Date(Date.UTC(currentYear, 0, 1)),
         }),
       );
       const vacation = await book(employee.id, day(0), day(3)).expect(201);

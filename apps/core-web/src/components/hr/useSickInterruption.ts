@@ -8,6 +8,8 @@ import {
   useTeamLeave,
   useUndoSickInterruption,
 } from '@/api/hr'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { approxLeaveDays } from '@/lib/hr-leave-minutes'
@@ -50,11 +52,16 @@ function useSickToast(averageWorkdayMinutes: number) {
 
 /**
  * AUT-3088: sick leave entered over booked vacation. When it applies, the booking dialog books both in one step
- * and offers to give the vacation days back; the three-day rule only presets that choice.
+ * and offers to give the vacation days back; the three-day rule only presets that choice. Office only.
  */
-export function useSickInterruption(form: SickForm, options: { active: boolean; averageWorkdayMinutes?: number }) {
+export function useSickInterruption(
+  form: SickForm,
+  options: { active: boolean; owner?: { name: string; averageWorkdayMinutes?: number }; onInterrupted: () => void },
+) {
+  const { t } = useTranslation('hr')
+  const isOffice = can(useAccess(), 'hr.leave.create')
   const { employeeId, startOn, endOn } = form
-  const relevant = options.active && isSickRange(form)
+  const relevant = options.active && isOffice && isSickRange(form)
   const teamLeave = useTeamLeave(startOn, endOn, employeeId, relevant)
   const vacation = relevant ? vacationUnderSickDays(teamLeave.data ?? [], employeeId, startOn, endOn) : null
 
@@ -64,7 +71,7 @@ export function useSickInterruption(form: SickForm, options: { active: boolean; 
   const credit = choice?.key === key ? choice.credit : creditByDefault(startOn, endOn)
 
   const create = useCreateSickInterruption()
-  const notify = useSickToast(options.averageWorkdayMinutes ?? 0)
+  const notify = useSickToast(options.owner?.averageWorkdayMinutes ?? 0)
 
   return {
     applies: vacation !== null,
@@ -73,10 +80,11 @@ export function useSickInterruption(form: SickForm, options: { active: boolean; 
     credit,
     setCredit: (next: boolean) => setChoice({ key, credit: next }),
     isPending: create.isPending,
-    book: async (name: string) => {
+    book: async () => {
       const note = form.note.trim()
       const result = await create.mutateAsync({ employeeId, startOn, endOn, creditVacation: credit, ...(note ? { note } : {}) })
-      notify(result, name)
+      notify(result, options.owner?.name ?? t('leave.bookingSheet.employeeFallback'))
+      options.onInterrupted()
     },
   }
 }

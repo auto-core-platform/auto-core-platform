@@ -2239,6 +2239,20 @@
       "sourceFile": "api/vehicle-arrival.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Books money on the car cost ledger exactly once; nothing is shown as booked before the server confirms it."
+    },
+    {
+      "operationId": "hr.leave.sickInterruption",
+      "owningHook": "useCreateSickInterruption",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server splits the vacation and books the sick leave in one transaction and computes the credited time; nothing is shown before it confirms."
+    },
+    {
+      "operationId": "hr.leave.sickInterruption.undo",
+      "owningHook": "useUndoSickInterruption",
+      "sourceFile": "api/hr.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows whether the bookings are unchanged and the balance still covers the restored vacation; it refuses (409) otherwise."
     }
   ]
 }
