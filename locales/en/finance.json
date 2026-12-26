@@ -2107,6 +2107,8 @@
     "customerSearchPlaceholder": "Search customer…",
     "customerEmpty": "No customer found.",
     "overdue": "Overdue",
+    "noDueDate_one": "{{count}} invoice without due date",
+    "noDueDate_other": "{{count}} invoices without due date",
     "dueUnknown": "Unknown",
     "empty": "No open items.",
     "total": "Open: {{amount}}",

@@ -483,6 +483,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
           groupBy,
           aggregate,
           findMany,
+          count: () => Promise.resolve(0),
           findFirst: () =>
             Promise.resolve({ payload_json: { balance_as_of: '2000-01-31' } }),
         },
@@ -548,6 +549,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
       total: 2,
       totals: { remaining_amount: '20.00', overdue_amount: '10.00' },
       aging: { buckets: expect.any(Array) },
+      no_due_date_count: 0,
     });
     for (const mock of [groupBy, aggregate, findMany, customers]) {
       expect(JSON.stringify(mock.mock.calls[0][0].where)).toContain(
@@ -631,5 +633,55 @@ describe('LegacyOpenItemService.list', () => {
         '{"customer_id":{"in":["c1"]}}',
       );
     }
+  });
+});
+
+describe('LegacyOpenItemService without due date (AUT-2990)', () => {
+  type Args = { where: Record<string, unknown> };
+
+  function build() {
+    const count = jest.fn((_args: Args) => Promise.resolve(3));
+    const findMany = jest.fn((_args: Args) => Promise.resolve([]));
+    const service = new LegacyOpenItemService(
+      {
+        legacyDocument: {
+          findMany,
+          findFirst: () => Promise.resolve(null),
+          count,
+          aggregate: () => Promise.resolve({ _sum: {} }),
+          groupBy: () => Promise.resolve([]),
+        },
+        legalEntity: { findMany: () => Promise.resolve([]) },
+        migrationRun: { count: () => Promise.resolve(0) },
+      } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    return { service, count, findMany };
+  }
+
+  const NO_DUE_DATE = {
+    tenant_id: 't1',
+    remaining_amount: { gt: new Prisma.Decimal(0) },
+    due_date: null,
+    instalment_due_date: null,
+  };
+
+  it('counts them per tenant, ignoring the overdue switch and the own filter', async () => {
+    const { service, count } = build();
+    const result = await service.list(
+      { overdue: true, noDueDate: true },
+      { page: 1, pageSize: 50 },
+    );
+    expect(result.no_due_date_count).toBe(3);
+    // The first count is the list total, the second one the filter's figure.
+    const figure = count.mock.calls[1][0].where;
+    expect(figure).toMatchObject(NO_DUE_DATE);
+    expect(figure).not.toHaveProperty('AND');
+  });
+
+  it('lists only receivables without any due date', async () => {
+    const { service, findMany } = build();
+    await service.list({ noDueDate: true }, { page: 1, pageSize: 50 });
+    expect(findMany.mock.calls[0][0].where).toMatchObject(NO_DUE_DATE);
   });
 });

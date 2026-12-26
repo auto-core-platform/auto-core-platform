@@ -28,6 +28,7 @@ import {
 } from './legacy-open-item-entities.js';
 import {
   legacyOpenItemAging,
+  LEGACY_OPEN_ITEM_NO_DUE_DATE_WHERE,
   legacyOpenItemOverdueWhere,
   type LegacyOpenItemAgeBucket,
 } from './legacy-open-item-aging.js';
@@ -56,6 +57,8 @@ export type LegacyOpenItemFilter = {
   customerId?: string;
   legalEntityId?: string;
   search?: string;
+  /** Only receivables without a due date. */
+  noDueDate?: boolean;
   /** Only overdue items of one age group. */
   bucket?: LegacyOpenItemAgeBucket;
   sort?: LegacyOpenItemSortField;
@@ -118,6 +121,7 @@ export class LegacyOpenItemService {
       ...(filter.overdue || filter.bucket
         ? legacyOpenItemOverdueWhere(today, filter.bucket)
         : {}),
+      ...(filter.noDueDate ? LEGACY_OPEN_ITEM_NO_DUE_DATE_WHERE : {}),
     };
   }
 
@@ -211,7 +215,7 @@ export class LegacyOpenItemService {
   ) {
     const scope = await this.scope(filter);
     const { today, where } = scope;
-    const [groups, { asOf, closed, legalEntities, totals, aging }] =
+    const [groups, { asOf, closed, legalEntities, totals, aging, ...rest }] =
       await Promise.all([
         this.prisma.legacyDocument.groupBy({
           by: ['customer_id'],
@@ -265,6 +269,7 @@ export class LegacyOpenItemService {
       total: groups.length,
       totals,
       aging,
+      no_due_date_count: rest.noDueDateCount,
     };
   }
 
@@ -350,23 +355,27 @@ export class LegacyOpenItemService {
       today,
       similar,
     );
-    const [sum, overdueRows, legalEntities, aging] = await Promise.all([
-      this.prisma.legacyDocument.aggregate({
-        where,
-        _sum: { remaining_amount: true },
-      }),
-      this.overdueRows(tenantId, filter, today, similar),
-      legalEntitySummaries(this.prisma, tenantId, all, where),
-      legacyOpenItemAging(
-        (groupWhere) =>
-          this.prisma.legacyDocument.findMany({
-            where: groupWhere,
-            select: { remaining_amount: true, payload_json: true },
-          }),
-        unaged,
-        today,
-      ),
-    ]);
+    const [sum, overdueRows, legalEntities, aging, noDueDateCount] =
+      await Promise.all([
+        this.prisma.legacyDocument.aggregate({
+          where,
+          _sum: { remaining_amount: true },
+        }),
+        this.overdueRows(tenantId, filter, today, similar),
+        legalEntitySummaries(this.prisma, tenantId, all, where),
+        legacyOpenItemAging(
+          (groupWhere) =>
+            this.prisma.legacyDocument.findMany({
+              where: groupWhere,
+              select: { remaining_amount: true, payload_json: true },
+            }),
+          unaged,
+          today,
+        ),
+        this.prisma.legacyDocument.count({
+          where: { ...unaged, ...LEGACY_OPEN_ITEM_NO_DUE_DATE_WHERE },
+        }),
+      ]);
     const asOf = oldestSnapshotDay(legalEntities).as_of;
     return {
       asOf,
@@ -374,6 +383,7 @@ export class LegacyOpenItemService {
       closed: asOf === null && (await this.hasClosure(tenantId)),
       legalEntities: withOverdueAmounts(legalEntities, overdueRows, today),
       aging,
+      noDueDateCount,
       totals: {
         remaining_amount: sumToMoney(sum._sum.remaining_amount),
         overdue_amount: overdueSumOf(overdueRows, today),
@@ -385,7 +395,7 @@ export class LegacyOpenItemService {
     const scope = await this.scope(filter);
     const { today, where } = scope;
     const read = await this.pageReader(where, filter);
-    const [rows, total, { asOf, closed, legalEntities, totals, aging }] =
+    const [rows, total, { asOf, closed, legalEntities, totals, ...rest }] =
       await Promise.all([
         read((paging.page - 1) * paging.pageSize, paging.pageSize),
         this.prisma.legacyDocument.count({ where }),
@@ -400,7 +410,8 @@ export class LegacyOpenItemService {
       page_size: paging.pageSize,
       total,
       totals,
-      aging,
+      aging: rest.aging,
+      no_due_date_count: rest.noDueDateCount,
     };
   }
 

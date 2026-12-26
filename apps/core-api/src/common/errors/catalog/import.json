@@ -479,6 +479,12 @@
     ],
     "note": "AUT-4482: opening stock row while an opening of another cutover date is still in stock."
   },
+  "IMPORT_OPEN_ITEM_NO_DUE_DATE": {
+    "en": "No due date. This invoice never counts as overdue.",
+    "de": "Keine Fälligkeit. Diese Rechnung gilt nie als überfällig.",
+    "public": true,
+    "note": "AUT-2990: dry-run warning for a receivable without due date or instalments."
+  },
   "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
     "en": "Possible duplicate document, see row {{row}}.",
     "de": "Möglicher Doppelbeleg, siehe Zeile {{row}}.",

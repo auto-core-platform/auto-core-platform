@@ -20794,6 +20794,8 @@ export interface components {
             items: components["schemas"]["LegacyOpenItemResponseDto"][];
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
             aging: components["schemas"]["LegacyOpenItemAgingDto"];
+            /** @description Receivables without a due date for customer, legal entity and search */
+            no_due_date_count: number;
         };
         LegacyOpenItemCustomerTotalDto: {
             customer_id: string | null;
@@ -20816,6 +20818,8 @@ export interface components {
             total: number;
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
             aging: components["schemas"]["LegacyOpenItemAgingDto"];
+            /** @description Receivables without a due date for customer, legal entity and search */
+            no_due_date_count: number;
         };
         LegacyOpenItemCustomerOptionDto: {
             customer_id: string;
@@ -42069,6 +42073,8 @@ export interface operations {
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 legalEntityId?: string;
+                /** @description Only receivables without a due date (no credits, payments or settled items) */
+                noDueDate?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 page?: number;
@@ -42104,6 +42110,8 @@ export interface operations {
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 legalEntityId?: string;
+                /** @description Only receivables without a due date (no credits, payments or settled items) */
+                noDueDate?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 page?: number;
@@ -42163,6 +42171,8 @@ export interface operations {
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 legalEntityId?: string;
+                /** @description Only receivables without a due date (no credits, payments or settled items) */
+                noDueDate?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */

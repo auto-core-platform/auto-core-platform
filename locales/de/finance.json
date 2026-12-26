@@ -2107,6 +2107,8 @@
     "customerSearchPlaceholder": "Kunde suchen…",
     "customerEmpty": "Kein Kunde gefunden.",
     "overdue": "Überfällig",
+    "noDueDate_one": "{{count}} Rechnung ohne Fälligkeit",
+    "noDueDate_other": "{{count}} Rechnungen ohne Fälligkeit",
     "dueUnknown": "Unbekannt",
     "empty": "Keine offenen Posten.",
     "total": "Offen: {{amount}}",
