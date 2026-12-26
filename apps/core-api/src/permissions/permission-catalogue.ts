@@ -140,6 +140,7 @@ const DEFINITIONS = [
   ['catalog.read', 'Katalog durchsuchen', 'Search catalogue'],
   ['credit_note.create', 'Gutschrift anlegen', 'Create credit note'],
   ['credit_note.edit', 'Gutschrift bearbeiten', 'Edit credit note'],
+  ['credit_note.einvoice.send', 'E-Gutschrift versenden', 'Send e-credit note'],
   ['credit_note.finalize', 'Gutschrift ausstellen', 'Issue credit note'],
   [
     'credit_note.pdf.generate',
@@ -409,6 +410,7 @@ const DEFINITIONS = [
   ],
   ['invoice.draft.create', 'Rechnungsentwurf anlegen', 'Create invoice draft'],
   ['invoice.draft.edit', 'Rechnungsentwurf bearbeiten', 'Edit invoice draft'],
+  ['invoice.einvoice.send', 'E-Rechnung versenden', 'Send e-invoice'],
   ['invoice.issue', 'Rechnung ausstellen', 'Issue invoice'],
   ['invoice.pdf.generate', 'Rechnungs-PDF erzeugen', 'Generate invoice PDF'],
   ['invoice.read', 'Rechnungen ansehen', 'View invoices'],
@@ -774,6 +776,9 @@ const DEFINITIONS = [
   ['stock.transfer.reject', 'Umlagerung ablehnen', 'Reject stock transfer'],
   ['stock.transfer.return', 'Umlagerung zurückgeben', 'Return stock transfer'],
   ['stock.transfer.ship', 'Umlagerung versenden', 'Ship stock transfer'],
+  ['task.create', 'Aufgabe anlegen', 'Create task'],
+  ['task.read', 'Aufgaben ansehen', 'View tasks'],
+  ['task.update', 'Aufgabe bearbeiten', 'Work on tasks'],
   ['tenant.locale.read', 'Sprache ansehen', 'View locale'],
   ['tenant.locale.update', 'Sprache ändern', 'Edit locale'],
   [

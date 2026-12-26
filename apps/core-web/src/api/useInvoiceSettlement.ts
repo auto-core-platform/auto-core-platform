@@ -10,6 +10,8 @@ import { generateId } from '@/lib/id'
 import { createHttpError, getErrorMessage } from '@/lib/error-utils'
 import { invoiceKeys } from '@/api/sales'
 
+export type FiscalisationBlocker = 'ACP_COUNTRY' | 'ACP_VAT_RATE' | 'ACP_REGISTER_NOT_READY' | 'ACP_TEST_REGISTER'
+
 export type SettlementMutationErrorKey =
   | 'settlement.errors.recordFailed'
   | 'settlement.errors.reconcileFailed'
@@ -107,7 +109,7 @@ export type SettlementResponse = {
   rksvMode?: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV' | 'REQUIRED_ACP_TSE'
   siteTimezone?: string
   /** Why ACP's own register cannot take cash or card for this invoice (AUT-4344). GET only. */
-  fiscalisationBlocker?: 'ACP_COUNTRY' | 'ACP_VAT_RATE' | null
+  fiscalisationBlocker?: FiscalisationBlocker | null
   /** Gross minus finalized credit notes minus settled payments; set on GET only. */
   outstanding?: string
   /** Customer credit of this invoice (AUT-2945); the cap for a payout or offset. GET only. */

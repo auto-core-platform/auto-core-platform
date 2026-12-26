@@ -2384,6 +2384,19 @@
         "workLabel": "Own work contra account",
         "externalLabel": "External cost contra account",
         "costOfSaleLabel": "Vehicle cost of sale"
+      },
+      "customerPayments": {
+        "title": "Customer payments",
+        "infoAria": "About customer payments in the export",
+        "info": "Payments, credit refunds and offsets are posted to the customer account. If the accounting program imports the bank statement itself, ACP does not export bank payments, but still exports offsets. Cash and card belong to the register closing.",
+        "sourceLabel": "Bank payments come from",
+        "placeholder": "Please choose",
+        "sources": {
+          "ACP": "ACP",
+          "BANK_STATEMENT": "the bank statement in the accounting program"
+        },
+        "paymentAccountLabel": "Bank or transit account",
+        "offsetAccountLabel": "Credit clearing account"
       }
     },
     "shopSupplies": {
@@ -2670,7 +2683,10 @@
         "VEHICLE_PURCHASE": "Vehicle purchase",
         "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
         "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
-        "VEHICLE_COST_OF_SALE": "Vehicle cost of sale"
+        "VEHICLE_COST_OF_SALE": "Vehicle cost of sale",
+        "CUSTOMER_PAYMENT": "Customer bank payment",
+        "CUSTOMER_REFUND": "Credit refund",
+        "CUSTOMER_OFFSET": "Credit offset"
       }
     },
     "changes": {
@@ -3989,7 +4005,7 @@
     "empty": "No register yet.",
     "noSites": "No site yet.",
     "serial": "Serial number",
-    "blockedCountry": "Setup for Austrian sites comes later.",
+    "blockedCountry": "There is no ACP cash register for this country yet.",
     "blockedMode": "The legal entity's fiscal mode is not “ACP with TSE”.",
     "openLegalEntities": "Open legal entities",
     "hintLabel": "About cash registers",
@@ -4003,6 +4019,68 @@
     "env": {
       "TEST": "Test environment",
       "LIVE": "Live"
+    },
+    "blockedModeAustria": "The legal entity is not in the mode “ACP RKSV”.",
+    "infoAustria": "A register takes payments only after FinanzOnline has checked its start receipt. Test registers do not create valid receipts.",
+    "setUp": "Set up",
+    "checkAgain": "Check again",
+    "setupDone": "Register set up",
+    "setupFailed": "The register could not be set up",
+    "userFirst": "Enter the FinanzOnline user first.",
+    "startCheck": {
+      "failed": "Start receipt not confirmed: no payments possible.",
+      "pending": "Start receipt check open: no payments possible."
+    },
+    "decommission": "Take out of use",
+    "decommissionTitle": "Take {{name}} out of use?",
+    "decommissionText": "The register creates the final receipt and the data export. This cannot be undone.",
+    "decommissioned": "Register out of use",
+    "decommissionFailed": "The register could not be taken out of use",
+    "finanzOnline": {
+      "enter": "Enter user",
+      "title": "FinanzOnline user",
+      "hintLabel": "About the FinanzOnline user",
+      "notStored": "The register web service user, not the normal login. ACP sends it to the signing provider and does not store it.",
+      "participantId": "Participant ID",
+      "userId": "User ID",
+      "pin": "PIN",
+      "send": "Send to provider",
+      "saved": "FinanzOnline user confirmed",
+      "failed": "The FinanzOnline user could not be checked",
+      "verified": "FinanzOnline user confirmed on {{date}}",
+      "missing": "No FinanzOnline user confirmed yet.",
+      "invalid": {
+        "participantId": "Participant ID: 8 to 12 characters.",
+        "userId": "User ID: 5 to 12 characters.",
+        "pin": "PIN: at least 5 characters."
+      }
+    },
+    "receipt": {
+      "open": "Receipts",
+      "title": "Receipts · {{name}}",
+      "empty": "No receipt yet.",
+      "loadFailed": "Receipts could not be loaded",
+      "print": "Print",
+      "printFailed": "The print was not recorded",
+      "printedAt": "Printed on {{date}}",
+      "company": "Company",
+      "register": "Register",
+      "registerNumber": "Register number",
+      "receiptNumber": "Receipt number",
+      "signedAt": "Signed at",
+      "check": "FinanzOnline check",
+      "result": {
+        "OK": "Passed",
+        "FAILED": "Failed",
+        "PENDING": "Open"
+      },
+      "type": {
+        "INITIALIZATION": "Start receipt",
+        "MONTHLY_CLOSE": "Monthly receipt",
+        "YEARLY_CLOSE": "Annual receipt",
+        "DECOMMISSION": "Final receipt",
+        "SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE": "Receipt after outage"
+      }
     },
     "limits": {
       "title": "Cash limits",

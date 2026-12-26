@@ -57,6 +57,7 @@ import { APP_ROUTE_PATHS } from "@/lib/app-route-paths";
 import { RecordPickerlDialog } from "@/components/vehicles/RecordPickerlDialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useWorkOrderDetailActionBinding } from "./hooks/useWorkOrderDetailActionBinding";
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 export function WorkshopOrderTyreSetsEmbed({ vehicleId, swapOrder }: { vehicleId: string; swapOrder?: SwapOrder }) {
   return (
@@ -281,6 +282,7 @@ function OrderContextColumn({
 function OrderBelowSections({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
   return (
     <>
+      <RecordTasksCard type="workshop_order" id={order.id} />
       <VehicleIdentityBanner vehicleId={order.vehicle.id} />
       <OrderMeasurementsGroup
         orderId={order.id}

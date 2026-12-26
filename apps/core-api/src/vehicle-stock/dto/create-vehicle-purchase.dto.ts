@@ -140,6 +140,19 @@ export class CreateVehiclePurchaseDto {
   @MaxLength(100)
   seller_invoice_number?: string | null;
 
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @MaxVehiclePrice()
+  contained_nova_amount?: number | null;
+
   @ApiPropertyOptional({ enum: ['USED', 'NEW', 'DEMO'] })
   @IsOptional()
   @IsIn(['USED', 'NEW', 'DEMO'])

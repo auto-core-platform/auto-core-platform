@@ -153,7 +153,7 @@ function usePurchaseOrderActionParams(
 }
 
 function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
-  const { data: unbilledItems = [] } = useUnbilledReceipts(po?.vendor_id);
+  const { data: unbilledItems = [] } = useUnbilledReceipts(po?.vendor_id, undefined, { purchaseOrderId: po?.id });
   return unbilledItems.filter(
     (item) => item.purchaseOrderNumber === po?.order_number,
   ).length;

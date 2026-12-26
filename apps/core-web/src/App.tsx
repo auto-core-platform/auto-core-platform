@@ -24,6 +24,7 @@ import { TenantContextMismatchDialog } from '@/components/shell/TenantContextMis
 import { PushLinkGate, useShellPush, useSignOutRequest, useTenantSwitch } from '@/components/shell/use-shell-push'
 import { MechanicShell } from '@/components/shell/MechanicShell'
 import { TyreLabelScanHost } from '@/features/tyre-qr/TyreLabelScanHost'
+import { StaffTaskDialogGate } from '@/components/tasks/StaffTaskDialogGate'
 import { shellSwitchSiteFailedMessage } from '@/lib/shell-session-toasts'
 import type { components } from '@/api/generated/openapi'
 import { restoreShownTenant, useAuthSession, useSwitchTenant, type AuthSession, type AuthSessionMembership, type AuthSessionTenant } from '@/api/auth-session'
@@ -212,6 +213,7 @@ function AppShell({
 
               <GlobalSearchHost open={searchOpen} onOpenChange={setSearchOpen} />
               <TyreLabelScanHost />
+              <StaffTaskDialogGate />
               <EntityActionConfirmHost />
               <SavedViewRenameHost />
               <IosInstallHint />

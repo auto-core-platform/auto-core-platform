@@ -34,6 +34,7 @@ import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
 import { InvoiceHandoverCard } from './InvoiceHandoverCard'
+import { EInvoiceDocumentCard } from '@/components/e-invoice/EInvoiceDocumentCard'
 import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
 import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
@@ -45,6 +46,7 @@ import { InvoiceOverdueBadge } from './InvoiceOverdueBadge'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { invoiceDisplayTitle } from './invoice-display-title'
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 const formatDate = (value: string) => formatDateShort(value)
 
@@ -251,6 +253,10 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
 
       <InvoiceHandoverCard invoice={invoice} />
 
+      {invoice.has_e_invoice ? (
+        <EInvoiceDocumentCard parent="invoices" id={invoice.id} number={invoice.invoice_number ?? invoice.id} />
+      ) : null}
+
       <CreditNoteRequestsCard requests={creditNotes.context?.requests} />
 
       <RelatedCreditNotesCard creditContext={creditNotes.context} />
@@ -278,6 +284,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           <InvoiceLineItemsCard invoice={invoice} remainingLines={creditNotes.context?.remainingLines} />
         </div>
       </div>
+
+      <RecordTasksCard type="invoice" id={invoice.id} />
     </div>
   )
 }

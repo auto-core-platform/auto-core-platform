@@ -9,7 +9,7 @@ import {
   createAutosignPrivacyPageActions,
   createAutosignPrivacyVersionActions,
 } from '../autosign-privacy-actions'
-import { createEInvoiceActivationAction } from '../e-invoice-actions'
+import { createEInvoiceActivationAction, createEInvoiceDocumentActions } from '../e-invoice-actions'
 import { createFinancePeriodUnlockAction } from '../finance-period-unlock-actions'
 import { createImportJobRowActions } from '../import-job-row-actions'
 import { createPlatformTenantMemberActions } from '../platform-tenant-member-actions'
@@ -25,6 +25,8 @@ export const registeredSettingsActions = () => [
   ...createAutosignPrivacyPageActions(tSettings),
   ...createAutosignPrivacyVersionActions(tSettings),
   createEInvoiceActivationAction(((key: string) => key) as TFunction<'common'>),
+  ...Object.values(createEInvoiceDocumentActions(((key: string) => key) as TFunction<'common'>, 'invoices')),
+  ...Object.values(createEInvoiceDocumentActions(((key: string) => key) as TFunction<'common'>, 'credit-notes')),
   createFinancePeriodUnlockAction(tSettings),
   ...createImportJobRowActions(tSettings),
   ...Object.values(createPlatformTenantMemberActions(tPlatform)),

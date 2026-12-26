@@ -107,6 +107,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.partsRequisition.deleteMany(),
   },
   {
+    table: 'vehicle_nova_entries',
+    clean: (p) => p.vehicleNovaEntry.deleteMany(),
+  },
+  {
     table: 'vehicle_purchase_payments',
     clean: (p) => p.vehiclePurchasePayment.deleteMany(),
   },
@@ -335,6 +339,12 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'cash_register_users',
     clean: (p) => p.cashRegisterUser.deleteMany(),
+  },
+  { table: 'register_exports', clean: (p) => p.registerExport.deleteMany() },
+  { table: 'register_receipts', clean: (p) => p.registerReceipt.deleteMany() },
+  {
+    table: 'fiscal_provider_accounts',
+    clean: (p) => p.fiscalProviderAccount.deleteMany(),
   },
   { table: 'cash_registers', clean: (p) => p.cashRegister.deleteMany() },
   {
@@ -583,6 +593,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'revenue_groups', clean: (p) => p.revenueGroup.deleteMany() },
   { table: 'finance_settings', clean: (p) => p.financeSettings.deleteMany() },
   {
+    table: 'e_invoice_channel_approvals',
+    clean: (p) => p.eInvoiceChannelApproval.deleteMany(),
+  },
+  {
     table: 'e_invoice_release_evidence',
     clean: (p) => p.eInvoiceReleaseEvidence.deleteMany(),
   },
@@ -653,6 +667,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'customer_dunning_blocks',
     clean: (p) => p.customerDunningBlock.deleteMany(),
+  },
+  {
+    table: 'staff_tasks',
+    clean: (p) => p.staffTask.deleteMany(),
   },
   {
     table: 'customer_notes',

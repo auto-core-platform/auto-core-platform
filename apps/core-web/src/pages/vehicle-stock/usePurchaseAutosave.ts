@@ -8,11 +8,15 @@ import {
 } from '@/api/vehicle-stock'
 import { scheduleWhenDatesValid } from '@/components/ui/date-guard'
 import { getErrorMessage } from '@/lib/error-utils'
+import { containedNovaPatch } from './contained-nova'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 
 /** An update leaves a missing key unchanged, so an emptied optional field is sent as `null`. */
-function toPurchasePatch(payload: CreateVehiclePurchaseInput): PatchVehiclePurchaseInput {
+function toPurchasePatch(
+  { contained_nova_amount, ...payload }: CreateVehiclePurchaseInput,
+  lastSaved: string | null,
+): PatchVehiclePurchaseInput {
   return {
     ...payload,
     plate: payload.plate ?? null,
@@ -25,6 +29,7 @@ function toPurchasePatch(payload: CreateVehiclePurchaseInput): PatchVehiclePurch
     power_kw: payload.power_kw ?? null,
     tax_basis: payload.tax_basis ?? null,
     seller_invoice_number: payload.seller_invoice_number ?? null,
+    ...containedNovaPatch(contained_nova_amount, lastSaved),
   }
 }
 
@@ -66,10 +71,10 @@ function usePurchaseStore() {
   const createdId = useRef('')
 
   return useCallback(
-    async (data: CreateVehiclePurchaseInput, { purchaseId, onCreated }: Options, onStored: () => void) => {
+    async (data: CreateVehiclePurchaseInput, { purchaseId, onCreated, lastSavedSerialized }: Options, onStored: () => void) => {
       const id = purchaseId || createdId.current
       if (id) {
-        await updatePurchase({ id, data: toPurchasePatch(data) })
+        await updatePurchase({ id, data: toPurchasePatch(data, lastSavedSerialized.current) })
         onStored()
         return
       }

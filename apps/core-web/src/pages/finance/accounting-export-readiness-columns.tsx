@@ -42,6 +42,14 @@ function exportedText(row: AccountingExportReadinessDocument, t: TFunction<'fina
     : t('accountingExportReadiness.exportStatus.NOT_EXPORTED')
 }
 
+/** A payment row repairs the lines of its invoice, not itself. */
+export function backfillTargetOf(
+  row: AccountingExportReadinessDocument,
+  blocker: AccountingExportReadinessDocument['blockers'][number],
+): BackfillTarget {
+  return { id: blocker.lines?.[0]?.invoiceId ?? row.id, number: row.number }
+}
+
 /** Columns of the readiness table: document, reasons and status first so they stay visible on a tablet; site is hidden on tablets only and stays in the CSV. */
 export function useReadinessColumns(
   legalEntityId: string,
@@ -117,7 +125,7 @@ export function useReadinessColumns(
                       }}
                     >
                       <BackfillButton
-                        onClick={() => onBackfill({ id: row.original.id, number: row.original.number })}
+                        onClick={() => onBackfill(backfillTargetOf(row.original, blocker))}
                       />
                     </div>
                   ) : null}

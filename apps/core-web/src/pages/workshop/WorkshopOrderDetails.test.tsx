@@ -38,6 +38,7 @@ import { registerGermanUiForTests } from "@/test/german-ui";
 
 registerGermanUiForTests();
 
+vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock("@/api/client", () => ({
   API_BASE_URL: "http://127.0.0.1:3000",
   fetchWithAuth: vi.fn(),
