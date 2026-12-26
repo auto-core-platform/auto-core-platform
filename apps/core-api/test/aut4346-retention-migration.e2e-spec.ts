@@ -18,7 +18,7 @@ const SOURCE = 'synthetic-legacy';
 const STATEMENTS = readFileSync(
   resolve(
     process.cwd(),
-    'prisma/migrations/20270101130000_aut4346_retention_by_country/migration.sql',
+    'prisma/migrations/20270102130000_aut4346_retention_by_country/migration.sql',
   ),
   'utf8',
 )

@@ -45,7 +45,7 @@ Checked at [gesetze-im-internet.de](https://www.gesetze-im-internet.de) on 2026-
 3. Invoices, credit memos and open items are booking vouchers. Service orders, quotes, warranty claims, service contracts, tyre orders and history summaries are business letters. So a German imported order is now kept 6 years instead of 7.
 4. Sent estimates of an invoiced order are kept like a booking voucher. Dunning notices too.
 5. The stored date is the earliest end. Nothing may be deleted automatically because of it.
-6. Migration `20270101130000_aut4346_retention_by_country` recalculates imported documents and invoiced estimate versions.
+6. Migration `20270102130000_aut4346_retention_by_country` recalculates imported documents and invoiced estimate versions.
 
 ## Readers of `retain_until`
 
