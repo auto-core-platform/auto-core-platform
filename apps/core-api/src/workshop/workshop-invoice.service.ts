@@ -47,7 +47,10 @@ export class WorkshopInvoiceService {
     );
   }
 
-  async createInvoiceFromOrder(orderId: string) {
+  async createInvoiceFromOrder(
+    orderId: string,
+    recallBillingConfirmed?: boolean,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const order = await this.prisma.workshopOrder.findFirst({
@@ -59,6 +62,10 @@ export class WorkshopInvoiceService {
         'Stock-prep workshop orders cannot be invoiced to a customer',
       );
     }
-    return this.invoicesService.createDraftInvoice(orderId);
+    return this.invoicesService.createDraftInvoice(
+      orderId,
+      undefined,
+      recallBillingConfirmed,
+    );
   }
 }

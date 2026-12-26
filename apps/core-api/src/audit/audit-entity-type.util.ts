@@ -77,6 +77,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'PrivacyDeclarationTemplateVersion',
   'ScannerIntegration',
   'SignatureRequest',
+  'StaffTask',
   'TenantApiKey',
   'TyreSet',
   'VehicleNotice',

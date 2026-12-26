@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import { mockNoEmployees } from './utils/mock-employees'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -46,6 +47,7 @@ async function mockDraftSale(page: Page, figures: Record<string, unknown>, waive
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, vehicle))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => json(route, {}))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
@@ -197,6 +199,7 @@ test('WHEN the waiver is refused THEN the error is shown and the sale stays marg
 
 test('WHEN a demo car is in stock THEN "Verkaufen" is enabled', async ({ page }, testInfo) => {
   await mockDraftSale(page, standardFigures)
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
     json(route, { ...vehicle, inventory_role: 'DEMO' }),
   )
@@ -257,6 +260,28 @@ test.describe('Vehicle sale positions (AUT-4545)', () => {
     await expect(dialog.getByRole('combobox', { name: s.lines.target })).toBeVisible()
     await expectNoPageScroll(page)
     await testInfo.attach('sale-position-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('Vehicle sale internal order (AUT-4551)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN a position of an open order is removed THEN the sale asks what happens to it', async ({ page }, testInfo) => {
+    const order = { id: 'wo-1', order_number: 'WO-2026-0007', open: true }
+    await mockDraftSale(page, {
+      ...soldWithPositions,
+      open_internal_order: { id: order.id, order_number: order.order_number },
+      lines: soldWithPositions.lines.map((line) => (line.id === 'wheels' ? { ...line, internal_order: order } : line)),
+    })
+    await page.goto(`/vehicle-stock/sales/${SALE_ID}`)
+
+    await page.getByRole('button', { name: 'Winterräder auf Alufelgen 17 Zoll entfernen' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('radio', { name: s.lines.internalOrder.remove })).toBeVisible()
+    await expect(dialog.getByRole('radio', { name: s.lines.internalOrder.keep })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: s.lines.remove })).toBeDisabled()
+    await expectNoPageScroll(page)
+    await testInfo.attach('sale-remove-position-on-order-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 

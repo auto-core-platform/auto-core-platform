@@ -27,6 +27,7 @@ import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/l
 import { TaskLineItemsFooter } from '@/components/workshop/TaskLineItemsFooter'
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
+import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
@@ -714,6 +715,7 @@ function TaskRowDetails({
       <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
 
       <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
+      <TaskRecallPayerNote workshopOrderId={workshopOrderId} task={task} />
 
       <div className='space-y-2'>
         <div className='text-sm font-semibold'>{t('taskList.mechanicNotes')}</div>

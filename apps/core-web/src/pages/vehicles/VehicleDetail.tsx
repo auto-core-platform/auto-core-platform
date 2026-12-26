@@ -33,6 +33,7 @@ import { VehicleOrderTabs } from './VehicleOrderTabs'
 import { VehiclePartiesSection } from './VehiclePartiesSection'
 import { useChangeCustomer } from './useVehicleDetailMutations'
 import { getVehicleTitle, type VehicleDetailResponse } from './vehicle-detail-model'
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const { t } = useTranslation('vehicles')
@@ -118,6 +119,8 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         <VehiclePartiesSection vehicleId={vehicle.id} vehicleCustomer={vehicle.customer ?? null} />
         <VehicleOpenDueDates dueDates={vehicle.open_due_dates ?? []} />
       </div>
+
+      <RecordTasksCard type='vehicle' id={vehicle.id} />
 
       <VehicleFilePhotos vehicle={vehicle} />
 

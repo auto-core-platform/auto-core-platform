@@ -53,6 +53,31 @@
     "de": "Die Freigabenachweise für die E-Rechnung fehlen oder sind veraltet.",
     "public": true
   },
+  "E_INVOICE_NOT_READY": {
+    "en": "The e-invoice is not archived and verified yet.",
+    "de": "Die E-Rechnung ist noch nicht geprüft archiviert.",
+    "public": true
+  },
+  "E_INVOICE_DELIVERY_BLOCKED": {
+    "en": "E-mail delivery is blocked until the approvals are current.",
+    "de": "Der Versand ist gesperrt, bis die Freigaben aktuell sind.",
+    "public": true
+  },
+  "E_INVOICE_RECIPIENT_INVALID": {
+    "en": "The billed customer needs a valid e-mail address.",
+    "de": "Der Rechnungsempfänger braucht eine gültige E-Mail-Adresse.",
+    "public": true
+  },
+  "E_INVOICE_DELIVERY_KEY_CONFLICT": {
+    "en": "This request was already used for another delivery.",
+    "de": "Diese Anfrage wurde schon für einen anderen Versand genutzt.",
+    "public": true
+  },
+  "E_INVOICE_IDEMPOTENCY_KEY_REQUIRED": {
+    "en": "Please send the request again.",
+    "de": "Bitte die Anfrage erneut senden.",
+    "public": true
+  },
   "E_INVOICE_ADDRESS_INCOMPLETE": {
     "en": "Enter both the electronic address and its scheme.",
     "de": "Bitte elektronische Adresse und Schema zusammen angeben.",
@@ -253,6 +278,11 @@
     "en": "Margin scheme seller country unsupported.",
     "de": "Margenregelung: Verkäuferland wird nicht unterstützt.",
     "public": false
+  },
+  "RECALL_BILLING_CONFIRMATION_REQUIRED": {
+    "en": "Recall work is normally paid by the manufacturer. Confirm to bill the customer.",
+    "de": "Rückrufarbeiten zahlt normalerweise der Hersteller. Bitte bestätigen, um sie dem Kunden zu verrechnen.",
+    "public": true
   },
   "SELLER_IDENTITY_INCOMPLETE": {
     "en": "Business details are incomplete for send. Complete them.",

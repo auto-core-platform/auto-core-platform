@@ -180,4 +180,17 @@ export class PatchVehiclePurchaseDto {
   @IsOptional()
   @IsUUID()
   expectedSiteId?: string;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @MaxVehiclePrice()
+  contained_nova_amount?: number | null;
 }

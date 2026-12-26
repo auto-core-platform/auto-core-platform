@@ -1,6 +1,8 @@
+import { toast } from 'sonner'
 import { describe, expect, it, vi } from 'vitest'
 import { executeCreateDraftInvoice, executeIssueInvoiceWithDiscounts } from './useWorkshopCheckout.logic'
 import { requestExtraWork } from '@/features/workshop/extra-work'
+import { RecallBillingCancelled } from '@/features/workshop/recall-billing'
 import type { Invoice } from '@/api/types'
 
 vi.mock('@/features/workshop/extra-work', async (importOriginal) => ({
@@ -59,6 +61,17 @@ describe('executeCreateDraftInvoice estimate gate (AUT-2023)', () => {
     expect(request.conflict.currentGross).toBe('611.88')
     request.resume()
     expect(retry).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('executeCreateDraftInvoice recall question (AUT-4590)', () => {
+  it('creates nothing and shows no error once the user cancels', async () => {
+    const error = vi.spyOn(toast, 'error')
+    const mutateAsync = vi.fn().mockRejectedValue(new RecallBillingCancelled())
+
+    await expect(executeCreateDraftInvoice('order-1', { mutateAsync })).resolves.toBeNull()
+
+    expect(error).not.toHaveBeenCalled()
   })
 })
 

@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import { HEADERS_METADATA } from '@nestjs/common/constants.js';
+import type { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
 import { InvoicesController } from '../invoices/invoices.controller.js';
 import type { InvoicePdfService } from '../invoices/invoice-pdf.service.js';
 import type { InvoicePreviewService } from '../invoices/invoice-preview.service.js';
@@ -57,6 +58,7 @@ describe('WarrantyClaimController', () => {
       {} as unknown as InvoicePdfService,
       {} as unknown as InvoicePreviewService,
       {} as unknown as OrderCostBearerSummaryService,
+      {} as unknown as EInvoiceArchiveReader,
     );
     const warrantyHeaders = Reflect.getMetadata(
       HEADERS_METADATA,

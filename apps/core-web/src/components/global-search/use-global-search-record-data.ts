@@ -168,7 +168,9 @@ function listInvoiceId(recordRef: GlobalSearchRecordRef | null, enabled: boolean
 
 function usePurchaseOrderPaletteData(purchaseOrderId: string) {
   const purchaseOrderQuery = usePurchaseOrder(purchaseOrderId)
-  const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id)
+  const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id, undefined, {
+    purchaseOrderId: purchaseOrderQuery.data?.id,
+  })
   // AUT-4579: an order sent by file offers neither send nor mark as sent.
   const orderFilesQuery = useOrderFiles(purchaseOrderId)
   const perFile = orderFilesQuery.data?.perFile === true

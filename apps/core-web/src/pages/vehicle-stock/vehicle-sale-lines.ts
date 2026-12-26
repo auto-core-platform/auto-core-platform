@@ -44,3 +44,14 @@ export function confirmedLines(sale: Pick<VehicleSale, 'lines'> | undefined): Co
     total_gross: Number(line.total_gross),
   }))
 }
+
+/** The number of the open internal order the positions are on, or null. */
+export function openOrderNumber(lines: VehicleSale['lines']): string | null {
+  return lines?.find((line) => line.internal_order?.open)?.internal_order?.order_number ?? null
+}
+
+/** Whether a position still has to go on the internal order: fitting, or an accessory from the parts store. */
+export function awaitsInternalOrder(line: NonNullable<VehicleSale['lines']>[number]): boolean {
+  if (line.internal_order) return false
+  return line.line_type === 'FITTING' || (line.line_type === 'ACCESSORY' && Boolean(line.catalog_item_id))
+}

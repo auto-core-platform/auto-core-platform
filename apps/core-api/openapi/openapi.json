@@ -3516,6 +3516,22 @@
             }
           },
           {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "purchaseOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "vendorId",
             "required": true,
             "in": "path",
@@ -6845,6 +6861,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRecallBillingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -15569,6 +15595,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRecallBillingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -20768,6 +20804,18 @@
             }
           },
           {
+            "name": "internal_order",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "remove",
+                "keep"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "lineId",
             "required": true,
             "in": "path",
@@ -20778,6 +20826,80 @@
         ],
         "responses": {
           "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/accessories": {
+      "get": {
+        "operationId": "VehicleSaleController_searchAccessories",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleSaleAccessoryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/internal-order": {
+      "post": {
+        "operationId": "VehicleSaleController_createInternalOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleSaleInternalOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
             "description": ""
           }
         },
@@ -21969,6 +22091,140 @@
         "summary": "Cancel (storno) a booked external cost entry",
         "tags": [
           "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/nova-status": {
+      "get": {
+        "operationId": "VehicleNovaStatusController_get",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNovaStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "NoVA status and history of a stock car",
+        "tags": [
+          "vehicle-nova-status"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleNovaStatusController_record",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/RecordVehicleNovaStatusDto"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "file": {
+                        "type": "string",
+                        "format": "binary",
+                        "description": "PDF, JPG or PNG, at most 10 MB; only with PAID"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNovaStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-nova-status"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/nova-status/{entryId}/document": {
+      "get": {
+        "operationId": "VehicleNovaStatusController_downloadDocument",
+        "parameters": [
+          {
+            "name": "entryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-nova-status"
         ]
       }
     },
@@ -24781,6 +25037,260 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceEInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice": {
+      "get": {
+        "operationId": "InvoiceEInvoiceController_getStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice/artifacts/{kind}": {
+      "get": {
+        "operationId": "InvoiceEInvoiceController_getArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "xml",
+                "hybrid"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/invoices/{id}/e-invoice/deliveries": {
+      "post": {
+        "operationId": "InvoiceEInvoiceController_createDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEInvoiceDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceDeliveryAcceptedDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice": {
+      "get": {
+        "operationId": "CreditNoteEInvoiceController_getStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice/artifacts/{kind}": {
+      "get": {
+        "operationId": "CreditNoteEInvoiceController_getArtifact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "xml",
+                "hybrid"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/credit-notes/{id}/e-invoice/deliveries": {
+      "post": {
+        "operationId": "CreditNoteEInvoiceController_createDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEInvoiceDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EInvoiceDeliveryAcceptedDto"
                 }
               }
             }
@@ -29180,6 +29690,309 @@
         "summary": "Set or release the legal hold (audited)",
         "tags": [
           "LegacyDocument"
+        ]
+      }
+    },
+    "/api/tasks/mine": {
+      "get": {
+        "operationId": "StaffTaskController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStaffTasksResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/assignees": {
+      "get": {
+        "operationId": "StaffTaskController_assignees",
+        "parameters": [
+          {
+            "name": "task_id",
+            "required": false,
+            "in": "query",
+            "description": "List the people of the site of this task.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskAssigneesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/notices": {
+      "get": {
+        "operationId": "StaffTaskController_notices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskNoticeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/notices/read": {
+      "post": {
+        "operationId": "StaffTaskController_markNoticesRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskNoticeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "StaffTaskController_listForRecord",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoice_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sales_order_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_sale_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshop_order_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      },
+      "post": {
+        "operationId": "StaffTaskController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/take": {
+      "post": {
+        "operationId": "StaffTaskController_take",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/result": {
+      "post": {
+        "operationId": "StaffTaskController_recordResult",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffTaskResultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/assign": {
+      "post": {
+        "operationId": "StaffTaskController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignStaffTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
         ]
       }
     },
@@ -38601,6 +39414,214 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/finanzonline": {
+      "put": {
+        "operationId": "CashRegisterController_saveFinanzOnlineUser",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinanzOnlineUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinanzOnlineStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: send the FinanzOnline register user to the provider (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/setup": {
+      "post": {
+        "operationId": "CashRegisterController_setUpCashRegister",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: set up the register at the provider and check the start receipt; safe to repeat (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/decommission": {
+      "post": {
+        "operationId": "CashRegisterController_decommissionCashRegister",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashRegisterDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: take a register out of use for good (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/receipts": {
+      "get": {
+        "operationId": "CashRegisterController_listRegisterReceipts",
+        "parameters": [
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegisterReceiptDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: receipts the provider created for a register (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-registers/{registerId}/receipts/{receiptId}/printed": {
+      "post": {
+        "operationId": "CashRegisterController_markRegisterReceiptPrinted",
+        "parameters": [
+          {
+            "name": "receiptId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "registerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterReceiptDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Austria: record the print of a receipt (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/sites/{siteId}/cash-registers/limits": {
       "put": {
         "operationId": "CashRegisterAccessController_updateLimits",
@@ -47028,6 +48049,11 @@
           "purchaseOrderNumber": {
             "type": "string"
           },
+          "siteName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Site of the order; null for orders without a site."
+          },
           "catalogItemId": {
             "type": "string"
           },
@@ -47057,6 +48083,7 @@
           "purchaseOrderItemId",
           "purchaseOrderId",
           "purchaseOrderNumber",
+          "siteName",
           "catalogItemId",
           "catalogItemName",
           "quantityReceived",
@@ -52525,6 +53552,10 @@
             "type": "string",
             "example": "RE-D-1042"
           },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
+          },
           "status": {
             "allOf": [
               {
@@ -52984,6 +54015,10 @@
             "type": "string",
             "example": "RE-D-1042"
           },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
+          },
           "status": {
             "allOf": [
               {
@@ -53276,12 +54311,20 @@
             "type": "string",
             "nullable": true,
             "description": "Net value of internal work: no invoice."
+          },
+          "recall_tasks_without_payer": {
+            "description": "AUT-4590: recall tasks whose cost bearer has no payer set up.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "split_invoicing",
           "groups",
-          "internal_net"
+          "internal_net",
+          "recall_tasks_without_payer"
         ]
       },
       "CreateDraftInvoiceDto": {
@@ -53295,6 +54338,10 @@
             "type": "string",
             "maxLength": 500,
             "description": "AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer."
+          },
+          "recallBillingConfirmed": {
+            "type": "boolean",
+            "description": "AUT-4590: bill recall work to the customer although the manufacturer normally pays."
           }
         },
         "required": [
@@ -53349,6 +54396,10 @@
           "draft_number": {
             "type": "string",
             "example": "RE-D-1042"
+          },
+          "has_e_invoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "status": {
             "allOf": [
@@ -53640,6 +54691,15 @@
             "items": {
               "$ref": "#/components/schemas/UpdateInvoiceDiscountLineDto"
             }
+          }
+        }
+      },
+      "ConfirmRecallBillingDto": {
+        "type": "object",
+        "properties": {
+          "recallBillingConfirmed": {
+            "type": "boolean",
+            "description": "Bill recall work to the customer although the manufacturer normally pays."
           }
         }
       },
@@ -54427,6 +55487,7 @@
               "vehicle_notice",
               "loaner_booking",
               "customer_note",
+              "task",
               "audit"
             ]
           },
@@ -66901,6 +67962,10 @@
             "type": "string",
             "nullable": true
           },
+          "from_recall": {
+            "type": "boolean",
+            "description": "AUT-4590: created from a recall or service campaign, so the manufacturer normally pays."
+          },
           "line_items": {
             "type": "array",
             "items": {
@@ -73702,6 +74767,11 @@
             "nullable": true,
             "maxLength": 100
           },
+          "contained_nova_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT."
+          },
           "inventory_role": {
             "type": "string",
             "enum": [
@@ -73841,6 +74911,11 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          },
+          "contained_nova_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "AUT-4568: NoVA contained in the purchase price; Austrian sites only, never changes price or margin VAT."
           }
         }
       },
@@ -74650,6 +75725,11 @@
             "type": "number",
             "description": "Gross unit price. A discount is entered as a positive amount."
           },
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Accessory only: the article of the parts store."
+          },
           "discount_target_line_id": {
             "type": "string",
             "format": "uuid",
@@ -74676,6 +75756,51 @@
             "type": "number"
           }
         }
+      },
+      "VehicleSaleAccessoryDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "free_stock": {
+            "type": "string",
+            "description": "Free (unreserved) stock of the sale’s site.",
+            "example": "2"
+          },
+          "unit_price_gross": {
+            "type": "string",
+            "description": "Gross sales price for the buyer of this sale.",
+            "example": "595.00"
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "sku",
+          "name",
+          "free_stock",
+          "unit_price_gross"
+        ]
+      },
+      "CreateVehicleSaleInternalOrderDto": {
+        "type": "object",
+        "properties": {
+          "task_title": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Title of the task on the internal order, in the language of the user."
+          }
+        },
+        "required": [
+          "task_title"
+        ]
       },
       "SetVehicleSaleMarginWaiverDto": {
         "type": "object",
@@ -74787,6 +75912,13 @@
             "enum": [
               "PAID_BACK",
               "CUSTOMER_CREDIT"
+            ]
+          },
+          "internal_order_resolution": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "keep"
             ]
           }
         },
@@ -76023,6 +77155,131 @@
         "required": [
           "amount",
           "category"
+        ]
+      },
+      "VehicleNovaEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "paid_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "amount": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PURCHASE",
+              "OWN_SALE",
+              "DEALER_REGISTRATION",
+              "MANUAL"
+            ],
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "document_filename": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "paid_on",
+          "amount",
+          "source",
+          "reason",
+          "document_filename",
+          "created_at",
+          "created_by_name"
+        ]
+      },
+      "VehicleNovaStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "entries": {
+            "description": "Newest first; the first entry is the current status.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleNovaEntryDto"
+            }
+          }
+        },
+        "required": [
+          "status",
+          "entries"
+        ]
+      },
+      "RecordVehicleNovaStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "NOT_PAID",
+              "PAID",
+              "EXEMPT"
+            ]
+          },
+          "paid_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "PURCHASE",
+              "OWN_SALE",
+              "DEALER_REGISTRATION",
+              "MANUAL"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "VehicleMediaDto": {
@@ -79553,6 +80810,112 @@
           }
         }
       },
+      "EInvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "rule_id",
+          "created_at"
+        ]
+      },
+      "EInvoiceStatusDto": {
+        "type": "object",
+        "properties": {
+          "structured": {
+            "type": "boolean"
+          },
+          "profile_code": {
+            "type": "string"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verified_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "delivery_blocker": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipient_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "recipient_email": {
+            "type": "string",
+            "nullable": true
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EInvoiceDeliveryDto"
+            }
+          }
+        },
+        "required": [
+          "structured"
+        ]
+      },
+      "CreateEInvoiceDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "EMAIL"
+            ]
+          },
+          "recipient_customer_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "recipient_customer_id"
+        ]
+      },
+      "EInvoiceDeliveryAcceptedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ]
+      },
       "CreditNoteStatus": {
         "type": "string",
         "enum": [
@@ -79633,6 +80996,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "hasEInvoice": {
+            "type": "boolean",
+            "description": "Only on the detail read."
           },
           "originalInvoiceId": {
             "type": "string"
@@ -85170,6 +86537,450 @@
         "required": [
           "legal_hold"
         ]
+      },
+      "StaffTaskLinkDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "vehicle",
+              "workshop_order",
+              "invoice",
+              "sales_order",
+              "vehicle_sale"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ]
+      },
+      "StaffTaskResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TASK",
+              "CALLBACK"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "DONE"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "due_on": {
+            "type": "string",
+            "example": "2026-05-04"
+          },
+          "due_time": {
+            "type": "string",
+            "nullable": true
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "OVERDUE",
+              "TODAY",
+              "LATER"
+            ]
+          },
+          "assignee_member_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "TECH",
+              "SALES",
+              "DEMO",
+              "ACCOUNTING"
+            ],
+            "nullable": true
+          },
+          "can_take": {
+            "type": "boolean",
+            "description": "The caller can take this untaken task of their role."
+          },
+          "can_work": {
+            "type": "boolean",
+            "description": "The caller can record a result."
+          },
+          "can_reassign": {
+            "type": "boolean",
+            "description": "The caller can give the task to someone else."
+          },
+          "other_site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the site of the task, if it is not the active one."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskLinkDto"
+            }
+          },
+          "hidden_links": {
+            "type": "number",
+            "description": "Linked records the caller may not see."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "call_attempts": {
+            "type": "number"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NOT_REACHED",
+              "DONE"
+            ],
+            "nullable": true
+          },
+          "is_new": {
+            "type": "boolean",
+            "description": "The assignment notice has not been seen by the caller."
+          },
+          "away_reason": {
+            "type": "string",
+            "enum": [
+              "LEFT",
+              "ABSENT"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "priority",
+          "status",
+          "text",
+          "due_on",
+          "due_time",
+          "bucket",
+          "assignee_member_id",
+          "assignee_name",
+          "assignee_role",
+          "can_take",
+          "can_work",
+          "can_reassign",
+          "other_site_name",
+          "links",
+          "hidden_links",
+          "phone",
+          "call_attempts",
+          "result",
+          "is_new",
+          "away_reason"
+        ]
+      },
+      "StaffTaskFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "GEWAEHRLEISTUNG_SALE",
+              "ESTIMATE_VERSION"
+            ]
+          },
+          "follow_up_on": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "OVERDUE",
+              "TODAY",
+              "LATER"
+            ]
+          },
+          "link": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffTaskLinkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "subject_type",
+          "follow_up_on",
+          "note",
+          "bucket",
+          "link"
+        ]
+      },
+      "MyStaffTasksResponseDto": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          },
+          "follow_ups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskFollowUpDto"
+            }
+          },
+          "for_reassignment": {
+            "description": "Managers only: open tasks of people who left or are absent.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          }
+        },
+        "required": [
+          "tasks",
+          "follow_ups",
+          "for_reassignment"
+        ]
+      },
+      "StaffTaskAssigneeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "TECH",
+              "SALES",
+              "DEMO",
+              "ACCOUNTING"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "StaffTaskAssigneesResponseDto": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskAssigneeDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OWNER",
+                "ADMIN",
+                "TECH",
+                "SALES",
+                "DEMO",
+                "ACCOUNTING"
+              ]
+            }
+          },
+          "me": {
+            "type": "string",
+            "nullable": true,
+            "description": "The member id of the caller."
+          }
+        },
+        "required": [
+          "members",
+          "roles",
+          "me"
+        ]
+      },
+      "StaffTaskNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "unread": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unread"
+        ]
+      },
+      "StaffTaskListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateStaffTaskDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "invoice_id": {
+            "type": "string"
+          },
+          "sales_order_id": {
+            "type": "string"
+          },
+          "vehicle_sale_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TASK",
+              "CALLBACK"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "due_on": {
+            "type": "string",
+            "example": "2026-05-04"
+          },
+          "due_time": {
+            "type": "string",
+            "example": "15:00"
+          },
+          "assignee_member_id": {
+            "type": "string"
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "SALES",
+              "ACCOUNTING"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "due_on"
+        ]
+      },
+      "StaffTaskResultDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NOT_REACHED",
+              "DONE"
+            ]
+          },
+          "due_on": {
+            "type": "string",
+            "description": "New day, required for NOT_REACHED."
+          },
+          "due_time": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "AssignStaffTaskDto": {
+        "type": "object",
+        "properties": {
+          "assignee_member_id": {
+            "type": "string",
+            "description": "Give the task to this member."
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "SALES",
+              "ACCOUNTING"
+            ],
+            "description": "Give the task to a role at the site."
+          }
+        }
       },
       "VehicleEquipmentOptionDto": {
         "type": "object",
@@ -96823,7 +98634,9 @@
             "type": "string",
             "enum": [
               "ACP_COUNTRY",
-              "ACP_VAT_RATE"
+              "ACP_VAT_RATE",
+              "ACP_REGISTER_NOT_READY",
+              "ACP_TEST_REGISTER"
             ],
             "nullable": true,
             "description": "Why ACP's own fiscalisation cannot take a cash or card payment for this invoice. Set on GET only."
@@ -97032,6 +98845,13 @@
           "name": {
             "type": "string"
           },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
           "serialNumber": {
             "type": "string",
             "nullable": true
@@ -97051,14 +98871,26 @@
               "OUTAGE",
               "DECOMMISSIONED"
             ]
+          },
+          "startCheck": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "OK",
+              "FAILED"
+            ],
+            "nullable": true,
+            "description": "Austria: FinanzOnline check of the start receipt; null before it exists."
           }
         },
         "required": [
           "id",
           "name",
+          "country",
           "serialNumber",
           "env",
-          "state"
+          "state",
+          "startCheck"
         ]
       },
       "CashLimitsDto": {
@@ -97088,7 +98920,20 @@
               "MODE"
             ],
             "nullable": true,
-            "description": "Why no register can be created: not a German site, or another fiscal mode."
+            "description": "Why no register can be created: no register for this country, or another fiscal mode."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "finanzOnlineVerifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Austria: when the provider last accepted the FinanzOnline register user."
           },
           "registers": {
             "type": "array",
@@ -97102,6 +98947,8 @@
         },
         "required": [
           "blocker",
+          "country",
+          "finanzOnlineVerifiedAt",
           "registers",
           "limits"
         ]
@@ -97117,6 +98964,108 @@
         },
         "required": [
           "name"
+        ]
+      },
+      "FinanzOnlineUserDto": {
+        "type": "object",
+        "properties": {
+          "participantId": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Participant ID (8-12)"
+          },
+          "userId": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "Web service user ID (5-12)"
+          },
+          "pin": {
+            "type": "string",
+            "writeOnly": true,
+            "description": "PIN (5-128)"
+          }
+        },
+        "required": [
+          "participantId",
+          "userId",
+          "pin"
+        ]
+      },
+      "FinanzOnlineStatusDto": {
+        "type": "object",
+        "properties": {
+          "verifiedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "verifiedAt"
+        ]
+      },
+      "RegisterReceiptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "INITIALIZATION",
+              "MONTHLY_CLOSE",
+              "YEARLY_CLOSE",
+              "DECOMMISSION",
+              "SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE"
+            ]
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "registerNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "receiptNumber": {
+            "type": "string"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "OK",
+              "FAILED"
+            ]
+          },
+          "qrCodeData": {
+            "type": "string",
+            "nullable": true
+          },
+          "printedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "companyName",
+          "registerName",
+          "registerNumber",
+          "receiptNumber",
+          "signedAt",
+          "check",
+          "qrCodeData",
+          "printedAt"
         ]
       },
       "CashRegisterUserDto": {

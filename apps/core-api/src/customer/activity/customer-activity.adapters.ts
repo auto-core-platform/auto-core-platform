@@ -33,6 +33,7 @@ export function createCustomerActivityAdapters(
     createVehicleNoticeAdapter(prisma),
     createLoanerBookingAdapter(prisma),
     createCustomerNoteAdapter(prisma),
+    createTaskAdapter(prisma),
     createAuditLogAdapter(prisma),
   ];
 }
@@ -522,6 +523,49 @@ function createAuditLogAdapter(
         summary: erased
           ? buildErasedAuditSummary(row)
           : buildRedactedAuditSummary(row),
+      }));
+    },
+  };
+}
+
+/** AUT-4521: finished tasks and callbacks of the customer; open ones are shown in their own card. */
+function createTaskAdapter(
+  prisma: PrismaService,
+): CustomerActivitySourceAdapter {
+  return {
+    type: 'task',
+    isPermitted: (access) => access.permissions.has('task.read'),
+    async fetchItems(ctx, cursor, take): Promise<CustomerActivityItem[]> {
+      const keyset = buildActivityKeysetClause('completed_at', 'task', cursor);
+      const rows = await prisma.staffTask.findMany({
+        where: combineWhere(
+          {
+            tenant_id: ctx.tenantId,
+            site_id: { in: [...ctx.authorizedSiteIds] },
+            customer_id: ctx.customerId,
+            status: 'DONE',
+            completed_at: { not: null },
+          },
+          keyset,
+        ),
+        orderBy: [{ completed_at: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          id: true,
+          text: true,
+          kind: true,
+          result: true,
+          completed_at: true,
+        },
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        type: 'task',
+        occurred_at: (row.completed_at as Date).toISOString(),
+        title: row.text,
+        ref_id: row.id,
+        ref_link: null,
+        summary: { kind: row.kind, result: row.result },
       }));
     },
   };
