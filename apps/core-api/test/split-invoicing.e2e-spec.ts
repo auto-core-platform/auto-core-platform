@@ -717,7 +717,39 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
       expect(await statusOf(orderId)).toBe('INVOICED');
     });
 
-    it('refuses a draft once the payer is reset or a warranty is stored later', async () => {
+    it('bills the open task to the already invoiced payer after its payer was reset', async () => {
+      const { orderId, manufacturer, insurer } = await twoPayerDrafts();
+      await issue(manufacturer.id);
+      const task = await taskOf(orderId, 'Task 2');
+      await patchTask(orderId, task.id, { payerCustomerId: null }).expect(200);
+      await asAdmin(api().delete(`/api/invoices/${insurer.id}`)).expect(200);
+
+      await createDraft(orderId).expect(201);
+      const invoices = await warrantyInvoices(orderId);
+      expect(invoices.map((i) => i.customer_id)).toEqual([
+        importerId,
+        importerId,
+      ]);
+      await issue(invoices.find((i) => i.id !== manufacturer.id)!.id);
+      expect(await statusOf(orderId)).toBe('INVOICED');
+    });
+
+    it('bills the open task to the insurer after a warranty moved the issued task to it too', async () => {
+      const { orderId, manufacturer, insurer } = await twoPayerDrafts();
+      await issue(manufacturer.id);
+      await runningInsurerWarranty(orderId);
+      await asAdmin(api().delete(`/api/invoices/${insurer.id}`)).expect(200);
+
+      await createDraft(orderId).expect(201);
+      const open = (await warrantyInvoices(orderId)).find(
+        (i) => i.status === 'DRAFT',
+      )!;
+      expect(open.customer_id).toBe(insurerId);
+      await issue(open.id);
+      expect(await statusOf(orderId)).toBe('INVOICED');
+    });
+
+    it('refuses a draft once a warranty is stored later', async () => {
       await putPayer({ payer_customer_id: importerId });
       const orderId = await completedOrder([
         { costBearer: 'WARRANTY', unitPrice: 100 },

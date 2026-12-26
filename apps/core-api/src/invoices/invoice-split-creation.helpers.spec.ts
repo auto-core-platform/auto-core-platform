@@ -580,6 +580,49 @@ describe('two payers of one cost bearer (AUT-4587)', () => {
     ).resolves.toEqual([]);
   });
 
+  const issuedToMaker = {
+    ...insurerDraft,
+    id: 'inv-maker',
+    status: InvoiceStatus.ISSUED,
+    customer_id: 'maker-1',
+  };
+
+  it.each([
+    ['the task was reset to the issued payer', undefined, 'maker-1', []],
+    [
+      'a warranty now proposes the other payer',
+      'insurer-1',
+      'insurer-1',
+      ['insurer-1'],
+    ],
+  ])(
+    'WHEN %s THEN the open task still gets an invoice',
+    async (_case, chosen, expected, providers) => {
+      const wo = order({
+        invoices: [issuedToMaker],
+        tasks: [warrantyTask('t1', 'w1'), warrantyTask('t2', 'w2', chosen)],
+      });
+      const { tx, run } = setup({
+        splitEnabled: true,
+        order: wo,
+        payers: [manufacturer],
+      });
+      tx.vehicleParty.findMany.mockResolvedValue(
+        providers.map((customer_id) => ({ customer_id })) as never,
+      );
+      await run();
+      expect(
+        tx.invoice.create.mock.calls.map(([arg]) => [
+          arg.data.customer_id,
+          arg.data.total_net.toFixed(2),
+        ]),
+      ).toEqual([[expected, '100.00']]);
+      await expect(
+        findUninvoicedBearers(tx as never, splitParams(wo)),
+      ).resolves.toEqual([CostBearer.WARRANTY]);
+    },
+  );
+
   it('WHEN the task no longer names the payer of the draft THEN the draft is refused', async () => {
     const wo = order({
       invoices: [insurerDraft],

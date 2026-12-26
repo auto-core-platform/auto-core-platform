@@ -5673,9 +5673,9 @@ model Invoice {
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
   @@unique([tenant_id, vehicle_sale_id])
   @@unique([tenant_id, legal_entity_id, id])
-  // AUT-640 (split-invoicing spec): at most one invoice per (order, cost bearer, payer) and billing round (AUT-4049);
-  // a cancelled invoice keeps its group, it is never recycled. NULL workshop_order_id (other sources) never collides.
-  @@unique([tenant_id, workshop_order_id, cost_bearer, customer_id, billing_round], map: "invoices_order_bearer_payer_round_key") // tenant-scoped
+  // AUT-640, AUT-4049: at most one DRAFT per (order, cost bearer, payer) and billing round: partial unique index
+  // `invoices_order_bearer_payer_round_draft_key` in migration SQL. After an issued invoice the payer can get
+  // another one for work that is still unbilled (AUT-4587).
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id, date])

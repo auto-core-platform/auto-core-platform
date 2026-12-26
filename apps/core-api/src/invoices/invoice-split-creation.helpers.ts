@@ -153,29 +153,29 @@ export function groupForPayer<
 }
 
 /**
- * Whether an invoice of the current round already stands for this group: it is made out to the group's
- * payer, or it carries one of its lines (the payer changed since). Another payer's invoice does not count.
- * An invoice that names no order line stands for the bearer while the bearer has one payer.
+ * Whether an invoice of the current round keeps the still unbilled lines of this group from getting a draft
+ * of their own. The customer is billed by one invoice per round. For warranty and goodwill only an open
+ * draft to the same payer does (regenerating it takes the lines over): after an issued one, the rest of the
+ * payer's work gets another invoice. An invoice naming no order line stands for a bearer with one payer.
  */
 function isGroupInvoiced(
   group: CostBearerLineGroup,
-  groups: CostBearerLineGroup[],
+  allGroups: CostBearerLineGroup[],
   order: WorkshopOrderForDraftInvoice,
 ): boolean {
-  const lineIds = new Set(group.lines.map((line) => line.id));
   const onlyPayer =
-    groups.filter((other) => other.costBearer === group.costBearer).length ===
-    1;
+    allGroups.filter((other) => other.costBearer === group.costBearer)
+      .length === 1;
   return invoicesOfCurrentRound(order).some((invoice) => {
     const bearer = invoice.cost_bearer ?? CostBearer.CUSTOMER;
     if (bearer !== group.costBearer) return false;
-    if (groupForPayer([group], bearer, invoice.customer_id)) return true;
-    const billed = (invoice.items ?? []).flatMap(
-      (item) => item.workshop_task_line_item_id ?? [],
+    if (bearer === CostBearer.CUSTOMER) return true;
+    const samePayer = !!groupForPayer([group], bearer, invoice.customer_id);
+    const namesLines = (invoice.items ?? []).some(
+      (item) => item.workshop_task_line_item_id,
     );
-    return billed.length === 0
-      ? onlyPayer
-      : billed.some((id) => lineIds.has(id));
+    if (!namesLines) return onlyPayer || samePayer;
+    return samePayer && invoice.status === InvoiceStatus.DRAFT;
   });
 }
 
@@ -283,22 +283,10 @@ async function createDraftForGroup(
   });
 }
 
-/** The group with all its lines, the billed ones included. */
-function groupOfSamePayer(
-  allGroups: CostBearerLineGroup[],
-  group: CostBearerLineGroup,
-): CostBearerLineGroup {
-  return groupForPayer(
-    allGroups,
-    group.costBearer,
-    group.payer?.payerCustomerId ?? null,
-  )!;
-}
-
 /**
  * AUT-640: one draft invoice per (cost bearer, payer). INTERNAL lines get no invoice, only a
- * settlement summary. A group that already has an invoice (a cancelled one included: it is corrected
- * by a credit note, never recycled) is not invoiced again, even when bill-to or a setting changed.
+ * settlement summary. Lines on an invoice (a cancelled one included: it is corrected by a credit note,
+ * never recycled) are not billed again, and the customer is not invoiced twice when bill-to changed.
  */
 export async function createSplitDraftInvoices(
   tx: Prisma.TransactionClient,
@@ -308,8 +296,7 @@ export async function createSplitDraftInvoices(
 
   const created: NonNullable<DraftInvoice>[] = [];
   for (const group of groups) {
-    const whole = groupOfSamePayer(allGroups, group);
-    if (isGroupInvoiced(whole, allGroups, params.order)) continue;
+    if (isGroupInvoiced(group, allGroups, params.order)) continue;
     const invoice = await createDraftForGroup(tx, params, group);
     if (invoice) created.push(invoice);
   }
@@ -456,37 +443,27 @@ export async function findUninvoicedBearers(
   tx: Prisma.TransactionClient,
   params: SplitParams,
 ): Promise<CostBearer[]> {
-  // The drafts of this round carry their lines already: only what earlier rounds billed is left out.
-  const { groups } = await planSplit(tx, {
+  // Planned without this round's invoices, so that every bearer is seen before its billed lines go.
+  const { allGroups } = await planSplit(tx, {
     ...params,
     order: withoutCurrentRound(params.order),
   });
-  // AUT-4587: a line on an issued invoice is billed, whoever the proposal names now.
-  const open = unbilledGroups(
-    groups,
-    billedLineFilter(issuedOnly(params.order)),
-  );
-  const missing = open.filter(
-    (group) =>
-      !isGroupInvoiced(groupOfSamePayer(groups, group), groups, params.order),
-  );
+  const missing = openGroups(allGroups, params.order);
   return [...new Set(missing.map((group) => group.costBearer))];
 }
 
-/** The order with its issued invoices only. */
-function issuedOnly(
+/** The groups with lines on no invoice yet that a new draft would bill. */
+function openGroups(
+  allGroups: CostBearerLineGroup[],
   order: WorkshopOrderForDraftInvoice,
-): WorkshopOrderForDraftInvoice {
-  return {
-    ...order,
-    invoices: order.invoices?.filter(
-      (invoice) => invoice.status !== InvoiceStatus.DRAFT,
-    ),
-  };
+): CostBearerLineGroup[] {
+  return unbilledGroups(allGroups, billedLineFilter(order)).filter(
+    (group) => !isGroupInvoiced(group, allGroups, order),
+  );
 }
 
 /**
- * AUT-4047: what each cost bearer would be invoiced if the drafts were created now, priced on the
+ * AUT-4047: what each cost bearer would still be invoiced if the drafts were created now, priced on the
  * same path as the drafts (payer labor rate, goodwill share, shop supplies). Writes nothing.
  */
 export async function previewCostBearerTotals(
@@ -496,12 +473,8 @@ export async function previewCostBearerTotals(
   const { groups, internalLines } = splitLinesByCostBearer(
     await taggedBillableLines(tx, params),
   );
-  // AUT-4049: lines an earlier billing round invoiced are not billed again.
-  const open = unbilledGroups(
-    groups,
-    billedLineFilter(withoutCurrentRound(params.order)),
-  );
-  const planned = open.map((group) => {
+  // AUT-4049, AUT-4587: what is on an invoice is counted there, whoever would be proposed now.
+  const planned = openGroups(groups, params.order).map((group) => {
     const payerMissing =
       group.payer !== undefined && !group.payer.payerCustomerId;
     const lines = payerMissing

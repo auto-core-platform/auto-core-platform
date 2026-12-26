@@ -20,7 +20,6 @@ type PlannedGroup = Pick<
   Preview['groups'][number],
   'costBearer' | 'payerMissing'
 > & {
-  payerCustomerId?: string | null;
   totals: Pick<
     Preview['groups'][number]['totals'],
     'totalNet' | 'totalTax' | 'totalGross'
@@ -38,7 +37,6 @@ type InvoiceRow = {
   billing_round?: number;
   fully_credited_at?: Date | null;
   cost_bearer: CostBearer;
-  customer_id?: string;
   total_net: Prisma.Decimal;
   total_tax: Prisma.Decimal;
   total_gross: Prisma.Decimal;
@@ -62,7 +60,10 @@ function countsNow(invoice: InvoiceRow, billingRound: number): boolean {
   );
 }
 
-/** A bearer's invoices win over the preview; cancelled ones are not counted. */
+/**
+ * A bearer's live invoices (cancelled ones are not counted) plus the preview of what has no invoice yet:
+ * the preview holds only lines a new draft would bill.
+ */
 export function buildCostBearerGroups(
   preview: PlannedGroup[],
   invoices: InvoiceRow[],
@@ -70,18 +71,11 @@ export function buildCostBearerGroups(
 ): OrderCostBearerGroupDto[] {
   const counting = invoices.filter((i) => countsNow(i, billingRound));
   return BEARER_ORDER.flatMap((bearer) => {
-    const planned = preview.filter((group) => group.costBearer === bearer);
+    const open = preview.filter((group) => group.costBearer === bearer);
     const own = counting.filter((invoice) => invoice.cost_bearer === bearer);
-    if (planned.length === 0 && own.length === 0) return [];
-    const live = own.filter((i) => i.status !== InvoiceStatus.CANCELLED);
-    // AUT-4587: a payer without an invoice yet is still counted from the preview.
-    const open = planned.filter((group) =>
-      planned.length === 1
-        ? live.length === 0
-        : !live.some((i) => i.customer_id === group.payerCustomerId),
-    );
+    if (open.length === 0 && own.length === 0) return [];
     const amounts = [
-      ...live,
+      ...own.filter((i) => i.status !== InvoiceStatus.CANCELLED),
       ...open.map(({ totals }) => ({
         total_net: new Prisma.Decimal(totals.totalNet),
         total_tax: new Prisma.Decimal(totals.totalTax),
@@ -94,9 +88,7 @@ export function buildCostBearerGroups(
         total_net: sumMoney(amounts.map((a) => a.total_net)),
         total_tax: sumMoney(amounts.map((a) => a.total_tax)),
         total_gross: sumMoney(amounts.map((a) => a.total_gross)),
-        payer_missing:
-          (planned.length > 1 || own.length === 0) &&
-          open.some((group) => group.payerMissing),
+        payer_missing: open.some((group) => group.payerMissing),
       },
     ];
   });
@@ -141,7 +133,6 @@ export class OrderCostBearerSummaryService {
         select: {
           status: true,
           cost_bearer: true,
-          customer_id: true,
           total_net: true,
           total_tax: true,
           total_gross: true,
