@@ -70,9 +70,12 @@ export function useOrderPayerChoice(vehicle: PayerVehicle) {
   }
 }
 
-/** Reception: a new car has no stored payer, and a taken-over appointment keeps the one it has. */
-export function useIntakeOrderPayer(tab: IntakeTab, takesOver: boolean, vehicle: PayerVehicle) {
-  return useOrderPayerChoice(tab === 'new-vehicle' || takesOver ? null : vehicle)
+/**
+ * Reception: a new car has no stored payer, a taken-over appointment keeps the one it has, and a payer picked after a
+ * refusal (AUT-4624) replaces the stored choice.
+ */
+export function useIntakeOrderPayer(tab: IntakeTab, takesOver: boolean, vehicle: PayerVehicle, replaced: object | null) {
+  return useOrderPayerChoice(tab === 'new-vehicle' || takesOver || replaced ? null : vehicle)
 }
 
 export type OrderPayerChoiceState = ReturnType<typeof useOrderPayerChoice>

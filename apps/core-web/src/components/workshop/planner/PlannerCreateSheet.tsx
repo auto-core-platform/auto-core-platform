@@ -25,6 +25,7 @@ import {
   usePlannerSheetLabels,
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
+import { PayerBlockNotice } from '@/components/workshop/PayerBlockNotice'
 import { PickerlOrderExistsError, usePlannerPickerlBooking } from '@/features/workshop/planner/usePlannerPickerlBooking'
 import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-plan'
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
@@ -107,7 +108,7 @@ export function PlannerCreateSheet({
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
   const [reportedIssue, setReportedIssue] = useState('')
-  const { createOrder, payer, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
+  const { createOrder, payerChoice, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
   const pickerl = usePlannerPickerlBooking(prefill, open)
   const addPlannedNotice = usePlannerNoticeTask(prefill)
   const typeSelection = usePlannerAppointmentTypeSelection({
@@ -145,7 +146,7 @@ export function PlannerCreateSheet({
     setReportedIssue('')
     setHeldBay(null)
     setScheduleError(null)
-    payer.reset()
+    payerChoice.reset()
   }
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -212,9 +213,10 @@ export function PlannerCreateSheet({
         reportedIssue: reportedIssue || undefined,
         appointmentTypeId: typeSelection.payloadTypeId,
         ...pickerl.payload,
-        ...payer.payload,
+        ...payerChoice.payload,
+        ...confirmation.payer.payload,
       })
-      await payer.remember()
+      await payerChoice.remember()
       pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
       await addPlannedNotice(order.id, selectedVehicle.id)
@@ -222,7 +224,7 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       pickerl.leave(order.id, selectedVehicle.id)
     } catch (error) {
-      reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
+      reportCreateFailure(confirmation.payer.capture, error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
   }
 
@@ -251,7 +253,7 @@ export function PlannerCreateSheet({
           />
           )}
 
-          <OrderPayerChoice state={payer} />
+          <OrderPayerChoice state={payerChoice} />
 
           <PlannerResourceFields
             bays={bookablePlannerBays(bays)}
@@ -327,6 +329,8 @@ export function PlannerCreateSheet({
             </Alert>
           )}
 
+          <PayerBlockNotice block={confirmation.payer} />
+
           {heldBay && <PlannerHeldBayAlert requestId={heldBay.requestId} message={heldBay.message} />}
 
           {bayCollision && (
@@ -355,11 +359,13 @@ export function PlannerCreateSheet({
 
 /** A bay held by an online request shows the held-bay alert; every other failure is a toast. */
 function reportCreateFailure(
+  captureBlockedPayer: (error: unknown) => boolean,
   error: unknown,
   fallback: string,
   setHeldBay: (held: { requestId: string; message: string }) => void,
   setScheduleError: (message: string) => void,
 ) {
+  if (captureBlockedPayer(error)) return
   const fieldMessage = error instanceof PickerlOrderExistsError ? error.text : scheduleFieldErrorMessage(error, fallback)
   if (fieldMessage) {
     setScheduleError(fieldMessage)

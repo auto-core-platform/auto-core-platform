@@ -6,6 +6,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
+import { checkPayerBlock } from '../workshop/workshop-payer-block.helpers.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type { CreateWorkshopOrderDto } from '../workshop/dto/create-workshop-order.dto.js';
 import { createEstimateForOrderInTx } from '../workshop/workshop-estimate-create.command.js';
@@ -190,11 +191,18 @@ async function applyOpenOrder(
   const { tenantId } = ctx;
   const { site_id: siteId } = payload;
   await assertOrderAllowed(tx, tenantId, payload);
+  const billToCustomerId = await importedPayer(tx, tenantId, payload);
+  // AUT-4624: the payer that will be billed, also one taken from the vehicle or the customer.
+  await checkPayerBlock({
+    db: tx,
+    tenantId,
+    payerId: billToCustomerId,
+    customerId: payload.customer_id,
+  });
   if (payload.replaces_entity_id) {
     await releaseCancelledOrder(tx, ctx, payload, payload.replaces_entity_id);
   }
   await raiseVehicleMileage(tx, tenantId, payload);
-  const billToCustomerId = await importedPayer(tx, tenantId, payload);
   const order = await insertWorkshopOrder({
     tx,
     tenantId,

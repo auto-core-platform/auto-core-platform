@@ -24,6 +24,7 @@ import {
   validateCreateOrderInput,
   validateCreatePrerequisites,
 } from './workshop-intake-create.helpers.js';
+import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import { resolveOrderPayer, type PayerSource } from './workshop-order-payer.js';
 import { executeCreateOrder } from './workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from './workshop-intake-number.helpers.js';
@@ -180,6 +181,13 @@ export class WorkshopBookingPackageService {
     const outcome = await this.prisma.$transaction(async (tx) => {
       // A package names no payer, so the stored one applies (AUT-4623).
       const payer = await resolveOrderPayer(tx, tenantId, dto, customer);
+      // AUT-4624: a blocked payer is refused; a package carries no exception.
+      await checkPayerBlock({
+        db: tx,
+        tenantId,
+        payerId: payer.billToCustomerId,
+        customerId: dto.customerId,
+      });
       const order = await executeCreateOrder({
         billToCustomerId: payer.billToCustomerId,
         tx,

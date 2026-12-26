@@ -2700,7 +2700,16 @@
       "save": "Korrektur speichern",
       "success": "Rückgabe korrigiert",
       "failed": "Korrektur fehlgeschlagen",
-      "costHint": "Die Leihkosten bleiben unverändert."
+      "costHint": "Neue Zeiten rechnen offene Kosten neu. Rechnungen bleiben.",
+      "fee": {
+        "updated": "Leihkosten neu: {{amount}}",
+        "billed": "Verrechnet: Rechnung bleibt unverändert",
+        "manual": "Betrag von Hand: bleibt unverändert",
+        "line": "Tage {{oldDays}} → {{newDays}}: {{oldAmount}} → {{newAmount}}",
+        "daysOnly": "Tage {{oldDays}} → {{newDays}}",
+        "difference": "Differenz: {{amount}}",
+        "close": "Schließen"
+      }
     },
     "actual": {
       "planned": "Geplant: {{from}} – {{to}}",
@@ -2721,7 +2730,7 @@
         "future": "Zeitpunkt liegt in der Zukunft"
       },
       "unknownVehicle": "Wagen gehört nicht zu diesem Standort.",
-      "notLent": "Der Wagen war nicht verliehen.",
+      "notLent": "Am Hof – kein Fahrer.",
       "loading": "Lädt…",
       "failed": "Abfrage fehlgeschlagen.",
       "fleetFailed": "Fahrzeuge konnten nicht geladen werden.",
@@ -2739,6 +2748,23 @@
         "odometerOut": "Km Übergabe",
         "odometerIn": "Km Rückgabe",
         "order": "Auftrag"
+      }
+    },
+    "time": {
+      "handedOver": "Zeitpunkt Übergabe",
+      "returned": "Zeitpunkt Rückgabe",
+      "reason": "Grund *",
+      "reasonPlaceholder": "Grund wählen",
+      "reasons": {
+        "KEY_BOX": "Schlüsselbox",
+        "FORGOTTEN": "Vergessen",
+        "OTHER": "Sonstiges"
+      },
+      "issue": {
+        "missing": "Zeitpunkt eingeben",
+        "future": "Liegt in der Zukunft",
+        "beforeHandover": "Liegt vor der Übergabe",
+        "reason": "Grund wählen"
       }
     }
   },
@@ -3805,7 +3831,15 @@
     "loadFailed": "Zahler nicht geladen",
     "rememberFailed": "Zahler nicht am Fahrzeug gespeichert"
   },
+  "orderBlock": {
+    "customer": "Auftraggeber gesperrt: {{name}}",
+    "payer": "Rechnungsempfänger gesperrt: {{name}}",
+    "exception": "Ausnahme für diesen Auftrag erteilt"
+  },
   "orderParties": {
+    "otherPayer": "Anderer Zahler",
+    "choosePayer": "Zahler wählen",
+    "saveException": "Mit Ausnahme speichern",
     "billToBlocked": "Rechnungsempfänger gesperrt",
     "orderingCustomer": "Auftraggeber",
     "billTo": "Rechnungsempfänger",

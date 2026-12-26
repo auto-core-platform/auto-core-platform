@@ -95,6 +95,8 @@ export function BillToCustomerPicker({
       </Popover>
       {value && clearable && !disabled ? (
         <Button
+          // Not a submit: the picker also sits inside forms (AUT-4624).
+          type="button"
           variant="ghost"
           size="icon"
           className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"

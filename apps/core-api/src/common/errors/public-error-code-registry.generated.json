@@ -1242,6 +1242,13 @@
       "public": false,
       "params": []
     },
+    "CUSTOMER_PAYER_BLOCKED_ORDERS": {
+      "public": true,
+      "params": [
+        "name",
+        "blockReason"
+      ]
+    },
     "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
       "public": false,
       "params": []
@@ -3723,6 +3730,24 @@
       "params": []
     },
     "LOANER_RETURN_NOT_CORRECTABLE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_RETURN_TIME_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_TIME_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_TIME_OVERLAP": {
+      "public": true,
+      "params": [
+        "bookedFrom"
+      ]
+    },
+    "LOANER_TIME_REASON_REQUIRED": {
       "public": true,
       "params": []
     },

@@ -268,4 +268,71 @@ describe('WorkshopBookingPackageService', () => {
       }),
     );
   });
+
+  it('AUT-4624: WHEN that leasing company is blocked THEN no order is booked', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      first_name: 'Pilot',
+      last_name: 'Customer',
+      address_street: 'Teststraße 1',
+      address_zip: '1010',
+      address_city: 'Wien',
+      address_country: 'AT',
+    });
+    mockSchedule.assertCanBook.mockResolvedValue({
+      bayId: 'bay-1',
+      mechanicId: null,
+      start: new Date(),
+      end: new Date(),
+    });
+    const create = jest.fn().mockResolvedValue({ id: 'wo-1' });
+    const tx = {
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ id: 'site-1', is_active: true }]),
+      site: { findFirst: jest.fn().mockResolvedValue(null) },
+      customer: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'leasing-1', block_level: 'ALL' }),
+      },
+      vehicleParty: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            customer_id: 'leasing-1',
+            role: 'LEASING',
+            valid_from: new Date(Date.now() - 86_400_000),
+            valid_to: null,
+          },
+        ]),
+      },
+      financeSettings: {
+        upsert: jest.fn(),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ workshop_order_prefix: 'WO-' }),
+        updateMany: jest.fn(),
+        update: jest.fn().mockResolvedValue({
+          next_workshop_order_number: 2,
+          workshop_order_prefix: 'WO-',
+        }),
+      },
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]), create },
+    };
+    mockPrisma.$transaction.mockImplementationOnce(async (work) => work(tx));
+
+    const booking = service.applyPackage({
+      customer_id: '00000000-0000-4000-8000-000000000001',
+      vehicle_id: '00000000-0000-4000-8000-000000000002',
+      bay_id: '00000000-0000-4000-8000-000000000003',
+      scheduled_start_at: '2026-10-12T09:00:00.000Z',
+      scheduled_end_at: '2026-10-12T10:00:00.000Z',
+    });
+
+    await expect(booking).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_PAYER_BLOCKED_ORDERS' },
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
 });

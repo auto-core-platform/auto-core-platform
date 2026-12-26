@@ -39,8 +39,8 @@ import {
   appendWorkshopOrderScheduledDomainEvent,
   appendWorkshopOrderStatusChangedDomainEvent,
 } from './workshop-domain-event.helpers.js';
-import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { payerUpdateData } from './workshop-order-payer.helpers.js';
+import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -56,8 +56,6 @@ export interface ExecuteCreateOrderParams {
   domainEventStore: DomainEventStoreService;
   traceId?: string;
   billToCustomerId?: string | null;
-  /** AUT-4623: a payer named with a take-over; already checked against the tenant. */
-  takeOverBillToCustomerId?: string | null;
   afterPromoteScheduledOrder?: (
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -115,29 +113,28 @@ export function intakeCommitmentData(dto: CreateWorkshopOrderDto) {
   };
 }
 
-/** Like a payer change on the order: a new payer has given none of the old approval (AUT-4588). */
-async function changeTakenOverPayer(
+/**
+ * AUT-4624: "other payer" chosen at check-in (the id was checked against the tenant before). A payer who really changes
+ * starts without the previous payer's order number and approval, as on an order update.
+ */
+async function checkInPayerData(
   tx: Prisma.TransactionClient,
   order: { id: string; tenantId: string; siteId: string },
-  billToCustomerId: string | null,
-): Promise<void> {
-  const stored = await tx.workshopOrder.findFirst({
-    where: {
-      id: order.id,
-      tenant_id: order.tenantId,
-      site_id: order.siteId,
-    },
+  { billToCustomerId, purpose }: CreateWorkshopOrderDto,
+): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
+  if (
+    billToCustomerId === undefined ||
+    purpose === WorkshopOrderPurpose.STOCK_PREP
+  ) {
+    return {};
+  }
+  const booked = await tx.workshopOrder.findFirst({
+    where: { id: order.id, tenant_id: order.tenantId, site_id: order.siteId },
     select: { bill_to_customer_id: true },
   });
-  if (stored?.bill_to_customer_id === billToCustomerId) return;
-  await tx.workshopOrder.updateMany({
-    where: {
-      id: order.id,
-      tenant_id: order.tenantId,
-      site_id: order.siteId,
-    },
-    data: payerUpdateData({ billToCustomerId }),
-  });
+  return booked?.bill_to_customer_id === billToCustomerId
+    ? {}
+    : payerUpdateData({ billToCustomerId });
 }
 
 export async function tryPromoteScheduledOrder(
@@ -146,12 +143,16 @@ export async function tryPromoteScheduledOrder(
   siteId: string,
   dto: CreateWorkshopOrderDto,
   domainEventStore: DomainEventStoreService,
-  billToCustomerId?: string | null,
 ): Promise<WorkshopOrderWithRelations | null> {
   const target = await resolveScheduledOrderTarget(tx, tenantId, siteId, dto);
   if (!target) {
     return null;
   }
+  const payerChange = await checkInPayerData(
+    tx,
+    { id: target.id, tenantId, siteId },
+    dto,
+  );
   const promoted = await tx.workshopOrder.updateMany({
     where: {
       id: target.id,
@@ -169,6 +170,7 @@ export async function tryPromoteScheduledOrder(
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...intakeCommitmentData(dto),
+      ...payerChange,
     },
   });
 
@@ -189,14 +191,6 @@ export async function tryPromoteScheduledOrder(
       throw vehicleHasActiveOrderConflict(live);
     }
     return null;
-  }
-
-  if (billToCustomerId !== undefined) {
-    await changeTakenOverPayer(
-      tx,
-      { id: target.id, tenantId, siteId },
-      billToCustomerId,
-    );
   }
 
   await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
@@ -435,7 +429,6 @@ export async function executeCreateOrder(
     domainEventStore,
     traceId,
     billToCustomerId,
-    takeOverBillToCustomerId,
     afterPromoteScheduledOrder,
   } = params;
 
@@ -455,7 +448,6 @@ export async function executeCreateOrder(
       siteId,
       dto,
       domainEventStore,
-      takeOverBillToCustomerId,
     );
     if (promoted) {
       await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);
