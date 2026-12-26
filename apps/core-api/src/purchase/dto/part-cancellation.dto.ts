@@ -94,7 +94,7 @@ export class DecidePartCancellationDto {
   @ApiPropertyOptional({ description: 'The waiting job (REASSIGN).' })
   @IsOptional()
   @IsUUID()
-  reservationId?: string;
+  workshopTaskLineItemId?: string;
 }
 
 export class PartCancellationWishDto {
@@ -171,7 +171,7 @@ export class PartCancellationDto {
 }
 
 export class WaitingJobDto {
-  @ApiProperty() reservationId!: string;
+  @ApiProperty() workshopTaskLineItemId!: string;
   @ApiProperty() orderNumber!: string;
 }
 

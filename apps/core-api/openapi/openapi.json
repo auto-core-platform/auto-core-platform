@@ -49172,7 +49172,7 @@
       "WaitingJobDto": {
         "type": "object",
         "properties": {
-          "reservationId": {
+          "workshopTaskLineItemId": {
             "type": "string"
           },
           "orderNumber": {
@@ -49180,7 +49180,7 @@
           }
         },
         "required": [
-          "reservationId",
+          "workshopTaskLineItemId",
           "orderNumber"
         ]
       },
@@ -49288,7 +49288,7 @@
               "ACKNOWLEDGE"
             ]
           },
-          "reservationId": {
+          "workshopTaskLineItemId": {
             "type": "string",
             "description": "The waiting job (REASSIGN)."
           }

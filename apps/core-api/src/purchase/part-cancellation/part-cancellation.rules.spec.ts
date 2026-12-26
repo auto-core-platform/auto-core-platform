@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import {
   cancellationState,
   cancellationText,
+  effectiveStatus,
   isOnPartsList,
   openQuantity,
   requestChannel,
@@ -32,6 +33,13 @@ describe('part cancellation rules (AUT-4593)', () => {
     expect(cancellationState('REQUESTED', qty(0))).toBe('ARRIVED');
     expect(cancellationState('REQUESTED', qty(1))).toBe('REQUESTED');
     expect(cancellationState(undefined, qty(1))).toBe('OPEN');
+  });
+
+  it('takes a reassigned part up again once the new job drops it too', () => {
+    expect(effectiveStatus('REASSIGNED', true)).toBe('OPEN');
+    expect(effectiveStatus('REASSIGNED', false)).toBe('REASSIGNED');
+    expect(effectiveStatus('KEEP_STOCK', true)).toBe('KEEP_STOCK');
+    expect(effectiveStatus(undefined, false)).toBe('OPEN');
   });
 
   it('keeps on the parts list what still needs a look', () => {
@@ -65,8 +73,14 @@ describe('part cancellation rules (AUT-4593)', () => {
       unit: 'pcs',
     };
     expect(cancellationText(data, 'de').text).toContain(
+      '1 Stk. × KIT-1 Kupplungssatz',
+    );
+    expect(cancellationText(data, 'en').text).toContain(
       '1 pcs × KIT-1 Kupplungssatz',
     );
+    expect(
+      cancellationText({ ...data, quantity: '1.5', unit: 'l' }, 'de').text,
+    ).toContain('1,5 l × KIT-1');
     expect(cancellationText(data, 'en').subject).toBe(
       'Cancellation request for purchase order PO-2026-0007',
     );

@@ -18,6 +18,7 @@ import type { DisplayLanguage } from '../../common/i18n/display-language.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { EmailProviderResolver } from '../../notifications/email/email-provider.resolver.js';
 import { isPlainEmailAddress } from '../../notifications/email/email-address.js';
+import { executeCreateRequisitionSheet } from '../../parts-requisition/parts-requisition-lifecycle.create.js';
 import { recomputeRequisitionStatus } from '../../parts-requisition/parts-requisition.helpers.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -43,7 +44,7 @@ import { removeDraftLine } from './part-cancellation.draft-lines.js';
 import {
   calendarDay,
   findItems,
-  findWaitingJobs,
+  findWaitingLines,
   loadCancellations,
   originOf,
   type CancellationItem,
@@ -52,6 +53,7 @@ import {
 import { buildCancellationDocument } from './part-cancellation.document.js';
 import {
   cancellationText,
+  effectiveStatus,
   openQuantity,
   requestChannel,
   supplierKnows,
@@ -78,6 +80,12 @@ const arrived = () =>
   new ConflictException({
     code: 'PART_CANCELLATION_ARRIVED',
     message: 'The goods already arrived.',
+  });
+
+const jobNotWaiting = () =>
+  new ConflictException({
+    code: 'PART_CANCELLATION_JOB_NOT_WAITING',
+    message: 'This job does not wait for the part any more.',
   });
 
 const costs = (dto: { costAmount?: number; costNote?: string }) => ({
@@ -190,7 +198,12 @@ export class PartCancellationService {
       recipientEmail: email,
       text: cancellationText(message, language).text,
       waitingJobs: originOf(item).abandoned
-        ? await findWaitingJobs(this.prisma, scope, item)
+        ? (await findWaitingLines(this.prisma, scope, item)).map(
+            ({ workshopTaskLineItemId, orderNumber }) => ({
+              workshopTaskLineItemId,
+              orderNumber,
+            }),
+          )
         : [],
     };
   }
@@ -233,6 +246,7 @@ export class PartCancellationService {
         contact_name:
           dto.channel === PartCancellationChannel.PHONE ? contact : null,
         requested_at: new Date(),
+        acknowledged_at: null,
         ...costs(dto),
       });
       await this.closeCounterLine(
@@ -278,14 +292,19 @@ export class PartCancellationService {
     }
     const item = await this.item(this.prisma, scope, itemId);
     await this.prisma.$transaction(async (tx) => {
+      // The new job's slice first: tasks and lines are locked before the order header, as when ordering.
+      const slice =
+        dto.decision === 'REASSIGN'
+          ? await this.createSlice(tx, scope, item, dto.workshopTaskLineItemId)
+          : null;
       const locked = await this.lockedItem(tx, scope, item);
       const row = await this.row(tx, scope, locked.id);
-      const undecided = !row || row.status === PartCancellationStatus.OPEN;
-      if (!undecided || !originOf(locked).abandoned) throw nothingOpen();
+      const { abandoned } = originOf(locked);
+      const undecided =
+        effectiveStatus(row?.status, abandoned) === PartCancellationStatus.OPEN;
+      if (!undecided || !abandoned) throw nothingOpen();
       if (openQuantity(locked).lte(0)) throw arrived();
-      if (dto.decision === 'REASSIGN') {
-        await this.reassign(tx, scope, locked, dto.reservationId);
-      }
+      if (slice) await this.reassign(tx, scope, locked, slice);
       const status = {
         KEEP_STOCK: PartCancellationStatus.KEEP_STOCK,
         RETURN_AFTER_ARRIVAL: PartCancellationStatus.RETURN_AFTER_ARRIVAL,
@@ -294,6 +313,7 @@ export class PartCancellationService {
       await this.save(tx, scope, locked, {
         status,
         quantity: openQuantity(locked),
+        acknowledged_at: null,
       });
       await this.closeCounterLine(
         tx,
@@ -326,30 +346,55 @@ export class PartCancellationService {
     if (updated.count !== 1) throw nothingOpen();
   }
 
+  /** A requisition slice for the waiting job, as ordering its shortage would raise it. */
+  private async createSlice(
+    tx: Tx,
+    scope: Scope,
+    item: CancellationItem,
+    lineId: string | undefined,
+  ): Promise<{ reservationId: string; requisitionId: string }> {
+    const lines = await findWaitingLines(tx, scope, item);
+    const line = lines.find((l) => l.workshopTaskLineItemId === lineId);
+    if (!line) throw jobNotWaiting();
+    const sheet = await executeCreateRequisitionSheet(
+      tx,
+      scope.tenantId,
+      scope.siteId,
+      {
+        vehicleMakeBrandId: line.makeBrandId ?? undefined,
+        items: [
+          {
+            workshopTaskLineItemId: line.workshopTaskLineItemId,
+            quantity: item.quantity.toNumber(),
+          },
+        ],
+      },
+    );
+    return {
+      reservationId: sheet.lines[0].reservationId,
+      requisitionId: sheet.id,
+    };
+  }
+
   /** The line leaves the old job and waits for the new one; its receipt then goes into that job's box. */
   private async reassign(
     tx: Tx,
     scope: Scope,
     item: CancellationItem,
-    reservationId: string | undefined,
+    slice: { reservationId: string; requisitionId: string },
   ): Promise<void> {
-    const jobs = await findWaitingJobs(tx, scope, item);
-    if (!jobs.some((job) => job.reservationId === reservationId)) {
-      throw new ConflictException({
-        code: 'PART_CANCELLATION_JOB_NOT_WAITING',
-        message: 'This job does not wait for the part any more.',
-      });
-    }
+    // Partly delivered meanwhile: the slice would ask for more than is still coming.
+    if (item.quantity_received.gt(0)) throw jobNotWaiting();
     if (item.parts_reservation) {
       await tx.partsReservation.updateMany({
         where: { tenant_id: scope.tenantId, id: item.parts_reservation.id },
         data: { purchase_order_item_id: null },
       });
     }
-    await tx.partsReservation.updateMany({
+    const linked = await tx.partsReservation.updateMany({
       where: {
         tenant_id: scope.tenantId,
-        id: reservationId,
+        id: slice.reservationId,
         purchase_order_item_id: null,
       },
       data: {
@@ -359,14 +404,8 @@ export class PartCancellationService {
           : { status: PartsReservationStatus.ORDERED }),
       },
     });
-    const slice = await tx.partsReservation.findFirst({
-      where: { tenant_id: scope.tenantId, id: reservationId },
-      select: { requisition_line: { select: { requisition_id: true } } },
-    });
-    const requisitionId = slice?.requisition_line?.requisition_id;
-    if (requisitionId) {
-      await recomputeRequisitionStatus(tx, scope.tenantId, requisitionId);
-    }
+    if (linked.count !== 1) throw jobNotWaiting();
+    await recomputeRequisitionStatus(tx, scope.tenantId, slice.requisitionId);
   }
 
   /** The sales page asks about the same line; once decided here it must not ask again. */
@@ -484,7 +523,8 @@ export class PartCancellationService {
     item: CancellationItem,
   ): Promise<void> {
     const row = await this.row(db, scope, item.id);
-    if (row && row.status !== PartCancellationStatus.OPEN) {
+    const status = effectiveStatus(row?.status, originOf(item).abandoned);
+    if (status !== PartCancellationStatus.OPEN) {
       throw nothingOpen();
     }
   }

@@ -54,7 +54,7 @@ const draft = {
   channel: 'EMAIL',
   recipientEmail: 'teile@lieferant.example',
   text: 'Bitte Position BP-1 stornieren.',
-  waitingJobs: [{ reservationId: 'res-2', orderNumber: 'WO-2026-0009' }],
+  waitingJobs: [{ workshopTaskLineItemId: 'line-2', orderNumber: 'WO-2026-0009' }],
 }
 
 let entries: PartCancellation[] = []
@@ -215,7 +215,7 @@ describe('PartCancellationsCard (AUT-4593)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: text.reassign }).at(-1)!)
 
     await waitFor(() =>
-      expect(posted()).toEqual([['/api/part-cancellations/item-1/decide', { decision: 'REASSIGN', reservationId: 'res-2' }]]),
+      expect(posted()).toEqual([['/api/part-cancellations/item-1/decide', { decision: 'REASSIGN', workshopTaskLineItemId: 'line-2' }]]),
     )
   })
 

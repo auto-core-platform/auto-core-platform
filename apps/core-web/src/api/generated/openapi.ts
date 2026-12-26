@@ -15776,7 +15776,7 @@ export interface components {
             wish: "CANCEL" | "ANY";
         };
         WaitingJobDto: {
-            reservationId: string;
+            workshopTaskLineItemId: string;
             orderNumber: string;
         };
         PartCancellationRequestDraftDto: {
@@ -15810,7 +15810,7 @@ export interface components {
             /** @enum {string} */
             decision: "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGN" | "ACKNOWLEDGE";
             /** @description The waiting job (REASSIGN). */
-            reservationId?: string;
+            workshopTaskLineItemId?: string;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */

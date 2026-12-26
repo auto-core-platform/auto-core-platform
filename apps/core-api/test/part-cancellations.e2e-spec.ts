@@ -307,19 +307,13 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
     ).toBe(0);
   });
 
-  it('WHEN another job waits for the same part THEN the ordered line moves to it', async () => {
+  const decide = (itemId: string, body: Record<string, string>) =>
+    call('post', `/part-cancellations/${itemId}/decide`).send(body);
+
+  it('WHEN another job is only short of the same part THEN the ordered line moves to it', async () => {
     const ordered = await orderedJob();
     await cancelJob(ordered.orderId);
     const waiting = await job(ordered.catalogItemId, 1);
-    const reservation = await db().partsReservation.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        workshop_task_line_item_id: waiting.lineId,
-        quantity: 1,
-        kind: 'REQUISITION',
-        status: 'OPEN',
-      },
-    });
     const draft = await call(
       'get',
       `/part-cancellations/${ordered.itemId}/request-draft`,
@@ -327,22 +321,136 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
     expect(draft.body).toMatchObject({
       channel: 'EMAIL',
       recipientEmail: 'parts@vendor.test',
-      waitingJobs: [{ reservationId: reservation.id }],
+      waitingJobs: [{ workshopTaskLineItemId: waiting.lineId }],
     });
 
-    await call('post', `/part-cancellations/${ordered.itemId}/decide`)
-      .send({ decision: 'REASSIGN', reservationId: reservation.id })
-      .expect(204);
+    await decide(ordered.itemId, {
+      decision: 'REASSIGN',
+      workshopTaskLineItemId: waiting.lineId,
+    }).expect(204);
 
     expect(
       await db().partsReservation.findFirstOrThrow({
-        where: { id: reservation.id },
+        where: { workshop_task_line_item_id: waiting.lineId },
       }),
     ).toMatchObject({
       purchase_order_item_id: ordered.itemId,
       status: 'ORDERED',
     });
     expect(await entry(ordered.itemId)).toBeUndefined();
+
+    // The second job falls through too: the part is up for a decision again.
+    await cancelJob(waiting.orderId);
+    expect(await entry(ordered.itemId)).toMatchObject({
+      state: 'OPEN',
+      abandoned: true,
+    });
+    await decide(ordered.itemId, { decision: 'KEEP_STOCK' }).expect(204);
+    expect(await entry(ordered.itemId)).toBeUndefined();
+  });
+
+  it('WHEN the part is kept for stock THEN the entry leaves the parts list', async () => {
+    const ordered = await orderedJob();
+    await cancelJob(ordered.orderId);
+
+    await decide(ordered.itemId, { decision: 'KEEP_STOCK' }).expect(204);
+
+    expect(await entry(ordered.itemId)).toBeUndefined();
+    expect(await onOrderQuantity(ordered.catalogItemId)).toBe(1);
+  });
+
+  it('WHEN a sent order has two lines THEN a confirmation removes only the cancelled one', async () => {
+    const first = await part();
+    const second = await part();
+    const cancelled = await job(first.id, 1);
+    const kept = await job(second.id, 1);
+    const po = await call('post', '/parts-requisitions/order')
+      .send({
+        vendorId,
+        items: [cancelled, kept].map(({ lineId }) => ({
+          workshopTaskLineItemId: lineId,
+          quantity: 1,
+          unitCost: 10,
+        })),
+      })
+      .expect(201);
+    const poId = po.body.id as string;
+    await call('post', `/purchase-orders/${poId}/mark-as-sent`).expect(200);
+    await cancelJob(cancelled.orderId);
+    const line = await db().purchaseOrderItem.findFirstOrThrow({
+      where: { purchase_order_id: poId, catalog_item_id: first.id },
+    });
+    await requestByPhone(line.id).expect(204);
+
+    await answer(line.id, 'CONFIRMED').expect(204);
+
+    expect(await onOrderQuantity(first.id)).toBe(0);
+    expect(await onOrderQuantity(second.id)).toBe(1);
+  });
+
+  it('WHEN the whole order is cancelled THEN an open request leaves the parts list', async () => {
+    const ordered = await orderedJob();
+    await cancelJob(ordered.orderId);
+    await requestByPhone(ordered.itemId).expect(204);
+
+    await call('post', `/purchase-orders/${ordered.poId}/cancel`)
+      .send({ reason: 'Vendor cannot deliver' })
+      .expect(200);
+
+    expect(await entry(ordered.itemId)).toBeUndefined();
+  });
+
+  it('WHEN the clerk keeps a counter part on the sales page THEN the parts list drops it', async () => {
+    const item = await part();
+    const customer = await db().customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'PRIVATE',
+        first_name: 'Erika',
+        last_name: 'Musterfrau',
+      },
+    });
+    const salesOrder = await db().salesOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: 'SO-4593-1',
+        customer_id: customer.id,
+        status: 'CANCELLED',
+        total_amount: 20,
+      },
+    });
+    const order = await db().purchaseOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        vendor_id: vendorId,
+        order_number: 'PO-4593-COUNTER',
+        status: 'SENT',
+        sent_at: new Date(),
+      },
+    });
+    const line = await db().purchaseOrderItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        purchase_order_id: order.id,
+        catalog_item_id: item.id,
+        quantity: 1,
+        unit_cost: 10,
+        sales_order_id: salesOrder.id,
+      },
+    });
+    await call('post', '/part-cancellations/wish')
+      .send({ purchaseOrderItemIds: [line.id], wish: 'CANCEL' })
+      .expect(204);
+    expect(await entry(line.id)).toMatchObject({ state: 'OPEN' });
+
+    await call('post', `/counter-parts/cancellations/${line.id}`)
+      .send({ decision: 'KEEP_STOCK' })
+      .expect(204);
+
+    expect(await entry(line.id)).toBeUndefined();
+    await requestByPhone(line.id).expect(409);
   });
 
   it('WHEN a phone request has no name THEN it is refused and nothing is recorded', async () => {

@@ -1,18 +1,20 @@
 import {
-  PartsReservationKind,
   PartsReservationStatus,
   PurchaseOrderStatus,
-  WorkshopOrderStatus,
+  WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
   type Prisma,
 } from '@prisma/client';
+import { lineQuantities } from '../../parts-requisition/parts-requisition-lifecycle.mappers.js';
+import { OPEN_WORKSHOP_ORDER_STATUSES } from '../../parts-requisition/parts-requisition-lifecycle.types.js';
 import { isAbandonedSupplierLine } from '../../sales/counter-parts/counter-parts.helpers.js';
 import type {
   PartCancellationDto,
   PartCancellationOriginDto,
-  WaitingJobDto,
 } from '../dto/part-cancellation.dto.js';
 import {
   cancellationState,
+  effectiveStatus,
   isOnPartsList,
   openQuantity,
   supplierKnows,
@@ -20,7 +22,7 @@ import {
 
 type Db = Pick<
   Prisma.TransactionClient,
-  'purchaseOrderItem' | 'partCancellation' | 'partsReservation'
+  'purchaseOrderItem' | 'partCancellation' | 'workshopTaskLineItem'
 >;
 
 const ITEM_INCLUDE = {
@@ -206,10 +208,16 @@ function toEntry(
   orderNumberFallback: OrderNames,
 ): { entry: PartCancellationDto; acknowledged: boolean } {
   const open = item ? openQuantity(item) : row!.quantity!;
-  const state = cancellationState(row?.status, open);
+  const fields = item
+    ? lineFields(item)
+    : removedLineFields(row!, orderNumberFallback);
+  const state = cancellationState(
+    effectiveStatus(row?.status, fields.abandoned),
+    open,
+  );
   const recorded = state !== 'OPEN' && state !== 'ARRIVED';
   const entry: PartCancellationDto = {
-    ...(item ? lineFields(item) : removedLineFields(row!, orderNumberFallback)),
+    ...fields,
     ...recordFields(row),
     quantity: ((recorded ? row?.quantity : null) ?? open).toString(),
     state,
@@ -217,51 +225,88 @@ function toEntry(
   return { entry, acknowledged: row?.acknowledged_at != null };
 }
 
+const ROW_INCLUDE = {
+  purchase_order: {
+    select: { order_number: true, vendor: { select: { name: true } } },
+  },
+} satisfies Prisma.PartCancellationInclude;
+
+type ListRow = Prisma.PartCancellationGetPayload<{
+  include: typeof ROW_INCLUDE;
+}>;
+
+function findRows(
+  db: Db,
+  scope: Scope,
+  where: Prisma.PartCancellationWhereInput,
+): Promise<ListRow[]> {
+  return db.partCancellation.findMany({
+    where: {
+      AND: [
+        where,
+        {
+          tenant_id: scope.tenantId,
+          purchase_order: { site_id: scope.siteId },
+        },
+      ],
+    },
+    include: ROW_INCLUDE,
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+/** Every line of one order with its records. */
+async function loadOrderLines(db: Db, scope: Scope, purchaseOrderId: string) {
+  return {
+    rows: await findRows(db, scope, { purchase_order_id: purchaseOrderId }),
+    items: await findItems(db, scope, { purchase_order_id: purchaseOrderId }),
+  };
+}
+
+/** Abandoned lines and lines with an unfinished record, each with its record whatever that says. */
+async function loadListLines(db: Db, scope: Scope) {
+  const candidates = await findItems(db, scope, CANDIDATES);
+  const known = candidates.map((item) => item.id);
+  const rows = await findRows(db, scope, {
+    OR: [
+      { purchase_order_item_id: { in: known } },
+      {
+        status: {
+          in: ['OPEN', 'REQUESTED', 'REFUSED', 'RETURN_AFTER_ARRIVAL'],
+        },
+        acknowledged_at: null,
+      },
+    ],
+  });
+  const others = rows
+    .map((row) => row.purchase_order_item_id)
+    .filter((id) => !known.includes(id));
+  const recorded = await findItems(db, scope, { id: { in: others } });
+  return { rows, items: [...candidates, ...recorded] };
+}
+
 /** The parts department's list; with `purchaseOrderId`, every open sent line and every record of that order. */
 export async function loadCancellations(
-  db: Db & Pick<Prisma.TransactionClient, 'purchaseOrder'>,
+  db: Db,
   scope: Scope,
   purchaseOrderId?: string,
 ): Promise<PartCancellationDto[]> {
-  const rows = await db.partCancellation.findMany({
-    where: {
-      tenant_id: scope.tenantId,
-      purchase_order: { site_id: scope.siteId },
-      ...(purchaseOrderId
-        ? { purchase_order_id: purchaseOrderId }
-        : {
-            status: {
-              in: [
-                'OPEN',
-                'REQUESTED',
-                'REFUSED',
-                'RETURN_AFTER_ARRIVAL',
-              ] as const,
-            },
-          }),
-    },
-    include: {
-      purchase_order: {
-        select: { order_number: true, vendor: { select: { name: true } } },
-      },
-    },
-    orderBy: { createdAt: 'asc' },
-  });
-  const recorded = { id: { in: rows.map((r) => r.purchase_order_item_id) } };
-  const items = await findItems(
-    db,
-    scope,
-    purchaseOrderId
-      ? { purchase_order_id: purchaseOrderId }
-      : { OR: [CANDIDATES, recorded] },
-  );
+  const { rows, items } = purchaseOrderId
+    ? await loadOrderLines(db, scope, purchaseOrderId)
+    : await loadListLines(db, scope);
   const rowOf = new Map(rows.map((r) => [r.purchase_order_item_id, r]));
   const seen = new Set(items.map((item) => item.id));
   const fallback = { number: '', vendorName: '' };
   const entries = [
     ...items.map((item) => toEntry(item, rowOf.get(item.id), fallback)),
+    // Without its line (deleted, or the order cancelled) only a confirmation is still worth reading.
     ...rows
-      .filter((r) => !seen.has(r.purchase_order_item_id) && r.quantity)
+      .filter(
+        (r) =>
+          r.status === 'CONFIRMED' &&
+          !seen.has(r.purchase_order_item_id) &&
+          r.quantity,
+      )
       .map((r) =>
         toEntry(undefined, r, {
           number: r.purchase_order.order_number,
@@ -279,47 +324,64 @@ export async function loadCancellations(
     .map(({ entry }) => entry);
 }
 
-/** Jobs that still wait for this article with exactly this quantity and have nothing on order. */
-export async function findWaitingJobs(
+/** Part lines of open jobs that are short of exactly this article and quantity, as the parts demand counts it. */
+export async function findWaitingLines(
   db: Db,
   scope: Scope,
   item: CancellationItem,
-): Promise<WaitingJobDto[]> {
+) {
   if (item.quantity_received.gt(0)) return [];
-  const slices = await db.partsReservation.findMany({
+  const lines = await db.workshopTaskLineItem.findMany({
     where: {
       tenant_id: scope.tenantId,
-      kind: PartsReservationKind.REQUISITION,
-      status: PartsReservationStatus.OPEN,
-      purchase_order_item_id: null,
-      detached_at: null,
-      quantity: item.quantity,
-      workshop_task_line_item: {
-        catalog_item_id: item.catalog_item_id,
-        workshop_task: {
-          workshop_order: {
-            site_id: scope.siteId,
-            status: { not: WorkshopOrderStatus.CANCELLED },
+      type: WorkshopLineItemType.PART,
+      catalog_item_id: item.catalog_item_id,
+      OR: [
+        { part_execution_status: null },
+        {
+          part_execution_status: {
+            not: WorkshopPartLineExecutionStatus.CANCELLED,
           },
+        },
+      ],
+      workshop_task: {
+        workshop_order: {
+          site_id: scope.siteId,
+          status: { in: [...OPEN_WORKSHOP_ORDER_STATUSES] },
         },
       },
     },
     select: {
       id: true,
-      workshop_task_line_item: {
+      quantity: true,
+      parts_reservations: {
+        where: { tenant_id: scope.tenantId },
         select: {
-          workshop_task: {
-            select: { workshop_order: { select: { order_number: true } } },
+          quantity: true,
+          quantity_consumed: true,
+          quantity_staged: true,
+          quantity_returned: true,
+          status: true,
+        },
+      },
+      workshop_task: {
+        select: {
+          workshop_order: {
+            select: {
+              order_number: true,
+              vehicle: { select: { make_brand_id: true } },
+            },
           },
         },
       },
     },
-    orderBy: { createdAt: 'asc' },
-    take: 20,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
-  return slices.map((slice) => ({
-    reservationId: slice.id,
-    orderNumber:
-      slice.workshop_task_line_item.workshop_task.workshop_order.order_number,
-  }));
+  return lines
+    .filter((line) => lineQuantities(line).shortageQuantity.eq(item.quantity))
+    .map((line) => ({
+      workshopTaskLineItemId: line.id,
+      orderNumber: line.workshop_task.workshop_order.order_number,
+      makeBrandId: line.workshop_task.workshop_order.vehicle.make_brand_id,
+    }));
 }

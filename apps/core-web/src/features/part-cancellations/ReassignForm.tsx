@@ -8,14 +8,14 @@ import { useCancellationTexts } from './use-cancellation-texts'
 
 function WaitingJob({ entry, job, onDone }: {
   entry: PartCancellation
-  job: { reservationId: string; orderNumber: string }
+  job: { workshopTaskLineItemId: string; orderNumber: string }
   onDone: () => void
 }) {
   const { t } = useCancellationTexts()
   const decide = useDecidePartCancellation()
   const assign = () =>
     decide.mutate(
-      { id: entry.purchaseOrderItemId, decision: 'REASSIGN', reservationId: job.reservationId },
+      { id: entry.purchaseOrderItemId, decision: 'REASSIGN', workshopTaskLineItemId: job.workshopTaskLineItemId },
       {
         onSuccess: onDone,
         onError: (error) => toast.error(getErrorMessage(error, t('partCancellation.saveFailed'))),
@@ -26,7 +26,7 @@ function WaitingJob({ entry, job, onDone }: {
       <span className="font-medium">{job.orderNumber}</span>
       <CancellationButton
         createAction={createPartCancellationReassignAction}
-        subject={{ id: job.reservationId, name: job.orderNumber }}
+        subject={{ id: job.workshopTaskLineItemId, name: job.orderNumber }}
         enabled={!decide.isPending}
         onRun={assign}
       />
@@ -46,7 +46,7 @@ export function ReassignForm({ entry, onDone }: { entry: PartCancellation; onDon
   return (
     <ul className="divide-y">
       {draft.data.waitingJobs.map((job) => (
-        <WaitingJob key={job.reservationId} entry={entry} job={job} onDone={onDone} />
+        <WaitingJob key={job.workshopTaskLineItemId} entry={entry} job={job} onDone={onDone} />
       ))}
     </ul>
   )

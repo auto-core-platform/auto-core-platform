@@ -7,6 +7,7 @@ import {
   PurchaseOrderStatus,
 } from '@prisma/client';
 import type { DisplayLanguage } from '../../common/i18n/display-language.js';
+import { germanUnitLabel } from '../../common/i18n/inventory-unit-i18n.js';
 import type { PartCancellationState } from '../dto/part-cancellation.dto.js';
 
 /** Ordered and not received: the only quantity that can be cancelled. */
@@ -28,6 +29,17 @@ export function supplierKnows(order: {
     order.sent_at !== null ||
     (order.order_uploads?.length ?? 0) > 0
   );
+}
+
+/** A reassigned part whose new job no longer needs it is up for a decision again. */
+export function effectiveStatus(
+  status: PartCancellationStatus | undefined,
+  abandoned: boolean,
+): PartCancellationStatus {
+  if (status === PartCancellationStatus.REASSIGNED && abandoned) {
+    return PartCancellationStatus.OPEN;
+  }
+  return status ?? PartCancellationStatus.OPEN;
 }
 
 /** A request without an answer ends on its own once everything has arrived. */
@@ -88,8 +100,9 @@ export function cancellationText(
   data: CancellationMessage,
   language: DisplayLanguage,
 ): { subject: string; text: string } {
-  const line = `${data.quantity} ${data.unit} × ${data.sku} ${data.partName}`;
+  const part = `× ${data.sku} ${data.partName}`;
   if (language === 'en') {
+    const line = `${data.quantity} ${data.unit} ${part}`;
     return {
       subject: `Cancellation request for purchase order ${data.orderNumber}`,
       text: [
@@ -105,6 +118,7 @@ export function cancellationText(
       ].join('\n'),
     };
   }
+  const line = `${data.quantity.replace('.', ',')} ${germanUnitLabel(data.unit)} ${part}`;
   return {
     subject: `Stornoanfrage zur Bestellung ${data.orderNumber}`,
     text: [

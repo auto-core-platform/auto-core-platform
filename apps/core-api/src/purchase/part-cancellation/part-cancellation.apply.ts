@@ -6,9 +6,19 @@ import {
   recomputeLinkedRequisitions,
   syncPurchaseOrderStatusAndFetch,
 } from '../purchase-order-mutation.helpers.js';
+import { unlinkReleasedSlices } from './part-cancellation.draft-lines.js';
 import type { CancellationItem, Scope } from './part-cancellation.loader.js';
 
 const CANCEL_REASON = 'Cancellation confirmed by the supplier';
+
+function releaseSlice(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  item: CancellationItem,
+) {
+  const slices = item.parts_reservation ? [item.parts_reservation] : [];
+  return releaseUndeliveredReservations(tx, tenantId, slices);
+}
 
 /** The confirmed, open quantity leaves the order, so it is no longer expected. What arrived stays. */
 export async function removeOpenQuantity(
@@ -24,6 +34,10 @@ export async function removeOpenQuantity(
       where: { tenant_id: tenantId, purchase_order_id: orderId },
     });
     if (count > 1) {
+      // A sent order keeps a line while a reservation hangs on it: release and unlink it first.
+      const released = await releaseSlice(tx, tenantId, item);
+      await unlinkReleasedSlices(tx, tenantId, item.id);
+      await recomputeLinkedRequisitions(tx, tenantId, released);
       await executeDeleteItemFromPurchaseOrder(
         tx,
         orderId,
@@ -42,8 +56,7 @@ export async function removeOpenQuantity(
     }
     return;
   }
-  const slices = item.parts_reservation ? [item.parts_reservation] : [];
-  const changed = await releaseUndeliveredReservations(tx, tenantId, slices);
+  const changed = await releaseSlice(tx, tenantId, item);
   await tx.purchaseOrderItem.updateMany({
     where: { id: item.id, tenant_id: tenantId },
     data: { quantity: item.quantity_received },

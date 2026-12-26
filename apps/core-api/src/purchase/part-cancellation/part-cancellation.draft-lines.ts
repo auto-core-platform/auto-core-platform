@@ -8,6 +8,22 @@ import {
   executeRemovePurchaseOrder,
 } from '../purchase-order-mutation.helpers.js';
 
+/** A released reservation still names its line; unlinked, it does not block the removal of the line. */
+export async function unlinkReleasedSlices(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  itemId: string,
+): Promise<void> {
+  await tx.partsReservation.updateMany({
+    where: {
+      tenant_id: tenantId,
+      purchase_order_item_id: itemId,
+      status: PartsReservationStatus.CANCELLED,
+    },
+    data: { purchase_order_item_id: null },
+  });
+}
+
 /** Takes one line off a draft the supplier never saw; the last line takes the draft with it. */
 export async function removeDraftLine(
   tx: Prisma.TransactionClient,
@@ -15,15 +31,7 @@ export async function removeDraftLine(
   siteId: string,
   line: { id: string; orderId: string },
 ): Promise<void> {
-  // A released reservation still names the line; unlinked, it does not block the removal.
-  await tx.partsReservation.updateMany({
-    where: {
-      tenant_id: tenantId,
-      purchase_order_item_id: line.id,
-      status: PartsReservationStatus.CANCELLED,
-    },
-    data: { purchase_order_item_id: null },
-  });
+  await unlinkReleasedSlices(tx, tenantId, line.id);
   const count = await tx.purchaseOrderItem.count({
     where: { tenant_id: tenantId, purchase_order_id: line.orderId },
   });

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  PartCancellationStatus,
   PurchaseOrderStatus,
   SalesPartCancelDecision,
   type Prisma,
@@ -67,7 +68,10 @@ export class CounterCancellationService {
       }
       // The decision first: it claims the line, a second request finds nothing to decide.
       await this.record(tx, tenantId, item.id, decision);
-      if (decision !== SalesPartCancelDecision.CANCEL_ORDER) return;
+      if (decision !== SalesPartCancelDecision.CANCEL_ORDER) {
+        await this.closeCancellation(tx, tenantId, item.id, decision);
+        return;
+      }
       if (item.quantity_received.gt(0)) {
         throw new ConflictException({
           code: 'SALES_PART_ALREADY_RECEIVED',
@@ -95,6 +99,28 @@ export class CounterCancellationService {
         return;
       }
       await executeRemovePurchaseOrder(tx, order.id, tenantId, siteId);
+    });
+  }
+
+  /** The parts list must not ask again, or cancel with the supplier what the clerk keeps (AUT-4593). */
+  private async closeCancellation(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    decision: SalesPartCancelDecision,
+  ): Promise<void> {
+    await tx.partCancellation.updateMany({
+      where: {
+        tenant_id: tenantId,
+        purchase_order_item_id: itemId,
+        status: PartCancellationStatus.OPEN,
+      },
+      data: {
+        status:
+          decision === SalesPartCancelDecision.KEEP_STOCK
+            ? PartCancellationStatus.KEEP_STOCK
+            : PartCancellationStatus.RETURN_AFTER_ARRIVAL,
+      },
     });
   }
 

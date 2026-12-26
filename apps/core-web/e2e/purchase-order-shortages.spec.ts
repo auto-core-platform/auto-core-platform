@@ -1246,10 +1246,28 @@ test('AUT-4593: a part of a cancelled job is listed and its cancellation request
     costAmount: null,
     costNote: null,
   }
+  // A second part whose cancellation is already with the supplier: it waits for the answer.
+  const requested = {
+    ...entry,
+    purchaseOrderItemId: 'item-2',
+    sku: 'OF-1',
+    partName: 'Ölfilter',
+    state: 'REQUESTED',
+    wish: null,
+    channel: 'PHONE',
+    contactName: 'Frau Huber',
+  }
   await mockQueue(page, [])
-  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations'), (route) => route.fulfill(json([entry])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations'), (route) => route.fulfill(json([entry, requested])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/item-1/request-draft'), (route) =>
-    route.fulfill(json({ channel: 'EMAIL', recipientEmail: 'teile@nord.example', text: 'Storno BP-1', waitingJobs: [] })),
+    route.fulfill(
+      json({
+        channel: 'EMAIL',
+        recipientEmail: 'teile@nord.example',
+        text: 'Storno BP-1',
+        waitingJobs: [{ workshopTaskLineItemId: 'line-9', orderNumber: 'WO-2026-0009' }],
+      }),
+    ),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/item-1/request'), async (route) => {
     posts.push(route.request().postDataJSON())
@@ -1263,8 +1281,26 @@ test('AUT-4593: a part of a cancelled job is listed and its cancellation request
   await expectNoPageScroll(page)
   await testInfo.attach('part-cancellations-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
-  await card.getByRole('button', { name: DE_FINANCE.partCancellation.request }).click()
   const dialog = page.getByRole('dialog')
+  await card.getByRole('button', { name: DE_FINANCE.partCancellation.reassign }).click()
+  await expect(dialog).toContainText('WO-2026-0009')
+  await testInfo.attach('part-cancellation-waiting-jobs-de-375', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  await card.getByRole('button', { name: DE_FINANCE.partCancellation.confirmed }).click()
+  await expect(dialog.getByRole('textbox', { name: DE_FINANCE.partCancellation.cost })).toBeVisible()
+  await testInfo.attach('part-cancellation-answer-de-375', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  await card.getByRole('button', { name: DE_FINANCE.partCancellation.request }).click()
   await expect(dialog.getByRole('textbox')).toHaveValue('teile@nord.example')
   await testInfo.attach('part-cancellation-request-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
