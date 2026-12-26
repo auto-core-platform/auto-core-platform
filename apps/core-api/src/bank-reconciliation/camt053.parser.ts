@@ -343,6 +343,11 @@ function extractBankRef(
   return null;
 }
 
+/** Without a bank reference, assignFallbackRefs fills `bankRef` per statement. */
+function bankRefFields(bankRef: string | null) {
+  return bankRef === null ? { bankRef: '', hasFallbackRef: true } : { bankRef };
+}
+
 function extractRemitterName(
   txDtls: XmlNode | undefined,
   isCredit: boolean,
@@ -471,9 +476,7 @@ function parseEntry(entry: XmlNode, entryIndex: number): ParsedCamt053Entry[] {
     ...entryFlags(entry, txDtls, isCredit, currency),
     bookingDate,
     valueDate,
-    // Filled in per statement by assignFallbackRefs when the bank sent none.
-    bankRef: bankRef ?? '',
-    ...(bankRef === null ? { hasFallbackRef: true } : {}),
+    ...bankRefFields(bankRef),
     remitterName: extractRemitterName(txDtls, isCredit),
     remitterIban: extractRemitterIban(txDtls, isCredit),
     referenceText: extractReferenceText(entry, txDtls),
