@@ -16,7 +16,7 @@ import { askGap, askPayload, type ApprovalLineOption } from './approval-form'
 
 type AskApprovalDialogProps = {
   lines: ApprovalLineOption[]
-  /** The request this one asks a higher amount for; its type, reason and lines are taken over. */
+  /** The request this one asks a higher amount for; its type, reason and covered lines are taken over. */
   previous: WarrantyApproval | null
   isSubmitting: boolean
   onClose: () => void
@@ -30,9 +30,8 @@ export function AskApprovalDialog({ lines, previous, isSubmitting, onClose, onCr
   const { t } = useTranslation('workshop')
   const [type, setType] = useState<WarrantyClaimType>(previous?.type ?? 'KULANZ')
   const [reason, setReason] = useState(previous?.reason ?? '')
-  const [selected, setSelected] = useState<string[]>(
-    () => previous?.plannedLines.map((line) => line.lineItemId) ?? [],
-  )
+  // Includes the work added since, which is usually why more is asked.
+  const [selected, setSelected] = useState<string[]>(() => previous?.coveredLineIds ?? [])
   const [amount, setAmount] = useState('')
   const [askedOn, setAskedOn] = useState('')
 

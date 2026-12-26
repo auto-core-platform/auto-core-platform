@@ -108,6 +108,9 @@ export function toWarrantyApprovalResponse(
     previousRequestId: row.previous_request_id,
     claimId: row.claims[0]?.id ?? null,
     superseded: context.superseded,
+    coveredLineIds: repairLinesOf(row, context.orderLines).map(
+      (line) => line.lineItemId,
+    ),
     hints: approvalHints({
       status: row.status,
       orderStatus: context.orderStatus,

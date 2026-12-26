@@ -35,6 +35,7 @@ type Approval = {
   previousRequestId: string | null;
   superseded: boolean;
   hints: string[];
+  coveredLineIds: string[];
   proposal: {
     workNet: string;
     manufacturerNet: string;
@@ -42,6 +43,8 @@ type Approval = {
     overMaximumNet: string;
   } | null;
 };
+
+type ClaimBody = { id: string; claimedAmountNet: string };
 
 const DAY_MS = 86_400_000;
 /** Days are relative to today in Vienna, the day the API compares with. */
@@ -291,6 +294,7 @@ describe('Warranty approval requests (AUT-4582, e2e)', () => {
     expect(lines.map((line) => line.workshop_task_line_item_id)).toEqual([
       fixture.partLineId,
     ]);
+    expect(Number((claim.body as ClaimBody).claimedAmountNet)).toBe(1400);
   });
 
   it.each(['REFUSED', 'APPROVED'])(
@@ -405,6 +409,60 @@ describe('Warranty approval requests (AUT-4582, e2e)', () => {
       [first.id, null, true],
       [second.id, first.id, false],
     ]);
+  });
+
+  it('covers work added since the first request in the request for more', async () => {
+    const fixture = await seedOrder();
+    const first = await ask(fixture);
+    await answer(fixture, first.id);
+    const added = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_task_id: fixture.taskId,
+        type: 'PART',
+        item_no: 'PART-2',
+        description: 'Extra part',
+        quantity: 1,
+        unit_price: 400,
+      },
+    });
+
+    // What the dialog preselects for "ask for more".
+    const [before] = await list(fixture);
+    expect(before.coveredLineIds).toHaveLength(3);
+    const second = await ask(fixture, {
+      previousRequestId: first.id,
+      lineItemIds: before.coveredLineIds,
+      plannedAmountNet: 3600,
+    });
+    const approved = await answer(fixture, second.id, { maxAmountNet: 3600 });
+    expect(approved.proposal).toMatchObject({
+      workNet: '3400.00',
+      manufacturerNet: '2180.00',
+      restNet: '1220.00',
+    });
+
+    await apply(fixture, second.id, 'CUSTOMER').expect(201);
+    await expect(bearers(fixture)).resolves.toEqual([
+      ['LABOR-1', 'GOODWILL', '50.00'],
+      ['PART-1', 'GOODWILL', '30.00'],
+      ['PART-2', 'GOODWILL', '30.00'],
+    ]);
+
+    await prisma.workshopTask.update({
+      where: { id: fixture.taskId },
+      data: { status: 'DONE' },
+    });
+    const claim = await auth(
+      request(server()).post(`${base(fixture.orderId)}/${second.id}/claim`),
+    ).expect(201);
+    const lines = await prisma.warrantyClaimLine.findMany({
+      where: { warranty_claim_id: (claim.body as ClaimBody).id },
+    });
+    expect(lines.map((line) => line.workshop_task_line_item_id).sort()).toEqual(
+      [fixture.partLineId, fixture.laborLineId, added.id].sort(),
+    );
+    expect(Number((claim.body as ClaimBody).claimedAmountNet)).toBe(2180);
   });
 
   it('copies the finished lines and the number into the claim', async () => {

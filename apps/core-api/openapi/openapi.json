@@ -78178,6 +78178,13 @@
             "type": "boolean",
             "description": "A later, approved request replaces this one"
           },
+          "coveredLineIds": {
+            "description": "Order lines the request covers now: the planned ones and those added to their tasks later",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "hints": {
             "type": "array",
             "items": {
@@ -78218,6 +78225,7 @@
           "previousRequestId",
           "claimId",
           "superseded",
+          "coveredLineIds",
           "hints",
           "proposal"
         ]

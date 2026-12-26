@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
-import type { WarrantyApproval } from '@/api/types'
+import type { WarrantyApproval, WorkshopOrder } from '@/api/types'
 import { deWorkshop } from '@/test/de-workshop'
 import { approvalFixture, jsonResponse, orderFixture, renderWithApp } from './approval.testUtils'
 import { ApprovalsSection } from './ApprovalsSection'
@@ -128,6 +128,26 @@ describe('ApprovalsSection (AUT-4582)', () => {
     await waitFor(() => expect(writes()[0]?.[2]).toMatchObject({ previousRequestId: 'request-1' }))
   })
 
+  it('preselects the work added since the first request when asking for more', async () => {
+    // line-3 was added to the task after the request; line-4 is on the order but not covered by it.
+    const line = (id: string, itemNo: string) => ({ id, type: 'PART', itemNo, description: itemNo, qty: 1, unitPrice: 400 })
+    const [task] = orderFixture.tasks ?? []
+    const order = {
+      ...orderFixture,
+      tasks: [{ ...task, lineItems: [...(task.lineItems ?? []), line('line-3', 'P3'), line('line-4', 'P4')] }],
+    } as WorkshopOrder
+    mockApi([approvalFixture({ coveredLineIds: ['line-1', 'line-3'] })])
+    renderWithApp(<ApprovalsSection order={order} access={accessForRole('SALES')} onClaimCreated={onClaimCreated} />)
+    fireEvent.click(await screen.findByRole('button', { name: text.action.askMore }))
+    const dialog = await screen.findByRole('dialog', { name: text.ask.moreTitle })
+
+    expect(within(dialog).getByRole('checkbox', { name: /P3/ })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: /P4/ })).not.toBeChecked()
+    fireEvent.click(within(dialog).getByRole('button', { name: text.ask.save }))
+
+    await waitFor(() => expect(writes()[0]?.[2]).toMatchObject({ lineItemIds: ['line-1', 'line-3'] }))
+  })
+
   it('saves the answer and names what is missing', async () => {
     mockApi([approvalFixture({ status: 'ASKED', approvalNumber: null, validUntil: null, partsSharePct: null, laborSharePct: null, maxAmountNet: null, proposal: null })])
     renderSection()
@@ -195,6 +215,7 @@ describe('ApprovalsSection (AUT-4582)', () => {
     const card = await screen.findByTestId('approval-card')
     expect(within(card).queryByRole('button', { name: text.action.toDealer })).not.toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: text.action.toCustomer })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: text.action.applyShares })).not.toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: text.action.createClaim })).not.toBeInTheDocument()
   })
 

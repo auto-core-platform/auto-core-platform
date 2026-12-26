@@ -190,6 +190,12 @@ export class WarrantyApprovalResponseDto {
   @ApiProperty({ nullable: true, type: String }) claimId!: string | null;
   @ApiProperty({ description: 'A later, approved request replaces this one' })
   superseded!: boolean;
+  @ApiProperty({
+    type: [String],
+    description:
+      'Order lines the request covers now: the planned ones and those added to their tasks later',
+  })
+  coveredLineIds!: string[];
   @ApiProperty({ enum: HINTS, isArray: true })
   hints!: WarrantyApprovalHint[];
   @ApiProperty({ nullable: true, type: WarrantyApprovalProposalDto })

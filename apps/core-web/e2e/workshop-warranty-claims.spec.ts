@@ -511,6 +511,7 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
         previousRequestId: null,
         claimId: null,
         superseded: false,
+        coveredLineIds: ['line-1'],
         hints: ['AWAITING_ANSWER'],
         proposal: null,
       })

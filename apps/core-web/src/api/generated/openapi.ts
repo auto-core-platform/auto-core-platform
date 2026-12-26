@@ -24381,6 +24381,8 @@ export interface components {
             claimId: string | null;
             /** @description A later, approved request replaces this one */
             superseded: boolean;
+            /** @description Order lines the request covers now: the planned ones and those added to their tasks later */
+            coveredLineIds: string[];
             hints: ("AWAITING_ANSWER" | "WORK_STARTED_WITHOUT_ANSWER" | "ENDS_SOON" | "EXPIRED" | "OVER_MAXIMUM")[];
             proposal: components["schemas"]["WarrantyApprovalProposalDto"] | null;
         };

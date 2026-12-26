@@ -29,6 +29,7 @@ export function approvalFixture(overrides: Partial<WarrantyApproval> = {}): Warr
     previousRequestId: null,
     claimId: null,
     superseded: false,
+    coveredLineIds: ['line-1'],
     hints: [],
     proposal: {
       workNet: '3000.00',
