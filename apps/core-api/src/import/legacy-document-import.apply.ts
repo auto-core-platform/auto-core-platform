@@ -57,6 +57,7 @@ function documentData(
     origin: doc.origin as LegacyDocumentOrigin,
     doc_no: doc.doc_no,
     doc_date: day(doc.doc_date),
+    corrected_doc_no: doc.corrected_doc_no,
     due_date: doc.due_date ? day(doc.due_date) : null,
     order_no: doc.order_no,
     customer_id: doc.customer_id,

@@ -10,6 +10,13 @@ export type GewaehrleistungInput = {
   buyerIsConsumer: boolean;
   shortenedNegotiated: boolean;
   firstRegistrationDate: Date | null;
+  /** AUT-3587: a German seller has no age limit for the shortening; the car must only be used. */
+  seller?: GewaehrleistungSeller;
+};
+
+export type GewaehrleistungSeller = {
+  countryIso: string | null | undefined;
+  inventoryRole: string | null | undefined;
 };
 
 export type GewaehrleistungValidationError = {
@@ -39,6 +46,16 @@ function addCalendarYears(date: Date, years: number): Date {
   );
 }
 
+function validateGermanShortening(
+  seller: GewaehrleistungSeller,
+): GewaehrleistungValidationError | undefined {
+  if (seller.inventoryRole !== 'NEW') return;
+  return {
+    code: 'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
+    message: 'Die Verkürzung ist nur bei einem gebrauchten Fahrzeug möglich.',
+  };
+}
+
 function validateShortening(
   input: GewaehrleistungInput & { handedOverAt: Date },
   ruleSet: GewaehrleistungRuleSet,
@@ -50,6 +67,9 @@ function validateShortening(
       message:
         'Eine Verkürzung der Basisfrist setzt einen Verbraucherkauf voraus.',
     };
+  }
+  if (input.seller?.countryIso === 'DE') {
+    return validateGermanShortening(input.seller);
   }
   if (!input.firstRegistrationDate) {
     return {

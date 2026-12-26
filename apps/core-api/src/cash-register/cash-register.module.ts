@@ -13,6 +13,8 @@ import { CashRegisterSettingsService } from './cash-register-settings.service.js
 import { CashRegisterSiteService } from './cash-register-site.service.js';
 import { CashRegisterController } from './cash-register.controller.js';
 import { CashRegisterService } from './cash-register.service.js';
+import { FiskalySignDeAdapter } from './germany/fiskaly-sign-de.adapter.js';
+import { GERMAN_TSE_PROVIDER } from './germany/german-tse.types.js';
 
 @Module({
   imports: [PrismaModule, CommonModule],
@@ -32,6 +34,10 @@ import { CashRegisterService } from './cash-register.service.js';
     {
       provide: AUSTRIAN_SETUP_PROVIDER,
       useFactory: () => new FiskalyAtSetupAdapter(),
+    },
+    {
+      provide: GERMAN_TSE_PROVIDER,
+      useFactory: () => new FiskalySignDeAdapter(),
     },
   ],
 })

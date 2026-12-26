@@ -7,6 +7,7 @@ import {
   buildKaufvertragSnapshot,
   type KaufvertragSnapshotInput,
 } from '../../vehicle-stock/kaufvertrag/kaufvertrag-snapshot.js';
+import { BASE_CONTRACT } from '../../vehicle-stock/kaufvertrag/kaufvertrag-contract.spec.support.js';
 import { buildWorkshopEstimateDocument } from '../../workshop/workshop-estimate-pdf.document.js';
 import { buildEstimateSnapshot } from '../../workshop/workshop-estimate.spec.support.js';
 import { type WarrantyClaimPdfContent } from '../../warranty-claim/warranty-claim-pdf.content.js';
@@ -140,7 +141,13 @@ export function buildInvoiceInjectionDocument(): TypstDocument {
 export function buildKaufvertragInjectionDocument(): TypstDocument {
   return buildKaufvertragDocument(
     'tenant-a',
-    buildKaufvertragSnapshot(KAUFVERTRAG_INJECTION_BASE),
+    buildKaufvertragSnapshot({
+      ...KAUFVERTRAG_INJECTION_BASE,
+      contract: {
+        ...BASE_CONTRACT,
+        known_defects: KAUFVERTRAG_INJECTION_BASE.garantie?.terms ?? null,
+      },
+    }),
     undefined,
     'DRAFT',
   );

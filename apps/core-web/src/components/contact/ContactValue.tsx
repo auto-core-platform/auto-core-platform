@@ -10,7 +10,7 @@ import { contactHref, hasPhoneDigits, type ContactKind } from './contact-href'
 type ContactValueProps = {
   kind: ContactKind
   value?: string | null
-  onSave: (nextValue: string) => Promise<void> | void
+  onSave: (nextValue: string, startValue: string) => Promise<void> | void
   maxLength?: number
   placeholder?: string
   emptyText?: string
@@ -40,7 +40,9 @@ function ContactEditor({
   onClose,
 }: ContactEditorProps) {
   const errorId = React.useId()
-  const [draft, setDraft] = React.useState(initial)
+  // `initial` follows the stored value; the edit began with this one.
+  const [start] = React.useState(initial)
+  const [draft, setDraft] = React.useState(start)
   const [error, setError] = React.useState<React.ReactNode>(null)
   const [saving, setSaving] = React.useState(false)
   const done = React.useRef(false)
@@ -52,11 +54,11 @@ function ContactEditor({
   const commit = async () => {
     if (done.current) return
     done.current = true
-    if (draft === initial) return onClose()
+    if (draft === start || draft === initial) return onClose()
     setSaving(true)
     setError(null)
     try {
-      await onSave(draft)
+      await onSave(draft, start)
       onClose()
     } catch (saveError) {
       // The save handler reports the failure itself; the editor stays open for a retry.
@@ -149,6 +151,21 @@ export function ContactValue({
   const [editing, setEditing] = React.useState(false)
   const text = (value ?? '').trim()
 
+  if (editing) {
+    return (
+      <ContactEditor
+        kind={kind}
+        initial={value ?? ''}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        ariaLabel={ariaLabel}
+        onSave={onSave}
+        describeSaveError={describeSaveError}
+        onClose={() => setEditing(false)}
+      />
+    )
+  }
+
   if (!text) {
     return (
       <InlineEdit
@@ -161,21 +178,8 @@ export function ContactValue({
         readOnly={readOnly}
         describeSaveError={describeSaveError}
         phone={kind === 'phone'}
-      />
-    )
-  }
-
-  if (editing) {
-    return (
-      <ContactEditor
-        kind={kind}
-        initial={value ?? ''}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        ariaLabel={ariaLabel}
-        onSave={onSave}
-        describeSaveError={describeSaveError}
-        onClose={() => setEditing(false)}
+        // The same editor as for a filled value: it stays open when another person's value arrives meanwhile.
+        onEditStart={() => setEditing(true)}
       />
     )
   }

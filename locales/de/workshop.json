@@ -364,6 +364,7 @@
       }
     },
     "taskDetail": {
+      "notesUnsaved": "Notizen nicht gespeichert. Aufgabe erneut öffnen.",
       "loading": "Aufgabe wird geladen…",
       "notFound": "Aufgabe nicht gefunden oder Zugriff verweigert.",
       "backToQueue": "Zurück zur Warteschlange",
@@ -1584,7 +1585,8 @@
       "notes": "Interne Notizen",
       "reportedIssue": "Gemeldetes Problem",
       "priority": "Priorität",
-      "pickupPromisedAt": "Abholung zugesagt"
+      "pickupPromisedAt": "Abholung zugesagt",
+      "mechanicNotes": "Mechaniker-Notizen"
     },
     "undoNotes": {
       "action": "Rückgängig"

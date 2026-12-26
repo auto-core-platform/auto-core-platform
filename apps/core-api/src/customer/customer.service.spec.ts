@@ -108,6 +108,7 @@ describe('CustomerService', () => {
           staffTask: typeof staffTask;
           signatureRequest: typeof signatureRequest;
           signatureRequestEvent: typeof signatureRequestEvent;
+          $queryRaw: jest.Mock;
         }) => Promise<unknown>,
       ) =>
         fn({
@@ -123,6 +124,8 @@ describe('CustomerService', () => {
           staffTask,
           signatureRequest,
           signatureRequestEvent,
+          // The row lock of a customer write (AUT-4447).
+          $queryRaw: jest.fn().mockResolvedValue([]),
         }),
     ),
     salesOrder: { count: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
@@ -1141,7 +1144,7 @@ describe('CustomerService', () => {
 
     expect(mockPrisma.customer.update).toHaveBeenCalledWith({
       where: { id: 'c-1' },
-      data: { phone: '123', phone_digits: '123' },
+      data: expect.objectContaining({ phone: '123', phone_digits: '123' }),
     });
   });
 
@@ -1441,13 +1444,14 @@ describe('CustomerService', () => {
         .mockResolvedValueOnce({
           id: BILL_TO_ID,
           default_bill_to_customer_id: null,
-        });
+        })
+        .mockResolvedValueOnce({ id: 'c-1' }); // read under the row lock
       customer.count.mockResolvedValue(0);
       customer.update.mockResolvedValue({ id: 'c-1' });
 
       await service.update('c-1', { default_bill_to_customer_id: BILL_TO_ID });
 
-      expect(customer.findFirst).toHaveBeenLastCalledWith({
+      expect(customer.findFirst).toHaveBeenNthCalledWith(2, {
         where: { id: BILL_TO_ID, tenant_id: 'tenant-1' },
         select: { id: true, default_bill_to_customer_id: true },
       });
@@ -1460,12 +1464,12 @@ describe('CustomerService', () => {
     });
 
     it('clears the default bill-to with null without a lookup', async () => {
-      customer.findFirst.mockResolvedValueOnce({ id: 'c-1' });
+      customer.findFirst.mockResolvedValue({ id: 'c-1' });
       customer.update.mockResolvedValue({ id: 'c-1' });
 
       await service.update('c-1', { default_bill_to_customer_id: null });
 
-      expect(customer.findFirst).toHaveBeenCalledTimes(1);
+      expect(customer.findFirst).toHaveBeenCalledTimes(2); // the customer, twice: no lookup
       expect(customer.update).toHaveBeenCalledWith({
         where: { id: 'c-1' },
         data: expect.objectContaining({ default_bill_to_customer_id: null }),

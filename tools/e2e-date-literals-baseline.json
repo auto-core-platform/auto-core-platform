@@ -54,7 +54,6 @@
     "apps/core-api/test/vehicle-pickerl-due.e2e-spec.ts": 11,
     "apps/core-api/test/vehicle-pickerl.e2e-spec.ts": 10,
     "apps/core-api/test/vehicle-regulatory.e2e-spec.ts": 2,
-    "apps/core-api/test/vehicle-sale-kaufvertrag-capability.e2e-spec.ts": 5,
     "apps/core-api/test/vehicle-sale-kaufvertrag-worker.e2e-spec.ts": 15,
     "apps/core-api/test/vehicle-sale-kaufvertrag.e2e-spec.ts": 35,
     "apps/core-api/test/vehicle-sale-trade-in.e2e-spec.ts": 1,

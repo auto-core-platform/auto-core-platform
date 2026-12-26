@@ -78,7 +78,7 @@ for (const viewport of VIEWPORTS) {
       await city.fill('')
       await city.press('Enter')
 
-      await expect.poll(() => patches).toEqual([{ address_city: '' }])
+      await expect.poll(() => patches).toEqual([{ address_city: '', expected_values: { address_city: 'Wien' } }])
       await expect(page.getByTestId('address_city-needed-for-orders')).toHaveText(D.neededForOrders)
       await expect(page.getByTestId('customer-address-incomplete')).toHaveText(D.addressIncomplete)
       await expect(page.getByTestId('address_zip-needed-for-orders')).toHaveCount(0)

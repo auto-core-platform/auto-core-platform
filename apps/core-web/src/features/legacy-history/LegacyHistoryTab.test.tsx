@@ -150,4 +150,47 @@ describe('LegacyHistoryTab', () => {
       expect(screen.queryByText(deCommon.legacyHistory.dueDate)).not.toBeInTheDocument()
     }
   })
+
+  it('opens the corrected invoice and back from "credited by" (AUT-4371)', async () => {
+    const memo = {
+      ...detail,
+      id: 'd2',
+      doc_no: 'CM-001',
+      doc_type: 'CREDIT_MEMO',
+      corrected_doc_no: 'OLD-001',
+      corrected_document: { id: 'd1', doc_no: 'OLD-001' },
+      credited_by: [],
+    }
+    const invoice = { ...detail, credited_by: [{ id: 'd2', doc_no: 'CM-001' }] }
+    fetchMock.mockImplementation((url: string) => {
+      if (url.includes('/api/legacy-documents/d1')) return Promise.resolve(invoice)
+      if (url.includes('/api/legacy-documents/d2')) return Promise.resolve(memo)
+      return Promise.resolve({ data: [summary('d2', 'CM-001')], next_cursor: null })
+    })
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: /CM-001/ }))
+    expect(await screen.findByText(deCommon.legacyHistory.corrects)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Altbeleg OLD-001 öffnen' }))
+    expect(await screen.findByText(deCommon.legacyHistory.creditedBy)).toBeInTheDocument()
+    expect(screen.queryByText(deCommon.legacyHistory.corrects)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Altbeleg CM-001 öffnen' }))
+    expect(await screen.findByText(deCommon.legacyHistory.corrects)).toBeInTheDocument()
+  })
+
+  it('shows an unknown corrected number as text, without a link (AUT-4371)', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('/api/legacy-documents/d1')
+          ? { ...detail, corrected_doc_no: 'NOPE-9', corrected_document: null, credited_by: [] }
+          : { data: [summary('d1', 'OLD-001')], next_cursor: null },
+      ),
+    )
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: /OLD-001/ }))
+    expect(await screen.findByText('NOPE-9')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /NOPE-9/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(deCommon.legacyHistory.creditedBy)).not.toBeInTheDocument()
+  })
 })

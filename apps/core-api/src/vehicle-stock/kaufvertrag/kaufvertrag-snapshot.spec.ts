@@ -9,6 +9,8 @@ import {
   type KaufvertragSnapshotBranding,
   type KaufvertragSnapshotInput,
 } from './kaufvertrag-snapshot.js';
+import type { KaufvertragContract } from './kaufvertrag-contract.js';
+import { BASE_CONTRACT } from './kaufvertrag-contract.spec.support.js';
 
 const SELLER: InvoiceSnapshotV2Seller = {
   name: 'Demo Autohaus GmbH',
@@ -61,8 +63,9 @@ const WARRANTY: KaufvertragGewaehrleistung = {
 
 function input(
   overrides: Partial<KaufvertragSnapshotInput> = {},
-): KaufvertragSnapshotInput {
+): KaufvertragSnapshotInput & { contract: KaufvertragContract } {
   return {
+    contract: BASE_CONTRACT,
     sale: {
       id: '00000000-0000-4000-8000-0000000000a1',
       sale_number: 'VS-2026-0001',
@@ -127,7 +130,7 @@ describe('buildKaufvertragSnapshot', () => {
     const snapshot = buildKaufvertragSnapshot(input());
 
     expect(snapshot.template_version).toBe(KAUFVERTRAG_TEMPLATE_VERSION);
-    expect(snapshot.schema_version).toBe(1);
+    expect(snapshot.schema_version).toBe(2);
     expect(snapshot.garantie).toBeNull();
   });
 
@@ -174,7 +177,9 @@ describe('hashKaufvertragSnapshot', () => {
       }),
     );
 
-    expect(hashKaufvertragSnapshot(second)).toBe(hashKaufvertragSnapshot(first));
+    expect(hashKaufvertragSnapshot(second)).toBe(
+      hashKaufvertragSnapshot(first),
+    );
   });
 
   it('changes when the Garantie terms change', () => {
@@ -194,7 +199,10 @@ describe('hashKaufvertragSnapshot', () => {
     const base = buildKaufvertragSnapshot(input());
     const changed = buildKaufvertragSnapshot(
       input({
-        warranty: { ...WARRANTY, baseEndsOn: new Date('2028-10-07T00:00:00.000Z') },
+        warranty: {
+          ...WARRANTY,
+          baseEndsOn: new Date('2028-10-07T00:00:00.000Z'),
+        },
       }),
     );
 

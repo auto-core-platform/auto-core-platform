@@ -104,6 +104,7 @@ vi.mock("@/api/invoices");
 vi.mock("@/api/vehicle-inspection-records");
 vi.mock("@/api/auth-session");
 vi.mock("@/access/use-access", () => ({ useAccess: () => accessForRole(accessRole.role) }));
+vi.mock("@/components/down-payments/DownPaymentsCard", () => ({ DownPaymentsCard: () => null }));
 vi.mock("@/api/workshop-estimates");
 vi.mock("@/api/inventory");
 vi.mock("@/api/workshop-communications", () => ({
@@ -3041,6 +3042,7 @@ describe("WorkshopOrderDetails Characterization", () => {
             orderId: "order-1",
             taskId: "task-1",
             mechanicNotes: "Checked filter",
+            expectedMechanicNotes: "",
           }),
         );
         expect(toast.success).not.toHaveBeenCalled();

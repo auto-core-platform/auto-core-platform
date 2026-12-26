@@ -11,6 +11,7 @@ import { registerWorkshopOrderNotesUndo } from '@/features/interaction/workshop-
 import { useRunWorkshopOrderNotesUndo } from '@/features/interaction/use-run-workshop-order-notes-undo'
 import { readOrderField, type OrderFieldConflict } from '../order-field-conflict'
 import { useOrderFieldConflicts } from './useOrderFieldConflicts'
+import { useTaskNotesSave } from './useTaskNotesSave'
 
 type OrderField = 'notes' | 'reportedIssue'
 
@@ -23,6 +24,7 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
   const access = useAccess()
   const runNotesUndo = useRunWorkshopOrderNotesUndo()
   const { conflicts, capture, close } = useOrderFieldConflicts(order)
+  const taskNotes = useTaskNotesSave(order, isLocked)
   // The value each edit started from; a Retry sends the same one again (AUT-4018).
   const knownValues = useRef<Partial<Record<OrderField, string>>>({})
 
@@ -98,8 +100,9 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
 
   /** `value` is saved over their version; undefined keeps their version. */
   const resolveConflict = (conflict: OrderFieldConflict, value: string | null | undefined) => {
-    close(conflict.field)
+    close(conflict)
     if (value === undefined || isLocked) return
+    if (conflict.field === 'mechanicNotes') return void taskNotes.resolve(conflict, value ?? '')
     if (conflict.field === 'pickupPromisedAt') {
       void sendPickup(value, conflict.theirs)
       return
@@ -112,5 +115,5 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     void saveField(conflict.field, value ?? '')
   }
 
-  return { saveNotes, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss, conflicts, resolveConflict }
+  return { saveTaskNotes: taskNotes.save, saveNotes, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss, conflicts, resolveConflict }
 }

@@ -50,6 +50,17 @@ describe('StockReservation', () => {
     expect(screen.queryByRole('button', { name: t.release })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['2026-01-31T23:30:00.000Z', '01.02.2026'],
+    ['2026-06-30T22:30:00.000Z', '01.07.2026'],
+  ])('WHEN a step happened at %s (00:30 local) THEN the history shows the local day %s (AUT-4469)', (occurredAt, day) => {
+    const [entry] = reservedVehicle.reservation_history ?? []
+    renderPanel({ ...reservedVehicle, reservation_history: [{ ...entry, occurred_at: occurredAt, reserved_until: '2026-12-12T00:00:00.000Z' }] })
+    const history = screen.getByTestId('stock-reservation-history')
+    expect(history).toHaveTextContent(day)
+    expect(history).toHaveTextContent('12.12.2026')
+  })
+
   it('WHEN a journal entry carries a deposit THEN the history names the amount (AUT-3575)', () => {
     const [entry] = reservedVehicle.reservation_history!
     renderPanel({ ...reservedVehicle, reservation_history: [{ ...entry, deposit: '1000.00' }] })

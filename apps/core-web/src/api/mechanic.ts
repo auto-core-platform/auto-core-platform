@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { i18n } from '@/lib/i18n'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { DETAIL_PREFETCH_GC_MS } from "@/lib/intent-prefetch";
@@ -365,6 +366,18 @@ export function useCompleteTask() {
       return response.json() as Promise<MechanicTaskDetail>;
     },
   });
+}
+
+/** AUT-4382: the notes on the server now, also written into the cached task. */
+export function useFetchLatestMechanicNotes() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    async (taskId: string): Promise<string> => {
+      const detail = await queryClient.fetchQuery({ ...mechanicTaskDetailQueryOptions(taskId), staleTime: 0 });
+      return detail.mechanicNotes ?? "";
+    },
+    [queryClient],
+  );
 }
 
 const DIAGNOSTICS_SAVE_TIMEOUT_MS = 15_000;

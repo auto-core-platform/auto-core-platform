@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import {
   assertCanChangeCustomerPaymentTerms,
+  withImpliedPaymentMode,
   withoutUnpermittedPaymentTerms,
 } from './customer-payment-terms.access.js';
 
@@ -64,5 +65,23 @@ describe('withoutUnpermittedPaymentTerms', () => {
       phone: '1',
     });
     expect(withoutUnpermittedPaymentTerms(write, 'ACCOUNTING')).toEqual(write);
+  });
+});
+
+describe('withImpliedPaymentMode', () => {
+  const stored = { payment_terms_days: 14 };
+
+  it('adds "on account" to new days from a caller without expected values', () => {
+    expect(
+      withImpliedPaymentMode({ payment_terms_days: 30 }, stored),
+    ).toMatchObject({ payment_mode: 'ON_ACCOUNT' });
+  });
+
+  it('leaves the mode alone for an editor that sent expected values (AUT-4447)', () => {
+    const write = {
+      payment_terms_days: 30,
+      expected_values: { payment_terms_days: 14 },
+    };
+    expect(withImpliedPaymentMode(write, stored)).toBe(write);
   });
 });

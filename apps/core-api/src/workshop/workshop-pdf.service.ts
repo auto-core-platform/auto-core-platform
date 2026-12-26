@@ -62,7 +62,7 @@ type OrderRowForPdfGeneration = {
   customer: WorkshopOrderForPdf['customer'];
   vehicle: WorkshopOrderForPdf['vehicle'];
   tasks: WorkshopOrderForPdf['tasks'];
-  site?: { legal_entity_id: string | null } | null;
+  site?: { legal_entity_id: string | null; timezone?: string } | null;
   check_in: {
     id: string;
     status: WorkshopCheckInStatus;
@@ -265,7 +265,7 @@ export class WorkshopPdfService {
         reported_issue: true,
         notes: true,
         pdf_render_input: true,
-        site: { select: { legal_entity_id: true } },
+        site: { select: { legal_entity_id: true, timezone: true } },
         customer: true,
         vehicle: true,
         tasks: {
@@ -344,6 +344,7 @@ export class WorkshopPdfService {
         pdf_sha256: checkIn.pdf_sha256,
         snapshot,
         embedded,
+        time_zone: order.site?.timezone,
       },
     };
   }

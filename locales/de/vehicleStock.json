@@ -455,7 +455,9 @@
       "monthsError": "Bitte eine Dauer zwischen 1 und 120 Monaten angeben.",
       "terms": "Garantiebedingungen",
       "repairsNote": "Verlängerungen durch Reparaturen werden nicht erfasst.",
-      "repairsNoteAria": "Hinweis zu Verlängerungen anzeigen"
+      "repairsNoteAria": "Hinweis zu Verlängerungen anzeigen",
+      "consumerOnly": "Eine Verkürzung setzt einen Verbraucherkauf voraus.",
+      "usedOnly": "Die Verkürzung ist nur bei einem gebrauchten Fahrzeug möglich."
     },
     "preview": {
       "costBasis": "Kostenbasis",
@@ -585,6 +587,20 @@
         "driver": "Fahrer fehlt",
         "sameParty": "Fahrer und Gesellschaft sind gleich"
       }
+    },
+    "contract": {
+      "title": "Kaufvertrag",
+      "knownDefects": "Bekannte Mängel",
+      "shorteningReason": "Anlass oder Gegenleistung",
+      "warrantyExcluded": "Gewährleistung ausgeschlossen",
+      "euNoticeShown": "EU-Mitteilung zur Gewährleistung gezeigt",
+      "euNoticeHint": "Die EU-einheitliche Mitteilung zur Gewährleistung muss vor Vertragsabschluss gezeigt werden. Legen Sie den amtlichen Text unverändert bei.",
+      "euNoticeHintAria": "Hinweis zur EU-Mitteilung",
+      "previousOwners": "Anzahl Vorbesitzer",
+      "handoverItems": "Unterlagen und Schlüssel",
+      "paymentMethod": "Zahlungsart",
+      "paymentTerms": "Abweichende Zahlungsfrist",
+      "oralPromises": "Mündliche Zusagen"
     }
   },
   "reports": {

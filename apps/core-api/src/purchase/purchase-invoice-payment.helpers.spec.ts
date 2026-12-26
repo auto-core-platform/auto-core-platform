@@ -81,11 +81,17 @@ describe('purchase invoice payment helpers', () => {
     expect(row).toMatchObject({ net_amount: '21.01', tax_amount: '4.20' });
   });
 
-  it('uses the UTC calendar day of the clock when no date is given', () => {
-    const now = new Date('2026-12-06T23:30:00.000Z');
-    expect(toPaymentDate(undefined, now).toISOString()).toBe(
-      '2026-12-06T00:00:00.000Z',
+  it.each([
+    ['winter, first of the month', '2026-01-31T23:30:00.000Z', '2026-02-01'],
+    ['summer, first of the month', '2026-06-30T22:30:00.000Z', '2026-07-01'],
+  ])('defaults to the local day at 00:30 in %s', (_name, at, day) => {
+    expect(toPaymentDate(undefined, new Date(at))).toEqual(
+      new Date(`${day}T00:00:00.000Z`),
     );
+  });
+
+  it('does not shift a given payment day', () => {
+    const now = new Date('2026-12-06T23:30:00.000Z');
     expect(toPaymentDate('2026-12-01', now).toISOString()).toBe(
       '2026-12-01T00:00:00.000Z',
     );

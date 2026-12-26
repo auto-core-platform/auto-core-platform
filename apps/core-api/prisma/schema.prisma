@@ -371,6 +371,7 @@ model Tenant {
 
   purchase_order_replacements      PurchaseOrderReplacement[]
   purchase_order_replacement_lines PurchaseOrderReplacementLine[]
+  down_payments InvoiceDownPayment[]
   @@map("tenants")
 }
 
@@ -3881,6 +3882,8 @@ model Customer {
   erasure_requested_by_user_id  String?
   erasure_response_due_at       DateTime?
   erasure_response_completed_at DateTime?
+  /// AUT-4447: old and new values of the last saves, for the customer history. Cleared by an erasure.
+  field_history                 Json?
   custom_fields              Json                              @default("{}")
 
   createdAt DateTime @default(now())
@@ -4975,6 +4978,19 @@ model VehicleSale {
   gewaehrleistung_rule_version         String?
   garantie_months                      Int?
   garantie_terms                       String?
+  /// AUT-3587: what the Kaufvertrag states beyond the sale facts; all entered on the sale page.
+  known_defects                        String?
+  shortening_reason                    String?
+  /// AUT-3587: only for a business buyer.
+  warranty_excluded                    Boolean               @default(false)
+  eu_warranty_notice_shown             Boolean               @default(false)
+  previous_owner_count                 Int?
+  handover_items                       String?
+  payment_method_note                  String?
+  payment_terms_note                   String?
+  oral_promises                        String?
+  /// AUT-3587: contract facts other records keep changing, frozen at finalize.
+  kaufvertrag_signing_facts            Json?
   kaufvertrag_snapshot                 Json?
   kaufvertrag_snapshot_sha256          String?
   kaufvertrag_archive_bucket           String?
@@ -5000,6 +5016,7 @@ model VehicleSale {
   updatedAt                            DateTime              @updatedAt
 
   follow_up_entries FollowUpEntry[]
+  down_payments InvoiceDownPayment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sale_number])
@@ -5947,6 +5964,7 @@ model SalesOrder {
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
+  down_payments InvoiceDownPayment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -6136,6 +6154,10 @@ model Invoice {
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
+  /// AUT-3338: set on a down payment invoice.
+  down_payment          InvoiceDownPayment?  @relation("DownPaymentInvoice")
+  /// AUT-3338: down payments deducted on this invoice.
+  settled_down_payments InvoiceDownPayment[] @relation("DownPaymentSettledOn")
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -6156,6 +6178,34 @@ model Invoice {
   @@index([tenant_id, date_day, invoice_number, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "invoices_invoice_number_trgm_idx")
   @@map("invoices")
+}
+
+/// AUT-3338: a down payment invoice (Anzahlungsrechnung) of exactly one order. The invoice itself is an ordinary
+/// issued invoice without a source column, so it never takes the place of the order's final invoice.
+model InvoiceDownPayment {
+  id                 String         @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant         @relation(fields: [tenant_id], references: [id])
+  invoice_id         String
+  invoice            Invoice        @relation("DownPaymentInvoice", fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  sales_order_id     String?
+  sales_order        SalesOrder?    @relation(fields: [tenant_id, sales_order_id], references: [tenant_id, id], onDelete: Restrict)
+  workshop_order_id  String?
+  workshop_order     WorkshopOrder? @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle_sale_id    String?
+  vehicle_sale       VehicleSale?   @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Restrict)
+  /// The invoice that deducted it; a fully credited one frees the down payment again.
+  settled_invoice_id String?
+  settled_invoice    Invoice?       @relation("DownPaymentSettledOn", fields: [tenant_id, settled_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt          DateTime       @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, invoice_id])
+  @@index([tenant_id, sales_order_id])
+  @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_sale_id])
+  @@index([tenant_id, settled_invoice_id])
+  @@map("invoice_down_payments")
 }
 
 model InvoiceBrandAssetReference {
@@ -7230,6 +7280,7 @@ model WorkshopOrder {
 
   signatureRequests SignatureRequest[]
   standard_fee_dismissals StandardFeeDismissal[]
+  down_payments InvoiceDownPayment[]
   arrival_checks                  VehicleArrivalCheck[]
 
   @@unique([tenant_id, id])
@@ -9328,6 +9379,8 @@ model LegacyDocument {
   origin               LegacyDocumentOrigin
   doc_no               String
   doc_date             DateTime             @db.Date
+  /// Number of the invoice a credit memo corrects (AUT-4371); text, the link is resolved on read.
+  corrected_doc_no     String?
   order_no             String?
   customer_id          String?
   customer             Customer?            @relation("LegacyDocumentCustomer", fields: [tenant_id, customer_id], references: [tenant_id, id])
@@ -9364,6 +9417,8 @@ model LegacyDocument {
   @@index([tenant_id])
   @@index([tenant_id, source_system, doc_type, external_id])
   @@index([tenant_id, migration_run_id, external_id])
+  @@index([tenant_id, source_system, doc_no])
+  @@index([tenant_id, source_system, corrected_doc_no])
   @@map("legacy_documents")
 }
 

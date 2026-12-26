@@ -182,7 +182,7 @@ for (const viewport of VIEWPORTS) {
       await expect(input).toHaveValue('kaputt');
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
       await expect(page.getByText('must be an email')).toHaveCount(0);
-      expect(patches).toEqual([{ email: 'kaputt' }]);
+      expect(patches).toEqual([{ email: 'kaputt', expected_values: { email: 'klaus@example.at' } }]);
       expect(problems).toEqual([]);
       await revealAlert(alert);
       await testInfo.attach(`customer-inline-email-invalid-de-${viewport.name}`, {
@@ -210,7 +210,7 @@ for (const viewport of VIEWPORTS) {
       await expect(alert).toBeVisible();
       await expect(input).toHaveValue('123');
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-      expect(patches).toEqual([{ vat_id: '123' }]);
+      expect(patches).toEqual([{ vat_id: '123', expected_values: { vat_id: 'ATU12345678' } }]);
       expect(problems).toEqual([]);
       await revealAlert(alert);
       await testInfo.attach(`customer-inline-vat-id-invalid-de-${viewport.name}`, {
@@ -233,7 +233,15 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId('customer-address-block')).toHaveCount(0);
       await expect(page.getByRole('button', { name: '80331', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'München', exact: true })).toBeVisible();
-      expect(patches).toEqual([{ address_zip: '80331', address_city: 'München', address_country: 'DE', vat_id: 'DE123456789' }]);
+      expect(patches).toEqual([
+        {
+          address_zip: '80331',
+          address_city: 'München',
+          address_country: 'DE',
+          vat_id: 'DE123456789',
+          expected_values: { address_zip: '1010', address_city: 'Wien', address_country: 'AT', vat_id: 'ATU12345678' },
+        },
+      ]);
       await testInfo.attach(`customer-address-moved-at-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
 
@@ -249,7 +257,7 @@ for (const viewport of VIEWPORTS) {
         await expect(input).toHaveValue(refused.value);
         await expect(page.getByRole('button', { name: /Erneut/ })).toHaveCount(0);
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-        expect(patches).toEqual([refused.patch]);
+        expect(patches).toEqual([expect.objectContaining(refused.patch)]);
         await revealAlert(alert);
         await testInfo.attach(`${refused.attachment}-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
       });
@@ -264,7 +272,7 @@ for (const viewport of VIEWPORTS) {
       const toast = page.locator('[data-sonner-toast][data-mounted="true"]').first();
       await expect(toast).toContainText(DE_CUSTOMERS.detail.updateFailed);
       await expect(page.getByRole('alert').filter({ hasText: /E-Mail/ })).toHaveCount(0);
-      expect(patches).toEqual([{ email: 'neu@example.at' }]);
+      expect(patches).toEqual([{ email: 'neu@example.at', expected_values: { email: 'klaus@example.at' } }]);
       await testInfo.attach(`customer-inline-generic-toast-fallback-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -272,3 +280,42 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test('WHEN someone else changed the phone meanwhile THEN both values are shown at 375px and the entry can be saved', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const patches = await mockCustomer(page, null);
+  let stored = '0664 1000001';
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON() as { expected_values?: { phone?: string } };
+      if (body.expected_values?.phone === stored) return route.fallback();
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ statusCode: 409, code: 'CUSTOMER_FIELD_CONFLICT', message: 'Changed by someone else in the meantime.' }),
+      });
+    }
+    const response = { ...createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Klaus', last_name: 'Kombi' }), phone: stored };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(response) });
+  });
+  await page.goto(`/customers/${CUSTOMER_ID}`);
+  await page.getByRole('button', { name: `${DE_CUSTOMERS.detail.aria.phone} ändern` }).click();
+  const input = page.getByLabel(DE_CUSTOMERS.detail.aria.phone);
+  await input.fill('0664 3000003');
+  stored = '0664 2000002';
+  await input.press('Enter');
+
+  const dialog = page.getByTestId('customer-field-conflict');
+  await expect(dialog).toContainText('0664 2000002');
+  await expect(dialog).toContainText('0664 3000003');
+  for (const name of [DE_CUSTOMERS.conflict.keepTheirs, DE_CUSTOMERS.conflict.keepMine]) {
+    const button = dialog.getByRole('button', { name });
+    await expect(button).toBeInViewport();
+    await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  }
+  await testInfo.attach('customer-field-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await dialog.getByRole('button', { name: DE_CUSTOMERS.conflict.keepMine }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(patches).toEqual([{ phone: '0664 3000003', expected_values: { phone: '0664 2000002' } }]);
+});

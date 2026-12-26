@@ -27,11 +27,16 @@ import { netAmountDue } from './vehicle-trade-in.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
 import { omitKaufvertragArchiveInternals } from './kaufvertrag/kaufvertrag-sale-response.js';
+import {
+  contractFieldData,
+  warrantyExclusionData,
+} from './vehicle-sale.contract-fields.js';
 import type { CreateVehicleSaleDto } from './dto/create-vehicle-sale.dto.js';
 import { assertVehicleIsSellable } from './vehicle-sale.guards.js';
 import {
   buildCreateWarrantyFacts,
   computeSaleWarrantySnapshot,
+  saleWarrantySeller,
   toGewaehrleistungReadFields,
 } from './vehicle-sale.warranty.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
@@ -105,7 +110,9 @@ export class VehicleSaleService {
     // Verify vehicle's lot belongs to the active site
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: dto.vehicle_id, tenant_id: tenantId },
-      include: { location: true },
+      include: {
+        location: { include: { site: { include: { legal_entity: true } } } },
+      },
     });
     if (!vehicle?.location || vehicle.location.site_id !== siteId) {
       throw new UnprocessableEntityException(
@@ -117,6 +124,7 @@ export class VehicleSaleService {
     const warrantySnapshot = computeSaleWarrantySnapshot(
       warrantyFacts,
       vehicle.first_registration_date,
+      saleWarrantySeller({ site: vehicle.location.site, vehicle }),
     );
     const garantie = resolveGarantieFacts({
       months: dto.garantie_months ?? null,
@@ -142,6 +150,13 @@ export class VehicleSaleService {
           sale_price: new Prisma.Decimal(dto.sale_price),
           total_gross: new Prisma.Decimal(dto.sale_price),
           ...garantie,
+          ...contractFieldData(dto),
+          ...warrantyExclusionData({
+            requested: dto.warranty_excluded,
+            stored: false,
+            buyerType: buyer.type,
+            buyerIsConsumer: warrantyFacts.buyer_is_consumer,
+          }),
           ...warrantyFacts,
           ...warrantySnapshot,
         },

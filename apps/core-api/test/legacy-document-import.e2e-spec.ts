@@ -30,31 +30,28 @@ const FIXTURE_MANIFEST = JSON.parse(
 
 describe('Legacy document import and read API (e2e)', () => {
   const suite = setupImportE2eSuite('aut629-legacy');
-  const docs = createImportTestClient(suite, {
-    entityType: 'LEGACY_INVOICE',
-    sourceSystem: SOURCE,
-    headers: Object.keys(LEGACY_DOC_MAPPING),
-    auditEntityTypes: ['LegacyDocument'],
-  });
-  const serviceOrders = createImportTestClient(suite, {
-    entityType: 'LEGACY_SERVICE_ORDER',
-    sourceSystem: SOURCE,
-    headers: Object.keys(LEGACY_DOC_MAPPING),
-    auditEntityTypes: ['LegacyDocument'],
-  });
-  const lines = createImportTestClient(suite, {
-    entityType: 'LEGACY_INVOICE',
-    sourceSystem: SOURCE,
-    headers: Object.keys(LEGACY_LINE_MAPPING),
-    auditEntityTypes: ['LegacyDocument'],
-  });
-
-  const dueDateDocs = createImportTestClient(suite, {
-    entityType: 'LEGACY_INVOICE',
-    sourceSystem: SOURCE,
-    headers: [...Object.keys(LEGACY_DOC_MAPPING), 'due_date'],
-    auditEntityTypes: ['LegacyDocument'],
-  });
+  const client = (
+    entityType: 'LEGACY_INVOICE' | 'LEGACY_SERVICE_ORDER',
+    headers: string[],
+  ) =>
+    createImportTestClient(suite, {
+      entityType,
+      sourceSystem: SOURCE,
+      headers,
+      auditEntityTypes: ['LegacyDocument'],
+    });
+  const documentHeaders = Object.keys(LEGACY_DOC_MAPPING);
+  const docs = client('LEGACY_INVOICE', documentHeaders);
+  const serviceOrders = client('LEGACY_SERVICE_ORDER', documentHeaders);
+  const lines = client('LEGACY_INVOICE', Object.keys(LEGACY_LINE_MAPPING));
+  const correctionDocs = client('LEGACY_INVOICE', [
+    ...documentHeaders,
+    'corrected_doc_no',
+  ]);
+  const dueDateDocs = client('LEGACY_INVOICE', [
+    ...documentHeaders,
+    'due_date',
+  ]);
 
   beforeEach(async () => {
     for (const t of [suite.tenant, suite.otherTenant]) {
@@ -212,6 +209,70 @@ describe('Legacy document import and read API (e2e)', () => {
         (d) => d.retain_until.getUTCFullYear() - d.doc_date.getUTCFullYear(),
       ),
     ).toEqual([8, 6]);
+  });
+
+  it('links a credit memo and its invoice in any row order, within company and source (AUT-4371)', async () => {
+    const memo = (external_id: string, over: Record<string, string> = {}) =>
+      legacyDocRecord({
+        external_id,
+        doc_type: 'CREDIT_MEMO',
+        doc_no: external_id,
+        corrected_doc_no: 'OLD-001',
+        ...over,
+      });
+    const job = await correctionDocs.dryRun([
+      memo('CM-1'),
+      memo('CM-LOST', { corrected_doc_no: 'NOPE-9' }),
+      memo('CM-OTHER-COMPANY', { legal_entity_code: 'seller-b' }),
+      legacyDocRecord(),
+    ]);
+    expect(job.totals).toMatchObject({ create: 4, error: 0 });
+    const warned = (await correctionDocs.rowsOf(job.id))
+      .filter((row) =>
+        row.warnings?.some(
+          (w: { code: string }) =>
+            w.code === 'IMPORT_UNKNOWN_CORRECTED_DOCUMENT',
+        ),
+      )
+      .map((row) => row.external_id);
+    expect(warned.sort()).toEqual(['CM-LOST', 'CM-OTHER-COMPANY']);
+    await correctionDocs.applyJob(job.id);
+
+    const stored = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    const idOf = (external_id: string) =>
+      stored.find((row) => row.external_id === external_id)!.id;
+    const detail = async (external_id: string) =>
+      (await get(`/legacy-documents/${idOf(external_id)}`).expect(200)).body;
+
+    expect((await detail('H001')).credited_by).toEqual([
+      { id: idOf('CM-1'), doc_no: 'CM-1' },
+    ]);
+    expect((await detail('CM-1')).corrected_document).toEqual({
+      id: idOf('H001'),
+      doc_no: 'OLD-001',
+    });
+    expect(await detail('CM-LOST')).toMatchObject({
+      corrected_doc_no: 'NOPE-9',
+      corrected_document: null,
+    });
+    expect((await detail('CM-OTHER-COMPANY')).corrected_document).toBeNull();
+
+    // The same numbers from another source system stay apart.
+    const template = stored.find((row) => row.external_id === 'H001')!;
+    const { id: _id, created_at: _createdAt, payload_json, ...copy } = template;
+    const foreign = await suite.prisma.legacyDocument.create({
+      data: {
+        ...copy,
+        source_system: 'another-source',
+        payload_json: payload_json as object,
+      },
+    });
+    const foreignDetail = await get(`/legacy-documents/${foreign.id}`).expect(
+      200,
+    );
+    expect(foreignDetail.body.credited_by).toEqual([]);
   });
 
   it('applies the limit 99999999.99 and reports larger totals as error rows', async () => {

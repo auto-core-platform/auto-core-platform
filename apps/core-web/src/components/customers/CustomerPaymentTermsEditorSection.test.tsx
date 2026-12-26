@@ -42,6 +42,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
       expect(update).toHaveBeenCalledWith({
         id: 'cust-1',
         data: { payment_terms_days: 14, payment_terms_text: 'Netto 14', payment_mode: 'ON_ACCOUNT', credit_limit: null },
+        seen: expect.any(Object),
       }),
     )
   })
@@ -56,6 +57,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
       expect(update).toHaveBeenCalledWith({
         id: 'cust-1',
         data: { payment_terms_days: null, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null },
+        seen: expect.any(Object),
       }),
     )
   })
@@ -85,6 +87,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     expect(update).toHaveBeenLastCalledWith({
       id: 'cust-1',
       data: { payment_terms_days: 400, payment_terms_text: null, payment_mode: 'IMMEDIATE', credit_limit: null },
+      seen: expect.any(Object),
     })
   })
 
@@ -95,7 +98,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     fireEvent.click(screen.getByRole('button', { name: T.save }))
 
     await waitFor(() =>
-      expect(update).toHaveBeenCalledWith({ id: 'cust-1', data: { payment_terms_days: 30, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null } }),
+      expect(update).toHaveBeenCalledWith({ id: 'cust-1', data: { payment_terms_days: 30, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null }, seen: expect.any(Object) }),
     )
   })
 

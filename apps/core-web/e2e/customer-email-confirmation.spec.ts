@@ -95,7 +95,7 @@ for (const viewport of [
       await box.click()
 
       await expect(page.getByRole('checkbox', { name: copy.confirmed })).toBeChecked()
-      expect(patches).toEqual([{ contact_email_ok: true }])
+      expect(patches).toEqual([{ contact_email_ok: true, expected_values: { contact_email_ok: false } }])
       await attach(page, `customer-email-confirmed-de-${width}`, testInfo)
 
       await page.goto(`/workshop/orders/${ORDER_ID}`)

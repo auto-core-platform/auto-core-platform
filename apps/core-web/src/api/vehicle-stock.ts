@@ -420,7 +420,8 @@ export type VehiclePurchase = {
 }
 
 type SaleWarrantyInputs = Partial<Pick<components['schemas']['CreateVehicleSaleDto'],
-  'contract_concluded_at' | 'handed_over_at' | 'buyer_is_consumer' | 'gewaehrleistung_shortened_negotiated' | 'garantie_months' | 'garantie_terms'>>
+  'contract_concluded_at' | 'handed_over_at' | 'buyer_is_consumer' | 'gewaehrleistung_shortened_negotiated' | 'garantie_months' | 'garantie_terms' |
+  'known_defects' | 'shortening_reason' | 'warranty_excluded' | 'eu_warranty_notice_shown' | 'previous_owner_count' | 'handover_items' | 'payment_method_note' | 'payment_terms_note' | 'oral_promises'>>
 type SaleWarrantyResponseFields = {
   contract_concluded_at?: string | null
   handed_over_at?: string | null
@@ -435,6 +436,15 @@ type SaleWarrantyResponseFields = {
   presumption_ends_on_expired?: boolean
   garantie_months?: number | null
   garantie_terms?: string | null
+  known_defects?: string | null
+  shortening_reason?: string | null
+  warranty_excluded?: boolean
+  eu_warranty_notice_shown?: boolean
+  previous_owner_count?: number | null
+  handover_items?: string | null
+  payment_method_note?: string | null
+  payment_terms_note?: string | null
+  oral_promises?: string | null
   kaufvertrag_generated_at?: string | null
   kaufvertrag_generation_error?: string | null
 }

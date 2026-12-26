@@ -1,5 +1,9 @@
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type { CreditNoteSnapshotV2 } from './credit-note-snapshot.js';
+import {
+  pickDocumentReferences,
+  pickLineReferences,
+} from '../invoices/invoice-document-references.helpers.js';
 import type { InvoiceSnapshot } from '../invoices/invoice-snapshot.js';
 
 function isCreditNoteSnapshotV2(value: unknown): value is CreditNoteSnapshotV2 {
@@ -53,6 +57,7 @@ export function toRenderableCreditNoteSnapshot(
     tax_mode: snapshot.tax_mode,
     customer: snapshot.customer,
     vehicle: snapshot.vehicle,
+    ...pickDocumentReferences(snapshot),
     items: snapshot.items.map((item) => ({
       description: item.description,
       quantity: item.quantity,
@@ -62,6 +67,7 @@ export function toRenderableCreditNoteSnapshot(
       line_discount_value: item.line_discount_value,
       line_total: item.net,
       revenue_group_name: item.revenue_group_name,
+      ...pickLineReferences(item),
     })),
     snapshot_created_at: snapshot.snapshot_created_at,
     schema_version: 2,

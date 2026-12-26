@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } fr
 import type { VehicleSale } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
 import { customerFromSale, storedSaleFormValues, type VehicleSaleFormValues } from './vehicle-sale-draft'
+import { storedContractValues, type VehicleSaleContractValues } from './vehicle-sale-contract-form'
 
 type Setters = { [K in keyof VehicleSaleFormValues as `set${Capitalize<K>}`]: (value: VehicleSaleFormValues[K]) => void } & {
   setCustomer: Dispatch<SetStateAction<Customer | null>>
+  setContract: Dispatch<SetStateAction<VehicleSaleContractValues>>
   /** The seller keeps its own state and hydration. */
   adoptSellerSale: (saleId: string) => void
 }
@@ -21,6 +23,7 @@ export function useVehicleSaleHydration(
     setWarrantyNote,
     setGarantieMonthsInput,
     setGarantieTerms,
+    setContract,
     setCustomer,
     adoptSellerSale,
   }: Setters,
@@ -39,6 +42,7 @@ export function useVehicleSaleHydration(
     setWarrantyNote(stored.warrantyNote)
     setGarantieMonthsInput(stored.garantieMonthsInput)
     setGarantieTerms(stored.garantieTerms)
+    setContract(storedContractValues(existing))
     if (existing.customer) setCustomer(customerFromSale(existing.customer))
   }, [
     existing,
@@ -50,6 +54,7 @@ export function useVehicleSaleHydration(
     setWarrantyNote,
     setGarantieMonthsInput,
     setGarantieTerms,
+    setContract,
     setCustomer,
   ])
 

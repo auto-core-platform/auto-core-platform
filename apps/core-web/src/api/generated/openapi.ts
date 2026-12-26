@@ -2833,6 +2833,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/down-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DownPaymentsController_list"];
+        put?: never;
+        post: operations["DownPaymentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers": {
         parameters: {
             query?: never;
@@ -19094,6 +19110,34 @@ export interface components {
             data: components["schemas"]["DomainEventEnvelopeResponseDto"][];
             meta: components["schemas"]["DomainEventFeedMetaDto"];
         };
+        DownPaymentDto: {
+            id: string;
+            invoiceId: string;
+            number: string;
+            /** Format: date */
+            date: string;
+            net: string;
+            tax: string;
+            gross: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "CANCELLED" | "DEDUCTED";
+            deductedOnNumber: string | null;
+        };
+        DownPaymentListDto: {
+            items: components["schemas"]["DownPaymentDto"][];
+        };
+        CreateDownPaymentDto: {
+            /** Format: uuid */
+            salesOrderId?: string;
+            /** Format: uuid */
+            workshopOrderId?: string;
+            /** Format: uuid */
+            vehicleSaleId?: string;
+            /** @description Gross amount. Without amount and percent the held reservation deposit of a vehicle sale is taken over. */
+            amount?: number;
+            /** @description Share of the order total in percent. */
+            percent?: number;
+        };
         CreateCustomerDto: {
             type?: components["schemas"]["CustomerType"];
             company_name?: string;
@@ -19363,6 +19407,10 @@ export interface components {
                 [key: string]: unknown;
             };
             contact_email_ok?: boolean;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
         };
         UpdateCustomerPaymentTermsDto: {
             payment_terms_days?: number | null;
@@ -19371,6 +19419,10 @@ export interface components {
             payment_mode?: components["schemas"]["CustomerPaymentMode"];
             /** @description Credit limit, gross; null removes it. */
             credit_limit?: number | null;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
         };
         ErasureBlockerPageDto: {
             id: string;
@@ -23642,6 +23694,8 @@ export interface components {
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
         };
         UpdateWorkshopTaskDto: {
+            /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
+            expectedMechanicNotes?: string | null;
             /**
              * @description Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing.
              * @enum {string}
@@ -25749,6 +25803,16 @@ export interface components {
             meta: components["schemas"]["PaginationMetaDto"];
         };
         CreateVehicleSaleDto: {
+            known_defects?: string | null;
+            shortening_reason?: string | null;
+            /** @description Only for a business buyer. */
+            warranty_excluded?: boolean;
+            eu_warranty_notice_shown?: boolean;
+            previous_owner_count?: number | null;
+            handover_items?: string | null;
+            payment_method_note?: string | null;
+            payment_terms_note?: string | null;
+            oral_promises?: string | null;
             vehicle_id: string;
             customer_id: string;
             /**
@@ -25770,6 +25834,16 @@ export interface components {
             garantie_terms?: string | null;
         };
         PatchVehicleSaleDto: {
+            known_defects?: string | null;
+            shortening_reason?: string | null;
+            /** @description Only for a business buyer. */
+            warranty_excluded?: boolean;
+            eu_warranty_notice_shown?: boolean;
+            previous_owner_count?: number | null;
+            handover_items?: string | null;
+            payment_method_note?: string | null;
+            payment_terms_note?: string | null;
+            oral_promises?: string | null;
             customer_id?: string;
             sale_price?: number;
             /** @description Target site ID to retarget vehicle sale to (DRAFT only) */
@@ -26963,6 +27037,8 @@ export interface components {
         SaveDiagnosticsDto: {
             /** @description Free-text mechanic diagnostic notes saved to the task. */
             mechanicNotes?: string | null;
+            /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
+            expectedMechanicNotes?: string | null;
             /**
              * Format: uuid
              * @description Optional voice-note draft id to accept while saving diagnostics.
@@ -27727,7 +27803,7 @@ export interface components {
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -29110,6 +29186,11 @@ export interface components {
             data: components["schemas"]["LegacyDocumentSummaryDto"][];
             next_cursor: string | null;
         };
+        LegacyDocumentLinkDto: {
+            /** Format: uuid */
+            id: string;
+            doc_no: string;
+        };
         LegacyDocumentVatBucketDto: {
             tax_code: string;
             vat_rate: string;
@@ -29167,6 +29248,10 @@ export interface components {
             summary_text: string | null;
             has_pdf: boolean;
             legal_hold: boolean;
+            /** @description Number of the invoice a credit memo corrects, as imported */
+            corrected_doc_no: string | null;
+            corrected_document: components["schemas"]["LegacyDocumentLinkDto"] | null;
+            credited_by: components["schemas"]["LegacyDocumentLinkDto"][];
             /** Format: uuid */
             bill_to_customer_id: string | null;
             /** Format: date */
@@ -40089,6 +40174,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DomainEventFeedListResponseDto"];
+                };
+            };
+        };
+    };
+    DownPaymentsController_list: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+                vehicleSaleId?: string;
+                workshopOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownPaymentListDto"];
+                };
+            };
+        };
+    };
+    DownPaymentsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDownPaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownPaymentDto"];
                 };
             };
         };
