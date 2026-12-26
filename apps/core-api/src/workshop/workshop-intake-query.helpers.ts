@@ -134,12 +134,16 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
   phone: true,
   block_level: true,
   block_reason: true,
+  contact_email_ok: true,
+  requires_order_number: true,
+  requires_approval: true,
 } as const;
 
 export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
   site: { select: { legal_entity: { select: { country_iso: true } } } },
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
+  approver_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,
   online_booking_request: {
     select: {

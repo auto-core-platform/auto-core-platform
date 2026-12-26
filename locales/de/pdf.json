@@ -47,6 +47,8 @@
     "legacyTitle": "Invoice",
     "recipientLabel": "Rechnungsempfänger",
     "orderedByLabel": "Auftraggeber",
+    "payerOrderNumberLabel": "Bestellnummer",
+    "payerApprovalLabel": "Freigabe",
     "billToLabel": "Bill to:",
     "invoiceNumberLabel": "Rechnungsnummer",
     "creditNumberLabel": "Belegnummer",

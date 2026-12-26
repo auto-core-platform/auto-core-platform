@@ -275,6 +275,8 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
       current_gross: '192.00',
       exceeded: false,
       covers_approval: true,
+      source: 'INTAKE',
+      missing_gross: '0.00',
     });
 
     await api()
