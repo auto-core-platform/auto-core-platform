@@ -293,6 +293,54 @@ describe('LegacyOpenItemsPage', () => {
     await waitFor(() => expect(group()).toHaveAttribute('aria-pressed', 'false'))
   })
 
+  const NO_DUE_DATE = 'legacy-open-items-no-due-date'
+  const respondNoDueDate = (count: number) =>
+    mockApi(() => new Response(JSON.stringify({ ...listPage(1), no_due_date_count: count })))
+
+  it('counts the invoices without due date and toggles their filter, replacing the overdue filters (AUT-2990)', async () => {
+    respondNoDueDate(3)
+    renderPage('/finance/legacy-open-items?overdue=true&bucket=DAYS_31_60&page=2')
+    const chip = () => screen.getByTestId(NO_DUE_DATE)
+    expect(await screen.findByTestId(NO_DUE_DATE)).toHaveTextContent('3 Rechnungen ohne Fälligkeit')
+    expect(chip()).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(chip())
+    await waitFor(() => expect(lastUrl()).toBe('/api/finance/legacy-open-items?page=1&pageSize=50&noDueDate=true'))
+    await waitFor(() => expect(chip()).toHaveAttribute('aria-pressed', 'true'))
+    expect(location()).toHaveTextContent('?noDueDate=true')
+
+    // "Nur überfällig" removes it again, as nothing without a due date is overdue.
+    fireEvent.click(screen.getByRole('button', { name: deFinance.legacyOpenItems.overdueOnly }))
+    await waitFor(() => expect(lastUrl()).toBe('/api/finance/legacy-open-items?page=1&pageSize=50&overdue=true'))
+    await waitFor(() => expect(chip()).toHaveAttribute('aria-pressed', 'false'))
+
+    fireEvent.click(chip())
+    await waitFor(() => expect(chip()).toHaveAttribute('aria-pressed', 'true'))
+    fireEvent.click(screen.getByTestId('legacy-open-items-age-DAYS_31_60'))
+    await waitFor(() => expect(location()).toHaveTextContent('?bucket=DAYS_31_60'))
+  })
+
+  it('uses the singular for one invoice without due date (AUT-2990)', async () => {
+    respondNoDueDate(1)
+    renderPage()
+    expect(await screen.findByTestId(NO_DUE_DATE)).toHaveTextContent('1 Rechnung ohne Fälligkeit')
+  })
+
+  it('shows no due date filter when there is nothing without a due date (AUT-2990)', async () => {
+    respondNoDueDate(0)
+    renderPage()
+    await screen.findByTestId('legacy-open-items-overdue-total')
+    expect(screen.queryByTestId(NO_DUE_DATE)).not.toBeInTheDocument()
+  })
+
+  it('keeps an active due date filter removable when it matches nothing (AUT-2990)', async () => {
+    mockApi(() => new Response(JSON.stringify({ ...listPage(1, 0), items: [], no_due_date_count: 0 })))
+    renderPage('/finance/legacy-open-items?noDueDate=true')
+    expect(await screen.findByText(deFinance.legacyOpenItems.empty)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId(NO_DUE_DATE))
+    await waitFor(() => expect(screen.queryByTestId(NO_DUE_DATE)).not.toBeInTheDocument())
+  })
+
   it('jumps to the last and back to the first page', async () => {
     respond(81)
     renderPage()

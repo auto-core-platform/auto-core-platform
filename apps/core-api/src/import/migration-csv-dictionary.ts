@@ -191,6 +191,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       col('internal_cost', false),
       col('category_name', false),
       col('is_active', false),
+      { ...col('fixed_price_net', false), omittable: true },
     ],
   },
   'labor_standard_times.csv': {

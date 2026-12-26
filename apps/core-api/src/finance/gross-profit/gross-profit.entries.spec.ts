@@ -68,6 +68,38 @@ describe('gross profit entries (AUT-4519)', () => {
     expect(rowOfItem(undefined)).toBe('other');
   });
 
+  it('counts the stored hours of a fixed-price line, not its quantity (AUT-4352)', () => {
+    const items = new Map(
+      ['timed', 'fixed', 'untimed'].map((id, index) => [
+        id,
+        item({
+          lineType: WorkshopLineItemType.LABOR,
+          quantity: d(1),
+          ...(index === 0 ? {} : { hoursPerUnit: d(index === 1 ? 2.5 : 0) }),
+        }),
+      ]),
+    );
+    const invoice = document('invoice', 'inv', [
+      ['timed', 100],
+      ['fixed', 49],
+      ['untimed', 20],
+    ]);
+    const credit = document('credit_note', 'cn', [['fixed', -49]]);
+    const hours = (documents: RevenueReportDocument[]) =>
+      buildEntries(
+        documents,
+        context({
+          items,
+          credits: new Map([
+            ['cn', { quantities: new Map([['fixed', d(1)]]) }],
+          ]),
+        }),
+      ).map((entry) => entry.hours.toNumber());
+
+    expect(hours([invoice])).toEqual([1, 2.5, 0]);
+    expect(hours([credit])).toEqual([-2.5]);
+  });
+
   it('takes revenue, cost and hours back with a credit note and returns them with its reversal', () => {
     const items = new Map([
       ['labour', item({ lineType: WorkshopLineItemType.LABOR })],

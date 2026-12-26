@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
   setUp: vi.fn(),
   decommission: vi.fn(),
   markPrinted: vi.fn(),
+  role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING',
+  download: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
 }))
@@ -23,6 +25,9 @@ vi.mock('@/api/site-admin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/site-admin')>()),
   useAdminSites: () => ({ data: [{ id: 'site-1', name: 'Wien', legal_entity: { country_iso: 'AT' } }], isLoading: false }),
 }))
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: [{ id: 'site-1', name: 'Wien' }], isPending: false }),
+}))
 vi.mock('@/api/cash-registers', () => ({
   useSiteCashRegisters: () => state.query,
   useCreateCashRegister: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -30,6 +35,7 @@ vi.mock('@/api/cash-registers', () => ({
   useSetUpCashRegister: () => ({ mutate: state.setUp, isPending: false }),
   useDecommissionCashRegister: () => ({ mutate: state.decommission, isPending: false }),
   useRegisterReceipts: () => state.receipts,
+  useDownloadRegisterExport: () => ({ mutate: state.download, isPending: false }),
   useMarkReceiptPrinted: () => ({ mutate: state.markPrinted }),
   useCashRegisterUsers: () => ({ isLoading: false }),
   useSetCashRegisterUsers: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -37,7 +43,7 @@ vi.mock('@/api/cash-registers', () => ({
 }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
-  return { useAccess: () => accessForRole('ADMIN') }
+  return { useAccess: () => accessForRole(state.role) }
 })
 vi.mock('@/components/finance/SettlementReceiptQr', () => ({
   SettlementReceiptQr: ({ data }: { data: string }) => <span data-testid="qr">{data}</span>,
@@ -56,6 +62,7 @@ const REGISTER = {
   env: 'TEST',
   serialNumber: null,
   startCheck: null as string | null,
+  duties: undefined as object | undefined,
 }
 const RECEIPT = {
   id: 'receipt-1',
@@ -92,9 +99,10 @@ const button = (name: string) => screen.queryByRole<HTMLButtonElement>('button',
 
 describe('CashRegistersSettingsTab, Austria (AUT-4498)', () => {
   beforeEach(() => {
+    state.role = 'ADMIN'
     answer()
     state.receipts = { data: [RECEIPT], isLoading: false }
-    for (const mock of [state.saveUser, state.setUp, state.decommission, state.markPrinted, state.toastError, state.toastSuccess]) {
+    for (const mock of [state.saveUser, state.setUp, state.decommission, state.markPrinted, state.download, state.toastError, state.toastSuccess]) {
       mock.mockReset()
     }
     state.saveUser.mockResolvedValue({ verifiedAt: VERIFIED })
@@ -230,6 +238,112 @@ describe('CashRegistersSettingsTab, Austria (AUT-4498)', () => {
     expect(button(t.decommission)).toBeNull()
     expect(button(t.setUp)).toBeNull()
     expect(button(t.receipt.open)).toBeTruthy()
+  })
+
+  const inUse = (duties: object) =>
+    answer({ state: 'ACTIVE', startCheck: 'OK', serialNumber: 'FAKE-1' as never, duties: {
+      annualReceipt: null,
+      missingMonths: [],
+      receiptFailure: null,
+      receiptFailedAt: null,
+      exportFailure: null,
+      exportFailedAt: null,
+      ...duties,
+    } })
+
+  it.each([
+    ['MISSING', t.duties.annual.MISSING],
+    ['PENDING', t.duties.annual.PENDING],
+    ['FAILED', t.duties.annual.FAILED],
+  ])('WHEN the annual receipt is overdue and %s THEN the owner is warned', (check, text) => {
+    inUse({ annualReceipt: { year: 2026, check, overdue: true } })
+    show()
+
+    expect(screen.getByRole('alert').textContent).toBe(text.replace('{{year}}', '2026'))
+  })
+
+  it('WHEN the annual receipt is not overdue yet THEN there is no warning', () => {
+    inUse({ annualReceipt: { year: 2026, check: 'PENDING', overdue: false } })
+    show()
+
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('A12: WHEN the monthly archive fails and months are missing THEN both are shown', () => {
+    inUse({ missingMonths: ['2026-05', '2026-06'], exportFailure: 'PROVIDER', exportFailedAt: VERIFIED, receiptFailure: 'NO_CLOSE', receiptFailedAt: VERIFIED })
+    show()
+
+    const warnings = screen.getByRole('alert').textContent
+    expect(warnings).toContain('05.2026, 06.2026')
+    expect(warnings).toContain(t.duties.reason.PROVIDER)
+    expect(warnings).toContain(t.duties.reason.NO_CLOSE)
+  })
+
+  it('WHEN a period is exported THEN log and receipt data are asked for with it', () => {
+    inUse({})
+    show()
+    fireEvent.click(button(t.export.open)!)
+    fireEvent.change(screen.getByLabelText(t.export.from), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(t.export.to), { target: { value: '31.03.2026' } })
+
+    fireEvent.click(button(t.export.log)!)
+    fireEvent.click(button(t.export.receipts)!)
+
+    expect(state.download.mock.calls.map(([query]) => query)).toEqual([
+      { from: '2026-01-01', to: '2026-03-31', part: 'log' },
+      { from: '2026-01-01', to: '2026-03-31', part: 'receipts' },
+    ])
+  })
+
+  it.each([
+    ['', t.export.missing],
+    ['01.01.2000', t.export.order],
+  ])('WHEN the end of the period is "%s" THEN both downloads are disabled and say why', (to, reason) => {
+    inUse({})
+    show()
+    fireEvent.click(button(t.export.open)!)
+    fireEvent.change(screen.getByLabelText(t.export.to), { target: { value: to } })
+
+    expect(button(t.export.log)!.disabled).toBe(true)
+    expect(button(t.export.receipts)!.disabled).toBe(true)
+    expect(screen.getByText(reason)).toBeTruthy()
+  })
+
+  it('WHEN a download fails THEN it is said', () => {
+    state.download.mockImplementation((_query, options) => options.onError(new Error('x')))
+    inUse({})
+    show()
+    fireEvent.click(button(t.export.open)!)
+    fireEvent.click(button(t.export.log)!)
+
+    expect(state.toastError).toHaveBeenCalledWith(t.export.failed)
+  })
+
+  it.each([
+    ['PENDING_SETUP', null],
+    ['ACTIVE', VERIFIED],
+  ])('WHEN accounting opens a register in state %s THEN it exports and sees no manage action', (stateName, verifiedAt) => {
+    state.role = 'ACCOUNTING'
+    answer({ state: stateName, startCheck: 'OK', serialNumber: 'FAKE-1' as never }, verifiedAt)
+    show()
+
+    expect(button(t.export.open)).toBeTruthy()
+    expect(button(t.receipt.open)).toBeTruthy()
+    for (const name of [t.createButton, t.finanzOnline.enter, t.setUp, t.checkAgain, t.decommission]) {
+      expect(button(name)).toBeNull()
+    }
+  })
+
+  it('WHEN accounting prints a receipt THEN it prints without recording the print', () => {
+    state.role = 'ACCOUNTING'
+    answer({ state: 'ACTIVE', startCheck: 'OK' })
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    show()
+    fireEvent.click(button(t.receipt.open)!)
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t.receipt.print }))
+
+    expect(print).toHaveBeenCalledTimes(1)
+    expect(state.markPrinted).not.toHaveBeenCalled()
   })
 
   it('has every Austrian text in German and English', () => {

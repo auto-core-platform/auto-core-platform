@@ -49,7 +49,7 @@ export class CashRegisterService {
     const registers = await this.prisma.cashRegister.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
       orderBy: [{ createdAt: 'asc' }, { name: 'asc' }],
-      include: this.startReceiptInclude(tenantId),
+      include: this.receiptInclude(tenantId),
     });
     const account = await this.prisma.fiscalProviderAccount.findFirst({
       where: { tenant_id: tenantId, legal_entity_id: site.legal_entity_id },
@@ -104,17 +104,22 @@ export class CashRegisterService {
     }
   }
 
-  /** The newest start receipt carries the result of the FinanzOnline check. */
-  startReceiptInclude(tenantId: string) {
+  /** The receipts that decide the state of a register: its start and its period closes. */
+  receiptInclude(tenantId: string) {
     return {
       receipts: {
         where: {
           tenant_id: tenantId,
-          receipt_type: RegisterReceiptType.INITIALIZATION,
+          receipt_type: {
+            in: [
+              RegisterReceiptType.INITIALIZATION,
+              RegisterReceiptType.MONTHLY_CLOSE,
+              RegisterReceiptType.YEARLY_CLOSE,
+            ],
+          },
         },
         orderBy: { signed_at: 'desc' },
-        take: 1,
-        select: { check_result: true },
+        select: { receipt_type: true, signed_at: true, check_result: true },
       },
     } satisfies Prisma.CashRegisterInclude;
   }

@@ -19,7 +19,7 @@ import {
   loadPayerBook,
   paidFromSettings,
   PAID_BY_THIRD_PARTY,
-} from './warranty-payer.helpers.js';
+} from './payer/third-party-payer.js';
 
 const POSSIBLE_PAYER_LIMIT = 50;
 

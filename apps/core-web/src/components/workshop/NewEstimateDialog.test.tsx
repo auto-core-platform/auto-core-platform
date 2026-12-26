@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   createQuote: vi.fn(),
   createTask: vi.fn(),
   holder: '' as string,
+  target: {} as { data?: Record<string, string>; isLoading?: boolean },
   vehicles: [] as Array<{ id: string; make: string; model: string; year: number; plate: string }>,
 }))
 
@@ -38,6 +39,7 @@ vi.mock('@/components/workshop/NewEstimateAddVehicle', () => ({
 }))
 vi.mock('@/api/workshop-estimates', () => ({
   useCreateWorkshopEstimateQuote: () => ({ mutateAsync: api.createQuote, isPending: false }),
+  useWorkshopEstimateQuoteTarget: () => ({ data: api.target.data, isLoading: api.target.isLoading ?? false }),
 }))
 vi.mock('@/api/workshop', () => ({
   useCreateWorkshopTask: () => ({ mutateAsync: api.createTask, isPending: false }),
@@ -60,10 +62,11 @@ function open(prefill: { customerId?: string; vehicleId?: string }) {
 describe('NewEstimateDialog (AUT-1918)', () => {
   beforeEach(() => {
     api.holder = CUSTOMER
+    api.target = { data: { target: 'NEW_ORDER' } }
     api.vehicles = [{ id: VEHICLE, make: 'VW', model: 'Golf', year: 2019, plate: 'W-12345AB' }]
     api.createQuote
       .mockReset()
-      .mockResolvedValue({ orderId: 'o1', orderNumber: 'WO-1', estimateId: 'e1', estimateNumber: 'KV-1', version: 1, reused: false })
+      .mockResolvedValue({ orderId: 'o1', orderNumber: 'WO-1', estimateId: 'e1', estimateNumber: 'KV-1', version: 1, reused: false, estimateCreated: true })
     api.createTask.mockReset().mockResolvedValue({ id: 't1' })
   })
   afterEach(cleanup)
@@ -94,14 +97,14 @@ describe('NewEstimateDialog (AUT-1918)', () => {
   })
 
   it('opens an already open order without adding a second task', async () => {
-    api.createQuote.mockResolvedValue({ orderId: 'o9', orderNumber: 'WO-9', estimateId: 'e9', estimateNumber: 'KV-9', version: 2, reused: true })
+    api.createQuote.mockResolvedValue({ orderId: 'o9', orderNumber: 'WO-9', estimateId: 'e9', estimateNumber: 'KV-9', version: 2, reused: true, estimateCreated: false })
     open({ customerId: CUSTOMER, vehicleId: VEHICLE })
 
     fireEvent.click(await screen.findByRole('button', { name: text.submit }))
 
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/o9#estimate-version-2'))
     expect(api.createTask).not.toHaveBeenCalled()
-    expect(toast.success).toHaveBeenCalledWith('Kostenvoranschlag KV-9 in Auftrag WO-9 angelegt')
+    expect(toast.success).toHaveBeenCalledWith('Kostenvoranschlag KV-9 in Auftrag WO-9 geöffnet')
   })
 
   it('shows the server error and stays open', async () => {
@@ -162,5 +165,70 @@ describe('NewEstimateDialog (AUT-1918)', () => {
 
     expect(await screen.findByText('Max Mustermann')).toBeTruthy()
     expect(screen.queryByTestId('vehicle-holder-hint')).toBeNull()
+  })
+
+  describe('target announcement (AUT-2843)', () => {
+    const PREFILL = { customerId: CUSTOMER, vehicleId: VEHICLE }
+    const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+
+    it('names the open order that gets the new estimate, and the result matches', async () => {
+      api.target = { data: { target: 'OPEN_ORDER', orderNumber: 'WO-9' } }
+      api.createQuote.mockResolvedValue({ orderId: 'o9', orderNumber: 'WO-9', estimateId: 'e9', estimateNumber: 'KV-9', version: 1, reused: true, estimateCreated: true })
+      open(PREFILL)
+
+      expect(await screen.findByText('Kommt in den offenen Auftrag WO-9')).toBeTruthy()
+      expect(screen.queryByText(text.createsOrder)).toBeNull()
+      fireEvent.click(button('KVA anlegen'))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Kostenvoranschlag KV-9 in Auftrag WO-9 angelegt'))
+    })
+
+    it('says that an existing estimate is opened and no new one is made', async () => {
+      api.target = { data: { target: 'EXISTING_ESTIMATE', orderNumber: 'WO-9', estimateNumber: 'KV-9' } }
+      open(PREFILL)
+
+      expect(await screen.findByText('Öffnet KV-9 in Auftrag WO-9, kein neuer KVA')).toBeTruthy()
+      expect(button('KVA öffnen').disabled).toBe(false)
+    })
+
+    it('keeps the new order hint without an open order', async () => {
+      open(PREFILL)
+
+      expect(await screen.findByText(text.createsOrder)).toBeTruthy()
+      expect(button(text.submit).disabled).toBe(false)
+    })
+
+    it('disables the submit with a reason when the live order cannot be reused', async () => {
+      api.target = { data: { target: 'ORDER_CONFLICT', orderNumber: 'WO-9' } }
+      open(PREFILL)
+
+      expect((await screen.findByTestId('disabled-reason')).textContent).toBe('Fahrzeug hat schon Auftrag WO-9')
+      expect(button(text.submit).disabled).toBe(true)
+      expect(screen.queryByText(text.createsOrder)).toBeNull()
+    })
+
+    it('announces nothing and waits while the check runs', async () => {
+      api.target = { isLoading: true }
+      open(PREFILL)
+
+      expect(await screen.findByText('Max Mustermann')).toBeTruthy()
+      expect(screen.queryByText(text.createsOrder)).toBeNull()
+      expect(button(text.submit).disabled).toBe(true)
+    })
+
+    it('announces nothing but stays usable when the check failed', async () => {
+      api.target = {}
+      open(PREFILL)
+
+      expect(await screen.findByText('Max Mustermann')).toBeTruthy()
+      expect(screen.queryByText(text.createsOrder)).toBeNull()
+      expect(button(text.submit).disabled).toBe(false)
+    })
+
+    it('has the English texts', () => {
+      expect(enWorkshop.estimateQuote.intoOrder).toBe('Goes into open order {{order}}')
+      expect(enWorkshop.estimateQuote.opensExisting).toContain('{{number}}')
+      expect(enWorkshop.estimateQuote.orderConflict).toContain('{{order}}')
+    })
   })
 })

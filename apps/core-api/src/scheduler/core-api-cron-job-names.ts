@@ -4,6 +4,7 @@ export const CORE_API_CRON_JOB_NAMES = [
   'autosign-signature-reconcile',
   'autosign-signature-sync',
   'autoscout24-dms-deactivation-retry',
+  'cash-register-duties',
   'customer-consent-proof-purge',
   'customer-note-retention-purge',
   'document-branding-extraction-recovery',

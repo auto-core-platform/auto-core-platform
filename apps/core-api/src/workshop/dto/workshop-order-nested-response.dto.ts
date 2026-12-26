@@ -326,6 +326,13 @@ export class WorkshopTaskLineItemResponseDto {
   standardAw?: number | null;
 
   @ApiProperty({
+    required: false,
+    description:
+      'LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit.',
+  })
+  isFixedPrice?: boolean;
+
+  @ApiProperty({
     enum: LaborStandardTimeSource,
     required: false,
     nullable: true,

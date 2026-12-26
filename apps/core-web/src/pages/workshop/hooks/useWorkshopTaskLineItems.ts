@@ -45,6 +45,7 @@ export interface TaskLineItemInput {
   partExecutionStatus?: string | null
   standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
   standardTimeFitmentId?: string | null
+  isFixedPrice?: boolean
   lineDiscountPercent?: number
   priceSource?: ReplaceWorkshopTaskLineItemPayload['priceSource']
   priceGroupCode?: string | null
@@ -82,6 +83,7 @@ export function buildUiLineItems(
     ...deductionUiFields(item),
     standardTimeSource: item.standardTimeSource ?? null,
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
+    isFixedPrice: item.isFixedPrice,
     lineDiscountPercent: item.lineDiscountPercent,
     priceSource: item.priceSource,
     priceGroupCode: item.priceGroupCode,
@@ -99,6 +101,16 @@ function lineVatFields({ taxRate, taxReason }: Pick<TaskLineItemInput, 'taxRate'
   return taxRate === undefined ? {} : { taxRate, taxReason: taxReason ?? null }
 }
 
+function newPartFields({
+  type,
+  catalogItemId,
+  priceSource,
+}: Pick<TaskLineItemInput, 'type' | 'catalogItemId' | 'priceSource'>): Partial<ReplaceWorkshopTaskLineItemPayload> {
+  if (type !== 'PART' || !catalogItemId) return {}
+  // The server prices a new part line unless the price is manual.
+  return { catalogItemId, ...(priceSource ? { priceSource } : {}) }
+}
+
 function newLineFields({
   type,
   catalogItemId,
@@ -106,17 +118,17 @@ function newLineFields({
   standardTimeFitmentId,
   priceSource,
   standardFeeId,
+  isFixedPrice,
 }: Pick<
   TaskLineItemInput,
-  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId' | 'priceSource' | 'standardFeeId'
+  'type' | 'catalogItemId' | 'standardTimeSource' | 'standardTimeFitmentId' | 'priceSource' | 'standardFeeId' | 'isFixedPrice'
 >): Partial<ReplaceWorkshopTaskLineItemPayload> {
   return {
-    ...(type === 'PART' && catalogItemId ? { catalogItemId } : {}),
-    // The server prices a new part line unless the price is manual.
-    ...(type === 'PART' && catalogItemId && priceSource ? { priceSource } : {}),
+    ...newPartFields({ type, catalogItemId, priceSource }),
     ...(standardTimeSource ? { standardTimeSource } : {}),
     ...(standardTimeFitmentId ? { standardTimeFitmentId } : {}),
     ...(standardFeeId ? { standardFeeId } : {}),
+    ...(isFixedPrice ? { isFixedPrice } : {}),
   }
 }
 
@@ -155,6 +167,7 @@ export function buildApiLineItemsPayload(
       grossUnitPrice,
       deductionReason,
       revenueGroupId,
+      isFixedPrice,
     }) => {
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
@@ -176,7 +189,7 @@ export function buildApiLineItemsPayload(
         // Only new lines send these; saved lines keep theirs on the server.
         Object.assign(
           payload,
-          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId }),
+          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId, isFixedPrice }),
           newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
         )
       }

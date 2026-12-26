@@ -1447,6 +1447,18 @@
       "public": true,
       "params": []
     },
+    "DUNNING_NOTICE_ALREADY_SENT": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "DUNNING_NOTICE_HAS_LATER": {
+      "public": true,
+      "params": []
+    },
     "DUPLICATE_CUSTOMER": {
       "public": true,
       "params": []
@@ -2341,6 +2353,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_INVALID_FIXED_PRICE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_INVALID_HOURLY_RATE": {
       "public": true,
       "params": []
@@ -2476,6 +2492,10 @@
       "params": [
         "date"
       ]
+    },
+    "IMPORT_OPEN_ITEM_NO_DUE_DATE": {
+      "public": true,
+      "params": []
     },
     "IMPORT_OPEN_ITEM_POSSIBLE_DUPLICATE": {
       "public": true,
@@ -3351,6 +3371,14 @@
       "public": true,
       "params": []
     },
+    "INVOICE_TAX_CASE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_TAX_CASE_VIES_UNCONFIRMED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_TOTAL_NEGATIVE": {
       "public": true,
       "params": []
@@ -3378,6 +3406,10 @@
       "params": []
     },
     "LABOR_FITMENT_STANDARD_AW_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_FIXED_PRICE_DIFFERS": {
       "public": false,
       "params": []
     },

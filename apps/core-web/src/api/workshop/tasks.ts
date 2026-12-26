@@ -174,6 +174,7 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   grossUnitPrice?: number | null
   deductionReason?: string
   revenueGroupId?: number
+  isFixedPrice?: boolean
   taxRate?: number
   taxReason?: string | null
   lineDiscountPercent?: number

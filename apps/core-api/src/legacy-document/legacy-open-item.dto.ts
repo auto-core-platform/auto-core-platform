@@ -31,6 +31,15 @@ export class LegacyOpenItemQueryDto {
   overdue?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'Only receivables without a due date (no credits, payments or settled items)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  noDueDate?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Also show settled items (remaining 0.00); hidden by default',
   })
   @IsOptional()
@@ -191,6 +200,11 @@ export class LegacyOpenItemListResponseDto {
   totals!: LegacyOpenItemTotalsDto;
   @ApiProperty({ type: LegacyOpenItemAgingDto })
   aging!: LegacyOpenItemAgingDto;
+  @ApiProperty({
+    description:
+      'Receivables without a due date for customer, legal entity and search',
+  })
+  no_due_date_count!: number;
 }
 
 export class LegacyOpenItemCustomerTotalDto {
@@ -227,6 +241,11 @@ export class LegacyOpenItemCustomerTotalListResponseDto {
   totals!: LegacyOpenItemTotalsDto;
   @ApiProperty({ type: LegacyOpenItemAgingDto })
   aging!: LegacyOpenItemAgingDto;
+  @ApiProperty({
+    description:
+      'Receivables without a due date for customer, legal entity and search',
+  })
+  no_due_date_count!: number;
 }
 
 export class LegacyOpenItemCustomerOptionsQueryDto {

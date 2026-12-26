@@ -21,6 +21,7 @@ import {
   useLegacyOpenItemFilter,
   useLegacyOpenItemScope,
 } from '@/components/finance/legacy-open-items-controls'
+import { LegacyOpenItemNoDueDate } from '@/components/finance/legacy-open-items-no-due-date'
 import { CloseLegacyStock } from '@/components/finance/legacy-open-items-close'
 import { LegacyOpenItemsStand } from '@/components/finance/legacy-open-items-stand'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -75,6 +76,7 @@ export default function LegacyOpenItemsPage() {
       />
       <LegacyOpenItemFilters state={state} legalEntities={legalEntities} selectedName={selected.data?.options[0]?.customer_name} />
       <LegacyOpenItemAging list={active} active={state.bucket} onChange={state.setBucket} />
+      <LegacyOpenItemNoDueDate list={active} active={state.noDueDate} onToggle={state.toggleNoDueDate} />
       <Tabs value={state.view} onValueChange={(value) => state.setView(value === 'customers' ? 'customers' : 'items')}>
         <TabsList>
           <TabsTrigger value='items' className='max-sm:min-h-11'>

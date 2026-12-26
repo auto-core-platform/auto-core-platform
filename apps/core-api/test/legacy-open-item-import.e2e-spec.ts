@@ -319,6 +319,37 @@ describe('Legacy open item import (e2e)', () => {
     ]);
   });
 
+  it('warns about an invoice without due date and offers it under its own count and filter (AUT-2990)', async () => {
+    const job = await open.dryRun(
+      csv([...SNAPSHOT(), item({ external_id: 'OI004', due_date: '' })]),
+    );
+    expect(job.totals).toMatchObject({ create: 4, error: 0 });
+    const warnings = (await open.rowsOf(job.id)).map((row) => row.warnings);
+    expect(warnings.map((list) => list.length)).toEqual([0, 0, 0, 1]);
+    expect(warnings[3]).toEqual([
+      expect.objectContaining({ code: 'IMPORT_OPEN_ITEM_NO_DUE_DATE' }),
+    ]);
+    await open.applyJob(job.id);
+
+    // The credit memo has no due date either and does not count.
+    const overdue = (await get('?overdue=true').expect(200)).body;
+    expect(overdue.total).toBe(1);
+    expect(overdue.no_due_date_count).toBe(1);
+    const missing = (await get('?noDueDate=true').expect(200)).body;
+    expect(missing.total).toBe(1);
+    expect(missing.items[0]).toMatchObject({
+      doc_no: 'OLD-001',
+      due_date: null,
+      remaining_amount: '70.00',
+    });
+    const byCustomer = (await get('/customers?noDueDate=true').expect(200))
+      .body;
+    expect(byCustomer.total).toBe(1);
+    expect(byCustomer.no_due_date_count).toBe(1);
+    const exported = (await get('/export?noDueDate=true').expect(200)).text;
+    expect(exported.trim().split('\n')).toHaveLength(2);
+  });
+
   it('applies the column limits +-99999999.99 that the dry run reports as new', async () => {
     const limit = (external_id: string, amount: string) =>
       item({

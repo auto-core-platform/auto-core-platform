@@ -72,6 +72,7 @@ describe('SettingsOverview (AUT-1051)', () => {
       '/settings/labor',
       '/settings/locations',
       '/settings/finance',
+      '/settings/cash-registers',
       '/settings/revenue-groups',
       '/settings/voice-translation',
       '/settings/notifications',

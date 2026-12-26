@@ -1,9 +1,9 @@
 import { VehiclePartyRole, type Prisma } from '@prisma/client';
-import type { PrismaService } from '../prisma/prisma.service.js';
-import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
-import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
-import { suggestBillTo } from '../vehicle/vehicle-party.rules.js';
-import { toPartyInterval } from '../vehicle/vehicle-party.writer.js';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import { viennaIsoDay } from '../../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
+import { assertBillToCustomerInTenant } from '../../customer/customer-bill-to.helpers.js';
+import { suggestBillTo } from '../../vehicle/vehicle-party.rules.js';
+import { toPartyInterval } from '../../vehicle/vehicle-party.writer.js';
 
 /** Where the payer of a new order comes from: chosen by the user, stored on the car, on the customer, or nobody else. */
 export const PAYER_SOURCES = [
@@ -86,4 +86,46 @@ export function asSeparatePayer(
   customerId: string,
 ): string | null {
   return payerId === customerId ? null : payerId;
+}
+
+/** Where the payer of an existing order comes from. */
+export type OrderPayerSource = 'ORDER_BILL_TO' | 'ORDER_CUSTOMER' | 'MISSING';
+
+/**
+ * Who pays the customer side of an existing order: its stored bill-to, else its customer. Never proposed again, so
+ * a later change of the car or the customer record moves no order. An issued invoice is read, not asked here.
+ */
+export function orderPayerOf<C extends string | null | undefined>(order: {
+  customer_id?: C;
+  bill_to_customer_id?: string | null;
+}): { customerId: C | string; source: OrderPayerSource } {
+  if (order.bill_to_customer_id) {
+    return {
+      customerId: order.bill_to_customer_id,
+      source: 'ORDER_BILL_TO',
+    };
+  }
+  return {
+    customerId: order.customer_id as C,
+    source: order.customer_id ? 'ORDER_CUSTOMER' : 'MISSING',
+  };
+}
+
+/** `orderPayerOf` for loaded relations: the record of the payer. */
+export function orderPayerRecordOf<
+  O extends { bill_to_customer?: unknown; customer?: unknown },
+>(order: O): NonNullable<O['bill_to_customer']> | O['customer'] {
+  return order.bill_to_customer ?? order.customer;
+}
+
+/** `orderPayerOf` as a query: the orders this customer pays. */
+export function ordersPaidByWhere(
+  payerId: string,
+): Prisma.WorkshopOrderWhereInput {
+  return {
+    OR: [
+      { bill_to_customer_id: payerId },
+      { bill_to_customer_id: null, customer_id: payerId },
+    ],
+  };
 }

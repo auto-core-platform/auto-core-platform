@@ -784,6 +784,90 @@ describe('Workshop estimates (e2e)', () => {
     });
   });
 
+  it('GET /workshop/estimates/quote-target announces what the create does (AUT-2843)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2021,
+        vin: `VIN-KVT-${randomUUID()}`,
+        customer_id: customerId,
+      },
+    });
+    const body = { customerId, vehicleId: vehicle.id };
+    const target = (auth: { Authorization: string }) =>
+      api().get('/api/workshop/estimates/quote-target').query(body).set(auth);
+
+    const before = await target(adminAuth()).expect(200);
+    expect(before.body).toEqual({ target: 'NEW_ORDER' });
+
+    const created = await api()
+      .post('/api/workshop/estimates')
+      .set(adminAuth())
+      .send(body)
+      .expect(201);
+    expect(created.body).toMatchObject({ estimateCreated: true });
+
+    const after = await target(adminAuth()).expect(200);
+    expect(after.body).toEqual({
+      target: 'EXISTING_ESTIMATE',
+      orderNumber: created.body.orderNumber,
+      estimateNumber: created.body.estimateNumber,
+    });
+
+    const otherTenant = await createTestTenant(basePrisma);
+    const foreign = await target({
+      Authorization: `Bearer ${createTestAuthToken(app.get(AuthService), otherTenant)}`,
+    }).expect(200);
+    expect(foreign.body).toEqual({ target: 'NEW_ORDER' });
+  });
+
+  it('uses the started order, not a newer appointment of the vehicle (AUT-2843)', async () => {
+    const { orderId } = await createOrderWithLabor();
+    const started = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+    });
+    const start = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000);
+    const appointment = {
+      tenant_id: tenantId,
+      site_id: started.site_id,
+      customer_id: customerId,
+      status: 'SCHEDULED' as const,
+      scheduled_start_at: start,
+      scheduled_end_at: new Date(start.getTime() + 60 * 60 * 1000),
+    };
+    await prisma.workshopOrder.create({
+      data: {
+        ...appointment,
+        vehicle_id: started.vehicle_id,
+        order_number: `WO-LATER-${randomUUID()}`,
+      },
+    });
+    const body = { customerId, vehicleId: started.vehicle_id };
+    const target = () =>
+      api()
+        .get('/api/workshop/estimates/quote-target')
+        .query(body)
+        .set(adminAuth())
+        .expect(200);
+
+    expect((await target()).body).toEqual({
+      target: 'OPEN_ORDER',
+      orderNumber: started.order_number,
+    });
+    const created = await api()
+      .post('/api/workshop/estimates')
+      .set(adminAuth())
+      .send(body)
+      .expect(201);
+    expect(created.body).toMatchObject({
+      orderId,
+      reused: true,
+      estimateCreated: true,
+    });
+  });
+
   it('answers a foreign-tenant version id like an unknown one (AUT-2658)', async () => {
     const { orderId } = await createOrderWithLabor();
     const created = await createEstimate(orderId);

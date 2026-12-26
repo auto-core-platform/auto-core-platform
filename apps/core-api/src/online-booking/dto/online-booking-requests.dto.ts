@@ -1,7 +1,7 @@
 import {
   PAYER_SOURCES,
   type PayerSource,
-} from '../../workshop/workshop-order-payer.js';
+} from '../../invoices/payer/order-payer.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopBookingRequestReason } from '@prisma/client';
 import { ONLINE_BOOKING_REJECT_NOTE_MAX_LENGTH } from '../online-booking.constants.js';

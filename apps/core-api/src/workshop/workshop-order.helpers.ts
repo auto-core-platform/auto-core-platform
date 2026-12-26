@@ -431,6 +431,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             standardAw:
               line.standard_aw != null ? Number(line.standard_aw) : null,
             standardTimeSource: line.standard_time_source ?? null,
+            isFixedPrice: line.is_fixed_price === true,
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:

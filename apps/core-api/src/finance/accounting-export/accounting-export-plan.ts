@@ -7,6 +7,7 @@ import {
   collectUniqueBlockers,
   flattenBookingRows,
 } from './accounting-export-candidates.js';
+import { groupBookingRows } from './accounting-export-row-grouping.js';
 import { computePreviewHash } from './accounting-export-hash.js';
 import {
   exportProfileCanGenerate,
@@ -23,7 +24,10 @@ export function planAccountingExport(
   dto: PreviewAccountingExportDto,
   context: ValidatedExportContext,
 ) {
-  const bookingRows = flattenBookingRows(context.candidates);
+  const bookingRows = groupBookingRows(
+    flattenBookingRows(context.candidates),
+    context.profile.serializer_params,
+  );
   const blockers = [
     ...collectUniqueBlockers(context.candidates),
     ...context.ownershipBlockers,

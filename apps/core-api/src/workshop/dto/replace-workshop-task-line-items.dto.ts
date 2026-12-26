@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -170,6 +171,14 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsOptional()
   @IsUUID()
   laborOperationId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isFixedPrice?: boolean;
 
   @ApiPropertyOptional({
     format: 'uuid',

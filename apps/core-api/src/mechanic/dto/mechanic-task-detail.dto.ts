@@ -60,6 +60,12 @@ export class MechanicTaskLineItemDto {
   qty!: number;
 
   @ApiProperty({
+    required: false,
+    description: 'Planned hours of a labor line (AUT-4352).',
+  })
+  plannedHours?: number;
+
+  @ApiProperty({
     enum: WorkshopPartLineExecutionStatus,
     required: false,
     nullable: true,

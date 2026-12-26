@@ -5,10 +5,10 @@ import {
   buildInternalSettlementSummary,
   effectiveLineCostBearer,
   hasNonCustomerCostBearer,
-  pickCostBearerPayer,
   splitGoodwillLine,
   splitLinesByCostBearer,
 } from './invoice-split.helpers.js';
+import { pickCostBearerPayer } from './payer/third-party-payer.js';
 import { calculateInvoiceTotals } from './invoice-creation.helpers.js';
 
 type SplitLine = Parameters<typeof splitGoodwillLine>[0];
@@ -299,6 +299,14 @@ describe('invoice-split.helpers', () => {
       const totals = calculateInvoiceTotals([out]);
       expect(totals.totalNet.toFixed(2)).toBe('80.00');
       expect(totals.totalGross.toFixed(2)).toBe('96.00');
+    });
+
+    it('AUT-4352: keeps a fixed price against the payer rate', () => {
+      const [out] = applyPayerLaborRate(
+        [line('fixed', { is_fixed_price: true })],
+        new Prisma.Decimal(80),
+      );
+      expect(new Prisma.Decimal(out.unit_price!).eq(100)).toBe(true);
     });
 
     it('is a no-op without a payer rate', () => {

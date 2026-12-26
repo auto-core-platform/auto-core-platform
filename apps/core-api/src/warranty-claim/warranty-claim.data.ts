@@ -15,6 +15,8 @@ export type WarrantyClaimData = Partial<Record<WarrantyFieldKey, string>>;
 
 /** A line of the claim as the field logic needs it. */
 export interface WarrantyDataLine {
+  /** AUT-4352: hours of a labour line whose quantity is not its hours (fixed price). */
+  hours?: Prisma.Decimal;
   workshopTaskLineItemId: string;
   lineType: WorkshopLineItemType;
   itemNo: string;
@@ -160,7 +162,7 @@ const COMPUTED: Partial<
   labourHours: (context) =>
     quantityText(
       linesOfType(context, WorkshopLineItemType.LABOR).reduce(
-        (sum, line) => sum.plus(line.quantity),
+        (sum, line) => sum.plus(line.hours ?? line.quantity),
         new Prisma.Decimal(0),
       ),
     ),

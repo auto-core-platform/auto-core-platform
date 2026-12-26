@@ -5308,9 +5308,12 @@ describe('MCP server (e2e)', () => {
         unit_price: true,
         gross_unit_price: true,
         item_no: true,
+        cost_bearer: true,
       },
     });
     expect(feeLine?.item_no).toBe('LEIH');
+    // AUT-4641: the line states its payer instead of inheriting the task's.
+    expect(feeLine?.cost_bearer).toBe('CUSTOMER');
     expect(feeLine?.quantity.toString()).toBe('1');
     // AUT-3986: the charge includes VAT.
     expect(feeLine?.unit_price.toString()).toBe('29.17');

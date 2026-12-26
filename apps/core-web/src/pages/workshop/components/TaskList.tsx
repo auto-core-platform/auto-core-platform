@@ -647,6 +647,7 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     laborOperationId: item.laborOperationId,
     standardAw: item.standardAw ?? null,
     standardTimeSource: item.standardTimeSource ?? null,
+    isFixedPrice: item.isFixedPrice,
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,

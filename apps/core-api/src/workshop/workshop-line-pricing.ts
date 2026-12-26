@@ -14,6 +14,7 @@ import { repriceLines } from '../parts-pricing/reprice-lines.js';
 import type { SubmittedLineItem } from './workshop-task-line-items.helpers.js';
 import type { DeductionColumns } from './workshop-deduction-line.js';
 import { resolveWorkshopLineItemType } from './workshop-line-item-type.helpers.js';
+import { orderPayerOf } from '../invoices/payer/order-payer.js';
 
 export type PricedSubmittedLine = SubmittedLineItem & {
   reason?: LinePriceFields;
@@ -80,7 +81,7 @@ async function priceByBearer(
       tx,
       scope.tenantId,
       {
-        customerId: order.bill_to_customer_id ?? order.customer_id,
+        customerId: orderPayerOf(order).customerId,
         siteId: scope.siteId,
         vehicleId: order.vehicle_id,
         costBearer,
@@ -198,7 +199,7 @@ export async function orderPartPriceColumns(
     tx,
     scope.tenantId,
     {
-      customerId: order?.bill_to_customer_id ?? order?.customer_id ?? null,
+      customerId: order ? orderPayerOf(order).customerId : null,
       siteId: order?.site_id,
       vehicleId: order?.vehicle_id,
       costBearer: order?.tasks[0]?.cost_bearer,

@@ -230,6 +230,16 @@ export function buildDraftUpdateWhere(
   };
 }
 
+/** AUT-3330: the tax case and its VIES check belong to one buyer; another buyer starts domestic. */
+export function taxCaseResetOnBuyerChange(
+  sale: { customer_id: string },
+  dto: Pick<PatchVehicleSaleDto, 'customer_id'>,
+): Prisma.VehicleSaleUncheckedUpdateManyInput {
+  return dto.customer_id && dto.customer_id !== sale.customer_id
+    ? { tax_case: 'DOMESTIC', tax_case_evidence: Prisma.DbNull }
+    : {};
+}
+
 export function buildDraftUpdateData(
   dto: PatchVehicleSaleDto,
   warrantyFields: Prisma.VehicleSaleUncheckedUpdateManyInput,

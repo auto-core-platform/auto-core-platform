@@ -1,3 +1,5 @@
+import { STEUERCODE_KEY_BY_TAX_CASE } from '../accounting-profile/accounting-profile.serializer-params.js';
+import type { TaxFreeCase } from '../accounting-profile/accounting-profile.types.js';
 import {
   isCustomerMoneyKind,
   isPlainBookingKind,
@@ -78,8 +80,11 @@ export function formatBmdDate(isoDate: string): string {
 export function resolveBmdSteuercode(
   taxRate: string,
   steuercodes: BmdSteuercodes,
+  taxCase?: TaxFreeCase,
 ): string {
-  const key = BMD_STEUERCODE_KEY_BY_TAX_RATE.get(Number(taxRate).toFixed(2));
+  const key = taxCase
+    ? STEUERCODE_KEY_BY_TAX_CASE[taxCase]
+    : BMD_STEUERCODE_KEY_BY_TAX_RATE.get(Number(taxRate).toFixed(2));
   const code = key ? steuercodes[key] : null;
   if (!code) {
     throw new Error(`No BMD Steuercode is configured for VAT rate ${taxRate}`);
@@ -184,7 +189,8 @@ export function buildBmdNtcsBookingFields(
     Betrag: formatBmdAmount(row.gross),
     Sollhabenkennzeichen: row.polarity,
     Steuercode:
-      row.roundingSteuercode ?? resolveBmdSteuercode(row.taxRate, steuercodes),
+      row.roundingSteuercode ??
+      resolveBmdSteuercode(row.taxRate, steuercodes, row.taxCase),
     Text: quoteBmdText(row.bookingText),
     Kostenstelle: '',
     'OP-Nummer': quoteBmdText(opReference),

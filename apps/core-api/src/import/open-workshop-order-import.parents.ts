@@ -15,7 +15,8 @@ import {
 import {
   customerRateSelect,
   runningWarrantyWhere,
-} from '../invoices/warranty-payer.helpers.js';
+} from '../invoices/payer/third-party-payer.js';
+import { orderPayerOf } from '../invoices/payer/order-payer.js';
 
 /** Reads run in the preview and again in the apply transaction. */
 type ParentClient = Pick<
@@ -82,7 +83,7 @@ function toImportedOrder(order: StoredOrder): ImportedOrder {
     open:
       OPEN_ORDER_STATUSES.includes(order.status) && order._count.invoices === 0,
     cancelled: order.status === WorkshopOrderStatus.CANCELLED,
-    payer_id: order.bill_to_customer_id ?? order.customer_id,
+    payer_id: orderPayerOf(order).customerId,
     vehicle_brand_id: order.vehicle.make_brand_id,
     legal_entity_id: order.site?.legal_entity_id ?? null,
     warranty_providers: order.vehicle.parties,

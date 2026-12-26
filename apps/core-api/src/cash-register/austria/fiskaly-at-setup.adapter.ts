@@ -354,19 +354,79 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
   async exportDataLog(
     credentials: AtAccountCredentials,
     registerId: string,
+    period?: { from: Date; to: Date },
   ): Promise<string> {
     const step: Step = 'exportDataLog';
+    const seconds = (time: Date) => Math.floor(time.getTime() / 1000);
+    const query = period
+      ? `?start_time_signature=${seconds(period.from)}&end_time_signature=${seconds(period.to)}`
+      : '';
     const exported = this.ok(
       step,
       await this.signAt(
         step,
         credentials,
         'GET',
-        `/cash-register/${encodeURIComponent(registerId)}/export`,
+        `/cash-register/${encodeURIComponent(registerId)}/export${query}`,
       ),
     );
     if (!exported.body) throw new AtProviderError('unavailable', step);
     return JSON.stringify(exported.body);
+  }
+
+  async listAllReceipts(
+    credentials: AtAccountCredentials,
+    registerId: string,
+  ): Promise<Body[]> {
+    const step: Step = 'listAllReceipts';
+    const base = `/cash-register/${encodeURIComponent(registerId)}/receipt`;
+    const found: Body[] = [];
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const page = rows(
+        this.ok(
+          step,
+          await this.signAt(
+            step,
+            credentials,
+            'GET',
+            `${base}?limit=${PAGE_SIZE}&offset=${offset}`,
+          ),
+        ).body,
+      );
+      found.push(...page);
+      if (page.length < PAGE_SIZE) return found;
+    }
+  }
+
+  async signZeroReceipt(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    receiptId: string,
+    month: string,
+  ): Promise<void> {
+    const step: Step = 'signZeroReceipt';
+    // The body stays the same for one id, so a repeat returns the receipt already signed.
+    this.ok(
+      step,
+      await this.signAt(
+        step,
+        credentials,
+        'PUT',
+        `/cash-register/${encodeURIComponent(registerId)}/receipt/${encodeURIComponent(receiptId)}`,
+        {
+          receipt_type: 'NORMAL',
+          schema: {
+            standard_v1: {
+              amounts_per_vat_rate: [{ vat_rate: 'ZERO', amount: '0.00' }],
+              line_items: [
+                { quantity: '1', text: 'Nullbeleg', price_per_unit: '0.00' },
+              ],
+            },
+          },
+          metadata: { acp_period: month },
+        },
+      ),
+    );
   }
 
   /** `null` when the provider does not know the resource yet. */

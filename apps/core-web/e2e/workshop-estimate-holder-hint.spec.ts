@@ -24,11 +24,12 @@ async function mockApis(page: Page, holderId: string) {
     posted.push(route.request().postDataJSON())
     return route.fulfill(
       json(
-        { orderId: ORDER_ID, orderNumber: 'WO-2026-0900', estimateId: 'e1', estimateNumber: 'KV-2026-0011', version: 1, reused: false, warnings: ['CUSTOMER_NOT_VEHICLE_HOLDER'] },
+        { orderId: ORDER_ID, orderNumber: 'WO-2026-0900', estimateId: 'e1', estimateNumber: 'KV-2026-0011', version: 1, reused: false, estimateCreated: true, warnings: ['CUSTOMER_NOT_VEHICLE_HOLDER'] },
         201,
       ),
     )
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/quote-target'), (route) => route.fulfill(json({ target: 'NEW_ORDER' })))
   // The customer owns no vehicle: the vehicle of the link belongs to someone else (or to the customer itself).
   await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
     route.fulfill(
