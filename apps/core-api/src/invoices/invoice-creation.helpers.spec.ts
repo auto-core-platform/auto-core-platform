@@ -1280,3 +1280,24 @@ describe('invoice-creation.helpers', () => {
     });
   });
 });
+
+describe('buildDraftInvoiceLineItem with a fixed price (AUT-4352)', () => {
+  const source = {
+    description: 'Emissions test',
+    quantity: 1,
+    unit_price: 49,
+    tax_rate: 20,
+  };
+
+  it('invoices the fixed price and keeps the flag', () => {
+    const line = buildDraftInvoiceLineItem(
+      { ...source, is_fixed_price: true },
+      0,
+    );
+    expect(line.is_fixed_price).toBe(true);
+    expect((line.line_total as Prisma.Decimal).toString()).toBe('49');
+    expect(buildDraftInvoiceLineItem(source, 0)).not.toHaveProperty(
+      'is_fixed_price',
+    );
+  });
+});

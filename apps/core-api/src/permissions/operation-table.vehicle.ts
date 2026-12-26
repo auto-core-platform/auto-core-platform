@@ -778,6 +778,18 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'VehicleSaleController.getTaxCase': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleSaleController.setTaxCase': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'VehicleSaleController.setFinancing': op(
     'vehicle_sale.update',
     BACK_OFFICE,

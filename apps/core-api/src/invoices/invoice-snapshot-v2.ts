@@ -1,3 +1,4 @@
+import type { SnapshotTaxCase } from './tax-case/tax-case.js';
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { DeductedDownPayment } from './down-payment-settlement.js';
 import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
@@ -150,6 +151,8 @@ export type InvoiceSnapshotV2Item = {
   tax_rate: string;
   /** AUT-4368: reason of a 0 % line; absent otherwise. */
   tax_reason?: string;
+  /** AUT-4352: the line is a fixed price; absent otherwise. */
+  is_fixed_price?: boolean;
   line_discount_type: string | null;
   line_discount_value: string | null;
   net: string;
@@ -243,6 +246,8 @@ export type InvoiceSnapshotV2 = {
   /** AUT-4354: printed documents show net unit prices instead of the discount. */
   hide_parts_discount?: true;
   margin?: InvoiceSnapshotV2Margin;
+  /** AUT-3330: set for a tax-free or not taxable invoice; absent for a domestic one. */
+  tax_case?: SnapshotTaxCase;
   /** AUT-3583: trade-in car taken as part payment: it lowers the amount to pay, not `total_gross`. */
   in_kind_offset?: { description: string; amount: string };
   /** AUT-4444: deposit already received; lowers the amount to pay, not `total_gross`. */
@@ -275,6 +280,7 @@ type DecimalLike = Prisma.Decimal | number | string;
 type LineAllocationInput = InvoiceBilledLineInput & {
   description: string;
   taxReason?: string | null;
+  isFixedPrice?: boolean;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
   references?: InvoiceLineReferences;
@@ -293,6 +299,7 @@ type BuildInvoiceSnapshotV2Input = {
   legalEntityId: string;
   lineAllocations: LineAllocationInput[];
   margin?: InvoiceSnapshotV2Margin;
+  taxCase?: SnapshotTaxCase;
   inKindOffset?: { description: string; amount: Prisma.Decimal };
   depositPaid?: { amount: Prisma.Decimal; receivedOn: Date };
   downPaymentDocument?: boolean;
@@ -776,6 +783,17 @@ function buildDepositPaidSnapshot(
     : {};
 }
 
+/** The margin scheme or the tax case (AUT-3330) of the document; a domestic one has neither. */
+function buildTaxTreatmentSnapshot(
+  margin: InvoiceSnapshotV2Margin | undefined,
+  taxCase: SnapshotTaxCase | undefined,
+): Pick<InvoiceSnapshotV2, 'margin' | 'tax_case'> {
+  return {
+    ...(margin ? { margin } : {}),
+    ...(taxCase ? { tax_case: taxCase } : {}),
+  };
+}
+
 function buildDownPaymentSnapshot(
   input: Pick<
     BuildInvoiceSnapshotV2Input,
@@ -826,6 +844,7 @@ export function buildInvoiceSnapshotV2(
       return {
         id: line.id,
         ...(line.taxReason ? { tax_reason: line.taxReason } : {}),
+        ...(line.isFixedPrice ? { is_fixed_price: true } : {}),
         position: index,
         description: line.description,
         quantity: quantityString(line.quantity),
@@ -895,7 +914,7 @@ export function buildInvoiceSnapshotV2(
     },
     items: snapshotItems,
     ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),
-    ...(margin ? { margin } : {}),
+    ...buildTaxTreatmentSnapshot(margin, input.taxCase),
     ...buildInKindOffsetSnapshot(input.inKindOffset),
     ...buildDepositPaidSnapshot(input.depositPaid),
     ...buildDownPaymentSnapshot(input),

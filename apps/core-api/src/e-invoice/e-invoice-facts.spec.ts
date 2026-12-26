@@ -75,3 +75,24 @@ describe('e-invoice order reference (AUT-4588)', () => {
     ).resolves.toBeNull();
   });
 });
+
+describe('e-invoice unit of a labor line (AUT-4352)', () => {
+  it('counts a fixed-price line as one piece and timed labor in hours', async () => {
+    const tx = buildTx({});
+    const row = (id: string, isFixed: boolean) => ({
+      id,
+      catalog_item: null,
+      workshop_task_line_item: { type: 'LABOR', is_fixed_price: isFixed },
+    });
+    jest
+      .mocked(tx.invoiceItem.findMany)
+      .mockResolvedValue([row('fixed', true), row('timed', false)] as never);
+
+    const facts = await loadEInvoiceFacts(tx, 'tenant-1', 'entity-1', invoice);
+
+    expect(facts.lineUnits).toEqual({
+      fixed: { unit: 'pcs' },
+      timed: { unit: 'h' },
+    });
+  });
+});

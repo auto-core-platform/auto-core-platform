@@ -571,7 +571,8 @@ export class HrController {
 
   @Patch('leave/:id')
   @ApiOperation({
-    summary: 'Update leave booking dates or note (OWNER/ADMIN only)',
+    summary:
+      'Update leave booking dates, type, day part or note (OWNER/ADMIN only)',
   })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async updateLeave(

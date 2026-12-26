@@ -40,6 +40,7 @@ import {
   proposeInvoiceDraftFromOrderInputSchema,
   type ProposeInvoiceDraftFromOrderInput,
 } from './invoice-workshop-draft-propose.schema.js';
+import { orderPayerRecordOf } from './payer/order-payer.js';
 
 export const INVOICE_DRAFT_FINALIZE_NOTE =
   'Invoice remains DRAFT until a human finalizes it in the back office.';
@@ -275,7 +276,7 @@ export class InvoiceWorkshopDraftProposeService {
     shopSupplies: ShopSuppliesSettings | null,
     tax: LineTaxContext,
   ): InvoiceDraftProposePreview {
-    const customer = order.bill_to_customer ?? order.customer;
+    const customer = orderPayerRecordOf(order);
     if (!customer?.id) {
       throw new ConflictException('Workshop order has no customer to invoice');
     }

@@ -768,6 +768,13 @@
       "serverConfirmedReason": "Creating the internal order reserves stock (contested resource), assigns the order number and blocks the car."
     },
     {
+      "operationId": "tax-case.set",
+      "owningHook": "useSetTaxCase",
+      "sourceFile": "api/tax-case.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The tax case decides the VAT of the invoice; the server checks its conditions and audits it."
+    },
+    {
       "operationId": "vehicle-stock.sale.margin-waiver",
       "owningHook": "useSetVehicleSaleMarginWaiver",
       "classification": "server-confirmed",

@@ -23,6 +23,8 @@ export type TeamLeaveMonthGridProps = {
   holidays?: (Pick<WorkshopHoliday, 'name' | 'observedOn' | 'repeatsAnnually'> & { isClosed?: boolean })[]
   /** Tenant-local today (YYYY-MM-DD); the week view opens on its week. */
   today?: string
+  /** The week view opens on the week of this date; a new `request` opens it again. */
+  focus?: { date: string; request: number }
   onEmptyCellClick: (employeeId: string, date: string) => void
   onBookedCellClick: (booking: LeaveRequest) => void
 }
@@ -96,6 +98,7 @@ export function TeamLeaveMonthGrid({
   canBook,
   holidays,
   today,
+  focus,
   onEmptyCellClick,
   onBookedCellClick,
 }: TeamLeaveMonthGridProps) {
@@ -128,9 +131,10 @@ export function TeamLeaveMonthGrid({
   if (compact) {
     return (
       <TeamLeaveWeekView
-        key={month}
+        key={`${month}:${focus?.request ?? 0}`}
         month={month}
         today={today ?? ''}
+        focusDate={focus?.date}
         days={dayInfos}
         employees={employees}
         getBooking={getBooking}

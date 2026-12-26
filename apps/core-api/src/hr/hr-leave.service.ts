@@ -327,6 +327,7 @@ export class HrLeaveService {
         tenantId,
         target.id,
         range.year,
+        query.excludeLeaveId,
       );
       const entitled = entitledBalance(
         {
@@ -365,6 +366,7 @@ export class HrLeaveService {
             bookedMinutes: alreadyBooked + minutes,
             carryoverMinutes: entitled.carryover_minutes,
             earlierParts: parts,
+            excludeId: query.excludeLeaveId,
           }),
         }),
       });
@@ -573,8 +575,13 @@ export class HrLeaveService {
     const range = validateDateRange(startOnStr, endOnStr);
     assertNotBeforeHireDate(existing.employee.hired_on, startOnStr);
 
+    const leaveType = dto.leaveType ?? existing.leave_type;
     // A half day only stays a half day while the booking is a single day.
-    const dayPart = resolveDayPart(existing.day_part, startOnStr, endOnStr);
+    const dayPart = resolveDayPart(
+      dto.dayPart ?? existing.day_part,
+      startOnStr,
+      endOnStr,
+    );
     const minutesCharged = applyDayPart(
       await this.computeChargeableMinutes(
         tenantId,
@@ -608,7 +615,7 @@ export class HrLeaveService {
         sickOnVacationFilter(existing),
       );
 
-      if (deductsFromBalance(existing.leave_type)) {
+      if (deductsFromBalance(leaveType)) {
         const balance = await this.getOrUpsertBalance(
           tx,
           tenantId,
@@ -633,15 +640,13 @@ export class HrLeaveService {
         );
       }
 
-      const saved = await this.executeLeaveUpdate(
-        tx,
-        tenantId,
-        existing.id,
+      const saved = await this.executeLeaveUpdate(tx, tenantId, existing.id, {
         range,
         minutesCharged,
         dayPart,
-        dto.note,
-      );
+        leaveType,
+        note: dto.note,
+      });
 
       if (
         !existing.employee.user_id ||
@@ -993,11 +998,15 @@ export class HrLeaveService {
     db: LeaveDb,
     tenantId: string,
     leaveId: string,
-    range: ValidatedDateRange,
-    minutesCharged: number,
-    dayPart: LeaveDayPart,
-    note?: string,
+    change: {
+      range: ValidatedDateRange;
+      minutesCharged: number;
+      dayPart: LeaveDayPart;
+      leaveType: LeaveType;
+      note?: string;
+    },
   ) {
+    const { range, minutesCharged, dayPart, leaveType, note } = change;
     return db.leaveRequest.update({
       where: {
         tenant_id_id: {
@@ -1010,6 +1019,7 @@ export class HrLeaveService {
         end_on: range.endOnDate,
         minutes_charged: minutesCharged,
         day_part: dayPart,
+        leave_type: leaveType,
         ...(note !== undefined && { note: note?.trim() || null }),
       },
       include: {
@@ -1237,6 +1247,7 @@ export class HrLeaveService {
     bookedMinutes: number;
     carryoverMinutes: number;
     earlierParts: LeavePreviewPartDto[];
+    excludeId?: string;
   }): Promise<{ bookedMinutes: number; carryoverMinutes: number }> {
     const { hiredOn, year, bookedMinutes, carryoverMinutes } = input;
     if (!hiredOn || year !== hiredOn.getUTCFullYear() + 1) {
@@ -1247,6 +1258,7 @@ export class HrLeaveService {
       input.tenantId,
       input.employeeId,
       year - 1,
+      input.excludeId,
     );
     const requestedMinutes = input.earlierParts.reduce(
       (sum, part) => sum + part.minutesCharged,

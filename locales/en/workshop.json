@@ -2874,6 +2874,8 @@
       "LABOR": "Labor",
       "FEE": "Fee"
     },
+    "fixedPrice": "Fixed price",
+    "freeOfCharge": "Free of charge",
     "standardAw": "Planned {{hours}} h",
     "laborHours": "{{hours}} h",
     "actualHours": "Actual Hours",
@@ -3616,6 +3618,8 @@
     }
   },
   "publicEstimateApproval": {
+    "lineFixedPrice": "Fixed price",
+    "lineFreeOfCharge": "Free of charge",
     "pageTitle": "Estimate",
     "loadFailed": "The estimate could not be loaded. Please try again later.",
     "errors": {

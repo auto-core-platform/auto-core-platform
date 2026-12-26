@@ -66,4 +66,20 @@ describe('LaborItemsCard', () => {
     expect(screen.queryByText(/AW/)).not.toBeInTheDocument()
     expect(screen.getByText(labor.hours_other.replace('{{hours}}', '0,6'))).toBeInTheDocument()
   })
+
+  it('shows the planned hours of a fixed-price line, and none without a time (AUT-4352)', () => {
+    const fixed = (id: string, plannedHours: number): LaborLine => ({
+      id,
+      type: 'LABOR',
+      description: id,
+      qty: 1,
+      plannedHours,
+      blocksCompletion: false,
+    })
+
+    render(<LaborItemsCard laborItems={[fixed('timed', 2.5), fixed('untimed', 0)]} />)
+
+    expect(screen.getByText(labor.hours_other.replace('{{hours}}', '2,5'))).toBeInTheDocument()
+    expect(screen.getAllByText(/Std\./)).toHaveLength(1)
+  })
 })

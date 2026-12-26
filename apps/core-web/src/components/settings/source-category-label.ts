@@ -9,6 +9,14 @@ const FIXED_LABELS = {
     t('legalEntities.profile.mappings.fixedCategories.manual_line'),
   vehicle_margin: (t: TFunction<'settings'>) =>
     t('legalEntities.profile.mappings.fixedCategories.vehicle_margin'),
+  'tax_case:IC_SUPPLY': (t: TFunction<'settings'>) =>
+    t('legalEntities.profile.mappings.fixedCategories.taxCaseIcSupply'),
+  'tax_case:REVERSE_CHARGE': (t: TFunction<'settings'>) =>
+    t('legalEntities.profile.mappings.fixedCategories.taxCaseReverseCharge'),
+  'tax_case:EXPORT': (t: TFunction<'settings'>) =>
+    t('legalEntities.profile.mappings.fixedCategories.taxCaseExport'),
+  'tax_case:THIRD_COUNTRY_SERVICE': (t: TFunction<'settings'>) =>
+    t('legalEntities.profile.mappings.fixedCategories.taxCaseThirdCountryService'),
 } as const
 
 function isFixedKey(key: string): key is keyof typeof FIXED_LABELS {

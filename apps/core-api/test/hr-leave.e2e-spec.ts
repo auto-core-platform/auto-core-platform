@@ -672,6 +672,68 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(update?.after).toMatchObject({ note: '[OMITTED]' });
     });
 
+    it('previews without the edited booking and changes its type via PATCH (AUT-3104)', async () => {
+      const preview = (excludeLeaveId?: string) =>
+        request(app.getHttpServer())
+          .get('/api/hr/leave/preview')
+          .query({
+            employeeId: deskEmployeeId,
+            startOn: deskBookingStart,
+            endOn: deskBookingEnd,
+            ...(excludeLeaveId ? { excludeLeaveId } : {}),
+          })
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .expect(200);
+      const counted = await preview();
+      const excluded = await preview(deskBookingId);
+      expect(excluded.body.parts[0].remainingBeforeMinutes).toBe(
+        counted.body.parts[0].remainingBeforeMinutes +
+          HR_TEST_THREE_DAY_LEAVE_MINUTES,
+      );
+
+      const patch = (leaveType: string) =>
+        request(app.getHttpServer())
+          .patch(`/api/hr/leave/${deskBookingId}`)
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .send({ leaveType })
+          .expect(200);
+      const sick = await patch('SICK');
+      expect(sick.body.leaveType).toBe('SICK');
+      const afterSick = await preview();
+      expect(afterSick.body.parts[0].remainingBeforeMinutes).toBe(
+        excluded.body.parts[0].remainingBeforeMinutes,
+      );
+      await patch('VACATION');
+    });
+
+    it.each([
+      ['SALES', () => salesAuthToken],
+      ['TECH', () => techAuthToken],
+    ])(
+      'PATCH /api/hr/leave/:id returns 403 for %s and leaves the booking unchanged (AUT-3104)',
+      async (_role, token) => {
+        const booking = async () => {
+          const rows = await request(app.getHttpServer())
+            .get(`/api/hr/leave?employeeId=${deskEmployeeId}`)
+            .set('Authorization', `Bearer ${ownerAuthToken}`)
+            .expect(200);
+          return (rows.body as Array<{ id: string }>).find(
+            (row) => row.id === deskBookingId,
+          );
+        };
+        const before = await booking();
+        expect(before).toMatchObject({ leaveType: 'VACATION' });
+
+        await request(app.getHttpServer())
+          .patch(`/api/hr/leave/${deskBookingId}`)
+          .set('Authorization', `Bearer ${token()}`)
+          .send({ leaveType: 'SICK' })
+          .expect(403);
+
+        expect(await booking()).toEqual(before);
+      },
+    );
+
     it('books SICK leave whose type and note SALES sees on the own row, as OWNER does (AUT-1433)', async () => {
       const sickStart = addDays(bookingStart, 70);
       const sickEnd = addDays(sickStart, 1);

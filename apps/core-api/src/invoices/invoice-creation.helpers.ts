@@ -49,6 +49,7 @@ import {
   type BillingInvoice,
   type BillingOrder,
 } from './invoice-billing-rounds.helpers.js';
+import { orderPayerOf, orderPayerRecordOf } from './payer/order-payer.js';
 
 export const DEFAULT_DUE_DAYS = 14;
 
@@ -102,6 +103,8 @@ export interface DraftInvoiceLineItemInput {
   price_rule_name?: string | null;
   priced_at?: Date | null;
   package_group_id?: string | null;
+  /** AUT-4352: LABOR priced with the operation's fixed price. */
+  is_fixed_price?: boolean;
   createdAt?: Date;
   tenant_id?: string;
 }
@@ -285,6 +288,7 @@ export function buildDraftInvoiceLineItem(
     ...priceReason(item),
     ...overriddenDiscount(item),
     line_total: net,
+    ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
     ...(explicitName
       ? namedGroupColumns(explicitName, defaults)
       : revenueGroupColumns(group)),
@@ -685,7 +689,7 @@ function recipientPrintSwitch(
   },
   costBearer?: CostBearer,
 ) {
-  const recipient = order.bill_to_customer ?? order.customer;
+  const recipient = orderPayerRecordOf(order);
   const forCustomer = !costBearer || costBearer === CostBearer.CUSTOMER;
   return forCustomer && recipient?.show_parts_discount === false
     ? { show_parts_discount: false }
@@ -714,10 +718,7 @@ export async function persistDraftInvoice(
     const invoice = await tx.invoice.create({
       data: {
         tenant_id: tenantId,
-        customer_id:
-          split?.payerCustomerId ??
-          order.bill_to_customer_id ??
-          order.customer_id,
+        customer_id: split?.payerCustomerId ?? orderPayerOf(order).customerId!,
         ...(split
           ? {
               cost_bearer: split.costBearer,

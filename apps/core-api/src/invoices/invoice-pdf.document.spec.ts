@@ -454,3 +454,22 @@ describe('InvoicePdfRenderer with Typst', () => {
     expect(await textOf(snapshot)).toContain(hostile);
   });
 });
+
+describe('fixed-price lines (AUT-4352)', () => {
+  const line = (unitPrice: string) =>
+    localized('de', {
+      items: [
+        {
+          ...legacy().items[0],
+          unit_price: unitPrice,
+          is_fixed_price: true,
+        },
+      ],
+    });
+
+  it('says on the line that it has a fixed price or is free of charge', () => {
+    expect(blocksOf(line('49.00'))).toContain('Service (Festpreis)');
+    expect(blocksOf(line('0.00'))).toContain('Service (kostenlos)');
+    expect(blocksOf(localized('de'))).not.toContain('Festpreis');
+  });
+});

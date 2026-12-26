@@ -1,8 +1,8 @@
 import { ConflictException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import { jest } from '@jest/globals';
-import { groupForPayer } from './invoice-split-creation.helpers.js';
-import { loadPayerBook } from './warranty-payer.helpers.js';
+import { groupForPayer } from '../invoice-split-creation.helpers.js';
+import { loadPayerBook } from './third-party-payer.js';
 
 const setting = (
   payer: string,
@@ -122,6 +122,7 @@ describe('loadPayerBook (AUT-4587)', () => {
     expect(payerBook.resolve(CostBearer.WARRANTY, 'ins-2')).toMatchObject({
       payerCustomerId: 'ins-2',
       chosen: true,
+      source: 'TASK',
     });
   });
 
@@ -129,6 +130,7 @@ describe('loadPayerBook (AUT-4587)', () => {
     const payerBook = await book([]);
     const choice = payerBook.resolve(CostBearer.WARRANTY, null);
     expect(choice.payerCustomerId).toBeNull();
+    expect(choice.source).toBe('MISSING');
     expect(choice.error).toBeInstanceOf(ConflictException);
   });
 });
@@ -136,7 +138,12 @@ describe('loadPayerBook (AUT-4587)', () => {
 describe('groupForPayer (AUT-4587)', () => {
   const group = (payerCustomerId: string, chosen: boolean) => ({
     costBearer: CostBearer.WARRANTY,
-    payer: { payerCustomerId, chosen, laborHourlyRate: null },
+    payer: {
+      payerCustomerId,
+      chosen,
+      laborHourlyRate: null,
+      source: 'SETTING' as const,
+    },
   });
 
   it('takes the exact payer of several groups', () => {

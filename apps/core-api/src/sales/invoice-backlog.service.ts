@@ -9,6 +9,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import type { BillableOrdersResponseDto } from './dto/billable-orders-response.dto.js';
+import { orderPayerRecordOf } from '../invoices/payer/order-payer.js';
 
 /** Rows shown in the preview; the totals always count every match. */
 export const BILLABLE_ORDERS_PREVIEW_LIMIT = 50;
@@ -109,9 +110,7 @@ export class InvoiceBacklogService {
       workshop_orders: workshopRows.map((row) => ({
         id: row.id,
         order_number: row.order_number,
-        customer_name: billableCustomerName(
-          row.bill_to_customer ?? row.customer,
-        ),
+        customer_name: billableCustomerName(orderPayerRecordOf(row)),
         completed_at: row.updatedAt.toISOString(),
       })),
     };

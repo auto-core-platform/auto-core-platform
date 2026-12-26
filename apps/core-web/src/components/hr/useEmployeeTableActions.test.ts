@@ -530,6 +530,85 @@ describe('useEmployeeTableActions hook', () => {
     expect(setSelectedEmployee).not.toHaveBeenCalled()
     expect(result.current.accountError).toBeNull()
   })
+
+describe('useEmployeeTableActions role change away from mechanic (AUT-3050)', () => {
+  const toSales = { ...masterDraftFromEmployee(dummyEmployee), role: 'SALES' as const }
+
+  async function saveAsSales(mutateAsync: ReturnType<typeof vi.fn>, draft = toSales) {
+    const requestDeactivate = vi.fn()
+    const requestRoleChange = vi.fn()
+    const view = renderAccountHook(mutateAsync, vi.fn())
+    await act(async () => {
+      await view.result.current.handleSaveMaster(draft, requestDeactivate, vi.fn(), requestRoleChange)
+    })
+    return { ...view, requestDeactivate, requestRoleChange }
+  }
+
+  it('asks first and saves the role together with the handover', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const { result, requestRoleChange } = await saveAsSales(mutateAsync)
+    expect(requestRoleChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'emp-1', role: 'MECHANIC' }))
+    expect(mutateAsync).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.confirmRoleChange('emp-1', 'emp-2')
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { role: 'SALES', reassignOpenOrdersTo: 'emp-2' } })
+  })
+
+  it('saves a handover per site with the role change', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const { result } = await saveAsSales(mutateAsync)
+    const bySite = [{ siteId: 'wien', mechanicId: 'emp-2' }]
+
+    await act(async () => {
+      await result.current.confirmRoleChange('emp-1', bySite)
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { role: 'SALES', reassignOpenOrdersBySite: bySite } })
+  })
+
+  it('shows the server refusal while labor time is running', async () => {
+    const error = vi.spyOn(toast, 'error').mockImplementation(() => 'id')
+    const mutateAsync = vi.fn().mockRejectedValue({
+      data: { code: 'EMPLOYEE_LABOR_RUNNING', employeeName: 'Ada Lovelace' },
+      status: 409,
+    })
+    const { result } = await saveAsSales(mutateAsync)
+
+    await act(async () => {
+      await result.current.confirmRoleChange('emp-1')
+    })
+
+    expect(error).toHaveBeenCalledWith(
+      deErrors.codes.EMPLOYEE_LABOR_RUNNING.replace('{{employeeName}}', 'Ada Lovelace'),
+    )
+  })
+
+  it('sends role change and deactivation in one request without an undo', async () => {
+    const success = vi.spyOn(toast, 'success').mockImplementation(() => 'id')
+    const mutateAsync = vi.fn().mockResolvedValue({ reassignedOrderIds: ['o1'] })
+    const { result, requestDeactivate, requestRoleChange } = await saveAsSales(mutateAsync, {
+      ...toSales,
+      isActive: false,
+    })
+    expect(requestDeactivate).toHaveBeenCalled()
+    expect(requestRoleChange).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.confirmDeactivate('emp-1', null)
+    })
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(mutateAsync).toHaveBeenCalledWith({
+      id: 'emp-1',
+      data: { role: 'SALES', isActive: false, reassignOpenOrdersTo: null },
+    })
+    expect(success).toHaveBeenLastCalledWith(deHr.employees.toast.deactivated, undefined)
+  })
+})
+
 })
 
 describe('useEmployeeTableActions handleDeactivate', () => {
@@ -679,6 +758,30 @@ describe('useEmployeeTableActions handleDeactivate', () => {
     })
 
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data })
+  })
+
+  it('AUT-3044: hands over per site and undoes with the same entries', async () => {
+    vi.mocked(toast.success).mockClear()
+    const bySite = [{ siteId: 'wien', mechanicId: 'emp-2' }]
+    const mutateAsync = vi.fn().mockResolvedValue({ reassignedOrderIds: ['o1'] })
+    const { result } = setup(mutateAsync)
+
+    await act(async () => {
+      await result.current.handleDeactivate('emp-1', bySite)
+    })
+    expect(mutateAsync).toHaveBeenLastCalledWith({
+      id: 'emp-1',
+      data: { isActive: false, reassignOpenOrdersBySite: bySite },
+    })
+    const [, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+    })
+
+    expect(mutateAsync).toHaveBeenLastCalledWith({
+      id: 'emp-1',
+      data: { isActive: true, restoreOrderIds: ['o1'], restoreFromBySite: bySite },
+    })
   })
 
   it('shows an error toast and no undo when deactivating fails', async () => {
