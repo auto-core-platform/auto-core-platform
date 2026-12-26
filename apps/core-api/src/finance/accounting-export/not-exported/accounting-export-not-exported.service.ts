@@ -30,17 +30,13 @@ import {
   loadSupplierPaymentItems,
 } from './not-exported-payments.loader.js';
 import { loadStockItems } from './not-exported-stock.loader.js';
-import {
-  loadInternalWorkItems,
-  loadVehicleItems,
-} from './not-exported-workshop-vehicle.loader.js';
+import { loadInternalWorkItems } from './not-exported-internal-work.loader.js';
 
 const LOADERS = [
   loadStockItems,
   loadCustomerPaymentItems,
   loadSupplierPaymentItems,
   loadInternalWorkItems,
-  loadVehicleItems,
   loadUnsupportedDocumentItems,
 ];
 

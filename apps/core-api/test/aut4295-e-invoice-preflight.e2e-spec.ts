@@ -29,6 +29,7 @@ import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
+import { completeEInvoiceSeller } from './helpers/e-invoice-seller.js';
 import { createVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
 import {
   startValidator,
@@ -109,20 +110,7 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
       taxRate: '19.00',
       includeVehicleMargin: true,
     });
-    await prisma.legalEntity.update({
-      where: { id: legalEntityId },
-      data: {
-        country_iso: 'DE',
-        vat_id: 'DE123456789',
-        iban: 'DE89370400440532013000',
-        email: 'buchhaltung@example.com',
-        phone: '+49 30 1234567',
-        seller_contact_name: 'Erika Muster',
-        electronic_address: 'rechnung@example.com',
-        electronic_address_scheme: 'EM',
-        payment_means_code: '58',
-      },
-    });
+    await completeEInvoiceSeller(prisma, legalEntityId);
     // ADR-0054: numbering is configured before the first structured issue.
     await prisma.legalEntityFinanceSettings.upsert({
       where: {

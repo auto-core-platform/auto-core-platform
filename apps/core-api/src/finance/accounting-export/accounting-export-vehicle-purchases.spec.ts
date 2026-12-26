@@ -7,6 +7,7 @@ import {
 import {
   buildVehicleOffsetCandidate,
   buildVehiclePurchaseCandidate,
+  loadVehiclePurchaseCandidates,
   markVehicleBookingsExported,
   type ExportVehicleOffset,
   type ExportVehiclePurchase,
@@ -25,6 +26,7 @@ const purchase = (
 ): ExportVehiclePurchase => ({
   id: 'p1',
   purchase_number: 'VP-1',
+  acquisition_kind: 'DIRECT',
   purchase_price: new Prisma.Decimal(1190),
   tax_basis: null,
   received_at: new Date('2026-03-10T09:00:00.000Z'),
@@ -57,6 +59,74 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
         revenueAccount: '70000',
       }),
     ]);
+  });
+
+  const withTradeInAccount = (account: string | undefined) => ({
+    ...rules,
+    marginScheme: { ...rules.marginScheme, tradeInAccount: account },
+  });
+  const tradeIn = purchase({ acquisition_kind: 'TRADE_IN' });
+
+  it('posts a trade-in to the stock account against the trade-in account', () => {
+    const candidate = buildVehiclePurchaseCandidate(
+      tradeIn,
+      false,
+      withTradeInAccount('3980'),
+    );
+    expect(candidate.blockers).toEqual([]);
+    expect(candidate.rows).toEqual([
+      expect.objectContaining({
+        polarity: 'S',
+        gross: '1190.00',
+        debtorAccount: '3200',
+        revenueAccount: '3980',
+      }),
+    ]);
+  });
+
+  it('names the trade-in account while it is missing', () => {
+    const candidate = buildVehiclePurchaseCandidate(
+      tradeIn,
+      false,
+      withTradeInAccount(undefined),
+    );
+    expect(candidate.rows).toEqual([]);
+    expect(candidate.blockers.map((blocker) => blocker.code)).toEqual([
+      'TRADE_IN_ACCOUNT_MISSING',
+    ]);
+  });
+
+  it.each([
+    ['its own trade-in account', withTradeInAccount('3980'), 1],
+    ['one account for both', withTradeInAccount('3200'), 0],
+    [
+      'a profile without trade-in sales',
+      {
+        ...rules,
+        marginScheme: { ...rules.marginScheme, switchable: false },
+      },
+      0,
+    ],
+  ])('books a received trade-in with %s', async (_name, profile, count) => {
+    const prisma = {
+      site: { findMany: async () => [{ id: 'site-1' }] },
+      vehiclePurchase: {
+        findMany: async (args: { where: Prisma.VehiclePurchaseWhereInput }) =>
+          args.where.received_at ? [tradeIn] : [],
+      },
+      vehiclePurchasePayment: { findMany: async () => [] },
+    } as unknown as Parameters<typeof loadVehiclePurchaseCandidates>[0];
+
+    const candidates = await loadVehiclePurchaseCandidates(
+      prisma,
+      't1',
+      'entity-1',
+      new Date('2026-03-01'),
+      new Date('2026-03-31'),
+      profile,
+    );
+
+    expect(candidates).toHaveLength(count);
   });
 
   it("uses the vendor's own creditor account", () => {
