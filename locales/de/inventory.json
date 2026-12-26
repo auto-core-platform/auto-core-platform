@@ -105,6 +105,21 @@
       "CREDIT_NOTE": "Kundenretoure {{number}}"
     }
   },
+  "itemNumbers": {
+    "heading": "Weitere Nummern",
+    "ean": "EAN",
+    "oem": "OE-Nummern",
+    "addOem": "OE-Nummer hinzufügen",
+    "removeOem": "{{number}} entfernen",
+    "successor": "Ersetzt durch",
+    "successorSearch": "Artikel suchen",
+    "removeSuccessor": "Nachfolger entfernen",
+    "searching": "Suche …",
+    "noResults": "Kein Artikel gefunden",
+    "searchFailed": "Suche fehlgeschlagen",
+    "eanExists": "EAN bereits bei {{sku}}.",
+    "openItem": "Artikel öffnen"
+  },
   "itemInfoCard": {
     "title": "Artikelinfo",
     "skuLockedHint": "Die Artikelnr. bleibt aus Nachverfolgbarkeitsgründen gesperrt.",

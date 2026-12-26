@@ -178,6 +178,11 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
     });
     expect(Number(reservation.quantity)).toBe(1);
     expect(reservation.workshop_task_line_item.catalog_item_id).toBe(part.id);
+    // AUT-4693: an order screen opened before the receipt must get a conflict, not drop the new line.
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_order_id: jobId },
+    });
+    expect(task.line_items_version).toBe(1);
 
     const offered = (await unbilled()).find(
       (row) => row.purchaseOrderItemId === item.id,

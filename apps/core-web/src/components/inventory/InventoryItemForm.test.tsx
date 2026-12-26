@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditInventoryItemDialog } from './EditInventoryItemDialog'
 import * as inventoryApi from '@/api/inventory'
@@ -318,5 +319,62 @@ describe('InventoryItemForm', () => {
     fireEvent.change(screen.getByLabelText(deInventory.dialogs.editItem.costPrice), { target: { value: '8.4' } })
     fireEvent.click(await screen.findByRole('button', { name: deInventory.retailSuggestion.apply }))
     expect(screen.getByLabelText(deInventory.dialogs.editItem.retailPrice)).toHaveValue('13.9')
+  })
+
+  const numbered = {
+    id: 'item-1',
+    sku: 'SKU-1',
+    name: 'Filter',
+    brand: 'OEM',
+    price: 12.5,
+    cost_price: 6,
+    status: 'IN_STOCK' as const,
+    quantity_available: 3,
+    unit: 'pcs',
+    warehouse_location: 'Bin A',
+    revision: 42,
+    ean: '4006381333931',
+    oem_numbers: ['A1', 'B2'],
+    superseded_by: { id: 'item-2', sku: 'SKU-2' },
+  }
+  const save = () => fireEvent.click(screen.getByRole('button', { name: deInventory.actions.saveChanges }))
+  const renderNumbered = () => {
+    render(
+      <MemoryRouter>
+        <EditInventoryItemDialog open onOpenChange={vi.fn()} item={numbered} />
+      </MemoryRouter>,
+    )
+  }
+
+  it('sends only the changed numbers and clears the removed ones (AUT-3132)', async () => {
+    renderNumbered()
+    fireEvent.change(screen.getByLabelText(deInventory.itemNumbers.ean), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: deInventory.itemNumbers.removeSuccessor }))
+    save()
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    const sent = mutateAsync.mock.calls[0]?.[0]
+    expect(sent).toMatchObject({ ean: null, superseded_by_id: null })
+    expect(sent).not.toHaveProperty('oem_numbers')
+  })
+
+  it('does not save on the Enter a scanner sends in the EAN field (AUT-3132)', () => {
+    renderNumbered()
+    expect(fireEvent.keyDown(screen.getByLabelText(deInventory.itemNumbers.ean), { key: 'Enter' })).toBe(false)
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('names the article that holds a refused EAN and links to it, without a toast (AUT-3132)', async () => {
+    mutateAsync.mockRejectedValueOnce({
+      status: 409,
+      data: { code: 'INVENTORY_ITEM_EAN_EXISTS', ean: '5901234123457', sku: 'OF-1001', itemId: 'item-7' },
+    })
+    renderNumbered()
+    fireEvent.change(screen.getByLabelText(deInventory.itemNumbers.ean), { target: { value: '5901234123457' } })
+    save()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('EAN bereits bei OF-1001.')
+    expect(screen.getByRole('link', { name: deInventory.itemNumbers.openItem })).toHaveAttribute('href', '/inventory/item-7/ledger?sku=OF-1001')
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })

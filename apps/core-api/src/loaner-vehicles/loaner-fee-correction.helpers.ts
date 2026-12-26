@@ -46,6 +46,7 @@ async function findFeeLine(
     select: {
       id: true,
       quantity: true,
+      workshop_task_id: true,
       workshop_task: {
         select: { workshop_order: { select: { id: true, status: true } } },
       },
@@ -139,6 +140,11 @@ export async function applyLoanerFeeCorrection(
     data: { fee_quantity_days: newDays },
   });
   if (line) {
+    // Before the line, as every line writer: an older editor must get the conflict, not restore the old days.
+    await tx.workshopTask.updateMany({
+      where: { id: line.workshop_task_id, tenant_id: tenantId },
+      data: { line_items_version: { increment: 1 } },
+    });
     await tx.workshopTaskLineItem.updateMany({
       where: { tenant_id: tenantId, id: line.id },
       data: { quantity: newDays },
