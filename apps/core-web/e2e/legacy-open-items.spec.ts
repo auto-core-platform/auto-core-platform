@@ -295,7 +295,7 @@ test.describe('Legacy open items (AUT-630)', () => {
       ...ITEMS[0],
       id: 'oi-5',
       doc_no: 'RE-A-2001',
-      due_date: '2026-12-15',
+      due_date: '2026-11-15',
       next_due_date: '2026-12-15',
       original_amount: '900.00',
       remaining_amount: '600.00',

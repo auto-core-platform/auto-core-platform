@@ -116,7 +116,12 @@ export class LegacyOpenItemResponseDto {
   @ApiProperty() doc_type!: string;
   @ApiProperty() doc_no!: string;
   @ApiProperty() doc_date!: string;
-  @ApiProperty({ nullable: true, type: String }) due_date!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Earliest open instalment, else the due date of the item',
+  })
+  due_date!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty() original_amount!: string;
   @ApiProperty() remaining_amount!: string;

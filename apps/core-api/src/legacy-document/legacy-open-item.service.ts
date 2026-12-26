@@ -32,7 +32,6 @@ import {
   type LegacyOpenItemAgeBucket,
 } from './legacy-open-item-aging.js';
 import {
-  DEFAULT_ORDER_BY,
   remainingOrderBy,
   SORT_KEY_SELECT,
   sortedOpenItemIds,
@@ -143,8 +142,8 @@ export class LegacyOpenItemService {
     { sort, direction = 'asc' }: LegacyOpenItemFilter,
   ) {
     const include = ITEM_INCLUDE;
-    if (!sort || sort === 'remaining') {
-      const orderBy = sort ? remainingOrderBy(direction) : DEFAULT_ORDER_BY;
+    if (sort === 'remaining') {
+      const orderBy = remainingOrderBy(direction);
       return (skip: number, take: number) =>
         this.prisma.legacyDocument.findMany({
           where,
@@ -158,7 +157,10 @@ export class LegacyOpenItemService {
       where,
       select: SORT_KEY_SELECT,
     });
-    const ids = sortedOpenItemIds(keys, sort, direction);
+    // Without a chosen column: by the shown due date, oldest first.
+    const ids = sort
+      ? sortedOpenItemIds(keys, sort, direction)
+      : sortedOpenItemIds(keys, 'dueDate', 'asc');
     return async (skip: number, take: number) => {
       const wanted = ids.slice(skip, skip + take);
       const rows = await this.prisma.legacyDocument.findMany({

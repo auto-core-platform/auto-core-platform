@@ -20805,6 +20805,7 @@ export interface components {
             doc_type: string;
             doc_no: string;
             doc_date: string;
+            /** @description Earliest open instalment, else the due date of the item */
             due_date: string | null;
             currency: string;
             original_amount: string;

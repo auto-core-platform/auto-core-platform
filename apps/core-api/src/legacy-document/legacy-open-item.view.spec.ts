@@ -66,6 +66,7 @@ describe('legacy open item view', () => {
     expect(view.overdue_instalment_count).toBe(1);
     expect(view.instalments).toHaveLength(2);
     expect(view.overdue_amount).toBe('300.00');
+    expect(view.due_date).toBe('2026-11-15');
     expect(view.next_due_date).toBe('2026-12-15');
     expect(view.instalments.map((entry) => entry.overdue)).toEqual([
       true,
@@ -103,6 +104,7 @@ describe('legacy open item view', () => {
     expect(view.overdue).toBe(false);
     expect(view.overdue_instalment_count).toBe(0);
     expect(view.instalments).toHaveLength(1);
+    expect(view.due_date).toBe('2026-12-15');
     expect(view.next_due_date).toBe('2026-12-15');
   });
 
@@ -137,6 +139,7 @@ describe('legacy open item view', () => {
     );
     expect(view.overdue).toBe(false);
     expect(view.overdue_instalment_count).toBe(0);
+    expect(view.due_date).toBe('2026-12-20');
     expect(view.next_due_date).toBe('2026-12-20');
     expect(view.instalments.map((entry) => entry.overdue)).toEqual([
       false,
@@ -144,9 +147,28 @@ describe('legacy open item view', () => {
     ]);
   });
 
+  it('shows the oldest of several overdue instalments, never a later date', () => {
+    const view = toLegacyOpenItemView(
+      row({
+        due_date: new Date('2026-12-25T00:00:00Z'),
+        payload_json: {
+          instalments: [
+            { due_date: '2026-12-25', remaining_amount: '10.00' },
+            { due_date: '2026-11-25', remaining_amount: '30.00' },
+            { due_date: '2026-10-25', remaining_amount: '30.00' },
+          ],
+        },
+      }),
+      TODAY,
+    );
+    expect(view.overdue).toBe(true);
+    expect(view.due_date).toBe('2026-10-25');
+  });
+
   it('falls back to the due date without instalments', () => {
     const view = toLegacyOpenItemView(row(), TODAY);
     expect(view.instalments).toEqual([]);
+    expect(view.due_date).toBe('2026-10-14');
     expect(view.next_due_date).toBe('2026-10-14');
     expect(view.overdue).toBe(true);
     expect(view.days_overdue).toBe(52);
@@ -200,6 +222,7 @@ describe('legacy open item view', () => {
       ),
       legacyOpenItemCsvLabels('en'),
     );
+    expect(line.split(';')[4]).toBe('2026-11-15');
     expect(line.trimEnd().endsWith(';Yes;20;2026-12-15;1;30.00')).toBe(true);
   });
 

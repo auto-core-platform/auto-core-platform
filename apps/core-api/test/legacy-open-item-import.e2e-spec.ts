@@ -688,6 +688,7 @@ describe('Legacy open item import (e2e)', () => {
     expect(overdue.items[0]).toMatchObject({
       doc_no: 'RE-A-2001',
       overdue: true,
+      due_date: day(-20),
       next_due_date: day(10),
       overdue_instalment_count: 1,
       overdue_amount: '300.00',
