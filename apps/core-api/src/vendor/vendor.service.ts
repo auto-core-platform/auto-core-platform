@@ -161,6 +161,7 @@ export const VENDOR_LINKED_COUNT_SELECT = {
   purchase_orders: true,
   purchase_invoices: true,
   vehicle_purchases: true,
+  vehicle_orders: true,
   vendorArticles: true,
   vendorCreditNotes: true,
 } as const;
@@ -169,6 +170,7 @@ export function sumLinkedRecords(count: {
   purchase_orders: number;
   purchase_invoices: number;
   vehicle_purchases: number;
+  vehicle_orders: number;
   vendorArticles: number;
   vendorCreditNotes: number;
 }): number {
@@ -176,6 +178,7 @@ export function sumLinkedRecords(count: {
     count.purchase_orders +
     count.purchase_invoices +
     count.vehicle_purchases +
+    count.vehicle_orders +
     count.vendorArticles +
     count.vendorCreditNotes
   );
@@ -843,6 +846,7 @@ export class VendorService {
       purchaseOrdersCount,
       purchaseInvoicesCount,
       vehiclePurchasesCount,
+      vehicleOrdersCount,
       vendorArticlesCount,
       vendorCreditNotesCount,
     ] = await Promise.all([
@@ -857,6 +861,10 @@ export class VendorService {
       this.prisma.vehiclePurchase.count({
         where: { tenant_id: tenantId, vendor_id: id },
       }),
+      // site-scope-exempt: vendors are tenant-wide, so delete checks span all sites
+      this.prisma.vehicleOrder.count({
+        where: { tenant_id: tenantId, vendor_id: id },
+      }),
       this.prisma.vendorArticle.count({
         where: { tenant_id: tenantId, vendor_id: id },
       }),
@@ -869,6 +877,7 @@ export class VendorService {
       purchaseOrdersCount > 0 ||
       purchaseInvoicesCount > 0 ||
       vehiclePurchasesCount > 0 ||
+      vehicleOrdersCount > 0 ||
       vendorArticlesCount > 0 ||
       vendorCreditNotesCount > 0
     ) {
@@ -878,6 +887,7 @@ export class VendorService {
         purchaseOrders: String(purchaseOrdersCount),
         purchaseInvoices: String(purchaseInvoicesCount),
         vehiclePurchases: String(vehiclePurchasesCount),
+        vehicleOrders: String(vehicleOrdersCount),
         vendorArticles: String(vendorArticlesCount),
         vendorCreditNotes: String(vendorCreditNotesCount),
       });

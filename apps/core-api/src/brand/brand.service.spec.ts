@@ -683,6 +683,7 @@ describe('BrandService', () => {
           upsert: jest.fn(),
         },
         partsRequisition: upd(),
+        vehicleOrder: upd(),
         catalogOemConcernMake: {
           count: jest.fn().mockResolvedValue(0),
           deleteMany: jest.fn(),
@@ -718,6 +719,7 @@ describe('BrandService', () => {
         ['vehicle', 'make_brand_id'],
         ['vehicleMakeAlias', 'brand_id'],
         ['partsRequisition', 'vehicle_make_brand_id'],
+        ['vehicleOrder', 'make_brand_id'],
         ['catalogOemConcernMake', 'brand_id'],
         ['costBearerPayer', 'brand_id'],
       ];

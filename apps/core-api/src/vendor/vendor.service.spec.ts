@@ -54,6 +54,9 @@ describe('VendorService', () => {
     vehiclePurchase: {
       count: jest.fn(),
     },
+    vehicleOrder: {
+      count: jest.fn().mockResolvedValue(0),
+    },
     vendorCreditNote: {
       count: jest.fn().mockResolvedValue(0),
     },
@@ -101,6 +104,7 @@ describe('VendorService', () => {
           purchase_orders: 1,
           purchase_invoices: 2,
           vehicle_purchases: 0,
+          vehicle_orders: 0,
           vendorArticles: 1,
           vendorCreditNotes: 0,
         },
@@ -958,6 +962,7 @@ describe('VendorService', () => {
           purchase_orders: 0,
           purchase_invoices: 0,
           vehicle_purchases: 0,
+          vehicle_orders: 0,
           vendorArticles: 0,
           vendorCreditNotes: 0,
         },

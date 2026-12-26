@@ -6284,6 +6284,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleOrderController_findAll"];
+        put?: never;
+        post: operations["VehicleOrderController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleOrderController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["VehicleOrderController_update"];
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_markOrdered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_changeDate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchase-contract-text": {
         parameters: {
             query?: never;
@@ -18301,6 +18397,8 @@ export interface components {
             vehicle_purchase_prefix: string;
             next_vehicle_sale_number: number;
             vehicle_sale_prefix: string;
+            next_vehicle_order_number: number;
+            vehicle_order_prefix: string;
             bank_reconciliation_enabled: boolean;
             split_invoicing_enabled: boolean;
             /** @description AUT-3871: overrun threshold in gross percent, as a decimal string. */
@@ -23404,6 +23502,143 @@ export interface components {
         };
         ReverseVehiclePurchaseDto: {
             /** @description Why the purchase is cancelled. */
+            reason: string;
+        };
+        VehicleOrderRowDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ORDERED" | "VIN_ASSIGNED" | "RECEIVED" | "CANCELLED";
+            make: string;
+            model: string;
+            variant: string | null;
+            color: string | null;
+            vendor_name: string | null;
+            supplier_order_number: string | null;
+            /** Format: date */
+            promised_date: string | null;
+            /** Format: date */
+            expected_date: string | null;
+            /** @description The dates that lie before today in the time zone of the site. */
+            overdue: ("PROMISED" | "EXPECTED")[];
+            /** @description The expected date is after the promised one. */
+            at_risk: boolean;
+        };
+        VehicleOrderListMetaDto: {
+            total: number;
+            page: number;
+            limit: number;
+        };
+        VehicleOrderListDto: {
+            data: components["schemas"]["VehicleOrderRowDto"][];
+            meta: components["schemas"]["VehicleOrderListMetaDto"];
+        };
+        VehicleOrderOptionResponseDto: {
+            id: string;
+            code: string | null;
+            text: string;
+            list_price_net: string | null;
+        };
+        VehicleOrderDateChangeDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "PROMISED" | "EXPECTED";
+            /** Format: date */
+            old_date: string | null;
+            /** Format: date */
+            new_date: string;
+            reason: string | null;
+            /** @enum {string} */
+            source: "MANUAL" | "IMPORT";
+            user_name: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        VehicleOrderDetailDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ORDERED" | "VIN_ASSIGNED" | "RECEIVED" | "CANCELLED";
+            make: string;
+            model: string;
+            variant: string | null;
+            color: string | null;
+            vendor_name: string | null;
+            supplier_order_number: string | null;
+            /** Format: date */
+            promised_date: string | null;
+            /** Format: date */
+            expected_date: string | null;
+            /** @description The dates that lie before today in the time zone of the site. */
+            overdue: ("PROMISED" | "EXPECTED")[];
+            /** @description The expected date is after the promised one. */
+            at_risk: boolean;
+            interior: string | null;
+            model_year: number | null;
+            /** @enum {string} */
+            inventory_role: "NEW" | "DEMO";
+            list_price_net: string | null;
+            /** @description Only for users who record purchases or read vehicle costs. */
+            expected_purchase_price_net?: string | null;
+            /** @enum {string} */
+            expected_tax_basis: "VAT_SHOWN" | "EU_TAX_FREE";
+            vendor_id: string | null;
+            cancel_reason: string | null;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            options: components["schemas"]["VehicleOrderOptionResponseDto"][];
+            date_changes: components["schemas"]["VehicleOrderDateChangeDto"][];
+        };
+        VehicleOrderOptionDto: {
+            code?: string | null;
+            text: string;
+            list_price_net?: number | null;
+        };
+        CreateVehicleOrderDto: {
+            variant?: string | null;
+            color?: string | null;
+            interior?: string | null;
+            model_year?: number | null;
+            /** @enum {string} */
+            inventory_role?: "NEW" | "DEMO";
+            list_price_net?: number | null;
+            expected_purchase_price_net?: number | null;
+            /** @enum {string} */
+            expected_tax_basis?: "VAT_SHOWN" | "EU_TAX_FREE";
+            vendor_id?: string | null;
+            supplier_order_number?: string | null;
+            /** @description Replaces all options of the order. */
+            options?: components["schemas"]["VehicleOrderOptionDto"][];
+            make: string;
+            model: string;
+        };
+        UpdateVehicleOrderDto: {
+            variant?: string | null;
+            color?: string | null;
+            interior?: string | null;
+            model_year?: number | null;
+            /** @enum {string} */
+            inventory_role?: "NEW" | "DEMO";
+            list_price_net?: number | null;
+            expected_purchase_price_net?: number | null;
+            /** @enum {string} */
+            expected_tax_basis?: "VAT_SHOWN" | "EU_TAX_FREE";
+            vendor_id?: string | null;
+            supplier_order_number?: string | null;
+            /** @description Replaces all options of the order. */
+            options?: components["schemas"]["VehicleOrderOptionDto"][];
+            make?: string;
+            model?: string;
+        };
+        ChangeVehicleOrderDateDto: {
+            /** @enum {string} */
+            kind: "PROMISED" | "EXPECTED";
+            /** Format: date */
+            date: string;
+            /** @description Required to change a promised date that is already set. */
+            reason?: string;
+        };
+        CancelVehicleOrderDto: {
             reason: string;
         };
         PurchaseContractTextDto: {
@@ -44114,6 +44349,191 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleOrderController_findAll: {
+        parameters: {
+            query?: {
+                limit?: number;
+                page?: number;
+                search?: string;
+                view?: "open" | "overdue" | "arrives_this_month" | "cancelled" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderListDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVehicleOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_markOrdered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_changeDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeVehicleOrderDateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
             };
         };
     };
