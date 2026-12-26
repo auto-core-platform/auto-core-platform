@@ -154,9 +154,19 @@ async function reserveNumbers(
     data: { last_file_counter: { increment: kept ? 0 : 1 } },
   });
   const fileCounter = kept?.fileCounter ?? locked.last_file_counter;
-  if (!wantsShortNumber || locked.short_number_from === null) {
-    return { fileCounter, shortNumber: null };
-  }
+  const wanted = wantsShortNumber && locked.short_number_from !== null;
+  const shortNumber = wanted
+    ? await takeShortNumber(tx, tenantId, locked)
+    : null;
+  return { fileCounter, shortNumber };
+}
+
+/** Only with the setting row locked. */
+async function takeShortNumber(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  locked: Prisma.VendorOrderSettingGetPayload<object>,
+): Promise<number> {
   const shortNumber = nextShortNumber({
     ...locked,
     used_short_number: await usedShortNumber(tx, tenantId, locked),
@@ -168,10 +178,10 @@ async function reserveNumbers(
     );
   }
   await tx.vendorOrderSetting.update({
-    where,
+    where: { id: locked.id, tenant_id: tenantId },
     data: { last_short_number: shortNumber },
   });
-  return { fileCounter, shortNumber };
+  return shortNumber;
 }
 
 /** AUT-4579: order files per supplier setting, their downloads and the confirmation that they were uploaded. */
