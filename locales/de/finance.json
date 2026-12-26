@@ -1091,6 +1091,7 @@
   },
   "postingDate": {
     "label": "Buchungsdatum",
+    "unknown": "Sperre nicht geladen, Tag gilt ab Buchung",
     "blocked": "Buchungsdatum korrigieren",
     "monthClosed": "{{month}} ist abgeschlossen, Buchung am {{date}}",
     "lockedUntil": "Bis {{lockDay}} gesperrt, Buchung am {{date}}",

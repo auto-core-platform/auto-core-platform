@@ -37,13 +37,37 @@ describe('VendorCreditNoteDialog posting date (AUT-4613)', () => {
         expect(vi.mocked(fetchWithAuth)).toHaveBeenCalledWith('/api/purchase-invoices/posting-lock?billId=bill-1')
     })
 
+    function fillRequiredFields() {
+        fireEvent.change(screen.getByLabelText('Gutschriftsnummer'), { target: { value: 'GS-1' } })
+        fireEvent.change(screen.getByLabelText('Betrag (brutto)'), { target: { value: '120' } })
+        const file = new File(['pdf'], 'gs.pdf', { type: 'application/pdf' })
+        fireEvent.change(screen.getByLabelText('Beleg'), { target: { files: [file] } })
+    }
+
     it('refuses a locked posting day and says why saving is off', async () => {
         renderDialog()
         await screen.findByTestId('posting-date-note')
+        fillRequiredFields()
+        const save = screen.getByRole('button', { name: 'Speichern' })
+        expect(save).toBeEnabled()
 
         fireEvent.change(screen.getByLabelText('Buchungsdatum'), { target: { value: '31.12.2099' } })
 
-        expect(screen.getAllByRole('alert').length).toBeGreaterThan(0)
-        expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+        expect(save).toBeDisabled()
+        expect(screen.getByText('Buchungsdatum korrigieren')).toBeInTheDocument()
+    })
+
+    it('sends the chosen posting day on save', async () => {
+        renderDialog()
+        await screen.findByTestId('posting-date-note')
+        fillRequiredFields()
+
+        fireEvent.change(screen.getByLabelText('Buchungsdatum'), { target: { value: '05.01.2100' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+        await waitFor(() => {
+            const post = vi.mocked(fetchWithAuth).mock.calls.find(([url]) => url === '/api/vendor-credit-notes')
+            expect((post?.[1]?.body as FormData | undefined)?.get('postingDate')).toBe('2100-01-05')
+        })
     })
 })

@@ -9,17 +9,21 @@ type Props = {
     documentDate: string
     /** Day the user picked; null follows the default. */
     choice: string | null
-    lockDay: string | null
+    /** Last locked day; null when nothing is locked, undefined while unknown. */
+    lockDay: string | null | undefined
     onChange: (choice: string | null) => void
     onInvalidChange?: (invalid: boolean) => void
     className?: string
 }
 
 /** "Buchungsdatum" of a supplier bill or credit: prefilled, with a note when the document date is locked. */
-export function PostingDateField({ documentDate, choice, lockDay, onChange, onInvalidChange, className }: Props) {
+export function PostingDateField({ documentDate, choice, lockDay: knownLockDay, onChange, onInvalidChange, className }: Props) {
     const { t, i18n } = useTranslation('finance')
     const id = useId()
-    const fallback = defaultPostingDate(documentDate, lockDay)
+    const lockDay = knownLockDay ?? null
+    // Without the lock the default day is unknown, so the bill date must not stand in for it.
+    const unknown = knownLockDay === undefined
+    const fallback = unknown ? '' : defaultPostingDate(documentDate, lockDay)
     const value = choice ?? fallback
     const issue = postingDateIssue(choice, documentDate, lockDay)
     const moved = !choice && lockDay !== null && isDayLocked(documentDate, lockDay)
@@ -33,14 +37,19 @@ export function PostingDateField({ documentDate, choice, lockDay, onChange, onIn
                 className={className}
                 value={value}
                 // Days before the document date and locked days cannot be picked or saved.
-                minDate={fallback || undefined}
+                minDate={fallback || documentDate || undefined}
                 onInvalidChange={onInvalidChange}
                 onChange={(next) => onChange(next === '' || next === fallback ? null : next)}
-                aria-describedby={moved || issue ? hintId : undefined}
+                aria-describedby={unknown || moved || issue ? hintId : undefined}
             />
             {issue && (
                 <p id={hintId} role="alert" className="text-sm text-destructive">
                     {t(`postingDate.${issue}`)}
+                </p>
+            )}
+            {unknown && !choice && (
+                <p id={hintId} className="text-sm text-muted-foreground">
+                    {t('postingDate.unknown')}
                 </p>
             )}
             {moved && (

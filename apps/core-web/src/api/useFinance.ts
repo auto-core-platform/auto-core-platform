@@ -3,6 +3,7 @@ import type { FinanceSettings, RevenueGroup } from './types'
 import { fetchWithAuth } from './client'
 import { throwApiResponseError } from './api-error'
 import { siteAdminKeys } from './site-admin'
+import { postingLockKeys } from './usePostingLock'
 import { accountingExportKeys } from './useAccountingExports'
 
 export const financeKeys = {
@@ -59,6 +60,7 @@ export function useUpdateFinanceSettings(legalEntityId?: string) {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: financeKeys.settings() })
+            queryClient.invalidateQueries({ queryKey: postingLockKeys.all })
         },
     })
 }
@@ -83,6 +85,7 @@ export function useAdvanceLockDate(legalEntityId: string) {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: financeKeys.settings() })
             queryClient.invalidateQueries({ queryKey: accountingExportKeys.all })
+            queryClient.invalidateQueries({ queryKey: postingLockKeys.all })
         },
     })
 }

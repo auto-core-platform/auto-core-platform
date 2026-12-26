@@ -1091,6 +1091,7 @@
   },
   "postingDate": {
     "label": "Posting date",
+    "unknown": "Lock not loaded, day is set when posting",
     "blocked": "Correct the posting date",
     "monthClosed": "{{month}} is closed, posted on {{date}}",
     "lockedUntil": "Locked until {{lockDay}}, posted on {{date}}",
