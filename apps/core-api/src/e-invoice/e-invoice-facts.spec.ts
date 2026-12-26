@@ -20,6 +20,7 @@ const invoice = {
   customer_id: 'leasing',
   vehicle_sale_id: null,
   workshop_order_id: 'order-1',
+  site_id: 'site-1',
   global_discount_type: null,
   global_discount_value: null,
   items: [],
@@ -43,6 +44,11 @@ describe('e-invoice order reference (AUT-4588)', () => {
     });
 
     await expect(orderReference(tx)).resolves.toBe('PO-4588');
+    expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'order-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+      }),
+    );
   });
 
   it('is the approval number without an order number', async () => {

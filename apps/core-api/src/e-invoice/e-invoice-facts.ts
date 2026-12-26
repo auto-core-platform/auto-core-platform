@@ -14,6 +14,8 @@ export type EInvoiceFactSource = {
   vehicle_sale_id: string | null;
   /** AUT-4588: the workshop order whose payer numbers are the order reference. */
   workshop_order_id?: string | null;
+  /** The invoice's site, which is the site of its workshop order. */
+  site_id?: string | null;
   cost_bearer?: CostBearer | null;
   global_discount_type: DiscountType | null;
   global_discount_value: Prisma.Decimal | null;
@@ -79,7 +81,11 @@ async function payerOrderReference(
 ): Promise<string | null> {
   if (!invoice.workshop_order_id) return null;
   const order = await tx.workshopOrder.findFirst({
-    where: { id: invoice.workshop_order_id, tenant_id: tenantId },
+    where: {
+      id: invoice.workshop_order_id,
+      tenant_id: tenantId,
+      site_id: invoice.site_id ?? undefined,
+    },
     select: {
       payer_order_number: true,
       payer_approval_number: true,
