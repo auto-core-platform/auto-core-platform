@@ -1,9 +1,9 @@
+import { hasReplacement } from "@/features/actions/purchase-replacement-predicates";
 import { useTranslation } from "react-i18next";
 import type { PurchaseOrder } from "@/api/types";
 import { motionDurationClass } from "@/lib/motion-tokens";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { openRemainder } from "./ReceiveQuantityInput";
-import { hasReplacement } from "./replacement-form";
 import { formatQuantity } from "@/lib/format";
 import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";

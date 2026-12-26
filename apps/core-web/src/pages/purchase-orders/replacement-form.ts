@@ -1,7 +1,7 @@
 import type { ReplacementPartRequest, ReplacementPreview, ReplacementRequest, ReplacementSource } from "@/api/purchase-replacements";
 import type { PurchaseOrderItem } from "@/api/types";
 import { parseLocalizedAmount } from "@/lib/euro-input";
-import { openRemainder } from "./ReceiveQuantityInput";
+import { openRemainder } from "@/features/actions/purchase-replacement-predicates";
 import { checkQuantity, parseQuantityInput } from "./quantity-input";
 
 export type PartDraft = {
@@ -187,20 +187,4 @@ export function successorRequest(
       },
     ],
   };
-}
-
-/** Whether "Replace part" is offered for a line of this order. */
-export function canReplaceLine(status: string, item: PurchaseOrderItem): boolean {
-  return status !== "COMPLETED" && status !== "CANCELLED" && openRemainder(item) > 0;
-}
-
-/** A replaced line or its replacement keeps its quantity and cannot be deleted (undo first). */
-export function hasReplacement(item: PurchaseOrderItem): boolean {
-  return Boolean(item.replaced_by?.length || item.replaces?.length);
-}
-
-/** The replacements of a line that can still be undone: nothing of the new part arrived or changed. */
-export function undoableReplacements(status: string, item: PurchaseOrderItem): string[] {
-  if (status === "CANCELLED" || item.quantity_received > 0 || (item.quantity_replaced ?? 0) > 0) return [];
-  return [...new Set((item.replaces ?? []).map((link) => link.replacementId))];
 }

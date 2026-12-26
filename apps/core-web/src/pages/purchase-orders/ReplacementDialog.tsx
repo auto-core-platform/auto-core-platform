@@ -1,3 +1,4 @@
+import { canReplaceLine } from "@/features/actions/purchase-replacement-predicates";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -13,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -28,7 +28,6 @@ import { getErrorBody, getErrorCode, getErrorMessage } from "@/lib/error-utils";
 import { formatCurrency } from "@/lib/utils";
 import {
   buildReplacement,
-  canReplaceLine,
   emptyPart,
   initialDraft,
   isKnownSuccessor,
@@ -212,14 +211,14 @@ function ReplacementForm({
   const wrong = asksKind && draft.kind === "wrong";
 
   return (
-    <DialogContent fullScreenOnPhone className="max-w-lg">
+    <DialogContent fullScreenOnPhone className="max-w-lg" aria-describedby={undefined}>
       <DialogHeader>
         <DialogTitle>{t("purchaseOrders.replacement.title")}</DialogTitle>
-        <DialogDescription>
-          {item.catalog_item?.sku} · {item.catalog_item?.name}
-        </DialogDescription>
       </DialogHeader>
       <div className="grid gap-4">
+        <p className="text-sm text-muted-foreground">
+          {item.catalog_item?.sku} · {item.catalog_item?.name}
+        </p>
         {failed ? <p role="alert" className="text-sm text-destructive">{t("purchaseOrders.replacement.loadFailed")}</p> : null}
         {first.number ? null : (
           <SuccessorProposal

@@ -4,7 +4,7 @@ import { Ban, Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Penci
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canReplaceLine, hasReplacement, undoableReplacements } from '@/pages/purchase-orders/replacement-form'
+import { canReplaceLine, hasReplacement, undoableReplacements } from './purchase-replacement-predicates'
 import {
   canCreateBillFromPurchaseOrder,
   canCreatePurchaseOrder,

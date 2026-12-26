@@ -296,6 +296,20 @@
       "serverConfirmedReason": "A reversal books stock, order and reservation back and may be refused. The result stays server-confirmed."
     },
     {
+      "operationId": "purchase-order.replace-part",
+      "owningHook": "useReplacePart",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A replacement moves order lines, reservation and customer price and may be refused or ask for a price. The result stays server-confirmed."
+    },
+    {
+      "operationId": "purchase-order.undo-replacement",
+      "owningHook": "useUndoReplacement",
+      "sourceFile": "api/purchase-replacements.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The undo moves stock demand and customer lines back and may be refused. The result stays server-confirmed."
+    },
+    {
       "operationId": "purchase-order.correct-receipt",
       "owningHook": "useCorrectReceipt",
       "sourceFile": "api/purchase-orders.ts",

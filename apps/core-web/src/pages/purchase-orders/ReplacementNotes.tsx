@@ -1,10 +1,10 @@
+import { canReplaceLine, undoableReplacements } from "@/features/actions/purchase-replacement-predicates";
 import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import type { PurchaseOrderItem } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { formatQuantity } from "@/lib/format";
-import { canReplaceLine, undoableReplacements } from "./replacement-form";
 import { ReplacementLineActionsContext } from "./replacement-line-actions";
 
 /** "Replaces A" / "replaced by B" under a line's part name, with the actions for it. */

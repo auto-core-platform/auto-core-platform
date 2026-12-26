@@ -1,3 +1,4 @@
+import { hasReplacement } from "@/features/actions/purchase-replacement-predicates";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
@@ -29,7 +30,6 @@ import {
 } from "./PurchaseOrderLineParts";
 import { OverDeliveryNote } from "./ReceiveOverDelivery";
 import { openRemainder } from "./ReceiveQuantityInput";
-import { hasReplacement } from "./replacement-form";
 import { formatQuantity } from "@/lib/format";
 import { formatLineTotal, purchaseOrderLineTotal } from "./purchase-order-total";
 import { UnitCostCell } from "./PurchaseOrderUnitCostCell";
