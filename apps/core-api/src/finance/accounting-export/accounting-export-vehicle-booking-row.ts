@@ -11,6 +11,7 @@ type PlainBooking = {
   kind:
     | 'VEHICLE_PURCHASE'
     | 'VEHICLE_PURCHASE_OFFSET'
+    | 'VEHICLE_TRADE_IN_CORRECTION'
     | 'VEHICLE_PREPARATION_COST'
     | 'VEHICLE_COST_OF_SALE';
   number: string;

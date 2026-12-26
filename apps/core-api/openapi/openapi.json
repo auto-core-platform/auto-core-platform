@@ -2637,6 +2637,14 @@
         "operationId": "PurchaseController_deleteItem",
         "parameters": [
           {
+            "name": "complaintForBilledGoods",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -3549,6 +3557,47 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/return-to-vendor": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_returnToVendor",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Return a wrong draft bill to the supplier with a reason",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/copy-as-draft": {
       "post": {
         "operationId": "PurchaseInvoiceController_copyAsDraft",
@@ -3846,6 +3895,37 @@
           }
         },
         "summary": "Record a supplier credit note with its document (PDF, JPG, PNG)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/expected": {
+      "get": {
+        "operationId": "VendorCreditNoteController_expected",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpectedSupplierCreditListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Credits expected from complaints and not yet covered (AUT-4594)",
         "tags": [
           "VendorCreditNote"
         ]
@@ -11435,6 +11515,7 @@
                 "WRITE_OFF",
                 "VEHICLE_PURCHASE",
                 "VEHICLE_PURCHASE_OFFSET",
+                "VEHICLE_TRADE_IN_CORRECTION",
                 "VEHICLE_PREPARATION_COST",
                 "VEHICLE_COST_OF_SALE",
                 "CUSTOMER_PAYMENT",
@@ -12546,6 +12627,85 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ConfirmBankTransactionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/collective": {
+      "get": {
+        "operationId": "BankReconciliationController_collectiveOptions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankCollectiveOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/confirm-collective": {
+      "post": {
+        "operationId": "BankReconciliationController_confirmCollective",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmBankCollectiveDto"
               }
             }
           }
@@ -20677,6 +20837,18 @@
         "operationId": "VehicleOrderController_findAll",
         "parameters": [
           {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "stock"
+              ]
+            }
+          },
+          {
             "name": "limit",
             "required": false,
             "in": "query",
@@ -20934,6 +21106,220 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/customer": {
+      "put": {
+        "operationId": "VehicleOrderController_setCustomer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVehicleOrderCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/withdraw": {
+      "post": {
+        "operationId": "VehicleOrderController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/reopen": {
+      "post": {
+        "operationId": "VehicleOrderController_reopen",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/documents": {
+      "post": {
+        "operationId": "VehicleOrderController_uploadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "signed_on"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Signed order as PDF, at most 10 MB"
+                  },
+                  "signed_on": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/documents/{documentId}": {
+      "get": {
+        "operationId": "VehicleOrderController_downloadDocument",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -22216,6 +22602,310 @@
       },
       "get": {
         "operationId": "VehicleSaleController_getKaufvertragPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/trade-in-value": {
+      "get": {
+        "operationId": "TradeInRevaluationController_getState",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeInValueStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/trade-in-value/arrival": {
+      "put": {
+        "operationId": "TradeInRevaluationController_saveArrival",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTradeInArrivalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeInValueStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/trade-in-value/proposals": {
+      "post": {
+        "operationId": "TradeInRevaluationController_propose",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "new_value",
+                  "reason"
+                ],
+                "properties": {
+                  "new_value": {
+                    "type": "number"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "photos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeInValueStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/trade-in-value/proposals/{revaluationId}/signature": {
+      "post": {
+        "operationId": "TradeInRevaluationController_sign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revaluationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "signature"
+                ],
+                "properties": {
+                  "signature": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeInValueStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/trade-in-value/take-out": {
+      "post": {
+        "operationId": "TradeInRevaluationController_takeOut",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakeOutTradeInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeInValueStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/trade-in-value/revaluations/{revaluationId}/files/{file}": {
+      "get": {
+        "operationId": "TradeInRevaluationController_getFile",
+        "parameters": [
+          {
+            "name": "file",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revaluationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/trade-in-value/statement/pdf": {
+      "get": {
+        "operationId": "TradeInRevaluationController_getStatement",
         "parameters": [
           {
             "name": "id",
@@ -48589,6 +49279,10 @@
             "type": "string",
             "description": "Why the order is cancelled (mandatory). Shown in the order history with the user.",
             "maxLength": 500
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens a complaint for goods a posted bill waits for and that are now cancelled."
           }
         },
         "required": [
@@ -48827,6 +49521,10 @@
             "description": "Updated unit cost",
             "example": 25.5,
             "minimum": 0
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens a complaint for billed goods that a lower quantity cancels."
           }
         }
       },
@@ -49026,6 +49724,10 @@
               "NEW"
             ],
             "description": "Customer price when nothing was approved and the new part costs more."
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens the complaint for replaced goods that are billed but not delivered (AUT-4594)."
           }
         },
         "required": [
@@ -49182,6 +49884,13 @@
           "purchase_order"
         ]
       },
+      "PurchaseShortageChoice": {
+        "type": "string",
+        "enum": [
+          "GOODS_FOLLOW",
+          "COMPLAINT"
+        ]
+      },
       "PurchaseInvoiceLineResponseDto": {
         "type": "object",
         "properties": {
@@ -49232,6 +49941,19 @@
           "line_total": {
             "type": "string",
             "example": "10.00"
+          },
+          "missing_quantity": {
+            "type": "string",
+            "example": "4",
+            "description": "Billed goods of this line that are not delivered yet."
+          },
+          "shortage_choice": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseShortageChoice"
+              }
+            ]
           }
         },
         "required": [
@@ -49404,6 +50126,35 @@
           "vendor_invoice_number"
         ]
       },
+      "PurchaseInvoiceDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "shortageQuantity": {
+            "type": "string",
+            "example": "4"
+          },
+          "priceExcess": {
+            "type": "string",
+            "example": "2.00"
+          },
+          "goodsCanFollow": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "purchaseOrderItemId",
+          "description",
+          "shortageQuantity",
+          "priceExcess",
+          "goodsCanFollow"
+        ]
+      },
       "PurchaseInvoiceResponseDto": {
         "type": "object",
         "properties": {
@@ -49552,6 +50303,26 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "has_missing_goods": {
+            "type": "boolean",
+            "description": "Billed goods are not delivered yet (list rows only)."
+          },
+          "differences": {
+            "description": "Differences a draft must decide before posting (detail).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceDifferenceDto"
+            }
+          },
+          "expected_credit_total": {
+            "type": "string",
+            "example": "48.00"
+          },
+          "expected_credit_open": {
+            "type": "string",
+            "example": "48.00",
+            "description": "Expected credit no supplier credit covers yet (detail)."
           }
         },
         "required": [
@@ -49689,12 +50460,54 @@
           "legalEntityId"
         ]
       },
+      "PurchasePriceChoice": {
+        "type": "string",
+        "enum": [
+          "ACCEPTED",
+          "COMPLAINT"
+        ],
+        "description": "Billed above the order price: accept it, or a complaint."
+      },
+      "PurchaseInvoiceDifferenceChoiceDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shortageChoice": {
+            "description": "Billed but not delivered: the goods follow, or a complaint.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseShortageChoice"
+              }
+            ]
+          },
+          "priceChoice": {
+            "description": "Billed above the order price: accept it, or a complaint.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePriceChoice"
+              }
+            ]
+          }
+        },
+        "required": [
+          "purchaseOrderItemId"
+        ]
+      },
       "PostPurchaseInvoiceDto": {
         "type": "object",
         "properties": {
           "acknowledgeTotalDifference": {
             "type": "boolean",
             "description": "Confirms posting although the bill total differs from the document total."
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceDifferenceChoiceDto"
+            }
           }
         }
       },
@@ -49726,6 +50539,18 @@
         },
         "required": [
           "invoiceDate",
+          "reason"
+        ]
+      },
+      "ReturnPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
           "reason"
         ]
       },
@@ -49801,6 +50626,10 @@
           "quantityPending": {
             "type": "number"
           },
+          "quantityAwaited": {
+            "type": "number",
+            "description": "Ordered, not yet delivered and not billed (bill before goods)."
+          },
           "lastUnitCost": {
             "type": "number",
             "nullable": true,
@@ -49832,6 +50661,7 @@
           "quantityReceived",
           "quantityInvoiced",
           "quantityPending",
+          "quantityAwaited",
           "lastUnitCost",
           "priceEstimated",
           "deliveryNoteNumbers",
@@ -49953,6 +50783,48 @@
           "data",
           "meta",
           "open_total"
+        ]
+      },
+      "ExpectedSupplierCreditDto": {
+        "type": "object",
+        "properties": {
+          "purchase_invoice_id": {
+            "type": "string"
+          },
+          "purchase_invoice_number": {
+            "type": "string"
+          },
+          "vendor_id": {
+            "type": "string"
+          },
+          "vendor_name": {
+            "type": "string"
+          },
+          "open_amount": {
+            "type": "string",
+            "example": "48.00"
+          }
+        },
+        "required": [
+          "purchase_invoice_id",
+          "purchase_invoice_number",
+          "vendor_id",
+          "vendor_name",
+          "open_amount"
+        ]
+      },
+      "ExpectedSupplierCreditListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpectedSupplierCreditDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "CreateVendorCreditNoteDto": {
@@ -50974,6 +51846,10 @@
               "CONFIRMED",
               "REFUSED"
             ]
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens the complaint for cancelled goods that are billed but not delivered (AUT-4594)."
           }
         },
         "required": [
@@ -58424,6 +59300,7 @@
               "OPEN_WORKSHOP_ORDER",
               "OPEN_SALES_ORDER",
               "OPEN_WARRANTY_CLAIM",
+              "OPEN_VEHICLE_ORDER",
               "STORED_TYRE_SET",
               "LOANER_OUT",
               "OPEN_LOANER_FEE"
@@ -61806,6 +62683,7 @@
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_TRADE_IN_CORRECTION",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -61940,6 +62818,7 @@
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_TRADE_IN_CORRECTION",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -61978,6 +62857,7 @@
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_TRADE_IN_CORRECTION",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -62337,6 +63217,7 @@
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_TRADE_IN_CORRECTION",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -62570,6 +63451,7 @@
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_TRADE_IN_CORRECTION",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -62773,6 +63655,7 @@
               "WRITE_OFF",
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
+              "VEHICLE_TRADE_IN_CORRECTION",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -64212,6 +65095,208 @@
         },
         "required": [
           "expectedVersion"
+        ]
+      },
+      "BankCollectiveVendorDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "name"
+        ]
+      },
+      "BankCollectiveBillDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-11-10"
+          },
+          "openAmount": {
+            "type": "string"
+          },
+          "discount": {
+            "type": "string",
+            "description": "Cash discount available on the booking day."
+          },
+          "preselected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "number",
+          "dueDate",
+          "openAmount",
+          "discount",
+          "preselected"
+        ]
+      },
+      "BankCollectiveCreditDto": {
+        "type": "object",
+        "properties": {
+          "creditNoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string"
+          },
+          "remainingAmount": {
+            "type": "string"
+          },
+          "preselected": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "creditNoteId",
+          "number",
+          "remainingAmount",
+          "preselected"
+        ]
+      },
+      "BankCollectiveOptionsDto": {
+        "type": "object",
+        "properties": {
+          "vendors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCollectiveVendorDto"
+            }
+          },
+          "vendorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "preselection": {
+            "type": "string",
+            "enum": [
+              "REFERENCE",
+              "DUE_DAY",
+              "NONE"
+            ]
+          },
+          "canOverrideSkonto": {
+            "type": "boolean",
+            "description": "Whether the caller may deviate from the discount terms."
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCollectiveBillDto"
+            }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCollectiveCreditDto"
+            }
+          }
+        },
+        "required": [
+          "vendors",
+          "vendorId",
+          "preselection",
+          "canOverrideSkonto",
+          "bills",
+          "credits"
+        ]
+      },
+      "ConfirmCollectiveBillDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "openAmount": {
+            "type": "string",
+            "description": "Open amount the user saw; a change refuses the whole debit."
+          },
+          "discount": {
+            "type": "string",
+            "description": "Cash discount taken on this bill."
+          },
+          "amount": {
+            "type": "string",
+            "description": "Pay only this part of the bill (one bill per debit)."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "openAmount"
+        ]
+      },
+      "ConfirmCollectiveCreditDto": {
+        "type": "object",
+        "properties": {
+          "creditNoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remainingAmount": {
+            "type": "string",
+            "description": "Remaining credit the user saw; it is used up."
+          }
+        },
+        "required": [
+          "creditNoteId",
+          "remainingAmount"
+        ]
+      },
+      "ConfirmBankCollectiveDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1
+          },
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmCollectiveBillDto"
+            }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmCollectiveCreditDto"
+            }
+          },
+          "restReason": {
+            "type": "string",
+            "description": "Required to write off a rest up to 0.05."
+          },
+          "skontoNote": {
+            "type": "string",
+            "description": "Required when a discount deviates from the terms of a bill."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "vendorId",
+          "bills"
         ]
       },
       "LinkBankPaymentDto": {
@@ -77448,6 +78533,11 @@
             "type": "string",
             "nullable": true
           },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Empty for a stock order."
+          },
           "promised_date": {
             "type": "string",
             "format": "date",
@@ -77484,6 +78574,7 @@
           "color",
           "vendor_name",
           "supplier_order_number",
+          "customer_name",
           "promised_date",
           "expected_date",
           "overdue",
@@ -77525,6 +78616,89 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "VehicleOrderDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "signed_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "size_bytes": {
+            "type": "number"
+          },
+          "customer_name": {
+            "type": "string",
+            "description": "Who signed this version."
+          },
+          "user_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "signed_on",
+          "size_bytes",
+          "customer_name",
+          "user_name",
+          "createdAt"
+        ]
+      },
+      "VehicleOrderCustomerChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ASSIGNED",
+              "WITHDRAWN",
+              "CANCELLED",
+              "REOPENED"
+            ]
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "user_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "customer_id",
+          "customer_name",
+          "reason",
+          "user_name",
+          "createdAt"
         ]
       },
       "VehicleOrderOptionResponseDto": {
@@ -77646,6 +78820,11 @@
             "type": "string",
             "nullable": true
           },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Empty for a stock order."
+          },
           "promised_date": {
             "type": "string",
             "format": "date",
@@ -77670,6 +78849,47 @@
           "at_risk": {
             "type": "boolean",
             "description": "The expected date is after the promised one."
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "agreed_price_gross": {
+            "type": "string",
+            "nullable": true
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "contract_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "deposit_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "signature_state": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "SIGNED",
+              "REOPENED"
+            ]
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderDocumentDto"
+            }
+          },
+          "customer_changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderCustomerChangeDto"
+            }
           },
           "interior": {
             "type": "string",
@@ -77738,10 +78958,19 @@
           "color",
           "vendor_name",
           "supplier_order_number",
+          "customer_name",
           "promised_date",
           "expected_date",
           "overdue",
           "at_risk",
+          "customer_id",
+          "agreed_price_gross",
+          "seller_employee_id",
+          "contract_date",
+          "deposit_note",
+          "signature_state",
+          "documents",
+          "customer_changes",
           "interior",
           "model_year",
           "inventory_role",
@@ -77952,10 +79181,39 @@
           "reason": {
             "type": "string",
             "maxLength": 500
+          },
+          "deposit_checked": {
+            "type": "boolean",
+            "description": "Required when a deposit is noted on the order."
           }
         },
         "required": [
           "reason"
+        ]
+      },
+      "SetVehicleOrderCustomerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "agreed_price_gross": {
+            "type": "number",
+            "description": "Required for a customer order."
+          },
+          "seller_employee_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "deposit_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "customer_id",
+          "agreed_price_gross"
         ]
       },
       "PurchaseContractTextDto": {
@@ -79202,6 +80460,15 @@
           "mileage": {
             "type": "number"
           },
+          "agreed_condition": {
+            "type": "string",
+            "description": "Condition agreed in the contract for the trade-in."
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day the agreed value holds."
+          },
           "first_registration_date": {
             "type": "string",
             "format": "date"
@@ -79257,6 +80524,253 @@
           "reason",
           "buyer_is_consumer",
           "gewaehrleistung_shortened_negotiated"
+        ]
+      },
+      "TradeInLoanSplitDto": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string",
+            "nullable": true
+          },
+          "loan_amount": {
+            "type": "string"
+          },
+          "to_bank": {
+            "type": "string",
+            "description": "Paid to the bank out of the trade-in value."
+          },
+          "remainder": {
+            "type": "string",
+            "description": "Value less the loan; negative when the value no longer covers it."
+          }
+        },
+        "required": [
+          "bank",
+          "loan_amount",
+          "to_bank",
+          "remainder"
+        ]
+      },
+      "TradeInFactsDto": {
+        "type": "object",
+        "properties": {
+          "purchase_id": {
+            "type": "string"
+          },
+          "received": {
+            "type": "boolean",
+            "description": "The car is already booked into stock."
+          },
+          "vehicle_label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "agreed_mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "agreed_condition": {
+            "type": "string",
+            "nullable": true
+          },
+          "valid_until": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "arrival_mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "arrival_condition": {
+            "type": "string",
+            "nullable": true
+          },
+          "mileage_difference": {
+            "type": "number",
+            "nullable": true
+          },
+          "loan_split": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TradeInLoanSplitDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "purchase_id",
+          "received",
+          "vehicle_label",
+          "value",
+          "agreed_mileage",
+          "agreed_condition",
+          "valid_until",
+          "arrival_mileage",
+          "arrival_condition",
+          "mileage_difference",
+          "loan_split"
+        ]
+      },
+      "TradeInRevaluationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "NEW_VALUE",
+              "TAKEN_OUT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PROPOSED",
+              "APPLIED"
+            ]
+          },
+          "old_value": {
+            "type": "string"
+          },
+          "new_value": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "photo_count": {
+            "type": "number"
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "invoiced": {
+            "type": "boolean",
+            "description": "Booked against the issued invoice; only then is there a statement."
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "applied_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "loan_split": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TradeInLoanSplitDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "old_value",
+          "new_value",
+          "difference",
+          "reason",
+          "photo_count",
+          "signed",
+          "invoiced",
+          "created_at",
+          "applied_at",
+          "loan_split"
+        ]
+      },
+      "TradeInValueStateDto": {
+        "type": "object",
+        "properties": {
+          "sale_status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "INVOICED",
+              "CANCELLED",
+              "REVERSED"
+            ]
+          },
+          "blocked_code": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "VEHICLE_TRADE_IN_CAR_SOLD",
+              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE"
+            ]
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "open_amount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Still open on the invoice; null for a draft."
+          },
+          "trade_in": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TradeInFactsDto"
+              }
+            ]
+          },
+          "revaluations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradeInRevaluationDto"
+            }
+          }
+        },
+        "required": [
+          "sale_status",
+          "blocked_code",
+          "invoice_number",
+          "open_amount",
+          "trade_in",
+          "revaluations"
+        ]
+      },
+      "SaveTradeInArrivalDto": {
+        "type": "object",
+        "properties": {
+          "mileage": {
+            "type": "number",
+            "description": "Mileage of the car as it arrived."
+          },
+          "condition": {
+            "type": "string",
+            "description": "Condition of the car as it arrived."
+          }
+        },
+        "required": [
+          "mileage"
+        ]
+      },
+      "TakeOutTradeInDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "VehicleStockMarginRoleTotalsDto": {

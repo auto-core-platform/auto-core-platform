@@ -478,7 +478,9 @@
         "saving": "Speichern…",
         "saved": "Gespeichert",
         "error": "Speichern fehlgeschlagen"
-      }
+      },
+      "agreedCondition": "Vereinbarter Zustand (optional)",
+      "validUntil": "Bewertung gültig bis (optional)"
     },
     "confirm": {
       "title": "Rechnung ausstellen?",
@@ -1136,7 +1138,8 @@
     "sections": {
       "car": "Fahrzeug",
       "supplier": "Lieferant",
-      "dates": "Termine"
+      "dates": "Termine",
+      "customer": "Kunde"
     },
     "fields": {
       "make": "Marke",
@@ -1188,7 +1191,131 @@
       "title": "Bestellung stornieren",
       "reason": "Grund",
       "submit": "Endgültig stornieren",
-      "description": "Die Stornierung ist endgültig."
+      "description": "Die Stornierung ist endgültig.",
+      "deposit": "Die Stornierung ist endgültig. Anzahlung prüfen: {{note}}"
+    },
+    "kinds": {
+      "customer": "Kundenbestellungen",
+      "stock": "Lagerbestellungen"
+    },
+    "customer": {
+      "assign": "Kunde zuordnen",
+      "edit": "Kundendaten ändern",
+      "upload": "Unterschrift hochladen",
+      "reopen": "Bestellung ändern",
+      "withdraw": "Kunde tritt zurück",
+      "withdrawSubmit": "Rücktritt erfassen",
+      "openDocument": "PDF öffnen",
+      "save": "Speichern",
+      "price": "Vereinbarter Preis brutto",
+      "seller": "Verkäufer",
+      "noSeller": "Kein Verkäufer",
+      "contractDate": "Vertragsdatum",
+      "depositNote": "Anzahlung (Notiz)",
+      "file": "Unterschriebenes PDF",
+      "signedOn": "Unterschrieben am",
+      "reason": "Begründung",
+      "version": "Version {{version}}",
+      "lockedLabel": "Was ist gesperrt?",
+      "lockedHint": "Preis, Kunde und Konfiguration sind gesperrt. „Bestellung ändern“ öffnet sie mit Begründung.",
+      "customerMissing": "Bitte einen Kunden wählen",
+      "priceMissing": "Bitte den Preis eingeben",
+      "fileMissing": "Bitte ein PDF wählen",
+      "signedOnMissing": "Bitte das Unterschriftsdatum wählen",
+      "reasonMissing": "Bitte eine Begründung eingeben",
+      "depositUnchecked": "Bitte die Anzahlung prüfen",
+      "withdrawDescription": "Die Bestellung wird zur Lagerbestellung.",
+      "notedDeposit": "Notierte Anzahlung: {{note}}",
+      "depositChecked": "Anzahlung geprüft",
+      "signature": {
+        "SIGNED": "Unterschrieben",
+        "REOPENED": "Neue Unterschrift nötig"
+      },
+      "changes": {
+        "ASSIGNED": "Zugeordnet",
+        "WITHDRAWN": "Zurückgetreten",
+        "CANCELLED": "Storniert",
+        "REOPENED": "Zum Ändern geöffnet"
+      },
+      "reopenDialog": {
+        "title": "Bestellung ändern?",
+        "description": "Danach ist eine neue Unterschrift nötig. Alte PDFs bleiben."
+      }
+    }
+  },
+  "tradeInValue": {
+    "title": "Wert bei Übergabe",
+    "infoAria": "Hinweis zum Wert bei Übergabe",
+    "info": "Ein neuer Wert gilt erst mit der Unterschrift des Kunden. Nach der Rechnung bleiben Verkaufspreis und USt. unverändert: Die Inzahlungnahme ist nur eine Zahlung und wird mit Gegenbuchungen korrigiert.",
+    "loadFailed": "Wert bei Übergabe konnte nicht geladen werden",
+    "retry": "Erneut laden",
+    "saveFailed": "Konnte nicht gespeichert werden",
+    "downloadFailed": "Datei konnte nicht geladen werden",
+    "bank": "die Bank",
+    "loanSplit": "Offener Kredit: {{toBank}} an {{bank}}, Rest für den Kunden {{remainder}}",
+    "photo": "Foto {{number}}",
+    "photoCount_one": "{{count}} Foto gewählt",
+    "photoCount_other": "{{count}} Fotos gewählt",
+    "signatureFile": "Unterschrift",
+    "facts": {
+      "value": "Aktueller Wert",
+      "agreedMileage": "Vereinbarter Kilometerstand",
+      "agreedCondition": "Vereinbarter Zustand",
+      "validUntil": "Gültig bis",
+      "expired": "Die Bewertung ist abgelaufen."
+    },
+    "arrival": {
+      "title": "Bei Ankunft",
+      "mileage": "Kilometerstand bei Ankunft (km)",
+      "condition": "Zustand bei Ankunft",
+      "mileageDifference": "{{difference}} km gegenüber dem Vertrag ({{agreed}} km)",
+      "save": "Ankunftswerte speichern",
+      "saved": "Ankunftswerte gespeichert",
+      "mileageMissing": "Kilometerstand bei Ankunft eingeben."
+    },
+    "proposal": {
+      "title": "Neuer Wert vereinbart",
+      "value": "Neuer Wert (EUR)",
+      "reason": "Grund",
+      "photos": "Fotos wählen",
+      "save": "Neuen Wert vorschlagen",
+      "saved": "Vorschlag gespeichert",
+      "valueMissing": "Wert unter {{value}} eingeben.",
+      "reasonMissing": "Grund eingeben."
+    },
+    "pending": {
+      "title": "Nur ein Vorschlag, noch nicht unterschrieben",
+      "values": "{{from}} → {{to}} ({{difference}} weniger)"
+    },
+    "signature": {
+      "draw": "Unterschrift des Kunden",
+      "clear": "Löschen",
+      "apply": "Unterschreiben und übernehmen",
+      "upload": "Unterschrift als PDF/PNG hochladen",
+      "missing": "Kunde muss unterschreiben.",
+      "applied": "Neuer Wert übernommen"
+    },
+    "history": {
+      "title": "Verlauf",
+      "newValue": "{{from}} → {{to}}",
+      "takenOut": "Inzahlungnahme herausgenommen ({{from}})"
+    },
+    "statement": {
+      "openAmount": "Offen zu Rechnung {{invoice}}: {{amount}}",
+      "download": "Aufstellung offener Betrag (PDF)"
+    },
+    "takeOut": {
+      "title": "Keine Einigung",
+      "reason": "Grund",
+      "action": "Inzahlungnahme herausnehmen",
+      "reasonMissing": "Grund eingeben.",
+      "done": "Inzahlungnahme herausgenommen",
+      "confirmTitle": "Inzahlungnahme herausnehmen?",
+      "confirmDescription": "Der Kunde schuldet dann den vollen Betrag. Der Ankauf wird storniert."
+    },
+    "blocked": {
+      "carSold": "Der Inzahlungnahmewagen ist schon verkauft. Differenz von Hand verrechnen: dem Kunden berechnen und in der Buchhaltung korrigieren.",
+      "notChangeable": "Der Wert kann hier nicht mehr geändert werden."
     }
   }
 }

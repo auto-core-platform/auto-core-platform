@@ -56,6 +56,7 @@ describe('PurchaseService', () => {
       findUnique: jest.fn(),
       findFirst: jest.fn(),
     },
+    purchaseInvoiceLine: { findMany: jest.fn().mockResolvedValue([]) },
     purchaseOrder: {
       create: jest.fn(),
       findUnique: jest.fn(),
