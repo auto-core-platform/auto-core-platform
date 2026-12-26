@@ -22,6 +22,8 @@ async function mockFlow(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([]) }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${order.id}`), (route) => route.fulfill({ json: order }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${order.id}/receipts`), (route) => route.fulfill({ json: [] }))
+  // The order page asks for this right after it opens; without a mock the 502 races the last error check.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${sachs.id}/unbilled-receipts`), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/capped-count'), (route) => route.fulfill({ json: { count: 0, isCapped: false } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), async (route) => {
     if (route.request().method() === 'POST') {
