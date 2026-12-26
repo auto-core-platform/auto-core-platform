@@ -218,6 +218,55 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  describe('assignLegalEntity line check (AUT-4592)', () => {
+    const foreignLine = {
+      purchase_order_item: {
+        catalog_item: { name: 'Oil filter' },
+        purchase_order: {
+          order_number: 'PO-B',
+          site: { legal_entity_id: 'le-b' },
+        },
+      },
+    };
+    const billWith = (status: PurchaseInvoiceStatus) => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        status,
+        legal_entity: null,
+      });
+      mockPrisma.legalEntity.findFirst.mockResolvedValue({
+        id: 'le-a',
+        country_iso: 'AT',
+      });
+      mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([foreignLine]);
+    };
+
+    it('WHEN a draft has a line of another company THEN the company is refused', async () => {
+      billWith(PurchaseInvoiceStatus.DRAFT);
+
+      await expect(
+        service.assignLegalEntity('inv-1', 'le-a'),
+      ).rejects.toMatchObject({
+        response: { code: 'PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY' },
+      });
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID])(
+      'WHEN a %s mixed bill has no company THEN it can still be assigned',
+      async (status) => {
+        billWith(status);
+        jest.spyOn(service, 'findOne').mockResolvedValue({});
+
+        await service.assignLegalEntity('inv-1', 'le-a');
+
+        expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
+          where: { id: 'inv-1', tenant_id: 'tenant-1' },
+          data: { legal_entity_id: 'le-a' },
+        });
+      },
+    );
+  });
+
   describe('create', () => {
     it('should throw BadRequestException if vendor is not found', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue(null);

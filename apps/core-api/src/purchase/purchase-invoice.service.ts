@@ -667,7 +667,11 @@ export class PurchaseInvoiceService {
       invoice.legal_entity?.country_iso ??
         (await this.activeSiteCountry(tenantId)),
     );
-    await assertStoredLinesOfBillCompany(this.prisma, tenantId, id, entityId);
+    // AUT-4592: only a draft is checked. A posted mixed bill keeps its lines, and without a company it
+    // blocks the accounting export of every company until it gets one.
+    if (invoice.status === PurchaseInvoiceStatus.DRAFT) {
+      await assertStoredLinesOfBillCompany(this.prisma, tenantId, id, entityId);
+    }
     await this.prisma.purchaseInvoice.updateMany({
       where: { id, tenant_id: tenantId },
       data: { legal_entity_id: entityId },

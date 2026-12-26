@@ -91,6 +91,13 @@ describe('Supplier bill: company of the receipts (AUT-4592)', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  it('WHEN the draft is being created THEN its just billed receipts are not called foreign', () => {
+    const lines = [{ tempId: 'a', purchaseOrderItemId: 'billed', description: 'Ölfilter' }]
+    render(<PurchaseBillForeignLines form={formWith({ lines, isCreating: true })} />)
+
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('WHEN a new bill has a picked company THEN its receipts are asked for; a saved bill leaves it to the server', () => {
     setLegalEntityChoice('le-b')
     renderHook(() => usePurchaseBillVendorData('vendor-1', undefined, '', ''), { wrapper })

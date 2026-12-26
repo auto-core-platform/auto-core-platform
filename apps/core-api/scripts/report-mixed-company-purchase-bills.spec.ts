@@ -1,7 +1,4 @@
-import {
-  reportMixedCompanyBills,
-  type MixedBillStore,
-} from './report-mixed-company-purchase-bills.js';
+import { reportMixedCompanyBills } from './report-mixed-company-purchase-bills.js';
 
 const line = (entity: string | null, order: string) => ({
   purchase_order_item: {
