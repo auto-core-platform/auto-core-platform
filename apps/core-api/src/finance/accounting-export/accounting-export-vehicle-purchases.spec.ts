@@ -74,14 +74,41 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
       acquisition_kind: 'TRADE_IN',
       loan: { amount: new Prisma.Decimal(900) },
       trade_in_sales: offset
-        ? [{ invoice: { snapshot: { in_kind_offset: { amount: offset } } } }]
+        ? [
+            {
+              invoice: {
+                snapshot: { in_kind_offset: { amount: offset } },
+                payments: [],
+              },
+            },
+          ]
         : [],
     });
 
   it.each([
     ['the invoiced offset', financed('290.00'), '900.00'],
     ['the loan before the sale is invoiced', financed(), '900.00'],
-    ['the frozen offset after the amount changed', financed('200.00'), '990.00'],
+    [
+      'the frozen offset after the amount changed',
+      financed('200.00'),
+      '990.00',
+    ],
+    [
+      'the frozen offset when the loan was removed after the invoice',
+      { ...financed('290.00'), loan: null },
+      '900.00',
+    ],
+    [
+      'the whole price when a loan above it was removed after the invoice',
+      {
+        ...financed(),
+        loan: null,
+        trade_in_sales: [
+          { invoice: { snapshot: {}, payments: [{ id: 'offset-1' }] } },
+        ],
+      },
+      '1190.00',
+    ],
   ])(
     'AUT-4601: with one account for both, books the bank share from %s',
     (_from, row, gross) => {

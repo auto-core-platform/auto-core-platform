@@ -78696,11 +78696,13 @@
           },
           "customer_share": {
             "type": "string",
-            "description": "Decimal string: the seller part"
+            "nullable": true,
+            "description": "Decimal string: the seller part; null where it would show a purchase price the caller may not see"
           },
           "customer_owes": {
             "type": "string",
-            "description": "Decimal string: owed by the seller"
+            "nullable": true,
+            "description": "Decimal string: owed by the seller; null like the seller part"
           }
         },
         "required": [
@@ -78712,10 +78714,6 @@
       "VehicleLoanViewDto": {
         "type": "object",
         "properties": {
-          "value": {
-            "type": "string",
-            "description": "Decimal string: purchase price"
-          },
           "record": {
             "nullable": true,
             "type": "object",
@@ -78764,7 +78762,6 @@
           }
         },
         "required": [
-          "value",
           "record",
           "declared",
           "split",

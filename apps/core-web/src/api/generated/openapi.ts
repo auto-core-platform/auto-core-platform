@@ -24620,14 +24620,12 @@ export interface components {
         VehicleLoanSplitDto: {
             /** @description Decimal string */
             bank_amount: string | null;
-            /** @description Decimal string: the seller part */
-            customer_share: string;
-            /** @description Decimal string: owed by the seller */
-            customer_owes: string;
+            /** @description Decimal string: the seller part; null where it would show a purchase price the caller may not see */
+            customer_share: string | null;
+            /** @description Decimal string: owed by the seller; null like the seller part */
+            customer_owes: string | null;
         };
         VehicleLoanViewDto: {
-            /** @description Decimal string: purchase price */
-            value: string;
             record: components["schemas"]["VehicleLoanRecordDto"] | null;
             /** @description What the seller declared in the contract */
             declared: components["schemas"]["VehicleLoanDeclaredDto"] | null;

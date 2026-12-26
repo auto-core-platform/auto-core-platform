@@ -14,12 +14,15 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../../site/site.authorization.js';
 import { lockPurchaseRow } from '../payables/vehicle-payable.queries.js';
+import { VehicleCostVisibility } from '../vehicle-cost-visibility.js';
 import { vehiclePurchaseScope } from '../vehicle-purchase-scope.js';
 import type { SaveVehicleLoanDto } from './dto/vehicle-loan.dto.js';
 import {
   LOAN_PURCHASE_INCLUDE,
   toLoanView,
   owedForCar,
+  showsPurchasePrice,
+  withoutPriceParts,
   type LoanPurchase,
 } from './vehicle-loan.mapper.js';
 import { resettleTradeInCredit } from './vehicle-loan-trade-in.js';
@@ -56,11 +59,20 @@ export class VehicleLoanService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly costVisibility: VehicleCostVisibility,
   ) {}
 
   async view(id: string) {
     const scope = await this.scope();
-    return toLoanView(await this.load(this.prisma, scope, id));
+    const purchase = await this.load(this.prisma, scope, id);
+    const view = toLoanView(purchase);
+    if (
+      !showsPurchasePrice(purchase) ||
+      (await this.costVisibility.canRead())
+    ) {
+      return view;
+    }
+    return withoutPriceParts(view);
   }
 
   async save(id: string, dto: SaveVehicleLoanDto, now = new Date()) {

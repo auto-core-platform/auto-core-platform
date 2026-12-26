@@ -56,7 +56,6 @@ export function draftPurchase(
 }
 
 export const NO_LOAN = {
-  value: '8000.00',
   record: null,
   declared: null,
   split: null,

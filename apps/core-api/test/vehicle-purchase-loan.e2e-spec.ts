@@ -52,7 +52,6 @@ describe('Vehicle purchase loan (e2e)', () => {
     const id = await buy('LOAN01');
     const view = (await saveLoan(id, 9000).expect(200)).body;
     expect(view).toMatchObject({
-      value: '15000.00',
       state: 'AMOUNT_KNOWN',
       split: {
         bank_amount: '9000.00',
@@ -211,6 +210,17 @@ describe('Vehicle purchase loan (e2e)', () => {
         .set('Authorization', owner())
         .expect(200);
       expect(sale.body.loan_papers_missing).toBe(false);
+
+      // Without the loan the trade-in credits its whole value again.
+      await request(http())
+        .delete(loanUrl(purchaseId))
+        .set('Authorization', owner())
+        .expect(200);
+      expect(await rows(invoiceId)).toEqual([
+        ['6000.00', 'REVERSED'],
+        ['5915.00', 'REVERSED'],
+        ['15000.00', 'SETTLED'],
+      ]);
     });
 
     it('takes nothing off the new car when the loan is higher than the value', async () => {
@@ -270,6 +280,31 @@ describe('Vehicle purchase loan (e2e)', () => {
       .send({ receivedOn: today })
       .expect(201);
     expect(await read()).toBe(false);
+  });
+
+  it('keeps the purchase price of a received car from users without the cost permission', async () => {
+    const id = await buy('LOAN11');
+    const read = async (auth: string) =>
+      (
+        await request(http())
+          .get(loanUrl(id))
+          .set('Authorization', auth)
+          .expect(200)
+      ).body;
+    expect(await read(bearers.SALES)).not.toHaveProperty('value');
+    expect((await read(bearers.SALES)).split).toBeNull();
+
+    const saved = await saveLoan(id, 9000, bearers.SALES).expect(200);
+    const hidden = {
+      bank_amount: '9000.00',
+      customer_share: null,
+      customer_owes: null,
+    };
+    expect(saved.body.split).toEqual(hidden);
+    expect((await read(bearers.SALES)).split).toEqual(hidden);
+    expect((await read(owner())).split).toMatchObject({
+      customer_share: '6000.00',
+    });
   });
 
   it('gates the loan by role and tenant', async () => {

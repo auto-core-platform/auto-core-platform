@@ -1,4 +1,8 @@
-import { VehiclePurchaseStatus, type Prisma } from '@prisma/client';
+import {
+  VehicleAcquisitionKind,
+  VehiclePurchaseStatus,
+  type Prisma,
+} from '@prisma/client';
 import type {
   VehicleLoanState,
   VehicleLoanViewDto,
@@ -68,7 +72,6 @@ export function toLoanView(purchase: LoanPurchase): VehicleLoanViewDto {
   const { loan } = purchase;
   const bankPayment = purchase.payments[0];
   return {
-    value: owedForCar(purchase).toFixed(2),
     record: loan ? toRecordDto(loan) : null,
     declared: purchase.loan_open
       ? {
@@ -81,4 +84,27 @@ export function toLoanView(purchase: LoanPurchase): VehicleLoanViewDto {
     bank_paid_on: isoDay(bankPayment?.paid_at),
     cancelled: purchase.status === VehiclePurchaseStatus.CANCELLED,
   };
+}
+
+/**
+ * Once a direct purchase is no longer a draft, its price needs `vehicle_stock.cost.read` (AUT-3578). The
+ * two parts around the loan would give it away. A trade-in allowance stays visible.
+ */
+export function showsPurchasePrice(purchase: LoanPurchase): boolean {
+  return (
+    purchase.acquisition_kind === VehicleAcquisitionKind.DIRECT &&
+    purchase.status !== VehiclePurchaseStatus.DRAFT
+  );
+}
+
+export function withoutPriceParts(
+  view: VehicleLoanViewDto,
+): VehicleLoanViewDto {
+  const { split } = view;
+  return split
+    ? {
+        ...view,
+        split: { ...split, customer_share: null, customer_owes: null },
+      }
+    : view;
 }

@@ -82,10 +82,20 @@ export class VehicleLoanRecordDto {
 export class VehicleLoanSplitDto {
   @ApiProperty({ type: String, nullable: true, description: 'Decimal string' })
   bank_amount!: string | null;
-  @ApiProperty({ description: 'Decimal string: the seller part' })
-  customer_share!: string;
-  @ApiProperty({ description: 'Decimal string: owed by the seller' })
-  customer_owes!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Decimal string: the seller part; null where it would show a purchase price the caller may not see',
+  })
+  customer_share!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Decimal string: owed by the seller; null like the seller part',
+  })
+  customer_owes!: string | null;
 }
 
 export class VehicleLoanDeclaredDto {
@@ -95,8 +105,6 @@ export class VehicleLoanDeclaredDto {
 }
 
 export class VehicleLoanViewDto {
-  @ApiProperty({ description: 'Decimal string: purchase price' })
-  value!: string;
   @ApiProperty({ type: VehicleLoanRecordDto, nullable: true })
   record!: VehicleLoanRecordDto | null;
   @ApiProperty({

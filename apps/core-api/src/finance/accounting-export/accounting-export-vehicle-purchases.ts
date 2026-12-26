@@ -59,7 +59,18 @@ const PURCHASE_SELECT = {
   loan: { select: { amount: true } },
   trade_in_sales: {
     where: { status: { in: ['INVOICED', 'REVERSED'] } },
-    select: { invoice: { select: { snapshot: true } } },
+    select: {
+      invoice: {
+        select: {
+          snapshot: true,
+          payments: {
+            where: { method: 'TRADE_IN_OFFSET' },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      },
+    },
   },
 } satisfies Prisma.VehiclePurchaseSelect;
 
@@ -176,16 +187,32 @@ function sellerAccountIssue(purchase: ExportVehiclePurchase): {
 
 /**
  * AUT-4601: the part of a financed trade-in that goes to the bank, which the sale invoice does not book.
- * The frozen offset of the invoice decides once there is one; until then the loan itself.
+ * The invoice decides once there is one; until then the loan itself.
  */
 function bankShare(purchase: ExportVehiclePurchase): Prisma.Decimal {
   const price = purchase.purchase_price;
-  if (!purchase.loan) return new Prisma.Decimal(0);
-  const snapshot = purchase.trade_in_sales?.[0]?.invoice?.snapshot as
-    { in_kind_offset?: { amount: string } } | null | undefined;
-  return snapshot
-    ? price.minus(snapshot.in_kind_offset?.amount ?? 0)
-    : Prisma.Decimal.min(purchase.loan.amount ?? 0, price);
+  const invoice = purchase.trade_in_sales?.[0]?.invoice;
+  if (invoice?.snapshot) return invoicedBankShare(purchase, invoice);
+  return Prisma.Decimal.min(purchase.loan?.amount ?? 0, price);
+}
+
+/**
+ * The frozen offset decides, even if the loan was removed afterwards. Without one, the invoice booked
+ * nothing when there is a loan or a later offset payment (the loan was not below the price).
+ */
+function invoicedBankShare(
+  purchase: ExportVehiclePurchase,
+  invoice: NonNullable<
+    ExportVehiclePurchase['trade_in_sales'][number]['invoice']
+  >,
+): Prisma.Decimal {
+  const price = purchase.purchase_price;
+  const { in_kind_offset: offset } = invoice.snapshot as {
+    in_kind_offset?: { amount: string };
+  };
+  if (offset) return price.minus(offset.amount);
+  const financed = Boolean(purchase.loan) || Boolean(invoice.payments?.length);
+  return financed ? price : new Prisma.Decimal(0);
 }
 
 /** With one account for trade-ins and stock, the sale invoice has already debited the stock account. */

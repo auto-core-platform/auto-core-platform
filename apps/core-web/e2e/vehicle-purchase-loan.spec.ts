@@ -9,7 +9,6 @@ import { deVehicleStock } from '../src/test/de-vehicleStock';
 const de = deVehicleStock.loan;
 
 const loan = {
-  value: '15000.00',
   record: {
     bank: 'Raiffeisen Autofinanzierung Niederösterreich-Wien',
     contract_number: 'KFZ-2030-000123456789',

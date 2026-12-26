@@ -21,7 +21,7 @@ const record = {
     papers_received_on: null as string | null,
     amounts: [{ amount: '9000.00', valid_until: null, recorded_at: '2031-01-01T10:00:00.000Z' }],
 }
-const empty = { value: '15000.00', record: null, declared: null, split: null, state: null, bank_paid_on: null, cancelled: false }
+const empty = { record: null, declared: null, split: null, state: null, bank_paid_on: null, cancelled: false }
 const known = {
     ...empty,
     record,
@@ -89,6 +89,14 @@ describe('VehicleLoanSection (AUT-4601)', () => {
         const split = await screen.findByLabelText('Aufteilung')
         expect(within(split).getByText('Kunde schuldet')).toBeInTheDocument()
         expect(within(split).getByText(/2\.000,00/)).toBeInTheDocument()
+    })
+
+    it('shows only the bank part to a user who may not see the purchase price', async () => {
+        serve({ ...known, split: { bank_amount: '9000.00', customer_share: null, customer_owes: null } })
+        renderSection()
+        const split = await screen.findByLabelText('Aufteilung')
+        expect(within(split).getByText(/9\.000,00/)).toBeInTheDocument()
+        expect(split.querySelectorAll('dd')).toHaveLength(1)
     })
 
     it('says that nothing is paid out while the amount is unknown', async () => {

@@ -5,8 +5,9 @@ import { formatCurrency } from '@/lib/format'
 type Props = {
     /** Null while the bank has not named it. */
     bank: string | null
-    customerShare: string
-    customerOwes: string
+    /** Both null for users who may not see the purchase price. */
+    customerShare: string | null
+    customerOwes: string | null
 }
 
 /** Who gets what: the bank, the seller's part, and what the seller owes when the loan is higher. */
@@ -16,8 +17,8 @@ export function VehicleLoanSplitLines({ bank, customerShare, customerOwes }: Pro
     if (bank === null) return <p className="text-sm text-muted-foreground">{t('loan.amountUnknown')}</p>
     const lines = [
         [t('loan.split.bank'), money(bank)],
-        [t('loan.split.customer'), money(customerShare)],
-        ...(Number(customerOwes) > 0 ? [[t('loan.split.owes'), money(customerOwes)]] : []),
+        ...(customerShare !== null ? [[t('loan.split.customer'), money(customerShare)]] : []),
+        ...(customerOwes !== null && Number(customerOwes) > 0 ? [[t('loan.split.owes'), money(customerOwes)]] : []),
     ]
     return (
         <dl className="space-y-1 text-sm" aria-label={t('loan.split.title')}>
