@@ -29921,10 +29921,21 @@ export interface components {
             orderNumber: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS";
+            /** Format: uuid */
+            siteId: string | null;
+        };
+        EmployeeHandoverSiteDto: {
+            /** Format: uuid */
+            siteId: string;
+            name: string;
+            /** @description Active mechanics who work at this site today. */
+            mechanicIds: string[];
         };
         EmployeeOpenOrdersResponseDto: {
             count: number;
             orders: components["schemas"]["EmployeeOpenOrderDto"][];
+            /** @description Sites of the open orders; orders without a site add none. */
+            sites: components["schemas"]["EmployeeHandoverSiteDto"][];
         };
         CreateEmployeeDto: {
             name: string;
@@ -29952,6 +29963,18 @@ export interface components {
             /** @description Annual leave in working days; converted server-side with the average workday of the newly created work schedule. Ignored when annualLeaveMinutes is set. */
             annualLeaveDays?: number;
         };
+        EmployeeSiteHandoverDto: {
+            /**
+             * Format: uuid
+             * @description Site of the orders, or null for orders without a site.
+             */
+            siteId: string | null;
+            /**
+             * Format: uuid
+             * @description Mechanic for these orders, or null to leave them unassigned.
+             */
+            mechanicId: string | null;
+        };
         UpdateEmployeeDto: {
             name?: string;
             role?: components["schemas"]["EmployeeRole"];
@@ -29961,6 +29984,8 @@ export interface components {
              * @description Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment.
              */
             reassignOpenOrdersTo?: string | null;
+            /** @description Only with isActive=false and instead of reassignOpenOrdersTo: one mechanic per site of the open orders. */
+            reassignOpenOrdersBySite?: components["schemas"]["EmployeeSiteHandoverDto"][];
             /** @description Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId. */
             restoreOrderIds?: string[];
             /**
@@ -29968,6 +29993,8 @@ export interface components {
              * @description Mechanic the orders were handed to on deactivation (null: they were left unassigned).
              */
             restoreFromMechanicId?: string | null;
+            /** @description Undo of reassignOpenOrdersBySite, instead of restoreFromMechanicId: the same entries. */
+            restoreFromBySite?: components["schemas"]["EmployeeSiteHandoverDto"][];
             sortOrder?: number;
             /**
              * Format: uuid

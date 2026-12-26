@@ -1477,6 +1477,16 @@
         "employeeName"
       ]
     },
+    "EMPLOYEE_HANDOVER_MECHANIC_NOT_AT_SITE": {
+      "public": true,
+      "params": [
+        "siteName"
+      ]
+    },
+    "EMPLOYEE_HANDOVER_SITES_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "EMPLOYEE_HAS_HR_RECORDS": {
       "public": true,
       "params": [

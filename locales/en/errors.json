@@ -353,6 +353,8 @@
     "DUPLICATE_VEHICLE": "A vehicle with this VIN already exists.",
     "DURATION_REQUIRED": "A duration is required for this service.",
     "EMPLOYEE_CLOCKED_IN": "{{employeeName}} is clocked in, please clock out first.",
+    "EMPLOYEE_HANDOVER_MECHANIC_NOT_AT_SITE": "This mechanic does not work at the {{siteName}} site.",
+    "EMPLOYEE_HANDOVER_SITES_CHANGED": "The open orders have changed. Please deactivate again.",
     "EMPLOYEE_HAS_HR_RECORDS": "{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.",
     "EMPLOYEE_HAS_LINKED_RECORDS": "{{employeeName}} just received linked records and cannot be deleted.",
     "EMPLOYEE_HAS_WORKSHOP_ORDERS": "{{employeeName}} has workshop orders ({{count}}) and cannot be deleted.",

@@ -96401,12 +96401,43 @@
               "INTAKE",
               "IN_PROGRESS"
             ]
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "orderNumber",
-          "status"
+          "status",
+          "siteId"
+        ]
+      },
+      "EmployeeHandoverSiteDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mechanicIds": {
+            "description": "Active mechanics who work at this site today.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "siteId",
+          "name",
+          "mechanicIds"
         ]
       },
       "EmployeeOpenOrdersResponseDto": {
@@ -96420,11 +96451,19 @@
             "items": {
               "$ref": "#/components/schemas/EmployeeOpenOrderDto"
             }
+          },
+          "sites": {
+            "description": "Sites of the open orders; orders without a site add none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeHandoverSiteDto"
+            }
           }
         },
         "required": [
           "count",
-          "orders"
+          "orders",
+          "sites"
         ]
       },
       "CreateEmployeeDto": {
@@ -96484,6 +96523,27 @@
           "role"
         ]
       },
+      "EmployeeSiteHandoverDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Site of the orders, or null for orders without a site."
+          },
+          "mechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Mechanic for these orders, or null to leave them unassigned."
+          }
+        },
+        "required": [
+          "siteId",
+          "mechanicId"
+        ]
+      },
       "UpdateEmployeeDto": {
         "type": "object",
         "properties": {
@@ -96506,6 +96566,13 @@
             "nullable": true,
             "description": "Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment."
           },
+          "reassignOpenOrdersBySite": {
+            "description": "Only with isActive=false and instead of reassignOpenOrdersTo: one mechanic per site of the open orders.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeSiteHandoverDto"
+            }
+          },
           "restoreOrderIds": {
             "description": "Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId.",
             "type": "array",
@@ -96519,6 +96586,13 @@
             "format": "uuid",
             "nullable": true,
             "description": "Mechanic the orders were handed to on deactivation (null: they were left unassigned)."
+          },
+          "restoreFromBySite": {
+            "description": "Undo of reassignOpenOrdersBySite, instead of restoreFromMechanicId: the same entries.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeSiteHandoverDto"
+            }
           },
           "sortOrder": {
             "type": "number",

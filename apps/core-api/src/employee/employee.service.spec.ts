@@ -835,6 +835,7 @@ describe('EmployeeService', () => {
         { id: 'o1', orderNumber: 'A-1', status: 'IN_PROGRESS' },
         { id: 'o2', orderNumber: 'A-2', status: 'INTAKE' },
       ],
+      sites: [],
     });
   });
 
