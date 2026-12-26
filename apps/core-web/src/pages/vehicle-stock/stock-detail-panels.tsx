@@ -198,12 +198,12 @@ function LedgerGroups({
   entries: VehicleLedgerEntry[]
   vehicle: VehicleStockDetail
   canReverse: boolean
-  renderRow: (entry: VehicleLedgerEntry) => ReactNode
+  renderRow: (entry: VehicleLedgerEntry, current: boolean) => ReactNode
 }) {
   const { t } = useTranslation('vehicleStock')
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set())
   const groups = groupLedgerByPurchase(entries)
-  if (groups.length < 2) return <>{entries.map(renderRow)}</>
+  if (groups.length < 2) return <>{entries.map((entry) => renderRow(entry, true))}</>
   const toggle = (index: number) =>
     setOpened((current) => {
       const next = new Set(current)
@@ -240,7 +240,7 @@ function LedgerGroups({
                 )}
               </TableCell>
             </TableRow>
-            {open ? group.entries.map(renderRow) : null}
+            {open ? group.entries.map((entry) => renderRow(entry, current)) : null}
           </Fragment>
         )
       })}
@@ -316,11 +316,11 @@ function StockLedgerPanelContent({ vehicleId, vehicle, entries }: { vehicleId: s
               entries={entries}
               vehicle={vehicle}
               canReverse={canReverse}
-              renderRow={(entry) => (
+              renderRow={(entry, current) => (
                 <LedgerRow key={entry.id} entry={entry} vehicle={vehicle}>
                   {canReverse ? (
                     <TableCell className="text-right">
-                      {isReversibleCost(entry, entries) ? (
+                      {current && isReversibleCost(entry, entries) ? (
                         <RegistryActionButton
                           action={actions.reverse}
                           record={{ ...vehicle, entryId: entry.id }}

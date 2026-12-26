@@ -171,6 +171,25 @@ describe('StockLedgerPanel buy-back (AUT-3580)', () => {
     expect(screen.queryByText(types.WORKSHOP_COST)).toBeNull()
   })
 
+  it('WHEN the earlier Ankauf is opened THEN only the current Ankauf offers to cancel a cost', () => {
+    const external = { cost_category: 'REPAIR' }
+    renderPanel(
+      vehicle({
+        ledger_entries: [
+          row('a', 'PURCHASE', '10000.00', { vehicle_purchase_id: 'pu1' }),
+          row('b', 'ADJUSTMENT', '2400.00', external),
+          row('c', 'PURCHASE', '12000.00', { vehicle_purchase_id: 'pu2' }),
+          row('d', 'ADJUSTMENT', '250.00', external),
+        ],
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^Ankauf/ }))
+    expect(screen.getAllByText(cost.categories.REPAIR)).toHaveLength(2)
+    const buttons = screen.getAllByRole('button', { name: cost.reverse })
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0].closest('tr')).toHaveTextContent('250,00')
+  })
+
   it('WHEN a sale was taken back or a price corrected THEN they stay under their Ankauf without a group row', () => {
     renderPanel(
       vehicle({

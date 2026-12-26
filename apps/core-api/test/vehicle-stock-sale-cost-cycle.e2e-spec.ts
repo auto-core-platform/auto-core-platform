@@ -170,6 +170,20 @@ describe('Vehicle sale cost basis per acquisition (e2e)', () => {
       price: 12000,
       extra: { customer_id: suite.buyerId },
     });
+    const oldCost = await suite.prisma.vehicleLedgerEntry.findFirstOrThrow({
+      where: {
+        tenant_id: suite.tenantId,
+        vehicle_id: vehicleId,
+        entry_type: 'ADJUSTMENT',
+        cost_category: 'TRANSPORT',
+      },
+      select: { id: true },
+    });
+    const refused = await request(http())
+      .post(`/api/vehicle-stock/${vehicleId}/costs/${oldCost.id}/reverse`)
+      .set('Authorization', auth())
+      .expect(422);
+    expect(refused.body.code).toBe('VEHICLE_COST_EARLIER_PURCHASE');
     const saleId = await createSale(vehicleId);
 
     expect(await detailCostBasis(vehicleId)).toBe(12000);

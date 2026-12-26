@@ -1443,6 +1443,7 @@
     "VEHICLE_CO2_NEDC_OUT_OF_RANGE": "Vehicle CO₂ (NEDC) is outside the valid range.",
     "VEHICLE_CO2_WLTP_OUT_OF_RANGE": "Vehicle CO₂ (WLTP) is outside the valid range.",
     "VEHICLE_COST_ALREADY_REVERSED": "This cost entry has already been cancelled",
+    "VEHICLE_COST_EARLIER_PURCHASE": "This cost belongs to an earlier purchase and cannot be cancelled.",
     "VEHICLE_COST_ENTRY_NOT_FOUND": "Vehicle cost entry not found.",
     "VEHICLE_COST_NOT_ALLOWED": "Cost cannot be booked on a vehicle that is not in stock",
     "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "The cost of sale account for vehicles is missing in the export profile.",
