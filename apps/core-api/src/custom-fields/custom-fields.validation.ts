@@ -9,6 +9,7 @@ import {
   MAX_CUSTOM_FIELD_SELECT_OPTIONS,
   MAX_CUSTOM_FIELD_SELECT_OPTION_LENGTH,
   MAX_CUSTOM_FIELD_TEXT_LENGTH,
+  RESERVED_CUSTOM_FIELD_KEYS,
 } from './custom-fields.constants.js';
 
 export type CustomFieldDefinitionLike = {
@@ -184,6 +185,20 @@ export function asPlainRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function requireActiveDefinition(
+  byKey: ReadonlyMap<string, CustomFieldDefinitionLike>,
+  key: string,
+): CustomFieldDefinitionLike {
+  const def = byKey.get(key);
+  if (!def || def.archived) {
+    throw new UnprocessableEntityException({
+      code: CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
+      message: `Custom field "${key}" does not exist or is archived.`,
+    });
+  }
+  return def;
+}
+
 export function validateAndMergeCustomFieldValues(
   definitions: readonly CustomFieldDefinitionLike[],
   existingRaw: unknown,
@@ -203,12 +218,10 @@ export function validateAndMergeCustomFieldValues(
   }
 
   for (const [key, rawValue] of Object.entries(incomingRaw)) {
-    const def = byKey.get(key);
-    if (!def || def.archived) {
-      throw new UnprocessableEntityException({
-        code: CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
-        message: `Custom field "${key}" does not exist or is archived.`,
-      });
+    const def = requireActiveDefinition(byKey, key);
+    // A field created before the key was reserved: its value belongs to the system.
+    if (RESERVED_CUSTOM_FIELD_KEYS.has(key)) {
+      continue;
     }
     if (rawValue === null || rawValue === undefined || rawValue === '') {
       delete result[key];

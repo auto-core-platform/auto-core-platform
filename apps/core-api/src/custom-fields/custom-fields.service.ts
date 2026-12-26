@@ -30,12 +30,14 @@ import { displayUpdateData, searchableFor } from './custom-field-search.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
   CUSTOM_FIELD_KEY_CONFLICT_CODE,
+  CUSTOM_FIELD_KEY_RESERVED_CODE,
   CUSTOM_FIELD_LIMIT_EXCEEDED_CODE,
   CUSTOM_FIELD_NOT_FOUND_CODE,
   CUSTOM_FIELD_PURPOSE_REQUIRED_CODE,
   CUSTOM_FIELD_REORDER_INVALID_CODE,
   DEFAULT_CUSTOM_FIELD_RETENTION_CLASS,
   MAX_CUSTOM_FIELDS_PER_ENTITY,
+  RESERVED_CUSTOM_FIELD_KEYS,
 } from './custom-fields.constants.js';
 import {
   filterVisibleCustomFieldValues,
@@ -60,6 +62,23 @@ function escapeCsvCell(value: string | boolean): string {
   return safe;
 }
 
+/** Marks fields created before their key was reserved; they need a replacement. */
+function withReservedKeyMark<T extends { key: string }>(definition: T) {
+  return {
+    ...definition,
+    reserved_key: RESERVED_CUSTOM_FIELD_KEYS.has(definition.key),
+  };
+}
+
+function assertKeyNotReserved(key: string): void {
+  if (RESERVED_CUSTOM_FIELD_KEYS.has(key)) {
+    throw new UnprocessableEntityException({
+      code: CUSTOM_FIELD_KEY_RESERVED_CODE,
+      message: `The custom field key "${key}" is reserved.`,
+    });
+  }
+}
+
 // One batch of converted SELECT values can write row by row (distinct JSON per record).
 const CONVERSION_TRANSACTION = { maxWait: 5_000, timeout: 30_000 };
 
@@ -81,7 +100,7 @@ export class CustomFieldsService {
 
   async listDefinitions(entity?: CustomFieldEntity, includeArchived = false) {
     const tenantId = await this.tenantContext.getTenantId();
-    return this.prisma.customFieldDefinition.findMany({
+    const definitions = await this.prisma.customFieldDefinition.findMany({
       where: {
         tenant_id: tenantId,
         ...(entity ? { entity } : {}),
@@ -89,6 +108,7 @@ export class CustomFieldsService {
       },
       orderBy: [{ sort_order: 'asc' }, { createdAt: 'asc' }],
     });
+    return definitions.map(withReservedKeyMark);
   }
 
   async createDefinition(dto: CreateCustomFieldDefinitionDto) {
@@ -106,6 +126,7 @@ export class CustomFieldsService {
     }
 
     const key = normalizeCustomFieldKey(dto.key ?? dto.label);
+    assertKeyNotReserved(key);
     assertArt9FieldSafety(dto.label, key, dto.confirmNoArt9);
     const options = validateSelectOptions(dto.type, dto.options);
 
@@ -161,7 +182,7 @@ export class CustomFieldsService {
           tx,
         );
 
-        return created;
+        return withReservedKeyMark(created);
       });
     } catch (error) {
       if (
@@ -223,6 +244,10 @@ export class CustomFieldsService {
   }> {
     if (!Array.isArray(nextOptions)) {
       return { data: {}, replaced: [] };
+    }
+    // Stored values under a reserved key are system data: never convert them.
+    if (RESERVED_CUSTOM_FIELD_KEYS.has(existing.key)) {
+      return { data: { options: nextOptions as string[] }, replaced: [] };
     }
     const change = await applyOptionChange(
       tx,
@@ -335,7 +360,7 @@ export class CustomFieldsService {
         tx,
       );
 
-      return updated;
+      return withReservedKeyMark(updated);
     }, CONVERSION_TRANSACTION);
   }
 

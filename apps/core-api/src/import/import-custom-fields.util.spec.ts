@@ -7,7 +7,9 @@ import {
 import type { ImportJobOptions } from './import.types.js';
 import {
   extractCustomFieldMappings,
+  loadValidatedImportCustomFieldDefs,
   mergeCustomFieldValuesForUpdate,
+  pickIncomingCustomFields,
   parseAndValidateCustomFieldValues,
 } from './import-custom-fields.util.js';
 import type { CustomFieldDefinitionLike } from '../custom-fields/custom-fields.validation.js';
@@ -119,6 +121,47 @@ describe('import-custom-fields.util', () => {
       'CUSTOM_FIELD_VALUE_INVALID',
       'CUSTOM_FIELD_VALUE_INVALID',
     ]);
+  });
+
+  it('rejects a column mapped to a reserved key, even with an existing field', async () => {
+    const prisma = {
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({ custom_fields_enabled: true }),
+      },
+      customFieldDefinition: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            key: 'mail_stop',
+            type: CustomFieldType.BOOLEAN,
+            options: null,
+            archived: false,
+          },
+        ]),
+      },
+    } as unknown as PrismaService;
+
+    await expect(
+      loadValidatedImportCustomFieldDefs(prisma, 'tenant-1', 'CUSTOMER', [
+        { key: 'mail_stop', csvColumn: 'Werbung' },
+      ]),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOM_FIELD_KEY_RESERVED' },
+    });
+  });
+
+  it('drops reserved keys from a planned import row', () => {
+    expect(
+      pickIncomingCustomFields({
+        custom_fields: {
+          mail_stop: false,
+          privacy_objection_origin: 'x',
+          vip: true,
+        },
+      }),
+    ).toEqual({ vip: true });
+    expect(
+      pickIncomingCustomFields({ custom_fields: { mail_stop: true } }),
+    ).toBeNull();
   });
 
   it('merges custom_fields on update while respecting fill_empty_only', () => {

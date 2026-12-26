@@ -997,6 +997,127 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     expect(res.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
   });
 
+  describe('AUT-4643 reserved keys', () => {
+    const reserved = [
+      'mail_stop',
+      'mail_stop_origin',
+      'mail_stop_at',
+      'mail_stop_by',
+      'mail_stop_removed_at',
+      'mail_stop_removed_by',
+      'mail_stop_removed_reason',
+      'mail_stop_removed_consent_id',
+      'privacy_objection',
+      'privacy_objection_origin',
+      'privacy_objection_at',
+      'privacy_objection_by',
+      'privacy_objection_removed_at',
+      'privacy_objection_removed_by',
+      'privacy_objection_removed_reason',
+      'privacy_objection_removed_consent_id',
+    ];
+
+    beforeAll(async () => {
+      await basePrisma.tenant.update({
+        where: { id: tenantAId },
+        data: { custom_fields_enabled: true },
+      });
+    });
+
+    afterAll(async () => {
+      await prismaA.customFieldDefinition.deleteMany({
+        where: { tenant_id: tenantAId, key: { in: reserved } },
+      });
+    });
+
+    it('WHEN ADMIN creates a field with a reserved key THEN API returns 422 and nothing is stored', async () => {
+      for (const key of reserved) {
+        const res = await request(app.getHttpServer())
+          .post('/api/custom-fields/definitions')
+          .set(auth(adminToken))
+          .send({
+            entity: 'CUSTOMER',
+            key,
+            label: 'Werbesperre',
+            type: 'BOOLEAN',
+            purpose: 'Test',
+          })
+          .expect(422);
+        expect(res.body.code).toBe('CUSTOM_FIELD_KEY_RESERVED');
+      }
+      await expect(
+        prismaA.customFieldDefinition.count({
+          where: { tenant_id: tenantAId, key: { in: reserved } },
+        }),
+      ).resolves.toBe(0);
+    });
+
+    it('WHEN an existing reserved-key field is saved on a customer THEN flags and history stay and the list reports it', async () => {
+      const flags = {
+        mail_stop: true,
+        mail_stop_origin: 'PERSON',
+        mail_stop_at: '2026-01-02T03:04:05.000Z',
+        privacy_objection_removed_at: '2026-02-03T04:05:06.000Z',
+        privacy_objection_removed_reason: 'Widerruf',
+      };
+      await prismaA.customFieldDefinition.createMany({
+        data: Object.keys({ ...flags, privacy_objection: true }).map((key) => ({
+          tenant_id: tenantAId,
+          entity: 'CUSTOMER' as const,
+          key,
+          label: key,
+          type:
+            key === 'mail_stop' || key === 'privacy_objection'
+              ? ('BOOLEAN' as const)
+              : ('TEXT' as const),
+          purpose: 'Altbestand',
+        })),
+      });
+      const customer = await prismaA.customer.create({
+        data: {
+          tenant_id: tenantAId,
+          first_name: 'Rosa',
+          last_name: 'Reserviert',
+          type: 'PRIVATE',
+          custom_fields: flags,
+        },
+      });
+
+      await request(app.getHttpServer())
+        .patch(`/api/customers/${customer.id}`)
+        .set(auth(adminToken))
+        .send({
+          custom_fields: {
+            mail_stop: false,
+            mail_stop_origin: 'IMPORT',
+            mail_stop_at: '',
+            privacy_objection: true,
+            privacy_objection_removed_at: null,
+            privacy_objection_removed_reason: 'geändert',
+          },
+        })
+        .expect(200);
+
+      const stored = await prismaA.customer.findFirstOrThrow({
+        where: { id: customer.id, tenant_id: tenantAId },
+        select: { custom_fields: true },
+      });
+      expect(stored.custom_fields).toEqual(flags);
+
+      const list = await request(app.getHttpServer())
+        .get('/api/custom-fields/definitions?entity=CUSTOMER')
+        .set(auth(adminToken))
+        .expect(200);
+      const marked = (list.body as { key: string; reserved_key: boolean }[])
+        .filter((definition) => definition.reserved_key)
+        .map((definition) => definition.key)
+        .sort();
+      expect(marked).toEqual(
+        [...Object.keys(flags), 'privacy_objection'].sort(),
+      );
+    });
+  });
+
   describe('AUT-1477 reorder definitions', () => {
     const createDef = async (entity: string, label: string) => {
       const res = await request(app.getHttpServer())

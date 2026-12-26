@@ -61356,6 +61356,10 @@
           "show_as_column": {
             "type": "boolean"
           },
+          "reserved_key": {
+            "type": "boolean",
+            "description": "The key is reserved by the system: values are no longer saved, create a replacement field."
+          },
           "sort_order": {
             "type": "number"
           },
@@ -61380,6 +61384,7 @@
           "archived",
           "searchable",
           "show_as_column",
+          "reserved_key",
           "sort_order",
           "createdAt",
           "updatedAt"
