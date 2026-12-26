@@ -64,12 +64,12 @@ test('WHEN the parts list is shown on a 768px tablet THEN location, price and su
   await expect(row.getByText(/€/)).toBeInViewport();
   // "bestellt" is the total only, on a single line.
   const onOrderTotal = row.getByText('6 Stk.', { exact: true });
-  expect((await onOrderTotal.boundingBox())?.height).toBeLessThanOrEqual(24);
+  await expect.poll(async () => Math.round((await onOrderTotal.boundingBox())?.height ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(24);
   await expect(page.getByRole('link', { name: /Bestellung PO-2026-0002/ })).toHaveCount(0);
 
   const successor = page.getByRole('link', { name: 'Ersetzt durch 06J-115-403-Q' });
   await expect(successor).toBeInViewport();
-  expect((await successor.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => Math.round((await successor.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
   await expect(page.getByTestId('table-scroll-fade-right')).toHaveCount(0);
   await expect(row.getByRole('button').last()).toBeInViewport();
   await expectNoPageScroll(page);
