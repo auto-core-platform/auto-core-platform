@@ -94088,7 +94088,7 @@
               "OTHER",
               "ABSENT"
             ],
-            "description": "Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy)."
+            "description": "Kind of absence. In the team list, roles without leave-management rights see every colleague booking as ABSENT (privacy); their own bookings keep the type."
           },
           "minutesCharged": {
             "type": "number",
