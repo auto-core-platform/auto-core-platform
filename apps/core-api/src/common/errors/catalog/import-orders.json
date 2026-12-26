@@ -102,8 +102,8 @@
     "note": "AUT-631: open workshop orders."
   },
   "IMPORT_ORDER_LINE_NEGATIVE": {
-    "en": "Negative lines are not possible on an order. Enter the credit or discount in ACP.",
-    "de": "Negative Positionen sind in einem Auftrag nicht möglich. Bitte erfassen Sie die Gutschrift oder den Rabatt in ACP.",
+    "en": "Only a fee line the customer pays may be negative, without discount or split. Put the minus on the price, not the quantity.",
+    "de": "Negativ darf nur eine Gebührenposition sein, die der Kunde zahlt, ohne Rabatt und Aufteilung. Das Minus gehört zum Preis, nicht zur Menge.",
     "public": true,
     "note": "AUT-631: open workshop orders."
   },

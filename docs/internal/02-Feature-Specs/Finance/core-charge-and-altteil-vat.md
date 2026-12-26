@@ -1,0 +1,85 @@
+---
+title: "Core Charge (Pfand) and Altteil VAT Lines"
+date: "2026-12-26"
+module: Finance
+status: draft
+status-note: "implemented in AUT-644 from legal memo 09 (research, not tax advice); tax adviser confirmation open (AUT-4493)"
+linear-issue: "https://linear.app/auto-core-platform/issue/AUT-644"
+---
+# Core charge (Pfand) and Altteil VAT lines (AUT-644)
+
+The rules implement legal memo 09. That memo is research, not legal or tax advice: a tax adviser confirms the
+treatment before a business relies on it. Every rule keys off the country of the **legal entity** that issues the
+invoice, never the customer's.
+
+## Data
+
+| Where | Field | Meaning |
+|---|---|---|
+| Workshop line, invoice item | `line_kind` | `STANDARD` (null), `PART_EXCHANGE`, `CORE_CHARGE`, `CORE_REFUND`, `BATTERY_DEPOSIT`, `ALTTEIL_VAT`, `CORE_VALUE_AT` |
+| Workshop line, invoice item | `linked_line_id` | the part line a core or deposit line belongs to |
+| Workshop line, invoice item | `core_value_net` | taxable value of an old part; its VAT is charged, the value is not |
+| Catalog item | `is_exchange_part`, `core_charge_net`, `is_starter_battery` | what makes a part propose a line |
+| Legal entity | `at_core_value_taxation` | AT only, default off |
+| Customer | `vat_flat_rate_farmer` | DE § 24 UStG: no automatic Altteil VAT |
+
+## All countries
+
+- Adding an exchange part by any path (catalog, quick entry, package, part request, mechanic request, direct
+  receipt, replacement article, position plan) proposes a linked `CORE_CHARGE` line with the VAT rate and tax code of the part line, never
+  VAT-free. The user deletes it when the old part is handed over at once. Removing or cancelling the part removes it.
+- A purchase replacement that moves a whole job line to another article removes the old article's core lines and
+  core value and proposes the core charge of the new one; undoing the replacement brings the old ones back.
+- Deposit lines follow the part quantity after line edits, staged returns, requisition releases, replacements and
+  their undo, and after restoring the approved extra-work limit.
+- A cancelled part (full staged return, requisition release, replacement) marks its linked lines cancelled, so
+  estimates, down payments, checkout, invoice checks and the invoice draft all leave them out; reviving the
+  part revives them. The line status check therefore allows `CANCELLED` on a `FEE` line that is linked to a part.
+- A refund is only a correction document for the original invoice and its `CORE_CHARGE` line: negative, at the
+  original rate, at most the open charged amount, titled "Rechnungskorrektur – Altteilrückgabe". A core returned
+  without such a link does not reduce VAT.
+- A margin-scheme invoice carries no core, deposit or Altteil VAT line (`MARGIN_SCHEME_CORE_LINE`).
+
+## Austria
+
+- No `ALTTEIL_VAT` line and no flat 10 % value.
+- With `at_core_value_taxation` on, a user may add a taxable "Wert Altteil (Tausch)" line. The amount is typed in;
+  no percentage is pre-filled.
+- A battery deposit is voluntary (amount typed in). No BattDG wording.
+
+## Germany
+
+- Each exchange part at 19 % gets an `ALTTEIL_VAT` line when the invoice draft is built (UStAE 10.5 Abs. 3): the
+  value is 10 % of the net list price before any rebate (material only), or the actual value entered on the line.
+  A goodwill split works out the value once and divides it by the customer share, so a split part line prints the
+  value without the percentage. It prints "zzgl. Umsatzsteuer 19 % auf den Wert des Altteils von EUR X (10 % von EUR Y)". The net total does not
+  change; only the tax is added to the gross total. The tax is stored separately (`core_tax` per rate).
+- Flat-rate farmers: no automatic line, the line editor shows "manuell mit Steuerberater klären".
+- A starter battery offers a EUR 7.50 gross deposit (6.30 net, 19 %) on its line. It is billed only when the user
+  adds it because no old battery came back. A battery that stays at the workshop, or is handed over inside a
+  vehicle, gets none.
+
+## Accounting export
+
+Mapping categories `core_charge`, `core_refund` and (DE) `altteil_vat` are required for export readiness once the
+tenant has exchange parts, starter batteries or core lines. The settings page always offers them, at every rate of
+the country, because a core charge can be put on any part line. Invoices without these lines export as before.
+
+## Not covered
+
+- Sales orders, counter sales and vehicle sales create no core lines.
+- Estimates show the core charge lines but not the German Altteil VAT, which is added with the invoice draft.
+- Open-order import creates no core lines.
+
+## E-invoice
+
+The `ALTTEIL_VAT` line is written as two lines: the value of the old part at 19 % and the same amount negative
+without tax (category `Z`). The net total stays and only the VAT remains. Tax adviser confirmation is open.
+
+## Tax-free cases (AUT-3330)
+
+- Intra-community supply, reverse charge, export and third-country service bill every line at 0 %. The draft keeps
+  its `ALTTEIL_VAT` line, but preview, snapshot and issued invoice leave it out, because its text states 19 % German
+  VAT on the old part. Switching back to the domestic case bills it again.
+- A deposit is booked to the account of the tax case. No separate refund account is frozen, so the Altteil return
+  correction uses the same account and tax code as the charge, and no `core_refund` mapping at 0 % is needed.

@@ -331,8 +331,8 @@
     "public": true
   },
   "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": {
-    "en": "Order {{orderNumber}}: employee is not a mechanic. Board refreshed.",
-    "de": "Auftrag {{orderNumber}}: Mitarbeiter ist kein Mechaniker. Board aktualisiert.",
+    "en": "Order {{orderNumber}}: employee is not plannable. Board refreshed.",
+    "de": "Auftrag {{orderNumber}}: Mitarbeiter ist nicht planbar. Board aktualisiert.",
     "public": true
   },
   "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": {
@@ -986,6 +986,55 @@
   "WORKSHOP_PAYER_REFERENCE_OVERRIDE_FORBIDDEN": {
     "en": "Only owner or admin can issue without these numbers.",
     "de": "Ohne diese Nummern dürfen nur Inhaber oder Admin ausstellen.",
+    "public": true
+  },
+  "WORKSHOP_DEDUCTION_ACCOUNT_REQUIRED": {
+    "en": "Choose a revenue account for the deduction.",
+    "de": "Bitte ein Erlöskonto für den Abzug wählen.",
+    "public": true,
+    "note": "AUT-4378: deduction line."
+  },
+  "WORKSHOP_DEDUCTION_LINE_INVALID": {
+    "en": "Only a free-text deduction line may be negative, without a discount.",
+    "de": "Nur ein Abzug als Freitext darf negativ sein, ohne Rabatt.",
+    "public": true,
+    "note": "AUT-4378: deduction line."
+  },
+  "WORKSHOP_DEDUCTION_REASON_REQUIRED": {
+    "en": "Enter a reason for the deduction.",
+    "de": "Bitte einen Grund für den Abzug eingeben.",
+    "public": true,
+    "note": "AUT-4378: deduction line."
+  },
+  "WORKSHOP_INVOICE_BELOW_ZERO": {
+    "en": "The deductions are higher than the rest of the invoice. The invoice total must not be below 0.00.",
+    "de": "Die Abzüge sind höher als der Rest der Rechnung. Der Rechnungsbetrag darf nicht unter 0,00 liegen.",
+    "public": true,
+    "note": "AUT-4378: deduction line."
+  },
+  "CORE_AMOUNT_REQUIRED": {
+    "en": "Enter a net amount.",
+    "de": "Bitte einen Nettobetrag eingeben.",
+    "public": true
+  },
+  "CORE_VALUE_AT_NOT_ENABLED": {
+    "en": "The core value line is not enabled.",
+    "de": "Die Position „Wert Altteil“ ist nicht aktiviert.",
+    "public": true
+  },
+  "CORE_LINE_EXISTS": {
+    "en": "This part already has such a line.",
+    "de": "Zu diesem Teil gibt es diese Position bereits.",
+    "public": true
+  },
+  "CORE_LINE_NOT_EXCHANGE_PART": {
+    "en": "The line is not an exchange part.",
+    "de": "Die Position ist kein Austauschteil.",
+    "public": true
+  },
+  "ALTTEIL_VAT_NOT_APPLICABLE": {
+    "en": "VAT on the old part applies in Germany only.",
+    "de": "Umsatzsteuer auf das Altteil gibt es nur in Deutschland.",
     "public": true
   }
 }

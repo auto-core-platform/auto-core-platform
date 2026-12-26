@@ -3,7 +3,7 @@ title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
-status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), no payment yet"
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489); the check for an unclosed earlier day comes with slice 5"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -13,7 +13,7 @@ tags: [feature-spec, finance, cash-register, germany]
 
 ## Summary
 
-ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; only slice 1 and the slice 2 adapter are implemented.
+ACP is the cash register of a German site. Cash and card payments are recorded in ACP, signed by a cloud TSE (fiskaly SIGN DE V2) and closed every day. No register device and no second register product. Decision, law and open expert questions: [ADR-0057](../../01-ADR/2026-12-24-german-cash-register.md). Austria uses the same register with other signing rules: [Austrian spec](austrian-cash-register.md). Status: accepted on 2026-12-25 before the review by a tax adviser; slice 1, the slice 2 adapter and slice 3 are implemented.
 
 ## User Stories
 

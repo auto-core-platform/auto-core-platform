@@ -60,6 +60,12 @@
   let letterhead = d.branding.letterhead
   set text(font: "Noto Sans", fallback: false, size: 9pt, lang: d.locale)
   set par(leading: 4pt)
+  // Receipt paper has no header, footer or watermark; its length follows the content.
+  if d.at("page", default: none) == "receipt-80" {
+    set page(width: 80mm, height: auto, margin: (x: 4mm, top: 4mm, bottom: 8mm))
+    set text(size: 8pt)
+    body
+  } else {
   set page(
     paper: "a4",
     margin: if letterhead { (x: 16mm, top: 34mm, bottom: 28mm) } else { (x: 16mm, top: 16mm, bottom: 22mm) },
@@ -98,4 +104,5 @@
     },
   )
   body
+  }
 }

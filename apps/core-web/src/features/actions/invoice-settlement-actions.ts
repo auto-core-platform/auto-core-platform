@@ -89,3 +89,33 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
   }
   return { record, reconcile, cancel, recordTransfer, payoutCredit, offsetCredit, printWriteOffReceipt, reverseSettlement }
 }
+
+/** AUT-4489: the German register. The dialogs ask for everything, so the palette only opens them. */
+export function createRegisterPaymentActions(t: TFunction<'finance'>) {
+  const takeRegisterPayment: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceTakeRegisterPayment,
+    kind: 'run',
+    label: t('register.take'),
+    isAllowed: (access) => can(access, 'cash_register.payment.take'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  const correctRegisterPayment: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceCorrectRegisterPayment,
+    kind: 'run',
+    label: t('register.correct'),
+    isAllowed: (access) => can(access, 'cash_register.payment.correct'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  const printRegisterReceipt: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoicePrintRegisterReceipt,
+    kind: 'run',
+    label: t('register.receipt.printThermal'),
+    icon: Printer,
+    isAllowed: (access) => can(access, 'cash_register.receipt.reprint'),
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  return { takeRegisterPayment, correctRegisterPayment, printRegisterReceipt }
+}

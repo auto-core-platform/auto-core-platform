@@ -883,3 +883,28 @@ describe("AUT-3986: gross-priced lines add up to the agreed amount", () => {
     expect(result.current.checkoutGrossTotal).toBe(340.5);
   });
 });
+
+describe("useWorkshopCalculations — deduction line (AUT-4378)", () => {
+  const task: WorkshopTask = {
+    ...singleTask,
+    lineItems: [
+      { id: "l-lab", type: "LABOR", itemNo: "LAB", description: "Labor", qty: 1, unitPrice: 200 },
+      { id: "l-ded", type: "FEE", itemNo: "DED", description: "Bonus card", qty: 1, unitPrice: -20, grossUnitPrice: -23.8 },
+    ],
+  };
+
+  it("lowers the task total, the checkout net and the gross", () => {
+    const { result } = renderHook(() =>
+      useWorkshopCalculations({
+        ...defaultInput,
+        orderTasks: [task],
+        vatRates: { PART: "19.00", LABOR: "19.00", FEE: "19.00" },
+      }),
+    );
+
+    expect(calculateTaskRawTotals(task)).toMatchObject({ fees: -20, total: 180 });
+    expect(result.current.checkoutNetTotal).toBe(180);
+    expect(result.current.checkoutDiscountTotal).toBe(0);
+    expect(result.current.checkoutGrossTotal).toBe(214.2);
+  });
+});

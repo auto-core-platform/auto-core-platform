@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  InvoiceLineKind,
   InvoiceStatus,
   InvoiceTaxCase,
   InvoiceTaxMode,
@@ -411,6 +412,17 @@ export class InvoiceSnapshotCommitService {
           ...(taxCase
             ? { tax_rate: 0, tax_reason: null, gross_unit_price: null }
             : {}),
+        },
+      });
+    }
+
+    // AUT-644: a tax-free document has no Altteil VAT line (see withTaxCaseRates), so it is not issued with one.
+    if (taxCase) {
+      await tx.invoiceItem.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          invoice_id: invoiceId,
+          line_kind: InvoiceLineKind.ALTTEIL_VAT,
         },
       });
     }

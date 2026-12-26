@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import type { TestingModuleBuilder } from '@nestjs/testing';
 import { TenantMemberRole } from '@prisma/client';
 import { AuthService } from '../../src/auth/auth.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
@@ -21,8 +22,9 @@ export async function setupAccountingInvoiceSuite(
   label: string,
   // DE for suites that run the DATEV export, which only takes German entities.
   countryIso: 'AT' | 'DE' = 'AT',
+  configureModule?: (builder: TestingModuleBuilder) => TestingModuleBuilder,
 ) {
-  const app: INestApplication = await createE2eApp(undefined, {
+  const app: INestApplication = await createE2eApp(configureModule, {
     productionErrorFilter: true,
   });
   const prisma = app.get<PrismaService>(PrismaService);

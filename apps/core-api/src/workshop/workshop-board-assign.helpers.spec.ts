@@ -128,3 +128,29 @@ describe('assertAssignableBoardResources rejection codes (AUT-1871)', () => {
     expect((error as NotFoundException).getResponse()).toMatchObject({ code });
   });
 });
+
+describe('assertAssignableBoardResources plannable setting (AUT-3066)', () => {
+  function employeeTx(role: string, plannable: boolean) {
+    const tx = txWith([]);
+    tx.employee.findFirst.mockResolvedValue({
+      id: 'm1',
+      role,
+      plannable,
+      is_active: true,
+      workSchedules: [],
+    });
+    return tx;
+  }
+
+  it('accepts an apprentice switched to plannable', async () => {
+    await expect(
+      assign(employeeTx('APPRENTICE', true), 'm1'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('rejects a mechanic switched off with 422', async () => {
+    await expect(
+      assign(employeeTx('MECHANIC', false), 'm1'),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+});

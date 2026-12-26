@@ -16,10 +16,13 @@ import { getErrorMessage } from '@/lib/error-utils'
 export function InventoryReverseDialog({
   itemId,
   targetId,
+  isReceipt = false,
   onClose,
 }: {
   itemId?: string
   targetId: string | null
+  /** A manual goods receipt instead of a stock adjustment. */
+  isReceipt?: boolean
   onClose: () => void
 }) {
   const { t } = useTranslation(['inventory', 'common'])
@@ -40,7 +43,7 @@ export function InventoryReverseDialog({
     <AlertDialog open={Boolean(targetId)} onOpenChange={(next) => { if (!next) onClose() }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('ledger.reverseConfirmTitle')}</AlertDialogTitle>
+          <AlertDialogTitle>{t(isReceipt ? 'ledger.reverseReceiptTitle' : 'ledger.reverseConfirmTitle')}</AlertDialogTitle>
           <AlertDialogDescription>{t('ledger.reverseConfirmDescription')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

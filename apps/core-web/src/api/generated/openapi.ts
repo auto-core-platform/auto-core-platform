@@ -3618,6 +3618,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/notices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningNoticePdfController_download"];
+        put?: never;
+        post: operations["DunningNoticePdfController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -5197,6 +5213,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/deduction-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Revenue accounts for a deduction line on a workshop order */
+        get: operations["WorkshopController_listDeductionAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/tasks": {
         parameters: {
             query?: never;
@@ -5295,6 +5328,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a core charge, battery deposit or core value line to a part */
+        post: operations["WorkshopController_addCoreLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** DE: actual core value of an exchange part line */
+        patch: operations["WorkshopController_setCoreValue"];
         trace?: never;
     };
     "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/issue": {
@@ -14026,6 +14093,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/register-payments/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Registers and open invoices of the customer */
+        get: operations["RegisterPaymentController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Register entries of an invoice */
+        get: operations["RegisterPaymentController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/registers/{registerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a payment (TSE recording starts) */
+        post: operations["RegisterPaymentController_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Money taken: book and sign */
+        post: operations["RegisterPaymentController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dialog closed without payment */
+        post: operations["RegisterPaymentController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct a payment by a counter entry */
+        post: operations["RegisterPaymentController_correct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/receipt/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receipt PDF; printed again it says "Kopie" */
+        post: operations["RegisterPaymentController_print"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/register-payments/{movementId}/receipt/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Electronic receipt, not taken, printer broken */
+        post: operations["RegisterPaymentController_offer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -15689,6 +15892,9 @@ export interface components {
             unit: string;
             brand_id?: number | null;
             revenue_group_id?: number | null;
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            is_starter_battery?: boolean;
             /** Format: int64 */
             revision: number;
         };
@@ -15697,6 +15903,11 @@ export interface components {
             name: string;
             cost_price: number;
             retail_price: number;
+            /** @description Exchange part (Austauschteil): a core charge line is proposed. */
+            is_exchange_part?: boolean;
+            /** @description Net core charge (Pfand) per unit; null clears it. */
+            core_charge_net?: number | null;
+            is_starter_battery?: boolean;
             /**
              * @description Unit of measure; omitted keeps the current unit.
              * @enum {string}
@@ -15840,6 +16051,11 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             revenue_group_id?: number | null;
+            /** @description AUT-644: set only if true. */
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            /** @description AUT-644: set only if true. */
+            is_starter_battery?: boolean;
             /** @description Vendors supplying the brand; only set when notVendorId is used. */
             brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
@@ -15920,6 +16136,9 @@ export interface components {
             unit: string;
             brand_id?: number | null;
             revenue_group_id?: number | null;
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            is_starter_battery?: boolean;
             /** Format: int64 */
             revision: number;
         };
@@ -15940,6 +16159,11 @@ export interface components {
             brand: string;
             brand_id?: number | null;
             revenue_group_id?: number | null;
+            /** @description AUT-644: set only if true. */
+            is_exchange_part?: boolean;
+            core_charge_net?: string | null;
+            /** @description AUT-644: set only if true. */
+            is_starter_battery?: boolean;
             /** @description Vendors supplying the brand; only set when notVendorId is used. */
             brand_vendors?: components["schemas"]["InventoryBrandVendorDto"][];
             price: number;
@@ -15968,6 +16192,11 @@ export interface components {
             superseded_by?: components["schemas"]["InventorySuccessorRefDto"] | null;
         };
         CreateInventoryItemDto: {
+            /** @description Exchange part (Austauschteil): a core charge line is proposed. */
+            is_exchange_part?: boolean;
+            /** @description Net core charge (Pfand) per unit; null clears it. */
+            core_charge_net?: number | null;
+            is_starter_battery?: boolean;
             /**
              * @description Unit of measure; defaults to pcs.
              * @default pcs
@@ -17497,6 +17726,7 @@ export interface components {
             representatives?: string | null;
             payment_terms_days: number;
             payment_terms_text?: string | null;
+            at_core_value_taxation: boolean;
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -17719,6 +17949,8 @@ export interface components {
             paymentTermsText?: string;
             /** @description Months loaner driver data is kept after the return; null = country default (AT 13, DE 12). */
             loanerDriverRetentionMonths?: number | null;
+            /** @description AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off. */
+            atCoreValueTaxation?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;
@@ -18324,6 +18556,7 @@ export interface components {
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
             is_warranty_payer?: boolean;
+            vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             address_street?: string | null;
@@ -19371,6 +19604,8 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
+            vat_flat_rate_farmer?: boolean;
             /** @description AUT-4587: offered first as payer of warranty and goodwill work. */
             is_warranty_payer?: boolean;
             /** @description As payer, this customer wants an order number (AUT-4588). */
@@ -19536,6 +19771,7 @@ export interface components {
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
             is_warranty_payer?: boolean;
+            vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             custom_fields?: {
@@ -19585,6 +19821,8 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser). */
+            vat_flat_rate_farmer?: boolean;
             /** @description AUT-4587: offered first as payer of warranty and goodwill work. */
             is_warranty_payer?: boolean;
             /** @description As payer, this customer wants an order number (AUT-4588). */
@@ -19784,6 +20022,8 @@ export interface components {
             archived: boolean;
             searchable: boolean;
             show_as_column: boolean;
+            /** @description The key is reserved by the system: values are no longer saved, create a replacement field. */
+            reserved_key: boolean;
             sort_order: number;
             /** Format: date-time */
             createdAt: string;
@@ -20417,6 +20657,13 @@ export interface components {
         };
         CancelDunningNoticeDto: {
             reason: string;
+        };
+        DunningNoticePdfDto: {
+            noticeId: string;
+            /** @enum {string} */
+            status: "PENDING" | "READY";
+            sha256: string | null;
+            generatedAt: string | null;
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
@@ -22875,6 +23122,7 @@ export interface components {
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
             is_warranty_payer?: boolean;
+            vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
             address_street?: string | null;
@@ -23230,8 +23478,17 @@ export interface components {
             vin?: string | null;
             plate?: string | null;
         };
+        /** @enum {string} */
+        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         WorkshopTaskLineItemResponseDto: {
             id: string;
+            /**
+             * @description AUT-644: core, deposit and exchange-part lines.
+             * @enum {string|null}
+             */
+            line_kind?: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT" | null;
+            linked_line_id?: string | null;
+            core_value_net?: string | null;
             /** @enum {string} */
             type: "LABOR" | "PART" | "FEE";
             itemNo: string;
@@ -23298,8 +23555,18 @@ export interface components {
             packageGroupId?: string | null;
             /** @description ACP added this standard fee line and nobody changed it since. */
             standardFeeAuto?: boolean;
+            lineKind?: components["schemas"]["InvoiceLineKind"];
+            linkedLineId?: string;
+            /** @description AUT-644: the article is a starter battery. */
+            starterBattery?: boolean;
+            /** @description AUT-644: actual core value entered for the line (DE). */
+            coreValueNet?: number;
             /** @description Standard fee behind a fee line. */
             standardFeeId?: string;
+            /** @description Reason of a deduction line (negative price). */
+            deductionReason?: string;
+            /** @description Revenue account (group name) of a deduction line. */
+            revenueAccountName?: string;
         };
         WorkshopTaskResponseDto: {
             id: string;
@@ -23336,6 +23603,12 @@ export interface components {
             vehicleLabel: string | null;
             /** @description AUT-3778: name and number of the request when either differs from the order customer. */
             requester: components["schemas"]["WorkshopOrderBookingRequesterDto"] | null;
+        };
+        WorkshopCoreLineSettingsDto: {
+            /** @enum {string} */
+            country: "AT" | "DE";
+            coreValueAt: boolean;
+            flatRateFarmer: boolean;
         };
         WorkshopInvoiceCreditNoteDto: {
             id: string;
@@ -23502,6 +23775,8 @@ export interface components {
             onlineBookingRequest?: components["schemas"]["WorkshopOrderOnlineBookingRequestDto"] | null;
             /** @description VAT rates a line of this order may carry, by the country of its site (order detail). */
             allowedTaxRates?: number[];
+            /** @description AUT-644: which core and Altteil lines the order may offer. */
+            coreLineSettings?: components["schemas"]["WorkshopCoreLineSettingsDto"];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
             /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
             invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
@@ -23743,6 +24018,11 @@ export interface components {
             /** @enum {string} */
             status: "COMPLETED";
         };
+        WorkshopDeductionAccountDto: {
+            id: number;
+            name: string;
+            accountNumber: string;
+        };
         CreateWorkshopTaskDto: {
             title: string;
         };
@@ -23812,6 +24092,19 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        AddWorkshopCoreLineDto: {
+            /** @enum {string} */
+            kind: "CORE_CHARGE" | "BATTERY_DEPOSIT" | "CORE_VALUE_AT";
+            /** @description Net amount per unit. Never prefilled for CORE_VALUE_AT; optional where a default exists. */
+            amountNet?: number;
+        };
+        WorkshopCoreLineResponseDto: {
+            id: string;
+        };
+        SetWorkshopCoreValueDto: {
+            /** @description DE: actual net core value of the line; null goes back to 10 % of the net list price. */
+            coreValueNet: number | null;
         };
         UndoIssuePartLineDto: {
             /**
@@ -24041,6 +24334,7 @@ export interface components {
              * @example 1.5
              */
             qty: number;
+            /** @description Negative only on a free-text FEE line (deduction). */
             unitPrice: number;
             /** @description Gross unit price including VAT. Overrides unitPrice. Send null to switch to net pricing. */
             grossUnitPrice?: number | null;
@@ -24052,6 +24346,10 @@ export interface components {
             taxRate?: number;
             /** @description Reason for 0 % VAT, printed on the invoice. */
             taxReason?: string | null;
+            /** @description Why a deduction line is given; required for a new one. */
+            deductionReason?: string;
+            /** @description Revenue group (account) of a deduction line; required for a new one. */
+            revenueGroupId?: number;
             /** Format: uuid */
             laborOperationId?: string;
             /** @description LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it. */
@@ -29843,6 +30141,8 @@ export interface components {
             id: string;
             name: string;
             role: components["schemas"]["EmployeeRole"];
+            /** @description Effective workshop plannability. */
+            plannable: boolean;
             isActive: boolean;
             sortOrder: number;
             /**
@@ -29940,6 +30240,8 @@ export interface components {
         CreateEmployeeDto: {
             name: string;
             role: components["schemas"]["EmployeeRole"];
+            /** @description Plannable in the workshop (board, planner, capacity). Default: mechanics only. */
+            plannable?: boolean;
             isActive?: boolean;
             sortOrder?: number;
             /**
@@ -29978,13 +30280,15 @@ export interface components {
         UpdateEmployeeDto: {
             name?: string;
             role?: components["schemas"]["EmployeeRole"];
+            /** @description Plannable in the workshop (board, planner, capacity). Default: mechanics only. */
+            plannable?: boolean;
             isActive?: boolean;
             /**
              * Format: uuid
-             * @description Only with isActive=false or a role change away from MECHANIC: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic assignment. Required for such a role change while open orders exist.
+             * @description Only with isActive=false or when the employee stops being plannable (role change or plannable=false): hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this active plannable employee, or null to clear the mechanic assignment. Required for the latter while open orders exist.
              */
             reassignOpenOrdersTo?: string | null;
-            /** @description Only with isActive=false or a role change away from MECHANIC, instead of reassignOpenOrdersTo: one mechanic per site of the open orders. */
+            /** @description Only with isActive=false or when the employee stops being plannable, instead of reassignOpenOrdersTo: one plannable employee per site of the open orders. */
             reassignOpenOrdersBySite?: components["schemas"]["EmployeeSiteHandoverDto"][];
             /** @description Only with isActive=true (undo of a deactivation): give these orders back to the employee, if they are still open and still assigned to restoreFromMechanicId. */
             restoreOrderIds?: string[];
@@ -33859,6 +34163,111 @@ export interface components {
             /** @description Newest first. */
             data: components["schemas"]["CashApprovalDto"][];
             nextCursor: string | null;
+        };
+        RegisterPaymentRegisterDto: {
+            id: string;
+            name: string;
+            testEnvironment: boolean;
+            /** @description The last signature failed. */
+            tseDown: boolean;
+        };
+        RegisterPaymentInvoiceDto: {
+            id: string;
+            number: string;
+            date: string;
+            outstanding: string;
+            /** @description Cash already taken for this invoice. */
+            cashPaid: string;
+        };
+        RegisterPaymentOptionsDto: {
+            registers: components["schemas"]["RegisterPaymentRegisterDto"][];
+            customerName: string;
+            customerEmail: string | null;
+            invoices: components["schemas"]["RegisterPaymentInvoiceDto"][];
+        };
+        RegisterPaymentShareDto: {
+            invoiceId: string;
+            invoiceNumber: string;
+            amount: string;
+        };
+        RegisterPaymentDto: {
+            id: string;
+            number: number;
+            registerName: string;
+            /** @enum {string} */
+            state: "PENDING" | "SIGNED" | "UNSIGNED_TSE_FAILURE" | "CANCELLED" | "DRAFT";
+            createdAt: string;
+            invoices: components["schemas"]["RegisterPaymentShareDto"][];
+            total: string;
+            cash: string;
+            card: string;
+            change: string | null;
+            qrCodeData: string | null;
+            testEnvironment: boolean;
+            /** @description Set on a correction entry. */
+            isCorrection: boolean;
+            /** @description A correction of this entry exists. */
+            corrected: boolean;
+            /** @description A print or an electronic offer is recorded. */
+            receiptOffered: boolean;
+            printed: boolean;
+        };
+        RegisterPaymentListDto: {
+            data: components["schemas"]["RegisterPaymentDto"][];
+            usesRegister: boolean;
+            outstanding: string;
+            siteTimezone: string;
+            customerEmail: string | null;
+        };
+        OpenRegisterPaymentDto: {
+            idempotencyKey: string;
+            /** @description In the order shown. */
+            invoiceIds: string[];
+        };
+        RegisterPaymentOpenedDto: {
+            id: string;
+            number: number;
+            tseAvailable: boolean;
+        };
+        RegisterPaymentLineDto: {
+            invoiceId: string;
+            /** @example 119.00 */
+            amount: string;
+        };
+        LateEntryDto: {
+            /** @description Time written on the paper receipt. */
+            paperTime: string;
+            paperNumber: string;
+            outageStart: string;
+            outageEnd: string;
+            reason: string;
+        };
+        PayRegisterPaymentDto: {
+            lines: components["schemas"]["RegisterPaymentLineDto"][];
+            /** @example 119.00 */
+            cashAmount: string;
+            /** @example 0.00 */
+            cardAmount: string;
+            /** @description Cash handed over; change is computed. */
+            cashGiven?: string;
+            amlConfirmed?: boolean;
+            lateEntry?: components["schemas"]["LateEntryDto"];
+        };
+        CorrectRegisterPaymentDto: {
+            idempotencyKey: string;
+            reason: string;
+        };
+        PrintRegisterReceiptDto: {
+            /** @enum {string} */
+            format: "THERMAL" | "A4";
+        };
+        OfferRegisterReceiptDto: {
+            /** @enum {string} */
+            kind: "NOT_TAKEN" | "SCREEN" | "EMAIL" | "PRINTER_BROKEN";
+            /** @description Customer agrees to an electronic receipt. */
+            consent?: boolean;
+            /** @description Why the printer does not work. */
+            reason?: string;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -42018,6 +42427,48 @@ export interface operations {
             };
         };
     };
+    DunningNoticePdfController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    DunningNoticePdfController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticePdfDto"];
+                };
+            };
+        };
+    };
     ReceivablesController_list: {
         parameters: {
             query?: {
@@ -45029,6 +45480,25 @@ export interface operations {
             };
         };
     };
+    WorkshopController_listDeductionAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDeductionAccountDto"][];
+                };
+            };
+        };
+    };
     WorkshopController_createTask: {
         parameters: {
             query?: never;
@@ -45189,6 +45659,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_addCoreLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWorkshopCoreLineDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCoreLineResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_setCoreValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopCoreValueDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCoreLineResponseDto"];
+                };
             };
         };
     };
@@ -61076,6 +61600,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CashApprovalDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_options: {
+        parameters: {
+            query: {
+                invoiceId: string;
+            };
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentOptionsDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_list: {
+        parameters: {
+            query: {
+                invoiceId: string;
+            };
+            header?: never;
+            path: {
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentListDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenRegisterPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentOpenedDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayRegisterPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_correct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectRegisterPaymentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
+                };
+            };
+        };
+    };
+    RegisterPaymentController_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintRegisterReceiptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    RegisterPaymentController_offer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferRegisterReceiptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterPaymentDto"];
                 };
             };
         };

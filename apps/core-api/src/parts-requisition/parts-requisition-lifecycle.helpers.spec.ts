@@ -837,6 +837,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
           ]),
         },
         workshopTaskLineItem: {
+          findMany: jest.fn().mockResolvedValue([]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         workshopTask: {
@@ -873,6 +874,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
           ]),
         },
         workshopTaskLineItem: {
+          findMany: jest.fn().mockResolvedValue([]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         workshopTask: {
@@ -905,6 +907,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
           ]),
         },
         workshopTaskLineItem: {
+          findMany: jest.fn().mockResolvedValue([]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         workshopTask: {
@@ -989,6 +992,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
           findMany: jest.fn().mockResolvedValue([finalReservation]),
         },
         workshopTaskLineItem: {
+          findMany: jest.fn().mockResolvedValue([]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         workshopTask: {

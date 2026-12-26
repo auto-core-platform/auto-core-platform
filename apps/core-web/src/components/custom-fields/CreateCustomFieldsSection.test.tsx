@@ -53,6 +53,15 @@ describe('CreateCustomFieldsSection', () => {
     expect(screen.queryByTestId('custom-fields-create-vehicle')).not.toBeInTheDocument()
   })
 
+  it('AUT-4643: offers no input for a field with a reserved key', () => {
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({
+      data: [def({ key: 'mail_stop', label: 'Werbestopp', type: 'BOOLEAN', reserved_key: true })],
+    })
+    renderSection()
+    expect(screen.queryByTestId('custom-fields-create-vehicle')).not.toBeInTheDocument()
+  })
+
   it('emits typed values, leaves empty fields out and clears to undefined', () => {
     mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
     mockUseCustomFieldDefinitions.mockReturnValue({

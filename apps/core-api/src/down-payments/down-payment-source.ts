@@ -9,6 +9,7 @@ import {
   type Customer,
   type Vehicle,
 } from '@prisma/client';
+import { withoutLinesOfCancelledParts } from '../workshop/workshop-core-lines.js';
 import {
   loadDefaultRevenueGroups,
   revenueGroupColumns,
@@ -119,7 +120,8 @@ async function workshopOrder(
     throw orderClosed();
   }
   const lines = order.tasks.flatMap((task) =>
-    task.line_items
+    // AUT-644: a cancelled part's deposit is not billed, so it is no part of the base.
+    withoutLinesOfCancelledParts(task.line_items)
       .filter(
         (line) =>
           (line.cost_bearer ?? task.cost_bearer) === CostBearer.CUSTOMER,

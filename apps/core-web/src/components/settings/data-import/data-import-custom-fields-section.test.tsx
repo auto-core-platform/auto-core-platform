@@ -107,6 +107,19 @@ describe('DataImportCustomFieldsSection', () => {
     expect(container.firstChild).toBeNull()
   })
 
+  it('AUT-4643: does not offer a field with a reserved key as mapping target', async () => {
+    ;(customFieldsApi.useCustomFieldDefinitions as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [{ id: 'cf-stop', key: 'mail_stop', label: 'Werbestopp', type: 'BOOLEAN', reserved_key: true }],
+      isLoading: false,
+    })
+    renderSection()
+
+    fireEvent.click(screen.getByRole('combobox', { name: /Altsystem_Klasse/i }))
+
+    expect(await screen.findByRole('option', { name: cfCopy.createNew })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /Werbestopp/ })).not.toBeInTheDocument()
+  })
+
   it('Anti-criterion 1: prevents inline create when purpose is empty', async () => {
     renderSection()
 

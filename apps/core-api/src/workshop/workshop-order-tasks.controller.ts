@@ -46,6 +46,7 @@ import {
   WorkshopStagingTotesResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
+import { WorkshopDeductionAccountDto } from './dto/workshop-deduction-account.dto.js';
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
 import * as task from './workshop-task.service.js';
@@ -58,6 +59,12 @@ import {
   ApiWorkshopDeleteTaskResponses,
   ApiWorkshopOrderOkResponse,
 } from './workshop-orders.openapi-decorators.js';
+import { WorkshopCoreLineService } from './workshop-core-line.service.js';
+import {
+  AddWorkshopCoreLineDto,
+  SetWorkshopCoreValueDto,
+  WorkshopCoreLineResponseDto,
+} from './dto/workshop-core-line.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 
 @ApiTags('Workshop')
@@ -75,10 +82,21 @@ export class WorkshopOrderTasksController {
     private readonly partRequests: WorkshopPartRequestsService,
     private readonly partLineActions: WorkshopPartLineActionsService,
     private readonly laborEntries: WorkshopLaborEntryService,
+    private readonly coreLines: WorkshopCoreLineService,
   ) {}
 
   private logAction(action: string) {
     this.logger.debug(action);
+  }
+
+  @Get('deduction-accounts')
+  @ApiOperation({
+    operationId: 'WorkshopController_listDeductionAccounts',
+    summary: 'Revenue accounts for a deduction line on a workshop order',
+  })
+  @ApiOkResponse({ type: [WorkshopDeductionAccountDto] })
+  listDeductionAccounts() {
+    return this.taskService.listDeductionAccounts();
   }
 
   @Post('orders/:id/tasks')
@@ -158,6 +176,38 @@ export class WorkshopOrderTasksController {
     this.logAction('cancelPartRequest');
     await this.partLineActions.cancelRequest(lineItemId);
     return { id: lineItemId };
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/core-lines')
+  @ApiOperation({
+    operationId: 'WorkshopController_addCoreLine',
+    summary: 'Add a core charge, battery deposit or core value line to a part',
+  })
+  @ApiCreatedResponse({ type: WorkshopCoreLineResponseDto })
+  addCoreLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: AddWorkshopCoreLineDto,
+  ) {
+    this.logAction('addCoreLine');
+    return this.coreLines.addCoreLine(orderId, taskId, lineId, dto);
+  }
+
+  @Patch('orders/:orderId/tasks/:taskId/line-items/:lineId/core-value')
+  @ApiOperation({
+    operationId: 'WorkshopController_setCoreValue',
+    summary: 'DE: actual core value of an exchange part line',
+  })
+  @ApiOkResponse({ type: WorkshopCoreLineResponseDto })
+  setCoreValue(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: SetWorkshopCoreValueDto,
+  ) {
+    this.logAction('setCoreValue');
+    return this.coreLines.setCoreValue(orderId, taskId, lineId, dto);
   }
 
   @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/issue')

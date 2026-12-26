@@ -22,6 +22,7 @@ import {
 } from './open-workshop-order-import.payer.js';
 import { assertTaxRateAllowed } from './open-workshop-order-import.tax.js';
 import {
+  isDeductionRow,
   lineMappingKey,
   type OpenOrderLinePayload,
 } from './open-workshop-order-import.types.js';
@@ -81,6 +82,19 @@ function kindData(payload: OpenOrderLinePayload, context: OrderLineContext) {
   }
 }
 
+/** AUT-4378: the file has no reason column, so the text of the old system is the reason. */
+function deductionData(
+  payload: OpenOrderLinePayload,
+  context: OrderLineContext,
+) {
+  return isDeductionRow(payload)
+    ? {
+        deduction_reason: payload.description,
+        revenue_group_name: context.deductionAccount,
+      }
+    : {};
+}
+
 /** A part issued before the cutover is used up; a partly issued line goes on to the pick list for the rest. */
 function executionStatus(
   type: WorkshopLineItemType,
@@ -132,6 +146,7 @@ export function buildLineWrite(
     ...write,
     line: {
       ...kind,
+      ...deductionData(payload, context),
       id: randomUUID(),
       tenant_id: tenantId,
       workshop_task_id: task.id,

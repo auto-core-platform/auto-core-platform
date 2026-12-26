@@ -23,6 +23,7 @@ const dummyEmployee: Employee = {
   id: 'emp-1',
   name: 'Ada Lovelace',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
   sortOrder: 0,
   motherLanguageCode: 'en-US',
@@ -114,6 +115,7 @@ describe('useEmployeeTableActions pure helpers', () => {
           {
             name: '  ',
             role: 'MECHANIC',
+            plannable: true,
             sortOrder: '0',
             motherLanguageCode: '',
             hiredOn: '',
@@ -130,6 +132,7 @@ describe('useEmployeeTableActions pure helpers', () => {
           {
             name: 'Valid Name',
             role: 'MECHANIC',
+            plannable: true,
             sortOrder: '-1',
             motherLanguageCode: '',
             hiredOn: '',
@@ -213,6 +216,7 @@ describe('useEmployeeTableActions hook', () => {
         formState: {
           name: '',
           role: 'MECHANIC',
+          plannable: true,
           sortOrder: '0',
           motherLanguageCode: '',
           hiredOn: '',
@@ -406,6 +410,7 @@ describe('useEmployeeTableActions hook', () => {
         formState: {
           name: '',
           role: 'MECHANIC',
+          plannable: true,
           sortOrder: '0',
           motherLanguageCode: '',
           hiredOn: '',
@@ -492,6 +497,7 @@ describe('useEmployeeTableActions hook', () => {
         ...masterDraftFromEmployee(dummyEmployee),
         name: '  Ada L.  ',
         role: 'PARTS_CLERK',
+        plannable: false, // the form follows the new role's default
       })
     })
 
@@ -532,9 +538,9 @@ describe('useEmployeeTableActions hook', () => {
   })
 
 describe('useEmployeeTableActions role change away from mechanic (AUT-3050)', () => {
-  const toSales = { ...masterDraftFromEmployee(dummyEmployee), role: 'SALES' as const }
+  const toSales = { ...masterDraftFromEmployee(dummyEmployee), role: 'SALES' as const, plannable: false }
 
-  async function saveAsSales(mutateAsync: ReturnType<typeof vi.fn>, draft = toSales) {
+  async function saveAsSales(mutateAsync: ReturnType<typeof vi.fn>, draft: ReturnType<typeof masterDraftFromEmployee> = toSales) {
     const requestDeactivate = vi.fn()
     const requestRoleChange = vi.fn()
     const view = renderAccountHook(mutateAsync, vi.fn())
@@ -543,6 +549,30 @@ describe('useEmployeeTableActions role change away from mechanic (AUT-3050)', ()
     })
     return { ...view, requestDeactivate, requestRoleChange }
   }
+
+  it('AUT-3066: asks before plannable is switched off and saves it with the handover', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const off = { ...masterDraftFromEmployee(dummyEmployee), plannable: false }
+    const { result, requestRoleChange } = await saveAsSales(mutateAsync, off)
+    expect(requestRoleChange).toHaveBeenCalled()
+    expect(result.current.pendingUnplanOnly).toBe(true)
+    expect(mutateAsync).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.confirmRoleChange('emp-1', 'emp-2')
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { plannable: false, reassignOpenOrdersTo: 'emp-2' } })
+  })
+
+  it('AUT-3066: a mechanic who becomes a plannable apprentice is saved without the dialog', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    const apprentice = { ...masterDraftFromEmployee(dummyEmployee), role: 'APPRENTICE' as const, plannable: true }
+    const { requestRoleChange } = await saveAsSales(mutateAsync, apprentice)
+
+    expect(requestRoleChange).not.toHaveBeenCalled()
+    expect(mutateAsync).toHaveBeenCalledWith({ id: 'emp-1', data: { role: 'APPRENTICE', plannable: true } })
+  })
 
   it('asks first and saves the role together with the handover', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({})

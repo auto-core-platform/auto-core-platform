@@ -34,6 +34,9 @@ export function foldedNameWhere(
   };
 }
 
+/** Letters and digits the SKU form would drop: "öl" would shrink to "l" and match any SKU with an L. */
+const NON_ASCII_LETTER_OR_DIGIT = /(?![A-Za-z0-9])[\p{L}\p{M}\p{N}]/u;
+
 /** Parts search terms are capped (AUT-2386); longer or repeated (array) input is a 400. */
 export function assertInventorySearchLength(search: unknown): void {
   if (search === undefined) return;
@@ -53,7 +56,9 @@ export function inventoryTermWhere(
   folded = false,
 ): Prisma.CatalogItemWhereInput {
   const foldedName = folded ? foldedNameWhere(term) : null;
-  const normalized = normalizeIdentifier(term);
+  const normalized = NON_ASCII_LETTER_OR_DIGIT.test(term)
+    ? ''
+    : normalizeIdentifier(term);
   const literal = {
     contains: escapeLike(term),
     mode: 'insensitive' as const,

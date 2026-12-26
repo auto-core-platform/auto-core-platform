@@ -183,6 +183,24 @@ describe('customer merge (AUT-2821)', () => {
     ]);
   });
 
+  it('keeps the § 24 flag of either record (AUT-644)', () => {
+    const flagged = customer({ id: 's', vat_flat_rate_farmer: true });
+    const plain = customer({ id: 't', vat_flat_rate_farmer: false });
+
+    for (const [source, target] of [
+      [flagged, plain],
+      [plain, flagged],
+    ]) {
+      expect(
+        buildMergedCustomerData(
+          source,
+          target,
+          resolveFieldSources(source, target),
+        ).vat_flat_rate_farmer,
+      ).toBe(true);
+    }
+  });
+
   it('keeps the target unless only the source has a value', () => {
     const sources = resolveFieldSources(
       customer({ id: 's', phone: '+43 1', email: 's@example.com' }),

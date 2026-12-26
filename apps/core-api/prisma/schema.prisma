@@ -330,6 +330,7 @@ model Tenant {
   cash_movements                   CashMovement[]
   cash_movement_lines              CashMovementLine[]
   cash_movement_tenders            CashMovementTender[]
+  cash_receipt_events              CashReceiptEvent[]
   cash_closings                    CashClosing[]
   register_outages                 RegisterOutage[]
   standard_fees          StandardFee[]
@@ -783,6 +784,14 @@ enum CashTenderKind {
   CARD
 }
 
+enum CashReceiptEventKind {
+  PRINTED
+  NOT_TAKEN
+  SCREEN
+  EMAIL
+  PRINTER_BROKEN
+}
+
 enum CashClosingExportState {
   PENDING
   SENT
@@ -869,6 +878,8 @@ model LegalEntity {
   tenant_id                        String
   tenant                           Tenant                                @relation(fields: [tenant_id], references: [id])
   name                             String
+  /// AUT-644: AT only; allows a manual taxable "Wert Altteil (Tausch)" line.
+  at_core_value_taxation           Boolean                               @default(false)
   country_iso                      LegalEntityCountry
   is_active                        Boolean                               @default(true)
   address_street                   String?
@@ -1466,6 +1477,7 @@ model CashMovement {
   lines                 CashMovementLine[]
   tenders               CashMovementTender[]
   payments              Payment[]
+  receipt_events        CashReceiptEvent[]
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -1525,6 +1537,23 @@ model CashMovementTender {
 }
 
 /// AUT-4488: daily closing. Only the export state changes after it was written.
+/// AUT-4489: every print and electronic offer of a register receipt, with user and time.
+model CashReceiptEvent {
+  id          String               @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  movement_id String
+  movement    CashMovement         @relation(fields: [tenant_id, site_id, movement_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  kind        CashReceiptEventKind
+  user_id     String
+  user_name   String?
+  createdAt   DateTime             @default(now())
+
+  @@index([tenant_id, movement_id])
+  @@map("cash_receipt_events")
+}
+
 model CashClosing {
   id              String                 @id @default(uuid())
   tenant_id       String
@@ -2194,6 +2223,12 @@ model DunningNotice {
   cancel_reason       String?                 @db.VarChar(500)
   cancelled_by_user_id String?
   approved_by_user_id String?
+  /// AUT-1084: immutable PDF archive, written once by the first generation (DB trigger).
+  pdf_archive_bucket     String?
+  pdf_archive_key        String?
+  pdf_archive_generation String?
+  pdf_archive_sha256     String?                 @db.VarChar(64)
+  pdf_generated_at       DateTime?
   positions           DunningNoticePosition[]
   createdAt           DateTime                @default(now())
 
@@ -2467,6 +2502,11 @@ model CatalogItem {
   vendorArticles           VendorArticle[]
   catalogPriceHistories    CatalogPriceHistory[]
   inventoryValuations      InventoryValuation[]
+  /// AUT-644: exchange part (Austauschteil); a core charge is proposed with it.
+  is_exchange_part         Boolean                      @default(false)
+  /// AUT-644: net core charge (Pfand) per unit.
+  core_charge_net          Decimal?                     @db.Decimal(10, 2)
+  is_starter_battery       Boolean                      @default(false)
   revision                 BigInt                       @default(0)
   vehicle_sale_lines  VehicleSaleLine[]
   createdAt                DateTime                     @default(now())
@@ -3932,6 +3972,8 @@ model Customer {
   vehicle_order_documents        VehicleOrderDocument[]
   vehicle_order_customer_changes VehicleOrderCustomerChange[]
 
+  /// AUT-644: DE § 24 UStG; no automatic Altteil VAT.
+  vat_flat_rate_farmer Boolean @default(false)
   @@unique([tenant_id, id])
   @@index([tenant_id, email]) // tenant-scoped
   @@index([tenant_id])
@@ -6341,6 +6383,12 @@ model InvoiceItem {
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
   position            Int           @default(0)
 
+  /// AUT-644: null means STANDARD.
+  line_kind           InvoiceLineKind?
+  /// AUT-644: the invoice line this core/deposit/Altteil line belongs to (no FK: drafts recreate lines).
+  linked_line_id      String?
+  /// AUT-644: taxable core value of an ALTTEIL_VAT line; its tax is charged, the value is not.
+  core_value_net      Decimal?      @db.Decimal(10, 2)
   credit_note_items CreditNoteItem[]
 
   createdAt DateTime @default(now())
@@ -6824,6 +6872,8 @@ model Employee {
   phonetic_codes String[] @default([])
 
   role                       EmployeeRole
+  /// AUT-3066: plannable in the workshop; null = role default (mechanics only).
+  plannable                  Boolean?
   is_active                  Boolean                     @default(true)
   sort_order                 Int                         @default(0)
   mother_language_code       String?
@@ -8450,6 +8500,17 @@ enum LaborPauseReason {
   ATTENDANCE_PUNCH
 }
 
+/// AUT-644: what a workshop or invoice line is.
+enum InvoiceLineKind {
+  STANDARD
+  PART_EXCHANGE
+  CORE_CHARGE
+  CORE_REFUND
+  BATTERY_DEPOSIT
+  ALTTEIL_VAT
+  CORE_VALUE_AT
+}
+
 enum WorkshopLineItemType {
   LABOR
   PART
@@ -8626,6 +8687,8 @@ model WorkshopTaskLineItem {
   tax_rate                  Decimal?                         @db.Decimal(5, 2)
   /// AUT-4368: why the line has 0 % VAT; printed on the invoice.
   tax_reason                String?
+  /// AUT-4378: why a deduction line (free text, negative price) is given; set = deduction line.
+  deduction_reason          String?
   catalog_item_id           String?
   catalog_item              CatalogItem?                     @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   source_system             String?
@@ -8661,6 +8724,14 @@ model WorkshopTaskLineItem {
   standard_fee_auto         Boolean                          @default(false)
   /// AUT-4070: revenue group snapshot of a standard fee line, for the invoice.
   revenue_group_name        String?
+  /// AUT-644: null means STANDARD.
+  line_kind           InvoiceLineKind?
+  /// AUT-644: the exchange part or battery line a core/deposit line belongs to.
+  linked_line_id      String?
+  linked_line         WorkshopTaskLineItem?  @relation("LinkedCoreLine", fields: [tenant_id, linked_line_id], references: [tenant_id, id], onDelete: Cascade)
+  core_lines          WorkshopTaskLineItem[] @relation("LinkedCoreLine")
+  /// AUT-644: actual core value entered for the line (DE); overrides 10 % of the list price.
+  core_value_net      Decimal?               @db.Decimal(10, 2)
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
@@ -8682,6 +8753,7 @@ model WorkshopTaskLineItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([tenant_id, linked_line_id])
   @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
   @@index([labor_operation_id])
   @@index([catalog_item_id])
