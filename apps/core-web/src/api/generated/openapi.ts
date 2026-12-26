@@ -33540,6 +33540,10 @@ export interface components {
             createdAt: string;
             /** Format: email */
             createdByEmail?: string | null;
+            /** Format: uuid */
+            createdByUserId?: string | null;
+            /** @description True when the creator is deactivated in this tenant. The key keeps working (ADR-0026). */
+            createdByDeactivated: boolean;
             /** Format: date-time */
             lastUsedAt?: string | null;
             /** Format: date-time */
@@ -33587,6 +33591,10 @@ export interface components {
             createdAt: string;
             /** Format: email */
             createdByEmail?: string | null;
+            /** Format: uuid */
+            createdByUserId?: string | null;
+            /** @description True when the creator is deactivated in this tenant. The key keeps working (ADR-0026). */
+            createdByDeactivated: boolean;
             /** Format: date-time */
             lastUsedAt?: string | null;
             /** Format: date-time */

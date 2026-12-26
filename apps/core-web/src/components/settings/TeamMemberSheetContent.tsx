@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { MemberRoleField, MemberStatusToggle } from './team-member-confirm'
 
+import { MemberApiKeysNotice } from './MemberApiKeysNotice'
 import { MemberPaymentRight } from './MemberPaymentRight'
 import { MemberSitesSection } from './MemberSitesSection'
 import { getDisplayName, type TeamMemberAccess } from '@/access/team-member-access'
@@ -71,6 +72,8 @@ export function TeamMemberSheetContent({
           <StatusBadge status={member.isActive ? 'ACTIVE' : 'INACTIVE'} />
         )}
       </div>
+
+      <MemberApiKeysNotice member={member} />
 
       <MemberStatusToggle member={member} disabled={isPending || access.locked} onToggleActive={onToggleActive} />
     </div>

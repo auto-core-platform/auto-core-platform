@@ -54,14 +54,26 @@ type TenantApiKeyRow = {
   expires_at: Date | null;
   revoked_at: Date | null;
   replaced_by_key_id: string | null;
-  created_by: { email: string } | null;
+  created_by_user_id: string | null;
+  created_by: { email: string; memberships: { is_active: boolean }[] } | null;
   revoked_by: { email: string } | null;
 };
 
-const CREATOR_INCLUDE = {
-  created_by: { select: { email: true } },
-  revoked_by: { select: { email: true } },
-} as const;
+/** AUT-3522: the creator's membership is read for the caller's tenant only, to flag a locked creator. */
+function creatorInclude(tenantId: string) {
+  return {
+    created_by: {
+      select: {
+        email: true,
+        memberships: {
+          where: { tenant_id: tenantId },
+          select: { is_active: true },
+        },
+      },
+    },
+    revoked_by: { select: { email: true } },
+  } as const;
+}
 
 /**
  * Tenant API key management for OWNER and ADMIN sessions (ADR-0026). Keys are listed, created and
@@ -81,7 +93,7 @@ export class TenantApiKeyService {
 
     const rows = await this.prisma.tenantApiKey.findMany({
       where: { tenant_id: tenantId },
-      include: CREATOR_INCLUDE,
+      include: creatorInclude(tenantId),
       orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
     });
 
@@ -166,7 +178,7 @@ export class TenantApiKeyService {
           created_by_user_id: actorUserId,
           expires_at: expiresAt,
         },
-        include: CREATOR_INCLUDE,
+        include: creatorInclude(tenantId),
       });
 
       await this.audit.recordTenantMutation(
@@ -205,7 +217,7 @@ export class TenantApiKeyService {
 
     const existing = await this.prisma.tenantApiKey.findFirst({
       where: { id, tenant_id: tenantId },
-      include: CREATOR_INCLUDE,
+      include: creatorInclude(tenantId),
     });
     if (!existing) {
       throw new NotFoundException('API key not found.');
@@ -270,7 +282,7 @@ export class TenantApiKeyService {
           created_by_user_id: actorUserId,
           expires_at: expiresAt,
         },
-        include: CREATOR_INCLUDE,
+        include: creatorInclude(tenantId),
       });
 
       await this.audit.recordTenantMutation(
@@ -322,7 +334,7 @@ export class TenantApiKeyService {
 
     const existing = await this.prisma.tenantApiKey.findFirst({
       where: { id, tenant_id: tenantId },
-      include: CREATOR_INCLUDE,
+      include: creatorInclude(tenantId),
     });
     if (!existing) {
       throw new NotFoundException('API key not found.');
@@ -338,7 +350,7 @@ export class TenantApiKeyService {
       });
       const row = await tx.tenantApiKey.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
-        include: CREATOR_INCLUDE,
+        include: creatorInclude(tenantId),
       });
 
       // A concurrent request revoked the key first. Return its state without a second audit entry.
@@ -513,6 +525,9 @@ function toResponse(row: TenantApiKeyRow, now: Date): TenantApiKeyResponseDto {
     status: statusOf(row, now),
     createdAt: row.created_at,
     createdByEmail: row.created_by?.email ?? null,
+    createdByUserId: row.created_by_user_id,
+    createdByDeactivated:
+      row.created_by?.memberships.some((m) => !m.is_active) ?? false,
     lastUsedAt: row.last_used_at,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,

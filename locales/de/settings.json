@@ -676,6 +676,7 @@
     "searchPlaceholder": "API-Schlüssel suchen…",
     "emptyState": "Noch keine API-Schlüssel vorhanden. Legen Sie einen an, um eine Integration anzubinden.",
     "unknownCreator": "Unbekannter Ersteller",
+    "createdByLocked": "Angelegt von {{user}} (gesperrt)",
     "never": "Nie",
     "columns": {
       "name": "Name",
@@ -2060,6 +2061,12 @@
       "deactivate": "Mitglied deaktivieren",
       "reactivate": "Mitglied reaktivieren",
       "resendInvite": "Einladung erneut senden",
+      "apiKeys": {
+        "active_one": "Diese Person hat {{count}} aktiven API-Schlüssel angelegt.",
+        "active_other": "Diese Person hat {{count}} aktive API-Schlüssel angelegt.",
+        "loadFailed": "API-Schlüssel nicht prüfbar.",
+        "review": "Jetzt prüfen"
+      },
       "lock": {
         "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
         "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."

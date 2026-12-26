@@ -202,3 +202,52 @@ test.describe('Payment right for sales members (AUT-3326)', () => {
     await testInfo.attach('aut-3326-mechanic-no-payment-right-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
+
+test.describe('API keys of a locked person (AUT-3522)', () => {
+  const key = {
+    id: '5b1c2d3e-4f50-4a61-8b72-9c83d4e5f601',
+    name: 'Warehouse BI',
+    keyPrefix: 'acp_live_3f9a2c1b',
+    scopes: ['stock:read'],
+    status: 'ACTIVE',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    createdByEmail: 'tim@werkstatt.example',
+    createdByUserId: 'user-m-tech',
+    createdByDeactivated: false,
+    lastUsedAt: null,
+    expiresAt: null,
+    revokedAt: null,
+  }
+
+  test('WHEN the admin deactivates a person with a key THEN a hint leads to the marked key', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await openTeam(page)
+    let deactivated = false
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-api-keys'), (route) =>
+      route.fulfill(json({ data: [{ ...key, createdByDeactivated: deactivated }] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members/m-tech'), (route) => {
+      deactivated = true
+      return route.fulfill(json({ ...members[2], isActive: false }))
+    })
+
+    await openRow(page, 'Tim Test')
+    await page.getByRole('dialog').getByRole('button', { name: 'Mitglied deaktivieren' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Deaktivieren' }).click()
+
+    const hint = page.getByTestId('team-member-api-keys')
+    await expect(hint).toContainText('Diese Person hat 1 aktiven API-Schlüssel angelegt.')
+    await hint.scrollIntoViewIfNeeded()
+    await expect(hint).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('[data-sonner-toast]')).toHaveCSS('opacity', '1')
+    await testInfo.attach('aut-3522-deactivated-key-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await hint.getByRole('link', { name: 'Jetzt prüfen' }).click()
+
+    await expect(page).toHaveURL(/\/settings\/api-keys$/)
+    const creator = page.getByText('Angelegt von tim@werkstatt.example (gesperrt)')
+    await expect(creator).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-3522-key-of-locked-person-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+})

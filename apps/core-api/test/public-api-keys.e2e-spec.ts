@@ -123,6 +123,40 @@ describe('Public API keys (e2e, AUT-411)', () => {
   }
 
   describe('admin key management (OWNER and ADMIN)', () => {
+    it('keeps the key of a deactivated admin working and flags its creator in the list (AUT-3522)', async () => {
+      const leaver = await createMemberBearer(prisma, authService, tenantA, 'ADMIN');
+      const created = await request(app.getHttpServer())
+        .post('/tenant-api-keys')
+        .set('Authorization', leaver)
+        .send({ name: 'Leaver key', scopes: ['customers:read'] })
+        .expect(201);
+      const stored = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: created.body.id },
+      });
+      await tenantAPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantA.tenantId, user_id: stored.created_by_user_id! },
+        data: { is_active: false },
+      });
+
+      const res = await request(app.getHttpServer())
+        .get('/tenant-api-keys')
+        .set('Authorization', ownerA)
+        .expect(200);
+
+      const listed = res.body.data.find((row: { id: string }) => row.id === created.body.id);
+      expect(listed).toEqual(
+        expect.objectContaining({
+          status: 'ACTIVE',
+          createdByUserId: stored.created_by_user_id,
+          createdByDeactivated: true,
+        }),
+      );
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', `Bearer ${created.body.token}`)
+        .expect(200);
+    });
+
     it('creates a key that is listed as ACTIVE without its secret or digest', async () => {
       const key = await createKey(['customers:read'], 'Listed key');
 

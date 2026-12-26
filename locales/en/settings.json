@@ -676,6 +676,7 @@
     "searchPlaceholder": "Search API keys...",
     "emptyState": "No API keys yet. Create one to connect an integration.",
     "unknownCreator": "Unknown creator",
+    "createdByLocked": "Created by {{user}} (locked)",
     "never": "Never",
     "columns": {
       "name": "Name",
@@ -2060,6 +2061,12 @@
       "deactivate": "Deactivate Member",
       "reactivate": "Reactivate Member",
       "resendInvite": "Resend invitation",
+      "apiKeys": {
+        "active_one": "This person created {{count}} active API key.",
+        "active_other": "This person created {{count}} active API keys.",
+        "loadFailed": "Could not check API keys.",
+        "review": "Review now"
+      },
       "lock": {
         "self": "Only another admin can change your own role.",
         "ownerOnly": "Only an owner can change an owner."

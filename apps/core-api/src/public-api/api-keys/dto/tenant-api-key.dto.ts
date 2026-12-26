@@ -106,6 +106,15 @@ export class TenantApiKeyResponseDto {
   @ApiPropertyOptional({ type: String, format: 'email', nullable: true })
   createdByEmail?: string | null;
 
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  createdByUserId?: string | null;
+
+  @ApiProperty({
+    description:
+      'True when the creator is deactivated in this tenant. The key keeps working (ADR-0026).',
+  })
+  createdByDeactivated!: boolean;
+
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   lastUsedAt?: Date | null;
 
