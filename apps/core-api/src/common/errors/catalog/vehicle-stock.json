@@ -489,5 +489,35 @@
     "en": "A reason is required for an exemption.",
     "de": "Für eine Befreiung ist eine Begründung erforderlich.",
     "public": true
+  },
+  "VEHICLE_ARRIVAL_CARRIER_NOT_FOUND": {
+    "en": "Carrier not found.",
+    "de": "Frachtführer nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_CHECK_NOT_FOUND": {
+    "en": "Arrival check not found.",
+    "de": "Ankunftsprüfung nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_REPAIR_ORDER_INVALID": {
+    "en": "This is not a preparation order of this car.",
+    "de": "Das ist kein Aufbereitungsauftrag dieses Fahrzeugs.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_VEHICLE_NOT_FOUND": {
+    "en": "This car is not in stock at this site.",
+    "de": "Dieses Fahrzeug ist nicht im Bestand dieses Standorts.",
+    "public": true
+  },
+  "VEHICLE_TRANSPORT_CLAIM_NOT_FOUND": {
+    "en": "Claim not found.",
+    "de": "Reklamation nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS": {
+    "en": "The refund of this claim is already recorded.",
+    "de": "Die Erstattung dieser Reklamation ist schon erfasst.",
+    "public": true
   }
 }

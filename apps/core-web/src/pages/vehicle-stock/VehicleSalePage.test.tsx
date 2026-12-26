@@ -46,6 +46,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),
 }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/vehicle-arrival', () => ({ useVehicleArrivalState: () => ({ data: undefined }) }))
 vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => ({ data: id ? buyerRecord.value : undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))

@@ -114,7 +114,9 @@
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen",
     "accountingExportSettings": "Buchhaltungsexport",
-    "revenueGroups": "Erlösgruppen"
+    "revenueGroups": "Erlösgruppen",
+    "vehicleArrival": "Ankunftsprüfung",
+    "transportDamages": "Transportschäden"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",

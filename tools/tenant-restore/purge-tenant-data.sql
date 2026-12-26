@@ -222,6 +222,7 @@ VALUES
   ('sales_order_items'),
   ('standard_fee_dismissals'),
   ('stock_transfers'),
+  ('vehicle_arrival_checks'),
   ('vehicle_equipment_free_text_items'),
   ('vehicle_equipment_selections'),
   ('vehicle_listings'),
@@ -238,11 +239,13 @@ VALUES
   ('sales_order_item_picks'),
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
+  ('vehicle_arrival_damages'),
   ('vehicle_inspection_records'),
   ('vehicle_ledger_entries'),
   ('vehicle_listing_channels'),
   ('vehicle_listing_photos'),
   ('vehicle_sale_lines'),
+  ('vehicle_transport_claims'),
   ('workshop_estimate_versions'),
   ('workshop_tasks'),
   ('credit_notes'),
@@ -996,6 +999,13 @@ VALUES
   ('tyre_wheel_readings', 'tyre_storage_media', 'tenant_id,storage_media_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('tyre_wheel_readings', 'workshop_media', 'tenant_id,media_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
   ('users', 'tenants', 'active_tenant_id', 'id', 'SET NULL', 'CASCADE'),
+  ('vehicle_arrival_checks', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_arrival_checks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_arrival_checks', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('vehicle_arrival_checks', 'vendors', 'tenant_id,carrier_vendor_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_arrival_checks', 'workshop_orders', 'tenant_id,repair_workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_arrival_damages', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_arrival_damages', 'vehicle_arrival_checks', 'tenant_id,check_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_deposits', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_deposits', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_deposits', 'payments', 'tenant_id,payment_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1070,6 +1080,9 @@ VALUES
   ('vehicle_sales', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'vehicle_purchases', 'tenant_id,trade_in_purchase_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_transport_claims', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_transport_claims', 'vehicle_arrival_checks', 'tenant_id,check_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('vehicle_transport_claims', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'vehicles', 'vehicle_id', 'id', 'CASCADE', 'CASCADE'),
@@ -1519,6 +1532,8 @@ DELETE FROM public."workshop_tasks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimate_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_transport_claims"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_sale_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_listing_photos"
@@ -1528,6 +1543,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_ledger_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_inspection_records"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_arrival_damages"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1560,6 +1577,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_equipment_selections"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_equipment_free_text_items"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_arrival_checks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

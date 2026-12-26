@@ -1907,6 +1907,41 @@
       "sourceFile": "api/order-files.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Saving, deleting and previewing formats and ordering settings are validated by the server."
+    },
+    {
+      "operationId": "vehicle-arrival.create",
+      "owningHook": "useCreateArrivalCheck",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates the legal record of the arrival, marks the car and may open claims and notify the salesperson; the page keeps the input until the server has stored it."
+    },
+    {
+      "operationId": "vehicle-arrival.clear",
+      "owningHook": "useClearArrivalCheck",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Releases a car for delivery; it must not look deliverable before the server has stored that."
+    },
+    {
+      "operationId": "vehicle-arrival.linkRepairOrder",
+      "owningHook": "useLinkArrivalRepairOrder",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the order belongs to the car and site before the cost counts for the claim."
+    },
+    {
+      "operationId": "vehicle-arrival.claim.update",
+      "owningHook": "useUpdateTransportClaim",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server derives the follow-up date and validates the carrier; the list shows the stored values."
+    },
+    {
+      "operationId": "vehicle-arrival.claim.refund",
+      "owningHook": "useRecordClaimRefund",
+      "sourceFile": "api/vehicle-arrival.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Books money on the car cost ledger exactly once; nothing is shown as booked before the server confirms it."
     }
   ]
 }

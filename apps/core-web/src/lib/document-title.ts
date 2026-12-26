@@ -45,6 +45,8 @@ export const ROUTE_SECTION_TITLES: Record<RoutePattern, RouteTitleKey> = {
   [APP_ROUTE_PATHS.vehicleStockReports]: 'modules.vehicleStockReports',
   [APP_ROUTE_PATHS.vehicleStockListing]: 'routeTitles.vehicleStockListing',
   [APP_ROUTE_PATHS.vehicleStockDetail]: 'modules.vehicleStock',
+  [APP_ROUTE_PATHS.vehicleStockArrival]: 'modules.vehicleArrival',
+  [APP_ROUTE_PATHS.vehicleStockTransportDamages]: 'modules.transportDamages',
   [APP_ROUTE_PATHS.vehicleStockPurchaseNew]: 'routeTitles.vehicleStockPurchaseNew',
   [APP_ROUTE_PATHS.vehicleStockPurchaseDetail]: 'routeTitles.vehicleStockPurchaseDetail',
   [APP_ROUTE_PATHS.vehicleStockSaleNew]: 'routeTitles.vehicleStockSaleNew',

@@ -27,6 +27,7 @@ export type GlobalSearchRecordRef =
   | { entity: 'vehicle_stock'; id: string }
   /** A focused row of the vehicle stock list (a draft purchase id, or a stock vehicle id). */
   | { entity: 'vehicle_stock_list'; id: string }
+  | { entity: 'transport_claim_list'; id: string }
   | { entity: 'vehicle_purchase'; id: string }
   | { entity: 'vehicle_listing'; id: string }
   | { entity: 'vehicle_sale'; id: string }
@@ -98,6 +99,7 @@ const FOCUSED_LIST_ROUTES = [
   { path: APP_ROUTE_PATHS.customers, entity: 'customer' },
   { path: APP_ROUTE_PATHS.vehicles, entity: 'vehicle' },
   { path: APP_ROUTE_PATHS.vehicleStock, entity: 'vehicle_stock_list' },
+  { path: APP_ROUTE_PATHS.vehicleStockTransportDamages, entity: 'transport_claim_list' },
   { path: APP_ROUTE_PATHS.hrLeave, entity: 'hr_leave' },
   { path: APP_ROUTE_PATHS.hrEmployees, entity: 'hr_employee' },
   { path: `${APP_ROUTE_PATHS.settings}/hours`, entity: 'workshop_holiday' },

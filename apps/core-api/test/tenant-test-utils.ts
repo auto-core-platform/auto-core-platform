@@ -528,7 +528,10 @@ type BulkSeededTable =
   | 'vehicles'
   | 'customers'
   | 'catalog_items'
-  | 'vendors';
+  | 'vendors'
+  | 'vehicle_transport_claims'
+  | 'vehicle_arrival_damages'
+  | 'vehicle_arrival_checks';
 
 /**
  * Plain SQL on purpose: an audited `deleteMany` reads every row and writes one
@@ -696,6 +699,10 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.tyreSetDocument.deleteMany({});
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
+  // AUT-4603: claims and checks name the repair order and the carrier.
+  await deleteTenantRows(prisma, 'vehicle_transport_claims', tenantId);
+  await deleteTenantRows(prisma, 'vehicle_arrival_damages', tenantId);
+  await deleteTenantRows(prisma, 'vehicle_arrival_checks', tenantId);
   await deleteTenantRows(prisma, 'workshop_orders', tenantId);
   await tenantPrisma.httpIdempotencyKey.deleteMany({});
   await tenantPrisma.workshopBookingRequestIdempotency.deleteMany({});

@@ -731,6 +731,18 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.vehicleEquipmentSelection.deleteMany(),
   },
   {
+    table: 'vehicle_transport_claims',
+    clean: (p) => p.vehicleTransportClaim.deleteMany(),
+  },
+  {
+    table: 'vehicle_arrival_damages',
+    clean: (p) => p.vehicleArrivalDamage.deleteMany(),
+  },
+  {
+    table: 'vehicle_arrival_checks',
+    clean: (p) => p.vehicleArrivalCheck.deleteMany(),
+  },
+  {
     table: 'vehicle_equipment_free_text_items',
     clean: (p) => p.vehicleEquipmentFreeTextItem.deleteMany(),
   },

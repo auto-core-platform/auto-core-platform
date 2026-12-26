@@ -6058,6 +6058,22 @@
         "ownerCustomerId"
       ]
     },
+    "VEHICLE_ARRIVAL_CARRIER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ARRIVAL_CHECK_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ARRIVAL_REPAIR_ORDER_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ARRIVAL_VEHICLE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_CLASS_ASSUMED_M1": {
       "public": false,
       "params": []
@@ -6549,6 +6565,14 @@
     },
     "VEHICLE_STOCK_PURCHASE_REQUIRED": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_TRANSPORT_CLAIM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS": {
+      "public": true,
       "params": []
     },
     "VEHICLE_VALIDATION_FAILED": {

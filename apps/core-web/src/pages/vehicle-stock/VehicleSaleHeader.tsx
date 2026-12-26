@@ -12,6 +12,7 @@ import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { ArrivalBlockedMark } from './arrival/ArrivalBlockedBadge'
 import { saleTaxScheme } from './sale-tax'
 import { createVehicleSaleActions, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
 
@@ -89,6 +90,7 @@ export function VehicleSaleTitle({
         {vehicle?.vin ? <p className="text-sm text-muted-foreground">{t('sale.vinLine', { vin: vehicle.vin })}</p> : null}
       </div>
       {sale ? <StatusBadge status={sale.status} /> : null}
+      <ArrivalBlockedMark vehicleId={vehicleId} />
       {sale?.invoice ? (
         <Link
           to={`/sales/invoices/${sale.invoice.id}`}

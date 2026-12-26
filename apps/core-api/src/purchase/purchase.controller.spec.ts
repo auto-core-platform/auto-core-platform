@@ -62,6 +62,7 @@ describe('PurchaseController', () => {
       bic: null,
       bank_confirmation_id: null,
       payment_term_days: null,
+      claim_follow_up_days: null,
       skonto_days: null,
       skonto_percent: null,
       phonetic_codes: [],

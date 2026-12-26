@@ -350,6 +350,9 @@ model Tenant {
   parts_price_list_items PartsPriceListItem[]
   parts_price_groups     PartsPriceGroup[]
   parts_price_rules      PartsPriceRule[]
+  vehicle_arrival_checks          VehicleArrivalCheck[]
+  vehicle_arrival_damages         VehicleArrivalDamage[]
+  vehicle_transport_claims        VehicleTransportClaim[]
 
   @@map("tenants")
 }
@@ -1941,6 +1944,7 @@ model Site {
   eInvoiceDocuments EInvoiceDocument[]
   vehicle_sale_lines             VehicleSaleLine[]
   vehicle_deposits VehicleDeposit[]
+  vehicle_arrival_checks          VehicleArrivalCheck[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -3281,6 +3285,10 @@ model Vendor {
   updatedAt         DateTime          @updatedAt
   vendorCreditNotes VendorCreditNote[]
   orderSettings     VendorOrderSetting[]
+  /// AUT-4603: follow-up after this many days for transport claims against this carrier.
+  claim_follow_up_days            Int?
+  arrival_checks                  VehicleArrivalCheck[]        @relation("ArrivalCheckCarrier")
+  transport_claims                VehicleTransportClaim[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -3990,6 +3998,7 @@ model Vehicle {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   deposits VehicleDeposit[]
+  arrivalChecks                   VehicleArrivalCheck[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -6819,6 +6828,7 @@ model WorkshopOrder {
 
   signatureRequests SignatureRequest[]
   standard_fee_dismissals StandardFeeDismissal[]
+  arrival_checks                  VehicleArrivalCheck[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
@@ -7157,6 +7167,8 @@ enum NotificationEventType {
   LEAVE_REQUEST_CANCELLED
   /// AUT-4512: the clerk tells the customer that the ordered parts are ready for pickup.
   SALES_ORDER_PICKUP_READY
+  /// AUT-4603: an arrival check found damage or missing parts; push to the salesperson of the car.
+  VEHICLE_ARRIVAL_FINDING
 }
 
 enum NotificationChannel {
@@ -10586,4 +10598,102 @@ model EInvoiceArtifact {
   @@unique([tenant_id, document_id, kind])
   @@unique([tenant_id, bucket, object_key, object_generation])
   @@map("e_invoice_artifacts")
+}
+
+/// AUT-4603: where the car came from; only a delivery has a carrier and a claim.
+enum VehicleArrivalOrigin {
+  DELIVERY
+  TRADE_IN
+  TRANSFER
+}
+
+enum VehicleTransportClaimParty {
+  CARRIER
+  MANUFACTURER
+}
+
+enum VehicleTransportClaimStatus {
+  OPEN
+  CLOSED
+}
+
+/// AUT-4603: the check of a car at its arrival. A car with findings is not deliverable until `cleared_at` is set.
+model VehicleArrivalCheck {
+  id                       String                  @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant                  @relation(fields: [tenant_id], references: [id])
+  site_id                  String
+  site                     Site                    @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  vehicle_id               String
+  vehicle                  Vehicle                 @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  /// Sent by the client so a retry after a lost network does not create a second check.
+  client_request_id        String                  @db.VarChar(64)
+  origin                   VehicleArrivalOrigin
+  carrier_vendor_id        String?
+  carrier                  Vendor?                 @relation("ArrivalCheckCarrier", fields: [tenant_id, carrier_vendor_id], references: [tenant_id, id], onDelete: Restrict)
+  vin                      String?
+  mileage                  Int?
+  key_count                Int?
+  papers_present           Boolean?
+  missing_items            String[]
+  has_findings             Boolean
+  driver_name              String?                 @db.VarChar(120)
+  signature_data_url       String?
+  repair_workshop_order_id String?
+  repair_workshop_order    WorkshopOrder?          @relation(fields: [tenant_id, repair_workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
+  cleared_at               DateTime?
+  checked_by_user_id       String?
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+  damages                  VehicleArrivalDamage[]
+  claims                   VehicleTransportClaim[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, client_request_id])
+  @@index([tenant_id, vehicle_id])
+  @@index([tenant_id, site_id, createdAt])
+  @@map("vehicle_arrival_checks")
+}
+
+model VehicleArrivalDamage {
+  id             String              @id @default(uuid())
+  tenant_id      String
+  tenant         Tenant              @relation(fields: [tenant_id], references: [id])
+  check_id       String
+  check          VehicleArrivalCheck @relation(fields: [tenant_id, check_id], references: [tenant_id, id], onDelete: Cascade)
+  place          String              @db.VarChar(100)
+  note           String?             @db.VarChar(500)
+  photo_data_url String?
+  createdAt      DateTime            @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, check_id])
+  @@map("vehicle_arrival_damages")
+}
+
+model VehicleTransportClaim {
+  id                     String                      @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant                      @relation(fields: [tenant_id], references: [id])
+  check_id               String
+  check                  VehicleArrivalCheck         @relation(fields: [tenant_id, check_id], references: [tenant_id, id], onDelete: Cascade)
+  against                VehicleTransportClaimParty
+  vendor_id              String?
+  vendor                 Vendor?                     @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: Restrict)
+  reported_on            DateTime?                   @db.Date
+  claim_number           String?                     @db.VarChar(60)
+  expected_amount        Decimal?                    @db.Decimal(12, 2)
+  refund_amount          Decimal?                    @db.Decimal(12, 2)
+  refund_received_on     DateTime?                   @db.Date
+  /// Set when the refund lowered the car's cost (it arrived before the sale); null means shown separately.
+  refund_ledger_entry_id String?
+  follow_up_on           DateTime?                   @db.Date
+  status                 VehicleTransportClaimStatus @default(OPEN)
+  createdAt              DateTime                    @default(now())
+  updatedAt              DateTime                    @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, status, follow_up_on])
+  @@index([tenant_id, check_id])
+  @@map("vehicle_transport_claims")
 }

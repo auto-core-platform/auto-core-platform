@@ -114,7 +114,9 @@
     "legacyOpenItems": "Legacy open items",
     "workshopBookingRequests": "Booking requests",
     "accountingExportSettings": "Accounting export",
-    "revenueGroups": "Revenue groups"
+    "revenueGroups": "Revenue groups",
+    "vehicleArrival": "Arrival check",
+    "transportDamages": "Transport damages"
   },
   "navReportActions": {
     "age": "Open stock age report",

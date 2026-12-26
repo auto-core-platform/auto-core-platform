@@ -226,6 +226,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     invoice: invoiceQuery.isLoading,
     vehicle_stock: vehicleStock.isLoading,
     vehicle_stock_list: false,
+    transport_claim_list: false,
     vehicle_purchase: false,
     vehicle_listing: false,
     vehicle_sale: false,

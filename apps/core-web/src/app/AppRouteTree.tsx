@@ -139,6 +139,8 @@ export function AppRoutes() {
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['vehicleStock', 'vehicles']} />}>
                 <Route path={APP_ROUTE_PATHS.vehicleStock} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.VehicleStockList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockArrival} element={<RequirePermission anyOf={['vehicle_stock.update']}><Lazy.ArrivalCheckPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.vehicleStockTransportDamages} element={<RequirePermission anyOf={['vehicle_stock.read']}><Lazy.TransportDamagesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockReports} element={<RequirePermission anyOf={['vehicle_stock.report.read']}><Lazy.VehicleStockReportsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseNew} element={<RequirePermission anyOf={['vehicle_purchase.create']}><Lazy.VehiclePurchasePage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vehicleStockPurchaseDetail} element={<RequirePermission anyOf={['vehicle_purchase.read']}><Lazy.VehiclePurchasePage /></RequirePermission>} />

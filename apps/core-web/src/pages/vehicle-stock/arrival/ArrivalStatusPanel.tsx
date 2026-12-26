@@ -1,0 +1,88 @@
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { useClearArrivalCheck, useLinkArrivalRepairOrder, useVehicleArrivalState } from '@/api/vehicle-arrival'
+import { useCreateWorkshopOrder } from '@/api/workshop'
+import { Button } from '@/components/ui/button'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useActionAccess } from '@/features/actions/use-action-access'
+import { createArrivalStatusActions } from '@/features/actions/vehicle-arrival-actions'
+import { can } from '@/access/access'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getErrorMessage } from '@/lib/error-utils'
+import { buildStockPrepPayload, EMPTY_STOCK_PREP_FORM } from '../stock-prep'
+import { NotDeliverableBadge } from './ArrivalBlockedBadge'
+
+type PanelVehicle = { id: string; vin?: string | null; mileage?: number | null }
+
+/** Arrival check of one stock car: open findings, the repair order and the link to check it. */
+export function ArrivalStatusPanel({ vehicle }: { vehicle: PanelVehicle }) {
+  const { t } = useTranslation('vehicleStock')
+  const access = useActionAccess()
+  const navigate = useNavigate()
+  const { data } = useVehicleArrivalState(vehicle.id)
+  const clearCheck = useClearArrivalCheck()
+  const linkOrder = useLinkArrivalRepairOrder()
+  const createOrder = useCreateWorkshopOrder()
+  const actions = useMemo(() => createArrivalStatusActions(t), [t])
+  const open = data?.checks.find((check) => check.has_findings && !check.cleared_at)
+
+  async function repair(checkId: string) {
+    try {
+      const payload = buildStockPrepPayload(vehicle, { ...EMPTY_STOCK_PREP_FORM, note: t('arrival.repairNote') }, String)
+      const order = await createOrder.mutateAsync(payload)
+      await linkOrder.mutateAsync({ checkId, workshopOrderId: order.id })
+      navigate(`/workshop/orders/${order.id}`)
+    } catch (error) {
+      toast.error(getErrorMessage(error, t('arrival.repairFailed')))
+    }
+  }
+
+  const record = { blocked: Boolean(open), repairOrderId: open?.repair_workshop_order_id ?? null }
+  const context = {
+    clear: () => {
+      if (!open) return
+      clearCheck.mutate(open.id, {
+        onError: (error) => toast.error(getErrorMessage(error, t('arrival.saveFailed'))),
+      })
+    },
+    repair: () => {
+      if (open) void repair(open.id)
+    },
+  }
+  return (
+    <section className="space-y-3 rounded-lg border border-muted p-4" aria-label={t('arrival.title')}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-medium">{t('arrival.title')}</h2>
+        {open && <NotDeliverableBadge />}
+      </div>
+      {open && (
+        <ul className="list-disc pl-5 text-sm">
+          {open.damages.map((damage) => (
+            <li key={damage.id}>{damage.note ? `${damage.place}: ${damage.note}` : damage.place}</li>
+          ))}
+          {open.missing_items.map((item) => (
+            <li key={item}>{t('arrival.missingItem', { item })}</li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <RegistryActionButton action={actions.repair} record={record} runContext={context} access={access} className="min-h-11" />
+        <RegistryActionButton action={actions.clear} record={record} runContext={context} access={access} className="min-h-11" />
+        {open?.repair_workshop_order_id && (
+          <Button asChild variant="outline" className="min-h-11">
+            <Link to={`/workshop/orders/${open.repair_workshop_order_id}`}>{t('arrival.openRepairOrder')}</Link>
+          </Button>
+        )}
+        {vehicle.vin && can(access, 'vehicle_stock.update') && (
+          <Button asChild variant="outline" className="min-h-11">
+            <Link to={`${APP_ROUTE_PATHS.vehicleStockArrival}?vin=${encodeURIComponent(vehicle.vin)}`}>
+              {t('arrival.start')}
+            </Link>
+          </Button>
+        )}
+      </div>
+    </section>
+  )
+}

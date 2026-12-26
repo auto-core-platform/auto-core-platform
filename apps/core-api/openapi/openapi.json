@@ -22351,6 +22351,221 @@
         ]
       }
     },
+    "/api/vehicle-arrival-checks/candidates": {
+      "get": {
+        "operationId": "VehicleArrivalController_candidates",
+        "parameters": [
+          {
+            "name": "search",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
+    "/api/vehicle-arrival-checks/claims": {
+      "get": {
+        "operationId": "VehicleArrivalController_listClaims",
+        "parameters": [
+          {
+            "name": "status",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
+    "/api/vehicle-arrival-checks/vehicle/{vehicleId}": {
+      "get": {
+        "operationId": "VehicleArrivalController_forVehicle",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
+    "/api/vehicle-arrival-checks": {
+      "post": {
+        "operationId": "VehicleArrivalController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateArrivalCheckDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
+    "/api/vehicle-arrival-checks/{id}/clear": {
+      "post": {
+        "operationId": "VehicleArrivalController_clear",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
+    "/api/vehicle-arrival-checks/{id}/repair-order": {
+      "post": {
+        "operationId": "VehicleArrivalController_linkRepairOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkArrivalRepairOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
+    "/api/vehicle-arrival-checks/claims/{claimId}": {
+      "patch": {
+        "operationId": "VehicleArrivalController_updateClaim",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTransportClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
+    "/api/vehicle-arrival-checks/claims/{claimId}/refund": {
+      "post": {
+        "operationId": "VehicleArrivalController_recordRefund",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordClaimRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
       "post": {
         "operationId": "Autoscout24DmsPushController_push",
@@ -76664,6 +76879,155 @@
         },
         "required": [
           "mediaIds"
+        ]
+      },
+      "ArrivalDamageDto": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "photo_data_url": {
+            "type": "string",
+            "maxLength": 400000
+          }
+        },
+        "required": [
+          "place"
+        ]
+      },
+      "CreateArrivalCheckDto": {
+        "type": "object",
+        "properties": {
+          "client_request_id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "vehicle_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "DELIVERY",
+              "TRADE_IN",
+              "TRANSFER"
+            ]
+          },
+          "carrier_vendor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mileage": {
+            "type": "number",
+            "minimum": 0
+          },
+          "key_count": {
+            "type": "number",
+            "minimum": 0
+          },
+          "papers_present": {
+            "type": "boolean"
+          },
+          "missing_items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "damages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArrivalDamageDto"
+            }
+          },
+          "driver_name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "signature_data_url": {
+            "type": "string",
+            "maxLength": 200000
+          }
+        },
+        "required": [
+          "client_request_id",
+          "vehicle_id"
+        ]
+      },
+      "LinkArrivalRepairOrderDto": {
+        "type": "object",
+        "properties": {
+          "workshop_order_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "workshop_order_id"
+        ]
+      },
+      "UpdateTransportClaimDto": {
+        "type": "object",
+        "properties": {
+          "vendor_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reported_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "claim_number": {
+            "type": "string",
+            "maxLength": 60,
+            "nullable": true
+          },
+          "expected_amount": {
+            "type": "number",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "carrier_follow_up_days": {
+            "type": "number",
+            "description": "Stored on the carrier for its later claims."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED"
+            ]
+          }
+        }
+      },
+      "RecordClaimRefundDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "received_on": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "amount",
+          "received_on"
         ]
       },
       "Autoscout24DmsPushActionDto": {
