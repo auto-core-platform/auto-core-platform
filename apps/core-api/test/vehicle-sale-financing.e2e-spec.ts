@@ -313,6 +313,78 @@ describe('Vehicle sale financing (e2e)', () => {
     expect(refused.body.code).toBe('VEHICLE_SALE_FINANCING_INVOICE_ISSUED');
   });
 
+  const leasing = (extra: Record<string, unknown> = {}) => ({
+    kind: 'LEASING',
+    state: 'APPROVED',
+    leasing_company_id: companyId,
+    contract_number: 'LV-200',
+    ...extra,
+  });
+
+  it('leasing: takes state, contract number and end after the invoice', async () => {
+    const vehicleId = await stockVehicle();
+    const saleId = await draftSale(vehicleId);
+    await putFinancing(saleId, leasing()).expect(200);
+    await finalize(saleId);
+    const contractEndsOn = addDays(viennaToday(), 730);
+
+    const saved = await putFinancing(saleId, {
+      kind: 'LEASING',
+      state: 'PAID_OUT',
+      contract_number: 'LV-201',
+      contract_ends_on: contractEndsOn,
+    }).expect(200);
+
+    expect(saved.body.financing).toMatchObject({ state: 'PAID_OUT' });
+    const party = await prisma.vehicleParty.findFirstOrThrow({
+      where: { tenant_id: tenantId, vehicle_id: vehicleId, role: 'LEASING' },
+    });
+    expect(party).toMatchObject({ customer_id: companyId, notes: 'LV-201' });
+    expect(party.valid_to?.toISOString().slice(0, 10)).toBe(contractEndsOn);
+  });
+
+  it('leasing: credits the deposit of the driver and keeps it on the sale', async () => {
+    const vehicleId = await stockVehicle();
+    await http()
+      .patch(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', owner)
+      .send({
+        reserved_for_customer_id: driverId,
+        reservation_deposit: 300,
+        reservation_deposit_method: 'BANK_TRANSFER',
+      })
+      .expect(200);
+    const saleId = await draftSale(vehicleId);
+    await putFinancing(saleId, leasing()).expect(200);
+
+    const invoiceId = await finalize(saleId);
+
+    expect(Number((await getSale(saleId)).reservation_deposit)).toBe(300);
+    const settlement = await http()
+      .get(`/api/invoices/${invoiceId}/settlement`)
+      .set('Authorization', owner)
+      .expect(200);
+    expect(settlement.body.outstanding).toBe('24700.00');
+  });
+
+  it('leasing draft: the buyer cannot be set to the driver, and removing it bills the driver', async () => {
+    const saleId = await draftSale(await stockVehicle());
+    await putFinancing(saleId, leasing()).expect(200);
+
+    const refused = await http()
+      .patch(`/api/vehicle-sales/${saleId}`)
+      .set('Authorization', owner)
+      .send({ customer_id: driverId })
+      .expect(422);
+    expect(refused.body.code).toBe('VEHICLE_SALE_FINANCING_DRIVER_REQUIRED');
+
+    const removed = await removeFinancing(saleId).expect(200);
+    expect(removed.body).toMatchObject({
+      customer_id: driverId,
+      financing: null,
+    });
+  });
+
   it('leasing needs a company that is not the driver', async () => {
     const saleId = await draftSale(await stockVehicle());
 
@@ -446,10 +518,9 @@ describe('Vehicle sale financing (e2e)', () => {
   it('rejects a loan without a bank or above the price', async () => {
     const saleId = await draftSale(await stockVehicle(), 7000);
 
-    const noBank = await putFinancing(
-      saleId,
-      loan({ bank_name: ' ' }),
-    ).expect(422);
+    const noBank = await putFinancing(saleId, loan({ bank_name: ' ' })).expect(
+      422,
+    );
     expect(noBank.body.code).toBe('VEHICLE_SALE_FINANCING_BANK_REQUIRED');
     const tooHigh = await putFinancing(saleId, loan()).expect(422);
     expect(tooHigh.body.code).toBe('VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH');

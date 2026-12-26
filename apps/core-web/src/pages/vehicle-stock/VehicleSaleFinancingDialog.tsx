@@ -48,12 +48,18 @@ function initialDraft({ initial, buyer, invoiced, otherBank }: Props): Financing
 
 type FieldProps = { draft: FinancingDraft; change: (patch: Partial<FinancingDraft>) => void }
 
-function TextRow({ label, value, onChange, required }: { label: string; value: string; onChange: (value: string) => void; required?: boolean }) {
+function TextRow({ label, value, onChange, maxLength, required }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  maxLength: number
+  required?: boolean
+}) {
   const id = useId()
   return (
     <div className="space-y-1">
       <Label htmlFor={id} className={required ? REQUIRED_LABEL_CLASS : undefined}>{label}</Label>
-      <Input id={id} className="min-h-11" maxLength={120} aria-required={required} value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input id={id} className="min-h-11" maxLength={maxLength} aria-required={required} value={value} onChange={(event) => onChange(event.target.value)} />
     </div>
   )
 }
@@ -111,7 +117,7 @@ function LoanFields({ draft, change }: FieldProps) {
   const amountId = useId()
   return (
     <>
-      <TextRow required label={t('sale.financing.bank')} value={draft.bankName} onChange={(bankName) => change({ bankName })} />
+      <TextRow required maxLength={120} label={t('sale.financing.bank')} value={draft.bankName} onChange={(bankName) => change({ bankName })} />
       <div className="space-y-1">
         <Label htmlFor={amountId} className={REQUIRED_LABEL_CLASS}>{t('sale.financing.amount')}</Label>
         <NumberField id={amountId} kind="amount" className="min-h-11" aria-required value={draft.amount} onValueChange={(amount) => change({ amount })} />
@@ -170,7 +176,7 @@ function FinancingForm(props: Props) {
         format={(state) => t(`sale.financing.state.${state}`)}
         onChange={(state) => change({ state })}
       />
-      <TextRow label={t('sale.financing.contractNumber')} value={draft.contractNumber} onChange={(contractNumber) => change({ contractNumber })} />
+      <TextRow maxLength={60} label={t('sale.financing.contractNumber')} value={draft.contractNumber} onChange={(contractNumber) => change({ contractNumber })} />
       <DayRow label={t('sale.financing.validUntil')} value={draft.validUntil} onChange={(validUntil) => change({ validUntil })} />
       <DayRow label={t('sale.financing.handoverOn')} value={draft.handoverOn} onChange={(handoverOn) => change({ handoverOn })} />
       <DialogFooter className="gap-2 max-sm:flex-col">

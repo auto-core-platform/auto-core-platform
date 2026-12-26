@@ -545,7 +545,7 @@
       "contractLine": "Contract {{number}}",
       "validUntilLine": "Approval valid until {{date}}",
       "openLine": "Open: customer {{customer}} · bank {{bank}}",
-      "refused": "Refused. Choose another bank, let the customer pay or cancel the sale.",
+      "refused": "The financing was refused.",
       "expiresBeforeHandover": "The approval ends before the planned handover.",
       "otherBank": "Other bank",
       "customerPays": "Customer pays",

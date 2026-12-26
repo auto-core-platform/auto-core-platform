@@ -37,6 +37,7 @@ import {
   computeSaleWarrantySnapshot,
 } from './vehicle-sale.warranty.js';
 import { findAuditActorId } from './vehicle-sale.audit.js';
+import { assertBuyerIsNotDriver } from './financing/vehicle-sale-financing.errors.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
 import { syncLinesAfterDraftSave } from './lines/vehicle-sale-line.sync.js';
 
@@ -95,6 +96,7 @@ export class VehicleSaleTransitionService {
       await this.assertRetargetAllowed(tenantId, sale, tradeIn, targetSiteId);
     }
     if (dto.customer_id) {
+      assertBuyerIsNotDriver(dto.customer_id, sale.financing);
       await this.sales.assertSellable(
         tenantId,
         sale.vehicle_id,

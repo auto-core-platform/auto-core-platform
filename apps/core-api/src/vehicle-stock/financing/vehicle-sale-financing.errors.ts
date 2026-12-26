@@ -32,3 +32,13 @@ export const financingTradeInSeller = invalid(
   'VEHICLE_SALE_FINANCING_TRADE_IN_SELLER',
   'Remove the trade-in before changing who drives or buys.',
 );
+
+/** A leasing draft bills a company: the driver cannot be picked as its buyer. */
+export function assertBuyerIsNotDriver(
+  buyerId: string,
+  financing: { driver_customer_id: string | null } | null | undefined,
+): void {
+  if (buyerId === financing?.driver_customer_id) {
+    throw financingDriverRequired();
+  }
+}

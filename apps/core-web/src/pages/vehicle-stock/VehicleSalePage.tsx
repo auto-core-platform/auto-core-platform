@@ -371,7 +371,7 @@ function VehicleSaleView({
           />
         </div>
         <div className="space-y-4">
-          <label className="space-y-1 text-sm">
+          <label className="block space-y-1 text-sm">
             <span className="text-muted-foreground">{t('sale.salePriceGross')}</span>
             <NumberField
               kind="amount"

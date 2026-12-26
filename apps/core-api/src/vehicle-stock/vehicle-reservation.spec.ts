@@ -1,4 +1,8 @@
-import { mapReservationHistory } from './vehicle-reservation.js';
+import { Prisma } from '@prisma/client';
+import {
+  mapReservationHistory,
+  saleReservationDeposit,
+} from './vehicle-reservation.js';
 
 describe('mapReservationHistory (AUT-2669)', () => {
   const row = {
@@ -26,5 +30,23 @@ describe('mapReservationHistory (AUT-2669)', () => {
       { ...row, id: 'a2', actor_user_id: null },
     ]);
     expect(lines.map((l) => l.actor_name)).toEqual([null, null]);
+  });
+});
+
+describe('saleReservationDeposit (AUT-4600)', () => {
+  const sale = {
+    status: 'DRAFT' as const,
+    customer_id: 'company',
+    reservation_deposit_snapshot: null,
+    vehicle: {
+      reserved_for_customer_id: 'driver',
+      reservation_deposit: new Prisma.Decimal(300),
+    },
+  };
+
+  it('is the deposit of the driver on a leasing sale', () => {
+    const leased = { ...sale, financing: { driver_customer_id: 'driver' } };
+    expect(saleReservationDeposit(leased)?.toNumber()).toBe(300);
+    expect(saleReservationDeposit(sale)).toBeNull();
   });
 });

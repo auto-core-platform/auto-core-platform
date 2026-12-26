@@ -204,7 +204,8 @@ export class VehicleSaleFinancingService {
         tx,
         tenantId,
         sale,
-        await this.draftBuyerData(tx, tenantId, sale, next),
+        // After the invoice buyer and driver are fixed, and the car is no longer stock to be checked.
+        invoiced ? {} : await this.draftBuyerData(tx, tenantId, sale, next),
       );
       if (dto) {
         await this.saveRow(tx, tenantId, sale.id, dto, next.driverId);
@@ -227,7 +228,8 @@ export class VehicleSaleFinancingService {
     sale: FinancedSale,
     next: Parties,
   ): Promise<Prisma.VehicleSaleUncheckedUpdateManyInput> {
-    const driverChanged = next.driverId !== null;
+    const driverChanged =
+      next.driverId !== (sale.financing?.driver_customer_id ?? null);
     if (next.buyerId === sale.customer_id && !driverChanged) return {};
     const privateId = next.driverId ?? next.buyerId;
     if (sale.trade_in_purchase_id) {
