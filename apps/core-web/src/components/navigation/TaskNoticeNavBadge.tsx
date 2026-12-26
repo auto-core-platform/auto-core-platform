@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { useAuthSession } from '@/api/auth-session'
 import { useStaffTaskNotices } from '@/api/staff-tasks'
 import { Badge } from '@/components/ui/badge'
 
@@ -8,7 +9,9 @@ import { Badge } from '@/components/ui/badge'
 export function TaskNoticeNavBadge() {
   const { t } = useTranslation('nav')
   const canRead = can(useAccess(), 'task.read')
-  const { data } = useStaffTaskNotices(canRead)
+  // Notices are read per site; a session without one would only get a 422 (AUT-3224).
+  const hasNoSite = useAuthSession().data?.activeSiteId === null
+  const { data } = useStaffTaskNotices(canRead && !hasNoSite)
   const count = data?.unread ?? 0
   if (!canRead || count === 0) return null
   return (
