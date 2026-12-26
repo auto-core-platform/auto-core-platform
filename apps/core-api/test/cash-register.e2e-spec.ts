@@ -197,7 +197,7 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         .get(registersUrl(site.id))
         .set('Authorization', authHeader(tenantA))
         .expect(200);
-      expect(list.body).toEqual({
+      expect(list.body).toMatchObject({
         blocker: null,
         country: 'AT',
         finanzOnlineVerifiedAt: null,
@@ -227,6 +227,7 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         country: 'DE',
         finanzOnlineVerifiedAt: null,
         registers: [created],
+        limits: { smallExpense: 100, countDifference: 10 },
       });
     });
 

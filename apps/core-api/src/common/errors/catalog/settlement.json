@@ -9,6 +9,21 @@
     "de": "Eine Stornierung ist bereits offen.",
     "public": true
   },
+  "CASH_APPROVAL_ALREADY_CONFIRMED": {
+    "en": "This has already been confirmed.",
+    "de": "Das wurde bereits bestätigt.",
+    "public": true
+  },
+  "CASH_APPROVAL_SAME_PERSON": {
+    "en": "Another person has to confirm your own action.",
+    "de": "Die eigene Aktion muss eine andere Person bestätigen.",
+    "public": true
+  },
+  "CASH_CORRECTION_NOT_ALLOWED": {
+    "en": "You can only correct your own payment on the same day, before the closing.",
+    "de": "Sie können nur die eigene Zahlung am selben Tag vor dem Abschluss korrigieren.",
+    "public": true
+  },
   "CASH_REGISTER_NAME_TAKEN": {
     "en": "This site already has a register with that name.",
     "de": "An diesem Standort gibt es bereits eine Kasse mit diesem Namen.",
@@ -32,6 +47,16 @@
   "CASH_REGISTER_STATE_CONFLICT": {
     "en": "The register is not in a state that allows this step.",
     "de": "In diesem Zustand der Kasse ist dieser Schritt nicht möglich.",
+    "public": true
+  },
+  "CASH_REGISTER_USER_NOT_ELIGIBLE": {
+    "en": "Only users of this site with the right role can be selected.",
+    "de": "Nur Benutzer dieses Standorts mit passender Rolle sind wählbar.",
+    "public": true
+  },
+  "CASH_REGISTER_USER_NOT_LISTED": {
+    "en": "You are not a user of this register.",
+    "de": "Sie sind für diese Kasse nicht freigeschaltet.",
     "public": true
   },
   "CREDIT_AMOUNT_EXCEEDS_CREDIT": {

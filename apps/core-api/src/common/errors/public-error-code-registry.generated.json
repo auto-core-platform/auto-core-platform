@@ -727,6 +727,18 @@
       "public": true,
       "params": []
     },
+    "CASH_APPROVAL_ALREADY_CONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_APPROVAL_SAME_PERSON": {
+      "public": true,
+      "params": []
+    },
+    "CASH_CORRECTION_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_NAME_TAKEN": {
       "public": true,
       "params": []
@@ -744,6 +756,14 @@
       "params": []
     },
     "CASH_REGISTER_STATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_USER_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_USER_NOT_LISTED": {
       "public": true,
       "params": []
     },

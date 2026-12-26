@@ -4014,6 +4014,31 @@
         "DECOMMISSION": "Final receipt",
         "SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE": "Receipt after outage"
       }
+    },
+    "limits": {
+      "title": "Cash limits",
+      "hintLabel": "About cash limits",
+      "info": "Applies to all sites of the legal entity. Above a limit a second person (owner, admin or accounting) has to confirm.",
+      "smallExpense": "Small expense up to",
+      "countDifference": "Count difference up to",
+      "edit": "Change limits",
+      "save": "Save",
+      "saved": "Limits saved",
+      "saveFailed": "Could not save the limits",
+      "invalid": "Enter two amounts of 0 or more."
+    },
+    "users": {
+      "button": "Users",
+      "allHint": "Nobody selected: everyone with the right role.",
+      "none": "No user with the right role.",
+      "ineligible": "no longer eligible",
+      "openToAll": "Open to everyone with the right role",
+      "openToAllRequired": "Confirm opening it to everyone.",
+      "unnamed": "No name",
+      "save": "Save",
+      "saved": "Users saved",
+      "saveFailed": "Could not save the users",
+      "loadFailed": "Could not load the users"
     }
     },
   "purchaseContractText": {

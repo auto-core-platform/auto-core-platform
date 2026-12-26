@@ -9,6 +9,7 @@ import {
   type CashRegister,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { CashRegisterSiteService } from '../cash-register-site.service.js';
 import { toCashRegisterDto } from '../cash-register.mapper.js';
 import { CashRegisterService } from '../cash-register.service.js';
 import type { CashRegisterDto } from '../dto/cash-register.dto.js';
@@ -67,6 +68,7 @@ export class AustrianRegisterService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registers: CashRegisterService,
+    private readonly sites: CashRegisterSiteService,
     private readonly accounts: FiscalProviderAccountService,
     @Inject(AUSTRIAN_SETUP_PROVIDER)
     private readonly provider: AustrianSetupProvider,
@@ -76,7 +78,7 @@ export class AustrianRegisterService {
     siteId: string,
     dto: FinanzOnlineUserDto,
   ): Promise<FinanzOnlineStatusDto> {
-    const { tenantId, site } = await this.registers.loadSite(siteId);
+    const { tenantId, site } = await this.sites.loadSite(siteId);
     this.registers.assertCanCreate(site, LegalEntityCountry.AT);
     const verifiedAt = await this.accounts.verifyFinanzOnline(
       tenantId,
@@ -216,7 +218,7 @@ export class AustrianRegisterService {
   }
 
   private async load(siteId: string, registerId: string) {
-    const { tenantId, site } = await this.registers.loadSite(siteId);
+    const { tenantId, site } = await this.sites.loadSite(siteId);
     const register = await this.prisma.cashRegister.findFirst({
       where: {
         id: registerId,

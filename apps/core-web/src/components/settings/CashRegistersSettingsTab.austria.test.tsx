@@ -31,7 +31,14 @@ vi.mock('@/api/cash-registers', () => ({
   useDecommissionCashRegister: () => ({ mutate: state.decommission, isPending: false }),
   useRegisterReceipts: () => state.receipts,
   useMarkReceiptPrinted: () => ({ mutate: state.markPrinted }),
+  useCashRegisterUsers: () => ({ isLoading: false }),
+  useSetCashRegisterUsers: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useSetCashLimits: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/components/finance/SettlementReceiptQr', () => ({
   SettlementReceiptQr: ({ data }: { data: string }) => <span data-testid="qr">{data}</span>,
 }))
@@ -65,7 +72,13 @@ const RECEIPT = {
 
 const answer = (register: Partial<typeof REGISTER> = {}, verifiedAt: string | null = VERIFIED) => {
   state.query = {
-    data: { blocker: null, country: 'AT', finanzOnlineVerifiedAt: verifiedAt, registers: [{ ...REGISTER, ...register }] },
+    data: {
+      blocker: null,
+      country: 'AT',
+      finanzOnlineVerifiedAt: verifiedAt,
+      registers: [{ ...REGISTER, ...register }],
+      limits: { smallExpense: 100, countDifference: 10 },
+    },
     isLoading: false,
   }
 }

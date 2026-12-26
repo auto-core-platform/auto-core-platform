@@ -322,6 +322,12 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'cash_closings', clean: (p) => p.cashClosing.deleteMany() },
   { table: 'register_outages', clean: (p) => p.registerOutage.deleteMany() },
+  { table: 'cash_limits', clean: (p) => p.cashLimits.deleteMany() },
+  { table: 'cash_approvals', clean: (p) => p.cashApproval.deleteMany() },
+  {
+    table: 'cash_register_users',
+    clean: (p) => p.cashRegisterUser.deleteMany(),
+  },
   { table: 'register_exports', clean: (p) => p.registerExport.deleteMany() },
   { table: 'register_receipts', clean: (p) => p.registerReceipt.deleteMany() },
   {

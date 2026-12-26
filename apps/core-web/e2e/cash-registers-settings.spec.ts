@@ -15,8 +15,7 @@ const SITE = {
 }
 
 test.describe('Cash registers setup (AUT-4488)', () => {
-  // Touch: a toast that opens under a resting mouse pointer never closes and covers the next button.
-  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
+  test.use({ viewport: { width: 375, height: 812 } })
 
   test('WHEN an admin creates a register for a German site THEN it is listed as test register awaiting setup', async ({
     page,
@@ -25,7 +24,7 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     await mockCommonSettingsApi(page)
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill({ json: [SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) => {
-      if (route.request().method() !== 'POST') return route.fulfill({ json: { registers, blocker: null } })
+      if (route.request().method() !== 'POST') return route.fulfill({ json: { registers, blocker: null, limits: { smallExpense: 100, countDifference: 10 } } })
       const { name } = route.request().postDataJSON() as { name: string }
       const register = {
         id: 'register-1',
@@ -64,6 +63,53 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     })
   })
 
+  test('WHEN an admin opens users and limits of a register THEN both dialogs fit a phone', async ({ page }, testInfo) => {
+    const register = {
+      id: 'register-1',
+      name: 'Kassa Werkstatt',
+      env: 'TEST',
+      state: 'PENDING_SETUP',
+      serialNumber: 'ACP-0f8b1c2d3e4f5a6b7c8d9e0f1a2b3c4d',
+    }
+    await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill({ json: [SITE] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) =>
+      route.fulfill({
+        json: { registers: [register], blocker: null, limits: { smallExpense: 100, countDifference: 10 } },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/users'), (route) =>
+      route.fulfill({
+        json: {
+          userIds: ['user-1'],
+          candidates: [
+            { id: 'user-1', name: 'Anna Berger' },
+            { id: 'user-2', name: 'Maximilian Obermaier-Hinterseer' },
+          ],
+          ineligible: [],
+        },
+      }),
+    )
+
+    await new AutoCorePage(page, '').navigate('/settings/cash-registers')
+    await page.getByRole('button', { name: `${t.users.button}: ${register.name}` }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('checkbox', { name: 'Anna Berger' })).toBeChecked()
+    await testInfo.attach('cash-register-users-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    await page.getByRole('button', { name: t.limits.edit }).click()
+    await expect(dialog.getByLabel(t.limits.smallExpense)).toHaveValue('100,00')
+    await testInfo.attach('cash-limits-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('WHEN FinanzOnline does not confirm the start receipt THEN the register takes no payment and says why', async ({
     page,
   }, testInfo) => {
@@ -92,7 +138,15 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       route.fulfill({ json: [{ ...SITE, legal_entity: { ...SITE.legal_entity, country_iso: 'AT' } }] }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) =>
-      route.fulfill({ json: { registers: [register], blocker: null, country: 'AT', finanzOnlineVerifiedAt } }),
+      route.fulfill({
+        json: {
+          registers: [register],
+          blocker: null,
+          country: 'AT',
+          finanzOnlineVerifiedAt,
+          limits: { smallExpense: 100, countDifference: 10 },
+        },
+      }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/finanzonline'), (route) => {
       finanzOnlineVerifiedAt = new Date().toISOString()
