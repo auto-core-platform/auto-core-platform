@@ -316,6 +316,40 @@ describe('CustomFieldsService', () => {
     ]);
   });
 
+  it('never rewrites stored values under a reserved key when a SELECT option is replaced', async () => {
+    const { service, prisma } = makeMocks('ADMIN');
+    const customer = {
+      count: jest.fn().mockResolvedValue(1),
+      findMany: jest.fn().mockResolvedValue([{ id: 'c-1' }]),
+      updateMany: jest.fn(),
+    };
+    Object.assign(prisma, { customer });
+    const existing = {
+      id: 'def-1',
+      tenant_id: tenantId,
+      entity: CustomFieldEntity.CUSTOMER,
+      key: 'mail_stop_removed_reason',
+      label: 'Grund',
+      type: CustomFieldType.SELECT,
+      options: ['Alt', 'Neu'],
+      retired_options: null,
+      archived: false,
+    };
+    prisma.customFieldDefinition.findFirst.mockResolvedValue(existing);
+    prisma.customFieldDefinition.update.mockResolvedValue({
+      ...existing,
+      options: ['Neu'],
+    });
+
+    await service.updateDefinition('def-1', {
+      options: ['Neu'],
+      option_replacements: [{ from: 'Alt', to: 'Neu' }],
+    });
+
+    expect(customer.findMany).not.toHaveBeenCalled();
+    expect(customer.updateMany).not.toHaveBeenCalled();
+  });
+
   describe('reorderDefinitions', () => {
     const ids = [
       '11111111-1111-4111-8111-111111111111',
