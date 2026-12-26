@@ -7,6 +7,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { BilledGoodsComplaintDialog, useBilledGoodsComplaint } from '@/pages/purchase-orders/BilledGoodsComplaint'
 import { parseEuroInput } from '@/lib/euro-input'
 import { useCancellationTexts } from './use-cancellation-texts'
 
@@ -27,18 +28,32 @@ export function AnswerCancellationForm({ entry, answer, onDone }: {
   const [cost, setCost] = useState('')
   const [note, setNote] = useState('')
   const save = useAnswerCancellation()
+  const complaint = useBilledGoodsComplaint()
   const amount = readCost(cost)
   const reason = amount === null ? t('partCancellation.costInvalid') : null
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
+  const send = (complaintForBilledGoods?: boolean) => {
     save.mutate(
-      { id: entry.purchaseOrderItemId, answer, costAmount: amount ?? undefined, costNote: note.trim() || undefined },
+      {
+        id: entry.purchaseOrderItemId,
+        answer,
+        costAmount: amount ?? undefined,
+        costNote: note.trim() || undefined,
+        complaintForBilledGoods,
+      },
       {
         onSuccess: onDone,
-        onError: (error) => toast.error(getErrorMessage(error, t('partCancellation.saveFailed'))),
+        onError: (error) => {
+          if (complaint.offer(error, () => send(true))) return
+          toast.error(getErrorMessage(error, t('partCancellation.saveFailed')))
+        },
       },
     )
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    send()
   }
 
   return (
@@ -63,6 +78,7 @@ export function AnswerCancellationForm({ entry, answer, onDone }: {
           <DisabledReason id="cancellation-answer-reason" reason={reason} />
         </div>
       </DialogFooter>
+      <BilledGoodsComplaintDialog complaint={complaint} />
     </form>
   )
 }

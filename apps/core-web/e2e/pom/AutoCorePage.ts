@@ -116,6 +116,12 @@ export class AutoCorePage {
             })
           : route.fallback(),
     );
+    // AUT-4594: the payables page also lists expected supplier credits.
+    await this.page.context().route(
+      AutoCorePage.apiRouteMatcher("/api/vendor-credit-notes/expected"),
+      (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: '{"data":[]}' }),
+    );
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher("/api/workshop/settings"),
       (route) =>

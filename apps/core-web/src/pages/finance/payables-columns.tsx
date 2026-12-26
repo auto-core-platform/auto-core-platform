@@ -5,6 +5,7 @@ import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { PurchaseInvoice } from '@/api/types'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DueCsvValues, OpenCsvValues, SkontoCsvValues } from '@/pages/purchase-bills/purchase-bill-csv'
+import { MissingGoodsMark } from '@/pages/purchase-bills/MissingGoodsMark'
 import { PurchaseBillDueBadge } from '@/pages/purchase-bills/PurchaseBillDueBadge'
 import { getPayReason } from '@/pages/purchase-bills/purchase-bill-due'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -72,7 +73,12 @@ export function usePayablesColumns(showReason: boolean): ColumnDef<PurchaseInvoi
         accessorKey: 'vendor_invoice_number',
         meta: { mobile: 'subtitle' },
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('payables.columns.billNumber')} />,
-        cell: ({ row }) => <span className='font-medium'>{row.original.vendor_invoice_number}</span>,
+        cell: ({ row }) => (
+          <span className='inline-flex flex-wrap items-center gap-2'>
+            <span className='font-medium'>{row.original.vendor_invoice_number}</span>
+            <MissingGoodsMark bill={row.original} />
+          </span>
+        ),
       },
       {
         accessorKey: 'due_date',

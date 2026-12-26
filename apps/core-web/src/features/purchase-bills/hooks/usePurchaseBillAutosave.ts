@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { useInvalidDateFields } from '@/hooks/useInvalidDateFields'
-import { AUTO_SAVE_DEBOUNCE_MS, hasOverDelivery, hasUnreadableAmount, isDueBeforeInvoiceDate } from '../bill-utils'
+import { AUTO_SAVE_DEBOUNCE_MS, hasUnreadableAmount, isDueBeforeInvoiceDate } from '../bill-utils'
 import { signedLineErrorKey } from '../bill-line-signs'
 import type { PurchaseBillSaveStatus, PurchaseBillSnapshot } from '../types'
 
@@ -42,7 +42,6 @@ export function usePurchaseBillAutosave({ enabled, save }: UsePurchaseBillAutosa
       }
       if (
         isDueBeforeInvoiceDate(snapshot.invoiceDate, snapshot.dueDate) ||
-        hasOverDelivery(snapshot.lines) ||
         hasUnreadableAmount(snapshot.documentTotal, snapshot.lines) ||
         signedLineErrorKey(snapshot.lines) !== null
       ) {

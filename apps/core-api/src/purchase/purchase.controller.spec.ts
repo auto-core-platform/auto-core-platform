@@ -390,6 +390,7 @@ describe('PurchaseController', () => {
       expect(service.deleteItemFromPurchaseOrder).toHaveBeenCalledWith(
         'po-1',
         'item-1',
+        false,
       );
     });
   });

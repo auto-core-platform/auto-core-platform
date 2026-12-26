@@ -1105,6 +1105,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/{id}/return-to-vendor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return a wrong draft bill to the supplier with a reason */
+        post: operations["PurchaseInvoiceController_returnToVendor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}/copy-as-draft": {
         parameters: {
             query?: never;
@@ -1197,6 +1214,23 @@ export interface paths {
         put?: never;
         /** Record a supplier credit note with its document (PDF, JPG, PNG) */
         post: operations["VendorCreditNoteController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/expected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credits expected from complaints and not yet covered (AUT-4594) */
+        get: operations["VendorCreditNoteController_expected"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15922,6 +15956,8 @@ export interface components {
         CancelPurchaseOrderDto: {
             /** @description Why the order is cancelled (mandatory). Shown in the order history with the user. */
             reason: string;
+            /** @description Opens a complaint for goods a posted bill waits for and that are now cancelled. */
+            complaintForBilledGoods?: boolean;
         };
         SendPurchaseOrderDto: {
             /** @description Recipient address. Defaults to the vendor e-mail on the purchase order. */
@@ -16004,6 +16040,8 @@ export interface components {
              * @example 25.5
              */
             unitCost?: number;
+            /** @description Opens a complaint for billed goods that a lower quantity cancels. */
+            complaintForBilledGoods?: boolean;
         };
         ReplacementArticleDto: {
             catalogItemId: string;
@@ -16062,6 +16100,8 @@ export interface components {
              * @enum {string}
              */
             priceDecision?: "KEEP" | "NEW";
+            /** @description Opens the complaint for replaced goods that are billed but not delivered (AUT-4594). */
+            complaintForBilledGoods?: boolean;
         };
         /** @enum {string} */
         PurchaseTaxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
@@ -16106,6 +16146,8 @@ export interface components {
             unit_cost: string | null;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
+        /** @enum {string} */
+        PurchaseShortageChoice: "GOODS_FOLLOW" | "COMPLAINT";
         PurchaseInvoiceLineResponseDto: {
             id: string;
             purchase_invoice_id: string;
@@ -16121,6 +16163,12 @@ export interface components {
             export_tax_rate?: number | null;
             /** @example 10.00 */
             line_total: string;
+            /**
+             * @description Billed goods of this line that are not delivered yet.
+             * @example 4
+             */
+            missing_quantity?: string;
+            shortage_choice?: components["schemas"]["PurchaseShortageChoice"] | null;
         };
         PurchaseInvoicePaymentUserDto: {
             id: string;
@@ -16163,6 +16211,15 @@ export interface components {
             vendor_invoice_number: string;
             /** Format: date-time */
             invoice_date?: string;
+        };
+        PurchaseInvoiceDifferenceDto: {
+            purchaseOrderItemId: string;
+            description: string;
+            /** @example 4 */
+            shortageQuantity: string;
+            /** @example 2.00 */
+            priceExcess: string;
+            goodsCanFollow: boolean;
         };
         PurchaseInvoiceResponseDto: {
             id: string;
@@ -16223,6 +16280,17 @@ export interface components {
             reversals?: components["schemas"]["PurchaseInvoiceRefDto"][];
             /** Format: date-time */
             createdAt: string;
+            /** @description Billed goods are not delivered yet (list rows only). */
+            has_missing_goods?: boolean;
+            /** @description Differences a draft must decide before posting (detail). */
+            differences?: components["schemas"]["PurchaseInvoiceDifferenceDto"][];
+            /** @example 48.00 */
+            expected_credit_total?: string;
+            /**
+             * @description Expected credit no supplier credit covers yet (detail).
+             * @example 48.00
+             */
+            expected_credit_open?: string;
         };
         PurchaseTaxPolicyResponseDto: {
             /** @enum {string} */
@@ -16256,9 +16324,23 @@ export interface components {
             /** Format: uuid */
             legalEntityId: string;
         };
+        /**
+         * @description Billed above the order price: accept it, or a complaint.
+         * @enum {string}
+         */
+        PurchasePriceChoice: "ACCEPTED" | "COMPLAINT";
+        PurchaseInvoiceDifferenceChoiceDto: {
+            /** Format: uuid */
+            purchaseOrderItemId: string;
+            /** @description Billed but not delivered: the goods follow, or a complaint. */
+            shortageChoice?: components["schemas"]["PurchaseShortageChoice"];
+            /** @description Billed above the order price: accept it, or a complaint. */
+            priceChoice?: components["schemas"]["PurchasePriceChoice"];
+        };
         PostPurchaseInvoiceDto: {
             /** @description Confirms posting although the bill total differs from the document total. */
             acknowledgeTotalDifference?: boolean;
+            differences?: components["schemas"]["PurchaseInvoiceDifferenceChoiceDto"][];
         };
         CancelPurchaseInvoiceDto: {
             /** @description Why the posted bill is reversed. */
@@ -16274,6 +16356,9 @@ export interface components {
              * @description Why the counter-entry is created.
              * @example Zahlendreher im gesperrten Monat
              */
+            reason: string;
+        };
+        ReturnPurchaseInvoiceDto: {
             reason: string;
         };
         RecordPurchaseInvoicePaymentDto: {
@@ -16314,6 +16399,8 @@ export interface components {
             quantityReceived: number;
             quantityInvoiced: number;
             quantityPending: number;
+            /** @description Ordered, not yet delivered and not billed (bill before goods). */
+            quantityAwaited: number;
             /** @description Order unit cost; null while the order line has no price. */
             lastUnitCost: number | null;
             /** @description Received without a price: lastUnitCost is only an estimate until a bill sets it. */
@@ -16354,6 +16441,17 @@ export interface components {
             meta: components["schemas"]["VendorCreditNotePageMetaDto"];
             /** @description Decimal string: open credit of all matching notes, not only of this page */
             open_total: string;
+        };
+        ExpectedSupplierCreditDto: {
+            purchase_invoice_id: string;
+            purchase_invoice_number: string;
+            vendor_id: string;
+            vendor_name: string;
+            /** @example 48.00 */
+            open_amount: string;
+        };
+        ExpectedSupplierCreditListDto: {
+            data: components["schemas"]["ExpectedSupplierCreditDto"][];
         };
         CreateVendorCreditNoteDto: {
             vendorId: string;
@@ -16617,6 +16715,8 @@ export interface components {
             costNote?: string;
             /** @enum {string} */
             answer: "CONFIRMED" | "REFUSED";
+            /** @description Opens the complaint for cancelled goods that are billed but not delivered (AUT-4594). */
+            complaintForBilledGoods?: boolean;
         };
         DecidePartCancellationDto: {
             /** @enum {string} */
@@ -35761,7 +35861,9 @@ export interface operations {
     };
     PurchaseController_deleteItem: {
         parameters: {
-            query?: never;
+            query?: {
+                complaintForBilledGoods?: boolean;
+            };
             header?: never;
             path: {
                 id: string;
@@ -36261,6 +36363,31 @@ export interface operations {
             };
         };
     };
+    PurchaseInvoiceController_returnToVendor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnPurchaseInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
     PurchaseInvoiceController_copyAsDraft: {
         parameters: {
             query?: never;
@@ -36422,6 +36549,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_expected: {
+        parameters: {
+            query?: {
+                vendorId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpectedSupplierCreditListDto"];
                 };
             };
         };

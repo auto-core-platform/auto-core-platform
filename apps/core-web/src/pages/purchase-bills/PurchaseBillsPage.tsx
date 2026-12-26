@@ -23,6 +23,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { DataTable } from '@/components/data-table/DataTable'
 import { usePurchaseBillStatusLabel } from './purchase-bill-status'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { MissingGoodsMark } from './MissingGoodsMark'
 import { parseLocalDate } from '@/lib/date-utils'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
 import { resolveListSearch } from '@/api/data-table-query'
@@ -99,7 +100,10 @@ export default function PurchaseBillsPage() {
                 <DataTableColumnHeader column={column} title={t('columns.billNumber')} />
             ),
             cell: ({ row }) => (
-                <div className="font-medium">{row.original.vendor_invoice_number}</div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">{row.original.vendor_invoice_number}</span>
+                    <MissingGoodsMark bill={row.original} />
+                </div>
             ),
         },
         {

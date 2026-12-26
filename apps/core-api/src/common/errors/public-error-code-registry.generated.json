@@ -4530,6 +4530,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,
       "params": []
@@ -4539,6 +4543,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_GOODS_WILL_NOT_FOLLOW": {
       "public": true,
       "params": []
     },
@@ -4565,14 +4573,6 @@
     "PURCHASE_INVOICE_NUMBER_REQUIRED": {
       "public": true,
       "params": []
-    },
-    "PURCHASE_INVOICE_QTY_EXCEEDS_PENDING": {
-      "public": true,
-      "params": [
-        "sku",
-        "requested",
-        "pending"
-      ]
     },
     "PURCHASE_INVOICE_QTY_TOO_LARGE": {
       "public": true,
@@ -4644,6 +4644,12 @@
     "PURCHASE_NUMBER_UNWRITABLE": {
       "public": false,
       "params": []
+    },
+    "PURCHASE_ORDER_BILLED_NOT_RECEIVED": {
+      "public": true,
+      "params": [
+        "quantity"
+      ]
     },
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
       "public": true,

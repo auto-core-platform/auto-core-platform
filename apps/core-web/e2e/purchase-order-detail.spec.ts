@@ -302,7 +302,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
         await route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: JSON.stringify(received ? [{ purchaseOrderNumber: "PO-2026-0003" }] : []),
+          body: JSON.stringify(received ? [{ purchaseOrderNumber: "PO-2026-0003", quantityPending: 6 }] : []),
         });
       },
     );

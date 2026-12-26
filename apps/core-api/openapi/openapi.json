@@ -2637,6 +2637,14 @@
         "operationId": "PurchaseController_deleteItem",
         "parameters": [
           {
+            "name": "complaintForBilledGoods",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -3549,6 +3557,47 @@
         ]
       }
     },
+    "/api/purchase-invoices/{id}/return-to-vendor": {
+      "post": {
+        "operationId": "PurchaseInvoiceController_returnToVendor",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnPurchaseInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Return a wrong draft bill to the supplier with a reason",
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
     "/api/purchase-invoices/{id}/copy-as-draft": {
       "post": {
         "operationId": "PurchaseInvoiceController_copyAsDraft",
@@ -3846,6 +3895,37 @@
           }
         },
         "summary": "Record a supplier credit note with its document (PDF, JPG, PNG)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/expected": {
+      "get": {
+        "operationId": "VendorCreditNoteController_expected",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpectedSupplierCreditListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Credits expected from complaints and not yet covered (AUT-4594)",
         "tags": [
           "VendorCreditNote"
         ]
@@ -49199,6 +49279,10 @@
             "type": "string",
             "description": "Why the order is cancelled (mandatory). Shown in the order history with the user.",
             "maxLength": 500
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens a complaint for goods a posted bill waits for and that are now cancelled."
           }
         },
         "required": [
@@ -49437,6 +49521,10 @@
             "description": "Updated unit cost",
             "example": 25.5,
             "minimum": 0
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens a complaint for billed goods that a lower quantity cancels."
           }
         }
       },
@@ -49636,6 +49724,10 @@
               "NEW"
             ],
             "description": "Customer price when nothing was approved and the new part costs more."
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens the complaint for replaced goods that are billed but not delivered (AUT-4594)."
           }
         },
         "required": [
@@ -49792,6 +49884,13 @@
           "purchase_order"
         ]
       },
+      "PurchaseShortageChoice": {
+        "type": "string",
+        "enum": [
+          "GOODS_FOLLOW",
+          "COMPLAINT"
+        ]
+      },
       "PurchaseInvoiceLineResponseDto": {
         "type": "object",
         "properties": {
@@ -49842,6 +49941,19 @@
           "line_total": {
             "type": "string",
             "example": "10.00"
+          },
+          "missing_quantity": {
+            "type": "string",
+            "example": "4",
+            "description": "Billed goods of this line that are not delivered yet."
+          },
+          "shortage_choice": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseShortageChoice"
+              }
+            ]
           }
         },
         "required": [
@@ -50014,6 +50126,35 @@
           "vendor_invoice_number"
         ]
       },
+      "PurchaseInvoiceDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "shortageQuantity": {
+            "type": "string",
+            "example": "4"
+          },
+          "priceExcess": {
+            "type": "string",
+            "example": "2.00"
+          },
+          "goodsCanFollow": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "purchaseOrderItemId",
+          "description",
+          "shortageQuantity",
+          "priceExcess",
+          "goodsCanFollow"
+        ]
+      },
       "PurchaseInvoiceResponseDto": {
         "type": "object",
         "properties": {
@@ -50162,6 +50303,26 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "has_missing_goods": {
+            "type": "boolean",
+            "description": "Billed goods are not delivered yet (list rows only)."
+          },
+          "differences": {
+            "description": "Differences a draft must decide before posting (detail).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceDifferenceDto"
+            }
+          },
+          "expected_credit_total": {
+            "type": "string",
+            "example": "48.00"
+          },
+          "expected_credit_open": {
+            "type": "string",
+            "example": "48.00",
+            "description": "Expected credit no supplier credit covers yet (detail)."
           }
         },
         "required": [
@@ -50299,12 +50460,54 @@
           "legalEntityId"
         ]
       },
+      "PurchasePriceChoice": {
+        "type": "string",
+        "enum": [
+          "ACCEPTED",
+          "COMPLAINT"
+        ],
+        "description": "Billed above the order price: accept it, or a complaint."
+      },
+      "PurchaseInvoiceDifferenceChoiceDto": {
+        "type": "object",
+        "properties": {
+          "purchaseOrderItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shortageChoice": {
+            "description": "Billed but not delivered: the goods follow, or a complaint.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseShortageChoice"
+              }
+            ]
+          },
+          "priceChoice": {
+            "description": "Billed above the order price: accept it, or a complaint.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePriceChoice"
+              }
+            ]
+          }
+        },
+        "required": [
+          "purchaseOrderItemId"
+        ]
+      },
       "PostPurchaseInvoiceDto": {
         "type": "object",
         "properties": {
           "acknowledgeTotalDifference": {
             "type": "boolean",
             "description": "Confirms posting although the bill total differs from the document total."
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceDifferenceChoiceDto"
+            }
           }
         }
       },
@@ -50336,6 +50539,18 @@
         },
         "required": [
           "invoiceDate",
+          "reason"
+        ]
+      },
+      "ReturnPurchaseInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
           "reason"
         ]
       },
@@ -50411,6 +50626,10 @@
           "quantityPending": {
             "type": "number"
           },
+          "quantityAwaited": {
+            "type": "number",
+            "description": "Ordered, not yet delivered and not billed (bill before goods)."
+          },
           "lastUnitCost": {
             "type": "number",
             "nullable": true,
@@ -50442,6 +50661,7 @@
           "quantityReceived",
           "quantityInvoiced",
           "quantityPending",
+          "quantityAwaited",
           "lastUnitCost",
           "priceEstimated",
           "deliveryNoteNumbers",
@@ -50563,6 +50783,48 @@
           "data",
           "meta",
           "open_total"
+        ]
+      },
+      "ExpectedSupplierCreditDto": {
+        "type": "object",
+        "properties": {
+          "purchase_invoice_id": {
+            "type": "string"
+          },
+          "purchase_invoice_number": {
+            "type": "string"
+          },
+          "vendor_id": {
+            "type": "string"
+          },
+          "vendor_name": {
+            "type": "string"
+          },
+          "open_amount": {
+            "type": "string",
+            "example": "48.00"
+          }
+        },
+        "required": [
+          "purchase_invoice_id",
+          "purchase_invoice_number",
+          "vendor_id",
+          "vendor_name",
+          "open_amount"
+        ]
+      },
+      "ExpectedSupplierCreditListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpectedSupplierCreditDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "CreateVendorCreditNoteDto": {
@@ -51584,6 +51846,10 @@
               "CONFIRMED",
               "REFUSED"
             ]
+          },
+          "complaintForBilledGoods": {
+            "type": "boolean",
+            "description": "Opens the complaint for cancelled goods that are billed but not delivered (AUT-4594)."
           }
         },
         "required": [

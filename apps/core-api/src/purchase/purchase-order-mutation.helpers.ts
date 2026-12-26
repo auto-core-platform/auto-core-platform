@@ -9,7 +9,7 @@ import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import {
   PartsReservationStatus,
   PurchaseOrderStatus,
-  type Prisma,
+  Prisma,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -47,6 +47,7 @@ import {
   toPurchaseOrderItemCreateData,
   toPurchaseOrderItemNestedCreateData,
 } from './purchase-order-guards.helpers.js';
+import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
 import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
@@ -469,6 +470,7 @@ export async function executeDeleteItemFromPurchaseOrder(
   itemId: string,
   tenantId: string,
   siteId: string,
+  complaintForBilledGoods = false,
 ) {
   await lockPurchaseOrderHeader(tx, tenantId, orderId);
   await lockPurchaseOrderItems(tx, tenantId, [itemId]);
@@ -505,6 +507,12 @@ export async function executeDeleteItemFromPurchaseOrder(
   assertPurchaseOrderItemCanBeDeleted(po.status, poItem);
   assertNotLastLineOfSentOrder(po, po._count.items);
 
+  await complainAboutCancelledGoods(
+    tx,
+    tenantId,
+    [{ itemId, stillExpected: 0 }],
+    complaintForBilledGoods,
+  );
   await cancelLinkedItemReservation(tx, tenantId, poItem.parts_reservation);
 
   const deleteResult = await tx.purchaseOrderItem.deleteMany({
@@ -536,7 +544,14 @@ export async function executeUpdatePurchaseOrderItem(
   itemId: string,
   tenantId: string,
   siteId: string,
-  updates: { quantity?: number; unitCost?: number },
+  {
+    complaintForBilledGoods = false,
+    ...updates
+  }: {
+    quantity?: number;
+    unitCost?: number;
+    complaintForBilledGoods?: boolean;
+  },
 ) {
   assertPurchaseOrderItemsWithinLimits([updates]);
   await lockPurchaseOrderHeader(tx, tenantId, orderId);
@@ -574,6 +589,29 @@ export async function executeUpdatePurchaseOrderItem(
       unit: catalogItem?.unit,
       quantity: updates.quantity,
     });
+  }
+
+  // AUT-4594: a lower quantity cancels goods a posted bill may wait for.
+  if (
+    updates.quantity !== undefined &&
+    new Prisma.Decimal(poItem.quantity).gt(updates.quantity)
+  ) {
+    await complainAboutCancelledGoods(
+      tx,
+      tenantId,
+      [
+        {
+          itemId,
+          stillExpected: Prisma.Decimal.max(
+            new Prisma.Decimal(updates.quantity).minus(
+              poItem.quantity_received,
+            ),
+            0,
+          ),
+        },
+      ],
+      complaintForBilledGoods,
+    );
   }
 
   const { where, data } = buildPurchaseOrderItemUpdatePayload(
