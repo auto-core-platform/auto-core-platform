@@ -12,6 +12,12 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { lineQuantity, type DraftLine } from './direct-receipt-form'
 import type { DirectReceiptForm } from './useDirectReceiptForm'
 
+/** Search hits that are not on the receipt yet; none without a search term. */
+function openHits(term: string, lines: DraftLine[], ...results: (InventoryItem[] | undefined)[]) {
+  if (!term) return []
+  return results.flatMap((parts) => parts ?? []).filter((part) => !lines.some((line) => line.catalogItemId === part.id))
+}
+
 /**
  * Parts of the vendor's brands, then those of other brands (confirmed when booking).
  * A vendor without brands is not restricted (AUT-4351).
@@ -22,8 +28,8 @@ function usePartHits(term: string, vendorId: string, restricted: boolean, lines:
     { enabled: Boolean(vendorId) && term.length > 0 },
   )
   const other = useInventory({ search: term, notVendorId: vendorId, pageSize: 5 }, { enabled: restricted && term.length > 0 })
-  const found = term ? [...(own.data?.data ?? []), ...((restricted ? other.data?.data : undefined) ?? [])] : []
-  return { hits: found.filter((part) => !lines.some((line) => line.catalogItemId === part.id)), isFetching: own.isFetching }
+  const otherParts = restricted ? other.data?.data : undefined
+  return { hits: openHits(term, lines, own.data?.data, otherParts), isFetching: own.isFetching }
 }
 
 function PartSearch({ vendorId, restricted, lines, onAdd }: { vendorId: string; restricted: boolean; lines: DraftLine[]; onAdd: (part: InventoryItem) => void }) {
