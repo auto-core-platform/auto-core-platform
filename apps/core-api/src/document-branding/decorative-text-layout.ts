@@ -2,9 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 
 export const HEADER_DECORATIVE_WIDTH_MM = 80;
-export const FOOTER_DECORATIVE_WIDTH_MM = 100;
 export const HEADER_DECORATIVE_MAX_LINES = 2;
-export const FOOTER_DECORATIVE_MAX_LINES = 1;
 
 const DECORATIVE_FONT_SIZE_PX = 12;
 const CSS_PIXELS_PER_MM = 96 / 25.4;
