@@ -11,6 +11,7 @@ import {
 } from '@prisma/client';
 
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { withCostTypes } from './purchase-cost-type.js';
 import { SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY } from '../sales/helpers/sales-order-update.helpers.js';
 
 import Decimal = Prisma.Decimal;
@@ -366,6 +367,24 @@ export function carryOverCostTypes(
     const stored = storedCostType(item);
     return stored ? { ...item, costType: stored.value } : item;
   });
+}
+
+/** The items of an update, completed with what the replaced lines and the supplier hold. */
+export function replacementLineItems(
+  items: LineInput[],
+  draft: {
+    vendor_id: string;
+    lines: Parameters<typeof carryOverExportTaxRates>[1] &
+      Parameters<typeof carryOverCostTypes>[1];
+  },
+  vendor: { id: string; default_cost_type: PurchaseCostType | null },
+): LineInput[] {
+  // Another supplier means another default, so nothing is carried over.
+  const kept = draft.vendor_id === vendor.id ? draft.lines : [];
+  return withCostTypes(
+    carryOverCostTypes(carryOverExportTaxRates(items, draft.lines), kept),
+    vendor.default_cost_type,
+  );
 }
 
 export function resolveExportTaxRate(

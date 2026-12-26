@@ -37,8 +37,7 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts,
-  carryOverCostTypes,
-  carryOverExportTaxRates,
+  replacementLineItems,
   resolvePurchaseTaxPolicy,
   validatePoItemsAvailability,
   normalizeVendorInvoiceNumber,
@@ -580,16 +579,7 @@ export class PurchaseInvoiceService {
 
       // 4. Update invoice header and create new lines
       const { linesData, totalAmount } = calculateLineAmounts(
-        withCostTypes(
-          carryOverCostTypes(
-            carryOverExportTaxRates(items, existingInvoice.lines),
-            // Another supplier means another default.
-            existingInvoice.vendor_id === data.vendorId
-              ? existingInvoice.lines
-              : [],
-          ),
-          vendor.default_cost_type,
-        ),
+        replacementLineItems(items, existingInvoice, vendor),
         tenantId,
         taxPolicy,
       );

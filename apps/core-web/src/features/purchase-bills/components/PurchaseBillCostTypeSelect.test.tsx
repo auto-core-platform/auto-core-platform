@@ -28,6 +28,12 @@ describe('PurchaseBillCostTypeSelect (AUT-3274)', () => {
     expect(buildInvoiceItems([line])[0]).not.toHaveProperty('costType')
   })
 
+  it('saves what the form shows for a line without a choice', () => {
+    expect(buildInvoiceItems([line], 'RENT')[0]).toHaveProperty('costType', 'RENT')
+    expect(buildInvoiceItems([line], null)[0]).toHaveProperty('costType', null)
+    expect(buildInvoiceItems([{ ...line, costType: 'ENERGY' }], 'RENT')[0]).toHaveProperty('costType', 'ENERGY')
+  })
+
   it('lets the line override the default, also with "no cost type"', () => {
     const onChange = vi.fn()
     render(<PurchaseBillCostTypeSelect line={line} supplierDefault="RENT" onChange={onChange} />)

@@ -279,7 +279,7 @@ export function buildPurchaseInvoiceMutationPayload(
     invoiceDate: toLocalDateIsoString(invoiceDate),
     dueDate: toLocalDateIsoString(dueDate),
     documentTotal: parseDocumentTotal(documentTotal),
-    items: buildInvoiceItems(lines),
+    items: buildInvoiceItems(lines, vendorTerms?.default_cost_type),
   }
 }
 
