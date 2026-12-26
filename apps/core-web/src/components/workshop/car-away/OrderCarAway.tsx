@@ -101,7 +101,7 @@ function CarAwayStepDialog({
   state: CarAwayState | undefined
   onClose: () => void
 }) {
-  if (step === 'plan') return <PlanNextVisitDialog orderId={order.id} onClose={onClose} />
+  if (step === 'plan') return <PlanNextVisitDialog orderId={order.id} customer={order.customer} onClose={onClose} />
   if (step === 'arrive') {
     const previous = state?.visits?.at(-1)?.leftOdometer ?? null
     return <CarArrivalDialog orderId={order.id} previousOdometer={previous} onClose={onClose} />
@@ -137,7 +137,7 @@ export function OrderCarAway({ order }: { order: WorkshopOrder }) {
           />
         ))}
       </div>
-      <CarAwayVisitList visits={visits} nextVisit={since ? nextVisit : null} />
+      <CarAwayVisitList visits={visits} nextVisit={nextVisit} />
       <CarAwayStepDialog order={order} step={view.step} state={state} onClose={view.close} />
     </div>
   )

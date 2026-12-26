@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useCreateWorkshopOrder } from '@/api/workshop'
 import { PlannerConfirmationOption } from '@/components/workshop/planner/PlannerConfirmationOption'
 import {
   plannerConfirmationContact,
   sendPlannerConfirmation,
+  toastPlannerConfirmation,
 } from '@/features/workshop/planner/planner-confirmation'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 
@@ -31,10 +31,7 @@ export function usePlannerCreateOrder(
 
   async function notifyAfterCreate(orderId: string) {
     if (!checked) return
-    const outcome = await sendPlannerConfirmation(orderId)
-    if (outcome === 'queued') toast.success(t('planner.createSheet.confirmation.toastQueued'))
-    else if (outcome === 'consentBlocked') toast.warning(t('planner.createSheet.confirmation.toast.consentBlocked'))
-    else toast.warning(t('planner.createSheet.confirmation.toast.notSent'))
+    toastPlannerConfirmation(await sendPlannerConfirmation(orderId), t)
   }
 
   const option = (

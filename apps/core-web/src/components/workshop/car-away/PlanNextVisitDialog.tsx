@@ -1,10 +1,17 @@
 import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { WorkshopOrder } from '@/api/types'
 import { useUpdateWorkshopOrder, useWorkshopResources } from '@/api/workshop'
+import { PlannerConfirmationOption } from '@/components/workshop/planner/PlannerConfirmationOption'
 import { DateField } from '@/components/ui/date-field'
 import { TimeField } from '@/components/ui/time-field'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
+import {
+  plannerConfirmationContact,
+  sendPlannerConfirmation,
+  toastPlannerConfirmation,
+} from '@/features/workshop/planner/planner-confirmation'
 import { scheduleFromLocalTimes } from '@/pages/workshop/workshop-schedule-date'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatLocalDateInZone } from '@/lib/format'
@@ -26,9 +33,25 @@ function planErrorText(error: unknown, t: TFunction<'workshop'>): string | null 
   return bayOccupiedMessage(error, t, DEFAULT_TIME_ZONE) ?? getErrorMessage(error, t('carAway.failed'))
 }
 
-/** Books the next visit with the existing reschedule write, so the planner checks the bay. */
-export function PlanNextVisitDialog({ orderId, onClose }: { orderId: string; onClose: () => void }) {
+/** The planner's "Terminbestätigung senden" for this visit: on by default when the address is confirmed. */
+function useVisitConfirmation(customer: WorkshopOrder['customer']) {
   const { t } = useTranslation('workshop')
+  const [wanted, setWanted] = useState(true)
+  const contact = plannerConfirmationContact({ customer })
+  const checked = contact.eligible && wanted
+  const send = async (orderId: string) => {
+    if (!checked) return
+    toastPlannerConfirmation(await sendPlannerConfirmation(orderId), t)
+  }
+  return { contact, checked, setWanted, send }
+}
+
+type PlanNextVisitDialogProps = { orderId: string; customer: WorkshopOrder['customer']; onClose: () => void }
+
+/** Books the next visit with the existing reschedule write, so the planner checks the bay. */
+export function PlanNextVisitDialog({ orderId, customer, onClose }: PlanNextVisitDialogProps) {
+  const { t } = useTranslation('workshop')
+  const confirmation = useVisitConfirmation(customer)
   const update = useUpdateWorkshopOrder()
   const { data: resources } = useWorkshopResources()
   const [date, setDate] = useState('')
@@ -45,7 +68,12 @@ export function PlanNextVisitDialog({ orderId, onClose }: { orderId: string; onC
     if (!window) return
     update.mutate(
       { id: orderId, bayId, mechanicId: mechanicId === NO_MECHANIC ? null : mechanicId, ...window },
-      { onSuccess: onClose },
+      {
+        onSuccess: () => {
+          onClose()
+          void confirmation.send(orderId)
+        },
+      },
     )
   }
 
@@ -89,6 +117,14 @@ export function PlanNextVisitDialog({ orderId, onClose }: { orderId: string; onC
           ...(resources?.mechanics ?? []).filter((m) => m.isActive).map((m) => ({ value: m.id, label: m.name })),
         ]}
         onChange={setMechanicId}
+      />
+      <PlannerConfirmationOption
+        visible
+        contact={confirmation.contact}
+        checked={confirmation.checked}
+        onCheckedChange={confirmation.setWanted}
+        startAt={window?.scheduledStartAt ?? ''}
+        timezone={DEFAULT_TIME_ZONE}
       />
     </CarAwayDialog>
   )

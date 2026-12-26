@@ -399,6 +399,7 @@ export async function assertTaskNotBlockedByParts(
 export interface LockWorkshopRowsParams {
   tx: Prisma.TransactionClient;
   tableName:
+    | 'workshop_orders'
     | 'workshop_tasks'
     | 'workshop_task_line_items'
     | 'parts_reservations'

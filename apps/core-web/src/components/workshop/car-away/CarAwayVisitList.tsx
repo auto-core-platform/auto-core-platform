@@ -25,7 +25,19 @@ function VisitLine({ visit, number }: { visit: CarAwayVisit; number: number }) {
   )
 }
 
-/** All visits of the order: the ended ones, then the next one as planned on the order. */
+/** The visit after the ended ones: its planned time, else since when the car is back; "not planned" while it is away. */
+function CurrentVisitLine({ number, planned, returnedAt }: { number: number; planned: string | null; returnedAt?: string | null }) {
+  const { t } = useTranslation('workshop')
+  const when = planned ?? returnedAt
+  return (
+    <li className="break-words">
+      <span className="font-medium">{t('carAway.visitNumber', { number })}</span>{' '}
+      {when ? formatDateTime(when) : t('carAway.notPlanned')}
+    </li>
+  )
+}
+
+/** All visits of the order: the ended ones, then the next or current one as scheduled on the order. */
 export function CarAwayVisitList({ visits, nextVisit }: { visits: CarAwayVisit[]; nextVisit: string | null }) {
   const { t } = useTranslation('workshop')
   if (visits.length === 0) return null
@@ -34,10 +46,7 @@ export function CarAwayVisitList({ visits, nextVisit }: { visits: CarAwayVisit[]
       {visits.map((visit, index) => (
         <VisitLine key={visit.id} visit={visit} number={index + 1} />
       ))}
-      <li className="break-words">
-        <span className="font-medium">{t('carAway.visitNumber', { number: visits.length + 1 })}</span>{' '}
-        {nextVisit ? formatDateTime(nextVisit) : t('carAway.notPlanned')}
-      </li>
+      <CurrentVisitLine number={visits.length + 1} planned={nextVisit} returnedAt={visits.at(-1)?.returnedAt} />
     </ol>
   )
 }

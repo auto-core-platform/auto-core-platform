@@ -1638,7 +1638,7 @@
     "WORKSHOP_CAR_AWAY_NOT_IN_PROGRESS": "Only an order in work can be left with the customer.",
     "WORKSHOP_CAR_AWAY_TIME_RUNNING": "Stop the running time entries first.",
     "WORKSHOP_CAR_NOT_AWAY": "The car is not with the customer.",
-    "WORKSHOP_CAR_WITH_CUSTOMER": "The car is with the customer. Record its arrival before completing the order.",
+    "WORKSHOP_CAR_WITH_CUSTOMER": "The car is with the customer. Record its arrival first.",
     "WORKSHOP_CLOSE_BEFORE_OPEN": "The closing time must be after the opening time.",
     "WORKSHOP_COST_BEARER_BILLED": "This cost bearer is invoiced. No new lines.",
     "WORKSHOP_DATE_OUT_OF_RANGE": "The date is outside the allowed period.",

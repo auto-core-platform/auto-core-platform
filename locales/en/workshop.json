@@ -4523,7 +4523,6 @@
     "mark": "Car with customer since {{when}}",
     "markShort": "Car with customer",
     "callCustomer": "Call the customer and make an appointment",
-    "secondVisit": "Second visit",
     "visits": "Visits",
     "visitNumber": "Visit {{number}}",
     "notPlanned": "not planned yet",

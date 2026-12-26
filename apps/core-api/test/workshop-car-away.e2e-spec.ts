@@ -13,6 +13,7 @@ import {
   createTestAuthToken,
   createTestTenant,
   deleteAuditLogsForTest,
+  seedTestTenantMember,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -42,6 +43,8 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
 
   const api = () => request(app.getHttpServer());
   const auth = () => ({ Authorization: `Bearer ${token}` });
+
+  const mechanicUserIds: string[] = [];
 
   async function setRole(role: 'ADMIN' | 'SALES' | 'TECH') {
     await prisma.tenantMember.updateMany({
@@ -192,6 +195,7 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
     await deleteAuditLogsForTest(prisma);
     await prisma.invoice.deleteMany();
     await prisma.laborEntry.deleteMany();
+    await prisma.attendanceEvent.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
     await prisma.employee.deleteMany();
@@ -199,6 +203,9 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
     await prisma.customer.deleteMany();
     await prisma.bay.deleteMany();
     await cleanupTestTenantGraph(basePrisma, tenantId);
+    await basePrisma.user.deleteMany({
+      where: { id: { in: mechanicUserIds } },
+    });
     await teardownTestApp(app, basePrisma);
   });
 
@@ -366,6 +373,86 @@ describe('Customer takes the car along while the order stays open (AUT-4621 e2e)
       data: { ended_at: new Date() },
     });
     await take(orderId).expect(200);
+  });
+
+  /** A running order whose labour task belongs to a TECH user with their own mechanic profile. */
+  async function mechanicWithTask() {
+    const { orderId } = await runningOrder();
+    const taskId = await addLabor(orderId, 'Own mechanic');
+    const firebaseUid = `e2e-aut4621-${randomUUID()}`;
+    const user = await basePrisma.user.create({
+      data: { firebaseUid, email: `${firebaseUid}@workshop.local` },
+    });
+    mechanicUserIds.push(user.id);
+    await seedTestTenantMember(basePrisma, {
+      tenantId,
+      userId: user.id,
+      role: 'TECH',
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: user.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    await basePrisma.user.update({
+      where: { id: user.id },
+      data: { active_site_id: siteId },
+    });
+    const mechanicToken = app.get(AuthService).createTestToken({
+      sub: firebaseUid,
+      email: user.email,
+      tenantId,
+      role: 'TECH',
+    });
+    const employee = await prisma.employee.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Mech Start',
+        role: 'MECHANIC',
+        user_id: user.id,
+      },
+    });
+    await prisma.workshopTask.update({
+      where: { id: taskId },
+      data: { mechanic_id: employee.id },
+    });
+    const asMechanic = { Authorization: `Bearer ${mechanicToken}` };
+    const start = () =>
+      api()
+        .post(`/api/mechanic/tasks/${taskId}/start`)
+        .set(asMechanic)
+        .send({ clockIn: true });
+    const queue = () => api().get('/api/mechanic/queue').set(asMechanic);
+    return { orderId, taskId, start, queue };
+  }
+
+  it('refuses work time and hides the task once the car has left', async () => {
+    const { orderId, taskId, start, queue } = await mechanicWithTask();
+    expect(JSON.stringify((await queue().expect(200)).body)).toContain(taskId);
+    await take(orderId).expect(200);
+
+    const refused = await start().expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_CAR_WITH_CUSTOMER');
+    expect(JSON.stringify((await queue().expect(200)).body)).not.toContain(
+      taskId,
+    );
+    expect(
+      await prisma.laborEntry.count({ where: { workshop_task_id: taskId } }),
+    ).toBe(0);
+  });
+
+  it('lets only one of starting work and taking the car along succeed', async () => {
+    const { orderId, start } = await mechanicWithTask();
+
+    const [started, taken] = await Promise.all([start(), take(orderId)]);
+
+    expect([started.status < 300, taken.status < 300].sort()).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it('undoes the departure and takes the bay again only when it is free', async () => {

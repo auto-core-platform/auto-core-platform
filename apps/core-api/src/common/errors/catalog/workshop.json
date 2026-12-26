@@ -577,8 +577,8 @@
     "public": true
   },
   "WORKSHOP_CAR_WITH_CUSTOMER": {
-    "en": "The car is with the customer. Record its arrival before completing the order.",
-    "de": "Das Auto ist beim Kunden. Bitte vor dem Abschließen die Ankunft erfassen.",
+    "en": "The car is with the customer. Record its arrival first.",
+    "de": "Das Auto ist beim Kunden. Bitte zuerst die Ankunft erfassen.",
     "public": true
   },
   "WORKSHOP_ORDER_HANDOVER_NOT_COMPLETED": {
