@@ -9,15 +9,20 @@ import {
 } from '@/components/hr/employee-list-filters'
 
 const ALL_ROLES = 'all'
+const ALL_SITES = 'all'
 
 type EmployeeListFiltersProps = {
   status: EmployeeStatusFilter
   role: EmployeeRole | undefined
   onStatusChange: (status: EmployeeStatusFilter) => void
   onRoleChange: (role: EmployeeRole | undefined) => void
+  /** Only for companies with more than one site. */
+  sites?: readonly { id: string; name: string }[]
+  siteId?: string
+  onSiteChange: (siteId: string | undefined) => void
 }
 
-export function EmployeeListFilters({ status, role, onStatusChange, onRoleChange }: EmployeeListFiltersProps) {
+export function EmployeeListFilters({ status, role, onStatusChange, onRoleChange, sites, siteId, onSiteChange }: EmployeeListFiltersProps) {
   const { t } = useTranslation('hr')
   const statusLabel = (value: EmployeeStatusFilter) =>
     value === 'active'
@@ -49,6 +54,19 @@ export function EmployeeListFilters({ status, role, onStatusChange, onRoleChange
           ))}
         </SelectContent>
       </Select>
+      {sites ? (
+        <Select value={siteId ?? ALL_SITES} onValueChange={(next) => onSiteChange(next === ALL_SITES ? undefined : next)}>
+          <SelectTrigger aria-label={t('employees.filters.site')} className='h-11 w-[170px] md:h-8' data-testid='employee-filter-site'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_SITES}>{t('employees.filters.siteAll')}</SelectItem>
+            {sites.map((site) => (
+              <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : null}
     </div>
   )
 }

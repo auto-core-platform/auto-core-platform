@@ -28,6 +28,8 @@ export type EmployeeFormState = {
   motherLanguageCode: string
   hiredOn: string
   annualLeaveDays: string
+  /** '' until another site than the prefilled one is chosen. */
+  siteId?: string
 }
 
 export const defaultFormState: EmployeeFormState = {
@@ -37,6 +39,7 @@ export const defaultFormState: EmployeeFormState = {
   motherLanguageCode: '',
   hiredOn: '',
   annualLeaveDays: '',
+  siteId: '',
 }
 
 export function parseAnnualLeaveDaysFromForm(annualLeaveDays: string): number | undefined {
@@ -108,6 +111,7 @@ export function validateAndBuildCreatePayload(
     sortOrder: parsedSortOrder,
     isActive: true,
     motherLanguageCode: formState.motherLanguageCode || null,
+    ...(formState.siteId && { siteId: formState.siteId }),
     ...(hasHrEditAccess
       ? {
           hiredOn: formState.hiredOn || null,
@@ -175,6 +179,8 @@ export type UseEmployeeTableActionsOptions = {
   selectedEmployee: Employee | null
   setSelectedEmployee: React.Dispatch<React.SetStateAction<Employee | null>>
   formState: EmployeeFormState
+  /** Home site sent with a create: the one the dialog shows; '' for single-site companies. */
+  createSiteId?: string
   setFormState: React.Dispatch<React.SetStateAction<EmployeeFormState>>
   onCreateOpenChange: (open: boolean) => void
   /** Called with the new employee after a successful create. */
@@ -194,6 +200,7 @@ export function useEmployeeTableActions({
   selectedEmployee,
   setSelectedEmployee,
   formState,
+  createSiteId,
   setFormState,
   onCreateOpenChange,
   onCreated,
@@ -244,7 +251,7 @@ export function useEmployeeTableActions({
       setNameError(null)
       let payload: ReturnType<typeof validateAndBuildCreatePayload>
       try {
-        payload = validateAndBuildCreatePayload(formState, hasHrEditAccess)
+        payload = validateAndBuildCreatePayload({ ...formState, siteId: createSiteId }, hasHrEditAccess)
       } catch (error: unknown) {
         if (error instanceof ClientValidationError && error.field === 'name') {
           setNameError(getErrorMessage(error))
@@ -264,7 +271,7 @@ export function useEmployeeTableActions({
         toast.error(getErrorMessage(error, hrT('employees.toast.createFailed')))
       }
     },
-    [createMutation, formState, hasHrEditAccess, onCreateOpenChange, onCreated, setFormState],
+    [createMutation, createSiteId, formState, hasHrEditAccess, onCreateOpenChange, onCreated, setFormState],
   )
 
   /** Reactivates and gives the handed-over orders back; the toast names what stayed with the new mechanic. */
