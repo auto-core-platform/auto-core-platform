@@ -1,44 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Phone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { toast } from 'sonner'
-import { useStaffTaskResult, useTakeStaffTask, type StaffTask } from '@/api/staff-tasks'
+import type { StaffTask } from '@/api/staff-tasks'
 import { useAccess } from '@/access/use-access'
 import { Badge } from '@/components/ui/badge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createStaffTaskRowActions, type StaffTaskRowContext } from '@/features/actions/staff-task-actions'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateUtcMedium } from '@/lib/format'
 import { staffTaskLinkHref } from './task-links'
-import { TaskNotReachedDialog, TaskReassignDialog } from './TaskRowDialogs'
 
 export function formatTaskDue(day: string, time: string | null): string {
   const date = formatDateUtcMedium(`${day}T00:00:00Z`)
   return time ? `${date}, ${time}` : date
-}
-
-type OpenDialog = { type: 'notReached' | 'reassign'; task: StaffTask } | null
-
-function useTaskRowContext(open: (dialog: OpenDialog) => void): StaffTaskRowContext {
-  const { t } = useTranslation('tasks')
-  const take = useTakeStaffTask()
-  const result = useStaffTaskResult()
-  const run = async (write: () => Promise<unknown>, success: string) => {
-    try {
-      await write()
-      toast.success(success)
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('toasts.failed')))
-    }
-  }
-  return {
-    onTake: (task) => run(() => take.mutateAsync(task.id), t('toasts.taken')),
-    onReached: (task) => run(() => result.mutateAsync({ id: task.id, result: 'REACHED' }), t('toasts.done')),
-    onDone: (task) => run(() => result.mutateAsync({ id: task.id, result: 'DONE' }), t('toasts.done')),
-    onNotReached: (task) => open({ type: 'notReached', task }),
-    onReassign: (task) => open({ type: 'reassign', task }),
-  }
 }
 
 function TaskBadges({ task }: { task: StaffTask }) {
@@ -49,6 +23,7 @@ function TaskBadges({ task }: { task: StaffTask }) {
       {task.priority === 'URGENT' ? <Badge variant="destructive">{t('urgent')}</Badge> : null}
       {task.kind === 'CALLBACK' ? <Badge variant="outline">{t('kind.CALLBACK')}</Badge> : null}
       {task.away_reason ? <Badge variant="secondary">{t(`away.${task.away_reason}`)}</Badge> : null}
+      {task.other_site_name ? <Badge variant="outline">{task.other_site_name}</Badge> : null}
     </>
   )
 }
@@ -84,14 +59,11 @@ function TaskLinks({ task }: { task: StaffTask }) {
 }
 
 /** Task rows with their one-tap actions; used on the dashboard and on the pages of linked records. */
-export function StaffTaskList({ tasks }: { tasks: StaffTask[] }) {
+export function StaffTaskList({ tasks, context }: { tasks: StaffTask[]; context: StaffTaskRowContext }) {
   const { t } = useTranslation('tasks')
   const access = useAccess()
-  const [dialog, setDialog] = useState<OpenDialog>(null)
-  const context = useTaskRowContext(setDialog)
   const actions = useMemo(() => Object.values(createStaffTaskRowActions(t)), [t])
   return (
-    <>
       <ul className="divide-y divide-border">
         {tasks.map((task) => (
           <li key={task.id} className="space-y-1 py-3" data-testid="staff-task-row">
@@ -124,8 +96,5 @@ export function StaffTaskList({ tasks }: { tasks: StaffTask[] }) {
           </li>
         ))}
       </ul>
-      {dialog?.type === 'notReached' ? <TaskNotReachedDialog task={dialog.task} onClose={() => setDialog(null)} /> : null}
-      {dialog?.type === 'reassign' ? <TaskReassignDialog task={dialog.task} onClose={() => setDialog(null)} /> : null}
-    </>
   )
 }

@@ -7,12 +7,16 @@ import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGa
 import { TaskCreateButtons } from './TaskCreateButtons'
 import { StaffTaskList } from './StaffTaskList'
 import { TaskQueryState } from './TaskQueryState'
+import { useTaskRowActions } from './use-task-row-actions'
 
 type Props = { type: StaffTaskLinkType; id?: string }
+
+const NO_TASKS: never[] = []
 
 function RecordTasksContent({ type, id }: { type: StaffTaskLinkType; id: string }) {
   const { t } = useTranslation('tasks')
   const { data, isError, refetch } = useRecordStaffTasks({ type, id }, true)
+  const { context, dialogs } = useTaskRowActions(data?.data ?? NO_TASKS)
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
@@ -22,13 +26,14 @@ function RecordTasksContent({ type, id }: { type: StaffTaskLinkType; id: string 
       <CardContent>
         {data ? (
           data.data.length > 0 ? (
-            <StaffTaskList tasks={data.data} />
+            <StaffTaskList tasks={data.data} context={context} />
           ) : (
             <p className="text-sm text-muted-foreground">{t('empty')}</p>
           )
         ) : (
           <TaskQueryState isError={isError} onRetry={() => void refetch()} />
         )}
+        {dialogs}
       </CardContent>
     </Card>
   )

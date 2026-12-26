@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
   useMyStaffTasks,
   useReadStaffTaskNotices,
+  useStaffTaskNotices,
   type StaffTask,
   type StaffTaskFollowUp,
 } from '@/api/staff-tasks'
@@ -15,6 +16,8 @@ import { staffTaskLinkHref } from './task-links'
 import { TaskCreateButtons } from './TaskCreateButtons'
 import { formatTaskDue, StaffTaskList } from './StaffTaskList'
 import { TaskQueryState } from './TaskQueryState'
+import { useTaskRowActions } from './use-task-row-actions'
+import type { StaffTaskRowContext } from '@/features/actions/staff-task-actions'
 
 const BUCKETS = ['OVERDUE', 'TODAY', 'LATER'] as const
 
@@ -37,12 +40,22 @@ function FollowUpRow({ entry }: { entry: StaffTaskFollowUp }) {
   )
 }
 
-function Bucket({ title, tasks, followUps }: { title: string; tasks: StaffTask[]; followUps: StaffTaskFollowUp[] }) {
+function Bucket({
+  title,
+  tasks,
+  followUps,
+  context,
+}: {
+  title: string
+  tasks: StaffTask[]
+  followUps: StaffTaskFollowUp[]
+  context: StaffTaskRowContext
+}) {
   if (tasks.length === 0 && followUps.length === 0) return null
   return (
     <section>
       <h3 className="text-sm font-semibold">{title}</h3>
-      {tasks.length > 0 ? <StaffTaskList tasks={tasks} /> : null}
+      {tasks.length > 0 ? <StaffTaskList tasks={tasks} context={context} /> : null}
       {followUps.length > 0 ? (
         <ul className="divide-y divide-border">
           {followUps.map((entry) => (
@@ -54,19 +67,32 @@ function Bucket({ title, tasks, followUps }: { title: string; tasks: StaffTask[]
   )
 }
 
-/** Showing the card is reading the notice: the nav badge clears, the rows keep their "Neu" mark until reload. */
+/** Showing the card is reading the notice: the nav badge clears, the rows keep their "Neu" mark until a reload. */
 function useMarkNoticesSeen(tasks: StaffTask[] | undefined) {
   const { mutate } = useReadStaffTaskNotices()
-  const hasNew = tasks?.some((task) => task.is_new) ?? false
+  const newIds = tasks?.filter((task) => task.is_new).map((task) => task.id).join() ?? ''
   useEffect(() => {
-    if (hasNew) mutate()
-  }, [hasNew, mutate])
+    if (newIds) mutate()
+  }, [newIds, mutate])
+}
+
+/** The badge polls, the list does not: a rising count means there is a task the list does not have yet. */
+function useReloadOnNewNotice(reload: () => unknown) {
+  const unread = useStaffTaskNotices(true).data?.unread
+  const previous = useRef(unread)
+  useEffect(() => {
+    if (unread !== undefined && previous.current !== undefined && unread > previous.current) void reload()
+    previous.current = unread
+  }, [unread, reload])
 }
 
 function MyTasksContent() {
   const { t } = useTranslation('tasks')
   const { data, isError, refetch } = useMyStaffTasks(true)
   useMarkNoticesSeen(data?.tasks)
+  useReloadOnNewNotice(refetch)
+  const visible = useMemo(() => (data ? [...data.tasks, ...data.for_reassignment] : []), [data])
+  const { context, dialogs } = useTaskRowActions(visible)
   const isEmpty = data && data.tasks.length + data.follow_ups.length + data.for_reassignment.length === 0
   return (
     <Card data-testid="my-tasks-card">
@@ -81,13 +107,15 @@ function MyTasksContent() {
           ? BUCKETS.map((bucket) => (
               <Bucket
                 key={bucket}
+                context={context}
                 title={t(`bucket.${bucket}`)}
                 tasks={data.tasks.filter((task) => task.bucket === bucket)}
                 followUps={data.follow_ups.filter((entry) => entry.bucket === bucket)}
               />
             ))
           : null}
-        {data ? <Bucket title={t('forReassignment')} tasks={data.for_reassignment} followUps={[]} /> : null}
+        {data ? <Bucket title={t('forReassignment')} tasks={data.for_reassignment} followUps={[]} context={context} /> : null}
+        {dialogs}
       </CardContent>
     </Card>
   )

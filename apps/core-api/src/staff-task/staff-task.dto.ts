@@ -55,6 +55,15 @@ export class StaffTaskLinkQueryDto {
   vehicle_sale_id?: string;
 }
 
+export class StaffTaskAssigneesQueryDto {
+  @ApiPropertyOptional({
+    description: 'List the people of the site of this task.',
+  })
+  @IsOptional()
+  @IsUUID()
+  task_id?: string;
+}
+
 export class AssignStaffTaskDto {
   @ApiPropertyOptional({ description: 'Give the task to this member.' })
   @IsOptional()
@@ -172,6 +181,19 @@ export class StaffTaskResponseDto {
     description: 'The caller can take this untaken task of their role.',
   })
   can_take!: boolean;
+
+  @ApiProperty({ description: 'The caller can record a result.' })
+  can_work!: boolean;
+
+  @ApiProperty({ description: 'The caller can give the task to someone else.' })
+  can_reassign!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Name of the site of the task, if it is not the active one.',
+  })
+  other_site_name!: string | null;
 
   @ApiProperty({ type: [StaffTaskLinkDto] })
   links!: StaffTaskLinkDto[];

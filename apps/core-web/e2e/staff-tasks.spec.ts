@@ -73,6 +73,9 @@ test('WHEN a member opens the dashboard THEN their tasks show with phone number 
     assignee_role: null,
     away_reason: null,
     can_take: false,
+    can_work: true,
+    can_reassign: true,
+    other_site_name: null,
     is_new: false,
     call_attempts: 1,
     phone: '+43 660 1234567',
@@ -86,6 +89,9 @@ test('WHEN a member opens the dashboard THEN their tasks show with phone number 
   await page.route(AutoCorePage.apiRouteMatcher('/api/tasks/mine'), (route) =>
     route.fulfill({ json: { tasks: [{ ...task, due_on: today }], follow_ups: [], for_reassignment: [] } }),
   );
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tasks\/assignees/), (route) =>
+    route.fulfill({ json: { me: 'm-1', members: [{ id: 'm-2', name: 'Anna Berger' }], roles: ['ACCOUNTING'] } }),
+  );
   await page.goto('/dashboard');
 
   const card = page.getByTestId('my-tasks-card');
@@ -94,4 +100,16 @@ test('WHEN a member opens the dashboard THEN their tasks show with phone number 
   await expect.poll(heightOf(reached)).toBeGreaterThanOrEqual(44);
   await expectNoPageScroll(page);
   await testInfo.attach('tasks-my-tasks-de-375', { body: await card.screenshot(), contentType: 'image/png' });
+
+  await card.getByRole('button', { name: deTasks.buttons.notReached, exact: true }).click();
+  const notReached = page.getByRole('dialog', { name: deTasks.dialog.notReached });
+  await expect(notReached.getByRole('button', { name: deTasks.buttons.move })).toBeEnabled();
+  await testInfo.attach('tasks-not-reached-dialog-de-375', { body: await notReached.screenshot(), contentType: 'image/png' });
+  await page.keyboard.press('Escape');
+  await expect(notReached).toBeHidden();
+
+  await card.getByRole('button', { name: deTasks.buttons.reassign, exact: true }).click();
+  const reassign = page.getByRole('dialog', { name: deTasks.dialog.reassign });
+  await expect(reassign.getByText(deTasks.reasons.assigneeRequired)).toBeVisible();
+  await testInfo.attach('tasks-reassign-dialog-de-375', { body: await reassign.screenshot(), contentType: 'image/png' });
 });

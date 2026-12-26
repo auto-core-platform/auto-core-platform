@@ -21,6 +21,7 @@ export function getGlobalSearchQuickActionSections(
   intakePrefill?: WorkshopIntakePrefill | null,
   access?: Access | null,
   currentPath: string = APP_ROUTE_PATHS.dashboard,
+  currentSearch = '',
 ): QuickActionSection[] {
   const createKeywords = i18n.t('nav:globalSearch.quickActions.createKeywords')
   const createItems = [
@@ -129,7 +130,7 @@ export function getGlobalSearchQuickActionSections(
     },
     // AUT-4521: the dialog opens on the current page, so the record shown there is linked already.
     {
-      href: buildActionDialogHref(currentPath, ENTITY_ACTION_IDS.taskCallback),
+      href: buildActionDialogHref(currentPath, ENTITY_ACTION_IDS.taskCallback, currentSearch),
       icon: PhoneCall,
       label: i18n.t('nav:globalSearch.quickActions.createCallback.label'),
       description: i18n.t('nav:globalSearch.quickActions.createCallback.description'),
@@ -137,7 +138,7 @@ export function getGlobalSearchQuickActionSections(
       isAllowed: canCreateStaffTask,
     },
     {
-      href: buildActionDialogHref(currentPath, ENTITY_ACTION_IDS.taskCreate),
+      href: buildActionDialogHref(currentPath, ENTITY_ACTION_IDS.taskCreate, currentSearch),
       icon: ListTodo,
       label: i18n.t('nav:globalSearch.quickActions.createTask.label'),
       description: i18n.t('nav:globalSearch.quickActions.createTask.description'),

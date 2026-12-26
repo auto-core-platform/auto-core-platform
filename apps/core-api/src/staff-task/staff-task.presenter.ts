@@ -6,14 +6,22 @@ import {
   lookupLink,
   type LinkLookup,
 } from './staff-task.links.js';
-import { awayReason, type MemberState } from './staff-task.people.js';
+import {
+  awayReason,
+  canReassignTask,
+  canWorkTask,
+  type MemberState,
+} from './staff-task.people.js';
 import { dueBucket, toDayString, type SiteClock } from './staff-task.time.js';
 
-export type TaskRow = StaffTask & { site: { timezone: string } };
+export type TaskRow = StaffTask & {
+  site: { timezone: string; name: string };
+};
 
 export type PresentContext = {
   viewerMemberId: string | null;
   viewerRole: string | null;
+  viewerSiteId: string;
   links: LinkLookup;
   members: Map<string, MemberState>;
   clockFor: (timeZone: string) => SiteClock;
@@ -40,6 +48,11 @@ export function presentTask(
     ? lookupLink(context.links, 'customer', task.customer_id)
     : undefined;
   const dueOn = toDayString(task.due_on);
+  const open = task.status === 'OPEN';
+  const caller = {
+    memberId: context.viewerMemberId,
+    role: context.viewerRole,
+  };
   return {
     id: task.id,
     kind: task.kind,
@@ -55,8 +68,12 @@ export function presentTask(
     assignee_member_id: task.assignee_member_id,
     assignee_name: member?.name ?? null,
     assignee_role: task.assignee_role,
+    can_work: open && canWorkTask(task, caller),
+    can_reassign: open && canReassignTask(task, caller),
+    other_site_name:
+      task.site_id === context.viewerSiteId ? null : task.site.name,
     can_take:
-      task.status === 'OPEN' &&
+      open &&
       !task.assignee_member_id &&
       task.assignee_role === context.viewerRole,
     links,
@@ -67,8 +84,7 @@ export function presentTask(
     is_new:
       !!context.viewerMemberId &&
       task.unread_member_ids.includes(context.viewerMemberId),
-    away_reason:
-      task.status === 'OPEN' ? awayReason(member, task.site_id) : null,
+    away_reason: open ? awayReason(member, task.site_id) : null,
   };
 }
 

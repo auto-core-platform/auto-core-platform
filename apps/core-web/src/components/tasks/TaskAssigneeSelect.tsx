@@ -11,20 +11,22 @@ export function assigneeInput(value: string): AssignStaffTaskInput {
   return {}
 }
 
-/** A person or a role at the active site. `withMe` adds "Mich", the default of a new task. */
+/** A person or a role at the active site, or at the site of `taskId`. `withMe` adds "Mich", the default of a new task. */
 export function TaskAssigneeSelect({
   id,
   value,
   onChange,
   withMe = false,
+  taskId,
 }: {
   id: string
   value: string
   onChange: (value: string) => void
   withMe?: boolean
+  taskId?: string
 }) {
   const { t } = useTranslation('tasks')
-  const { data } = useStaffTaskAssignees(true)
+  const { data } = useStaffTaskAssignees(true, taskId)
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{t('fields.assignee')}</Label>

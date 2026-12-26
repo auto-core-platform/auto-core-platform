@@ -13,6 +13,7 @@ import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   AssignStaffTaskDto,
+  StaffTaskAssigneesQueryDto,
   CreateStaffTaskDto,
   MyStaffTasksResponseDto,
   StaffTaskAssigneesResponseDto,
@@ -38,8 +39,8 @@ export class StaffTaskController {
 
   @Get('assignees')
   @ApiOkResponse({ type: StaffTaskAssigneesResponseDto })
-  assignees() {
-    return this.tasks.assignees();
+  assignees(@Query() query: StaffTaskAssigneesQueryDto) {
+    return this.tasks.assignees(query.task_id);
   }
 
   @Get('notices')

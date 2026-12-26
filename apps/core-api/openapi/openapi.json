@@ -28513,7 +28513,17 @@
     "/api/tasks/assignees": {
       "get": {
         "operationId": "StaffTaskController_assignees",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "task_id",
+            "required": false,
+            "in": "query",
+            "description": "List the people of the site of this task.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -83271,6 +83281,19 @@
             "type": "boolean",
             "description": "The caller can take this untaken task of their role."
           },
+          "can_work": {
+            "type": "boolean",
+            "description": "The caller can record a result."
+          },
+          "can_reassign": {
+            "type": "boolean",
+            "description": "The caller can give the task to someone else."
+          },
+          "other_site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the site of the task, if it is not the active one."
+          },
           "links": {
             "type": "array",
             "items": {
@@ -83323,6 +83346,9 @@
           "assignee_name",
           "assignee_role",
           "can_take",
+          "can_work",
+          "can_reassign",
+          "other_site_name",
           "links",
           "hidden_links",
           "phone",

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { i18n } from '@/lib/i18n'
 import { throwHttpError } from '@/lib/error-utils'
+import { refreshInfiniteLists } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
+import { customerKeys } from './customers'
 import type { components } from './generated/openapi'
 
 export type StaffTask = components['schemas']['StaffTaskResponseDto']
@@ -20,7 +22,7 @@ export const staffTaskKeys = {
   all: ['staff-tasks'] as const,
   mine: () => [...staffTaskKeys.all, 'mine'] as const,
   record: (link: StaffTaskRecordLink) => [...staffTaskKeys.all, 'record', link.type, link.id] as const,
-  assignees: () => [...staffTaskKeys.all, 'assignees'] as const,
+  assignees: (taskId?: string) => [...staffTaskKeys.all, 'assignees', taskId ?? 'active-site'] as const,
   notices: () => [...staffTaskKeys.all, 'notices'] as const,
 }
 
@@ -42,6 +44,8 @@ export function useMyStaffTasks(enabled: boolean) {
   return useQuery({
     queryKey: staffTaskKeys.mine(),
     enabled,
+    // The dashboard entry carries a polled badge; opening the card must show the task it counts.
+    refetchOnMount: 'always',
     queryFn: () => request<MyStaffTasks>('/api/tasks/mine', loadFailed),
   })
 }
@@ -58,11 +62,16 @@ export function useRecordStaffTasks(link: StaffTaskRecordLink, enabled: boolean)
   })
 }
 
-export function useStaffTaskAssignees(enabled: boolean) {
+/** The people of the active site; with a task id, those of the site of that task. */
+export function useStaffTaskAssignees(enabled: boolean, taskId?: string) {
   return useQuery({
-    queryKey: staffTaskKeys.assignees(),
+    queryKey: staffTaskKeys.assignees(taskId),
     enabled,
-    queryFn: () => request<StaffTaskAssignees>('/api/tasks/assignees', loadFailed),
+    queryFn: () =>
+      request<StaffTaskAssignees>(
+        `/api/tasks/assignees${taskId ? `?${new URLSearchParams({ task_id: taskId }).toString()}` : ''}`,
+        loadFailed,
+      ),
   })
 }
 
@@ -101,11 +110,17 @@ export function useTakeStaffTask() {
 }
 
 export function useStaffTaskResult() {
+  const queryClient = useQueryClient()
   const onSettled = useRefreshStaffTasks()
   return useMutation({
     mutationKey: [...staffTaskKeys.all, 'result'],
     mutationFn: ({ id, ...body }: StaffTaskResultInput & { id: string }) =>
       request<StaffTask>(`/api/tasks/${id}/result`, changeFailed, body, 'POST'),
+    // A finished task is a new history entry; the timeline is a static list and only an explicit refresh reads it.
+    onSuccess: (task) => {
+      const customer = task.links.find((link) => link.type === 'customer')
+      if (task.status === 'DONE' && customer) void refreshInfiniteLists(queryClient, customerKeys.activity(customer.id))
+    },
     onSettled,
   })
 }
@@ -120,8 +135,10 @@ export function useAssignStaffTask() {
   })
 }
 
+/** Refreshes the badge only: refetching the lists would drop the "Neu" mark the member is looking at. */
 export function useReadStaffTaskNotices() {
-  const onSettled = useRefreshStaffTasks()
+  const queryClient = useQueryClient()
+  const onSettled = () => queryClient.invalidateQueries({ queryKey: staffTaskKeys.notices() })
   return useMutation({
     mutationKey: [...staffTaskKeys.all, 'notices-read'],
     mutationFn: () => request('/api/tasks/notices/read', changeFailed, undefined, 'POST'),

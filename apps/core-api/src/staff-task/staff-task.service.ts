@@ -41,6 +41,8 @@ import {
 } from './staff-task.links.js';
 import {
   ASSIGNABLE_ROLES,
+  canReassignTask,
+  canWorkTask,
   isManagerRole,
   listAssignableMembers,
   loadMemberStates,
@@ -65,7 +67,9 @@ type Viewer = LinkViewer & {
   timeZone: string;
 };
 
-const taskInclude = { site: { select: { timezone: true } } } as const;
+const taskInclude = {
+  site: { select: { timezone: true, name: true } },
+} as const;
 
 type Assignment = {
   assignee_member_id: string | null;
@@ -144,12 +148,16 @@ export class StaffTaskService {
     return { data: await this.present(viewer, rows, new Date()) };
   }
 
-  async assignees(): Promise<StaffTaskAssigneesResponseDto> {
+  /** People at the active site, or at the site of the task that is being reassigned. */
+  async assignees(taskId?: string): Promise<StaffTaskAssigneesResponseDto> {
     const viewer = await this.viewer();
+    const siteId = taskId
+      ? (await this.findTask(viewer, taskId)).site_id
+      : viewer.siteId;
     const members = await listAssignableMembers(
       this.prisma,
       viewer.tenantId,
-      viewer.siteId,
+      siteId,
     );
     return {
       members: members.map(({ id, name, role }) => ({ id, name, role })),
@@ -260,11 +268,7 @@ export class StaffTaskService {
   ): Promise<StaffTaskResponseDto> {
     const viewer = await this.viewer();
     const task = await this.findTask(viewer, id);
-    if (
-      !isManagerRole(viewer.role) &&
-      task.created_by_member_id !== viewer.memberId &&
-      task.assignee_member_id !== viewer.memberId
-    ) {
+    if (!canReassignTask(task, viewer)) {
       throw new ForbiddenException('Only a manager can reassign this task.');
     }
     const assignment = await this.resolveAssignment(viewer, task.site_id, dto);
@@ -435,6 +439,7 @@ export class StaffTaskService {
       presentTask(row, {
         viewerMemberId: viewer.memberId,
         viewerRole: viewer.role,
+        viewerSiteId: viewer.siteId,
         links,
         members,
         clockFor: (timeZone) => siteClock(timeZone, now),
@@ -536,10 +541,7 @@ export class StaffTaskService {
   }
 
   private assertCanWork(viewer: Viewer, task: TaskRow): void {
-    const own = task.assignee_member_id === viewer.memberId;
-    const ofMyRole =
-      !task.assignee_member_id && task.assignee_role === viewer.role;
-    if (!own && !ofMyRole && !isManagerRole(viewer.role)) {
+    if (!canWorkTask(task, viewer)) {
       throw new ForbiddenException('This task belongs to someone else.');
     }
   }

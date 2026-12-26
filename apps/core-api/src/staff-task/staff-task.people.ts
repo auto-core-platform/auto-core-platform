@@ -17,6 +17,30 @@ export function isManagerRole(role: string | null | undefined): boolean {
   return role === TenantMemberRole.OWNER || role === TenantMemberRole.ADMIN;
 }
 
+type TaskOwnership = {
+  assignee_member_id: string | null;
+  assignee_role: TenantMemberRole | null;
+  created_by_member_id: string | null;
+};
+type Caller = { memberId: string | null; role: string | null };
+
+/** Results are for the assignee, a holder of the role of an untaken task, or a manager. */
+export function canWorkTask(task: TaskOwnership, caller: Caller): boolean {
+  const own = task.assignee_member_id === caller.memberId;
+  const ofMyRole =
+    !task.assignee_member_id && task.assignee_role === caller.role;
+  return own || ofMyRole || isManagerRole(caller.role);
+}
+
+/** Reassigning is for a manager, the creator or the assignee. */
+export function canReassignTask(task: TaskOwnership, caller: Caller): boolean {
+  return (
+    isManagerRole(caller.role) ||
+    task.created_by_member_id === caller.memberId ||
+    task.assignee_member_id === caller.memberId
+  );
+}
+
 type PeopleDb = Pick<
   Prisma.TransactionClient,
   'tenantMember' | 'siteMembership' | 'employee'

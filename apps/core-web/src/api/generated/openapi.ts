@@ -25751,6 +25751,12 @@ export interface components {
             assignee_role: "OWNER" | "ADMIN" | "TECH" | "SALES" | "DEMO" | "ACCOUNTING" | null;
             /** @description The caller can take this untaken task of their role. */
             can_take: boolean;
+            /** @description The caller can record a result. */
+            can_work: boolean;
+            /** @description The caller can give the task to someone else. */
+            can_reassign: boolean;
+            /** @description Name of the site of the task, if it is not the active one. */
+            other_site_name: string | null;
             links: components["schemas"]["StaffTaskLinkDto"][];
             /** @description Linked records the caller may not see. */
             hidden_links: number;
@@ -47972,7 +47978,10 @@ export interface operations {
     };
     StaffTaskController_assignees: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description List the people of the site of this task. */
+                task_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

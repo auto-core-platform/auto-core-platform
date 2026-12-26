@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StaffTask } from '@/api/staff-tasks'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { getGlobalSearchQuickActionSections } from '@/components/global-search/global-search-quick-actions-data'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { todayInputValue } from '@/lib/date-utils'
 import deTasks from '../../../../../locales/de/tasks.json' with { type: 'json' }
 import { MyTasksCard } from './MyTasksCard'
@@ -31,6 +32,7 @@ vi.mock('@/api/staff-tasks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/staff-tasks')>()),
   useMyStaffTasks: () => mocks.mine,
   useRecordStaffTasks: () => mocks.record,
+  useStaffTaskNotices: () => ({ data: undefined }),
   useStaffTaskAssignees: () => ({
     data: { me: 'me-1', members: [{ id: 'me-1', name: 'Ich Selbst' }, { id: 'm-2', name: 'Anna Berger' }], roles: ['ACCOUNTING'] },
   }),
@@ -56,6 +58,9 @@ const task = (overrides: Partial<StaffTask> = {}): StaffTask =>
     assignee_role: null,
     away_reason: null,
     can_take: false,
+    can_work: true,
+    can_reassign: true,
+    other_site_name: null,
     is_new: false,
     call_attempts: 0,
     phone: '+43 660 1234567',
@@ -63,6 +68,12 @@ const task = (overrides: Partial<StaffTask> = {}): StaffTask =>
     hidden_links: 0,
     ...overrides,
   }) as StaffTask
+
+function tomorrow() {
+  const day = new Date()
+  day.setDate(day.getDate() + 1)
+  return todayInputValue(day)
+}
 
 function Location() {
   const { search } = useLocation()
@@ -104,6 +115,45 @@ describe('callback from the customer page', () => {
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByTestId('search')).toHaveTextContent('')
+  })
+
+  it('shows the open tasks of the customer with only the actions the member may run', async () => {
+    mocks.record = query({
+      data: [
+        task({
+          can_work: false,
+          assignee_member_id: 'm-2',
+          assignee_name: 'Anna Berger',
+          other_site_name: 'Filiale Zwei',
+        }),
+      ],
+    })
+    renderAt('/customers/c-1', <RecordTasksCard type="customer" id="c-1" />)
+    expect(await screen.findByText('Wegen Rechnung anrufen')).toBeInTheDocument()
+    expect(screen.getByText('Anna Berger')).toBeInTheDocument()
+    expect(screen.getByText('Filiale Zwei')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deTasks.buttons.reassign })).toBeInTheDocument()
+    for (const name of [deTasks.buttons.reached, deTasks.buttons.notReached, deTasks.buttons.done]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it('offers the row actions of the visible tasks in Cmd+K', async () => {
+    mocks.record = query({ data: [task({ can_reassign: false })] })
+    mocks.result.mockResolvedValue({})
+    const palette = renderHook(() => useMountedPageActions())
+    renderAt('/customers/c-1', <RecordTasksCard type="customer" id="c-1" />)
+    await screen.findByText('Wegen Rechnung anrufen')
+    await waitFor(() =>
+      expect(palette.result.current.map((item) => item.label)).toEqual(
+        expect.arrayContaining([deTasks.palette.reached, deTasks.palette.notReached, deTasks.palette.done]),
+      ),
+    )
+    expect(palette.result.current.map((item) => item.label)).not.toContain(deTasks.palette.reassign)
+    const reached = palette.result.current.find((item) => item.label === deTasks.palette.reached)!
+    expect(reached.children?.map((child) => child.label)).toEqual(['Wegen Rechnung anrufen'])
+    act(() => reached.children![0].onSelect?.())
+    expect(mocks.result).toHaveBeenCalledWith({ id: 't-1', result: 'REACHED' })
   })
 
   it('shows why a task without text cannot be saved', async () => {
@@ -159,7 +209,7 @@ describe('My tasks card', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: deTasks.buttons.move }))
     await waitFor(() =>
       expect(mocks.result).toHaveBeenLastCalledWith(
-        expect.objectContaining({ id: 't-1', result: 'NOT_REACHED', due_time: '15:00' }),
+        expect.objectContaining({ id: 't-1', result: 'NOT_REACHED', due_on: tomorrow(), due_time: '15:00' }),
       ),
     )
   })
@@ -217,6 +267,14 @@ describe('permissions', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const hrefs = getGlobalSearchQuickActionSections(null, accessForRole(role as FixtureRole)).flatMap((s) => s.items.map((i) => i.href))
     expect(hrefs.filter((href) => href.includes('action=task.'))).toEqual([])
+  })
+
+  it('keeps the URL parameters of the page in the Cmd+K entries', () => {
+    const hrefs = getGlobalSearchQuickActionSections(null, accessForRole('SALES'), '/vehicle-stock/sales/new', '?vehicleId=v-1').flatMap(
+      (s) => s.items.map((i) => i.href),
+    )
+    expect(hrefs).toContain('/vehicle-stock/sales/new?vehicleId=v-1&action=task.callback')
+    expect(hrefs).toContain('/vehicle-stock/sales/new?vehicleId=v-1&action=task.create')
   })
 
   it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'])('offers %s task and callback in Cmd+K on the current page', (role) => {

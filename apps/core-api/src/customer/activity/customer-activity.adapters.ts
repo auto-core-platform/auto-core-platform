@@ -541,6 +541,7 @@ function createTaskAdapter(
         where: combineWhere(
           {
             tenant_id: ctx.tenantId,
+            site_id: { in: [...ctx.authorizedSiteIds] },
             customer_id: ctx.customerId,
             status: 'DONE',
             completed_at: { not: null },

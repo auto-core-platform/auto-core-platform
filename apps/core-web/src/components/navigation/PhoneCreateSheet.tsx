@@ -15,8 +15,8 @@ export function PhoneCreateSheet({ open, onOpenChange }: PhoneCreateSheetProps) 
   const { t } = useTranslation('nav')
   const navigate = useNavigate()
   const access = useAccess()
-  const { pathname } = useLocation()
-  const items = getGlobalSearchQuickActionSections(null, access, pathname).flatMap((section) => section.items)
+  const { pathname, search } = useLocation()
+  const items = getGlobalSearchQuickActionSections(null, access, pathname, search).flatMap((section) => section.items)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

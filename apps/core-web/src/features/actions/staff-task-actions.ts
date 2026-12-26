@@ -40,9 +40,10 @@ export function createStaffTaskPageActions(t: TFunction<'tasks'>) {
   }
 }
 
-const isOpenFor = (task: StaffTask) => task.status === 'OPEN'
-
-/** The one-tap actions of a task row. A callback has call results, a plain task only "Erledigt". */
+/**
+ * The one-tap actions of a task row, offered only where the API allows them. A callback has call results, a plain task
+ * only "Erledigt".
+ */
 export function createStaffTaskRowActions(t: TFunction<'tasks'>) {
   const row = (
     id: string,
@@ -56,17 +57,42 @@ export function createStaffTaskRowActions(t: TFunction<'tasks'>) {
     label,
     icon,
     isAllowed: canWorkStaffTask,
-    isEnabled: (task) => isOpenFor(task) && isEnabled(task),
+    isEnabled,
     run: (task, context) => {
       void run(task, context)
     },
   })
-  const isCallback = (task: StaffTask) => task.kind === 'CALLBACK'
+  const canCall = (task: StaffTask) => task.kind === 'CALLBACK' && task.can_work
   return {
     take: row(ids.taskTake, t('buttons.take'), Hand, (task) => task.can_take, (task, c) => c.onTake(task)),
-    reached: row(ids.taskReached, t('buttons.reached'), PhoneOutgoing, isCallback, (task, c) => c.onReached(task)),
-    notReached: row(ids.taskNotReached, t('buttons.notReached'), PhoneOff, isCallback, (task, c) => c.onNotReached(task)),
-    done: row(ids.taskDone, t('buttons.done'), CheckCheck, () => true, (task, c) => c.onDone(task)),
-    reassign: row(ids.taskReassign, t('buttons.reassign'), UserRoundPen, () => true, (task, c) => c.onReassign(task)),
+    reached: row(ids.taskReached, t('buttons.reached'), PhoneOutgoing, canCall, (task, c) => c.onReached(task)),
+    notReached: row(ids.taskNotReached, t('buttons.notReached'), PhoneOff, canCall, (task, c) => c.onNotReached(task)),
+    done: row(ids.taskDone, t('buttons.done'), CheckCheck, (task) => task.can_work, (task, c) => c.onDone(task)),
+    reassign: row(ids.taskReassign, t('buttons.reassign'), UserRoundPen, (task) => task.can_reassign, (task, c) => c.onReassign(task)),
   }
+}
+
+type StaffTaskPalette = { tasks: readonly StaffTask[] }
+
+/** The same row actions in Cmd+K: one entry per action, which lists the visible tasks it applies to. */
+export function createStaffTaskPaletteActions(t: TFunction<'tasks'>): EntityActionDefinition<StaffTaskPalette, StaffTaskRowContext>[] {
+  const rows = createStaffTaskRowActions(t)
+  return (Object.keys(rows) as (keyof typeof rows)[]).map((name) => {
+    const row = rows[name]
+    return {
+      id: row.id,
+      kind: 'run',
+      label: t(`palette.${name}`),
+      icon: row.icon,
+      isAllowed: row.isAllowed,
+      isEnabled: ({ tasks }) => tasks.some(row.isEnabled),
+      children: ({ tasks }, context) =>
+        tasks.filter(row.isEnabled).map((task) => ({
+          id: `${row.id}.${task.id}`,
+          label: task.text,
+          run: () => row.run(task, context),
+        })),
+      run: () => undefined,
+    }
+  })
 }

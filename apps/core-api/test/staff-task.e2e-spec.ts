@@ -177,6 +177,12 @@ describe('Tasks and callbacks for colleagues (AUT-4521, e2e)', () => {
       created.body.id,
     ]);
 
+    const asCreator = await get(sales, `/api/tasks?customer_id=${customer.id}`);
+    expect(asCreator.body.data[0]).toMatchObject({
+      can_work: false,
+      can_reassign: true,
+    });
+
     const missed = await post(
       accounting,
       `/api/tasks/${created.body.id}/result`,
@@ -383,6 +389,81 @@ describe('Tasks and callbacks for colleagues (AUT-4521, e2e)', () => {
     expect(moved.body).toMatchObject({
       assignee_member_id: secondSales.id,
       away_reason: null,
+    });
+  });
+
+  it('keeps tasks of another site out of the history and offers the people of that site for reassignment', async () => {
+    const { customer } = await createCustomerWithVehicle();
+    const main = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, id: siteId },
+      select: { legal_entity_id: true },
+    });
+    const branch = await prisma.site.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        legal_entity_id: main.legal_entity_id,
+        code: 'TASK-2',
+        name: 'Filiale Zwei',
+        timezone: 'Europe/Vienna',
+      },
+    });
+    const branchOnly = await createMember('ACCOUNTING');
+    await prisma.siteMembership.updateMany({
+      where: { tenant_id: tenant.tenantId, user_id: branchOnly.userId },
+      data: { site_id: branch.id },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        user_id: admin.userId,
+        site_id: branch.id,
+      },
+    });
+    const base = {
+      tenant_id: tenant.tenantId,
+      site_id: branch.id,
+      customer_id: customer.id,
+      due_on: new Date(`${today()}T00:00:00.000Z`),
+    };
+    await prisma.staffTask.create({
+      data: {
+        ...base,
+        text: 'Nur in der Filiale',
+        status: 'DONE',
+        completed_at: new Date(),
+      },
+    });
+    const open = await prisma.staffTask.create({
+      data: { ...base, text: 'Offen in der Filiale', assignee_role: 'SALES' },
+    });
+
+    const history = await get(
+      sales,
+      `/api/customers/${customer.id}/activity?types=task`,
+    ).expect(200);
+    expect(history.body.data).toEqual([]);
+
+    const active = await get(admin, '/api/tasks/assignees').expect(200);
+    expect(active.body.members.map((m: { id: string }) => m.id)).not.toContain(
+      branchOnly.id,
+    );
+    const ofTask = await get(
+      admin,
+      `/api/tasks/assignees?task_id=${open.id}`,
+    ).expect(200);
+    const ids = ofTask.body.members.map((m: { id: string }) => m.id);
+    expect(ids).toContain(branchOnly.id);
+    expect(ids).not.toContain(sales.id);
+    await get(sales, `/api/tasks/assignees?task_id=${open.id}`).expect(404);
+
+    const moved = await post(admin, `/api/tasks/${open.id}/assign`, {
+      assignee_member_id: branchOnly.id,
+    }).expect(200);
+    expect(moved.body).toMatchObject({
+      assignee_member_id: branchOnly.id,
+      other_site_name: 'Filiale Zwei',
+      can_work: true,
+      can_reassign: true,
     });
   });
 

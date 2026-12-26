@@ -94,7 +94,7 @@ export function TaskReassignDialog({ task, onClose }: Props) {
   return (
     <TaskDialogFrame title={t('dialog.reassign')} task={task} onClose={onClose}>
       <form onSubmit={(event) => void submit(event)} className="space-y-4">
-        <TaskAssigneeSelect id="staff-task-reassign" value={assignee} onChange={setAssignee} />
+        <TaskAssigneeSelect id="staff-task-reassign" taskId={task.id} value={assignee} onChange={setAssignee} />
         <TaskFormFooter
           idPrefix="staff-task-reassign"
           actionId={ENTITY_ACTION_IDS.taskReassign}
