@@ -2333,6 +2333,19 @@
         "workLabel": "Own work contra account",
         "externalLabel": "External cost contra account",
         "costOfSaleLabel": "Vehicle cost of sale"
+      },
+      "customerPayments": {
+        "title": "Customer payments",
+        "infoAria": "About customer payments in the export",
+        "info": "Payments, credit refunds and offsets are posted to the customer account. If the accounting program imports the bank statement itself, ACP does not export bank payments, but still exports offsets. Cash and card belong to the register closing.",
+        "sourceLabel": "Bank payments come from",
+        "placeholder": "Please choose",
+        "sources": {
+          "ACP": "ACP",
+          "BANK_STATEMENT": "the bank statement in the accounting program"
+        },
+        "paymentAccountLabel": "Bank or transit account",
+        "offsetAccountLabel": "Credit clearing account"
       }
     },
     "shopSupplies": {
@@ -2619,7 +2632,10 @@
         "VEHICLE_PURCHASE": "Vehicle purchase",
         "VEHICLE_PURCHASE_OFFSET": "Vehicle purchase offset",
         "VEHICLE_PREPARATION_COST": "Vehicle preparation cost",
-        "VEHICLE_COST_OF_SALE": "Vehicle cost of sale"
+        "VEHICLE_COST_OF_SALE": "Vehicle cost of sale",
+        "CUSTOMER_PAYMENT": "Customer bank payment",
+        "CUSTOMER_REFUND": "Credit refund",
+        "CUSTOMER_OFFSET": "Credit offset"
       }
     },
     "changes": {

@@ -1,4 +1,7 @@
-import { isPlainBookingKind } from './accounting-export.types.js';
+import {
+  isCustomerMoneyKind,
+  isPlainBookingKind,
+} from './accounting-export.types.js';
 import { createHash } from 'node:crypto';
 import {
   buildReadableExportFilename,
@@ -126,6 +129,22 @@ function buildHeaderFields(
   ];
 }
 
+/** A customer payment settles the open item of its invoice (AUT-4531); other plain bookings have none. */
+function rzlOpenItem(
+  row: AccountingExportBookingRow,
+): Pick<Record<RzlBookingColumn, string>, 'OP_BELEGNUMMER' | 'OP_MODUS'> {
+  if (!isCustomerMoneyKind(row.documentKind)) {
+    return {
+      OP_BELEGNUMMER: '',
+      OP_MODUS: RZL_OP_MODUS_BY_DOCUMENT_KIND.STOCK_ADJUSTMENT,
+    };
+  }
+  return {
+    OP_BELEGNUMMER: quoteRzlText(row.documentNumber),
+    OP_MODUS: row.polarity === 'H' ? 'M' : 'E',
+  };
+}
+
 function buildRzlStockAdjustmentFields(
   row: AccountingExportBookingRow,
 ): string[] {
@@ -143,8 +162,7 @@ function buildRzlStockAdjustmentFields(
     GEGENKONTO: row.revenueAccount ? quoteRzlText(row.revenueAccount) : '',
     STEUERCODE: '',
     BUCHUNGSTEXT: quoteRzlText(row.bookingText),
-    OP_BELEGNUMMER: '',
-    OP_MODUS: RZL_OP_MODUS_BY_DOCUMENT_KIND.STOCK_ADJUSTMENT,
+    ...rzlOpenItem(row),
     KOSTENSTELLE: '',
   };
   return RZL_BOOKING_COLUMNS.map((name) => byColumn[name]);

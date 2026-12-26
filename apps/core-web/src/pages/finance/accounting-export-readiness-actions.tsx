@@ -40,6 +40,9 @@ const BLOCKER_TARGETS: Record<AccountingExportBlockerCode, BlockerTarget> = {
   VEHICLE_WORK_ACCOUNT_MISSING: 'settings',
   VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING: 'settings',
   VEHICLE_COST_OF_SALE_ACCOUNT_MISSING: 'settings',
+  CUSTOMER_PAYMENT_SOURCE_MISSING: 'settings',
+  CUSTOMER_PAYMENT_ACCOUNT_MISSING: 'settings',
+  CUSTOMER_OFFSET_ACCOUNT_MISSING: 'settings',
 }
 
 const settingsHref = (legalEntityId: string, code: AccountingExportBlockerCode) =>
@@ -77,6 +80,9 @@ export function useWhatToDoTexts(): Record<AccountingExportBlockerCode, string> 
       VEHICLE_WORK_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.VEHICLE_WORK_ACCOUNT_MISSING'),
       VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING'),
       VEHICLE_COST_OF_SALE_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.VEHICLE_COST_OF_SALE_ACCOUNT_MISSING'),
+      CUSTOMER_PAYMENT_SOURCE_MISSING: t('accountingExportReadiness.whatToDo.CUSTOMER_PAYMENT_SOURCE_MISSING'),
+      CUSTOMER_PAYMENT_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.CUSTOMER_PAYMENT_ACCOUNT_MISSING'),
+      CUSTOMER_OFFSET_ACCOUNT_MISSING: t('accountingExportReadiness.whatToDo.CUSTOMER_OFFSET_ACCOUNT_MISSING'),
     }
     return canOpenProfile ? texts : withProfileOwner(texts, t('accountingExportReadiness.profileOwnerHint'))
   }, [t, canOpenProfile])

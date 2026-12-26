@@ -10972,7 +10972,10 @@
                 "VEHICLE_PURCHASE",
                 "VEHICLE_PURCHASE_OFFSET",
                 "VEHICLE_PREPARATION_COST",
-                "VEHICLE_COST_OF_SALE"
+                "VEHICLE_COST_OF_SALE",
+                "CUSTOMER_PAYMENT",
+                "CUSTOMER_REFUND",
+                "CUSTOMER_OFFSET"
               ]
             }
           },
@@ -11045,6 +11048,9 @@
                 "VEHICLE_WORK_ACCOUNT_MISSING",
                 "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
                 "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+                "CUSTOMER_PAYMENT_SOURCE_MISSING",
+                "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+                "CUSTOMER_OFFSET_ACCOUNT_MISSING",
                 "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
               ]
             }
@@ -48706,6 +48712,25 @@
             "nullable": true,
             "description": "Account the cost of a sold vehicle is booked to (AUT-4528). 1 to 9 digits, no default."
           },
+          "customerPaymentSource": {
+            "type": "string",
+            "enum": [
+              "ACP",
+              "BANK_STATEMENT"
+            ],
+            "nullable": true,
+            "description": "Where customer bank payments are booked from (AUT-4531). No default."
+          },
+          "customerPaymentAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bank or transit account of customer payments and refunds (AUT-4531). 1 to 9 digits."
+          },
+          "customerOffsetAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits."
+          },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
           },
@@ -58384,7 +58409,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -58478,6 +58506,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "invoiceId": {
+            "type": "string",
+            "description": "Invoice of the line, when the blocked document is a payment."
           }
         },
         "required": [
@@ -58511,7 +58543,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "documentNumber": {
@@ -58546,7 +58581,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -58902,7 +58940,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {
@@ -59132,7 +59173,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "documentCount": {
@@ -59181,6 +59225,9 @@
               "VEHICLE_WORK_ACCOUNT_MISSING",
               "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
               "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+              "CUSTOMER_PAYMENT_SOURCE_MISSING",
+              "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+              "CUSTOMER_OFFSET_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -59288,6 +59335,9 @@
               "VEHICLE_WORK_ACCOUNT_MISSING",
               "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
               "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING",
+              "CUSTOMER_PAYMENT_SOURCE_MISSING",
+              "CUSTOMER_PAYMENT_ACCOUNT_MISSING",
+              "CUSTOMER_OFFSET_ACCOUNT_MISSING",
               "PURCHASE_RATED_LINE_NOT_EXPORTABLE"
             ]
           },
@@ -59326,7 +59376,10 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_PREPARATION_COST",
-              "VEHICLE_COST_OF_SALE"
+              "VEHICLE_COST_OF_SALE",
+              "CUSTOMER_PAYMENT",
+              "CUSTOMER_REFUND",
+              "CUSTOMER_OFFSET"
             ]
           },
           "number": {

@@ -1192,6 +1192,18 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_OFFSET_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_SOURCE_MISSING": {
+      "public": false,
+      "params": []
+    },
     "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
       "public": true,
       "params": []

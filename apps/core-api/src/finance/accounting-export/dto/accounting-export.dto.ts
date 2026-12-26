@@ -63,6 +63,11 @@ export class AccountingExportBlockedLineDto {
 
   @ApiProperty()
   description!: string;
+
+  @ApiPropertyOptional({
+    description: 'Invoice of the line, when the blocked document is a payment.',
+  })
+  invoiceId?: string;
 }
 
 export class AccountingExportBlockerDto {

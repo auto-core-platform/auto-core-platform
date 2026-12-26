@@ -1,10 +1,12 @@
 import { Prisma } from '@prisma/client';
-import type {
-  AccountingExportBlocker,
-  AccountingExportBlockerCode,
-  AccountingExportCandidate,
-  AccountingExportLeftOut,
-  AccountingExportLeftOutDocument,
+import {
+  isCustomerMoneyKind,
+  type AccountingExportBlocker,
+  type AccountingExportBlockerCode,
+  type AccountingExportCandidate,
+  type AccountingExportDocumentKind,
+  type AccountingExportLeftOut,
+  type AccountingExportLeftOutDocument,
 } from './accounting-export.types.js';
 
 /** Incoming bills the profile cannot carry (AUT-2430). */
@@ -28,9 +30,19 @@ function isLimitCode(code: AccountingExportBlockerCode): boolean {
   return PURCHASE_LIMIT_CODES.has(code) || DOCUMENT_LIMIT_CODES.has(code);
 }
 
-function leftOutReason(candidate: {
+type Blocked = {
+  kind: AccountingExportDocumentKind;
   blockers: readonly AccountingExportBlocker[];
-}): AccountingExportBlocker | null {
+};
+
+function leftOutReason(candidate: Blocked): AccountingExportBlocker | null {
+  // AUT-4531: a payment on an invoice that can never get a customer account.
+  if (isCustomerMoneyKind(candidate.kind)) {
+    const beyondRepair = candidate.blockers.find(
+      (entry) => entry.code === 'LEGACY_DOCUMENT_UNSUPPORTED',
+    );
+    if (beyondRepair) return beyondRepair;
+  }
   const purchase = candidate.blockers.find((entry) =>
     PURCHASE_LIMIT_CODES.has(entry.code),
   );
@@ -53,9 +65,7 @@ function leftOutReason(candidate: {
  * nobody can fix a posted document, so they are left out of the export file
  * and reported in the preview, the manifest and the run history.
  */
-export function isLeftOutOfExport(candidate: {
-  blockers: readonly AccountingExportBlocker[];
-}): boolean {
+export function isLeftOutOfExport(candidate: Blocked): boolean {
   return leftOutReason(candidate) !== null;
 }
 
