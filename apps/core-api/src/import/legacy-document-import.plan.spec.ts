@@ -181,9 +181,7 @@ describe('corrected invoice number (AUT-4371)', () => {
       { ...LEGACY_DOC_MAPPING, corrected_doc_no: 'corrected_doc_no' },
       context({
         correctedInvoices: new Map(
-          matches.length
-            ? [['["seller-a","OLD-001"]', new Set(matches)]]
-            : [],
+          matches.length ? [['["seller-a","OLD-001"]', new Set(matches)]] : [],
         ),
       }),
     );
