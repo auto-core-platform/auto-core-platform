@@ -870,23 +870,24 @@ describe('Accounting export (e2e)', () => {
   });
 
   it('AUT-2904: books equal lines of an invoice and its credit note as one row each, and per line when the profile asks', async () => {
+    // A month of its own, long closed, so no other document of this suite falls into it.
+    const month = new Date();
+    month.setUTCDate(1);
+    month.setUTCMonth(month.getUTCMonth() - 20);
+    const prefix = month.toISOString().slice(0, 7);
+    const day = `${prefix}-10`;
+    const lastDay = `${prefix}-28`;
     await openFinancePeriod();
-    const invoice = await finalizeSalesInvoice(
-      1,
-      100,
-      '2025-05-10',
-      deSiteId,
-      3,
-    );
-    const credit = await createDraftCredit(invoice.id, '2025-05-20');
+    const invoice = await finalizeSalesInvoice(1, 100, day, deSiteId, 3);
+    const credit = await createDraftCredit(invoice.id, day);
     await finalizeCredit(credit.id);
-    await closeFinancePeriod(prisma, tenantA.tenantId, '2025-05-31');
+    await closeFinancePeriod(prisma, tenantA.tenantId, lastDay);
 
     const exportMonth = async () => {
       const range = {
         legalEntityId: deEntityId,
-        dateFrom: '2025-05-01',
-        dateTo: '2025-05-31',
+        dateFrom: `${prefix}-01`,
+        dateTo: lastDay,
       };
       const preview = await previewExport(range).expect(200);
       const run = await generateExport({
