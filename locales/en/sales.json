@@ -569,6 +569,7 @@
       "KEEP_STOCK": "For stock",
       "RETURN_TO_VENDOR": "Return"
     },
-    "lineCancelled": "Line cancelled"
+    "lineCancelled": "Line cancelled",
+    "requestCancellation": "Request cancellation"
   }
 }

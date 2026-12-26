@@ -9,6 +9,7 @@ import {
   type CancelWorkshopOrderPreviewItem,
 } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
+import { useOnOrderWish } from '@/features/part-cancellations/use-on-order-wish'
 import { getErrorMessage } from '@/lib/error-utils'
 
 export function hasOrderStagedParts(order: Pick<WorkshopOrder, 'tasks'>): boolean {
@@ -81,6 +82,17 @@ function useCancelCustomerNotice(email: string | undefined) {
   }
 }
 
+function previewStatus(
+  open: boolean,
+  query: ReturnType<typeof useWorkshopOrderCancelPreview>,
+  loadingLocations: boolean,
+) {
+  return {
+    isLoadingPreview: open && (query.isLoading || loadingLocations),
+    previewError: open && query.isError && !query.data,
+  }
+}
+
 /** Confirm-then-cancel state of the order page (AUT-2499, AUT-3124). A refusal of the server is shown as its message. */
 export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) {
   const { t } = useTranslation('workshop')
@@ -95,6 +107,7 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) 
   const locationsQuery = useLocations({ enabled: locationsEnabled })
   const customerNotice = useCancelCustomerNotice(previewQuery.data?.customerNotice?.email)
 
+  const onOrder = useOnOrderWish({ workshopOrderId: orderId }, open)
   const stagedParts = previewQuery.data?.stagedParts ?? EMPTY_STAGED_PARTS
   const bins = useMemo(() => getActiveBins(locationsQuery.data), [locationsQuery.data])
   const resolvedSelectedLocations = mergeSelectedLocations(stagedParts, selectedLocations)
@@ -119,6 +132,8 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) 
     submitting.current = true
     try {
       const payload = buildCancelPayload(orderId, stagedParts, resolvedSelectedLocations, customerNotice.request)
+      // Before the cancellation: afterwards the parts no longer belong to the job.
+      await onOrder.send(onOrder.parts)
       await mutateAsync(payload)
       toast.success(t(customerNotice.request ? 'statusMenu.toast.cancelledNotified' : 'statusMenu.toast.cancelled'))
       setOpen(false)
@@ -144,7 +159,7 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) 
     selectedLocations: resolvedSelectedLocations,
     setReturnLocation,
     customerNotice: customerNotice.notice,
-    isLoadingPreview: open && (previewQuery.isLoading || (locationsEnabled && locationsQuery.isLoading)),
-    previewError: open && previewQuery.isError && !previewQuery.data,
+    onOrder: { parts: onOrder.parts, wish: onOrder.wish, onWishChange: onOrder.setWish },
+    ...previewStatus(open, previewQuery, locationsEnabled && locationsQuery.isLoading),
   }
 }

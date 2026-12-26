@@ -482,6 +482,7 @@ export class PurchaseReceiptService {
     const po = await this.loadReceiptOrder(tx, tenantId, siteId, orderId);
     this.assertReceivable(po);
 
+    await this.fillMissingCosts(tx, tenantId, po.items, receivedItems);
     const poItemById = new Map(po.items.map((item) => [item.id, item]));
     const validatedItems = aggregateAndValidateReceiptItems(
       receivedItems,
@@ -558,6 +559,24 @@ export class PurchaseReceiptService {
    * Orders of received reserved items that hold no tote yet get the next free one (AUT-2759). Sequential, so the
    * totes handed out in one receipt differ. An order stays without tote when none is free.
    */
+  /** Runs under the order's row locks; the ledger posting that follows reads the filled cost. */
+  private async fillMissingCosts(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    items: ReceiptPoItem[],
+    receivedItems: IncomingReceiptItem[],
+  ): Promise<void> {
+    for (const { itemId, unitCostIfMissing } of receivedItems) {
+      const item = items.find((candidate) => candidate.id === itemId);
+      if (unitCostIfMissing === undefined || item?.unit_cost !== null) continue;
+      item.unit_cost = new Decimal(unitCostIfMissing);
+      await tx.purchaseOrderItem.updateMany({
+        where: { id: itemId, tenant_id: tenantId },
+        data: { unit_cost: item.unit_cost },
+      });
+    }
+  }
+
   private async assignMissingTotes(
     tx: Prisma.TransactionClient,
     tenantId: string,

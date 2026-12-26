@@ -123,6 +123,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   blocker?: WorkshopOrderBlockerDto | null;
 
+  @ApiProperty({
+    required: false,
+    description:
+      'List rows only: a manufacturer approval of this order is past its last valid day.',
+  })
+  warrantyApprovalExpired?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   customer_id?: string | null;
 

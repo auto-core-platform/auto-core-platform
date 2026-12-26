@@ -12,6 +12,7 @@ import {
   NotificationRecipientKind,
   SalesOrderStatus,
   type Prisma,
+  PurchaseOrderStatus,
 } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
 import { resolveCustomerDocumentLanguage } from '../../common/i18n/customer-document-language.js';
@@ -284,7 +285,7 @@ export class CounterPickupService {
         sales_order: { select: { status: true } },
         catalog_item: { select: { sku: true, name: true } },
         purchase_order: {
-          select: { id: true, order_number: true, status: true },
+          select: { id: true, order_number: true, status: true, sent_at: true },
         },
       },
     });
@@ -298,6 +299,9 @@ export class CounterPickupService {
       partName: `${item.catalog_item.sku} · ${item.catalog_item.name}`,
       quantity: item.quantity.toString(),
       receivedQuantity: item.quantity_received.toString(),
+      sent:
+        item.purchase_order.status !== PurchaseOrderStatus.DRAFT ||
+        item.purchase_order.sent_at !== null,
     }));
   }
 

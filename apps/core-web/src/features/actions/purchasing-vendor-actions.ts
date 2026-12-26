@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Pencil, Plus, Receipt, ReceiptText, Replace, Send, Trash2, Undo2 } from 'lucide-react'
+import { Ban, Clock, FileText, FileUp, Mail, Power, Package, PackageCheck, Pencil, PackagePlus, Plus, Receipt, ReceiptText, Replace, Send, Trash2, Undo2 } from 'lucide-react'
 
 import type { PurchaseOrder, Vendor } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -8,6 +8,7 @@ import { canReplaceLine, hasReplacement, undoableReplacements } from './purchase
 import {
   canCreateBillFromPurchaseOrder,
   canCreatePurchaseOrder,
+  canReceiveWithoutOrder,
   canDeletePurchaseOrder,
   canCreateVendor,
   canDeleteVendor,
@@ -103,6 +104,18 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     },
   }
 
+  const receiveWithoutOrder: EntityActionDefinition<Record<string, never>, Pick<PurchaseOrderListActionContext, 'navigate'>> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderReceiveWithoutOrder,
+    kind: 'navigate',
+    label: t('purchaseOrders.withoutOrder.title'),
+    icon: PackagePlus,
+    isAllowed: canReceiveWithoutOrder,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.purchaseOrderWithoutOrder)
+    },
+  }
+
   const remove: EntityActionDefinition<Pick<PurchaseOrder, 'id' | 'status'> & { sent_at?: string | null }, Pick<PurchaseOrderListActionContext, 'onDelete'>> = {
     id: ENTITY_ACTION_IDS.purchaseOrderDelete,
     kind: 'run',
@@ -133,7 +146,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     },
   }
 
-  return { create, remove, filterOverdue }
+  return { create, receiveWithoutOrder, remove, filterOverdue }
 }
 
 const hasReceivedQuantity = (po: PurchaseOrderDetailActionRecord): boolean =>

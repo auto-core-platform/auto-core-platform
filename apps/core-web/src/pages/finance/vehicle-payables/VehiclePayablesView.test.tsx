@@ -33,6 +33,9 @@ const detail = {
     offset_invoices: [{ id: 'inv-1', invoice_number: 'RE-7', outstanding: '300.00' }],
     methods: ['BANK_TRANSFER', 'CASH', 'OFFSET'],
     contract: null,
+    bill: null as Record<string, unknown> | null,
+    can_enter_bill: false,
+    included_vat: null as string | null,
 }
 const page = (data: unknown[]) => ({
     data,
@@ -195,5 +198,104 @@ describe('vehicle purchase payables (AUT-4417)', () => {
         const [url, init] = posted()[0]
         expect(url).toBe('/api/vehicle-purchase-payables/p1/contract')
         expect((init.body as FormData).get('file')).toMatchObject({ name: 'Kaufvertrag.pdf' })
+    })
+})
+
+describe('supplier bill of a received car (AUT-4605)', () => {
+    const billable = { ...detail, can_enter_bill: true }
+    const bill = {
+        invoice_number: 'RE-77',
+        invoice_date: '2026-03-30',
+        gross: '1230.00',
+        difference: '230.00',
+        decision: 'ACCEPTED',
+        booking_date: '2026-04-01',
+        tax_check_required: true,
+    }
+    const startBill = async () => fireEvent.click(await screen.findByRole('button', { name: 'Rechnung abgleichen' }))
+    const fill = () => {
+        fireEvent.change(screen.getByLabelText('Rechnungsnummer'), { target: { value: 'RE-77' } })
+        fireEvent.change(screen.getByLabelText('Rechnung (PDF)'), { target: { files: [new File(['%PDF'], 'r.pdf', { type: 'application/pdf' })] } })
+    }
+    const sent = () => posted()[0][1].body as FormData
+
+    it('confirms a bill over the received price with one button', async () => {
+        serve(page([row]), billable)
+        open()
+        await startBill()
+        const confirm = screen.getByRole('button', { name: 'Betrag bestätigen' })
+        expect(confirm).toBeDisabled()
+        expect(screen.getByText('Rechnungsnummer eingeben')).toBeInTheDocument()
+        fill()
+        expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+        fireEvent.click(confirm)
+        await waitFor(() => expect(posted()).toHaveLength(1))
+        expect(posted()[0][0]).toBe('/api/vehicle-purchase-bills/p1')
+        expect(sent().get('net')).toBe('1000')
+        expect(sent().get('vat')).toBe('0')
+        expect(sent().get('file')).toMatchObject({ name: 'r.pdf' })
+    })
+
+    it('prefills net and VAT of a car bought with shown VAT', async () => {
+        serve(page([row]), { ...billable, amount: '23800.00', included_vat: '3800.00' })
+        open()
+        await startBill()
+        fill()
+        fireEvent.click(screen.getByRole('button', { name: 'Betrag bestätigen' }))
+        await waitFor(() => expect(posted()).toHaveLength(1))
+        expect(sent().get('net')).toBe('20000')
+        expect(sent().get('vat')).toBe('3800')
+    })
+
+    it('shows the difference and lets accounting complain about it', async () => {
+        serve(page([row]), billable)
+        open()
+        await startBill()
+        fill()
+        fireEvent.change(screen.getByLabelText('Netto (€)'), { target: { value: '1230' } })
+        expect(screen.getByText(/Unterschied zum Ankauf: .*230,00/)).toBeInTheDocument()
+        expect(screen.getByRole('radio', { name: 'Unterschied übernehmen' })).toBeChecked()
+        fireEvent.click(screen.getByRole('radio', { name: 'Beanstanden' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+        await waitFor(() => expect(posted()).toHaveLength(1))
+        expect(sent().get('decision')).toBe('COMPLAINT')
+    })
+
+    it('shows an entered bill with the locked-month and tax hints and no second entry', async () => {
+        serve(page([row]), { ...detail, bill })
+        open()
+        expect(await screen.findByText(/Rechnung RE-77/)).toBeInTheDocument()
+        expect(screen.getByText(/Unterschied übernommen: .*230,00/)).toBeInTheDocument()
+        expect(screen.getByText(/Monat gesperrt: gebucht am/)).toBeInTheDocument()
+        expect(screen.getByText(/Steuer prüfen/)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Rechnung öffnen' })).toBeEnabled()
+        expect(screen.queryByRole('button', { name: 'Rechnung abgleichen' })).not.toBeInTheDocument()
+    })
+
+    it('offers sales no bill entry', async () => {
+        mocks.role = 'SALES'
+        serve(page([row]), billable)
+        open()
+        await screen.findByRole('button', { name: 'Vertrag hochladen' })
+        expect(screen.queryByRole('button', { name: 'Rechnung abgleichen' })).not.toBeInTheDocument()
+    })
+
+    const missing = (data: unknown[]) => ({ data, meta: { total: data.length, page: 1, pageSize: 10, pageCount: 1 } })
+
+    it('lists the cars without a bill with their age', async () => {
+        mocks.fetch.mockImplementation(async () => json(missing([{ id: 'p1', purchase_number: 'VP-1', seller_name: 'Autohaus AG', vehicle: 'VW Golf', amount: '1000.00', received_at: '2026-01-01T00:00:00.000Z', age_days: 12 }])))
+        renderView('?type=vehicle&bills=missing')
+        expect(await screen.findByText('seit 12 Tagen')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: /Autohaus AG/ })).toHaveAttribute('href', expect.stringContaining('payable=p1'))
+    })
+
+    it('says so when no bill is missing, and shows the server error', async () => {
+        mocks.fetch.mockImplementation(async () => json(missing([])))
+        renderView('?type=vehicle&bills=missing')
+        expect(await screen.findByText('Zu jedem Ankauf liegt die Rechnung vor')).toBeInTheDocument()
+        cleanup()
+        mocks.fetch.mockImplementation(async () => json({ message: 'kaputt' }, 500))
+        renderView('?type=vehicle&bills=missing')
+        expect(await screen.findByRole('alert')).toBeInTheDocument()
     })
 })
