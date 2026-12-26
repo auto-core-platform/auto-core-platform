@@ -91,8 +91,18 @@ describe('Multi-tenant foundation schema', () => {
     expect(schema).toContain(
       '@@unique([tenant_id, sales_order_id]) // tenant-scoped',
     );
-    expect(schema).toContain(
-      '@@unique([tenant_id, workshop_order_id, cost_bearer, customer_id, billing_round], map: "invoices_order_bearer_payer_round_key") // tenant-scoped',
+    // Partial unique index (open drafts only), so it lives in the migration SQL.
+    expect(
+      readFileSync(
+        join(
+          process.cwd(),
+          'prisma',
+          'migrations/20261231140000_aut4587_one_open_draft_per_payer/migration.sql',
+        ),
+        'utf8',
+      ),
+    ).toContain(
+      '("tenant_id", "workshop_order_id", "cost_bearer", "customer_id", "billing_round")',
     );
     expect(schema).toContain(
       '@@unique([tenant_id, legal_entity_id, year]) // tenant-scoped',

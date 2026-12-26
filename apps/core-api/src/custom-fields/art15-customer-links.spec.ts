@@ -74,6 +74,7 @@ async function runExport(rows: Record<string, unknown[]> = {}) {
     } as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   return { pkg: await service.exportCustomerArt15Package('cust-1'), calls };
 }

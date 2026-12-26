@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { receiptQuantityUnit, summarizeReceiptInBill } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
+import { awaitedOnly } from '../hooks/usePurchaseBillForm'
 import type { ReceiptSummary } from '../types'
 
 const UNIT_KEYS: Record<string, string> = {
@@ -54,6 +55,9 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
     const source = inBill ?? { lineCount: receipt.lineCount, quantity: receipt.pendingQuantity, units: receipt.units }
     const unit = receiptQuantityUnit(source.units)
     const count = source.lineCount
+    if (!inBill && count === 0 && receipt.awaitedLineCount) {
+      return t('purchaseBills.differences.awaitedOrder', { count: receipt.awaitedLineCount })
+    }
     // Mixed units (l + pcs) must not be added up: show the line count only.
     if (unit === null) {
       return inBill
@@ -95,9 +99,10 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
           {form.filteredReceiptSummaries.map((receipt) => {
             const isChecked = form.selectedReceiptIds.includes(receipt.id)
             const inBill = isChecked ? summarizeReceiptInBill(form.lines, receipt.id, unitByItemId) : null
+            const canAddAwaited = isChecked && receipt.lineCount > 0 && Boolean(receipt.awaitedLineCount)
             return (
+              <div key={receipt.id} className="space-y-1">
               <label
-                key={receipt.id}
                 className="flex items-center justify-between gap-3 rounded-md border bg-card px-3 py-2 cursor-pointer"
               >
                 <div className="flex items-center gap-3">
@@ -124,6 +129,18 @@ export function PurchaseBillReceiptPicker({ form }: { form: PurchaseBillFormMode
                 </div>
                 <div className="text-sm font-medium">{formatCurrency(inBill ? inBill.amount : receipt.pendingAmount)}</div>
               </label>
+              {canAddAwaited && (
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 text-sm">
+                  <Checkbox
+                    checked={awaitedOnly(form.unbilledItems, receipt.id).every((item) =>
+                      form.lines.some((line) => line.purchaseOrderItemId === item.purchaseOrderItemId),
+                    )}
+                    onCheckedChange={(checked) => form.toggleAwaitedLines(receipt.id, Boolean(checked))}
+                  />
+                  {t('purchaseBills.differences.addAwaited', { count: receipt.awaitedLineCount })}
+                </label>
+              )}
+              </div>
             )
           })}
         </div>

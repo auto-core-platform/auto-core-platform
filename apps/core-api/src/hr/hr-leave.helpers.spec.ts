@@ -246,7 +246,7 @@ describe('hr-leave.helpers', () => {
       });
     });
 
-    describe('leave type and sick privacy (AUT-1433)', () => {
+    describe('leave type privacy (AUT-1433, AUT-3096)', () => {
       const sick = {
         id: 'req-2',
         tenant_id: 'tenant-1',
@@ -273,42 +273,20 @@ describe('hr-leave.helpers', () => {
         expect(dto.note).toBe('Grippe');
       });
 
-      it('masks sick leave as ABSENT without note for other roles', () => {
-        const dto = toLeaveRequestDto(sick, { maskSick: true });
-        expect(dto.leaveType).toBe('ABSENT');
-        expect(dto.note).toBeNull();
-        expect(dto.cancelReason).toBeNull();
-        expect(dto.rejectReason).toBeNull();
-        expect(dto.minutesCharged).toBe(960);
-      });
-
-      it('keeps other types visible when only maskSick is set', () => {
-        const dto = toLeaveRequestDto(
-          { ...sick, leave_type: LeaveType.SPECIAL },
-          { maskSick: true },
-        );
-        expect(dto.leaveType).toBe('SPECIAL');
-        expect(dto.note).toBe('Grippe');
-        expect(dto.cancelReason).toBe('Irrtum');
-        expect(dto.rejectReason).toBe('Abgelehnt');
-      });
-
-      it('redacts note, cancelReason and rejectReason on all leave types when maskNotes is set', () => {
-        for (const leaveType of [
-          LeaveType.VACATION,
-          LeaveType.SPECIAL,
-          LeaveType.TIME_OFF_IN_LIEU,
-          LeaveType.VOCATIONAL_SCHOOL,
-          LeaveType.OTHER,
-        ]) {
+      it('masks every leave type as ABSENT without private data for a colleague', () => {
+        for (const leaveType of Object.values(LeaveType)) {
           const dto = toLeaveRequestDto(
-            { ...sick, leave_type: leaveType },
-            { maskSick: true, maskNotes: true },
+            { ...sick, leave_type: leaveType, created_by_user_id: 'user-1' },
+            { maskColleague: true },
           );
-          expect(dto.leaveType).toBe(leaveType);
-          expect(dto.note).toBeNull();
-          expect(dto.cancelReason).toBeNull();
-          expect(dto.rejectReason).toBeNull();
+          expect(dto).toMatchObject({
+            leaveType: 'ABSENT',
+            note: null,
+            cancelReason: null,
+            rejectReason: null,
+            createdByUserId: null,
+            minutesCharged: null,
+          });
         }
       });
     });

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
@@ -31,6 +31,7 @@ export type VendorCreditFilter = {
 const creditKeys = {
     all: [...purchaseInvoiceKeys.all, 'vendor-credit-notes'] as const,
     list: (filter: VendorCreditFilter) => [...creditKeys.all, filter] as const,
+    expected: (vendorId?: string) => [...creditKeys.all, 'expected', vendorId ?? null] as const,
 }
 
 /** Supplier credit, a page at a time; `openTotal` covers all matching notes, not only the loaded ones. */
@@ -53,6 +54,18 @@ export function useVendorCreditNotes(filter: VendorCreditFilter, enabled = true)
             notes: pages.flatMap((page) => page.data),
             openTotal: Number(pages[0].open_total),
         }),
+    })
+}
+
+/** AUT-4594: bills with a complaint whose supplier credit has not arrived yet. */
+export function useExpectedSupplierCredits(vendorId?: string) {
+    return useQuery({
+        queryKey: creditKeys.expected(vendorId),
+        queryFn: async () => {
+            const res = await fetchWithAuth(`/api/vendor-credit-notes/expected${vendorId ? `?vendorId=${encodeURIComponent(vendorId)}` : ''}`)
+            if (!res.ok) await throwHttpError(res)
+            return ((await res.json()) as components['schemas']['ExpectedSupplierCreditListDto']).data
+        },
     })
 }
 

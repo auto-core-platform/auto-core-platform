@@ -42,6 +42,17 @@ export class UpdateWorkshopTaskDto {
   warrantyClaimId?: string | null;
 
   @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description:
+      'AUT-4587: payer of the warranty or goodwill lines of this task; null = the proposal.',
+  })
+  @IsUUID()
+  @IsOptional()
+  payerCustomerId?: string | null;
+
+  @ApiPropertyOptional({
     maxLength: 500,
     description:
       'AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer.',

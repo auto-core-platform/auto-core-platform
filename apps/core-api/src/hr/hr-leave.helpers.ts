@@ -247,25 +247,18 @@ export function deductsFromBalance(leaveType: LeaveType): boolean {
 }
 
 /**
- * Sick leave is health data: with `maskSick` (team list for everyone but
- * OWNER/ADMIN) it shows only "ABSENT" without the note. With `maskNotes`
- * (foreign bookings in the team list for roles without leave-management
- * rights) private note, cancelReason and rejectReason are also redacted on
- * every leave type, and so are the charged minutes: for a single day they are
- * the colleague's scheduled working time (AUT-3057).
+ * The kind of absence is private (sick leave is health data). With `maskColleague` (a foreign booking in the team
+ * list for roles without leave-management rights) every type reads "ABSENT", so masking cannot give one away.
+ * Notes, reasons and the creator are removed too (a self-booking is always vacation).
+ * The charged minutes go as well: for a single day they are the colleague's scheduled working time (AUT-3057).
  */
 export function toLeaveRequestDto(
   booking: LeaveRequest & {
     employee?: { id: string; name: string; role: EmployeeRole };
   },
-  options: {
-    maskSick?: boolean;
-    maskNotes?: boolean;
-    maskMinutes?: boolean;
-  } = {},
+  options: { maskColleague?: boolean } = {},
 ): LeaveRequestResponseDto {
-  const masked = options.maskSick === true && booking.leave_type === 'SICK';
-  const hideNotes = masked || options.maskNotes === true;
+  const masked = options.maskColleague === true;
   return {
     id: booking.id,
     employeeId: booking.employee_id,
@@ -273,12 +266,12 @@ export function toLeaveRequestDto(
     endOn: formatUtcDateOnly(booking.end_on),
     status: booking.status,
     leaveType: masked ? 'ABSENT' : booking.leave_type,
-    minutesCharged: options.maskMinutes ? null : booking.minutes_charged,
+    minutesCharged: masked ? null : booking.minutes_charged,
     dayPart: booking.day_part,
-    note: hideNotes ? null : booking.note,
-    cancelReason: hideNotes ? null : booking.cancel_reason,
-    rejectReason: hideNotes ? null : booking.reject_reason,
-    createdByUserId: booking.created_by_user_id,
+    note: masked ? null : booking.note,
+    cancelReason: masked ? null : booking.cancel_reason,
+    rejectReason: masked ? null : booking.reject_reason,
+    createdByUserId: masked ? null : booking.created_by_user_id,
     ...(booking.employee && {
       employee: {
         id: booking.employee.id,

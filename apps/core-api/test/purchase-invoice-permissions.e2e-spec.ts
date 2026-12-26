@@ -208,6 +208,18 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       () => `${BILLS}/${invoiceId}/copy-as-draft`,
       false,
     ],
+    [
+      'return to supplier',
+      'post',
+      () => `${BILLS}/${invoiceId}/return-to-vendor`,
+      false,
+    ],
+    [
+      'expected supplier credits',
+      'get',
+      () => '/api/vendor-credit-notes/expected',
+      false,
+    ],
     ['remove line', 'delete', () => `${BILLS}/${invoiceId}/lines/none`, false],
     ['delete', 'delete', () => `${BILLS}/${invoiceId}`, false],
     [

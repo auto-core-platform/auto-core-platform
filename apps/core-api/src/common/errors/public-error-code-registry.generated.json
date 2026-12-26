@@ -336,6 +336,40 @@
       "public": true,
       "params": []
     },
+    "BANK_COLLECTIVE_BILL_CHANGED": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_CREDIT_CHANGED": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_ONE_PARTIAL": {
+      "public": true,
+      "params": []
+    },
+    "BANK_COLLECTIVE_OTHER_PARTY": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
+    "BANK_COLLECTIVE_REST_REASON_REQUIRED": {
+      "public": true,
+      "params": [
+        "difference"
+      ]
+    },
+    "BANK_COLLECTIVE_SUM_MISMATCH": {
+      "public": true,
+      "params": [
+        "difference"
+      ]
+    },
     "BANK_DUPLICATE_MANUAL_PAYMENT": {
       "public": true,
       "params": []
@@ -3077,6 +3111,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DRAFT_PAYER_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_DRAFT_STALE": {
       "public": true,
       "params": []
@@ -4496,6 +4534,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_DUE_BEFORE_INVOICE_DATE": {
       "public": true,
       "params": []
@@ -4505,6 +4547,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_GOODS_WILL_NOT_FOLLOW": {
       "public": true,
       "params": []
     },
@@ -4531,14 +4577,6 @@
     "PURCHASE_INVOICE_NUMBER_REQUIRED": {
       "public": true,
       "params": []
-    },
-    "PURCHASE_INVOICE_QTY_EXCEEDS_PENDING": {
-      "public": true,
-      "params": [
-        "sku",
-        "requested",
-        "pending"
-      ]
     },
     "PURCHASE_INVOICE_QTY_TOO_LARGE": {
       "public": true,
@@ -4610,6 +4648,12 @@
     "PURCHASE_NUMBER_UNWRITABLE": {
       "public": false,
       "params": []
+    },
+    "PURCHASE_ORDER_BILLED_NOT_RECEIVED": {
+      "public": true,
+      "params": [
+        "quantity"
+      ]
     },
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": {
       "public": true,
@@ -4718,6 +4762,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT": {
       "public": true,
       "params": []
     },
@@ -6351,6 +6399,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ORDER_ALREADY_SIGNED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ORDER_CHANGED": {
       "public": true,
       "params": []
@@ -6359,11 +6411,47 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ORDER_CUSTOMER_ERASED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_CUSTOMER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_CUSTOMER_SET": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ORDER_DATE_INVALID": {
       "public": true,
       "params": []
     },
     "VEHICLE_ORDER_DATE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_DEPOSIT_UNCHECKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_DOCUMENT_NOT_PDF": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_NOT_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_PRICE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_SIGNED_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_SIGNING_DATE_IN_FUTURE": {
       "public": true,
       "params": []
     },
@@ -7529,6 +7617,10 @@
       "params": [
         "parts"
       ]
+    },
+    "WORKSHOP_TASK_PAYER_INVOICED": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_TIMEZONE_INVALID": {
       "public": true,

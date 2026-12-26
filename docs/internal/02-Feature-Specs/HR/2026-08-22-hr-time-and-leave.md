@@ -479,7 +479,7 @@ None. Attendance, schedules, and leave are not invoices and do not touch `lock_d
 | Role | Employees | Work schedule | Own clock | Team timesheet | Own leave | Team leave | Balance edit |
 |------|-----------|---------------|-----------|----------------|-----------|------------|--------------|
 | OWNER / ADMIN | Full | Read/write | Yes (if linked) | Full | Yes | Full | Yes |
-| SALES | Name, role and status only; no write | No | Yes | No | Yes | Read (no notes, sick leave masked) | No |
+| SALES | Name, role and status only; no write | No | Yes | No | Yes | Read (colleagues: booked only, shown as absent) | No |
 | ACCOUNTING | No | No | Read only | Month report and CSV, read only | Own bookings | Absence types in the month report only | No |
 | TECH | No (mechanic shell) | No | Yes | No | API only | No | No |
 
@@ -487,7 +487,7 @@ Decision 2026-12-20 (AUT-3057): SALES sees of a colleague only name, role and at
 
 - Creating, changing, account linking, deactivating and deleting employees, productivity and the work schedule are OWNER/ADMIN (`403` for SALES). This includes SALES' own employee role, and the account list (`GET /api/tenant-members`).
 - `GET /api/employees` and `/:id` stay open to SALES. Without `employee.details.read` (held by OWNER, ADMIN, DEMO) a colleague's account link, language, hire and service dates and leave figures are `null` (`sortOrder`, `leaveCountry`, `leaveBalanceYear` and timestamps stay); the caller's own record stays complete.
-- `GET /api/hr/leave`: without leave-management rights a colleague's `minutesCharged` is `null`, like the notes.
+- `GET /api/hr/leave`: without leave-management rights a colleague's `minutesCharged` is `null`, like the type and notes (AUT-3096).
 
 Decision 2026-12-20 (AUT-3018): ACCOUNTING reads the team month report and both of its CSVs for payroll (`hr.attendance.report.read`: `GET /api/hr/attendance`, `/attendance/day-totals`, `/attendance/calendar`, `/attendance/report-context`, `/attendance/hints`). Punching, correcting and the other team attendance reads stay OWNER/ADMIN.
 

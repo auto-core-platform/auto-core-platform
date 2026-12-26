@@ -26,6 +26,20 @@ function BillDate({ label, value, children }: { label: string; value: string; ch
     )
 }
 
+/** AUT-4594: the supplier credit a complaint on this bill waits for. */
+function ExpectedCreditNote({ invoice }: { invoice: PurchaseInvoice }) {
+    const { t } = useTranslation('finance')
+    if (!(Number(invoice.expected_credit_total ?? 0) > 0)) return null
+    const open = Number(invoice.expected_credit_open ?? 0)
+    return (
+        <p className="mt-4 text-sm font-medium" data-testid="bill-expected-credit">
+            {open > 0
+                ? t('purchaseBills.differences.expectedCreditOpen', { amount: formatCurrency(open) })
+                : t('purchaseBills.differences.expectedCreditClosed')}
+        </p>
+    )
+}
+
 /** Read-only summary of a posted or paid purchase bill: number, vendor, total, dates and line items. */
 export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice }) {
     const { t } = useTranslation('finance')
@@ -78,6 +92,8 @@ export function PurchaseBillSummaryCard({ invoice }: { invoice: PurchaseInvoice 
                     <SkontoText skonto={skonto} />
                 </p>
             )}
+
+            <ExpectedCreditNote invoice={invoice} />
 
             <PurchaseBillLinesTable lines={invoice.lines} totalAmount={invoice.total_amount} />
         </div>

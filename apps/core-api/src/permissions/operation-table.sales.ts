@@ -152,6 +152,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoicesController.getWarrantyPayerOptions': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
   'InvoicesController.getPreview': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -1014,6 +1020,17 @@ export const SALES_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'BankReconciliationController.confirm': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.collectiveOptions': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.confirmCollective': op(
     'bank_reconciliation.manage',
     ADMINS_ACCOUNTING,
     'tenant',

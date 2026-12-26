@@ -308,7 +308,8 @@
       "mail_stop": "Advertising block",
       "privacy_objection": "Privacy objection",
       "parts_price_group_id": "Parts price group",
-      "show_parts_discount": "Show parts discount on documents"
+      "show_parts_discount": "Show parts discount on documents",
+      "is_warranty_payer": "Possible warranty payer"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
@@ -412,7 +413,8 @@
       "automatic": "Default group",
       "none": "None",
       "showDiscount": "Show parts discount on documents"
-    }
+    },
+    "warrantyPayer": "Possible warranty payer"
   },
   "activity": {
     "loading": "Loading activity…",
@@ -699,6 +701,7 @@
       "OPEN_WORKSHOP_ORDER": "Open workshop order",
       "OPEN_SALES_ORDER": "Open sales order",
       "OPEN_WARRANTY_CLAIM": "Open warranty claim",
+      "OPEN_VEHICLE_ORDER": "Open vehicle order",
       "STORED_TYRE_SET": "Tyre set in storage",
       "LOANER_OUT": "Loaner with the customer",
       "OPEN_LOANER_FEE": "Loaner cost still to be billed"

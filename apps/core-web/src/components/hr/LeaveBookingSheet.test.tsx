@@ -769,14 +769,14 @@ describe('LeaveBookingSheet', () => {
     expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
   })
 
-  it("AUT-3057: shows SALES no charged time on a colleague's vacation", () => {
+  it("AUT-3057: shows SALES no charged time on a colleague's absence", () => {
     setupMutations()
     session.role = 'SALES'
     // What the API and the employee list send for a colleague: no minutes, no workday length.
     const colleague = { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const, averageWorkdayMinutes: 0 }
     render(
       <MemoryRouter>
-        <LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={[colleague]} booking={{ ...foreignBooking, minutesCharged: null }} />
+        <LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={[colleague]} booking={{ ...foreignBooking, leaveType: 'ABSENT', minutesCharged: null }} />
       </MemoryRouter>,
     )
 

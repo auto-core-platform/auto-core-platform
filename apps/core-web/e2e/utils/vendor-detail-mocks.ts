@@ -52,7 +52,7 @@ export async function mockVendorDetailApi(page: Page, rows: VendorRow[], options
     const linked = options.linkedRecordsCount === undefined ? {} : { linked_records_count: options.linkedRecordsCount }
     return route.fulfill(json({ ...vendor, purchase_orders: [], purchase_invoices: [], ...linked }))
   })
-  await page.route(/\/api\/vendors\/vendor-[a-z]+\/(articles|unbilled-receipts)$/, (route) => route.fulfill(json([])))
+  await page.route(/\/api\/vendors\/vendor-[a-z]+\/(articles|unbilled-receipts)(\?.*)?$/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/bank-history$/, (route) => route.fulfill(json([])))
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/payables$/, (route) => route.fulfill(json({ open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 })))
   await page.route(/\/api\/vendors\/vendor-[a-z]+\/invoices$/, (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 10, pageCount: 0 } })))

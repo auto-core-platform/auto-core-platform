@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
+import { Check, EyeOff, Landmark, Layers, Loader2, Undo2 } from 'lucide-react'
 import {
   isOpenBankTransaction,
   isPartiallyAllocated,
@@ -901,6 +901,8 @@ export type BankUndoDialogTarget = {
   /** Currency of the statement line; Euro when unknown. */
   currency?: string
   invoiceNumber?: string
+  /** A debit over several bills: undo takes back all of them (AUT-4617). */
+  collective?: boolean
   /** Statement day of an invoice payment that undo books a reversal for; asks for the reversal date (AUT-4612). */
   paymentDay?: string
   /** Only a recorded transfer that was linked: undo removes the link and keeps the payment (AUT-2913). */
@@ -966,6 +968,13 @@ function splitUndoCopy(t: FinanceT, remitter: string, allocations: readonly Bank
 
 function matchedUndoCopy(t: FinanceT, target: BankUndoDialogTarget | null, remitter: string, amount: string): UndoCopy {
   const invoiceNumber = target?.invoiceNumber
+  if (target?.collective) {
+    return {
+      title: t('bankReconciliation.undoDialog.title'),
+      message: t('bankReconciliation.undoDialog.collectiveMessage', { remitter, amount }),
+      confirmLabel: t('bankReconciliation.undoDialog.confirm'),
+    }
+  }
   return {
     title: t('bankReconciliation.undoDialog.title'),
     message: target?.linked
@@ -1064,12 +1073,31 @@ type DetailPaneProps = {
   tiedCount: number
   onConfirm: () => void
   onIgnore: () => void
+  /** Set only for an open supplier debit that may settle several bills. */
+  onCollect?: () => void
   onRequestUndo: () => void
   onRequestAllocationUndo: (allocation: BankTransactionAllocation) => void
   canUndoTransaction: boolean
   isConfirming: boolean
   isIgnoring: boolean
   isUndoing: boolean
+}
+
+function CollectiveButton({ onCollect, disabled }: { onCollect?: () => void; disabled: boolean }) {
+  const { t } = useTranslation('finance')
+  if (!onCollect) return null
+  return (
+    <Button
+      variant="outline"
+      className="min-h-11 w-full sm:w-auto sm:self-start"
+      data-action-id={ENTITY_ACTION_IDS.bankTransactionCollective}
+      disabled={disabled}
+      onClick={onCollect}
+    >
+      <Layers className="mr-2 h-4 w-4" aria-hidden="true" />
+      {t('bankReconciliation.collective.open')}
+    </Button>
+  )
 }
 
 /** Ways to allocate a Euro booking: the ranked suggestions and the invoice or bill search. */
@@ -1135,6 +1163,7 @@ function OpenTransactionPanel({
   tiedCount,
   onConfirm,
   onIgnore,
+  onCollect,
   isConfirming,
   isIgnoring,
   ...picker
@@ -1161,12 +1190,15 @@ function OpenTransactionPanel({
       {isForeign ? (
         <ForeignCurrencyNotice />
       ) : (
-        <AllocationPicker
-          {...picker}
-          transaction={transaction}
-          isBusy={isConfirming || isIgnoring}
-          onConfirm={onConfirm}
-        />
+        <>
+          <CollectiveButton onCollect={onCollect} disabled={isConfirming || isIgnoring} />
+          <AllocationPicker
+            {...picker}
+            transaction={transaction}
+            isBusy={isConfirming || isIgnoring}
+            onConfirm={onConfirm}
+          />
+        </>
       )}
       <DetailActionFooter
         isForeign={isForeign}
@@ -1225,6 +1257,11 @@ function ReferenceMatchNotices({
   )
 }
 
+/** A debit over several bills is undone as a whole (AUT-4617). */
+function canUndoSingleAllocation(transaction: BankTransactionItem, allowed: boolean): boolean {
+  return allowed && (transaction.is_credit || (transaction.allocations?.length ?? 0) <= 1)
+}
+
 export function TransactionDetailPane({
   transaction,
   referencedInvoices,
@@ -1250,7 +1287,7 @@ export function TransactionDetailPane({
       <CardContent className="space-y-4 lg:flex lg:grow lg:flex-col lg:gap-4 lg:space-y-0">
         <BankAllocationList
           allocations={transaction.allocations ?? []}
-          canUndo={pane.canUndoTransaction}
+          canUndo={canUndoSingleAllocation(transaction, pane.canUndoTransaction)}
           isUndoing={pane.isUndoing}
           onRequestUndo={onRequestAllocationUndo}
         />

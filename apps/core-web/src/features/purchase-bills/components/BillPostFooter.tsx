@@ -1,0 +1,52 @@
+import { useId } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Loader2 } from 'lucide-react'
+import { AlertDialogAction, AlertDialogCancel, AlertDialogFooter } from '@/components/ui/alert-dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import type { DifferenceDecision } from './BillDifferenceFields'
+
+const BLOCK_KEYS = {
+  choose: 'purchaseBills.differences.chooseFirst',
+  reason: 'purchaseBills.differences.reasonFirst',
+  checking: 'purchaseBills.differences.checking',
+} as const
+
+/** Post the bill, or return it to the supplier when one difference is marked as a wrong bill. */
+export function BillPostFooter({
+  decision,
+  checking = false,
+  pending,
+  postLabel,
+  onPost,
+  onReturn,
+}: {
+  decision: DifferenceDecision
+  checking?: boolean
+  pending: boolean
+  postLabel: string
+  onPost: () => void
+  onReturn: (reason: string) => void
+}) {
+  const { t } = useTranslation('finance')
+  const reasonId = useId()
+  const block = checking ? 'checking' : decision.block
+  const reason = block ? t(BLOCK_KEYS[block]) : null
+  return (
+    <AlertDialogFooter className="gap-2">
+      <AlertDialogCancel className="min-h-11 sm:min-h-10">{t('actions.cancel')}</AlertDialogCancel>
+      <div className="flex flex-col gap-1 sm:items-end">
+        <AlertDialogAction
+          className="min-h-11 sm:min-h-10"
+          onClick={() => (decision.wrongBill ? onReturn(decision.reason.trim()) : onPost())}
+          disabled={pending || reason !== null}
+          aria-busy={pending}
+          aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+        >
+          {pending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+          {decision.wrongBill ? t('purchaseBills.differences.returnBill') : postLabel}
+        </AlertDialogAction>
+        <DisabledReason id={reasonId} reason={reason} />
+      </div>
+    </AlertDialogFooter>
+  )
+}

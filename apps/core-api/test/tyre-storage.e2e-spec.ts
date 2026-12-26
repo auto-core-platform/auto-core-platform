@@ -3123,6 +3123,64 @@ describe('Tyre storage (e2e)', () => {
         expect(await isFeeOpen(setId)).toBe(true);
       });
 
+      const addTask = (
+        workshopOrderId: string,
+        title: string,
+        sequence: number,
+        cost_bearer: 'CUSTOMER' | 'WARRANTY' = 'CUSTOMER',
+      ) =>
+        tenantPrisma.workshopTask.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: workshopOrderId,
+            title,
+            sequence,
+            cost_bearer,
+          },
+        });
+
+      it('AUT-4629: WHEN a warranty task comes first and a wheel change second THEN the customer pays the fee on the wheel change', async () => {
+        const setId = await createStoredSet('Warranty and wheel change');
+        const order = await createOrder();
+        await addTask(order.id, 'Getriebe', 1, 'WARRANTY');
+        const wheels = await addTask(order.id, 'Radwechsel', 2);
+
+        await bill(setId, order.id).expect(200);
+
+        expect(await feeLines(order.id)).toEqual([
+          expect.objectContaining({
+            workshop_task_id: wheels.id,
+            cost_bearer: 'CUSTOMER',
+          }),
+        ]);
+      });
+
+      it('AUT-4629: WHEN the order has only a warranty task THEN an own task takes the fee and removing it reopens the fee', async () => {
+        const setId = await createStoredSet('Warranty only');
+        const order = await createOrder();
+        const warranty = await addTask(order.id, 'Getriebe', 1, 'WARRANTY');
+
+        await bill(setId, order.id).expect(200);
+
+        const [line] = await feeLines(order.id);
+        expect(line.cost_bearer).toBe('CUSTOMER');
+        expect(line.workshop_task_id).not.toBe(warranty.id);
+        const own = await tenantPrisma.workshopTask.findFirstOrThrow({
+          where: { tenant_id: tenantId, id: line.workshop_task_id },
+        });
+        expect(own).toMatchObject({
+          title: 'Reifeneinlagerung',
+          cost_bearer: 'CUSTOMER',
+          sequence: 2,
+        });
+
+        await request(app.getHttpServer())
+          .delete(`/api/workshop/orders/${order.id}/tasks/${own.id}`)
+          .set('Authorization', bearer())
+          .expect(200);
+        expect(await isFeeOpen(setId)).toBe(true);
+      });
+
       it('writes one fee line for two parallel requests (double click)', async () => {
         const setId = await createStoredSet('Double click');
         const order = await createOrder();

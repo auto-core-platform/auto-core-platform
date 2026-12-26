@@ -1,6 +1,10 @@
 import { ConflictException } from '@nestjs/common';
 import { CostBearer, ImportEntityType, type Prisma } from '@prisma/client';
-import { pickCostBearerPayer } from '../invoices/invoice-split.helpers.js';
+import {
+  laborRateOf,
+  pickCostBearerPayer,
+} from '../invoices/invoice-split.helpers.js';
+import { proposePayer } from '../invoices/warranty-payer.helpers.js';
 import {
   toIsoDate,
   validRateSelect,
@@ -49,6 +53,7 @@ export function loadConfiguredPayers(
     select: {
       cost_bearer: true,
       brand_id: true,
+      legal_entity_id: true,
       payer_customer_id: true,
       labor_price_group: {
         select: {
@@ -101,15 +106,31 @@ function mismatch(message: string): PayerCheck {
   });
 }
 
-/** The payer invoicing would pick, or why it would pick none. */
+type PayerOrder = Pick<
+  ImportedOrder,
+  'vehicle_brand_id' | 'legal_entity_id' | 'warranty_providers'
+>;
+
+/** The payer invoicing would propose, or why it would propose none. */
 function resolvePayer(
   bearer: CostBearer,
-  order: Pick<ImportedOrder, 'vehicle_brand_id'>,
+  order: PayerOrder,
   ctx: Pick<PayerContext, 'configuredPayers'>,
 ): ReturnType<typeof pickCostBearerPayer> | { issue: ImportRowIssue } {
-  const rows = ctx.configuredPayers.filter((row) => row.cost_bearer === bearer);
+  const providers = order.warranty_providers ?? [];
   try {
-    return pickCostBearerPayer(rows, bearer, order.vehicle_brand_id);
+    return proposePayer(bearer, {
+      rows: ctx.configuredPayers.filter((row) => row.cost_bearer === bearer),
+      providers: [...new Set(providers.map((party) => party.customer_id))],
+      brandId: order.vehicle_brand_id,
+      legalEntityId: order.legal_entity_id ?? null,
+      ownRates: new Map(
+        providers.map((party) => [
+          party.customer_id,
+          laborRateOf(party.customer?.labor_price_group ?? null),
+        ]),
+      ),
+    });
   } catch (error) {
     if (!(error instanceof ConflictException)) throw error;
     const { code } = error.getResponse() as { code: string };
@@ -134,7 +155,7 @@ function checkConfiguredPayer(
 /** Hourly rate ACP bills labor of this cost bearer at, or null when the line keeps its own price. */
 export function payerLaborRate(
   bearer: CostBearer,
-  order: Pick<ImportedOrder, 'vehicle_brand_id'>,
+  order: PayerOrder,
   ctx: Pick<PayerContext, 'configuredPayers'>,
 ): Prisma.Decimal | null {
   if (bearer === CostBearer.CUSTOMER || bearer === CostBearer.INTERNAL) {

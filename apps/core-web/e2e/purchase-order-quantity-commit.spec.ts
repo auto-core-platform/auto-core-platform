@@ -60,6 +60,36 @@ for (const width of [375, 1280]) {
       });
     }
 
+    if (width === 375) {
+      test("WHEN a lower quantity drops billed goods THEN the complaint dialog repeats the save (375px)", async ({ page }, testInfo) => {
+        const errors = trackErrors(page, { status: 409, urlSuffix: "/items/item-1" });
+        const writes = await mockPurchaseOrder(page, { status: "DRAFT" });
+        // Refused once: a posted bill already charges the goods the lower quantity would drop.
+        await page.route(
+          AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_MOCK_ID}/items/item-1`),
+          (route) =>
+            route.fulfill({
+              status: 409,
+              json: { code: "PURCHASE_ORDER_BILLED_NOT_RECEIVED", message: "billed", params: { quantity: "6" } },
+            }),
+          { times: 1 },
+        );
+        const input = await openQuantityField(page);
+        await input.fill("6");
+        await input.press("Enter");
+
+        const dialog = page.getByTestId("billed-goods-complaint");
+        await expect(dialog).toContainText("6 Stk. sind berechnet, aber nicht geliefert.");
+        await testInfo.attach("po-billed-goods-complaint-dialog-de-375", { body: await page.screenshot(), contentType: "image/png" });
+
+        await dialog.getByRole("button", { name: DE_FINANCE.purchaseBills.differences.openComplaint }).click();
+
+        await expect(page.getByRole("button", { name: "6", exact: true })).toBeVisible();
+        expect(writes).toEqual([{ quantity: 6, complaintForBilledGoods: true }]);
+        expect(errors).toEqual([]);
+      });
+    }
+
     test(`WHEN the order is sent by e-mail with the quantity field open THEN the quantity is saved before the send (${width}px)`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       const writes = await mockPurchaseOrder(page, { status: "DRAFT" });

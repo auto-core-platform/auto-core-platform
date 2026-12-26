@@ -324,7 +324,7 @@ export class LeaveRequestResponseDto {
   @ApiProperty({
     enum: [...Object.values(LeaveType), 'ABSENT'],
     description:
-      'Kind of absence. In the team list, roles other than OWNER/ADMIN see SICK as ABSENT (privacy).',
+      'Kind of absence. In the team list, roles without leave-management rights see every colleague booking as ABSENT (privacy); their own bookings keep the type.',
   })
   leaveType!: LeaveType | 'ABSENT';
 
