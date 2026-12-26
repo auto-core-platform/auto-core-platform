@@ -123,11 +123,16 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
     ).rejects.toThrow(/write-once/);
   });
 
-  it('WHEN a German order was invoiced THEN its sent estimate is kept one year longer', async () => {
+  /** An invoiced and a never converted estimate, sent in 2026 by a company of the given country. */
+  async function sendEstimates(country_iso: LegalEntityCountry) {
     const tenantId = suite.tenant.tenantId;
     const siteId = await resolveTestMainSiteId(suite.basePrisma, tenantId);
     const site = await suite.prisma.site.findFirstOrThrow({
       where: { id: siteId, tenant_id: tenantId },
+    });
+    await suite.prisma.legalEntity.updateMany({
+      where: { id: site.legal_entity_id, tenant_id: tenantId },
+      data: { country_iso },
     });
     const customer = await suite.prisma.customer.create({
       data: {
@@ -179,7 +184,7 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
     };
     const invoiced = await version('1', '2033-12-31T22:59:59.999Z');
     const neverConverted = await version('2', '2029-12-31T22:59:59.999Z');
-    const retained = async () => {
+    return async () => {
       const rows = await suite.prisma.workshopEstimateVersion.findMany({
         where: { tenant_id: tenantId },
       });
@@ -187,23 +192,26 @@ describe('AUT-4346 retention recalculation migration (e2e)', () => {
         rows.find((r) => r.id === v.id)?.retain_until?.toISOString(),
       );
     };
-    const setCountry = (country_iso: LegalEntityCountry) =>
-      suite.prisma.legalEntity.updateMany({
-        where: { id: site.legal_entity_id, tenant_id: tenantId },
-        data: { country_iso },
-      });
+  }
 
-    await setCountry('AT');
-    await migrate();
-    expect(await retained()).toEqual([
-      '2033-12-31T22:59:59.999Z',
-      '2029-12-31T22:59:59.999Z',
-    ]);
+  it('WHEN a German order was invoiced THEN its sent estimate is kept one year longer', async () => {
+    const retained = await sendEstimates('DE');
 
-    await setCountry('DE');
     await migrate();
+
     expect(await retained()).toEqual([
       '2034-12-31T22:59:59.999Z',
+      '2029-12-31T22:59:59.999Z',
+    ]);
+  });
+
+  it('WHEN an Austrian order was invoiced THEN its sent estimate keeps its date', async () => {
+    const retained = await sendEstimates('AT');
+
+    await migrate();
+
+    expect(await retained()).toEqual([
+      '2033-12-31T22:59:59.999Z',
       '2029-12-31T22:59:59.999Z',
     ]);
   });
