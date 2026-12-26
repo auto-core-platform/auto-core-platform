@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import deCommon from '../../../../../../locales/de/common.json'
 import deVehicleStock from '../../../../../../locales/de/vehicleStock.json'
-import { ArrivalBlockedMark } from './ArrivalBlockedBadge'
 import TransportDamagesPage from './TransportDamagesPage'
 import { buildClaimUpdate, claimFormOf, parseAmount } from './claim-form'
 
@@ -44,7 +43,6 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 let claims: unknown[]
-let blocked: boolean
 const posted: { url: string; body: unknown }[] = []
 
 function renderIt(ui: React.ReactNode) {
@@ -58,7 +56,6 @@ function renderIt(ui: React.ReactNode) {
 
 beforeEach(() => {
   claims = [claim]
-  blocked = true
   posted.length = 0
   fetchMock.mockImplementation(async (url, init) => {
     const target = String(url)
@@ -67,7 +64,6 @@ beforeEach(() => {
       return json(claim, 201)
     }
     if (target.includes('/claims')) return json(claims)
-    if (target.includes('/vehicle/')) return json({ delivery_blocked: blocked, checks: [] })
     return json({ data: [], meta: {} })
   })
 })
@@ -101,20 +97,6 @@ describe('TransportDamagesPage', () => {
     fetchMock.mockResolvedValue(json({ message: 'no' }, 500))
     renderIt(<TransportDamagesPage />)
     expect((await screen.findByRole('alert')).textContent).toBe(de.loadFailed)
-  })
-})
-
-describe('ArrivalBlockedMark', () => {
-  it('marks a car with open findings as not deliverable', async () => {
-    renderIt(<ArrivalBlockedMark vehicleId="veh-1" />)
-    expect((await screen.findByText(de.notDeliverable)).textContent).toBe(de.notDeliverable)
-  })
-
-  it('shows nothing for a car without open findings', async () => {
-    blocked = false
-    renderIt(<ArrivalBlockedMark vehicleId="veh-1" />)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(screen.queryByText(de.notDeliverable)).toBeNull()
   })
 })
 

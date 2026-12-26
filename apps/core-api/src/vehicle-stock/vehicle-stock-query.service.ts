@@ -400,6 +400,11 @@ export function mapDraftVehiclePurchase(
   };
 }
 
+/** Only true is sent: a car without open findings carries no flag. */
+function notDeliverableFlag(openChecks: readonly unknown[] | undefined) {
+  return openChecks?.length ? { not_deliverable: true } : {};
+}
+
 export function mapStockVehicle(
   vehicle: Prisma.VehicleGetPayload<{
     include: typeof VEHICLE_LIST_INCLUDE;
@@ -414,8 +419,7 @@ export function mapStockVehicle(
     created_at: null,
     open_notice_count: _count.notices,
     cover_photo_id: media[0]?.id ?? null,
-    // Only true is sent: a car without open findings carries no flag.
-    ...(arrivalChecks?.length ? { not_deliverable: true } : {}),
+    ...notDeliverableFlag(arrivalChecks),
   };
 }
 
@@ -720,6 +724,7 @@ export class VehicleStockQueryService {
           orderBy: { createdAt: 'desc' },
           take: 10,
         },
+        arrivalChecks: VEHICLE_LIST_INCLUDE.arrivalChecks,
       },
     });
     if (!vehicle) {
@@ -776,8 +781,10 @@ export class VehicleStockQueryService {
       const name = customerDisplayName(customer);
       if (name) customerNames.set(customer.id, name);
     }
+    const { arrivalChecks, ...row } = vehicle;
     return {
-      ...stripVehicleIdentityResolutionState(vehicle),
+      ...stripVehicleIdentityResolutionState(row),
+      ...notDeliverableFlag(arrivalChecks),
       ...heldDepositFields(heldDeposit),
       loaner_bookings: loanerBookings,
       reservation_history: mapReservationHistory(

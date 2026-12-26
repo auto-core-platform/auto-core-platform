@@ -119,6 +119,12 @@ describe('Vehicle arrival check (e2e)', () => {
       86_400_000;
     expect(days).toBe(5);
     expect((await listRow(vehicleId)).not_deliverable).toBe(true);
+    const detail = await api()
+      .get(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', bearer())
+      .expect(200);
+    expect(detail.body.not_deliverable).toBe(true);
+    expect(detail.body.arrivalChecks).toBeUndefined();
 
     await api()
       .post(`/api/vehicle-arrival-checks/${first.body.id}/clear`)

@@ -14,14 +14,15 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { buildStockPrepPayload, EMPTY_STOCK_PREP_FORM } from '../stock-prep'
 import { NotDeliverableBadge } from './ArrivalBlockedBadge'
 
-type PanelVehicle = { id: string; vin?: string | null; mileage?: number | null }
+type PanelVehicle = { id: string; vin?: string | null; mileage?: number | null; not_deliverable?: boolean }
 
 /** Arrival check of one stock car: open findings, the repair order and the link to check it. */
 export function ArrivalStatusPanel({ vehicle }: { vehicle: PanelVehicle }) {
   const { t } = useTranslation('vehicleStock')
   const access = useActionAccess()
   const navigate = useNavigate()
-  const { data } = useVehicleArrivalState(vehicle.id)
+  // The checks are only loaded for a car the detail already flags.
+  const { data } = useVehicleArrivalState(vehicle.not_deliverable ? vehicle.id : '')
   const clearCheck = useClearArrivalCheck()
   const linkOrder = useLinkArrivalRepairOrder()
   const createOrder = useCreateWorkshopOrder()
