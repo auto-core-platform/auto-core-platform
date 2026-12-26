@@ -270,6 +270,63 @@ describe('HR leave year end (AUT-3093, e2e)', () => {
     });
   });
 
+  it('shows a hand-entered carryover and leaves it alone in the one click', async () => {
+    const key = {
+      tenant_id_employee_id_year: {
+        tenant_id: tenantId,
+        employee_id: noRestId,
+        year: currentYear,
+      },
+    };
+    await runWithTenantContext(tenantId, () =>
+      prisma.employeeLeaveBalance.update({
+        where: key,
+        data: { carryover_minutes: 960 },
+      }),
+    );
+    await runWithTenantContext(tenantId, () =>
+      prisma.employeeLeaveCarryover.deleteMany({
+        where: {
+          tenant_id: tenantId,
+          employee_id: noRestId,
+          year: currentYear,
+        },
+      }),
+    );
+    expect((await rows()).get(noRestId)).toMatchObject({
+      status: 'MANUAL',
+      carryoverMinutes: 960,
+    });
+
+    await carry([noRestId]);
+
+    expect((await rows()).get(noRestId)!.carryoverMinutes).toBe(960);
+  });
+
+  it('keeps a strike and a reminder of last year', async () => {
+    const base = {
+      tenant_id: tenantId,
+      employee_id: minusId,
+      year: fromYear,
+      minutes: 60,
+    };
+    await runWithTenantContext(tenantId, async () => {
+      await prisma.employeeLeaveForfeiture.create({
+        data: { ...base, origin_year: currentYear - 3, reason: 'last year' },
+      });
+      await prisma.employeeLeaveReminder.create({ data: base });
+    });
+
+    const row = (await rows()).get(minusId)!;
+    expect(row.forfeitures).toEqual([
+      expect.objectContaining({ reason: 'last year' }),
+    ]);
+    expect(row.lastReminderAt).not.toBeNull();
+    await api(owner)
+      .post(`leave/forfeitures/${row.forfeitures[0].id}/revert`)
+      .expect(204);
+  });
+
   it('rejects other years and employees of another tenant', async () => {
     const year = await api(owner)
       .post('leave/year-end/carryover', {

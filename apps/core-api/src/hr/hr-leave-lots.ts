@@ -46,6 +46,32 @@ export function spreadNewestFirst(
   );
 }
 
+/** `lots` less the struck minutes of each origin year. */
+export function withoutStruck(
+  lots: LeaveLot[],
+  struck: LeaveLot[],
+): LeaveLot[] {
+  const gone = mergeLots(struck);
+  return lots.flatMap((lot) => {
+    const taken =
+      gone.find((entry) => entry.originYear === lot.originYear)?.minutes ?? 0;
+    return lot.minutes > taken
+      ? [{ originYear: lot.originYear, minutes: lot.minutes - taken }]
+      : [];
+  });
+}
+
+/** One lot per origin year. */
+export function mergeLots(lots: LeaveLot[]): LeaveLot[] {
+  const byYear = new Map<number, number>();
+  for (const lot of lots) {
+    byYear.set(lot.originYear, (byYear.get(lot.originYear) ?? 0) + lot.minutes);
+  }
+  return sorted(
+    [...byYear].map(([originYear, minutes]) => ({ originYear, minutes })),
+  );
+}
+
 /** The lots of one balance year: carried leave (less strikes) and that year's own allowance. */
 export function balanceYearLots(input: {
   year: number;
@@ -56,17 +82,12 @@ export function balanceYearLots(input: {
   struck: LeaveLot[];
 }): LeaveLot[] {
   const { year, storedLots, struck } = input;
-  const struckTotal = struck.reduce((sum, lot) => sum + lot.minutes, 0);
+  // The carried lots always add up to the stored carryover, which is already net of strikes.
   const carried = spreadNewestFirst(
-    storedLots,
-    input.carryoverMinutes + struckTotal,
+    withoutStruck(storedLots, struck),
+    input.carryoverMinutes,
     year - 1,
-  ).map((lot) => {
-    const gone = struck
-      .filter((entry) => entry.originYear === lot.originYear)
-      .reduce((sum, entry) => sum + entry.minutes, 0);
-    return { originYear: lot.originYear, minutes: lot.minutes - gone };
-  });
+  );
   return [
     ...carried,
     { originYear: year, minutes: input.allowanceMinutes },

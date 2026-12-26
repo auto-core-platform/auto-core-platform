@@ -98893,7 +98893,11 @@
           },
           "restMinutes": {
             "type": "number",
-            "description": "Rest of fromYear, may be negative"
+            "description": "Rest of fromYear in minutes of the following working week, may be negative"
+          },
+          "proposedMinutes": {
+            "type": "number",
+            "description": "Open rest less strikes of the following year"
           },
           "carryoverMinutes": {
             "type": "number",
@@ -98905,8 +98909,10 @@
               "OPEN",
               "DONE",
               "OUTDATED",
+              "MANUAL",
               "NONE"
-            ]
+            ],
+            "description": "MANUAL: a differing carryover was typed by hand"
           },
           "lots": {
             "type": "array",
@@ -98932,6 +98938,7 @@
           "averageWorkdayMinutes",
           "hasLogin",
           "restMinutes",
+          "proposedMinutes",
           "carryoverMinutes",
           "status",
           "lots",
@@ -98982,7 +98989,7 @@
           "minutes": {
             "type": "number",
             "minimum": 0,
-            "description": "Changed value; without it the open rest is carried over"
+            "description": "Changed value, net of strikes; without it the open rest is carried over"
           }
         },
         "required": [

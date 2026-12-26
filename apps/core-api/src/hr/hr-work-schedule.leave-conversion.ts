@@ -325,6 +325,25 @@ export class HrWorkScheduleLeaveConversion {
         carryover_minutes: conversion.newCarryoverMinutes,
       },
     });
+    // Last year keeps its minutes; a later carry-over from it converts with this factor.
+    const previousYear = conversion.year - 1;
+    await transaction.employeeLeaveBalance.upsert({
+      where: {
+        tenant_id_employee_id_year: {
+          tenant_id: tenantId,
+          employee_id: employeeId,
+          year: previousYear,
+        },
+      },
+      create: {
+        tenant_id: tenantId,
+        employee_id: employeeId,
+        year: previousYear,
+        allowance_minutes: employeeAnnualMinutes,
+        next_year_factor: factor,
+      },
+      update: { next_year_factor: { multiply: factor } },
+    });
     await rescaleLeaveYearEndRecords(
       transaction,
       tenantId,

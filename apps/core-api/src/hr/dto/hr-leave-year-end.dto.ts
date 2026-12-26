@@ -34,7 +34,8 @@ export class LeaveCarryoverItemDto {
   @ApiPropertyOptional({
     type: Number,
     minimum: 0,
-    description: 'Changed value; without it the open rest is carried over',
+    description:
+      'Changed value, net of strikes; without it the open rest is carried over',
   })
   @IsOptional()
   @IsInt()
@@ -106,12 +107,20 @@ export class LeaveYearEndEmployeeDto {
   @ApiProperty() averageWorkdayMinutes!: number;
   @ApiProperty({ description: 'Sees reminders in the app' })
   hasLogin!: boolean;
-  @ApiProperty({ description: 'Rest of fromYear, may be negative' })
+  @ApiProperty({
+    description:
+      'Rest of fromYear in minutes of the following working week, may be negative',
+  })
   restMinutes!: number;
+  @ApiProperty({ description: 'Open rest less strikes of the following year' })
+  proposedMinutes!: number;
   @ApiProperty({ description: 'Carryover stored in the following year' })
   carryoverMinutes!: number;
-  @ApiProperty({ enum: ['OPEN', 'DONE', 'OUTDATED', 'NONE'] })
-  status!: 'OPEN' | 'DONE' | 'OUTDATED' | 'NONE';
+  @ApiProperty({
+    enum: ['OPEN', 'DONE', 'OUTDATED', 'MANUAL', 'NONE'],
+    description: 'MANUAL: a differing carryover was typed by hand',
+  })
+  status!: 'OPEN' | 'DONE' | 'OUTDATED' | 'MANUAL' | 'NONE';
   @ApiProperty({ type: () => [LeaveYearEndLotDto] })
   lots!: LeaveYearEndLotDto[];
   @ApiProperty({ type: () => [LeaveForfeitureDto] })

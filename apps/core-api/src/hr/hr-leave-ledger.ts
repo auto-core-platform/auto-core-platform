@@ -10,6 +10,7 @@ import type { LeaveCountry } from './hr-leave.entitlement.js';
 import {
   balanceYearLots,
   consumeOldestFirst,
+  leaveExpiryDate,
   type LeaveLot,
 } from './hr-leave-lots.js';
 
@@ -26,6 +27,12 @@ export interface LeaveYearAccount {
   restMinutes: number;
   carryoverMinutes: number;
   openLots: LeaveLot[];
+  /** Strikes of this year that were not undone. */
+  struck: LeaveLot[];
+  /** A carry-over into this year exists, confirmed or typed by hand. */
+  carried: boolean;
+  /** Converts this year's minutes into the next year's working week. */
+  nextYearFactor: number;
 }
 
 export function parseStoredLots(value: unknown): LeaveLot[] {
@@ -84,20 +91,25 @@ function buildAccount(
   );
   const carryoverMinutes = balance?.carryover_minutes ?? 0;
   const bookedMinutes = own(rows.booked)[0]?._sum.minutes_charged ?? 0;
+  const record = own(rows.carryovers)[0];
+  const struck = own(rows.struck).map((row) => ({
+    originYear: row.origin_year,
+    minutes: row.minutes,
+  }));
   const lots = balanceYearLots({
     year,
     allowanceMinutes,
     carryoverMinutes,
-    storedLots: parseStoredLots(own(rows.carryovers)[0]?.lots),
-    struck: own(rows.struck).map((row) => ({
-      originYear: row.origin_year,
-      minutes: row.minutes,
-    })),
+    storedLots: parseStoredLots(record?.lots),
+    struck,
   });
   return {
     restMinutes: allowanceMinutes + carryoverMinutes - bookedMinutes,
     carryoverMinutes,
     openLots: consumeOldestFirst(lots, bookedMinutes),
+    struck,
+    carried: record !== undefined || carryoverMinutes !== 0,
+    nextYearFactor: balance?.next_year_factor ?? 1,
   };
 }
 
@@ -146,6 +158,10 @@ export async function rescaleLeaveYearEndRecords(
       where: { id: row.id, tenant_id: tenantId },
       data: {
         minutes: scale(row.minutes),
+        // Carried from a converted year: its rest is now in the new week as well.
+        ...(row.year > fromYear
+          ? { source_minutes: scale(row.source_minutes) }
+          : {}),
         lots: parseStoredLots(row.lots).map((lot) => ({
           originYear: lot.originYear,
           minutes: scale(lot.minutes),
@@ -161,23 +177,36 @@ export async function rescaleLeaveYearEndRecords(
   }
 }
 
-/** The latest request to use up leave of that year, as the employee sees it. */
-export async function loadLatestReminder(
+/**
+ * The latest request to use up leave, as the employee sees it: shown while the leave it was sent for is still
+ * open, whatever the calendar year.
+ */
+export async function loadOpenReminder(
   db: Db,
   tenantId: string,
-  employeeId: string,
-  year: number,
+  employee: LedgerEmployee,
+  currentYear: number,
+  country: LeaveCountry,
 ): Promise<MyLeaveReminderDto | null> {
   const row = await db.employeeLeaveReminder.findFirst({
-    where: { tenant_id: tenantId, employee_id: employeeId, year },
+    where: { tenant_id: tenantId, employee_id: employee.id },
     orderBy: { sent_at: 'desc' },
   });
-  return row
-    ? {
-        year: row.year,
-        minutes: row.minutes,
-        expiresOn: row.expires_on && formatUtcDateOnly(row.expires_on),
-        sentAt: row.sent_at,
-      }
+  if (!row) return null;
+  const expiresOn = row.expires_on && formatUtcDateOnly(row.expires_on);
+  const account = async (year: number) =>
+    (await loadLeaveAccounts(db, tenantId, [employee], year, country)).get(
+      employee.id,
+    )!;
+  const current = await account(currentYear);
+  // Until the carry-over is confirmed, the old leave is still open in the previous year.
+  const lots = current.carried
+    ? current.openLots
+    : [...(await account(currentYear - 1)).openLots, ...current.openLots];
+  const open =
+    expiresOn === null ||
+    lots.some((lot) => leaveExpiryDate(lot.originYear, country) <= expiresOn);
+  return open
+    ? { year: row.year, minutes: row.minutes, expiresOn, sentAt: row.sent_at }
     : null;
 }

@@ -795,6 +795,8 @@
       "daysAria": "Carry-over in days for {{name}}",
       "done": "Carried over",
       "outdated": "Outdated",
+      "manual": "Entered by hand",
+      "proposal": "Proposal: {{days}} days",
       "negative": "Negative, not carried",
       "empty": "No leave left from {{year}}.",
       "applyAll": "Apply all",

@@ -48,6 +48,18 @@ describe('leave lots (AUT-3093)', () => {
     ).toEqual([lot(2026, 200), lot(2027, 1000)]);
   });
 
+  it('keeps the carried lots equal to the carryover when a strike exceeds its lot', () => {
+    expect(
+      balanceYearLots({
+        year: 2027,
+        allowanceMinutes: 1000,
+        carryoverMinutes: 300,
+        storedLots: [lot(2026, 300)],
+        struck: [lot(2025, 100)],
+      }),
+    ).toEqual([lot(2026, 300), lot(2027, 1000)]);
+  });
+
   it('dates the expiry by leave law', () => {
     expect(leaveExpiryDate(2026, 'AT')).toBe('2028-12-31');
     expect(leaveExpiryDate(2026, 'DE')).toBe('2027-03-31');

@@ -30852,12 +30852,17 @@ export interface components {
             averageWorkdayMinutes: number;
             /** @description Sees reminders in the app */
             hasLogin: boolean;
-            /** @description Rest of fromYear, may be negative */
+            /** @description Rest of fromYear in minutes of the following working week, may be negative */
             restMinutes: number;
+            /** @description Open rest less strikes of the following year */
+            proposedMinutes: number;
             /** @description Carryover stored in the following year */
             carryoverMinutes: number;
-            /** @enum {string} */
-            status: "OPEN" | "DONE" | "OUTDATED" | "NONE";
+            /**
+             * @description MANUAL: a differing carryover was typed by hand
+             * @enum {string}
+             */
+            status: "OPEN" | "DONE" | "OUTDATED" | "MANUAL" | "NONE";
             lots: components["schemas"]["LeaveYearEndLotDto"][];
             forfeitures: components["schemas"]["LeaveForfeitureDto"][];
             /** Format: date-time */
@@ -30873,7 +30878,7 @@ export interface components {
         };
         LeaveCarryoverItemDto: {
             employeeId: string;
-            /** @description Changed value; without it the open rest is carried over */
+            /** @description Changed value, net of strikes; without it the open rest is carried over */
             minutes?: number;
         };
         ApplyLeaveCarryoverDto: {

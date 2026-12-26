@@ -21,7 +21,9 @@ import { loadLeaveAccounts, type LeaveYearAccount } from './hr-leave-ledger.js';
 import {
   isExpiringSoon,
   leaveExpiryDate,
+  mergeLots,
   spreadNewestFirst,
+  withoutStruck,
 } from './hr-leave-lots.js';
 import {
   averageExpectedMinutesPerWorkday,
@@ -80,25 +82,29 @@ export class HrLeaveYearEndService {
       const employee = byId.get(item.employeeId)!;
       await this.prisma.$transaction(async (tx) => {
         await lockEmployeeForLeave(tx, tenantId, employee.id);
-        const source = (
-          await loadLeaveAccounts(tx, tenantId, [employee], fromYear, country)
-        ).get(employee.id)!;
+        // Read again under the lock: a schedule change may just have converted the allowance.
+        const locked = (await tx.employee.findFirst({
+          where: { id: employee.id, tenant_id: tenantId },
+        }))!;
+        const load = async (ledgerYear: number) =>
+          (
+            await loadLeaveAccounts(tx, tenantId, [locked], ledgerYear, country)
+          ).get(employee.id)!;
+        const source = await load(fromYear);
+        const target = await load(year);
+        const proposal = carryProposal(source, target);
         const where = { tenant_id: tenantId, employee_id: employee.id, year };
         const existing = await tx.employeeLeaveCarryover.findFirst({ where });
-        // Nothing open and never carried: a hand-entered carryover stays as it is.
+        // One click never replaces a hand-entered value, and leaves people without a rest alone.
+        const status = carryStatus(source, target, existing?.source_minutes);
         if (
           item.minutes === undefined &&
-          source.restMinutes <= 0 &&
-          !existing
+          (status === 'MANUAL' || status === 'NONE')
         ) {
           return;
         }
-        const minutes = item.minutes ?? Math.max(source.restMinutes, 0);
-        const struck = await tx.employeeLeaveForfeiture.aggregate({
-          where: { ...where, reverted_at: null },
-          _sum: { minutes: true },
-        });
-        const carryover = Math.max(minutes - (struck._sum.minutes ?? 0), 0);
+        // The value is what the balance holds: strikes of the new year are already taken off.
+        const carryover = item.minutes ?? proposal.minutes;
         const key = {
           tenant_id_employee_id_year: {
             tenant_id: tenantId,
@@ -110,17 +116,26 @@ export class HrLeaveYearEndService {
           where: key,
           create: {
             ...where,
-            allowance_minutes: employee.annual_leave_minutes,
+            allowance_minutes: locked.annual_leave_minutes,
             carryover_minutes: carryover,
           },
           update: { carryover_minutes: carryover },
         });
         const record = {
-          minutes,
+          minutes: carryover,
           source_minutes: source.restMinutes,
-          lots: spreadNewestFirst(source.openLots, minutes, fromYear).map(
-            (lot) => ({ originYear: lot.originYear, minutes: lot.minutes }),
-          ),
+          // Struck leave stays in the stored lots, so undoing a strike restores its origin year.
+          lots: mergeLots([
+            ...spreadNewestFirst(
+              withoutStruck(proposal.lots, target.struck),
+              carryover,
+              fromYear,
+            ),
+            ...target.struck,
+          ]).map((lot) => ({
+            originYear: lot.originYear,
+            minutes: lot.minutes,
+          })),
           confirmed_by_user_id: userId,
         };
         await tx.employeeLeaveCarryover.upsert({
@@ -250,28 +265,43 @@ export class HrLeaveYearEndService {
     };
     const accounts = (year: number) =>
       loadLeaveAccounts(this.prisma, tenantId, employees, year, country);
-    const [source, target, current, records, struck, reminders, schedules] =
-      await Promise.all([
-        accounts(fromYear),
-        accounts(fromYear + 1),
-        accounts(currentYear),
-        this.prisma.employeeLeaveCarryover.findMany({
-          where: { ...scope, year: fromYear + 1 },
-        }),
-        this.prisma.employeeLeaveForfeiture.findMany({
-          where: { ...scope, year: currentYear, reverted_at: null },
-          orderBy: { createdAt: 'asc' },
-        }),
-        this.prisma.employeeLeaveReminder.findMany({
-          where: { ...scope, year: currentYear },
-          orderBy: { sent_at: 'asc' },
-        }),
-        this.prisma.employeeWorkSchedule.findMany({
-          where: scope,
-          orderBy: { effective_from: 'asc' },
-          include: { days: { where: { tenant_id: tenantId } } },
-        }),
-      ]);
+    const [
+      source,
+      target,
+      current,
+      previous,
+      records,
+      struck,
+      reminders,
+      schedules,
+    ] = await Promise.all([
+      accounts(fromYear),
+      accounts(fromYear + 1),
+      accounts(currentYear),
+      accounts(currentYear - 1),
+      this.prisma.employeeLeaveCarryover.findMany({
+        where: { ...scope, year: fromYear + 1 },
+      }),
+      // Last year's strikes stay listed, so they can still be undone after 1 January.
+      this.prisma.employeeLeaveForfeiture.findMany({
+        where: {
+          ...scope,
+          year: { in: [currentYear - 1, currentYear] },
+          reverted_at: null,
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.employeeLeaveReminder.findMany({
+        where: scope,
+        orderBy: { sent_at: 'desc' },
+        distinct: ['employee_id'],
+      }),
+      this.prisma.employeeWorkSchedule.findMany({
+        where: scope,
+        orderBy: { effective_from: 'asc' },
+        include: { days: { where: { tenant_id: tenantId } } },
+      }),
+    ]);
     const scheduleBy = currentScheduleByEmployee(
       schedules,
       toUtcDateOnly(clock.today),
@@ -282,7 +312,10 @@ export class HrLeaveYearEndService {
     );
 
     const rows: LeaveYearEndEmployeeDto[] = employees.map((employee) => {
-      const rest = source.get(employee.id)!.restMinutes;
+      const from = source.get(employee.id)!;
+      const to = target.get(employee.id)!;
+      const proposal = carryProposal(from, to);
+      const lastYearFactor = previous.get(employee.id)!.nextYearFactor;
       const record = recordBy.get(employee.id);
       const days = scheduleBy.get(employee.id)?.days;
       return {
@@ -292,16 +325,21 @@ export class HrLeaveYearEndService {
           ? averageExpectedMinutesPerWorkday(days)
           : FALLBACK_AVG_WORKDAY_MINUTES,
         hasLogin: employee.user_id !== null,
-        restMinutes: rest,
-        carryoverMinutes: target.get(employee.id)!.carryoverMinutes,
-        status: carryStatus(rest, record?.source_minutes),
+        restMinutes: proposal.restMinutes,
+        proposedMinutes: proposal.minutes,
+        carryoverMinutes: to.carryoverMinutes,
+        status: carryStatus(from, to, record?.source_minutes),
         lots: toLotDtos(current.get(employee.id)!, clock),
         forfeitures: struck
           .filter((row) => row.employee_id === employee.id)
           .map((row) => ({
             id: row.id,
             originYear: row.origin_year,
-            minutes: row.minutes,
+            // Shown in today's working week; undoing uses the stored value of its year.
+            minutes:
+              row.year < currentYear
+                ? Math.round(row.minutes * lastYearFactor)
+                : row.minutes,
             reason: row.reason,
             createdAt: row.createdAt,
           })),
@@ -373,12 +411,36 @@ export class HrLeaveYearEndService {
   }
 }
 
+/** The rest of the old year in the working week of the new one, and what of it is to be carried. */
+function carryProposal(source: LeaveYearAccount, target: LeaveYearAccount) {
+  const scale = (minutes: number) =>
+    Math.round(minutes * source.nextYearFactor);
+  const restMinutes = scale(source.restMinutes);
+  const struck = target.struck.reduce((sum, lot) => sum + lot.minutes, 0);
+  return {
+    restMinutes,
+    minutes: Math.max(restMinutes - struck, 0),
+    lots: source.openLots.map((lot) => ({
+      originYear: lot.originYear,
+      minutes: scale(lot.minutes),
+    })),
+  };
+}
+
+/** `confirmedSource` and the source rest are both in the old year's minutes. */
 function carryStatus(
-  restMinutes: number,
+  source: LeaveYearAccount,
+  target: LeaveYearAccount,
   confirmedSource: number | undefined,
 ): LeaveYearEndEmployeeDto['status'] {
-  if (confirmedSource === undefined) return restMinutes > 0 ? 'OPEN' : 'NONE';
-  return confirmedSource === restMinutes ? 'DONE' : 'OUTDATED';
+  if (confirmedSource !== undefined) {
+    return confirmedSource === source.restMinutes ? 'DONE' : 'OUTDATED';
+  }
+  const typed = target.carryoverMinutes;
+  if (typed !== 0 && typed !== carryProposal(source, target).minutes) {
+    return 'MANUAL';
+  }
+  return source.restMinutes > 0 ? 'OPEN' : 'NONE';
 }
 
 function toLotDtos(account: LeaveYearAccount, clock: Clock) {

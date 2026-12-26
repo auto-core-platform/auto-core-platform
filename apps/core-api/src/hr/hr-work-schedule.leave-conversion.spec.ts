@@ -467,11 +467,15 @@ describe('HrWorkScheduleLeaveConversion', () => {
       JUNE,
       HALF,
     );
-    expect(prisma.employeeLeaveBalance.upsert).toHaveBeenCalledTimes(1);
+    // The current year, and last year's conversion factor for a later carry-over.
+    expect(prisma.employeeLeaveBalance.upsert).toHaveBeenCalledTimes(2);
     expect(
       prisma.employeeLeaveBalance.upsert.mock.calls[0][0].update
         .allowance_minutes,
     ).toBe(expected);
+    expect(prisma.employeeLeaveBalance.upsert.mock.calls[1][0].update).toEqual({
+      next_year_factor: { multiply: 1200 / 2550 },
+    });
   });
 
   it('allows a planned week without working time', async () => {

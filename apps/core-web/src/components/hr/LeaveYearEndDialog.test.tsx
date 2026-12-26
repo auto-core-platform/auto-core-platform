@@ -23,6 +23,7 @@ const person = (over: Record<string, unknown>) => ({
   averageWorkdayMinutes: 480,
   hasLogin: true,
   restMinutes: 2400,
+  proposedMinutes: 2400,
   carryoverMinutes: 0,
   status: 'OPEN',
   lots: [],
@@ -93,6 +94,28 @@ describe('LeaveYearEndDialog (AUT-3093)', () => {
     await waitFor(() =>
       expect(posts()).toEqual([
         ['/api/hr/leave/year-end/carryover', { fromYear: 2026, items: [{ employeeId: 'e1' }, { employeeId: 'e2', minutes: 1200 }] }],
+      ]),
+    )
+  })
+
+  it('keeps a hand-entered value out of the one click until it is changed', async () => {
+    serve(overview([person({}), person({ employeeId: 'e2', name: 'Hans Hand', status: 'MANUAL', carryoverMinutes: 1440 })]))
+    open()
+    const input = await screen.findByRole('textbox', { name: 'Übertrag in Tagen für Hans Hand' })
+    const row = screen.getByTestId('carryover-row-e2')
+    expect(within(row).getByText('Von Hand')).toBeInTheDocument()
+    expect(within(row).getByText('Vorschlag: 5 Tage')).toBeInTheDocument()
+    expect(input).toHaveValue('3')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alle übernehmen' }))
+    await waitFor(() => expect(posts()).toEqual([['/api/hr/leave/year-end/carryover', { fromYear: 2026, items: [{ employeeId: 'e1' }] }]]))
+
+    fireEvent.change(input, { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Alle übernehmen' }))
+    await waitFor(() =>
+      expect(posts().at(-1)).toEqual([
+        '/api/hr/leave/year-end/carryover',
+        { fromYear: 2026, items: [{ employeeId: 'e1' }, { employeeId: 'e2', minutes: 1920 }] },
       ]),
     )
   })

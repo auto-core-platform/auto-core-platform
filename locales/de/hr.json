@@ -795,6 +795,8 @@
       "daysAria": "Übertrag in Tagen für {{name}}",
       "done": "Übertragen",
       "outdated": "Veraltet",
+      "manual": "Von Hand",
+      "proposal": "Vorschlag: {{days}} Tage",
       "negative": "Minus, kein Übertrag",
       "empty": "Kein Resturlaub aus {{year}}.",
       "applyAll": "Alle übernehmen",

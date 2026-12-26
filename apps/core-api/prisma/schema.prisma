@@ -6941,6 +6941,8 @@ model EmployeeLeaveBalance {
   year              Int
   allowance_minutes Int
   carryover_minutes Int      @default(0)
+  /// AUT-3093: converts this year's minutes into the next year's working week (schedule changes made later).
+  next_year_factor  Float    @default(1)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
