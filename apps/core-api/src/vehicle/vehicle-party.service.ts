@@ -11,6 +11,7 @@ import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-s
 import type {
   CreateVehiclePartyDto,
   EndVehiclePartyDto,
+  SetVehiclePayerDto,
 } from './dto/vehicle-party.dto.js';
 import {
   toPartiesResponse,
@@ -26,6 +27,7 @@ import {
   addPartyInTx,
   endPartyInTx,
   partyWriteContext,
+  setVehiclePayerInTx,
   toPartyInterval,
   type PartyWriteContext,
 } from './vehicle-party.writer.js';
@@ -66,6 +68,15 @@ export class VehiclePartyService {
       }),
     );
     return this.findOneResponse(ctx, vehicleId, created.id);
+  }
+
+  async setPayer(vehicleId: string, dto: SetVehiclePayerDto) {
+    this.assertWriteAccess();
+    const ctx = await this.writeContext();
+    const party = await this.prisma.$transaction((tx) =>
+      setVehiclePayerInTx(tx, ctx, vehicleId, dto.customer_id),
+    );
+    return this.findOneResponse(ctx, vehicleId, party.id);
   }
 
   async end(vehicleId: string, partyId: string, dto: EndVehiclePartyDto) {

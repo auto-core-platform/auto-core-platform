@@ -4672,6 +4672,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/payer-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payer a new order for this vehicle and customer would get */
+        get: operations["WorkshopController_payerProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/capped-count": {
         parameters: {
             query?: never;
@@ -9168,6 +9185,23 @@ export interface paths {
         put?: never;
         /** Add a vehicle party */
         post: operations["VehiclePartyController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/parties/payer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the payer of the vehicle for all future orders */
+        put: operations["VehiclePartyController_setPayer"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -21609,7 +21643,7 @@ export interface components {
             customerId?: string;
             /**
              * Format: uuid
-             * @description Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.
+             * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
              */
             billToCustomerId?: string | null;
             /** Format: uuid */
@@ -21696,6 +21730,10 @@ export interface components {
             /** @enum {string} */
             block_level?: "NONE" | "INVOICING" | "ALL";
             block_reason?: string | null;
+            address_street?: string | null;
+            address_zip?: string | null;
+            address_city?: string | null;
+            vat_id?: string | null;
         };
         WorkshopVehicleSummaryDto: {
             id: string;
@@ -21905,6 +21943,11 @@ export interface components {
             blocker?: components["schemas"]["WorkshopOrderBlockerDto"] | null;
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
+            /**
+             * @description Only in the answer to a create: where the payer came from.
+             * @enum {string}
+             */
+            bill_to_source?: "EXPLICIT" | "VEHICLE" | "CUSTOMER_DEFAULT" | "CUSTOMER";
             vehicle_id: string;
             odometer: number | null;
             fuel_level: number | null;
@@ -21960,6 +22003,36 @@ export interface components {
             updatedAt: string;
             /** @description Ready-for-pickup email state when the order is COMPLETED (AUT-357). Null while the job is still open. */
             ready_email_notice?: components["schemas"]["WorkshopReadyEmailNoticeDto"] | null;
+        };
+        PayerProposalVehiclePayerDto: {
+            customer_id: string;
+            name: string;
+            /** @description What a company payer lacks for a company invoice. */
+            missing_fields: ("address" | "vat_id")[];
+            /** @enum {string} */
+            role: "BILL_TO" | "LEASING";
+        };
+        PayerProposalCustomerDto: {
+            customer_id: string;
+            name: string;
+            /** @description What a company payer lacks for a company invoice. */
+            missing_fields: ("address" | "vat_id")[];
+        };
+        PayerProposalExpiredDto: {
+            /** @enum {string} */
+            role: "BILL_TO" | "LEASING";
+            /** Format: date */
+            valid_to: string;
+            name: string;
+        };
+        PayerProposalResponseDto: {
+            /** @description Payer a new order gets; null: the customer pays. */
+            proposed_customer_id: string | null;
+            /** @enum {string} */
+            source: "EXPLICIT" | "VEHICLE" | "CUSTOMER_DEFAULT" | "CUSTOMER";
+            vehicle_payer: components["schemas"]["PayerProposalVehiclePayerDto"] | null;
+            customer_default: components["schemas"]["PayerProposalCustomerDto"] | null;
+            expired: components["schemas"]["PayerProposalExpiredDto"] | null;
         };
         WorkshopOrderCursorPageResponseDto: {
             data: components["schemas"]["WorkshopOrderResponseDto"][];
@@ -24734,6 +24807,11 @@ export interface components {
             intakeId?: string;
         };
         CreateRegistrationIntakeOrderDto: {
+            /**
+             * Format: uuid
+             * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
+             */
+            billToCustomerId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
             /** @description Pickup time promised to the customer (ISO 8601). */
@@ -27032,6 +27110,10 @@ export interface components {
             /** Format: date */
             valid_to?: string | null;
             notes?: string | null;
+        };
+        SetVehiclePayerDto: {
+            /** Format: uuid */
+            customer_id: string;
         };
         EndVehiclePartyDto: {
             /**
@@ -32008,6 +32090,11 @@ export interface components {
             status: "ACCEPTED" | "REJECTED";
             orderId: string | null;
             orderNumber: string | null;
+            /**
+             * @description Payer of the newly created order: where it came from.
+             * @enum {string}
+             */
+            billToSource?: "EXPLICIT" | "VEHICLE" | "CUSTOMER_DEFAULT" | "CUSTOMER";
         };
         RejectBookingRequestDto: {
             /** @enum {string} */
@@ -41874,6 +41961,35 @@ export interface operations {
             };
         };
     };
+    WorkshopController_payerProposal: {
+        parameters: {
+            query: {
+                customerId: string;
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayerProposalResponseDto"];
+                };
+            };
+            /** @description Vehicle or customer was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_cappedCount: {
         parameters: {
             query?: {
@@ -50289,6 +50405,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehiclePartyController_setPayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehiclePayerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclePartyResponseDto"];
+                };
             };
         };
     };

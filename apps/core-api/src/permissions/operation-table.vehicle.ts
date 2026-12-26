@@ -105,6 +105,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'VehiclePartyController.setPayer': op(
+    'vehicle.party.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehiclePartyController.end': op(
     'vehicle.party.manage',
     BACK_OFFICE,

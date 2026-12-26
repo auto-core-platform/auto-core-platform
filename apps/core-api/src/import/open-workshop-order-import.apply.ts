@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { resolveOrderPayer } from '../workshop/workshop-order-payer.js';
 import {
   ImportRowAction,
   WorkshopOrderPurpose,
@@ -158,6 +159,28 @@ function toOrderDto(payload: OpenOrderPayload): CreateWorkshopOrderDto {
   };
 }
 
+/** A file that names a payer is followed; without one the payer rule of every new order applies (AUT-4623). */
+async function importedPayer(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  payload: OpenOrderPayload,
+): Promise<string | null> {
+  if (payload.bill_to_external_id) {
+    return payload.bill_to_customer_id;
+  }
+  const customer = await tx.customer.findFirst({
+    where: { id: payload.customer_id, tenant_id: tenantId },
+    select: { id: true, default_bill_to_customer_id: true },
+  });
+  const payer = await resolveOrderPayer(
+    tx,
+    tenantId,
+    { vehicleId: payload.vehicle_id },
+    customer,
+  );
+  return payer.billToCustomerId;
+}
+
 async function applyOpenOrder(
   tx: Prisma.TransactionClient,
   ctx: OpenOrderApplyContext,
@@ -171,6 +194,7 @@ async function applyOpenOrder(
     await releaseCancelledOrder(tx, ctx, payload, payload.replaces_entity_id);
   }
   await raiseVehicleMileage(tx, tenantId, payload);
+  const billToCustomerId = await importedPayer(tx, tenantId, payload);
   const order = await insertWorkshopOrder({
     tx,
     tenantId,
@@ -188,7 +212,7 @@ async function applyOpenOrder(
           }
         : null,
     orderNumber: await generateNextWorkshopOrderNumber(tx, tenantId),
-    billToCustomerId: payload.bill_to_customer_id ?? undefined,
+    billToCustomerId,
   });
   if (payload.kind === 'QUOTE') {
     await createEstimateForOrderInTx(tx, { tenantId, siteId }, order.id);

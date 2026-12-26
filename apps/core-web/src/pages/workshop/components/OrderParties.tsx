@@ -12,6 +12,8 @@ import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicke
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { getErrorMessage } from '@/lib/error-utils'
+import { PayerMissingHint } from '@/components/workshop/OrderPayerChoice'
+import { payerMissingFields } from '@/features/workshop/order-payer'
 
 /** The order's payer when it differs from the customer: its id and display name, or null. */
 export function getOrderBillTo(order: Pick<WorkshopOrder, 'bill_to_customer' | 'bill_to_customer_id'>) {
@@ -130,6 +132,7 @@ export function OrderBillToField({ order }: { order: WorkshopOrder }) {
           <div className='text-muted-foreground'>{t('orderParties.billTo')}</div>
           <div className='font-medium' data-testid='order-bill-to-value'>{billTo.name}</div>
           <BillToBlockedWarning order={order} />
+          <PayerMissingHint missing={payerMissingFields(order.bill_to_customer)} />
         </>
       )}
       {editable && (

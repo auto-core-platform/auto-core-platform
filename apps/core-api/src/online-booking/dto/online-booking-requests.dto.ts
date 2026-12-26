@@ -1,3 +1,7 @@
+import {
+  PAYER_SOURCES,
+  type PayerSource,
+} from '../../workshop/workshop-order-payer.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopBookingRequestReason } from '@prisma/client';
 import { ONLINE_BOOKING_REJECT_NOTE_MAX_LENGTH } from '../online-booking.constants.js';
@@ -321,6 +325,13 @@ export class BookingRequestDecisionResponseDto {
 
   @ApiProperty({ nullable: true, type: String })
   orderNumber!: string | null;
+
+  @ApiProperty({
+    enum: PAYER_SOURCES,
+    required: false,
+    description: 'Payer of the newly created order: where it came from.',
+  })
+  billToSource?: PayerSource;
 }
 
 export class BookingMatchCustomerDto {

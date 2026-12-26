@@ -15171,6 +15171,50 @@
         ]
       }
     },
+    "/api/workshop/payer-proposal": {
+      "get": {
+        "operationId": "WorkshopController_payerProposal",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayerProposalResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Vehicle or customer was not found"
+          }
+        },
+        "summary": "Payer a new order for this vehicle and customer would get",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/capped-count": {
       "get": {
         "operationId": "WorkshopController_cappedCount",
@@ -29471,6 +29515,47 @@
           }
         },
         "summary": "Add a vehicle party",
+        "tags": [
+          "VehicleParty"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/parties/payer": {
+      "put": {
+        "operationId": "VehiclePartyController_setPayer",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVehiclePayerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclePartyResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set the payer of the vehicle for all future orders",
         "tags": [
           "VehicleParty"
         ]
@@ -68513,7 +68598,7 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to."
+            "description": "Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to."
           },
           "vehicleId": {
             "type": "string",
@@ -68768,6 +68853,22 @@
             ]
           },
           "block_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_street": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "address_city": {
+            "type": "string",
+            "nullable": true
+          },
+          "vat_id": {
             "type": "string",
             "nullable": true
           }
@@ -69479,6 +69580,16 @@
             "type": "string",
             "nullable": true
           },
+          "bill_to_source": {
+            "type": "string",
+            "enum": [
+              "EXPLICIT",
+              "VEHICLE",
+              "CUSTOMER_DEFAULT",
+              "CUSTOMER"
+            ],
+            "description": "Only in the answer to a create: where the payer came from."
+          },
           "vehicle_id": {
             "type": "string"
           },
@@ -69697,6 +69808,145 @@
           "tasks",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "PayerProposalVehiclePayerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "missing_fields": {
+            "type": "array",
+            "description": "What a company payer lacks for a company invoice.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "address",
+                "vat_id"
+              ]
+            }
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "BILL_TO",
+              "LEASING"
+            ]
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "missing_fields",
+          "role"
+        ]
+      },
+      "PayerProposalCustomerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "missing_fields": {
+            "type": "array",
+            "description": "What a company payer lacks for a company invoice.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "address",
+                "vat_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "customer_id",
+          "name",
+          "missing_fields"
+        ]
+      },
+      "PayerProposalExpiredDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "BILL_TO",
+              "LEASING"
+            ]
+          },
+          "valid_to": {
+            "type": "string",
+            "format": "date"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "valid_to",
+          "name"
+        ]
+      },
+      "PayerProposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "proposed_customer_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Payer a new order gets; null: the customer pays."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "EXPLICIT",
+              "VEHICLE",
+              "CUSTOMER_DEFAULT",
+              "CUSTOMER"
+            ]
+          },
+          "vehicle_payer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayerProposalVehiclePayerDto"
+              }
+            ]
+          },
+          "customer_default": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayerProposalCustomerDto"
+              }
+            ]
+          },
+          "expired": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PayerProposalExpiredDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "proposed_customer_id",
+          "source",
+          "vehicle_payer",
+          "customer_default",
+          "expired"
         ]
       },
       "WorkshopOrderCursorPageResponseDto": {
@@ -79287,6 +79537,12 @@
       "CreateRegistrationIntakeOrderDto": {
         "type": "object",
         "properties": {
+          "billToCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to."
+          },
           "scheduledStartAt": {
             "type": "string"
           },
@@ -87171,6 +87427,18 @@
         "required": [
           "customer_id",
           "role"
+        ]
+      },
+      "SetVehiclePayerDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "customer_id"
         ]
       },
       "EndVehiclePartyDto": {
@@ -102675,6 +102943,16 @@
           "orderNumber": {
             "type": "string",
             "nullable": true
+          },
+          "billToSource": {
+            "type": "string",
+            "enum": [
+              "EXPLICIT",
+              "VEHICLE",
+              "CUSTOMER_DEFAULT",
+              "CUSTOMER"
+            ],
+            "description": "Payer of the newly created order: where it came from."
           }
         },
         "required": [

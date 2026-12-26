@@ -16,6 +16,7 @@ export {
   fetchAllWorkshopOrders,
   fetchLatestWorkshopOrder,
   useLastKnownOdometer,
+  usePayerProposal,
   useWorkshopOrder,
   useWorkshopOrders,
   useWorkshopOrderVatRates,

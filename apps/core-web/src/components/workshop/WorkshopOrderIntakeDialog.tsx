@@ -16,6 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { OrderPayerChoice } from './OrderPayerChoice'
+import { useOrderPayerChoice } from '@/features/workshop/use-order-payer-choice'
 import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -246,6 +248,7 @@ export function WorkshopOrderIntakeDialog({
     identity.reset()
     noticeTasks.reset()
     loaner.setRequested(false)
+    payer.reset()
     commitments.reset()
     setExistingOrderConflict(null)
     clearCreateError()
@@ -289,7 +292,15 @@ export function WorkshopOrderIntakeDialog({
     navigate(`/workshop/orders/${orderId}`)
   }
 
+  // A new car has no stored payer, and a taken-over appointment keeps the one it has.
+  const offersPayer = activeTab !== 'new-vehicle' && !decision.takesOver
+  const payer = useOrderPayerChoice(
+    offersPayer ? (orderVehicle?.id ?? '') : '',
+    offersPayer ? (orderVehicle?.customer?.id ?? '') : '',
+  )
+
   const orderPayload = {
+    ...payer.payload,
     ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
     ...plannedOrderPayload(planned),
     ...texts.payload,
@@ -356,6 +367,7 @@ export function WorkshopOrderIntakeDialog({
           decision.refetchOnDecisionRequired(error)
           throw error
         }
+        await payer.remember()
         await loaner.book(order.id, payload.customerId, t('orderIntake.loaner.bookFailed'))
         return order
       },
@@ -482,6 +494,8 @@ export function WorkshopOrderIntakeDialog({
           <IntakePaymentHint customer={blockOverride.activeCustomer} />
 
           <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
+
+          <OrderPayerChoice state={payer} />
 
           <IntakeOrderFields
             t={t}

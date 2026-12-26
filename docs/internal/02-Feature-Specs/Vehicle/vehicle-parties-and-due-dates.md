@@ -47,13 +47,20 @@ All routes are tenant-wide; they grant no site rights. Writes need OWNER, ADMIN 
 | Route | Result |
 |---|---|
 | `GET /vehicles/:vehicleId/parties` | Every party with history and customer summary, newest first, plus `suggested_bill_to`. |
+| `PUT /vehicles/:vehicleId/parties/payer` | Sets the payer for all future orders (`vehicle.party.manage`). |
 | `POST /vehicles/:vehicleId/parties` | Adds a party (`customer_id`, `role`, optional `valid_from`, `valid_to`, `notes`). |
 | `PATCH /vehicles/:vehicleId/parties/:partyId` | Ends an open-ended party (`valid_to`, default today). |
 | `GET /vehicles/:id` | Adds `parties` (active today) and `open_due_dates` (open `SERVICE_DUE` notices). |
 | `GET /customers/:id` | Adds `vehicle_parties` (vehicles by role, with history). |
 | `GET /vehicles/:vehicleId/inspection-records` | Shows `source: LEGACY_IMPORT`; such rows are immutable (403 on PATCH and DELETE), like `EBV_IMPORTED`. |
 
-`suggested_bill_to` is a read-only payer hint: the active BILL_TO, else the active LEASING, else `null`. The owner is never a fallback; with no BILL_TO and no LEASING the intake falls back to the order customer's own default bill-to. Nothing writes `WorkshopOrder.bill_to_customer_id` here.
+`suggested_bill_to` is a read-only payer hint: the active BILL_TO, else the active LEASING, else `null`. The owner is never a fallback.
+
+### Payer of a new workshop order (AUT-4623)
+
+One rule, in `workshop-order-payer.ts`: the payer chosen by the user, then the active BILL_TO, else LEASING, of the car on the day of creation (Vienna), then the customer's default bill-to, then the customer. It applies whenever `billToCustomerId` is not sent (staff create, API, online booking accept, open-order import without a payer column). The create answer names the source (`bill_to_source`; online booking: `billToSource`).
+
+`GET /workshop/payer-proposal` returns the proposal with both stored payers, an ended car payer (only when no other one is valid) and what a company payer lacks (address, UID). The booking sheet and the intake dialog show it only for a car with a valid or ended payer. `PUT /vehicles/:vehicleId/parties/payer` ("for all future orders") ends the running BILL_TO today and starts the new one; LEASING stays. Orders that exist are never changed; the vehicle page lists the open ones.
 
 Deleting a customer that a party references returns `409`.
 
@@ -93,7 +100,7 @@ The codes are listed in `CLIENT_SAFE_HTTP_ERROR_CODES`, otherwise the global fil
 - A banner lists the open campaigns, recalls and warnings of the vehicle at check-in, order creation, the order detail and the mechanic task view. On an order, campaigns and recalls have the quick action "add campaign task": it creates a workshop task and plans the notice on that order (`resolved_workshop_order_id` while the notice stays `OPEN`). When the order reaches `COMPLETED`, every open notice planned on it becomes `DONE` (with an audit row).
 - The Pickerl record list labels `LEGACY_IMPORT` records "Altdaten-Import". The record table has no edit or delete actions, so imported records are immutable in the UI as well as in the API.
 - The customer vehicles tab lists vehicles by party role with validity and an active or ended status. Deleting a customer shows the translated message for each delete code above.
-- The intake dialog does not show `suggested_bill_to` yet. The API field is available; the payer selection and `WorkshopOrder.bill_to_customer_id` stay out of scope (AUT-638, AUT-640, AUT-646).
+- The booking sheet and the intake dialog propose the payer of the car (AUT-4623, see above); `suggested_bill_to` itself stays a hint.
 
 ## MCP
 

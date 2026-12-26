@@ -90,6 +90,8 @@ const createButton = () => screen.getByRole('button', { name: oi.createOrder })
 describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
+    vi.mocked(vehiclesApi.useSetVehiclePayer).mockReturnValue({ mutateAsync: vi.fn() } as never)
     createRegistrationOrder.mockResolvedValue({ workshopOrderId: 'order-9' })
     vi.mocked(vehiclesApi.useVehicle).mockImplementation(((id: string) => (id === 'veh-doc' ? vehicleResult : noVehicle)) as never)
     const idle = { mutateAsync: vi.fn(), isPending: false }

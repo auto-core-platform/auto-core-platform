@@ -1,3 +1,4 @@
+import { PAYER_SOURCES, type PayerSource } from '../workshop-order-payer.js';
 export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';
@@ -128,6 +129,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   bill_to_customer_id?: string | null;
+
+  @ApiProperty({
+    enum: PAYER_SOURCES,
+    required: false,
+    description: 'Only in the answer to a create: where the payer came from.',
+  })
+  bill_to_source?: PayerSource;
 
   @ApiProperty()
   vehicle_id!: string;

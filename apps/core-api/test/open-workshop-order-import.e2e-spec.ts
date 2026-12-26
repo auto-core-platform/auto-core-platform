@@ -142,6 +142,25 @@ describe('Open workshop order import (e2e)', () => {
     expect(await orders.audits(header.job.id)).toHaveLength(1);
   });
 
+  it('AUT-4623: WHEN the file names no payer THEN the imported order takes the payer stored on the car', async () => {
+    const customerId = (await customers.mappings())[1].entity_id;
+    const vehicleId = (await vehicles.mappings())[0].entity_id;
+    await suite.prisma.vehicleParty.create({
+      data: {
+        ...tenant(),
+        vehicle_id: vehicleId,
+        customer_id: customerId,
+        role: 'BILL_TO',
+      },
+    });
+
+    await run(orders, [orderCells()]);
+
+    expect(await loadOrder('O001')).toMatchObject({
+      bill_to_customer_id: customerId,
+    });
+  });
+
   it('WHEN parts were issued before the cutover THEN they count as issued and stock does not move', async () => {
     await run(orders, [orderCells({ expected_net_total: '80.00' })]);
     await run(tasks, [taskCells()]);
