@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
-import { executeEntityAction } from '@/features/actions/entity-action'
-import { createVehicleOrderActions } from '@/features/actions/vehicle-order-actions'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import VehicleOrderPage from './VehicleOrderPage'
 
 const mocks = vi.hoisted(() => ({
@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   markOrdered: vi.fn(),
   changeDate: vi.fn(),
+  cancel: vi.fn(),
   refetch: vi.fn(),
 }))
 
@@ -45,7 +46,7 @@ vi.mock('@/api/vehicle-orders', () => ({
   useUpdateVehicleOrder: () => ({ mutateAsync: mocks.update }),
   useMarkVehicleOrderOrdered: () => ({ mutateAsync: mocks.markOrdered, isPending: false }),
   useChangeVehicleOrderDate: () => ({ mutateAsync: mocks.changeDate, isPending: false }),
-  useCancelVehicleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCancelVehicleOrder: () => ({ mutateAsync: mocks.cancel, isPending: false }),
   useCopyVehicleOrder: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
@@ -79,7 +80,10 @@ const order = (overrides: object = {}) => ({
 const open = (id: string) =>
   render(
     <MemoryRouter initialEntries={[`/vehicle-stock/orders/${id}`]}>
+      <Link to="/dashboard">elsewhere</Link>
+      <EntityActionConfirmHost />
       <Routes>
+        <Route path="/dashboard" element={<p>dashboard-page</p>} />
         <Route path="/vehicle-stock/orders/new" element={<VehicleOrderPage />} />
         <Route path="/vehicle-stock/orders/:id" element={<VehicleOrderPage />} />
       </Routes>
@@ -90,7 +94,7 @@ beforeEach(() => {
   mocks.role = 'ADMIN'
   mocks.order = undefined
   mocks.isError = false
-  for (const mock of [mocks.create, mocks.update, mocks.markOrdered, mocks.changeDate, mocks.refetch]) {
+  for (const mock of [mocks.create, mocks.update, mocks.markOrdered, mocks.changeDate, mocks.cancel, mocks.refetch]) {
     mock.mockReset()
     mock.mockResolvedValue(order())
   }
@@ -204,15 +208,77 @@ describe('VehicleOrderPage (AUT-4544)', () => {
     expect(mocks.refetch).toHaveBeenCalled()
   })
 
-  it('WHEN cancel is chosen THEN a reason is required and reaches the order', () => {
-    const { cancel } = createVehicleOrderActions(((key: string) => key) as never)
-    const run = vi.fn()
-    expect(cancel.confirm).toMatchObject({ reason: { required: true } })
-    executeEntityAction(
-      { run: (record, context, input) => cancel.run?.(record, context, input) },
-      { id: 'o-1', status: 'ORDERED', hasVendor: true },
-      { navigate: vi.fn(), markOrdered: vi.fn(), copy: vi.fn(), cancel: run },
+  it('WHEN cancel is chosen THEN a reason is required and reaches the order', async () => {
+    mocks.order = order({ status: 'ORDERED', vendor_id: 'vendor-1' })
+    open('o-1')
+    fireEvent.click(await screen.findByRole('button', { name: 'orders.cancel' }))
+    const dialog = screen.getByRole('alertdialog')
+    const confirm = within(dialog).getByRole('button', { name: 'orders.cancelDialog.submit' })
+    expect(confirm).toBeDisabled()
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Doppelt bestellt' } })
+    fireEvent.click(confirm)
+    await waitFor(() => expect(mocks.cancel).toHaveBeenCalledWith({ id: 'o-1', reason: 'Doppelt bestellt' }))
+  })
+
+  it('WHEN the page is left during the first save THEN the order is stored and the user is not pulled back', async () => {
+    let answer: (value: object) => void = () => {}
+    mocks.create.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    open('new')
+    fireEvent.change(field('orders.fields.make'), { target: { value: 'VW' } })
+    fireEvent.change(field('orders.fields.model'), { target: { value: 'Golf' } })
+    fireEvent.click(screen.getByText('elsewhere'))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    await act(async () => answer(order()))
+    expect(await screen.findByText('dashboard-page')).toBeInTheDocument()
+    expect(screen.queryByLabelText('orders.fields.make')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the page is left with incomplete input THEN it asks and leaves only on discard', async () => {
+    open('new')
+    fireEvent.change(field('orders.fields.make'), { target: { value: 'VW' } })
+    fireEvent.click(screen.getByText('elsewhere'))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(screen.queryByText('dashboard-page')).not.toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'purchase.leave.discard' }))
+    expect(await screen.findByText('dashboard-page')).toBeInTheDocument()
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('WHEN an untouched new order is left THEN nothing is asked', async () => {
+    open('new')
+    fireEvent.click(screen.getByText('elsewhere'))
+    expect(await screen.findByText('dashboard-page')).toBeInTheDocument()
+  })
+
+  it('WHEN an option has a price but no description THEN it is not saved as complete', async () => {
+    mocks.order = order()
+    open('o-1')
+    fireEvent.click(await screen.findByRole('button', { name: 'orders.options.add' }))
+    fireEvent.change(field('orders.options.code'), { target: { value: 'PDC' } })
+    expect(screen.getByRole('status')).toHaveTextContent('orders.save.incomplete')
+    expect(field('orders.options.text')).toHaveAttribute('aria-invalid', 'true')
+    fireEvent.change(field('orders.options.text'), { target: { value: 'Parksensoren' } })
+    await waitFor(
+      () =>
+        expect(mocks.update).toHaveBeenCalledWith({
+          id: 'o-1',
+          data: expect.objectContaining({ options: [expect.objectContaining({ code: 'PDC', text: 'Parksensoren' })] }),
+        }),
+      { timeout: 3000 },
     )
-    expect(run).toHaveBeenCalledWith('')
+  })
+
+  it('WHEN an open order is shown THEN Strg+K offers to change each of its two dates', async () => {
+    mocks.order = order()
+    open('o-1')
+    await screen.findByTestId('order-date-PROMISED')
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'vehicle_order', id: 'o-1' }))
+    const dates = palette.result.current.filter((action) => action.id.startsWith('vehicleOrder.changeDate'))
+    expect(dates.map((action) => action.label)).toEqual([
+      'orders.dates.change: orders.dates.PROMISED',
+      'orders.dates.change: orders.dates.EXPECTED',
+    ])
+    act(() => dates[1].onSelect())
+    expect(screen.getByTestId('vehicle-order-date-dialog')).toHaveTextContent('orders.dates.EXPECTED')
   })
 })

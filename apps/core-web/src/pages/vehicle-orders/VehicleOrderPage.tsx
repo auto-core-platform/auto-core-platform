@@ -10,6 +10,7 @@ import {
   useVehicleOrder,
   type VehicleOrder,
 } from '@/api/vehicle-orders'
+import { useAutoSaveLeaveGuard } from '@/components/settings/useAutoSaveLeaveGuard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -22,6 +23,7 @@ import { useGuardedNavigate } from '@/hooks/useGuardedNavigate'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { PurchaseLeaveDialog } from '@/pages/vehicle-stock/use-purchase-leave-guard'
 import { VehicleOrderDates } from './VehicleOrderDates'
 import { VehicleOrderCarFields, VehicleOrderSupplierFields } from './VehicleOrderFields'
 import { VehicleOrderOptions } from './VehicleOrderOptions'
@@ -48,9 +50,12 @@ function useOrderForm(orderId: string, editorKey: string) {
   const editable = isNew
     ? can(access, 'vehicle_order.create')
     : Boolean(order && loaded && order.status !== 'CANCELLED' && can(access, 'vehicle_order.update'))
+  const payload = vehicleOrderPayload(form, seesExpectedPrice)
+  // Input that cannot be stored; the untouched form of a new order holds nothing to lose.
+  const incomplete = editable && !payload && JSON.stringify(form) !== JSON.stringify(emptyVehicleOrderForm)
   const autosave = useVehicleOrderAutosave({
     orderId: isNew ? '' : orderId,
-    payload: vehicleOrderPayload(form, seesExpectedPrice),
+    payload,
     enabled: editable,
     // The first save only changes the address, so the editor (and what was typed meanwhile) stays.
     onCreated: (id) => replaceAddress(detailPath(id), { replace: true, state: { editorKey } }),
@@ -64,7 +69,14 @@ function useOrderForm(orderId: string, editorKey: string) {
     setLoaded(true)
   }, [loaded, order, seesExpectedPrice, markStored])
   const change = useCallback((patch: Partial<VehicleOrderForm>) => setForm((current) => ({ ...current, ...patch })), [])
-  return { access, order, isError, refetch, form, change, loaded, editable, seesExpectedPrice, autosave }
+  const leaveGuard = useAutoSaveLeaveGuard({
+    flush: autosave.flush,
+    hasPendingSave: autosave.hasPendingSave,
+    saveFailed: autosave.saveFailed(),
+    isInputInvalid: () => incomplete,
+  })
+  const saveStatus = editable && !payload ? 'incomplete' : autosave.status
+  return { order, isError, refetch, form, change, loaded, editable, seesExpectedPrice, autosave, leaveGuard, saveStatus }
 }
 
 /** The page actions: "Bestellt", "Kopieren" and "Stornieren", also offered in Strg+K. */
@@ -205,10 +217,8 @@ function CancelReason({ order }: { order: VehicleOrder | undefined }) {
 
 function OrderEditor({ orderId, editorKey }: { orderId: string; editorKey: string }) {
   const { t } = useTranslation('vehicleStock')
-  const { order, isError, refetch, form, change, loaded, editable, seesExpectedPrice, autosave } = useOrderForm(
-    orderId,
-    editorKey,
-  )
+  const editor = useOrderForm(orderId, editorKey)
+  const { order, isError, refetch, form, change, loaded, editable, seesExpectedPrice, autosave, leaveGuard } = editor
   const state = useOrderActions(order, form, autosave.flush)
 
   if (orderId !== 'new' && isError && !order) return <OrderLoadError onRetry={() => void refetch()} />
@@ -217,10 +227,12 @@ function OrderEditor({ orderId, editorKey }: { orderId: string; editorKey: strin
   const disabled = !editable
   return (
     <div className="space-y-4">
-      <OrderHeader
-        order={order}
-        state={state}
-        saveStatus={editable && !vehicleOrderPayload(form, seesExpectedPrice) ? 'incomplete' : autosave.status}
+      <OrderHeader order={order} state={state} saveStatus={editor.saveStatus} />
+      <PurchaseLeaveDialog
+        open={leaveGuard.dialogOpen}
+        reason={autosave.failureReason}
+        onCancel={leaveGuard.cancel}
+        onDiscard={leaveGuard.discard}
       />
       <CancelReason order={order} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

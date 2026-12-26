@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { NumberField } from '@/components/vehicle-stock/NumberField'
-import type { VehicleOrderOptionForm } from './vehicle-order-form'
+import { isMissingOptionText, type VehicleOrderOptionForm } from './vehicle-order-form'
 
 /** The API takes at most this many options per order. */
 const MAX_OPTIONS = 200
@@ -44,7 +44,9 @@ export function VehicleOrderOptions({
               <Input
                 className="max-sm:order-first max-sm:col-span-2 max-sm:min-h-11"
                 aria-label={t('orders.options.text', { number })}
-                placeholder={t('orders.options.textShort')}
+                placeholder={`${t('orders.options.textShort')} *`}
+                aria-required
+                aria-invalid={isMissingOptionText(option) || undefined}
                 maxLength={200}
                 disabled={disabled}
                 value={option.text}

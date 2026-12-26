@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
@@ -12,12 +12,16 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
+import type { EntityActionDefinition } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleOrderDateAction } from '@/features/actions/vehicle-order-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime, formatIsoDateOnlyLocalized } from '@/lib/format/display'
 
 type Kind = ChangeVehicleOrderDateInput['kind']
+
+const KINDS = ['PROMISED', 'EXPECTED'] as const
 
 /** A change of a promised date that is already set needs a reason. */
 function missingInput(date: string, needsReason: boolean, reason: string) {
@@ -118,18 +122,42 @@ function DateHistory({ changes }: { changes: VehicleOrder['date_changes'] }) {
   )
 }
 
+/** Strg+K offers "change date" once per date, so the two can be told apart. */
+function usePublishDateActions(order: VehicleOrder, access: ReturnType<typeof useAccess>, open: (kind: Kind) => void) {
+  const { t } = useTranslation('vehicleStock')
+  const definitions = useMemo(() => {
+    const changeDate = createVehicleOrderDateAction(t)
+    return KINDS.map(
+      (kind): EntityActionDefinition<{ id: string; status: string }, { open: (kind: Kind) => void }> => ({
+        id: `${changeDate.id}.${kind}`,
+        kind: changeDate.kind,
+        label: changeDate.label,
+        paletteLabel: `${t('orders.dates.change')}: ${t(`orders.dates.${kind}`)}`,
+        icon: changeDate.icon,
+        isAllowed: changeDate.isAllowed,
+        isEnabled: changeDate.isEnabled,
+        run: (_record, context) => context.open(kind),
+      }),
+    )
+  }, [t])
+  const context = useMemo(() => ({ open }), [open])
+  const record = useMemo(() => ({ id: order.id, status: order.status }), [order.id, order.status])
+  usePublishCurrentRecordActions('vehicle_order', record, definitions, context, access, t('orders.title'))
+}
+
 export function VehicleOrderDates({ order }: { order: VehicleOrder }) {
   const { t, i18n } = useTranslation('vehicleStock')
   const access = useAccess()
   const [editing, setEditing] = useState<Kind | null>(null)
   const changeAction = createVehicleOrderDateAction(t)
+  usePublishDateActions(order, access, setEditing)
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-base">{t('orders.sections.dates')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {(['PROMISED', 'EXPECTED'] as const).map((kind) => {
+        {KINDS.map((kind) => {
           const value = kind === 'PROMISED' ? order.promised_date : order.expected_date
           return (
             <div key={kind} className="flex flex-wrap items-center justify-between gap-2" data-testid={`order-date-${kind}`}>

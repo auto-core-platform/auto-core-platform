@@ -71,19 +71,25 @@ export function isValidModelYear(value: string): boolean {
   return value === '' || (/^\d{4}$/.test(value) && Number(value) >= 1900 && Number(value) <= 2100)
 }
 
+/** A row with a code or a price needs its description; only a fully empty row is left out. */
+export const isMissingOptionText = (option: VehicleOrderOptionForm) =>
+  !option.text.trim() && Boolean(option.code.trim() || option.listPrice)
+
 const hasInvalidNumber = (form: VehicleOrderForm) =>
   [form.listPrice, form.expectedPrice, ...form.options.map((option) => option.listPrice)].includes(INVALID_NUMBER) ||
   !isValidModelYear(form.modelYear)
 
 /**
- * What the form saves, or null while make or model is missing or a number is unreadable. An emptied field is sent as
- * `null`, so it is cleared; the expected price is left out for a user who may not see it.
+ * What the form saves, or null while make, model or an option's description is missing or a number is unreadable. An
+ * emptied field is sent as `null`, so it is cleared; the expected price is left out for a user who may not see it.
  */
 export function vehicleOrderPayload(
   form: VehicleOrderForm,
   seesExpectedPrice: boolean,
 ): (CreateVehicleOrderInput & UpdateVehicleOrderInput) | null {
-  if (!form.make.trim() || !form.model.trim() || hasInvalidNumber(form)) return null
+  if (!form.make.trim() || !form.model.trim() || hasInvalidNumber(form) || form.options.some(isMissingOptionText)) {
+    return null
+  }
   const price = (value: string) => (value === '' ? null : Number(value))
   return {
     make: form.make.trim(),
