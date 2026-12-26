@@ -36,6 +36,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { CustomerMergeDialog } from './merge/CustomerMergeDialog'
+import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
 export default function CustomerDetail() {
   const { t } = useTranslation('customers')
@@ -163,6 +164,8 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
       <OpenBookingRequestsHint matcher={{ email: customer.email, phone: customer.phone }} />
 
       <CustomerAdvertisingBlock customerId={customer.id} />
+
+      <RecordTasksCard type='customer' id={customer.id} />
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>
         {/* Below lg the tabs come first (AUT-2837): orders and history must not sit under the whole card. */}

@@ -23,6 +23,7 @@ import type { Readable } from 'node:stream';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PdfWorker, toInlinePdf } from '../common/pdf/index.js';
 import { InvoicesService } from './invoices.service.js';
+import { ConfirmRecallBillingDto } from './dto/confirm-recall-billing.dto.js';
 import { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import { UpdateInvoiceDiscountsDto } from './dto/update-invoice-discounts.dto.js';
 import {
@@ -36,6 +37,7 @@ import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.servi
 import { OrderCostBearerSummaryDto } from './dto/order-cost-bearer-summary.dto.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
 import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+import { EInvoiceArchiveReader } from '../e-invoice/e-invoice-archive.reader.js';
 
 interface InvoicePdfPayload {
   filename: string;
@@ -84,6 +86,7 @@ export class InvoicesController {
     private readonly invoicePdfService: InvoicePdfService,
     private readonly invoicePreviewService: InvoicePreviewService,
     private readonly costBearerSummaryService: OrderCostBearerSummaryService,
+    private readonly eInvoiceArchive: EInvoiceArchiveReader,
   ) {}
 
   @Get('workshop-orders/:orderId/cost-bearers')
@@ -98,6 +101,7 @@ export class InvoicesController {
     return this.invoicesService.createDraftInvoice(
       dto.workshopOrderId,
       dto.estimateOverrideReason,
+      dto.recallBillingConfirmed,
     );
   }
 
@@ -112,8 +116,14 @@ export class InvoicesController {
 
   @Patch(':id/regenerate')
   @ApiOkResponse({ type: InvoiceResponseDto })
-  regenerate(@Param('id', ResourceIdPipe) id: string) {
-    return this.invoicesService.regenerateDraft(id);
+  regenerate(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto?: ConfirmRecallBillingDto,
+  ) {
+    return this.invoicesService.regenerateDraft(
+      id,
+      dto?.recallBillingConfirmed,
+    );
   }
 
   @Delete(':id')
@@ -166,7 +176,10 @@ export class InvoicesController {
     },
   })
   async getPdf(@Param('id', ResourceIdPipe) id: string) {
-    const pdf = await this.invoicePdfService.getPdf(id);
+    // AUT-4300: the legal PDF of a structured document is its verified archive generation.
+    const pdf =
+      (await this.eInvoiceArchive.legalPdf({ invoiceId: id })) ??
+      (await this.invoicePdfService.getPdf(id));
     return toPdfStreamableFile(pdf);
   }
 

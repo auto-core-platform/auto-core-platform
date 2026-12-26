@@ -747,6 +747,18 @@
       "public": true,
       "params": []
     },
+    "CASH_REGISTER_NOT_READY": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_RECEIPTS_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_STATE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_USER_NOT_ELIGIBLE": {
       "public": true,
       "params": []
@@ -1190,6 +1202,18 @@
     },
     "CUSTOMER_NO_CHANGES": {
       "public": true,
+      "params": []
+    },
+    "CUSTOMER_OFFSET_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PAYMENT_SOURCE_MISSING": {
+      "public": false,
       "params": []
     },
     "CUSTOMER_PAYMENT_TERMS_FORBIDDEN": {
@@ -1696,7 +1720,19 @@
       "public": true,
       "params": []
     },
+    "E_INVOICE_DELIVERY_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_DELIVERY_KEY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "E_INVOICE_FACTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_IDEMPOTENCY_KEY_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -1705,6 +1741,10 @@
       "params": []
     },
     "E_INVOICE_NOT_ENTITLED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_NOT_READY": {
       "public": true,
       "params": []
     },
@@ -1717,6 +1757,10 @@
       "params": []
     },
     "E_INVOICE_PROFILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "E_INVOICE_RECIPIENT_INVALID": {
       "public": true,
       "params": []
     },
@@ -1746,6 +1790,18 @@
     },
     "E_RECEIPT_NOT_FOUND": {
       "public": false,
+      "params": []
+    },
+    "FINANZONLINE_COMPANY_DATA_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FINANZONLINE_LOGIN_REJECTED": {
+      "public": true,
+      "params": []
+    },
+    "FINANZONLINE_USER_MISSING": {
+      "public": true,
       "params": []
     },
     "FIRST_REGISTRATION_MISSING": {
@@ -1803,6 +1859,14 @@
       "params": []
     },
     "FISCAL_REGISTER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_REGISTER_NOT_LIVE": {
+      "public": true,
+      "params": []
+    },
+    "FISKALY_SETUP_REJECTED": {
       "public": true,
       "params": []
     },
@@ -4462,6 +4526,12 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY": {
+      "public": true,
+      "params": [
+        "lines"
+      ]
+    },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
       "public": true,
       "params": [
@@ -4734,6 +4804,10 @@
     },
     "READY_EMAIL_NO_CUSTOMER": {
       "public": false,
+      "params": []
+    },
+    "RECALL_BILLING_CONFIRMATION_REQUIRED": {
+      "public": true,
       "params": []
     },
     "RECEIPT_GENERAL_BIN_CONFLICT": {
@@ -5288,6 +5362,10 @@
       "params": []
     },
     "SPLIT_INVOICING_USE_APP": {
+      "public": true,
+      "params": []
+    },
+    "STAFF_TASK_ALREADY_TAKEN": {
       "public": true,
       "params": []
     },
@@ -6141,6 +6219,26 @@
       "params": []
     },
     "VEHICLE_NOVA_CLASS_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DATE_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DOCUMENT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_PAID_DETAILS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_REASON_REQUIRED": {
       "public": true,
       "params": []
     },

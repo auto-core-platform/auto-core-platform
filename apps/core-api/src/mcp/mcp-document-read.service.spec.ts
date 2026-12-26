@@ -39,7 +39,11 @@ describe('McpDocumentReadService', () => {
   let creditNote: SourceModel;
   let workshopOrder: SourceModel;
   let vehicleSale: SourceModel;
-  let pdfStorage: { createSignedReadUrl: jest.Mock };
+  let eInvoiceDocument: SourceModel;
+  let pdfStorage: {
+    createSignedReadUrl: jest.Mock;
+    readImmutableObjectGeneration: jest.Mock;
+  };
   let capabilityGate: { assertAvailable: jest.Mock; isAvailable: jest.Mock };
 
   beforeEach(() => {
@@ -48,7 +52,11 @@ describe('McpDocumentReadService', () => {
     creditNote = sourceModel();
     workshopOrder = sourceModel();
     vehicleSale = sourceModel();
+    eInvoiceDocument = sourceModel();
     pdfStorage = {
+      readImmutableObjectGeneration: jest
+        .fn()
+        .mockResolvedValue({ body: Buffer.from('%PDF') }),
       createSignedReadUrl: jest.fn(
         async ({ ttlSeconds }: { ttlSeconds?: number }) => ({
           url: 'https://storage.example.test/signed-link',
@@ -66,6 +74,7 @@ describe('McpDocumentReadService', () => {
         creditNote,
         workshopOrder,
         vehicleSale,
+        eInvoiceDocument,
       } as unknown as PrismaService,
       {
         getSiteId: jest.fn().mockResolvedValue(SITE_ID),
@@ -305,6 +314,37 @@ describe('McpDocumentReadService', () => {
         filename: 'invoice-RE-2026-1001.pdf',
         ttlSeconds: 900,
       });
+    });
+
+    it.each([
+      ['READY', true],
+      ['VERIFYING', false],
+    ])('signs only the verified hybrid of a ZUGFeRD invoice (publication %s)', async (state, signed) => {
+      invoice.findFirst.mockResolvedValue({
+        id: INVOICE_ID,
+        invoice_number: 'RE-1',
+        pdf_generated_at: NOW,
+        pdf_storage_bucket: 'cache-bucket',
+        pdf_storage_key: 'cache-key',
+      });
+      eInvoiceDocument.findFirst.mockResolvedValue({
+        id: 'doc-1',
+        profile_code: 'ZUGFERD_EN16931',
+        dispatches: [{ operation: 'PUBLISH', state }],
+        artifacts: [
+          { kind: 'HYBRID', bucket: 'archive-bucket', object_key: 'hybrid-key', media_type: 'application/pdf' },
+        ],
+      });
+      const result = service.getDocumentPdf({ id: `invoice:${INVOICE_ID}` });
+      if (signed) {
+        await result;
+        expect(pdfStorage.createSignedReadUrl).toHaveBeenCalledWith(
+          expect.objectContaining({ bucket: 'archive-bucket', key: 'hybrid-key' }),
+        );
+      } else {
+        await expect(result).rejects.toThrow('not archived and verified');
+        expect(pdfStorage.createSignedReadUrl).not.toHaveBeenCalled();
+      }
     });
 
     it('falls back to the cached render when an invoice has no archive', async () => {

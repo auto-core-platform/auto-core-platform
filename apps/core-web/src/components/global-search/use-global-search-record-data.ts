@@ -21,6 +21,7 @@ import {
 } from '@/api/workshop-estimates'
 import { usePurchaseOrder } from '@/api/purchase-orders'
 import { useUnbilledReceipts } from '@/api/usePurchaseInvoices'
+import { deliveredUnbilledCount } from '@/features/purchase-bills/billed-goods'
 import { useVendor } from '@/api/vendors'
 import { useOrderFiles } from '@/api/order-files'
 import { useVehicleNotices } from '@/api/vehicle-notices'
@@ -163,14 +164,14 @@ function listInvoiceId(recordRef: GlobalSearchRecordRef | null, enabled: boolean
 
 function usePurchaseOrderPaletteData(purchaseOrderId: string) {
   const purchaseOrderQuery = usePurchaseOrder(purchaseOrderId)
-  const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id)
+  const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id, undefined, {
+    purchaseOrderId: purchaseOrderQuery.data?.id,
+  })
   // AUT-4579: an order sent by file offers neither send nor mark as sent.
   const orderFilesQuery = useOrderFiles(purchaseOrderId)
   const perFile = orderFilesQuery.data?.perFile === true
   const unbilledCount = purchaseOrderQuery.data
-    ? (unbilledReceiptsQuery.data ?? []).filter(
-        (item) => item.purchaseOrderNumber === purchaseOrderQuery.data?.order_number,
-      ).length
+    ? deliveredUnbilledCount(unbilledReceiptsQuery.data ?? [], purchaseOrderQuery.data.order_number)
     : 0
   return {
     purchaseOrder: purchaseOrderQuery.data

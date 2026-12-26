@@ -58,6 +58,10 @@ export const DEFAULT_DATEV_PURCHASE_TAX_KEYS: Readonly<
   reverseCharge7: '91',
 };
 
+/** AUT-4531: bank payments are exported by ACP, or the accounting program books them from the bank statement. */
+export const CUSTOMER_PAYMENT_SOURCES = ['ACP', 'BANK_STATEMENT'] as const;
+export type CustomerPaymentSource = (typeof CUSTOMER_PAYMENT_SOURCES)[number];
+
 export type AccountingProfileSerializerParams = {
   rzl?: RzlSerializerParams;
   bmd?: BmdSerializerParams;
@@ -75,6 +79,10 @@ export type AccountingProfileSerializerParams = {
   vehicleWorkAccount?: string;
   vehicleExternalCostAccount?: string;
   vehicleCostOfSaleAccount?: string;
+  /** AUT-4531: no default, accounting chooses before the first export with payments. */
+  customerPaymentSource?: CustomerPaymentSource;
+  customerPaymentAccount?: string;
+  customerOffsetAccount?: string;
 };
 
 /** Request-side shape before parsing: a PATCH may send only some margin fields. */
@@ -93,6 +101,9 @@ export type AccountingProfileSerializerParamsInput = {
   vehicleWorkAccount?: string | null;
   vehicleExternalCostAccount?: string | null;
   vehicleCostOfSaleAccount?: string | null;
+  customerPaymentSource?: CustomerPaymentSource | null;
+  customerPaymentAccount?: string | null;
+  customerOffsetAccount?: string | null;
 };
 
 const STEUERCODE_PATTERN = /^[0-9]{1,4}$/;
@@ -125,6 +136,9 @@ export function parseRoundingSerializerParams(
   | 'vehicleWorkAccount'
   | 'vehicleExternalCostAccount'
   | 'vehicleCostOfSaleAccount'
+  | 'customerPaymentSource'
+  | 'customerPaymentAccount'
+  | 'customerOffsetAccount'
 > {
   if (!isPlainObject(value)) return {};
   const roundingAccount = parseOptionalAccountDigitParam(
@@ -178,7 +192,41 @@ export function parseRoundingSerializerParams(
     ...(vehicleWorkAccount ? { vehicleWorkAccount } : {}),
     ...(vehicleExternalCostAccount ? { vehicleExternalCostAccount } : {}),
     ...(vehicleCostOfSaleAccount ? { vehicleCostOfSaleAccount } : {}),
+    ...parseCustomerPaymentParams(value),
   };
+}
+
+function parseCustomerPaymentParams(
+  value: Record<string, unknown>,
+): Pick<
+  AccountingProfileSerializerParams,
+  'customerPaymentSource' | 'customerPaymentAccount' | 'customerOffsetAccount'
+> {
+  const source = value.customerPaymentSource;
+  if (source != null && !isCustomerPaymentSource(source)) {
+    throw new BadRequestException(
+      'serializerParams.customerPaymentSource must be ACP or BANK_STATEMENT',
+    );
+  }
+  const paymentAccount = parseOptionalAccountDigitParam(
+    value.customerPaymentAccount,
+    'serializerParams.customerPaymentAccount',
+  );
+  const offsetAccount = parseOptionalAccountDigitParam(
+    value.customerOffsetAccount,
+    'serializerParams.customerOffsetAccount',
+  );
+  return {
+    ...(source ? { customerPaymentSource: source } : {}),
+    ...(paymentAccount ? { customerPaymentAccount: paymentAccount } : {}),
+    ...(offsetAccount ? { customerOffsetAccount: offsetAccount } : {}),
+  };
+}
+
+function isCustomerPaymentSource(
+  value: unknown,
+): value is CustomerPaymentSource {
+  return (CUSTOMER_PAYMENT_SOURCES as readonly unknown[]).includes(value);
 }
 
 function parseMarginScheme(value: unknown): MarginSchemeSerializerParams {
@@ -600,6 +648,9 @@ function mergeAccountAndRoundingFields(
     'vehicleWorkAccount',
     'vehicleExternalCostAccount',
     'vehicleCostOfSaleAccount',
+    'customerPaymentSource',
+    'customerPaymentAccount',
+    'customerOffsetAccount',
   ] as const;
   const result: Record<string, unknown> = {};
   for (const key of keys) {

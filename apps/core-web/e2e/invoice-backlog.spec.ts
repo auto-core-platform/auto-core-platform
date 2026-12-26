@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_SALES } from './helpers/de-sales';
 import { draftTitlePattern } from './utils/invoice-draft';
 import deSales from '../../../locales/de/sales.json' with { type: 'json' };
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks';
 import { mockCursorList } from './utils/cursor-list-mock';
 
@@ -134,5 +135,32 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await expect(page.getByRole('heading', { name: /WO-2026-0005/ })).toBeVisible();
     expect(problems).toEqual([]);
     await testInfo.attach('invoice-backlog-workshop-order-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN a workshop order with recall work is billed THEN the customer bill is created only after Kunde zahlt (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openList(page, backlog);
+    await page.getByTestId('invoice-tab-backlog').click();
+    const bodies: (string | null)[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-5/create-invoice'), async (route) => {
+      bodies.push(route.request().postData());
+      await route.fulfill(
+        bodies.length === 1
+          ? { status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'RECALL_BILLING_CONFIRMATION_REQUIRED', message: 'confirm' }) }
+          : { status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'inv-ws' }) },
+      );
+    });
+    await mockWorkshopOrderPage(page, 'wo-5', 'WO-2026-0005');
+    await page.getByTestId('invoice-backlog-row-WO-2026-0005').getByRole('button', { name: copy.createInvoice }).click();
+
+    const dialog = page.getByRole('alertdialog', { name: deWorkshop.recallBilling.confirmTitle });
+    await expect(dialog).toBeVisible();
+    const confirm = dialog.getByRole('button', { name: deWorkshop.recallBilling.confirm });
+    await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+    await testInfo.attach('recall-billing-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await confirm.click();
+
+    await page.waitForURL('**/workshop/orders/wo-5');
+    expect(bodies).toEqual([null, JSON.stringify({ recallBillingConfirmed: true })]);
   });
 });

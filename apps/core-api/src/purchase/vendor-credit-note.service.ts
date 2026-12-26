@@ -2,7 +2,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -22,9 +21,7 @@ import type {
   VendorCreditNoteResponseDto,
 } from './dto/vendor-credit-note.dto.js';
 import {
-  assertPurchaseDocument,
-  detectPurchaseDocumentType,
-  purchaseDocumentSha256,
+  readPurchaseDocument,
   sanitizePurchaseDocumentFilename,
 } from './purchase-invoice-document.helpers.js';
 import {
@@ -378,16 +375,7 @@ export class VendorCreditNoteService {
     creditNoteId: string,
     file: UploadedDocument,
   ) {
-    const body = file?.buffer;
-    assertPurchaseDocument(body);
-    const type = detectPurchaseDocumentType(body);
-    if (!type) {
-      throw new UnsupportedMediaTypeException({
-        code: 'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED',
-        message: 'Only PDF, JPG and PNG files are allowed',
-      });
-    }
-    const sha256 = purchaseDocumentSha256(body);
+    const { body, type, sha256 } = readPurchaseDocument(file?.buffer);
     const key = `vendor-credit-notes/${tenantId}/${creditNoteId}/document-${sha256}.${type.extension}`;
     await this.storage.publishImmutableObject({
       key,

@@ -179,7 +179,7 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
       });
     });
 
-    it('case 2: an Austrian site with ACP signing gets no register setup and keeps its mode', async () => {
+    it('case 2: an Austrian site with ACP signing can set up registers and keeps its mode', async () => {
       const site = await useCountry(tenantA, 'AT');
       const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
       await tenantPrisma.legalEntity.update({
@@ -197,7 +197,12 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         .get(registersUrl(site.id))
         .set('Authorization', authHeader(tenantA))
         .expect(200);
-      expect(list.body).toMatchObject({ blocker: 'COUNTRY', registers: [] });
+      expect(list.body).toMatchObject({
+        blocker: null,
+        country: 'AT',
+        finanzOnlineVerifiedAt: null,
+        registers: [],
+      });
     });
   });
 
@@ -219,6 +224,8 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         .expect(200);
       expect(list.body).toEqual({
         blocker: null,
+        country: 'DE',
+        finanzOnlineVerifiedAt: null,
         registers: [created],
         limits: { smallExpense: 100, countDifference: 10 },
       });

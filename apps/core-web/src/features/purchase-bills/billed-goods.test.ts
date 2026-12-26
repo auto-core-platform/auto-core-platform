@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UnbilledReceiptItem } from '@/api/types'
-import { decisionBlock, missingByLine, toDifferenceChoices, type BillDifference } from './billed-goods'
+import { decisionBlock, deliveredUnbilledCount, missingByLine, toDifferenceChoices, type BillDifference } from './billed-goods'
 import { groupReceiptSummaries } from './bill-utils'
 import { addReceiptLines, toggleAwaitedReceiptLines } from './hooks/usePurchaseBillForm'
 import type { BillLine } from './types'
@@ -12,6 +12,7 @@ function unbilled(id: string, pending: number, awaited: number): UnbilledReceipt
     purchaseOrderItemId: id,
     purchaseOrderId: 'po-1',
     purchaseOrderNumber: 'PO-1',
+    siteName: null,
     catalogItemId: `cat-${id}`,
     catalogItemName: `Part ${id}`,
     quantityReceived: pending,
@@ -76,5 +77,12 @@ describe('billed goods (AUT-4594)', () => {
     const all = toggleAwaitedReceiptLines(delivered, 'po-1', items, tax, true)
     expect(all.map((entry) => [entry.purchaseOrderItemId, entry.quantity])).toEqual([['a', 6], ['b', 2]])
     expect(toggleAwaitedReceiptLines(all, 'po-1', items, tax, false)).toEqual(delivered)
+  })
+})
+
+describe('deliveredUnbilledCount', () => {
+  it('WHEN an order line is only awaited THEN the order does not offer it as received and unbilled', () => {
+    expect(deliveredUnbilledCount([unbilled('a', 2, 0), unbilled('b', 0, 10)], 'PO-1')).toBe(1)
+    expect(deliveredUnbilledCount([unbilled('b', 0, 10)], 'PO-1')).toBe(0)
   })
 })

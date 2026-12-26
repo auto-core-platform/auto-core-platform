@@ -13,7 +13,6 @@ import {
   usePostPurchaseInvoice,
   useReturnPurchaseInvoice,
   type DifferenceChoice,
-  useUnbilledReceipts,
   useUpdatePurchaseInvoice,
 } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
@@ -33,7 +32,6 @@ import {
   serverBillTotals,
   taxDefaultsForVendor,
   type LineTaxDefaults,
-  groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
   calculateTotalDifference,
   formatDocumentTotalInput,
@@ -46,6 +44,7 @@ import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
+import { useBillReceipts } from './useBillReceipts'
 import { usePresetReceipt } from './usePresetReceipt'
 import { useVendorTermsLoader, type LoadVendorTerms } from './useVendorTermsLoader'
 
@@ -561,10 +560,7 @@ export function usePurchaseBillVendorData(
   debouncedSearchQuery: string,
   receiptFilter: string,
 ) {
-  const { data: unbilledItems = [], isLoading: isUnbilledLoading } = useUnbilledReceipts(
-    vendorId || undefined,
-    initialDataId,
-  )
+  const receipts = useBillReceipts(vendorId, initialDataId, receiptFilter)
   const { data: selectedVendor } = useVendor(vendorId || '')
   const loadVendorTerms = useVendorTermsLoader(selectedVendor)
   const vendorBrandNames = useMemo(
@@ -581,16 +577,6 @@ export function usePurchaseBillVendorData(
     { enabled: shouldSearchInventory },
   )
 
-  const receiptSummaries = useMemo(
-    () => groupReceiptSummaries(unbilledItems),
-    [unbilledItems],
-  )
-  const filteredReceiptSummaries = useMemo(() => {
-    const query = receiptFilter.trim().toLowerCase()
-    if (!query) return receiptSummaries
-    return receiptSummaries.filter((receipt) => receipt.number.toLowerCase().includes(query))
-  }, [receiptFilter, receiptSummaries])
-
   const { vendorBrandItems: filteredInventory, otherItems: otherInventory } = useMemo(
     () => splitInventoryByBrand(shouldSearchInventory ? inventoryResponse?.data ?? [] : [], vendorBrandNames),
     [inventoryResponse?.data, shouldSearchInventory, vendorBrandNames],
@@ -599,10 +585,7 @@ export function usePurchaseBillVendorData(
   return {
     selectedVendor,
     loadVendorTerms,
-    unbilledItems,
-    isUnbilledLoading,
-    receiptSummaries,
-    filteredReceiptSummaries,
+    ...receipts,
     filteredInventory,
     otherInventory,
     isInventoryFetching: shouldSearchInventory && isInventoryFetching,
@@ -1094,6 +1077,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     showSuggestions: quickEntry.showSuggestions,
     setShowSuggestions: quickEntry.setShowSuggestions,
     isUnbilledLoading: vendorData.isUnbilledLoading,
+    isUnbilledLoaded: vendorData.isUnbilledLoaded,
     isInventoryFetching: vendorData.isInventoryFetching,
     filteredInventory: vendorData.filteredInventory,
     otherInventory: vendorData.otherInventory,

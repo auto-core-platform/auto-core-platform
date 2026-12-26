@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../common/index.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { AustrianRegisterService } from './austria/austrian-register.service.js';
+import { AUSTRIAN_SETUP_PROVIDER } from './austria/austrian-setup.types.js';
+import { FiscalProviderAccountService } from './austria/fiscal-provider-account.service.js';
+import { FiskalyAtSetupAdapter } from './austria/fiskaly-at-setup.adapter.js';
 import { CashActorService } from './cash-actor.service.js';
 import { CashAuthorizationService } from './cash-authorization.service.js';
 import { CashRegisterAccessController } from './cash-register-access.controller.js';
@@ -23,6 +27,12 @@ import { CashRegisterService } from './cash-register.service.js';
     CashRegisterSettingsService,
     CashActorService,
     CashAuthorizationService,
+    AustrianRegisterService,
+    FiscalProviderAccountService,
+    {
+      provide: AUSTRIAN_SETUP_PROVIDER,
+      useFactory: () => new FiskalyAtSetupAdapter(),
+    },
   ],
 })
 export class CashRegisterModule {}

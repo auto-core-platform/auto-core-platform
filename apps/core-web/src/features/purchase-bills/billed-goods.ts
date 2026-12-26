@@ -71,3 +71,11 @@ export function decisionBlock(differences: BillDifference[], answers: Difference
   if (isWrongBill(differences, answers)) return reason.trim() ? null : 'reason'
   return allAnswered(differences, answers) ? null : 'choose'
 }
+
+/** Lines of one order that arrived and are not billed; awaited lines (AUT-4594) do not count. */
+export function deliveredUnbilledCount(
+  items: ReadonlyArray<{ purchaseOrderNumber: string; quantityPending: number }>,
+  orderNumber: string | undefined,
+): number {
+  return items.filter((item) => item.purchaseOrderNumber === orderNumber && item.quantityPending > 0).length
+}

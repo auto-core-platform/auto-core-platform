@@ -186,6 +186,7 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
     const summary = grouped.get(item.purchaseOrderId) ?? {
       id: item.purchaseOrderId,
       number: item.purchaseOrderNumber,
+      siteName: item.siteName ?? null,
       lineCount: 0,
       pendingQuantity: 0,
       pendingAmount: 0,
@@ -196,6 +197,18 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
   }
 
   return Array.from(grouped.values()).sort((a, b) => a.number.localeCompare(b.number))
+}
+
+/**
+ * AUT-4592: receipt lines of the bill that are not among the receipts of the bill's company.
+ * The server offers every pending item and every item already on the bill, so a missing one is foreign.
+ */
+export function findForeignReceiptLines(
+  lines: BillLine[],
+  unbilledItems: ReadonlyArray<{ purchaseOrderItemId: string }>,
+): BillLine[] {
+  const offered = new Set(unbilledItems.map((item) => item.purchaseOrderItemId))
+  return lines.filter((line) => line.purchaseOrderItemId && !offered.has(line.purchaseOrderItemId))
 }
 
 /** The unit to print after a summed quantity; null when units are mixed (no sum across units). */

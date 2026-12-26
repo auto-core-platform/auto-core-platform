@@ -12,6 +12,7 @@ import {
   publishEInvoiceArtifact,
   requiredEInvoiceKinds,
 } from './e-invoice-artifact.js';
+import { EInvoiceDeliveryService } from './e-invoice-delivery.service.js';
 import { EInvoiceHybridRequest } from './e-invoice-hybrid.request.js';
 
 const JOB = 'e-invoice-publication';
@@ -53,6 +54,7 @@ export class EInvoicePublicationService {
     private readonly requestContext: RequestContextService,
     private readonly storage: PdfStorage,
     private readonly hybrids: EInvoiceHybridRequest,
+    private readonly deliveries: EInvoiceDeliveryService,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE, { name: JOB })
@@ -77,7 +79,7 @@ export class EInvoicePublicationService {
     );
   }
 
-  /** One tenant's pass under a worker context: publish what is due, then clean up. */
+  /** One tenant's pass under a worker context: publish, clean up, then deliver what is due. */
   async publishTenant(tenantId: string, now = new Date()): Promise<void> {
     const due = await this.prisma.eInvoiceDispatch.findMany({
       where: {
@@ -117,6 +119,7 @@ export class EInvoicePublicationService {
       await this.publish({ ...row, attempt: row.attempt + 1 }, now);
     }
     await this.removeVerifiedStaging(tenantId);
+    await this.deliveries.deliverTenant(tenantId, now);
   }
 
   private async publish(claim: Claim, now: Date): Promise<void> {

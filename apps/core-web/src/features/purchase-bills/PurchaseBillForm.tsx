@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { setLegalEntityChoice } from './legal-entity-choice'
+import { PurchaseBillForeignLines } from './components/PurchaseBillForeignLines'
 import { PurchaseBillDocumentPanel } from './components/PurchaseBillDocumentPanel'
 import { PurchaseBillStagedDocument } from './components/PurchaseBillStagedDocument'
 import { PurchaseBillHeaderFields } from './components/PurchaseBillHeaderFields'
@@ -28,6 +29,7 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
             <PurchaseBillLegalEntityField />
           )}
           <PurchaseBillReceiptPicker form={form} />
+          <PurchaseBillForeignLines form={form} />
           <PurchaseBillLineItemEditor form={form} />
         </div>
         <aside className="xl:sticky xl:top-4 xl:self-start">

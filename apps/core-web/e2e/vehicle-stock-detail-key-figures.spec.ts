@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { formatLocalDateInZone } from '../src/lib/format/timezone'
@@ -29,6 +30,7 @@ const json = (route: Route, body: unknown, status = 200) =>
 
 async function mockApi(page: Page, opts: { listing: 'price' | 'none'; vehicle?: object }) {
   await ensureDefaultScopeContextHandshake(page)
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }

@@ -18,6 +18,7 @@ function createMockPrisma() {
     vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
     loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
     customerNote: { findMany: jest.fn().mockResolvedValue([]) },
+    staffTask: { findMany: jest.fn().mockResolvedValue([]) },
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
   };
 }

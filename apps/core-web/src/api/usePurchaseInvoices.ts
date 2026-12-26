@@ -33,16 +33,25 @@ export const purchaseInvoiceKeys = {
     taxPolicy: () => [...purchaseInvoiceKeys.all, 'tax-policy'] as const,
     detail: (id: string) => [...purchaseInvoiceKeys.all, 'detail', id] as const,
     unbilledAll: () => [...purchaseInvoiceKeys.all, 'unbilled'] as const,
-    unbilled: (vendorId?: string, invoiceId?: string) => [...purchaseInvoiceKeys.unbilledAll(), vendorId, invoiceId] as const,
+    unbilled: (vendorId?: string, invoiceId?: string, scope: UnbilledScope = {}) =>
+        [...purchaseInvoiceKeys.unbilledAll(), vendorId, invoiceId, scope.legalEntityId, scope.purchaseOrderId] as const,
 }
 
-export function useUnbilledReceipts(vendorId: string | undefined, invoiceId?: string) {
+/** AUT-4592: which company's receipts are asked for, when there is no saved bill. */
+export interface UnbilledScope {
+    legalEntityId?: string
+    purchaseOrderId?: string
+}
+
+export function useUnbilledReceipts(vendorId: string | undefined, invoiceId?: string, scope: UnbilledScope = {}) {
     return useQuery<UnbilledReceiptItem[]>({
-        queryKey: purchaseInvoiceKeys.unbilled(vendorId, invoiceId),
+        queryKey: purchaseInvoiceKeys.unbilled(vendorId, invoiceId, scope),
         queryFn: async () => {
             if (!vendorId) return []
             const searchParams = new URLSearchParams()
             if (invoiceId) searchParams.append('invoiceId', invoiceId)
+            if (scope.legalEntityId) searchParams.append('legalEntityId', scope.legalEntityId)
+            if (scope.purchaseOrderId) searchParams.append('purchaseOrderId', scope.purchaseOrderId)
             const queryString = searchParams.toString()
             const url = `/api/vendors/${vendorId}/unbilled-receipts${queryString ? `?${queryString}` : ''}`
             

@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page, type Route, type TestInfo } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import { createMockListResponse, createMockCustomer } from './utils/mock-factories';
 import { mockNoEmployees } from './utils/mock-employees';
@@ -175,6 +176,7 @@ async function mockVehicle(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/vehicle-1/notices'), (route) =>
     json(route, { data: [], open_count: 0 }),
   );
+  await mockVehicleNovaStatus(page, 'vehicle-1');
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1/listing'), (route) => json(route, {}));
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => json(route, createMockListResponse([])));
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>

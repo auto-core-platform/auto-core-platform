@@ -25,6 +25,8 @@ export interface BillLine {
 export interface ReceiptSummary {
   id: string
   number: string
+  /** Site of the order; null for orders without a site. */
+  siteName: string | null
   lineCount: number
   /** Order lines with nothing delivered yet (AUT-4594). */
   awaitedLineCount?: number

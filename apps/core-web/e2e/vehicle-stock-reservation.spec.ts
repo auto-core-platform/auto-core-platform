@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock'
+import { mockVehicleNovaStatus } from './helpers/vehicle-nova-status-mock'
 import { createMockCustomer, createMockListResponse, createMockVehicleStockRow } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
@@ -49,6 +50,7 @@ const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function mockCommon(page: Page) {
+  await mockVehicleNovaStatus(page, VEHICLE_ID)
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }

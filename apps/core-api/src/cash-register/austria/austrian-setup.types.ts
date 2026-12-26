@@ -1,0 +1,98 @@
+/**
+ * What ACP needs from the Austrian signing provider to set up and end a register (AUT-4498).
+ * Every `ensure` and `decommission` call is safe to repeat: ACP chooses the ids and stores them first.
+ */
+export const AUSTRIAN_SETUP_PROVIDER = Symbol('AUSTRIAN_SETUP_PROVIDER');
+
+export type AtAccountCredentials = { apiKey: string; apiSecret: string };
+
+export type FinanzOnlineUser = {
+  participantId: string;
+  userId: string;
+  pin: string;
+};
+
+export type AtSellerIdentity = {
+  legalEntityId: string;
+  name: string;
+  vatId: string | null;
+  taxNumber: string | null;
+  street: string | null;
+  zip: string | null;
+  city: string | null;
+};
+
+export type AtEnv = 'TEST' | 'LIVE';
+
+export type AtRegisterInfo = { serialNumber: string; env: AtEnv };
+
+export type AtProviderReceipt = {
+  id: string;
+  number: string;
+  type:
+    | 'INITIALIZATION'
+    | 'MONTHLY_CLOSE'
+    | 'YEARLY_CLOSE'
+    | 'DECOMMISSION'
+    | 'SIGNATURE_CREATION_UNIT_FAULT_CLEARANCE';
+  signedAt: Date;
+  /** Result of the FinanzOnline check of this receipt. */
+  check: 'PENDING' | 'OK' | 'FAILED';
+  answer: Record<string, unknown>;
+};
+
+export interface AustrianSetupProvider {
+  /** One managed organization per legal entity; returns its own API key. */
+  ensureOrganization(
+    seller: AtSellerIdentity,
+  ): Promise<{ organizationId: string; credentials: AtAccountCredentials }>;
+  authenticateFinanzOnline(
+    credentials: AtAccountCredentials,
+    user: FinanzOnlineUser,
+  ): Promise<void>;
+  /** Creates the signature unit if missing and sets it to INITIALIZED. */
+  ensureSignatureUnit(
+    credentials: AtAccountCredentials,
+    unitId: string,
+    seller: AtSellerIdentity,
+  ): Promise<void>;
+  /** Creates the register if missing, registers and initializes it. */
+  ensureRegister(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    description: string,
+  ): Promise<AtRegisterInfo>;
+  /** The receipts the provider created itself. */
+  listProviderReceipts(
+    credentials: AtAccountCredentials,
+    registerId: string,
+  ): Promise<AtProviderReceipt[]>;
+  /**
+   * Ends the register unless it already ended. `null` when the provider does not know it,
+   * else what the provider knows about it.
+   */
+  decommissionRegister(
+    credentials: AtAccountCredentials,
+    registerId: string,
+  ): Promise<Partial<AtRegisterInfo> | null>;
+  /** The data log (DEP) of the register as JSON text. */
+  exportDataLog(
+    credentials: AtAccountCredentials,
+    registerId: string,
+  ): Promise<string>;
+}
+
+/**
+ * A provider call failed. Carries no request, response or provider message:
+ * those can repeat access data.
+ */
+export class AtProviderError extends Error {
+  constructor(
+    readonly kind: 'not_configured' | 'unavailable' | 'rejected',
+    readonly step: keyof AustrianSetupProvider,
+    readonly status?: number,
+  ) {
+    super(`Austrian provider step ${step} failed: ${kind}`);
+    this.name = 'AtProviderError';
+  }
+}

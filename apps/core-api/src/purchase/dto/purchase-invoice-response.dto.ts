@@ -403,6 +403,13 @@ export class UnbilledReceiptItemDto {
   @ApiProperty()
   purchaseOrderNumber!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Site of the order; null for orders without a site.',
+  })
+  siteName!: string | null;
+
   @ApiProperty()
   catalogItemId!: string;
 

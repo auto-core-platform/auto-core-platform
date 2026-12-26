@@ -12,10 +12,19 @@ export class VendorUnbilledController {
   @Get(':vendorId/unbilled-receipts')
   @ApiQuery({ name: 'invoiceId', required: false, type: String })
   @ApiOkResponse({ type: [UnbilledReceiptItemDto] })
+  @ApiQuery({ name: 'legalEntityId', required: false, type: String })
+  @ApiQuery({ name: 'purchaseOrderId', required: false, type: String })
   getUnbilledReceipts(
     @Param('vendorId') vendorId: string,
     @Query('invoiceId') invoiceId?: string,
+    @Query('legalEntityId') legalEntityId?: string,
+    @Query('purchaseOrderId') purchaseOrderId?: string,
   ) {
-    return this.service.getUnbilledReceipts(vendorId, invoiceId);
+    return this.service.getUnbilledReceipts(
+      vendorId,
+      invoiceId,
+      legalEntityId,
+      purchaseOrderId,
+    );
   }
 }
