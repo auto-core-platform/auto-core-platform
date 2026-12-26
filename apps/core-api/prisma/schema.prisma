@@ -365,6 +365,7 @@ model Tenant {
 
   purchase_order_replacements      PurchaseOrderReplacement[]
   purchase_order_replacement_lines PurchaseOrderReplacementLine[]
+  down_payments InvoiceDownPayment[]
   @@map("tenants")
 }
 
@@ -4928,6 +4929,7 @@ model VehicleSale {
   updatedAt                            DateTime              @updatedAt
 
   follow_up_entries FollowUpEntry[]
+  down_payments InvoiceDownPayment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sale_number])
@@ -5875,6 +5877,7 @@ model SalesOrder {
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
+  down_payments InvoiceDownPayment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
@@ -6061,6 +6064,10 @@ model Invoice {
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
+  /// AUT-3338: set on a down payment invoice.
+  down_payment          InvoiceDownPayment?  @relation("DownPaymentInvoice")
+  /// AUT-3338: down payments deducted on this invoice.
+  settled_down_payments InvoiceDownPayment[] @relation("DownPaymentSettledOn")
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
@@ -6081,6 +6088,34 @@ model Invoice {
   @@index([tenant_id, date_day, invoice_number, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "invoices_invoice_number_trgm_idx")
   @@map("invoices")
+}
+
+/// AUT-3338: a down payment invoice (Anzahlungsrechnung) of exactly one order. The invoice itself is an ordinary
+/// issued invoice without a source column, so it never takes the place of the order's final invoice.
+model InvoiceDownPayment {
+  id                 String         @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant         @relation(fields: [tenant_id], references: [id])
+  invoice_id         String
+  invoice            Invoice        @relation("DownPaymentInvoice", fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  sales_order_id     String?
+  sales_order        SalesOrder?    @relation(fields: [tenant_id, sales_order_id], references: [tenant_id, id], onDelete: Restrict)
+  workshop_order_id  String?
+  workshop_order     WorkshopOrder? @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle_sale_id    String?
+  vehicle_sale       VehicleSale?   @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Restrict)
+  /// The invoice that deducted it; a fully credited one frees the down payment again.
+  settled_invoice_id String?
+  settled_invoice    Invoice?       @relation("DownPaymentSettledOn", fields: [tenant_id, settled_invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt          DateTime       @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, invoice_id])
+  @@index([tenant_id, sales_order_id])
+  @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_sale_id])
+  @@index([tenant_id, settled_invoice_id])
+  @@map("invoice_down_payments")
 }
 
 model InvoiceBrandAssetReference {
@@ -7102,6 +7137,7 @@ model WorkshopOrder {
 
   signatureRequests SignatureRequest[]
   standard_fee_dismissals StandardFeeDismissal[]
+  down_payments InvoiceDownPayment[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")

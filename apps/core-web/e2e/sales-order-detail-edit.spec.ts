@@ -151,6 +151,54 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(errors).toEqual([])
   })
 
+  test('AUT-3338: WHEN 1.500 € are asked on a draft order THEN the down payment invoice is listed as open', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    const asked: unknown[] = []
+    const payment = {
+      id: 'dp-1',
+      invoiceId: 'invoice-dp-1',
+      number: 'RE-2026-0042',
+      date: '2026-01-05',
+      net: '1250.00',
+      tax: '250.00',
+      gross: '1500.00',
+      status: 'OPEN',
+      deductedOnNumber: null,
+    }
+    await mockOrder(page, { overrides: { status: 'DRAFT' }, lines: [line('line-1', 'Tauschmotor', 1, 3333.33)] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/down-payments'), async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.fulfill({ json: { items: asked.length ? [payment] : [] } })
+        return
+      }
+      asked.push(route.request().postDataJSON())
+      await route.fulfill({ status: 201, json: payment })
+    })
+
+    await page.goto(`/sales-orders/${ORDER_ID}`)
+    const card = page.getByTestId('down-payments')
+    await card.getByRole('button', { name: deSales.downPayments.request }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(deSales.downPayments.amount).fill('1500')
+    await expect(dialog.getByRole('button', { name: deSales.downPayments.create })).toBeEnabled()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('down-payment-dialog-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+
+    await dialog.getByRole('button', { name: deSales.downPayments.create }).click()
+    await expect(card.getByRole('link', { name: payment.number })).toBeVisible()
+    await expect(card).toContainText(deSales.downPayments.openHint)
+    expect(asked).toEqual([{ salesOrderId: ORDER_ID, amount: 1500 }])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+    await testInfo.attach('down-payment-card-open-de-375', {
+      body: await card.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('AUT-1636: stored part line shows the name only in the description and the part number once', async ({ page }, testInfo) => {
     const errors = collectErrors(page)
     const stored = { ...line('line-1', 'Motoroil', 1, 25), catalog_item_id: 'part-1', catalog_item: { sku: 'OIL-2' } }

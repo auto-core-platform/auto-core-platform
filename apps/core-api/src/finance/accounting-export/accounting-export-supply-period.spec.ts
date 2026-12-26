@@ -123,6 +123,7 @@ async function loadRows({
   const none = { findMany: jest.fn().mockResolvedValue([]) };
   const day = (value: string) => new Date(`${value}T12:00:00Z`);
   const prisma = {
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       findMany: jest.fn().mockResolvedValue([
         {

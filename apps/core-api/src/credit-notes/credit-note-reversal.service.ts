@@ -23,6 +23,10 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
 import { restoreReversedCreditInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
 import {
+  carriesDownPayments,
+  restoreCreditedDownPaymentInvoice,
+} from '../invoices/down-payment-settlement.js';
+import {
   assertCreditNoteReadAccess,
   assertCreditNoteWriteRole,
 } from './credit-note-read-access.js';
@@ -182,6 +186,17 @@ export class CreditNoteReversalService {
       timeZone,
     });
     await reopenInvoiceWithOpenAmount(tx, tenantId, invoice.id);
+    const snapshot = (invoice.snapshot ?? {}) as Parameters<
+      typeof carriesDownPayments
+    >[0];
+    if (invoice.fully_credited_at && carriesDownPayments(snapshot)) {
+      await restoreCreditedDownPaymentInvoice(
+        tx,
+        tenantId,
+        invoice.id,
+        snapshot,
+      );
+    }
     if (invoice.workshop_order_id && invoice.fully_credited_at) {
       await restoreReversedCreditInvoice(tx, this.domainEventStore, {
         tenantId,

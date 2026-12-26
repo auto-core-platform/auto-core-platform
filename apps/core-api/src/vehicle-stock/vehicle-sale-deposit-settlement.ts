@@ -115,14 +115,15 @@ export async function settleSalePartPayments(
     invoice: { id: string; status: InvoiceStatus };
     ownership: { siteId: string; legalEntityId: string };
     deposit: SaleDepositCredit | null;
-    hasTradeIn: boolean;
+    /** Anything besides the deposit that lowers the amount due: trade-in or down payments. */
+    hasPartPayment: boolean;
     /** Total less the trade-in value. */
     amountDue: Prisma.Decimal;
   },
 ): Promise<InvoiceStatus> {
   const { tenantId, deposit, amountDue } = input;
   const invoiceId = input.invoice.id;
-  if (!deposit && !input.hasTradeIn) return input.invoice.status;
+  if (!deposit && !input.hasPartPayment) return input.invoice.status;
   if (deposit) {
     await creditDeposit(tx, {
       tenantId,

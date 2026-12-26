@@ -20,6 +20,7 @@ import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
 import { useSaleVehicle } from './sale-vehicle'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { DownPaymentsCard } from '@/components/down-payments/DownPaymentsCard'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
 import { SellerSelect } from './SellerSelect'
@@ -390,6 +391,13 @@ function VehicleSaleView({
             beforeChange={draft.saveIfChanged}
           />
           <VehicleSaleDepositNotice deposit={deposit} />
+          {draft.saleId ? (
+            <DownPaymentsCard
+              source={{ vehicleSaleId: draft.saleId }}
+              canRequest={isDraft}
+              heldDeposit={deposit && deposit.rest !== null ? String(deposit.amount) : null}
+            />
+          ) : null}
           <VehicleSaleFinancingSection
             sale={existing}
             buyer={form.customer}

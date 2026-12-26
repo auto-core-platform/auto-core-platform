@@ -35,6 +35,7 @@ import {
 import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
+import { DownPaymentsCard } from '@/components/down-payments/DownPaymentsCard'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderAdvanceStatusAction,
@@ -254,6 +255,10 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
           {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
+          <DownPaymentsCard
+            source={{ salesOrderId: order.id }}
+            canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
+          />
           <SalesOrderScannerCard order={order} />
           <SalesOrderNotesCard
             notes={order.notes}

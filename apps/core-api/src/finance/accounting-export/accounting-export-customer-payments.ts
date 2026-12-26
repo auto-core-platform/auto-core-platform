@@ -149,12 +149,17 @@ function countersBooking(
   return entry.kind === 'REVERSAL' && payment.export_booked_at !== null;
 }
 
-async function loadPaymentEvents(
+export async function loadPaymentEvents(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
   dateFrom: Date,
   dateTo: Date,
+  scope: {
+    includes: (method: PaymentMethod) => boolean;
+    /** The caller writes these days in every run, so a late recording moves to its own day. */
+    alwaysWritten?: boolean;
+  } = { includes: (method) => !!KIND_BY_METHOD[method] },
 ): Promise<PaymentEvent[]> {
   const sites = await prisma.site.findMany({
     where: { tenant_id: tenantId },
@@ -171,7 +176,7 @@ async function loadPaymentEvents(
     from: '0000-01-01',
     to: '9999-12-31',
     dateBasis: 'value',
-  }).filter((entry) => KIND_BY_METHOD[entry.method]);
+  }).filter((entry) => scope.includes(entry.method));
   if (entries.length === 0) return [];
   const [payments, runs] = await Promise.all([
     prisma.payment.findMany({
@@ -187,7 +192,11 @@ async function loadPaymentEvents(
   return entries.flatMap((entry) => {
     const payment = byId.get(entry.paymentId);
     if (!payment) return [];
-    const day = bookingDayOf(entry, runs, countersBooking(entry, payment));
+    const day = bookingDayOf(
+      entry,
+      runs,
+      scope.alwaysWritten === true || countersBooking(entry, payment),
+    );
     return day >= from && day <= to ? [{ entry, payment, day }] : [];
   });
 }

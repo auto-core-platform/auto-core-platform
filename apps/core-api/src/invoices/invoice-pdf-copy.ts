@@ -31,6 +31,16 @@ const SCHEMA_ONE_WORDING: Record<string, string> = {
   'invoice.vatIdLabel': 'VAT ID',
 };
 
+/** AUT-3338: a down payment on a margin car is no tax invoice and is not called one. */
+function invoiceTitle(snapshot: InvoiceSnapshot, t: TFunction): string {
+  if (!snapshot.down_payment) return t('invoice.title');
+  return t(
+    snapshot.tax_mode === 'MARGIN_SCHEME'
+      ? 'invoice.downPaymentMarginTitle'
+      : 'invoice.downPaymentTitle',
+  );
+}
+
 function localizedCopy(
   snapshot: InvoiceSnapshot,
   locale: DisplayLanguage,
@@ -48,7 +58,7 @@ function localizedCopy(
             ? 'invoice.creditReversalTitle'
             : 'invoice.creditTitle',
         )
-      : t('invoice.title'),
+      : invoiceTitle(snapshot, t),
     vatIdLabel: t(vatKey),
     legalNotice: locale === 'de' ? null : t('legal.authoritativeGermanNotice'),
   };

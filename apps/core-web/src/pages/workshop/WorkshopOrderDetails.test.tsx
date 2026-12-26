@@ -104,6 +104,7 @@ vi.mock("@/api/invoices");
 vi.mock("@/api/vehicle-inspection-records");
 vi.mock("@/api/auth-session");
 vi.mock("@/access/use-access", () => ({ useAccess: () => accessForRole(accessRole.role) }));
+vi.mock("@/components/down-payments/DownPaymentsCard", () => ({ DownPaymentsCard: () => null }));
 vi.mock("@/api/workshop-estimates");
 vi.mock("@/api/inventory");
 vi.mock("@/api/workshop-communications", () => ({

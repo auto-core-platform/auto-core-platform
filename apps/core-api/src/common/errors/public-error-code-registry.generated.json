@@ -1389,6 +1389,32 @@
       "public": true,
       "params": []
     },
+    "DOWN_PAYMENT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_EXCEEDS_TOTAL": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_E_INVOICE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_UNPAID": {
+      "public": true,
+      "params": [
+        "number"
+      ]
+    },
     "DRY_RUN_FLAG_INVALID": {
       "public": true,
       "params": []

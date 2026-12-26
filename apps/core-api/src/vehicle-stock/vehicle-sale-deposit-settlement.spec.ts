@@ -35,7 +35,7 @@ describe('sale part payments (AUT-4444)', () => {
       invoice: { id: 'i1', status: InvoiceStatus.FINALIZED },
       ownership: { siteId: 's1', legalEntityId: 'l1' },
       deposit: deposit as never,
-      hasTradeIn,
+      hasPartPayment: hasTradeIn,
       amountDue: new Prisma.Decimal(amountDue),
     });
 

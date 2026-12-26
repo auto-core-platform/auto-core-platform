@@ -1,4 +1,5 @@
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { applyDownPayments } from './down-payment-settlement.js';
 import { assertEstimateApprovedOrAcknowledged } from '../workshop/workshop-estimate-approval-gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from '../workshop/workshop-domain-event.helpers.js';
 import {
@@ -231,10 +232,20 @@ export async function executeIssueInvoice(
     });
   }
 
+  const downPayments = await applyDownPayments(tx, tenantId, {
+    source: { workshop_order_id: lockedOrder.id },
+    invoice,
+    eInvoice: !!params.eInvoicePreflight,
+  });
+  const billed = downPayments
+    ? { ...invoice, ...downPayments.totals, items: downPayments.items }
+    : invoice;
+
   const prepared = await snapshotCommit.prepareV2Snapshot({
     tx,
     tenantId,
-    invoice,
+    invoice: billed,
+    downPayments: downPayments?.deducted,
     invoiceNumber: invoice.invoice_number ?? '',
     lockInvoiceRow: false,
     commitmentContext,
@@ -251,7 +262,7 @@ export async function executeIssueInvoice(
     },
     sourceId: invoice.workshop_order_id!,
     draftUpdatedAt: invoice.updatedAt,
-    invoice,
+    invoice: billed,
     prepared,
     preflight: params.eInvoicePreflight ?? null,
   });

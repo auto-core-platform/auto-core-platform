@@ -755,6 +755,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     ) {
       const purchaseInvoiceFindMany = jest.fn().mockResolvedValue(invoices);
       const prisma = {
+        invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
         invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1246,6 +1247,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
               Promise.resolve(where.id ? [inactiveSite] : []),
             ),
         },
+        invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
         creditNote: { findMany: jest.fn().mockResolvedValue([]) },
         invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },

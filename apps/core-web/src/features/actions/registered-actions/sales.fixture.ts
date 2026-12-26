@@ -7,6 +7,7 @@ import {
   invoiceFinalizeAction,
   invoiceOpenWorkshopOrderAction,
 } from '../invoice-actions'
+import { createDownPaymentRequestAction } from '../down-payment-actions'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from '../invoice-backlog-actions'
 import {
   createCounterPartCancelSupplierOrderAction,
@@ -32,6 +33,7 @@ const t = ((key: string) => key) as TFunction<'sales'>
 export const registeredSalesActions = () => [
   createCounterPartCancelSupplierOrderAction(t),
   createCounterPartKeepStockAction(t),
+  createDownPaymentRequestAction(t),
   createCounterPartOrderAction(t),
   createCounterPartPickupEmailAction(t),
   createCounterPartPrintLabelsAction(t),

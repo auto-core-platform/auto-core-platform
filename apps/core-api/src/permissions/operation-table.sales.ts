@@ -81,6 +81,15 @@ export const SALES_OPERATIONS: OperationTable = {
     'fiscal_lock',
     'business_state',
   ]),
+  'DownPaymentsController.list': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'DownPaymentsController.create': op('invoice.issue', BACK_OFFICE, 'site', [
+    'fiscal_lock',
+    'business_state',
+  ]),
   'SalesController.findAll': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

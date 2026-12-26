@@ -9,6 +9,7 @@ import { useSalesOrder } from "@/api/sales-orders"
 import { InvoiceFinalizeDialog } from "@/components/sales/InvoiceFinalizeDialog"
 import { InvoiceLineItemsTable } from "@/components/sales/InvoiceLineItemsTable"
 import { InvoicePartSearchDialog } from "@/components/sales/InvoicePartSearchDialog"
+import { DownPaymentsCard } from "@/components/down-payments/DownPaymentsCard"
 import { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { useDocumentTitle } from "@/hooks/useDocumentTitle"
 import { ensureNamespaceLoaded } from "@/lib/i18n"
@@ -37,6 +38,16 @@ import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 
 /** The draft from the route, its linked sales order and the editor state. */
+/** AUT-3338: the paid down payments of the order are deducted when the draft is issued. */
+function DraftDownPayments({ invoice }: { invoice: { sales_order_id?: string | null; workshop_order_id?: string | null } }) {
+  const source = invoice.sales_order_id
+    ? { salesOrderId: invoice.sales_order_id }
+    : invoice.workshop_order_id
+      ? { workshopOrderId: invoice.workshop_order_id }
+      : null
+  return source ? <DownPaymentsCard source={source} canRequest={false} /> : null
+}
+
 function useInvoiceDraftRecord(invoiceId: string | undefined) {
   const { data: invoice, isLoading, error } = useInvoice(invoiceId ?? "")
   const linkedSalesOrderId = invoice?.sales_order_id ?? ""
@@ -212,6 +223,8 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
 
         <InvoiceEInvoiceCard invoiceId={draft.invoice.id} customerId={editor.customer?.id} />
+
+        <DraftDownPayments invoice={draft.invoice} />
 
         <InvoiceLineItemsTable
           items={editor.items}

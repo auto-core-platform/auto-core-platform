@@ -49,6 +49,7 @@ describe('SalesService', () => {
     inventoryTransaction: {
       createMany: jest.fn(),
     },
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       count: jest.fn().mockResolvedValue(0),
       updateMany: jest.fn(),
@@ -88,6 +89,7 @@ describe('SalesService', () => {
   }
 
   const mockPrisma = {
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       findFirst: jest.fn(),
       findMany: jest.fn(),

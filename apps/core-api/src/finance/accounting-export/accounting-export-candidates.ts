@@ -1,3 +1,8 @@
+import {
+  loadDownPaymentInvoices,
+  loadReceivedDownPayments,
+  rowsForReceipt,
+} from './accounting-export-down-payments.js';
 import { orderItemsBySnapshot } from '../../sales/helpers/invoice-item-snapshot-order.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../../sales/helpers/document-line-order.js';
 import {
@@ -493,6 +498,13 @@ export function collectBlockersForCreditNote(
   return blockers;
 }
 
+/** The gross a down payment invoice asked for, as its frozen snapshot states it. */
+function invoiceGross(invoice: { snapshot: unknown }): Prisma.Decimal {
+  return new Prisma.Decimal(
+    (invoice.snapshot as { total_gross: string }).total_gross,
+  );
+}
+
 function addSignedMoney(
   existing: string,
   amount: string,
@@ -887,6 +899,8 @@ export async function loadAccountingExportCandidates(
         status: {
           in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
         },
+        // AUT-3338: a down payment invoice is booked with its receipt, not with its date.
+        down_payment: null,
       },
       include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
       orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
@@ -899,6 +913,13 @@ export async function loadAccountingExportCandidates(
           { status: { in: ['FINALIZED', 'REVERSED'] }, date: dateFilter },
           { status: 'REVERSED', reversal_date: dateFilter },
         ],
+        // AUT-3338: the credit of a down payment that was never paid takes back nothing that was booked.
+        NOT: {
+          original_invoice: {
+            down_payment: { isNot: null },
+            payments: { none: {} },
+          },
+        },
       },
       include: { items: true },
       orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
@@ -973,38 +994,63 @@ export async function loadAccountingExportCandidates(
     ),
   ]);
 
+  const toCandidate = (
+    invoice: Parameters<typeof collectBlockersForInvoice>[0] &
+      Parameters<typeof buildInvoiceRows>[0],
+    documentDate: string,
+    received?: Prisma.Decimal,
+  ): AccountingExportCandidate => {
+    const blockers = collectBlockersForInvoice(invoice, rules);
+    const rows =
+      blockers.length > 0 ? [] : buildInvoiceRows(invoice, documentDate, rules);
+
+    return withRowAmountBlocker(
+      withRowTextBlocker(
+        {
+          id: invoice.id,
+          kind: 'INVOICE' as const,
+          number: invoice.invoice_number,
+          date: documentDate,
+          siteId: invoice.site_id ?? '',
+          snapshotHash: computeSnapshotHash(invoice.snapshot),
+          rows: withSupplyPeriod(
+            received
+              ? rowsForReceipt(rows, invoiceGross(invoice), received)
+              : rows,
+            invoice.snapshot,
+          ),
+          blockers,
+          ...documentFacts(invoice.snapshot, 1),
+        },
+        rules,
+      ),
+      rules,
+    );
+  };
+
+  const receipts = await loadReceivedDownPayments(
+    prisma,
+    tenantId,
+    legalEntityId,
+    dateFrom,
+    dateTo,
+  );
+  const downPaymentCandidates = (
+    await loadDownPaymentInvoices(prisma, tenantId, [...receipts.keys()])
+  ).map((invoice) => {
+    const receipt = receipts.get(invoice.id)!;
+    return toCandidate(invoice, receipt.day, receipt.amount);
+  });
+
   const invoiceCandidates = invoices
     .map(orderItemsBySnapshot)
-    .map((invoice) => {
-      const blockers = collectBlockersForInvoice(invoice, rules);
-      const documentDate = invoice.date.toISOString().slice(0, 10);
-      const rows =
-        blockers.length > 0
-          ? []
-          : buildInvoiceRows(invoice, documentDate, rules);
-
-      return withDocumentRounding(
-        withRowAmountBlocker(
-          withRowTextBlocker(
-            {
-              id: invoice.id,
-              kind: 'INVOICE' as const,
-              number: invoice.invoice_number,
-              date: documentDate,
-              siteId: invoice.site_id ?? '',
-              snapshotHash: computeSnapshotHash(invoice.snapshot),
-              rows: withSupplyPeriod(rows, invoice.snapshot),
-              blockers,
-              ...documentFacts(invoice.snapshot, 1),
-            },
-            rules,
-          ),
-          rules,
-        ),
+    .map((invoice) =>
+      withDocumentRounding(
+        toCandidate(invoice, invoice.date.toISOString().slice(0, 10)),
         invoice.snapshot,
         rules,
-      );
-    });
+      ),
+    );
 
   const creditCandidates = buildCreditNoteCandidates(
     creditNotes,
@@ -1074,6 +1120,7 @@ export async function loadAccountingExportCandidates(
 
   return [
     ...invoiceCandidates,
+    ...downPaymentCandidates,
     ...creditCandidates,
     ...writeOffCandidates,
     ...[

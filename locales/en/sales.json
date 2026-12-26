@@ -571,5 +571,27 @@
     },
     "lineCancelled": "Line cancelled",
     "requestCancellation": "Request cancellation"
+  },
+  "downPayments": {
+    "title": "Down payments",
+    "request": "Request down payment",
+    "searchKeywords": "deposit advance payment invoice",
+    "amount": "Gross amount",
+    "percent": "Percent",
+    "create": "Create down payment invoice",
+    "takeDeposit": "Take over reservation deposit",
+    "depositHint": "Already received: {{amount}}. Empty fields take over this amount.",
+    "reason": "Enter an amount or a percentage (only one)",
+    "empty": "No down payment requested.",
+    "amounts": "{{gross}} gross · net {{net}} · VAT {{tax}}",
+    "openHint": "Pay or cancel an open down payment before the final invoice.",
+    "loadFailed": "Could not load down payments.",
+    "createFailed": "Could not create the down payment.",
+    "status": {
+      "OPEN": "Open",
+      "PAID": "Paid",
+      "CANCELLED": "Cancelled",
+      "DEDUCTED": "Deducted on {{number}}"
+    }
   }
 }

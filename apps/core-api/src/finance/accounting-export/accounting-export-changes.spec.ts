@@ -155,6 +155,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
       legalEntityAccountingProfile: table(),
       legalEntity: table([{ id: 'le-1' }, { id: 'le-2' }]),
       invoice: table(),
+      invoiceDownPayment: { findMany: jest.fn(async () => []) },
       creditNote: table(),
       inventoryTransaction: table(),
       purchaseInvoice: table(),
