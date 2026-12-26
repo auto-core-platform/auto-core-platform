@@ -519,12 +519,11 @@ export class CreditNotesService {
     ]);
     const snapshot = this.tryV2Snapshot(invoice);
 
-    return this.serializeCreditNote(
-      creditNote,
-      snapshot,
-      priorCredits,
-      timeZone,
-    );
+    return {
+      ...this.serializeCreditNote(creditNote, snapshot, priorCredits, timeZone),
+      // AUT-4300: only a structured document has an e-invoice to show.
+      hasEInvoice: Boolean(creditNote.eInvoiceDocument),
+    };
   }
 
   /** Stock return state per credited item; visible to every role that may read the note. */
@@ -1126,7 +1125,7 @@ export class CreditNotesService {
   private async loadCreditNote(tenantId: string, id: string) {
     const creditNote = await this.prisma.creditNote.findFirst({
       where: { id, tenant_id: tenantId },
-      include: { items: true },
+      include: { items: true, eInvoiceDocument: { select: { id: true } } },
     });
     if (!creditNote) {
       throw new NotFoundException('Credit note not found');
