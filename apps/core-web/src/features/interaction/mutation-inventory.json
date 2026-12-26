@@ -778,6 +778,12 @@
       "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
     },
     {
+      "operationId": "vehicle-stock.sale.gewaehrleistung-correction",
+      "owningHook": "useCorrectVehicleSaleWarranty",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server computes the warranty periods from the corrected facts and audits the reason; the client must not guess either."
+    },
+    {
       "operationId": "vehicle-stock.sale.financing",
       "owningHook": "useSaveVehicleSaleFinancing",
       "sourceFile": "api/vehicle-sale-financing.ts",
