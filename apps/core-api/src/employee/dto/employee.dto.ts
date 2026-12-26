@@ -82,6 +82,14 @@ export class CreateEmployeeDto {
   @IsEnum(EmployeeRole)
   role!: EmployeeRole;
 
+  @ApiPropertyOptional({
+    description:
+      'Plannable in the workshop (board, planner, capacity). Default: mechanics only.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  plannable?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -173,6 +181,14 @@ export class UpdateEmployeeDto {
   @IsEnum(EmployeeRole)
   role?: EmployeeRole;
 
+  @ApiPropertyOptional({
+    description:
+      'Plannable in the workshop (board, planner, capacity). Default: mechanics only.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  plannable?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -183,9 +199,10 @@ export class UpdateEmployeeDto {
     format: 'uuid',
     nullable: true,
     description:
-      'Only with isActive=false or a role change away from MECHANIC: hand open workshop orders ' +
-      '(SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic ' +
-      'assignment. Required for such a role change while open orders exist.',
+      'Only with isActive=false or when the employee stops being plannable (role change or ' +
+      'plannable=false): hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) to this ' +
+      'active plannable employee, or null to clear the mechanic assignment. Required for the ' +
+      'latter while open orders exist.',
   })
   @IsOptional()
   @IsUUID()
@@ -194,8 +211,8 @@ export class UpdateEmployeeDto {
   @ApiPropertyOptional({
     type: [EmployeeSiteHandoverDto],
     description:
-      'Only with isActive=false or a role change away from MECHANIC, instead of ' +
-      'reassignOpenOrdersTo: one mechanic per site of the open orders.',
+      'Only with isActive=false or when the employee stops being plannable, instead of ' +
+      'reassignOpenOrdersTo: one plannable employee per site of the open orders.',
   })
   @IsOptional()
   @IsArray()
@@ -334,6 +351,9 @@ export class EmployeeResponseDto {
 
   @ApiProperty({ enum: EmployeeRole, enumName: 'EmployeeRole' })
   role!: EmployeeRole;
+
+  @ApiProperty({ description: 'Effective workshop plannability.' })
+  plannable!: boolean;
 
   @ApiProperty()
   isActive!: boolean;

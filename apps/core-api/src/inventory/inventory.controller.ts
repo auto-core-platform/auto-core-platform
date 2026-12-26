@@ -111,12 +111,16 @@ export class InventoryController {
   @Get('sku-lookup/:sku')
   @ApiOperation({
     summary:
-      'Find the item that already holds a part number (trimmed, case-insensitive)',
+      'Find the item that already holds a part number (trimmed, case-insensitive) and items whose number differs only in separators',
   })
   @ApiOkResponse({ type: SkuLookupResultDto })
   async lookupSku(@Param('sku') sku: string): Promise<SkuLookupResultDto> {
     const existing = await this.inventoryService.findBySku(sku);
-    return { exists: existing !== null, itemId: existing?.id ?? null };
+    return {
+      exists: existing !== null,
+      itemId: existing?.id ?? null,
+      similar: await this.inventoryService.findSimilarBySku(sku),
+    };
   }
 
   @Get('stock-at-site')

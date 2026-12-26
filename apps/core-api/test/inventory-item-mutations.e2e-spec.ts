@@ -814,6 +814,49 @@ describe('Inventory item mutations (e2e)', () => {
     );
   });
 
+  describe('POST /inventory with a similar part number (AUT-3130)', () => {
+    const create = (token: string, extra: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/inventory')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Motoröl', cost_price: 1, retail_price: 2, ...extra });
+
+    it('refuses the same number without separators until confirmed and lists it on sku-lookup', async () => {
+      await runWithTenantContext(tenantId, async () => {
+        await prisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId },
+          data: { role: 'ADMIN' },
+        });
+      });
+      const token = createTestAuthToken(
+        app.get(AuthService),
+        { ...testTenant, role: 'ADMIN' },
+        { role: 'ADMIN' },
+      );
+      await create(token, { sku: 'AU-OEL-5W30', unit: 'l' }).expect(201);
+
+      const refused = await create(token, { sku: 'au oel 5w30' }).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'INVENTORY_ITEM_SKU_SIMILAR',
+        sku: 'AU-OEL-5W30',
+      });
+
+      const lookup = await request(app.getHttpServer())
+        .get('/api/inventory/sku-lookup/AUOEL5W30')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(lookup.body).toMatchObject({
+        exists: false,
+        similar: [{ sku: 'AU-OEL-5W30', unit: 'l', quantityAvailable: 0 }],
+      });
+
+      await create(token, {
+        sku: 'AUOEL5W30',
+        confirm_similar_sku: true,
+      }).expect(201);
+    });
+  });
+
   // AUT-1464: "+ Artikel" books opening stock with the create; the role gate and the all-or-nothing rule are HTTP-level.
   describe('POST /inventory with initial_stock (AUT-1464)', () => {
     const SKU = 'UIA-INV-0001';

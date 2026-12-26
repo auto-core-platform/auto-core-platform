@@ -97,6 +97,16 @@
     ],
     "note": "Names the SKU and the item that already holds it, so the client can link to it."
   },
+  "INVENTORY_ITEM_SKU_SIMILAR": {
+    "en": "Similar item exists: {{sku}}.",
+    "de": "Ähnlicher Artikel vorhanden: {{sku}}.",
+    "public": true,
+    "params": [
+      "sku",
+      "itemId"
+    ],
+    "note": "AUT-3130: same brand, part number differs only in separators; resend with confirm_similar_sku."
+  },
   "INVENTORY_MUTATION_FORBIDDEN": {
     "en": "You do not have permission for this.",
     "de": "Dafür fehlt Ihnen die Berechtigung.",

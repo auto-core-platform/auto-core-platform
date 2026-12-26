@@ -8,7 +8,6 @@ import {
   Prisma,
   VehicleCostCategory,
   VehicleLedgerEntryType,
-  VehicleStockStatus,
   VehicleTransportClaimStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -16,6 +15,8 @@ import { TenantContextService } from '../../common/services/tenant-context.servi
 import { SiteContextService } from '../../site/site-context.service.js';
 import { VehicleCostVisibility } from '../vehicle-cost-visibility.js';
 import { VehicleLedgerService } from '../vehicle-ledger.service.js';
+import { isDealerStock } from '../vehicle-in-stock.js';
+import { lockVehicleForPartyWrite } from '../../vehicle/vehicle-party.writer.js';
 import type {
   RecordClaimRefundDto,
   UpdateTransportClaimDto,
@@ -181,7 +182,13 @@ export class VehicleTransportClaimService {
           message: 'The refund of this claim is already recorded',
         });
       }
-      if (vehicle.stock_status === VehicleStockStatus.SOLD) return;
+      // The row lock makes a sale invoice of the same car wait, or be seen here.
+      await lockVehicleForPartyWrite(tx, claim.tenant_id, vehicle.id);
+      const current = await tx.vehicle.findFirst({
+        where: { id: vehicle.id, tenant_id: claim.tenant_id },
+        select: { inventory_role: true, stock_status: true },
+      });
+      if (!isDealerStock(current)) return;
       const entry = await this.ledger.append(
         {
           vehicleId: vehicle.id,

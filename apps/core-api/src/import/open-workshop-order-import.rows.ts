@@ -6,6 +6,7 @@ import {
   QUANTITY,
 } from './open-workshop-order-import.cells.js';
 import {
+  isDeductionRow,
   OPEN_ORDER_ISSUES,
   usesReservedKeyPrefix,
   type OpenOrderKind,
@@ -218,15 +219,29 @@ function checkFinancialLine(
   }
 }
 
-/** A credit has no place on an ACP order line, so it gets its own code instead of a format error. */
+/** A deduction the customer gets: no discount, no split and no other payer's share. */
+function isPlainDeduction(row: OpenOrderLineRow): boolean {
+  return (
+    isDeductionRow(row) &&
+    Number(row.quantity) > 0 &&
+    Number(row.net_amount) <= 0 &&
+    isZero(row.discount_pct) &&
+    isZero(row.allocated_order_discount_net) &&
+    row.allocation_group_external_id === null &&
+    row.customer_share_pct === null &&
+    (row.cost_bearer ?? CostBearer.CUSTOMER) === CostBearer.CUSTOMER
+  );
+}
+
+/** Other negative lines have no place on an ACP order, so they get their own code instead of a format error. */
 function negativeIssue(row: OpenOrderLineRow): ImportRowIssue | null {
   const negative = [row.quantity, row.unit_price_net, row.net_amount].some(
     (value) => Number(value) < 0,
   );
-  return negative
+  return negative && !isPlainDeduction(row)
     ? {
         code: OPEN_ORDER_ISSUES.LINE_NEGATIVE,
-        message: 'An order line cannot be negative',
+        message: 'Only a fee line the customer pays can be negative',
         field: 'net_amount',
       }
     : null;

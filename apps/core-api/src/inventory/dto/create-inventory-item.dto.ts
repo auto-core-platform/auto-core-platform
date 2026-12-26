@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsString,
   IsNumber,
   IsOptional,
@@ -12,7 +13,6 @@ import {
   ArrayMaxSize,
   IsArray,
   MaxLength,
-  IsBoolean,
   ValidateIf,
 } from 'class-validator';
 import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../stock-quantity-limit.js';
@@ -132,6 +132,14 @@ export class CreateInventoryItemDto {
   @IsOptional()
   @IsUUID()
   superseded_by_id?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Create although an item of the same brand has a number that differs only in separators.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  confirm_similar_sku?: boolean;
 
   /** Optional opening stock, booked in the same transaction as the create (same ledger path as "receive"). */
   @IsOptional()

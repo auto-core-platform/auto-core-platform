@@ -41,6 +41,7 @@ import {
   type ShopSuppliesSettings,
 } from './shop-supplies.helpers.js';
 import { assertDocumentTotalsWithinCap } from '../workshop/workshop-document-total-cap.js';
+import { assertWorkshopInvoiceNotBelowZero } from '../workshop/workshop-deduction-line.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from '../workshop/workshop-line-item-order.js';
 import {
   workshopOrderAlreadyInvoiced,
@@ -769,6 +770,7 @@ export async function persistDraftInvoice(
   params: PersistDraftInvoiceParams,
 ) {
   const { order, itemsData, totals, tenantId, orderSiteId, split } = params;
+  assertWorkshopInvoiceNotBelowZero(totals.totalGross);
 
   if (!order.customer_id) {
     throw new BadRequestException('Workshop order has no customer to invoice');

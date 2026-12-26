@@ -33,6 +33,7 @@ import { lockInvoiceRowForUpdate } from './invoice-snapshot-commit.service.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
+import { assertWorkshopInvoiceNotBelowZero } from '../workshop/workshop-deduction-line.js';
 
 const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
 const INVOICE_DRAFT_COST_BEARER_MISSING_CODE =
@@ -402,6 +403,7 @@ export async function executeRegenerateDraftInvoice(
     draft.global_discount_type,
     draft.global_discount_value,
   );
+  assertWorkshopInvoiceNotBelowZero(totals.totalGross);
   const defaults = await loadDefaultRevenueGroups(tx, tenantId);
   await tx.invoiceItem.deleteMany({
     where: { tenant_id: tenantId, invoice_id: invoiceId },

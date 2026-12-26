@@ -41,6 +41,7 @@ import {
   assertBuyerNotBlockedForInvoicing,
 } from './vehicle-sale.guards.js';
 import { assertVehicleNotOnLoan } from './vehicle-sale.loaner.js';
+import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   computeSaleWarrantySnapshot,
   finalizeWarrantyInput,
@@ -324,6 +325,8 @@ export class VehicleSaleFinalizeService {
       sale.vehicle.first_registration_date,
       saleWarrantySeller(sale),
     );
+    // AUT-4660: no cost may be booked on the car between reading its ledger and taking it out of stock.
+    await lockVehicleForPartyWrite(tx, tenantId, sale.vehicle_id);
     const entries = await findFinalizeLedgerEntries(
       tx,
       tenantId,

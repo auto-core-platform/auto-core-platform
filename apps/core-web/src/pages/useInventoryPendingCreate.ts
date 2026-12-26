@@ -54,7 +54,7 @@ export function useInventoryPendingCreate(
     loadCreated,
     resetKey,
     describeError: (error) =>
-      ['INVENTORY_ITEM_SKU_EXISTS', 'INVENTORY_ITEM_EAN_EXISTS'].includes(getErrorCode(error) ?? '')
+      ['INVENTORY_ITEM_SKU_EXISTS', 'INVENTORY_ITEM_SKU_SIMILAR', 'INVENTORY_ITEM_EAN_EXISTS'].includes(getErrorCode(error) ?? '')
         ? getErrorMessage(error)
         : describePendingCreateError(error, {
           unconfirmed: t('addItemDialog.createUnconfirmed'),

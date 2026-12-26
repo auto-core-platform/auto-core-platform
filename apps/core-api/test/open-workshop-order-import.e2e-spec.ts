@@ -511,6 +511,43 @@ describe('Open workshop order import (e2e)', () => {
     });
   });
 
+  it('WHEN a file has a deduction line THEN it is imported as a deduction the customer pays', async () => {
+    await run(orders, [orderCells({ expected_net_total: '80.00' })]);
+    await run(tasks, [taskCells()]);
+    const lineRun = await run(
+      lines,
+      csv(LINE_HEADERS, [
+        laborCells(),
+        laborCells({
+          external_id: 'L002',
+          line_no: '2',
+          line_kind: 'FEE',
+          labor_operation_external_id: '',
+          description: 'Bonuskarte',
+          unit: 'pcs',
+          unit_price_net: '-20.00',
+          net_amount: '-20.00',
+        }),
+      ]),
+    );
+    expect(lineRun.rows.map((row) => [row.action, row.errors])).toEqual([
+      ['CREATE', []],
+      ['CREATE', []],
+    ]);
+
+    const order = await loadOrder('O001');
+    const deduction = order.tasks[0].line_items.find((l) => l.type === 'FEE');
+    expect({
+      unitPrice: deduction?.unit_price.toFixed(2),
+      reason: deduction?.deduction_reason,
+      bearer: deduction?.cost_bearer,
+    }).toEqual({
+      unitPrice: '-20.00',
+      reason: 'Bonuskarte',
+      bearer: 'CUSTOMER',
+    });
+  });
+
   it('imports no line of an order while one of them is refused, says which one, and lists the order as empty', async () => {
     await run(orders, [
       orderCells({ expected_net_total: '130.00' }),

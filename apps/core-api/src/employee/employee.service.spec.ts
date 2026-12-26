@@ -723,6 +723,8 @@ describe('EmployeeService', () => {
         sort_order: 2,
         user_id: 'user-2',
         mother_language_code: 'de',
+        // Mechanic to parts clerk: the stored plannable setting is dropped.
+        plannable: null,
       },
     });
     expect(result.name).toBe('Jane Updated');
@@ -871,7 +873,10 @@ describe('EmployeeService', () => {
         id: 'emp-2',
         tenant_id: 'tenant-1',
         is_active: true,
-        role: EmployeeRole.MECHANIC,
+        OR: [
+          { plannable: true },
+          { plannable: null, role: EmployeeRole.MECHANIC },
+        ],
       },
       select: { id: true },
     });
@@ -1017,7 +1022,10 @@ describe('EmployeeService', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           id: 'emp-9',
-          role: EmployeeRole.MECHANIC,
+          OR: [
+            { plannable: true },
+            { plannable: null, role: EmployeeRole.MECHANIC },
+          ],
         }),
       }),
     );
@@ -1035,7 +1043,7 @@ describe('EmployeeService', () => {
         isActive: false,
         reassignOpenOrdersTo: 'advisor-1',
       }),
-    ).rejects.toThrow('another active mechanic');
+    ).rejects.toThrow('another active plannable employee');
     expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
   });
 
@@ -1481,6 +1489,44 @@ describe('EmployeeService', () => {
       mockPrisma.site.findMany.mockResolvedValue([{ id: 'site-1' }]);
       mockPrisma.workshopOrder.findMany.mockResolvedValue([{ id: 'o1' }]);
       mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('AUT-3066: switching plannable off with open orders needs a decision', async () => {
+      mockPrisma.workshopOrder.count.mockResolvedValue(2);
+
+      await expect(
+        service.update('emp-1', { plannable: false }),
+      ).rejects.toMatchObject({
+        response: { code: 'EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED' },
+      });
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-3066: switching plannable off with running labor time is refused', async () => {
+      mockPrisma.laborEntry.count.mockResolvedValue(1);
+
+      await expect(
+        service.update('emp-1', {
+          plannable: false,
+          reassignOpenOrdersTo: null,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'EMPLOYEE_LABOR_RUNNING' },
+      });
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('AUT-3066: a mechanic who becomes a plannable apprentice needs no handover', async () => {
+      mockPrisma.workshopOrder.count.mockResolvedValue(4);
+      mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.update('emp-1', {
+        role: EmployeeRole.APPRENTICE,
+        plannable: true,
+      });
+
+      expect(mockPrisma.workshopOrder.count).not.toHaveBeenCalled();
+      expect(mockPrisma.employee.updateMany).toHaveBeenCalled();
     });
 
     it('refuses while labor time is running, even with a handover decision', async () => {

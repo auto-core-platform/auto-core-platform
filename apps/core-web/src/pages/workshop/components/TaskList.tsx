@@ -657,6 +657,8 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     lineDiscountPercent: item.lineDiscountPercent,
     standardFeeId: item.standardFeeId,
     standardFeeAuto: item.standardFeeAuto,
+    deductionReason: item.deductionReason,
+    revenueAccountName: item.revenueAccountName,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     lineKind: item.lineKind,
@@ -726,7 +728,13 @@ function TaskRowDetails({
           onLineItemsChange={(items, options) => onTaskLineItemsChange(task.id, items, options)}
         />
       </TaskCoreLinesContext.Provider>
-      <TaskLineItemsFooter workshopOrderId={workshopOrderId} taskId={task.id} vehicleId={laborContext.vehicleId} locked={isLocked} />
+      <TaskLineItemsFooter
+        workshopOrderId={workshopOrderId}
+        taskId={task.id}
+        vehicleId={laborContext.vehicleId}
+        locked={isLocked}
+        onAddDeduction={(line) => onTaskLineItemsChange(task.id, [...lineItems, line])}
+      />
 
       <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
 

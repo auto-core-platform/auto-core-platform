@@ -66,7 +66,11 @@ describe('employee handover', () => {
     );
     expect(db.employee.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { tenant_id: 't', is_active: true, role: 'MECHANIC' },
+        where: {
+          tenant_id: 't',
+          is_active: true,
+          OR: [{ plannable: true }, { plannable: null, role: 'MECHANIC' }],
+        },
       }),
     );
   });
