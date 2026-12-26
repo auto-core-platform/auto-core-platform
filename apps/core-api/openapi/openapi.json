@@ -35271,7 +35271,7 @@
             "name": "employeeId",
             "required": false,
             "in": "query",
-            "description": "Employee whose orders are listed (OWNER/ADMIN only); defaults to the linked employee",
+            "description": "Employee to preview for (OWNER/ADMIN only); defaults to the linked employee",
             "schema": {
               "format": "uuid",
               "type": "string"

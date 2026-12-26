@@ -56247,7 +56247,7 @@ export interface operations {
     HrController_listLeavePlannedOrders: {
         parameters: {
             query: {
-                /** @description Employee whose orders are listed (OWNER/ADMIN only); defaults to the linked employee */
+                /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
                 employeeId?: string;
                 endOn: string;
                 startOn: string;

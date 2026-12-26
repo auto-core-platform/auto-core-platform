@@ -1,25 +1,12 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsOptional, IsUUID } from 'class-validator';
+import { ApiProperty, PickType } from '@nestjs/swagger';
+import { QueryLeavePreviewDto } from './hr-leave.dto.js';
 
-export class QueryLeavePlannedOrdersDto {
-  @ApiPropertyOptional({
-    type: String,
-    format: 'uuid',
-    description:
-      'Employee whose orders are listed (OWNER/ADMIN only); defaults to the linked employee',
-  })
-  @IsOptional()
-  @IsUUID()
-  employeeId?: string;
-
-  @ApiProperty({ type: String, format: 'date', example: '2026-12-21' })
-  @IsDateString({ strict: true })
-  startOn!: string;
-
-  @ApiProperty({ type: String, format: 'date', example: '2026-12-31' })
-  @IsDateString({ strict: true })
-  endOn!: string;
-}
+/** Same employee and range parameters (and validation) as the leave preview. */
+export class QueryLeavePlannedOrdersDto extends PickType(QueryLeavePreviewDto, [
+  'employeeId',
+  'startOn',
+  'endOn',
+] as const) {}
 
 export class LeavePlannedOrderDto {
   @ApiProperty({ format: 'uuid' })

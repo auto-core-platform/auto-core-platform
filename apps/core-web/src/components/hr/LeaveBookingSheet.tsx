@@ -178,6 +178,10 @@ function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
 }
 
+function leaveEmployeeName(employeeId: string, employee: LeaveEmployee, employees: LeaveEmployee[]): string {
+  return employees.find((candidate) => candidate.id === employeeId)?.name ?? employee.name
+}
+
 function getBookingAverageWorkday(booking: LeaveRequest, employee: LeaveEmployee, employees: LeaveEmployee[]): number {
   const owner = [employee, ...employees].find((candidate) => candidate.id === booking.employeeId)
   return owner?.averageWorkdayMinutes ?? 0
@@ -629,7 +633,7 @@ export function LeaveBookingSheet({
             endBeforeStart={endBeforeStart}
             previewState={previewState}
             planned={planned}
-            employeeName={previewOwner?.name ?? employee.name}
+            employeeName={leaveEmployeeName(formState.employeeId, employee, employees)}
             errorMessage={errorMessage}
             onSubmit={handleSubmit}
             t={t}
