@@ -10725,6 +10725,65 @@
         ]
       }
     },
+    "/api/finance/dunning/notices/{id}/pdf": {
+      "post": {
+        "operationId": "DunningNoticePdfController_generate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticePdfDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      },
+      "get": {
+        "operationId": "DunningNoticePdfController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -64213,6 +64272,35 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "DunningNoticePdfDto": {
+        "type": "object",
+        "properties": {
+          "noticeId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "generatedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "noticeId",
+          "status",
+          "sha256",
+          "generatedAt"
         ]
       },
       "ReceivableBucket": {

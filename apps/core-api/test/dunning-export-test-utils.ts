@@ -16,12 +16,17 @@ export async function makeInvoiceDunnable(
     where: { tenant_id: input.tenantId },
     data: { dunning_enabled: true },
   });
-  await tenantPrisma.invoice.update({
+  const { legal_entity_id } = await tenantPrisma.invoice.update({
     where: { id: input.invoiceId },
     data: {
       date_day: new Date(`${input.invoiceDay}T00:00:00.000Z`),
       due_date: new Date(`${input.invoiceDay}T12:00:00.000Z`),
     },
+  });
+  // Approval needs somewhere to pay to (AUT-1084).
+  await tenantPrisma.legalEntity.update({
+    where: { id: legal_entity_id! },
+    data: { iban: 'AT611904300234573201' },
   });
 }
 

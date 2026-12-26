@@ -10,6 +10,7 @@ export const PDF_TASK_KINDS = [
   'warranty-claim',
   'tyre-receipt',
   'e-invoice-hybrid',
+  'dunning-notice',
 ] as const;
 export type PdfTaskKind = (typeof PDF_TASK_KINDS)[number];
 export const PDF_TASK_KIND_KEY = 'pdfTaskKind';

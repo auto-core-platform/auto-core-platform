@@ -19,6 +19,7 @@ import { lockInvoiceRowForUpdate } from '../../../invoices/invoice-snapshot-comm
 import {
   buildCustomerSnapshot,
   buildSellerSnapshot,
+  resolveBrandingSnapshot,
 } from '../../../invoices/invoice-snapshot-v2.helpers.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { lockFinanceSettings } from '../../fiscal-lock.helpers.js';
@@ -42,10 +43,8 @@ import type {
 import { toNoticeDto } from './dunning-notice.mapper.js';
 import { planNotices, type DroppedPosition } from './dunning-notice.plan.js';
 import { noticeRetainUntil } from './dunning-notice.retention.js';
-import {
-  buildNoticeSnapshot,
-  type DunningBrandingReference,
-} from './dunning-notice.snapshot.js';
+import { buildNoticeSnapshot } from './dunning-notice.snapshot.js';
+import { assertDunningBankDetails } from './pdf/dunning-bank-details.js';
 
 /** Audit source and permission operation of an approval. */
 export const DUNNING_APPROVE_OPERATION = 'finance.dunning.approve';
@@ -131,6 +130,8 @@ export class DunningApprovalService {
       where: { tenant_id: tenantId, id: run.legalEntityId },
     });
     if (!legalEntity) throw new NotFoundException();
+    // The letter must say where to pay (AUT-1084).
+    assertDunningBankDetails(legalEntity);
 
     const context = await loadDunningContext(tx, tenantId, today);
     const { entries, dropped } = await this.recheck(run, dto, context);
@@ -154,7 +155,7 @@ export class DunningApprovalService {
     const byId = new Map(customers.map((customer) => [customer.id, customer]));
     const [defaultLocale, branding] = await Promise.all([
       loadTenantDefaultLocale(tx, tenantId),
-      this.brandingReference(run),
+      resolveBrandingSnapshot(tx, tenantId, run.legalEntityId, new Date()),
     ]);
     const seller = buildSellerSnapshot(legalEntity);
 
@@ -234,23 +235,6 @@ export class DunningApprovalService {
       existing,
       today: context.today,
     });
-  }
-
-  /** Reference only; the letter (PDF) resolves the design from it. */
-  private async brandingReference({
-    tx,
-    tenantId,
-    legalEntityId,
-  }: ApprovalRun): Promise<DunningBrandingReference> {
-    const profile = await tx.documentBrandProfile.findFirst({
-      where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
-      select: { id: true, active_revision: true, active_logo_asset_id: true },
-    });
-    return {
-      profile_id: profile?.id ?? null,
-      profile_revision: profile?.active_revision ?? 0,
-      logo_asset_id: profile?.active_logo_asset_id ?? null,
-    };
   }
 
   private async store(

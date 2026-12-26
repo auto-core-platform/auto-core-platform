@@ -351,6 +351,7 @@
     "DOWN_PAYMENT_UNPAID": "Stornieren Sie zuerst die Anzahlungsrechnung {{number}}: Sie ist nicht vollständig von diesem Kunden bezahlt.",
     "DRY_RUN_FLAG_INVALID": "Ungültiger Testlauf-Parameter.",
     "DRY_RUN_NOT_SUPPORTED": "Testlauf wird nicht unterstützt.",
+    "DUNNING_BANK_DETAILS_MISSING": "Vor der Freigabe die Bankverbindung (IBAN) der Gesellschaft hinterlegen.",
     "DUNNING_BLOCK_REASON_REQUIRED": "Für eine Mahnsperre ist ein Grund erforderlich.",
     "DUNNING_NOTICE_ALREADY_SENT": "Diese Mahnung ist bereits als versendet markiert.",
     "DUNNING_NOTICE_CANCELLED": "Diese Mahnung ist storniert.",

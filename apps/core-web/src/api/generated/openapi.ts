@@ -3618,6 +3618,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/notices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningNoticePdfController_download"];
+        put?: never;
+        post: operations["DunningNoticePdfController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables": {
         parameters: {
             query?: never;
@@ -20488,6 +20504,13 @@ export interface components {
         };
         CancelDunningNoticeDto: {
             reason: string;
+        };
+        DunningNoticePdfDto: {
+            noticeId: string;
+            /** @enum {string} */
+            status: "PENDING" | "READY";
+            sha256: string | null;
+            generatedAt: string | null;
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
@@ -42122,6 +42145,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningNoticeRecordDto"];
+                };
+            };
+        };
+    };
+    DunningNoticePdfController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    DunningNoticePdfController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticePdfDto"];
                 };
             };
         };
