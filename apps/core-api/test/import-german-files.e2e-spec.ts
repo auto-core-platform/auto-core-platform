@@ -148,6 +148,58 @@ describe('German export files (AUT-3481, e2e)', () => {
     ]);
   });
 
+  it('imports only usable customer country, e-mail and phone values (AUT-3489)', async () => {
+    const customer = {
+      'Kunden-Nr': 'K-1',
+      Vorname: 'Max',
+      Nachname: 'Muster',
+      'E-Mail': 'max@example.com',
+      Telefon: '01 2345678',
+      Land: 'D',
+    };
+    const job = await customers.dryRun([
+      customer,
+      {
+        ...customer,
+        'Kunden-Nr': 'K-2',
+        Vorname: 'Erika',
+        'E-Mail': 'keineemail',
+        Telefon: 'kein telefon',
+        Land: 'XX',
+      },
+      {
+        'Kunden-Nr': 'K-3',
+        Typ: 'GmbH',
+        Firmenname: 'Muster Bau GmbH',
+        Land: 'Österreich',
+      },
+    ]);
+    expect(job.totals).toMatchObject({ create: 3, error: 0 });
+    await customers.applyJob(job.id);
+
+    const stored = await suite.prisma.customer.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    const byFirst = (name: string) =>
+      stored.find((entry) => entry.first_name === name);
+    expect(byFirst('Max')).toMatchObject({
+      email: 'max@example.com',
+      phone: '01 2345678',
+      address_country: 'DE',
+    });
+    // An unknown country is read like an empty cell: the company's country applies.
+    expect(byFirst('Erika')).toMatchObject({
+      email: null,
+      phone: null,
+      address_country: 'AT',
+    });
+    expect(byFirst('')).toMatchObject({
+      type: 'COMPANY',
+      company_name: 'Muster Bau GmbH',
+      address_country: 'AT',
+    });
+  });
+
   it('imports a tyre set with German words, German days and wheel columns', async () => {
     const custJob = await customers.dryRun([
       { 'Kunden-Nr': 'K-1', Vorname: 'Max', Nachname: 'Muster' },

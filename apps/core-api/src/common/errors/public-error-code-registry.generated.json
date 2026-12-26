@@ -2141,6 +2141,14 @@
       "public": true,
       "params": []
     },
+    "IMPORT_CUSTOMER_COUNTRY_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_EMAIL_INVALID": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_CUSTOMER_GDPR_INACTIVE": {
       "public": true,
       "params": []
@@ -2149,7 +2157,15 @@
       "public": true,
       "params": []
     },
+    "IMPORT_CUSTOMER_PHONE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_CUSTOMER_TYPE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_TYPE_UNKNOWN_COMPANY": {
       "public": true,
       "params": []
     },

@@ -3,7 +3,6 @@ import {
   resolveCountryPack,
 } from '../common/country-pack/country-pack.registry.js';
 import { normalizeCustomerVatId } from '../customer/customer-vat-id.validation.js';
-import { normalizeMatchEmail } from '../customer/customer-match.util.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -12,7 +11,11 @@ import type {
 } from './import.types.js';
 import { ImportRowAction } from '@prisma/client';
 import { CONSENT_COLUMN_KEYS, IMPORT_ERROR_CODES } from './import.constants.js';
-import { normalizeImportCountry } from './import-german-values.js';
+import {
+  readImportCountry,
+  readImportEmail,
+  readImportPhone,
+} from './customer-import.contact.js';
 import type { CustomFieldDefinitionLike } from '../custom-fields/custom-fields.validation.js';
 import {
   areCustomFieldsEqual,
@@ -94,6 +97,26 @@ function parseCustomerType(raw: string): {
   }
   const unknown = normalized !== '' && !PRIVATE_TYPE_VALUES.has(normalized);
   return { type: 'PRIVATE', unknown };
+}
+
+/** An unrecognized type with a company name is a company (AUT-3489), otherwise private; both warn. */
+function resolveCustomerType(
+  parsed: ReturnType<typeof parseCustomerType>,
+  raw: string,
+  companyName: string | null,
+  warnings: ImportRowIssue[],
+): 'PRIVATE' | 'COMPANY' {
+  if (!parsed.unknown) {
+    return parsed.type;
+  }
+  warnings.push({
+    code: companyName
+      ? 'IMPORT_CUSTOMER_TYPE_UNKNOWN_COMPANY'
+      : 'IMPORT_CUSTOMER_TYPE_UNKNOWN',
+    message: `Customer type "${raw}" is not recognized; imported as ${companyName ? 'company' : 'private customer'}`,
+    field: 'type',
+  });
+  return companyName ? 'COMPANY' : 'PRIVATE';
 }
 
 function isEmpty(value: string | null | undefined): boolean {
@@ -312,15 +335,9 @@ function readCustomerIdentity(
   issues: ImportRowIssue[],
 ) {
   const typeRaw = cellValue(record, mapping, 'type');
-  const { type, unknown } = parseCustomerType(typeRaw);
-  if (unknown) {
-    warnings.push({
-      code: 'IMPORT_CUSTOMER_TYPE_UNKNOWN',
-      message: `Customer type "${typeRaw}" is not recognized; imported as private customer`,
-      field: 'type',
-    });
-  }
+  const parsed = parseCustomerType(typeRaw);
   const companyName = cellValue(record, mapping, 'company_name') || null;
+  const type = resolveCustomerType(parsed, typeRaw, companyName, warnings);
   let firstName = cellValue(record, mapping, 'first_name');
   let lastName = cellValue(record, mapping, 'last_name');
   if (isEmpty(firstName) && isEmpty(lastName) && !companyName) {
@@ -387,14 +404,12 @@ export function normalizeCustomerRow(
   }
   const { type, companyName, firstName, lastName } = identity;
 
-  const emailRaw = cellValue(record, mapping, 'email');
-  const email = normalizeMatchEmail(emailRaw);
+  const email = readImportEmail(cellValue(record, mapping, 'email'), warnings);
   const vatRaw = normalizeCustomerVatId(cellValue(record, mapping, 'vat_id'));
-  const hasCountryColumn = Boolean(mapping.address_country);
-  const country = hasCountryColumn
-    ? normalizeImportCountry(cellValue(record, mapping, 'address_country')) ||
-      null
-    : null;
+  const country = readImportCountry(
+    cellValue(record, mapping, 'address_country'),
+    warnings,
+  );
 
   const vatResult = validateVatId(country ?? '', vatRaw, options);
   issues.push(...vatResult.issues);
@@ -420,12 +435,12 @@ export function normalizeCustomerRow(
     first_name: firstName,
     last_name: lastName,
     email,
-    phone: cellValue(record, mapping, 'phone') || null,
+    phone: readImportPhone(cellValue(record, mapping, 'phone'), warnings),
     vat_id: vatResult.vatId,
     address_street: cellValue(record, mapping, 'address_street') || null,
     address_zip: cellValue(record, mapping, 'address_zip') || null,
     address_city: cellValue(record, mapping, 'address_city') || null,
-    address_country: country || null,
+    address_country: country,
     custom_fields: customFields,
     ...terms,
     ...priceGroupField,
