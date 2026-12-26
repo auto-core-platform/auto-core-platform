@@ -53,6 +53,7 @@ function context(
     ]),
     articleNoSeenInFile: new Map(),
     plannedSkus: new Set(),
+    plannedEanBrands: new Map(),
     claimedBrandByItemId: new Map(),
     ...overrides,
   };
@@ -295,6 +296,33 @@ describe('AUT-4668 unknown brand and duplicates', () => {
       );
     },
   );
+
+  it.each([
+    ['same number', '1001'],
+    ['different numbers', '2002'],
+  ])(
+    'WHEN two brands bring one EAN for new parts (%s) THEN the second row is an error',
+    (_label, secondNo) => {
+      const ctx = context([]);
+      plan(ctx, 'Audi', create, 1, '1001', '4012345678901');
+
+      const row = plan(ctx, 'BMW', create, 2, secondNo, '4012345678901');
+
+      expect(row.errors[0]).toMatchObject({
+        code: IMPORT_ERROR_CODES.PART_OTHER_BRAND,
+        params: { brand: 'Audi' },
+      });
+    },
+  );
+
+  it('WHEN one brand brings an EAN twice under two numbers THEN both parts are planned', () => {
+    const ctx = context([]);
+    plan(ctx, 'Audi', create, 1, '1001', '4012345678901');
+
+    const row = plan(ctx, 'Audi', create, 2, '2002', '4012345678901');
+
+    expect(row.action).toBe(ImportRowAction.CREATE);
+  });
 
   it('WHEN two spellings of a number hit one part THEN the second is a duplicate', () => {
     const ctx = context([part('a', 'AB1', AUDI)]);

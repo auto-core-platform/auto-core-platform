@@ -150,8 +150,13 @@ function trackSupplierKeys(
   groups: Map<string, number[]>,
   row: ImportJobRowReconcileKeySource,
 ): void {
+  // Numbers count without regard to case, and an EAN joins rows of different numbers.
   if (row.external_id) {
-    trackKey(groups, `article:${row.external_id}`, row.row_no);
+    trackKey(groups, `article:${row.external_id.toUpperCase()}`, row.row_no);
+  }
+  const ean = normalizedString(row.normalized_json, 'ean');
+  if (ean) {
+    trackKey(groups, `ean:${ean}`, row.row_no);
   }
 }
 

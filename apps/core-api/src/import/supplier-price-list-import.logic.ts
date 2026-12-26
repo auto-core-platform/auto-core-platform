@@ -76,6 +76,8 @@ export type SupplierPriceListMatchContext = {
   plannedSkus?: Set<string>;
   /** Parts without a brand that an earlier row of the file gives one. */
   claimedBrandByItemId?: Map<string, number>;
+  /** Brand of the first new part planned with each EAN. */
+  plannedEanBrands?: Map<string, RowBrand>;
   /** Brands whose parts have another main supplier than the importing one. */
   otherSupplierBrandIds?: Set<number>;
   offerByVendorArticleNo?: Map<string, SupplierOffer>;
@@ -382,7 +384,7 @@ export function planSupplierPriceListDryRunRow(
   const newPart =
     match.kind === 'none'
       ? newPartSku(
-          row.supplier_article_no.trim(),
+          row,
           brand,
           match.takenBy,
           context,

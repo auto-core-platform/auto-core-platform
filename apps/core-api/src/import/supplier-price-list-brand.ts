@@ -287,11 +287,32 @@ export function matchSupplierRow(
 }
 
 /**
+ * An EAN is unique across brands, also between two parts this file creates: the error when an
+ * earlier row already plans a part of another brand with the row's EAN.
+ */
+function plannedEanIssue(
+  ean: string | null,
+  brand: RowBrand,
+  context: SupplierPriceListMatchContext,
+): ImportRowIssue | null {
+  const planned = ean ? context.plannedEanBrands?.get(ean) : undefined;
+  if (!planned?.name || brand.name === null) return null;
+  if (planned.id !== null && planned.id === brand.id) return null;
+  if (planned.name.toLowerCase() === brand.name.toLowerCase()) return null;
+  return {
+    code: IMPORT_ERROR_CODES.PART_OTHER_BRAND,
+    message: `Teil gehört zu Marke ${planned.name}`,
+    field: 'brand',
+    params: { brand: planned.name },
+  };
+}
+
+/**
  * Own number of a new part. A number only another brand holds is not this row's part; without
  * permission to create, or without a known brand, the row says whose part it is.
  */
 export function newPartSku(
-  articleNo: string,
+  row: NormalizedSupplierPriceListRow,
   brand: RowBrand,
   takenBy: SupplierPriceListCatalogItem | null,
   context: SupplierPriceListMatchContext,
@@ -302,6 +323,10 @@ export function newPartSku(
     return { issue: otherBrandIssue(takenBrand, context) };
   }
   if (!create) return { sku: null };
+  const ean = row.ean?.trim() || null;
+  const sharedEan = plannedEanIssue(ean, brand, context);
+  if (sharedEan) return { issue: sharedEan };
+  const articleNo = row.supplier_article_no.trim();
   const taken = (sku: string) =>
     skuItem(context, sku) !== undefined ||
     context.plannedSkus?.has(sku.toUpperCase()) === true;
@@ -320,5 +345,8 @@ export function newPartSku(
     };
   }
   context.plannedSkus?.add(sku.toUpperCase());
+  if (ean && !context.plannedEanBrands?.has(ean)) {
+    context.plannedEanBrands?.set(ean, brand);
+  }
   return { sku };
 }

@@ -214,6 +214,7 @@ function buildSupplierMatchContext(
     requireBrand: suppliesSeveralBrands(brands, vendorId),
     plannedSkus: new Set<string>(),
     claimedBrandByItemId: new Map<string, number>(),
+    plannedEanBrands: new Map(),
   };
 }
 
