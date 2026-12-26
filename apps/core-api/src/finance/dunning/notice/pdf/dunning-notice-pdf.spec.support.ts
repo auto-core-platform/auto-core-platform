@@ -1,4 +1,12 @@
+import { DEFAULT_DUNNING_LEVELS } from '../../dunning.constants.js';
 import type { DunningNoticeSnapshot } from '../dunning-notice.snapshot.js';
+
+/** The text a tenant that never edited its levels freezes into the notice. */
+const defaultText = (level: number, language: 'de' | 'en'): string => {
+  const entry = DEFAULT_DUNNING_LEVELS.find((it) => it.level === level);
+  if (!entry) throw new Error(`No default dunning level ${level}`);
+  return entry[`text_${language}`];
+};
 
 /** A synthetic notice with two invoices; level 0 never carries a fee. */
 export function dunningSnapshot(
@@ -13,7 +21,7 @@ export function dunningSnapshot(
     new_deadline: '2026-05-11',
     level,
     language,
-    text: '',
+    text: defaultText(level, language),
     customer: {
       type: 'PRIVATE',
       company_name: null,

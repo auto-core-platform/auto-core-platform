@@ -1,3 +1,4 @@
+import { DEFAULT_DUNNING_LEVELS } from '../../dunning.constants.js';
 import { documentText } from '../../../../invoices/invoice-pdf.spec.support.js';
 import { buildDunningNoticeDocument } from './dunning-notice-pdf.document.js';
 import { dunningSnapshot } from './dunning-notice-pdf.spec.support.js';
@@ -132,11 +133,13 @@ describe('dunning letter golden text', () => {
     }
   });
 
-  it('has no forbidden wording in the default texts', () => {
-    for (const { level, language } of CASES) {
-      const body = text(level, language);
-      for (const term of FORBIDDEN[language]) {
-        expect(body).not.toMatch(term);
+  it('has no forbidden wording in the letter of any default level', () => {
+    for (const { level } of DEFAULT_DUNNING_LEVELS) {
+      for (const language of LANGUAGES) {
+        const body = text(level, language);
+        for (const term of FORBIDDEN[language]) {
+          expect(body).not.toMatch(term);
+        }
       }
     }
   });

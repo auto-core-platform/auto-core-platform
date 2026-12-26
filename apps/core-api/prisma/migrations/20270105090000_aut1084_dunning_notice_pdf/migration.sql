@@ -60,3 +60,22 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+-- Levels seeded with the former default texts repeated the letter's title and spoke of one invoice only. Emptied,
+-- they print the neutral default intro; a text the tenant changed stays.
+UPDATE "dunning_levels" SET "text_de" = ''
+  WHERE "level" = 0 AND "text_de" = 'Zahlungserinnerung: Die Rechnung ist noch offen.';
+UPDATE "dunning_levels" SET "text_en" = ''
+  WHERE "level" = 0 AND "text_en" = 'Payment reminder: the invoice is still open.';
+UPDATE "dunning_levels" SET "text_de" = ''
+  WHERE "level" = 1 AND "text_de" = '1. Mahnung: Bitte begleichen Sie die offene Rechnung.';
+UPDATE "dunning_levels" SET "text_en" = ''
+  WHERE "level" = 1 AND "text_en" = '1st reminder: please settle the open invoice.';
+UPDATE "dunning_levels" SET "text_de" = ''
+  WHERE "level" = 2 AND "text_de" = '2. Mahnung: Bitte begleichen Sie die offene Rechnung.';
+UPDATE "dunning_levels" SET "text_en" = ''
+  WHERE "level" = 2 AND "text_en" = '2nd reminder: please settle the open invoice.';
+UPDATE "dunning_levels" SET "text_de" = ''
+  WHERE "level" = 3 AND "text_de" = '3. Mahnung: Bitte begleichen Sie die offene Rechnung.';
+UPDATE "dunning_levels" SET "text_en" = ''
+  WHERE "level" = 3 AND "text_en" = '3rd reminder: please settle the open invoice.';
