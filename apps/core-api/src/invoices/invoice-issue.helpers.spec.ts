@@ -117,7 +117,7 @@ describe('invoice-issue.helpers', () => {
         findFirst: jest.fn().mockResolvedValue(null),
       },
       ...invoiceNumberTableMocks(),
-      financeSettings: { updateMany: jest.fn() },
+      financeSettings: { updateMany: jest.fn(), findFirst: jest.fn() },
       invoiceSequence: {
         upsert: jest.fn(),
       },

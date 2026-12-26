@@ -28,6 +28,7 @@ const summary: OrderCostBearerSummary = {
   split_invoicing: true,
   internal_net: '100.00',
   recall_tasks_without_payer: [],
+  warranty_lines_without_claim: 0,
   groups: [group('CUSTOMER', 100), { ...group('WARRANTY', 200), payer_missing: true }],
 }
 
@@ -44,7 +45,7 @@ describe('cost bearer view (AUT-4047)', () => {
   it('applies only with split invoicing and another payer', () => {
     expect(isSplitSummary(summary)).toBe(true)
     expect(isSplitSummary({ ...summary, split_invoicing: false })).toBe(false)
-    expect(isSplitSummary({ split_invoicing: true, internal_net: null, recall_tasks_without_payer: [], groups: [group('CUSTOMER', 1)] })).toBe(false)
+    expect(isSplitSummary({ split_invoicing: true, internal_net: null, recall_tasks_without_payer: [], warranty_lines_without_claim: 0, groups: [group('CUSTOMER', 1)] })).toBe(false)
   })
 
   it('shows the customer amount, zero when the customer pays nothing', () => {

@@ -47,6 +47,7 @@ import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
 import { ApprovalOrderNotice } from "@/features/workshop/warranty-approvals/ApprovalOrderNotice";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
+import { ClaimMissingHint } from "@/features/workshop/warranty-claims/ClaimMissingHint";
 import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadinessNotice";
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
@@ -243,6 +244,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             <>
               <ApprovalOrderNotice order={order} />
               <ClaimBillingWarning order={order} />
+              <ClaimMissingHint order={order} />
               <BillingOpenFindingsHint order={order} hasIssuedInvoice={checkout.hasIssuedInvoice} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
               <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
             </>

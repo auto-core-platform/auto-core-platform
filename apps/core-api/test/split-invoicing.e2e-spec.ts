@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -823,6 +826,275 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
         },
       ]);
       await payerOptions(randomUUID()).expect(404);
+    });
+  });
+
+  describe('warranty claim per invoice line (AUT-4656)', () => {
+    const migration = join(
+      dirname(fileURLToPath(import.meta.url)),
+      '../prisma/migrations/20270105100000_aut4656_invoice_line_warranty_claim/migration.sql',
+    );
+
+    const linesOf = (orderId: string) =>
+      prisma.workshopTaskLineItem.findMany({
+        where: { workshop_task: { workshop_order_id: orderId } },
+        orderBy: { item_no: 'asc' },
+      });
+    const claimFor = async (orderId: string, lineItemIds: string[]) =>
+      (
+        await asAdmin(
+          api().post(`/api/workshop/orders/${orderId}/warranty-claims`),
+        )
+          .send({ type: 'GARANTIE', lineItemIds })
+          .expect(201)
+      ).body.id as string;
+    const invoicesOf = (orderId: string) =>
+      prisma.invoice.findMany({
+        where: { workshop_order_id: orderId },
+        include: { items: { orderBy: { position: 'asc' } } },
+        orderBy: [{ cost_bearer: 'asc' }, { total_net: 'asc' }],
+      });
+    const linksOf = async (orderId: string) =>
+      (await invoicesOf(orderId)).map((invoice) => ({
+        bearer: invoice.cost_bearer,
+        claim: invoice.warranty_claim_id,
+        lines: invoice.items.map((item) => item.warranty_claim_id),
+      }));
+    const issue = (invoiceId: string) =>
+      asAdmin(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
+    const costBearerSummary = (orderId: string) =>
+      asAdmin(
+        api().get(`/api/invoices/workshop-orders/${orderId}/cost-bearers`),
+      ).expect(200);
+
+    /** An order with two warranty damage cases of 100 and 200 EUR, each with its own claim. */
+    async function twoCases() {
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+        { costBearer: 'WARRANTY', unitPrice: 200 },
+      ]);
+      const [first, second] = await linesOf(orderId);
+      return {
+        orderId,
+        claims: [
+          await claimFor(orderId, [first.id]),
+          await claimFor(orderId, [second.id]),
+        ],
+      };
+    }
+
+    /** Puts the order's vehicle on a brand that wants one invoice per claim, or not. */
+    async function brandSetting(orderId: string, invoicePerClaim: boolean) {
+      const name = `Claim Make ${randomUUID().slice(0, 8)}`;
+      const brand = await prisma.brand.create({
+        data: {
+          tenant_id: tenantId,
+          name,
+          normalized_name: name.toLowerCase(),
+          isVehicleMake: true,
+        },
+      });
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      await prisma.vehicle.update({
+        where: { id: order.vehicle_id },
+        data: { make_brand_id: brand.id },
+      });
+      await asAdmin(api().put(`/api/workshop/warranty-settings/${brand.id}`))
+        .send({
+          invoicePerClaim,
+          fields: [{ key: 'causingPart', required: false }],
+          shares: {},
+          maxAmounts: {},
+        })
+        .expect(200);
+    }
+
+    beforeEach(async () => {
+      await setFlag(true);
+      await prisma.costBearerPayer.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+      for (const cost_bearer of ['WARRANTY', 'GOODWILL']) {
+        await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+          .send({ cost_bearer, payer_customer_id: importerId })
+          .expect(200);
+      }
+    });
+
+    it('links a line whose task was on warranty before the claim existed, also after the draft', async () => {
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      expect(
+        (await costBearerSummary(orderId)).body.warranty_lines_without_claim,
+      ).toBe(1);
+      const draft = await createDraft(orderId).expect(201);
+      expect(await linksOf(orderId)).toEqual([
+        { bearer: 'WARRANTY', claim: null, lines: [null] },
+      ]);
+
+      const [line] = await linesOf(orderId);
+      const claimId = await claimFor(orderId, [line.id]);
+      expect(
+        (await costBearerSummary(orderId)).body.warranty_lines_without_claim,
+      ).toBe(0);
+      await issue(draft.body.id);
+
+      expect(await linksOf(orderId)).toEqual([
+        { bearer: 'WARRANTY', claim: claimId, lines: [claimId] },
+      ]);
+    });
+
+    it('issues a warranty line without a claim: the hint does not block', async () => {
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const draft = await createDraft(orderId).expect(201);
+
+      await issue(draft.body.id);
+
+      expect(
+        (await costBearerSummary(orderId)).body.warranty_lines_without_claim,
+      ).toBe(0);
+    });
+
+    it('links a line with its own payer on a task of the customer', async () => {
+      const orderId = await completedOrder([{ unitPrice: 100 }]);
+      const [line] = await linesOf(orderId);
+      await prisma.workshopTaskLineItem.update({
+        where: { id: line.id },
+        data: { cost_bearer: 'WARRANTY' },
+      });
+      const claimId = await claimFor(orderId, [line.id]);
+
+      await createDraft(orderId).expect(201);
+
+      expect(await linksOf(orderId)).toEqual([
+        { bearer: 'WARRANTY', claim: claimId, lines: [claimId] },
+      ]);
+    });
+
+    it('keeps both claims of one payer on one invoice by default', async () => {
+      const { orderId, claims } = await twoCases();
+
+      const draft = await createDraft(orderId).expect(201);
+
+      expect(await linksOf(orderId)).toEqual([
+        { bearer: 'WARRANTY', claim: null, lines: claims },
+      ]);
+      await issue(draft.body.id);
+    });
+
+    it('bills one invoice per claim when the brand asks for it, with the same sum', async () => {
+      const { orderId, claims } = await twoCases();
+      await brandSetting(orderId, true);
+      const summary = await costBearerSummary(orderId);
+      expect(summary.body.groups).toMatchObject([
+        { cost_bearer: 'WARRANTY', total_net: '300.00' },
+      ]);
+
+      await createDraft(orderId).expect(201);
+
+      const invoices = await invoicesOf(orderId);
+      expect(invoices.map((i) => Number(i.total_net))).toEqual([100, 200]);
+      expect(await linksOf(orderId)).toEqual(
+        claims.map((claim) => ({
+          bearer: 'WARRANTY',
+          claim,
+          lines: [claim],
+        })),
+      );
+      await asAdmin(
+        api().patch(`/api/invoices/${invoices[0].id}/regenerate`),
+      ).expect(200);
+      for (const invoice of invoices) await issue(invoice.id);
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('INVOICED');
+    });
+
+    it('creates the discarded draft of one claim again beside the other one', async () => {
+      const { orderId, claims } = await twoCases();
+      await brandSetting(orderId, true);
+      await createDraft(orderId).expect(201);
+      const [first] = await invoicesOf(orderId);
+      await asAdmin(api().delete(`/api/invoices/${first.id}`)).expect(200);
+
+      await createDraft(orderId).expect(201);
+
+      expect((await linksOf(orderId)).map((i) => i.claim)).toEqual(claims);
+    });
+
+    it('bills new work on an own draft after "one invoice per claim" was switched off', async () => {
+      const { orderId, claims } = await twoCases();
+      await brandSetting(orderId, true);
+      await createDraft(orderId).expect(201);
+      const [first] = await invoicesOf(orderId);
+      await asAdmin(api().delete(`/api/invoices/${first.id}`)).expect(200);
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+        include: { vehicle: true },
+      });
+      await prisma.warrantyBrandSetting.deleteMany({
+        where: { brand_id: order.vehicle.make_brand_id! },
+      });
+
+      await createDraft(orderId).expect(201);
+
+      const drafts = await invoicesOf(orderId);
+      expect(drafts.map((i) => [i.claim_group, i.warranty_claim_id])).toEqual([
+        [null, claims[0]],
+        [claims[1], claims[1]],
+      ]);
+      for (const invoice of drafts) await issue(invoice.id);
+    });
+
+    it('splits a shared goodwill line: the payer part has the claim, the customer part none', async () => {
+      const orderId = await completedOrder([{ unitPrice: 100 }]);
+      const [line] = await linesOf(orderId);
+      await prisma.workshopTaskLineItem.update({
+        where: { id: line.id },
+        data: { cost_bearer: 'GOODWILL', customer_share_pct: 40 },
+      });
+      const claimId = await claimFor(orderId, [line.id]);
+
+      const draft = await createDraft(orderId).expect(201);
+
+      expect(await linksOf(orderId)).toEqual([
+        { bearer: 'CUSTOMER', claim: null, lines: [null] },
+        { bearer: 'GOODWILL', claim: claimId, lines: [claimId] },
+      ]);
+      for (const invoice of draft.body.invoices as Array<{ id: string }>) {
+        await issue(invoice.id);
+      }
+      expect((await linksOf(orderId))[0].lines).toEqual([null]);
+    });
+
+    it('fills existing invoice lines only where one claim is possible', async () => {
+      const { orderId, claims } = await twoCases();
+      await createDraft(orderId).expect(201);
+      const [invoice] = await invoicesOf(orderId);
+      await prisma.invoiceItem.updateMany({
+        where: { invoice_id: invoice.id },
+        data: { warranty_claim_id: null },
+      });
+      // The second line also sits in an older, closed claim: which one paid is unknown.
+      const [, second] = await linesOf(orderId);
+      await prisma.warrantyClaim.update({
+        where: { id: claims[1] },
+        data: { status: 'CLOSED' },
+      });
+      await claimFor(orderId, [second.id]);
+      const backfill = readFileSync(migration, 'utf8');
+
+      await prisma.$executeRawUnsafe(
+        backfill.slice(backfill.indexOf('UPDATE "invoice_items"')),
+      );
+
+      expect((await linksOf(orderId))[0].lines).toEqual([claims[0], null]);
     });
   });
 });

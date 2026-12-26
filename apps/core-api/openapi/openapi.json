@@ -58729,6 +58729,11 @@
             "type": "string",
             "nullable": true
           },
+          "warranty_claim_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4656: warranty claim of this line."
+          },
           "description": {
             "type": "string"
           },
@@ -58923,7 +58928,7 @@
           "warranty_claim_id": {
             "type": "string",
             "nullable": true,
-            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+            "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
           },
           "date": {
             "format": "date-time",
@@ -59398,7 +59403,7 @@
           "warranty_claim_id": {
             "type": "string",
             "nullable": true,
-            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+            "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
           },
           "date": {
             "format": "date-time",
@@ -59620,6 +59625,10 @@
             "nullable": true,
             "description": "Net value of internal work: no invoice."
           },
+          "warranty_lines_without_claim": {
+            "type": "number",
+            "description": "AUT-4656: warranty lines not yet on an issued invoice that are in no warranty claim."
+          },
           "recall_tasks_without_payer": {
             "description": "AUT-4590: recall tasks whose cost bearer has no payer set up.",
             "type": "array",
@@ -59632,6 +59641,7 @@
           "split_invoicing",
           "groups",
           "internal_net",
+          "warranty_lines_without_claim",
           "recall_tasks_without_payer"
         ]
       },
@@ -59895,7 +59905,7 @@
           "warranty_claim_id": {
             "type": "string",
             "nullable": true,
-            "description": "Warranty claim shown on WARRANTY/GOODWILL invoices."
+            "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
           },
           "date": {
             "format": "date-time",
@@ -87497,6 +87507,10 @@
         "properties": {
           "dealerNumber": {
             "type": "string"
+          },
+          "invoicePerClaim": {
+            "type": "boolean",
+            "description": "AUT-4656: one warranty invoice per claim; absent or false = one per payer."
           },
           "fields": {
             "description": "In the order of the manufacturer portal.",

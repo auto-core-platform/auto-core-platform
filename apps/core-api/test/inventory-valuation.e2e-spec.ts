@@ -271,6 +271,7 @@ describe('Inventory Valuation (e2e)', () => {
               line_total: new Decimal(300),
               revenue_group_name: null,
               revenue_group_id: null,
+              warranty_claim_id: null,
               accounting_snapshot: null,
               line_kind: null,
               linked_line_id: null,

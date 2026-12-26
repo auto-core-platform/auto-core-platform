@@ -1238,7 +1238,7 @@ describe('invoice-creation.helpers', () => {
         split: {
           costBearer: 'WARRANTY',
           payerCustomerId: 'payer-1',
-          warrantyClaimId: null,
+          claimGroup: null,
         },
       });
 

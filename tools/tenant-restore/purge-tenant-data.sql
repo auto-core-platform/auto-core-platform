@@ -691,6 +691,7 @@ VALUES
   ('invoice_items', 'invoices', 'invoice_id', 'id', 'CASCADE', 'CASCADE'),
   ('invoice_items', 'revenue_groups', 'tenant_id,revenue_group_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('invoice_items', 'warranty_claims', 'tenant_id,warranty_claim_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_items', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'SET NULL', 'CASCADE'),
   ('invoice_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('invoice_write_offs', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),

@@ -27,6 +27,14 @@ export class InvoiceItemResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   sku?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'AUT-4656: warranty claim of this line.',
+  })
+  warranty_claim_id?: string | null;
+
   @ApiProperty()
   description!: string;
 
@@ -219,7 +227,8 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
     type: String,
     required: false,
     nullable: true,
-    description: 'Warranty claim shown on WARRANTY/GOODWILL invoices.',
+    description:
+      'The warranty claim all linked lines of the invoice share; null with several claims (see the items).',
   })
   warranty_claim_id?: string | null;
 
