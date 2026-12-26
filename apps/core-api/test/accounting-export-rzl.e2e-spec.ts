@@ -929,4 +929,105 @@ describe('RZL accounting export (e2e)', () => {
       }
     }
   });
+
+  it('AUT-3274: books the two cost types of one bill on two accounts, the supplier default without a choice', async () => {
+    await openFinancePeriod();
+    // Two years back: no other test of this suite puts records into that month.
+    const month = new Date();
+    month.setUTCDate(1);
+    month.setUTCFullYear(month.getUTCFullYear() - 2);
+    const prefix = month.toISOString().slice(0, 7);
+    const dateFrom = `${prefix}-01`;
+    const dateTo = `${prefix}-28`;
+    const api = () => request(app.getHttpServer());
+    const auth = `Bearer ${authToken}`;
+
+    const stored = await api()
+      .get(`/api/legal-entities/${atEntityId}/accounting-profile`)
+      .set('Authorization', auth)
+      .expect(200);
+    await api()
+      .patch(`/api/legal-entities/${atEntityId}/accounting-profile`)
+      .set('Authorization', auth)
+      .send({
+        expectedVersion: stored.body.version,
+        isEnabled: true,
+        serializerParams: {
+          purchaseExpenseAccount: '5000',
+          purchaseCostTypeAccounts: { RENT: '7400', ENERGY: '7200' },
+          rzl: {
+            firmNumber: 'FN-AT-1',
+            steuercodes: { vat20: '20', vat13: '13', vat10: '10' },
+          },
+        },
+      })
+      .expect(200);
+
+    const vendor = await tenantPrisma.vendor.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Vermieter AUT-3274',
+        account_number: '33274',
+      },
+    });
+    await api()
+      .put(`/api/vendors/${vendor.id}`)
+      .set('Authorization', auth)
+      .send({ defaultCostType: 'RENT' })
+      .expect(200);
+
+    const created = await api()
+      .post('/api/purchase-invoices')
+      .set('Authorization', auth)
+      .send({
+        vendorId: vendor.id,
+        legalEntityId: atEntityId,
+        vendorInvoiceNumber: 'MIETE-3274',
+        invoiceDate: `${prefix}-05`,
+        dueDate: dateTo,
+        items: [
+          { description: 'Miete', quantity: 1, unitPrice: 900 },
+          {
+            description: 'Strom',
+            quantity: 1,
+            unitPrice: 100,
+            costType: 'ENERGY',
+          },
+          {
+            description: 'Sonstiges ohne Kostenart',
+            quantity: 1,
+            unitPrice: 10,
+            costType: null,
+          },
+        ],
+      })
+      .expect(201);
+    await api()
+      .patch(`/api/purchase-invoices/${created.body.id}/post`)
+      .set('Authorization', auth)
+      .send({})
+      .expect(200);
+    await closeFinancePeriod(prisma, tenant.tenantId, dateTo);
+
+    const preview = await previewRzlExport(dateFrom, dateTo).expect(200);
+    const run = await generateRzlExport({
+      legalEntityId: atEntityId,
+      dateFrom,
+      dateTo,
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `rzl-aut3274-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+
+    const file = (await downloadRun(run.body.id)).body as Buffer;
+    const rows = file
+      .toString('latin1')
+      .split('\r\n')
+      .filter((row) => row.includes('MIETE-3274'));
+    expect(rows).toHaveLength(3);
+    for (const account of ['"7400"', '"7200"', '"5000"']) {
+      expect(rows.filter((row) => row.includes(account))).toHaveLength(1);
+    }
+  });
 });

@@ -954,6 +954,52 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(order.bill_to_customer_id).toBe(billTo.id);
   });
 
+  it('AUT-4623: WHEN the car of the request has a leasing company as payer THEN the accepted order bills it and the answer says so', async () => {
+    const plate = 'WLEASE4623';
+    const { id } = await heldRequest({ plateNormalized: plate });
+    const leasing = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Leasing', last_name: 'Bank' },
+    });
+    const driver = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Erika',
+        last_name: 'Beispiel',
+        email: `hold-${id}@example.com`,
+      },
+    });
+    const car = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2022,
+        plate,
+        plate_normalized: plate,
+        customer_id: driver.id,
+      },
+    });
+    await prisma.vehicleParty.create({
+      data: {
+        tenant_id: tenantId,
+        vehicle_id: car.id,
+        customer_id: leasing.id,
+        role: 'LEASING',
+      },
+    });
+
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+
+    expect(res.body).toMatchObject({ billToSource: 'VEHICLE' });
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (res.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+    });
+    expect(order.bill_to_customer_id).toBe(leasing.id);
+  });
+
   async function plateScenario() {
     const { id } = await heldRequest();
     const plateNormalized = `W${id.slice(0, 6).toUpperCase()}`;

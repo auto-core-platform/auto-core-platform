@@ -5,6 +5,7 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
 import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
+import { mockEmptyPayerProposal } from './utils/start-service-mocks'
 
 /** Console errors, page errors and failed requests of the flow (the mocked 4xx/5xx create response is expected). */
 function watchForErrors(page: Page, expectedCreateStatus: number) {
@@ -51,6 +52,7 @@ async function openStartService(page: Page, createStatus: number, createBody: un
   await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, [])
   await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
   await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
+  await mockEmptyPayerProposal(page)
   await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
   await mockJson(page, '/api/me/sites', [])

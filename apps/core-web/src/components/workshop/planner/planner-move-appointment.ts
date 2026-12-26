@@ -23,5 +23,10 @@ export function plannerMoveTarget(booking: PlannerBooking): MoveAppointmentTarge
     startIso: booking.scheduledStartAt,
     endIso: booking.scheduledEndAt,
     customerName: booking.customer?.displayName ?? null,
+    bring: {
+      bringAt: booking.bringAt ?? '',
+      customerWaits: booking.customerWaits ?? false,
+      keyDrop: booking.keyDrop ?? false,
+    },
   }
 }

@@ -98,6 +98,7 @@
     "ledgerDate": "Date",
     "ledgerReceipt": "Document",
     "ledgerTotal": "Cost basis",
+    "ledgerPurchaseGroup": "Purchase {{number}}",
     "ledgerTypes": {
       "PURCHASE": "Purchase",
       "WORKSHOP_COST": "Workshop cost",
@@ -306,6 +307,20 @@
     "totalsLine_other": "{{count}} sales · Gross margin {{margin}} · Net {{net}}"
   },
   "sale": {
+    "contractDateMissing": "Contract date missing",
+    "correction": {
+      "recordHandover": "Record handover",
+      "correct": "Correct warranty",
+      "reason": "Reason",
+      "reasonRequired": "Enter a reason",
+      "handoverRequired": "Enter the handover date",
+      "contractRequired": "Enter the contract date",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Saved",
+      "failed": "Saving failed",
+      "handoverReason": "Handover recorded after invoice"
+    },
     "cancel": {
       "action": "Cancel sale",
       "title": "Cancel sale {{saleNumber}}",

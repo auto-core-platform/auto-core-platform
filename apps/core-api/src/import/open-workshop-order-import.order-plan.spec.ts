@@ -46,6 +46,7 @@ function context(overrides: Partial<OrderPlanContext> = {}): OrderPlanContext {
       ['MAIN', { id: 's-1', is_active: true, timezone: 'Europe/Vienna' }],
     ]),
     liveOrders: new Map(),
+    storedPayers: { parties: new Map(), names: new Map() },
     seenExternalIds: new Map(),
     ...overrides,
   };
@@ -135,6 +136,28 @@ describe('planOpenOrderRow', () => {
       'IMPORT_ORDER_CUSTOMER_MISSING',
       'IMPORT_ORDER_VEHICLE_MISSING',
     ]);
+  });
+
+  it('AUT-4623: names the payer ACP would take when the file names none', () => {
+    const storedPayers = {
+      parties: new Map(),
+      names: new Map([['c-2', 'Beta Leasing GmbH']]),
+    };
+    const customers = new Map([
+      ['C001', customer('c-1', { default_bill_to_customer_id: 'c-2' })],
+      ['C002', customer('c-2')],
+    ]);
+    expect(plan({}, context({ customers, storedPayers })).warnings).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_ORDER_PAYER_INFERRED',
+        params: { payerName: 'Beta Leasing GmbH' },
+      }),
+    ]);
+    const named = plan(
+      { bill_to_external_id: 'C001' },
+      context({ customers, storedPayers }),
+    );
+    expect(named.codes).toEqual([]);
   });
 
   it('reports an incomplete address once when the customer pays', () => {

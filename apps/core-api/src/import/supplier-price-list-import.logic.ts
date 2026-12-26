@@ -6,6 +6,8 @@ import {
   retailFromCost,
   type MarginRuleItem,
 } from '../margin-rule/retail-from-cost.util.js';
+import type { TaxRateResolver } from '../margin-rule/margin-tax-rate.js';
+import { rrpPrices } from './supplier-price-list-rrp.js';
 import {
   CATALOG_ITEM_NAME_MAX_LENGTH,
   CATALOG_ITEM_SKU_MAX_LENGTH,
@@ -43,6 +45,8 @@ export type SupplierPriceListMatchContext = {
   catalogItemById?: Map<string, SupplierPriceListCatalogItem>;
   brandByName?: Map<string, { id: number; name: string }>;
   marginRules?: MarginRuleItem[];
+  /** VAT rate by revenue group; without it prices are treated as VAT free. */
+  taxRateFor?: TaxRateResolver;
   priceJumpThresholdPercent?: number;
   articleNoSeenInFile?: Map<string, number>;
   /** Brands whose parts have another main supplier than the importing one. */
@@ -314,6 +318,7 @@ export function planSupplierPriceListDryRunRow(
       { rowNo, row, item: matchedItem, matchMethod },
       context,
       rowWarnings,
+      options,
     );
   }
 
@@ -329,9 +334,12 @@ export function planSupplierPriceListDryRunRow(
   const newCost = Math.round(row.cost_price * 100) / 100;
 
   const marginRules = context.marginRules ?? [];
+  const rrp = rrpPrices(row.rrp, revenueGroupId, context, options);
   const calculatedRetail = retailFromCost(newCost, row.rrp, marginRules, {
     brandId,
     revenueGroupId,
+    taxRatePercent: rrp.taxRate,
+    rrpIsNet: options?.rrp_is_net,
   });
 
   let newRetail: number;
@@ -359,10 +367,7 @@ export function planSupplierPriceListDryRunRow(
         });
       }
     } else {
-      newRetail =
-        row.rrp != null && row.rrp > 0
-          ? Math.round(row.rrp * 100) / 100
-          : newCost;
+      newRetail = rrp.net ?? newCost;
       if (rrpMissingForRule) {
         rowWarnings.push({
           code: IMPORT_ERROR_CODES.RRP_MISSING_FOR_MARGIN_RULE,
@@ -466,7 +471,7 @@ export function planSupplierPriceListDryRunRow(
     brand_id: brandId,
     cost_price: newCost,
     retail_price: newRetail,
-    rrp: row.rrp,
+    rrp: rrp.gross,
     unit: row.unit,
     old_cost_price: oldCost,
     old_retail_price: oldRetail,

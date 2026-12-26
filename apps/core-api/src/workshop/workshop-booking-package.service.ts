@@ -24,6 +24,8 @@ import {
   validateCreateOrderInput,
   validateCreatePrerequisites,
 } from './workshop-intake-create.helpers.js';
+import { checkPayerBlock } from './workshop-payer-block.helpers.js';
+import { resolveOrderPayer, type PayerSource } from './workshop-order-payer.js';
 import { executeCreateOrder } from './workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from './workshop-intake-number.helpers.js';
 import { normalizeWorkshopBookingPackage } from './workshop-booking-package.schema.js';
@@ -42,6 +44,8 @@ export type WorkshopBookingPackageResult = {
   entityId: string;
   workshop_order_id: string;
   loaner_booking_id?: string;
+  /** AUT-4623: where the payer of the booked order comes from. */
+  bill_to_source: PayerSource;
 };
 
 @Injectable()
@@ -118,6 +122,8 @@ export class WorkshopBookingPackageService {
       scheduledEndAt: packageInput.scheduledEndAt,
       notes: packageInput.notes,
       reportedIssue: packageInput.reportedIssue,
+      // AUT-4622: an approved proposal has no dialog that could ask about a full quarter hour.
+      allowBringOverLimit: true,
     };
 
     const siteId = await authorizeAndResolveCreateSite(
@@ -166,7 +172,7 @@ export class WorkshopBookingPackageService {
 
     const purpose = dto.purpose ?? WorkshopOrderPurpose.CUSTOMER_REPAIR;
     validateCreateOrderInput(dto, true);
-    await validateCreatePrerequisites(
+    const { customer } = await validateCreatePrerequisites(
       this.prisma,
       tenantId,
       dto,
@@ -175,7 +181,17 @@ export class WorkshopBookingPackageService {
     );
 
     const outcome = await this.prisma.$transaction(async (tx) => {
+      // A package names no payer, so the stored one applies (AUT-4623).
+      const payer = await resolveOrderPayer(tx, tenantId, dto, customer);
+      // AUT-4624: a blocked payer is refused; a package carries no exception.
+      await checkPayerBlock({
+        db: tx,
+        tenantId,
+        payerId: payer.billToCustomerId,
+        customerId: dto.customerId,
+      });
       const order = await executeCreateOrder({
+        billToCustomerId: payer.billToCustomerId,
         tx,
         tenantId,
         siteId,
@@ -227,13 +243,14 @@ export class WorkshopBookingPackageService {
         }
       }
 
-      return { orderId: order.id, loanerBookingId };
+      return { orderId: order.id, loanerBookingId, source: payer.source };
     });
 
     return {
       id: outcome.orderId,
       entityId: outcome.orderId,
       workshop_order_id: outcome.orderId,
+      bill_to_source: outcome.source,
       ...(outcome.loanerBookingId
         ? { loaner_booking_id: outcome.loanerBookingId }
         : {}),

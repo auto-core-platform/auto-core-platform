@@ -185,6 +185,42 @@ describe('Legacy document import and read API (e2e)', () => {
     ]);
   });
 
+  it('stores negative totals exactly and warns about the sign (AUT-4310)', async () => {
+    const amounts = { net: '-100.00', vat: '-20.00', gross: '-120.00' };
+    const record = legacyDocRecord({
+      net_total: amounts.net,
+      vat_total: amounts.vat,
+      gross_total: amounts.gross,
+      vat_breakdown: JSON.stringify([
+        { tax_code: 'VAT20', vat_rate: '20.00', vat_note: null, ...amounts },
+      ]),
+    });
+    // Written by hand: serializeCsv prefixes a minus with a quote character against CSV injection.
+    const headers = Object.keys(LEGACY_DOC_MAPPING);
+    const cells = headers.map(
+      (header) => `"${(record[header] ?? '').replaceAll('"', '""')}"`,
+    );
+    const job = await docs.dryRun(
+      Buffer.from(`${headers.join(';')}\n${cells.join(';')}\n`, 'utf8'),
+    );
+    expect(job.totals).toMatchObject({ create: 1, error: 0 });
+    const [row] = await docs.rowsOf(job.id);
+    expect(row.warnings).toContainEqual(
+      expect.objectContaining({ code: 'IMPORT_LEGACY_NEGATIVE_TOTAL' }),
+    );
+    await docs.applyJob(job.id);
+    const stored = await suite.prisma.legacyDocument.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, external_id: 'H001' },
+    });
+    expect(
+      [stored.net_total, stored.vat_total, stored.gross_total].map((v) =>
+        v.toFixed(2),
+      ),
+    ).toEqual(['-100.00', '-20.00', '-120.00']);
+    const detail = await get(`/legacy-documents/${stored.id}`).expect(200);
+    expect(detail.body.gross_total).toBe('-120.00');
+  });
+
   it('warns and stores unknown references unlinked', async () => {
     const job = await docs.dryRun([legacyDocRecord()]);
     const rows = await docs.rowsOf(job.id);

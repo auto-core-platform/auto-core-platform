@@ -44,6 +44,7 @@ import { AccountingMappingRulesList } from './legal-entities/accounting-mapping-
 import {
   AccountingSystemFields,
   PurchaseExpenseAccountField,
+  PurchaseCostTypeAccountFields,
   StockAdjustmentAccountFields, VehiclePurchaseAccountFields,
 } from './legal-entities/accounting-profile-fields'
 import { CustomerPaymentFields } from './legal-entities/customer-payment-fields'
@@ -358,13 +359,25 @@ export function LegalEntityAccountingProfileForm({
       )}
 
       {supportsPurchaseExpenseAccount(form.profileCode, entity.country_iso) ? (
-        <PurchaseExpenseAccountField
-          value={form.purchaseExpenseAccount}
-          errors={fieldErrors}
-          onChange={(purchaseExpenseAccount) =>
-            updateForm((current) => ({ ...current, purchaseExpenseAccount }))
-          }
-        />
+        <>
+          <PurchaseExpenseAccountField
+            value={form.purchaseExpenseAccount}
+            errors={fieldErrors}
+            onChange={(purchaseExpenseAccount) =>
+              updateForm((current) => ({ ...current, purchaseExpenseAccount }))
+            }
+          />
+          <PurchaseCostTypeAccountFields
+            values={form.purchaseCostTypeAccounts}
+            errors={fieldErrors}
+            onChange={(patch) =>
+              updateForm((current) => ({
+                ...current,
+                purchaseCostTypeAccounts: { ...current.purchaseCostTypeAccounts, ...patch },
+              }))
+            }
+          />
+        </>
       ) : null}
 
       <RoundingAccountFields

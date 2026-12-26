@@ -98,8 +98,8 @@
     "poNumber": "Bestell-Nr.",
     "vendorArticleNo": "Lieferanten-Artikelnr.",
     "catalogItem": "Katalogartikel",
-    "lastCost": "Letzter EK",
-    "lastRrp": "Letzter UVP",
+    "lastCost": "Letzter EK netto",
+    "lastRrp": "Letzte UVP brutto",
     "creditQty": "Gutschriftmenge",
     "taxCode": "Steuerkennz.",
     "exportTaxRate": "Export-Steuersatz",
@@ -827,7 +827,7 @@
       "otherBrandHint": "Bestellbar bei {{vendors}}",
       "otherBrandNoVendor": "Kein Lieferant für {{brand}}",
       "partsGroup": "Teile",
-      "unitCostLabel": "EK {{price}}",
+      "unitCostLabel": "EK netto {{price}}",
       "unitCostMissing": "EK fehlt",
       "qtyPlaceholder": "Menge",
       "addButton": "+ Hinzufügen",
@@ -1060,11 +1060,11 @@
       "wrongHint": "Nicht als {{part}} buchen und zurücksenden. Die Position bleibt offen.",
       "units": "Menge {{part}}, die ersetzt wird",
       "perUnit": "Stück je altem Teil",
-      "unitCost": "EK-Preis",
+      "unitCost": "EK-Preis netto",
       "newArticle": "Neuer Artikel",
       "name": "Bezeichnung",
-      "listPrice": "Listenpreis",
-      "salesPrice": "VK-Preis",
+      "listPrice": "Listenpreis netto",
+      "salesPrice": "VK-Preis netto",
       "addPart": "Weiteres Teil",
       "alsoReplaces": "Ersetzt außerdem",
       "unitsOf": "Menge {{part}}",
@@ -1196,7 +1196,7 @@
         "depositReturn": "Pfand retour",
         "discount": "Rabatt"
       },
-      "suggestionCost": "EK {{amount}}",
+      "suggestionCost": "EK netto {{amount}}",
       "suggestionCostUnknown": "EK unbekannt",
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
@@ -1403,6 +1403,16 @@
       "complaintTitle": "Berechnete Ware fehlt noch",
       "openComplaint": "Reklamation eröffnen",
       "chooseComplaint": "Reklamation wählen"
+    },
+    "costType": {
+      "label": "Kostenart",
+      "none": "Keine Kostenart",
+      "PARTS": "Ersatzteile",
+      "FREIGHT": "Fracht",
+      "RENT": "Miete",
+      "ENERGY": "Energie",
+      "EXTERNAL_SERVICE": "Fremdleistung",
+      "OTHER": "Sonstiges"
     }
   },
   "vendors": {
@@ -1610,6 +1620,12 @@
         "loadFailed": "Neue Werte nicht geladen. Seite neu laden.",
         "mergedHint": "Zusammengeführt. Prüfen und erneut speichern.",
         "noChanges": "Keine Änderungen"
+      },
+      "costType": {
+        "title": "Standard-Kostenart",
+        "save": "Speichern",
+        "saved": "Kostenart gespeichert",
+        "saveFailed": "Kostenart nicht gespeichert"
       }
     },
     "dialog": {

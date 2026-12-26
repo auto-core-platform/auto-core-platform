@@ -101,6 +101,40 @@ describe('AUT-1541: purchase expense account', () => {
   });
 });
 
+describe('AUT-3274: accounts per cost type', () => {
+  const stored = { purchaseCostTypeAccounts: { RENT: '7400' } };
+
+  it('keeps set accounts through merge and storage and drops unset ones', () => {
+    const parsed = parseAccountingProfileSerializerParams({
+      purchaseCostTypeAccounts: { RENT: '7400', ENERGY: null },
+    });
+    expect(parsed).toEqual(stored);
+    expect(serializeAccountingProfileSerializerParams(parsed)).toEqual(stored);
+    expect(mergeAccountingProfileSerializerParams(stored, {})).toEqual(stored);
+  });
+
+  it('replaces the stored map and clears it with an empty one', () => {
+    expect(
+      mergeAccountingProfileSerializerParams(stored, {
+        purchaseCostTypeAccounts: { ENERGY: '7200' },
+      }),
+    ).toEqual({ purchaseCostTypeAccounts: { ENERGY: '7200' } });
+    expect(
+      mergeAccountingProfileSerializerParams(stored, {
+        purchaseCostTypeAccounts: {},
+      }),
+    ).toEqual({});
+  });
+
+  it('rejects an account that is not 1 to 9 digits', () => {
+    expect(() =>
+      parseAccountingProfileSerializerParams({
+        purchaseCostTypeAccounts: { RENT: '74-00' },
+      }),
+    ).toThrow(BadRequestException);
+  });
+});
+
 describe('AUT-2885: DATEV purchase tax keys and third-country expense account', () => {
   it('resolves suggested defaults (19/18/94/91) when unset, preserves explicit null when cleared, and allows custom keys', () => {
     expect(resolveDatevPurchaseTaxKeys({})).toEqual({

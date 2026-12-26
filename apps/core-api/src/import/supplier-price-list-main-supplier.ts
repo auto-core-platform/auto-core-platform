@@ -3,6 +3,7 @@ import type {
   SupplierPriceListCatalogItem,
   SupplierPriceListMatchContext,
 } from './supplier-price-list-import.logic.js';
+import { rrpPrices } from './supplier-price-list-rrp.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -130,14 +131,16 @@ export function planSupplierOfferRow(
   },
   context: SupplierPriceListMatchContext,
   warnings: ImportRowIssue[],
+  options?: ImportJobOptions,
 ): DryRunRowResult {
   const { row, item } = match;
   const articleNo = row.supplier_article_no.trim();
   const cost = Math.round(row.cost_price * 100) / 100;
   const offers = context.offerByVendorArticleNo;
+  const rrp = rrpPrices(row.rrp, item.revenue_group_id, context, options);
   const unchanged = offerUnchanged(
     offers?.get(articleNo) ?? offers?.get(articleNo.toUpperCase()),
-    { catalog_item_id: item.id, last_cost: cost, last_rrp: row.rrp },
+    { catalog_item_id: item.id, last_cost: cost, last_rrp: rrp.gross },
   );
   return {
     row_no: match.rowNo,
@@ -154,7 +157,7 @@ export function planSupplierOfferRow(
       brand_id: item.brand_id ?? null,
       cost_price: cost,
       retail_price: item.retail_price,
-      rrp: row.rrp,
+      rrp: rrp.gross,
       unit: row.unit,
       old_cost_price: item.cost_price,
       old_retail_price: item.retail_price,

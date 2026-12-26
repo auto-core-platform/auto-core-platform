@@ -478,6 +478,7 @@ export class PurchaseInvoiceLifecycleService {
               tax_rate: line.tax_rate,
               tax_code: line.tax_code,
               export_tax_rate: line.export_tax_rate,
+              cost_type: line.cost_type,
               line_total: new Prisma.Decimal(line.line_total).neg(),
             })),
           },

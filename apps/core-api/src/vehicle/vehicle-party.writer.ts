@@ -188,6 +188,54 @@ export async function addPartyInTx(
   return insertLockedParty(tx, ctx, vehicleId, input);
 }
 
+/**
+ * AUT-4623 "for all future orders": makes this customer the BILL_TO of the car from today. The running BILL_TO ends
+ * today; one that started today has no day left to run, so it is re-pointed. BILL_TO outranks LEASING, so the lease
+ * stays on the car. Orders are never touched.
+ */
+export async function setVehiclePayerInTx(
+  tx: Prisma.TransactionClient,
+  ctx: PartyWriteContext,
+  vehicleId: string,
+  customerId: string,
+): Promise<VehicleParty> {
+  await lockVehicleForPartyWrite(tx, ctx.tenantId, vehicleId);
+  await assertCustomerInTenant(tx, ctx.tenantId, customerId);
+  const active = (await loadTimeline(tx, ctx.tenantId, vehicleId)).find(
+    (row) =>
+      row.role === VehiclePartyRole.BILL_TO &&
+      isActiveOn(toPartyInterval(row), ctx.today),
+  );
+  if (active?.customer_id === customerId) {
+    return active;
+  }
+  if (active && (dateToDay(active.valid_from) ?? '') >= ctx.today) {
+    return tx.vehicleParty.update({
+      where: { tenant_id_id: { tenant_id: ctx.tenantId, id: active.id } },
+      data: {
+        customer_id: customerId,
+        valid_to: null,
+        notes: null,
+        source: VehicleRecordSource.MANUAL,
+      },
+    });
+  }
+  if (active) {
+    await tx.vehicleParty.update({
+      where: { tenant_id_id: { tenant_id: ctx.tenantId, id: active.id } },
+      data: { valid_to: dayToDate(ctx.today) },
+    });
+  }
+  return insertLockedParty(tx, ctx, vehicleId, {
+    customer_id: customerId,
+    role: VehiclePartyRole.BILL_TO,
+    valid_from: ctx.today,
+    valid_to: null,
+    notes: null,
+    source: VehicleRecordSource.MANUAL,
+  });
+}
+
 /** Ends an open-ended party. Ending the owner never clears the main contact. */
 export async function endPartyInTx(
   tx: Prisma.TransactionClient,

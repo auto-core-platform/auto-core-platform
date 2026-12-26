@@ -7,6 +7,7 @@ import { MarginRoundingStrategy, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toMarginRuleItems } from './margin-rule-items.js';
 import { calculateRetail } from './retail-from-cost.util.js';
+import { loadTaxRateResolver } from './margin-tax-rate.js';
 import {
   RetailSuggestionQueryDto,
   RetailSuggestionResponseDto,
@@ -86,9 +87,13 @@ export class MarginRuleService {
       orderBy: MARGIN_RULE_ORDER,
     });
     const items = toMarginRuleItems(rules);
+    const taxRate = (await loadTaxRateResolver(this.prisma, tenantId))(
+      dto.revenue_group_id,
+    );
     const calc = calculateRetail(dto.cost, dto.rrp, items, {
       brandId: dto.brand_id ?? null,
       revenueGroupId: dto.revenue_group_id ?? null,
+      taxRatePercent: taxRate,
     });
     const matched = rules.find((rule) => rule.id === calc.rule?.id) ?? null;
     return {
@@ -100,8 +105,11 @@ export class MarginRuleService {
       markup_percent:
         calc.basis === 'COST' ? (calc.rule?.markup_percent ?? 0) : null,
       raw_price: calc.rawPrice,
+      raw_price_gross: calc.rawGross,
+      tax_rate: taxRate,
       rounding: calc.rule?.rounding ?? null,
       retail_price: calc.retail,
+      retail_price_gross: calc.retailGross,
     };
   }
 
@@ -116,7 +124,11 @@ export class MarginRuleService {
     });
     const items = toMarginRuleItems(rules);
     const context = await this.suggestionContext(query, tenantId);
-    const calc = calculateRetail(query.cost_price, null, items, context);
+    const taxRateFor = await loadTaxRateResolver(this.prisma, tenantId);
+    const calc = calculateRetail(query.cost_price, null, items, {
+      ...context,
+      taxRatePercent: taxRateFor(context.revenueGroupId),
+    });
     const ruleName =
       rules.find((rule) => rule.id === calc.rule?.id)?.name ?? null;
     return {

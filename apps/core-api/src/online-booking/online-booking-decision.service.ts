@@ -42,12 +42,11 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
-import {
-  resolveCreateBillToCustomerId,
-  validateCreatePrerequisites,
-} from '../workshop/workshop-intake-create.helpers.js';
+import { validateCreatePrerequisites } from '../workshop/workshop-intake-create.helpers.js';
+import { resolveOrderPayer } from '../workshop/workshop-order-payer.js';
 import { LIVE_ORDER_STATUSES } from '../workshop/workshop-intake-query.helpers.js';
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
+import { effectiveBringAt } from '../workshop/workshop-bring-time.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
 import {
@@ -729,6 +728,8 @@ export class OnlineBookingDecisionService {
         scheduledEndAt: request.scheduled_end_at.toISOString(),
         reportedIssue: request.message ?? undefined,
         callbackPhone: undefined as string | undefined,
+        allowBringOverLimit: dto.allowBringOverLimit,
+        bringAt: dto.bringAt,
       };
       const { customer } = await validateCreatePrerequisites(
         tx,
@@ -754,17 +755,17 @@ export class OnlineBookingDecisionService {
       if (dto.savePhoneToCustomer && newPhone && customer) {
         await this.saveCustomerPhone(tx, tenantId, customer, newPhone);
       }
-      const billToCustomerId = await resolveCreateBillToCustomerId(
+      const payer = await resolveOrderPayer(
         tx,
         tenantId,
-        { billToCustomerId: undefined },
+        { vehicleId },
         customer,
       );
       // AUT-4624: as for the customer, no exception on accept.
       await checkPayerBlock({
         db: tx,
         tenantId,
-        payerId: billToCustomerId,
+        payerId: payer.billToCustomerId,
         customerId,
       });
       const order = await this.createOrder(
@@ -772,7 +773,7 @@ export class OnlineBookingDecisionService {
         tenantId,
         siteId,
         createDto,
-        billToCustomerId,
+        payer.billToCustomerId,
       );
       await tx.workshopOrder.updateMany({
         where: { id: order.id, tenant_id: tenantId, site_id: siteId },
@@ -785,11 +786,17 @@ export class OnlineBookingDecisionService {
         request.appointment_type_id,
       );
       const mail = await this.notifications.enqueueAcceptedInTx(tx, {
+        bringAt: order.bring_at ?? undefined,
         tenantId,
         siteId,
         requestId: request.id,
       });
-      return { orderId: order.id, orderNumber: order.order_number, mail };
+      return {
+        orderId: order.id,
+        orderNumber: order.order_number,
+        billToSource: payer.source,
+        mail,
+      };
     });
     await this.notifications.wakeUp(outcome.mail, tenantId);
     return {
@@ -797,6 +804,9 @@ export class OnlineBookingDecisionService {
       status: 'ACCEPTED',
       orderId: outcome.orderId,
       orderNumber: outcome.orderNumber,
+      ...('billToSource' in outcome
+        ? { billToSource: outcome.billToSource }
+        : {}),
     };
   }
 
@@ -834,6 +844,7 @@ export class OnlineBookingDecisionService {
         order_number: true,
         notes: true,
         scheduled_start_at: true,
+        bring_at: true,
         callback_phone: true,
         customer: {
           select: {
@@ -884,7 +895,10 @@ export class OnlineBookingDecisionService {
         // An appointment that has passed is not announced; the time is then still to be agreed.
         appointmentAt:
           order.scheduled_start_at && order.scheduled_start_at > now
-            ? order.scheduled_start_at
+            ? effectiveBringAt({
+                bring_at: order.bring_at,
+                scheduled_start_at: order.scheduled_start_at,
+              })
             : null,
         wishAt,
       },

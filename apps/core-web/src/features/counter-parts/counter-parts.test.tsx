@@ -209,7 +209,7 @@ describe('counter demand and pickups (AUT-4512)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Filter auswählen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Auswahl bestellen' }))
     const dialog = within(screen.getByRole('dialog'))
-    expect((dialog.getByRole('textbox', { name: 'EK je Einheit: Filter' }) as HTMLInputElement).value).toBe('8,5')
+    expect((dialog.getByRole('textbox', { name: 'EK netto je Einheit: Filter' }) as HTMLInputElement).value).toBe('8,5')
     expect(dialog.getAllByText(/2 Stk\./)).toHaveLength(2)
     // Only one vendor carries the parts, so it is preselected and nothing is missing.
     expect(dialog.getByRole('combobox', { name: 'Lieferant' }).textContent).toContain('Teile Müller')

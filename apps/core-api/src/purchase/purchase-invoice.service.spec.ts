@@ -711,6 +711,95 @@ describe('PurchaseInvoiceService', () => {
     });
   });
 
+  describe('AUT-3274: cost type of a bill line', () => {
+    const head = {
+      vendorId: 'vendor-1',
+      vendorInvoiceNumber: 'MIETE-3274',
+      invoiceDate: '2026-09-01',
+      dueDate: '2026-09-30',
+    };
+    const rent = { description: 'Miete', quantity: 1, unitPrice: 900 };
+
+    beforeEach(() => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'vendor-1',
+        default_cost_type: 'RENT',
+      });
+      mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([
+        {
+          id: 'poi-1',
+          quantity_received: 10,
+          quantity_invoiced: 0,
+          purchase_order: { vendor_id: 'vendor-1' },
+        },
+      ]);
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-1',
+        lines: [],
+      });
+    });
+
+    it('presets the supplier default, keeps an explicit choice and books order lines as parts', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+
+      await service.create({
+        ...head,
+        items: [
+          rent,
+          { ...rent, description: 'Strom', costType: 'ENERGY' },
+          { ...rent, description: 'Ohne', costType: null },
+          {
+            ...rent,
+            purchaseOrderItemId: 'poi-1',
+            description: 'Teil',
+            costType: 'RENT',
+          },
+        ],
+      });
+
+      expect(mockPrisma.vendor.findFirst).toHaveBeenCalledWith({
+        where: { id: 'vendor-1', tenant_id: 'tenant-1' },
+      });
+      const lines =
+        mockPrisma.purchaseInvoice.create.mock.calls[0][0].data.lines.create;
+      expect(
+        lines.map((line: { cost_type?: string }) => line.cost_type),
+      ).toEqual(['RENT', 'ENERGY', undefined, 'PARTS']);
+    });
+
+    async function updateDraftOfVendor(storedVendorId: string) {
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseInvoice.findFirst
+        .mockResolvedValueOnce({
+          id: 'inv-1',
+          vendor_id: storedVendorId,
+          lines: [
+            {
+              purchase_order_item_id: null,
+              description: 'Miete',
+              quantity: 1,
+              export_tax_rate: null,
+              cost_type: null,
+            },
+          ],
+        })
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'inv-1', lines: [] });
+
+      await service.update('inv-1', { ...head, items: [rent] });
+
+      return mockPrisma.purchaseInvoiceLine.createMany.mock.calls[0][0].data[0];
+    }
+
+    it('keeps a stored "no cost type" when an update omits the field', async () => {
+      expect((await updateDraftOfVendor('vendor-1')).cost_type).toBeUndefined();
+    });
+
+    it('takes the new supplier default when the supplier changes', async () => {
+      expect((await updateDraftOfVendor('vendor-old')).cost_type).toBe('RENT');
+    });
+  });
+
   it('AUT-2885: an update that omits exportTaxRate saves the stored 7 % on the replaced line', async () => {
     mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
     mockPrisma.site.findFirst.mockResolvedValue({

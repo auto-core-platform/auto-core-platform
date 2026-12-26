@@ -41,6 +41,7 @@ import {
 } from './workshop-domain-event.helpers.js';
 import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
+import { planNewOrderBringTime } from './workshop-bring-plan.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -77,6 +78,7 @@ export interface InsertWorkshopOrderParams {
     | null;
   orderNumber: string;
   billToCustomerId?: string | null;
+  bringColumns?: Awaited<ReturnType<typeof planNewOrderBringTime>>;
 }
 
 export async function assertNoLiveOrderForVehicle(
@@ -359,6 +361,7 @@ export async function insertWorkshopOrder(
       notes: dto.notes,
       ...intakeCommitmentData(dto),
       ...resolveOrderScheduleFields(booked, dto),
+      ...params.bringColumns,
     },
     include: ORDER_WITH_RELATIONS,
   });
@@ -483,6 +486,15 @@ export async function executeCreateOrder(
     ? await resolveScheduledSlot(tx, tenantId, siteId, dto, scheduleService)
     : null;
 
+  const bringColumns = await planNewOrderBringTime({
+    tx,
+    tenantId,
+    siteId,
+    purpose,
+    booked,
+    request: dto,
+  });
+
   const orderNumber = await generateOrderNumber(tx);
   const order = await insertWorkshopOrder({
     tx,
@@ -493,6 +505,7 @@ export async function executeCreateOrder(
     booked,
     orderNumber,
     billToCustomerId,
+    bringColumns,
   });
   if (!isScheduled) {
     await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);

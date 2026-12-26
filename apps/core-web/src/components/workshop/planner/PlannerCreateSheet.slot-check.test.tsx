@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,6 +49,7 @@ const saveButtons = () => screen.getAllByRole('button', { name: copy.createButto
 
 describe('PlannerCreateSheet while the chosen dates are checked (AUT-4119)', () => {
   beforeEach(() => {
+    vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
     vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({
       data: { mechanics: [], bays: [] },
     } as unknown as ReturnType<typeof workshopApi.useWorkshopResources>)
@@ -80,5 +81,36 @@ describe('PlannerCreateSheet while the chosen dates are checked (AUT-4119)', () 
 
     expect(screen.getByTestId('planner-slot-unchecked')).toHaveTextContent(copy.slotCheck.tooLong)
     for (const button of saveButtons()) expect(button).toBeEnabled()
+  })
+})
+
+describe('PlannerCreateSheet payer at booking (AUT-4623)', () => {
+  const createOrder = vi.fn()
+
+  beforeEach(() => {
+    createOrder.mockReset().mockResolvedValue({ id: 'wo-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    vi.mocked(workshopApi.usePayerProposal).mockReturnValue({
+      isError: false,
+      data: {
+        proposed_customer_id: 'leasing',
+        source: 'VEHICLE',
+        vehicle_payer: { customer_id: 'leasing', name: 'Leasing GmbH', missing_fields: [], role: 'LEASING' },
+        customer_default: null,
+        expired: null,
+      },
+    } as never)
+  })
+
+  afterEach(cleanup)
+
+  it('WHEN the car has a leasing payer THEN the sheet names it before saving and sends the pick of the user', async () => {
+    renderSheet('ready')
+
+    expect(screen.getByTestId('order-payer-current')).toHaveTextContent('Leasing GmbH')
+    fireEvent.click(screen.getByRole('radio', { name: deWorkshop.payer.customerPays }))
+    fireEvent.click(saveButtons()[0])
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ billToCustomerId: null })))
   })
 })
