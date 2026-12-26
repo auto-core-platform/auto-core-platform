@@ -28,6 +28,7 @@ import {
   proposeCoreLines,
   syncLinkedCoreLines,
 } from '../workshop/workshop-core-lines.js';
+import { replaceCoreLines } from './purchase-replacement.core-lines.js';
 
 export const DEMAND_ITEM_INCLUDE = {
   parts_reservation: {
@@ -358,9 +359,15 @@ async function retargetWorkshopLine(
       replacement_list_price: price.listPrice,
     },
   });
+  const coreLines = await replaceCoreLines(params.tx, params.tenantId, line.id);
   params.snapshot.workshopLines.push({
     id: line.id,
-    before: lineValues(line),
+    before: {
+      ...lineValues(line),
+      line_kind: line.line_kind,
+      core_value_net: line.core_value_net?.toString() ?? null,
+    },
+    coreLines,
     after: {
       catalog_item_id: part.article.id,
       quantity: input.quantity.toString(),

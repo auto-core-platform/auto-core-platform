@@ -26,6 +26,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       findFirstOrThrow: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     workshopTaskLineItem: {
+      findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     workshopTask: {
@@ -42,6 +43,7 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
     tx.storageLocation.findFirst.mockResolvedValue({ id: 'bin-1' });
     tx.partsReservation.updateMany.mockResolvedValue({ count: 1 });
     tx.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
+    tx.workshopTaskLineItem.findMany.mockResolvedValue([]);
     tx.workshopTask.updateMany.mockResolvedValue({ count: 1 });
     ledger.recordTransactions.mockResolvedValue([]);
   });
@@ -71,6 +73,19 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
           quantity_returned: new Prisma.Decimal(1),
         },
       ]);
+
+    // AUT-644: the deposit of the part, read after the line took its new quantity.
+    tx.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'core-1',
+        line_kind: 'CORE_CHARGE',
+        tax_rate: new Prisma.Decimal(20),
+        linked_line: {
+          quantity: new Prisma.Decimal(1),
+          tax_rate: new Prisma.Decimal(20),
+        },
+      },
+    ]);
 
     const result = await returnStagedLineQuantity(tx as never, {
       tenantId: 'tenant-1',
@@ -124,6 +139,10 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
         quantity: new Prisma.Decimal(1),
         part_execution_status: WorkshopPartLineExecutionStatus.STAGED,
       },
+    });
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { id: 'core-1', tenant_id: 'tenant-1' },
+      data: expect.objectContaining({ quantity: new Prisma.Decimal(1) }),
     });
   });
 

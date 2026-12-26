@@ -141,8 +141,11 @@ export async function syncLinkedCoreLines(
   for (const line of linked) {
     const parent = line.linked_line;
     if (!parent) continue;
+    // A part cancelled down to 0 keeps its deposit's quantity: neither line is billed.
     const mirrorsQuantity =
-      line.line_kind !== null && DEPOSIT_LINE_KINDS.has(line.line_kind);
+      line.line_kind !== null &&
+      DEPOSIT_LINE_KINDS.has(line.line_kind) &&
+      parent.quantity.gt(0);
     // The DE battery deposit is 19 % by rule; the other linked lines follow the part.
     const followsTax = !(
       line.line_kind === InvoiceLineKind.BATTERY_DEPOSIT &&

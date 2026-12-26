@@ -28,6 +28,10 @@ invoice, never the customer's.
 - Adding an exchange part by any path (catalog, quick entry, package, part request, mechanic request, direct
   receipt, replacement article, position plan) proposes a linked `CORE_CHARGE` line with the VAT rate and tax code of the part line, never
   VAT-free. The user deletes it when the old part is handed over at once. Removing or cancelling the part removes it.
+- A purchase replacement that moves a whole job line to another article removes the old article's core lines and
+  core value and proposes the core charge of the new one; undoing the replacement brings the old ones back.
+- Deposit lines follow the part quantity after line edits, staged returns, requisition releases, replacements and
+  their undo, and after restoring the approved extra-work limit.
 - A refund is only a correction document for the original invoice and its `CORE_CHARGE` line: negative, at the
   original rate, at most the open charged amount, titled "Rechnungskorrektur – Altteilrückgabe". A core returned
   without such a link does not reduce VAT.
@@ -62,7 +66,7 @@ the country, because a core charge can be put on any part line. Invoices without
 
 - Sales orders, counter sales and vehicle sales create no core lines.
 - Estimates show the core charge lines but not the German Altteil VAT, which is added with the invoice draft.
-- Open-order import creates no core lines, and replacing an article on an existing line keeps that line's kind.
+- Open-order import creates no core lines.
 
 ## E-invoice
 
