@@ -37,7 +37,7 @@ const stockVehicle = {
 }
 const sale = {
   id: SALE_ID, sale_number: 'VS-2026-0009', status: 'DRAFT', vehicle_id: VEHICLE_ID, customer_id: 'buyer-1',
-  sale_price: 12000, contract_concluded_at: null, handed_over_at: '2026-12-10T00:00:00.000Z', buyer_is_consumer: true,
+  sale_price: 12000, contract_concluded_at: '2026-12-10T00:00:00.000Z', handed_over_at: '2026-12-10T00:00:00.000Z', buyer_is_consumer: true,
   gewaehrleistung_shortened_negotiated: false, gewaehrleistung_note: null, garantie_months: null, garantie_terms: null,
   trade_in_purchase: null,
   customer: { id: 'buyer-1', type: 'PRIVATE', first_name: 'Susi', last_name: 'Sorglos', email: null },

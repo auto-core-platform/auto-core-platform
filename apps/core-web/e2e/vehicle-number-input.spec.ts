@@ -193,7 +193,7 @@ async function mockStoredSale(page: Page) {
   const writes = { sale: [] as Array<Record<string, unknown>>, tradeIn: [] as Array<Record<string, unknown>>, finalized: 0 };
   let stored: Record<string, unknown> = {
     id: 'sale-1', sale_number: 'VS-1', status: 'DRAFT', vehicle_id: 'vehicle-1', customer_id: 'cust-1',
-    sale_price: 12000, buyer_is_consumer: true, trade_in_purchase: null, customer: CUSTOMER,
+    sale_price: 12000, contract_concluded_at: '2026-10-01T00:00:00.000Z', buyer_is_consumer: true, trade_in_purchase: null, customer: CUSTOMER,
   };
   await mockVehicle(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1'), (route) => json(route, VEHICLE));
