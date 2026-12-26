@@ -15,6 +15,7 @@ import {
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { visibleEmployeeColumns, whenAllowed } from '@/components/hr/employee-columns'
 import { EmployeeAccountCell } from '@/components/hr/EmployeeAccountField'
 import { useEmployeeAccounts } from '@/components/hr/employee-account'
 import { matchesEmployeeSearch } from '@/components/hr/employee-search'
@@ -67,6 +68,7 @@ import {
 } from '@/lib/hr-leave-minutes'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { createHrEmployeeDeactivateAction } from '@/features/actions/hr-actions'
+import { canReadEmployeeDetails } from '@/features/actions/action-role-predicates'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -131,6 +133,24 @@ function sortEmployees(
   })
 }
 
+function EmployeeName({ name, onOpen }: { name: string; onOpen?: () => void }) {
+  const { t } = useTranslation('hr')
+  if (!onOpen) return <span className='flex min-h-11 items-center px-1 text-sm font-medium'>{name}</span>
+  return (
+    <button
+      type='button'
+      title={t('employees.openDetails')}
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpen()
+      }}
+      className='min-h-11 min-w-11 rounded-md px-1 text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+    >
+      {name}
+    </button>
+  )
+}
+
 function EmployeeNameCell({
   name,
   canEdit,
@@ -139,7 +159,8 @@ function EmployeeNameCell({
 }: {
   name: string
   canEdit: boolean
-  onOpen: () => void
+  /** Absent: the name is plain text, there is no detail to open. */
+  onOpen?: () => void
   onSave: (nextName: string) => Promise<void>
 }) {
   const { t } = useTranslation('hr')
@@ -192,17 +213,7 @@ function EmployeeNameCell({
 
   return (
     <div className='flex items-center gap-1'>
-      <button
-        type='button'
-        title={t('employees.openDetails')}
-        onClick={(event) => {
-          event.stopPropagation()
-          onOpen()
-        }}
-        className='min-h-11 min-w-11 rounded-md px-1 text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-      >
-        {name}
-      </button>
+      <EmployeeName name={name} onOpen={onOpen} />
       {canEdit ? (
         <button
           type='button'
@@ -270,6 +281,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const canUpdateEmployee = can(access, 'employee.update')
   const canDeleteEmployee = can(access, 'employee.delete')
   const canManageMembers = can(access, 'member.update')
+  const canReadDetails = canReadEmployeeDetails(access)
   const accounts = useEmployeeAccounts(canUpdateEmployee)
   const loginAccess = React.useMemo(
     () => ({
@@ -403,10 +415,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const listLoaded = responseData !== undefined
   React.useEffect(() => {
     if (!detailId || !listLoaded || selectedSnapshot?.id === detailId) return
-    const linked = employees.find((employee) => employee.id === detailId)
+    const linked = employees.find((employee) => canReadDetails && employee.id === detailId)
     if (linked) showDetails(linked)
     else closeEmployee()
-  }, [closeEmployee, detailId, employees, listLoaded, selectedSnapshot?.id, showDetails])
+  }, [canReadDetails, closeEmployee, detailId, employees, listLoaded, selectedSnapshot?.id, showDetails])
 
   const { duplicate, openDuplicate, reactivateDuplicate } = useEmployeeDuplicate({
     createOpen,
@@ -426,7 +438,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
           <EmployeeNameCell
             name={row.original.name}
             canEdit={canUpdateEmployee}
-            onOpen={() => openDetails(row.original)}
+            onOpen={whenAllowed(canReadDetails, () => openDetails(row.original))}
             onSave={async (nextName) => {
               const normalizedName = nextName.trim()
               if (!normalizedName) {
@@ -512,13 +524,13 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         ),
       },
     ],
-    [accountLabels, canUpdateEmployee, openDetails, runUpdate, t],
+    [accountLabels, canReadDetails, canUpdateEmployee, openDetails, runUpdate, t],
   )
 
   return (
     <div className='space-y-4' data-testid='employee-table'>
       <DataTable
-        columns={columns}
+        columns={visibleEmployeeColumns(columns, canReadDetails)}
         data={pagedEmployees}
         pageCount={pageCount}
         isLoading={isLoading}
@@ -538,9 +550,10 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         }
         setPagination={setPagination}
         rowBehaviour={{
-          onRowClick: openDetails,
+          onRowClick: whenAllowed(canReadDetails, openDetails),
           getRowContextActions: (row) =>
             getEmployeeRowActions(row, t, {
+              canOpen: canReadDetails,
               canUpdate: canUpdateEmployee,
               canDelete: canDeleteEmployee,
               openDetails,

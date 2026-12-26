@@ -1,6 +1,7 @@
 import {
   ADMINS,
   ADMINS_ACCOUNTING,
+  ADMINS_DEMO,
   BACK_OFFICE,
   BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
@@ -49,26 +50,24 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'site',
   ),
+  // AUT-3057 (decision 2026-12-20): SALES sees of a colleague only name, role and attendance. The list stays
+  // open to it; the service blanks every other field without `employee.details.read`. Writes are OWNER/ADMIN.
   'EmployeeController.findAll': op('employee.read', BACK_OFFICE_DEMO, 'tenant'),
   'EmployeeController.findOne': op('employee.read', BACK_OFFICE_DEMO, 'tenant'),
   'EmployeeController.openOrders': op(
-    'employee.read',
-    BACK_OFFICE_DEMO,
+    'employee.details.read',
+    ADMINS_DEMO,
     'tenant',
   ),
   'EmployeeProductivityController.get': op(
-    'employee.read',
-    BACK_OFFICE_DEMO,
+    'employee.details.read',
+    ADMINS_DEMO,
     'tenant',
   ),
-  'EmployeeProductivityController.set': op(
-    'employee.update',
-    BACK_OFFICE,
-    'tenant',
-  ),
-  'EmployeeController.create': op('employee.create', BACK_OFFICE, 'tenant'),
-  'EmployeeController.update': op('employee.update', BACK_OFFICE, 'tenant'),
-  'EmployeeController.remove': op('employee.delete', BACK_OFFICE, 'tenant', [
+  'EmployeeProductivityController.set': op('employee.update', ADMINS, 'tenant'),
+  'EmployeeController.create': op('employee.create', ADMINS, 'tenant'),
+  'EmployeeController.update': op('employee.update', ADMINS, 'tenant'),
+  'EmployeeController.remove': op('employee.delete', ADMINS, 'tenant', [
     'business_state',
   ]),
   'InspectorEvidenceController.list': op(
@@ -284,7 +283,7 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
-  'HrController.getWorkSchedule': op('hr.schedule.read', BACK_OFFICE, 'site'),
+  'HrController.getWorkSchedule': op('hr.schedule.read', ADMINS, 'site'),
   'HrController.createWorkSchedule': op('hr.schedule.create', ADMINS, 'site'),
   'HrController.previewWorkScheduleLeave': op(
     'hr.schedule.create',
@@ -294,12 +293,8 @@ export const PEOPLE_OPERATIONS: OperationTable = {
   'HrController.updateWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),
   // Deleting a planned version changes the schedule like an update does (AUT-3042).
   'HrController.deleteWorkSchedule': op('hr.schedule.update', ADMINS, 'site'),
-  // The employee detail lists accounts to link, so employee.update holders (SALES) may read the list too.
-  'TenantMemberController.findAll': op(
-    'employee.update',
-    BACK_OFFICE,
-    'tenant',
-  ),
+  // The employee detail lists accounts to link: the same holders as linking itself.
+  'TenantMemberController.findAll': op('employee.update', ADMINS, 'tenant'),
   'TenantMemberController.invite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.resendInvite': op('member.invite', ADMINS, 'tenant'),
   'TenantMemberController.update': op('member.update', ADMINS, 'tenant'),
