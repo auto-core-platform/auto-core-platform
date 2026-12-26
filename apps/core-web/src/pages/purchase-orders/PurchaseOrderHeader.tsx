@@ -1,3 +1,4 @@
+import { useOrderFiles } from "@/api/order-files";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -82,7 +83,9 @@ export function PurchaseOrderHeader({
   const vendorInactiveDescribedBy = vendorInactiveReasonId(po);
   const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount, po.status),
     [t, unbilledCount, po.status],);
-  const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
+  // AUT-4579: files per brand replace send and mark as sent.
+  const perFile = useOrderFiles(po.id).data?.perFile === true;
+  const record = useMemo(() => ({ ...po, unbilledCount, perFile }), [po, unbilledCount, perFile]);
   const runContext = useMemo(
     () => ({
       navigate,

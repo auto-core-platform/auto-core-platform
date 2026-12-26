@@ -313,6 +313,9 @@ model Tenant {
   eInvoiceReleaseEvidence          EInvoiceReleaseEvidence[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
+  cash_register_users              CashRegisterUser[]
+  cash_approvals                   CashApproval[]
+  cash_limits                      CashLimits[]
   cash_movements                   CashMovement[]
   cash_movement_lines              CashMovementLine[]
   cash_movement_tenders            CashMovementTender[]
@@ -331,6 +334,10 @@ model Tenant {
   dunningNoticePositions DunningNoticePosition[]
   dunningNoticeSequences DunningNoticeSequence[]
   vehicle_deposits VehicleDeposit[]
+  orderFileFormats                 OrderFileFormat[]
+  vendorOrderSettings              VendorOrderSetting[]
+  purchaseOrderFiles               PurchaseOrderFile[]
+  purchaseOrderUploads             PurchaseOrderUpload[]
 
   parts_groups           PartsGroup[]
   parts_price_lists      PartsPriceList[]
@@ -451,6 +458,7 @@ model User {
   last_site_by_tenant               Json?
   /// AUT-576 self UI language; null follows the active tenant default.
   locale                            DisplayLanguage?
+  cashRegisters                     CashRegisterUser[]
   memberships                       TenantMember[]
   accountingManualBookings          AccountingManualBooking[]    @relation("AccountingManualBookingMarkedBy")
   siteMemberships                   SiteMembership[]
@@ -708,6 +716,11 @@ enum VatTaxation {
   RECEIVED
 }
 
+enum CashApprovalAction {
+  EXPENSE
+  CLOSING
+}
+
 enum CashRegisterState {
   PENDING_SETUP
   ACTIVE
@@ -844,6 +857,7 @@ model LegalEntity {
   shop_supplies_revenue_group      String?
   rksv_mode                        RksvMode                              @default(OFF)
   vat_taxation                     VatTaxation?
+  cash_limits                      CashLimits?
   cash_registers                   CashRegister[]
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
@@ -1284,6 +1298,9 @@ model CashRegister {
   secret_ref           String?
   in_use_from          DateTime?
   in_use_until         DateTime?
+  /// AUT-4575: who may use the register. No row means: every user of the site with the right role.
+  users                CashRegisterUser[]
+  approvals            CashApproval[]
   movements            CashMovement[]
   closings             CashClosing[]
   outages              RegisterOutage[]
@@ -1295,6 +1312,56 @@ model CashRegister {
   @@unique([tenant_id, site_id, id, country])
   @@index([tenant_id, site_id])
   @@map("cash_registers")
+}
+
+/// AUT-4575: cash limits of one company; above them a second person confirms. No row: the defaults.
+model CashLimits {
+  legal_entity_id  String      @id
+  tenant_id        String
+  tenant           Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity     LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Cascade)
+  small_expense    Decimal     @db.Decimal(12, 2)
+  count_difference Decimal     @db.Decimal(12, 2)
+  updatedAt        DateTime    @updatedAt
+
+  @@unique([tenant_id, legal_entity_id])
+  @@map("cash_limits")
+}
+
+model CashRegisterUser {
+  tenant_id   String
+  tenant      Tenant       @relation(fields: [tenant_id], references: [id])
+  register_id String
+  register    CashRegister @relation(fields: [tenant_id, register_id], references: [tenant_id, id], onDelete: Cascade)
+  user_id     String
+  user        User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now())
+
+  @@id([register_id, user_id])
+  @@index([tenant_id, register_id])
+  @@map("cash_register_users")
+}
+
+/// AUT-4575: an amount above a limit that waits for, or got, a second person. Both names are kept.
+model CashApproval {
+  id                   String             @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant             @relation(fields: [tenant_id], references: [id])
+  register_id          String
+  register             CashRegister       @relation(fields: [tenant_id, register_id], references: [tenant_id, id], onDelete: Cascade)
+  action               CashApprovalAction
+  /// Expense: the amount. Closing: the signed count difference.
+  amount               Decimal            @db.Decimal(12, 2)
+  requested_by_user_id String
+  requested_by_name    String?
+  requested_at         DateTime           @default(now())
+  confirmed_by_user_id String?
+  confirmed_by_name    String?
+  confirmed_at         DateTime?
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, register_id, confirmed_at])
+  @@map("cash_approvals")
 }
 
 /// AUT-4488: one register entry. Database triggers freeze it once it leaves DRAFT.
@@ -2063,6 +2130,7 @@ model Brand {
   updatedAt          DateTime @updatedAt @map("updated_at")
 
   vendors                  Vendor[]                @relation("VendorBrands")
+  orderSettings            VendorOrderSetting[]
   catalogItems             CatalogItem[]
   vehiclesAsMake           Vehicle[]               @relation("VehicleMakeBrand")
   vehicleMakeAliases       VehicleMakeAlias[]
@@ -3116,6 +3184,7 @@ model Vendor {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
   vendorCreditNotes VendorCreditNote[]
+  orderSettings     VendorOrderSetting[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -3158,6 +3227,11 @@ model PurchaseOrder {
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
   cancelled_at  DateTime?
   cancel_reason String?
+  /// AUT-4579: name of an order type of the supplier setting (e.g. stock, urgent); the setting maps it to its code.
+  order_type             String?
+  back_order_allowed     Boolean             @default(true)
+  order_files            PurchaseOrderFile[]
+  order_uploads          PurchaseOrderUpload[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -3170,6 +3244,110 @@ model PurchaseOrder {
   @@index([tenant_id, site_id, status, expected_delivery_date], map: "purchase_orders_open_delivery_idx")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
   @@map("purchase_orders")
+}
+
+/// AUT-4579: how an order goes to a supplier.
+enum OrderMethod {
+  EMAIL
+  FILE
+  PORTAL
+}
+
+/// AUT-4579: layout of an order file. `kind` selects the formatter in code; `spec` is its setup.
+model OrderFileFormat {
+  id        String               @id @default(uuid())
+  tenant_id String
+  tenant    Tenant               @relation(fields: [tenant_id], references: [id])
+  name      String
+  kind      String               @default("CONFIGURABLE")
+  spec      Json
+  settings  VendorOrderSetting[]
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, name])
+  @@map("order_file_formats")
+}
+
+/// AUT-4579: ordering setup per supplier and brand. `brand_id` null is the supplier's default.
+model VendorOrderSetting {
+  id                String           @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant           @relation(fields: [tenant_id], references: [id])
+  vendor_id         String
+  vendor            Vendor           @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: Cascade)
+  brand_id          Int?
+  brand             Brand?           @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Cascade)
+  method            OrderMethod
+  format_id         String?
+  format            OrderFileFormat? @relation(fields: [tenant_id, format_id], references: [tenant_id, id], onDelete: Restrict)
+  /// https only.
+  portal_url        String?
+  /// Our customer number for this brand; empty falls back to the supplier's own customer number.
+  customer_number   String?
+  /// [{ name, code }]
+  order_types       Json             @default("[]")
+  /// The prefix of this brand in our part numbers, which a format may leave out.
+  brand_prefix      String?
+  /// Number range of the short order number the manufacturer expects.
+  short_number_from Int?
+  short_number_to   Int?
+  last_short_number Int?
+  last_file_counter Int              @default(0)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([tenant_id, id])
+  // One default per supplier (brand_id null) is a partial unique index in the migration.
+  @@unique([tenant_id, vendor_id, brand_id])
+  @@index([tenant_id, format_id])
+  @@map("vendor_order_settings")
+}
+
+/// AUT-4579: every downloaded order file, kept as proof. `setting_id` is not a FK so history survives setup changes.
+model PurchaseOrderFile {
+  id                 String        @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant        @relation(fields: [tenant_id], references: [id])
+  purchase_order_id  String
+  purchase_order     PurchaseOrder @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade)
+  setting_id         String
+  filename           String
+  content            Bytes
+  sha256             String
+  /// Order type and lines that are in the file; compared with the order to show later changes.
+  line_snapshot      Json
+  file_counter       Int           @default(1)
+  short_number       Int?
+  /// Supplier and brand of the setting, which outlive the setting itself.
+  vendor_id          String?
+  brand_id           Int?
+  created_by_user_id String?
+  createdAt          DateTime      @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_id, setting_id, createdAt])
+  @@index([tenant_id, vendor_id, brand_id, short_number])
+  @@map("purchase_order_files")
+}
+
+/// AUT-4579: the confirmation "uploaded to the portal", once per order and supplier setting.
+model PurchaseOrderUpload {
+  id                   String        @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant        @relation(fields: [tenant_id], references: [id])
+  purchase_order_id    String
+  purchase_order       PurchaseOrder @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade)
+  setting_id           String
+  portal_order_number  String?
+  line_snapshot        Json
+  confirmed_by_user_id String?
+  confirmed_at         DateTime      @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, purchase_order_id, setting_id])
+  @@map("purchase_order_uploads")
 }
 
 /// PO-YYYY-NNNN counter per tenant and calendar year (invoice / KV estimate pattern).
@@ -4385,6 +4563,9 @@ model VehicleSale {
   kaufvertrag_generation_error         String?
   trade_in_purchase_id                 String?
   trade_in_purchase                    VehiclePurchase?      @relation("VehicleSaleTradeIn", fields: [tenant_id, trade_in_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4543: why and when a draft was cancelled; both set together with status CANCELLED.
+  cancel_reason                        String?
+  cancelled_at                         DateTime?
   invoice                              Invoice?
   ledger_entries                       VehicleLedgerEntry[]
   /// AUT-4545: sum of all lines of the sale; null for sales without lines (read as `sale_price`).
@@ -7106,10 +7287,10 @@ model LoanerBooking {
   updatedAt              DateTime              @updatedAt
 
   @@unique([tenant_id, id])
+  @@unique([tenant_id, fee_sales_order_id])
   @@index([tenant_id])
   @@index([tenant_id, loaner_vehicle_id])
   @@index([tenant_id, workshop_order_id])
-  @@unique([tenant_id, fee_sales_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
 }

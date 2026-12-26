@@ -41,6 +41,7 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
     employee: { findMany: jest.fn() },
     leaveRequest: { findMany: jest.fn() },
     employeeWorkSchedule: { findMany: jest.fn() },
+    site: { findMany: jest.fn() },
   };
   const identity = { assertAttendanceReportReader: jest.fn() };
   const tenantContext = {
@@ -147,6 +148,75 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
       throw new ForbiddenException();
     });
     await expect(service.getCalendarDays(range)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+});
+
+describe('HrAttendanceCalendarService home sites (AUT-3027)', () => {
+  const prisma = {
+    employee: { findMany: jest.fn() },
+    site: { findMany: jest.fn() },
+  };
+  const identity = { assertAttendanceReportReader: jest.fn() };
+  const service = new HrAttendanceCalendarService(
+    prisma as never,
+    identity as never,
+    { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+    {} as never,
+  );
+  const version = (from: string, siteId: string | null) => ({
+    effective_from: day(from),
+    site_id: siteId,
+    site: siteId ? { name: `Site ${siteId}` } : null,
+  });
+  const sites = [{ id: 'main', name: 'Site main' }];
+
+  beforeEach(() => {
+    identity.assertAttendanceReportReader.mockReset();
+    prisma.site.findMany.mockResolvedValue(sites);
+  });
+
+  it('takes the version in force on the day, else the first one, else none', async () => {
+    prisma.employee.findMany.mockResolvedValue([
+      {
+        id: 'moved',
+        workSchedules: [
+          version('2025-07-01', 'grz'),
+          version('2025-01-01', 'main'),
+        ],
+      },
+      { id: 'later', workSchedules: [version('2025-09-01', 'grz')] },
+      { id: 'open', workSchedules: [version('2025-01-01', null)] },
+      { id: 'none', workSchedules: [] },
+    ]);
+    const result = await service.getHomeSites('2025-06-30');
+    expect(result.sites).toEqual(sites);
+    expect(result.employees.map((e) => [e.employeeId, e.siteName])).toEqual([
+      ['moved', 'Site main'],
+      ['later', 'Site grz'],
+      ['open', null],
+      ['none', null],
+    ]);
+  });
+
+  it('limits sites, employees and schedules to the tenant', async () => {
+    prisma.employee.findMany.mockResolvedValue([]);
+    await service.getHomeSites('2025-06-30');
+    expect(prisma.site.findMany.mock.lastCall?.[0]).toMatchObject({
+      where: { tenant_id: 'tenant-1', is_active: true },
+    });
+    expect(prisma.employee.findMany.mock.lastCall?.[0]).toMatchObject({
+      where: { tenant_id: 'tenant-1' },
+      select: { workSchedules: { where: { tenant_id: 'tenant-1' } } },
+    });
+  });
+
+  it('rejects callers who are not report readers', async () => {
+    identity.assertAttendanceReportReader.mockImplementation(() => {
+      throw new ForbiddenException();
+    });
+    await expect(service.getHomeSites('2025-06-30')).rejects.toThrow(
       ForbiddenException,
     );
   });

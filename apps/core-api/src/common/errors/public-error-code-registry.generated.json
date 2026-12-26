@@ -727,11 +727,31 @@
       "public": true,
       "params": []
     },
+    "CASH_APPROVAL_ALREADY_CONFIRMED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_APPROVAL_SAME_PERSON": {
+      "public": true,
+      "params": []
+    },
+    "CASH_CORRECTION_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "CASH_REGISTER_NAME_TAKEN": {
       "public": true,
       "params": []
     },
     "CASH_REGISTER_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_USER_NOT_ELIGIBLE": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_USER_NOT_LISTED": {
       "public": true,
       "params": []
     },
@@ -3972,6 +3992,46 @@
       "public": true,
       "params": []
     },
+    "ORDER_FILE_ALREADY_DOWNLOADED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_LINES_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FILE_NOT_DOWNLOADED": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_IN_USE": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_FORMAT_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_SETTING_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ORDER_SHORT_NUMBERS_USED_UP": {
+      "public": true,
+      "params": []
+    },
     "OUTCOME_UNAVAILABLE": {
       "public": true,
       "params": []
@@ -6329,6 +6389,10 @@
       "params": []
     },
     "VEHICLE_SALE_MARGIN_WAIVER_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOT_DRAFT": {
       "public": true,
       "params": []
     },

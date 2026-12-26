@@ -303,6 +303,20 @@
     "totalsLine_other": "{{count}} Verkäufe · Rohertrag {{margin}} · Netto {{net}}"
   },
   "sale": {
+    "cancel": {
+      "action": "Verkauf stornieren",
+      "title": "Verkauf {{saleNumber}} stornieren",
+      "hintLabel": "Folgen der Stornierung",
+      "effect": "Die Reservierung des Käufers endet und die Inzahlungnahme wird entfernt. Kaufvertrag und interne Aufträge bleiben. Endgültig.",
+      "reasonLabel": "Grund",
+      "finalizeBlocked": "Verkauf ist storniert",
+      "reasonRequired": "Bitte einen Grund angeben",
+      "back": "Zurück",
+      "submit": "Stornieren",
+      "done": "Verkauf storniert",
+      "failed": "Stornieren fehlgeschlagen",
+      "notice": "Storniert am {{date}}: {{reason}}"
+    },
     "lines": {
       "add": "Position",
       "edit": "Position ändern",
