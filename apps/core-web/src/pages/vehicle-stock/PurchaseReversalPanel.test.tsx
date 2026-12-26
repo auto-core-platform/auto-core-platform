@@ -7,6 +7,7 @@ import { deVehicleStock } from '@/test/de-vehicleStock'
 import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 
 const reverse = vi.hoisted(() => vi.fn())
+const status = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }))
 vi.mock('@/access/access', () => ({ can: () => true }))
@@ -18,7 +19,7 @@ vi.mock('@/features/actions/RegistryActionButton', () => ({
   ),
 }))
 vi.mock('@/api/vehicle-stock', () => ({
-  useVehiclePurchaseReversal: () => ({ data: { eligible: true, blockedCode: null }, isError: false }),
+  useVehiclePurchaseReversal: () => ({ data: status.value, isError: false }),
   useReverseVehiclePurchase: () => ({ mutateAsync: reverse, isPending: false }),
   useCreateVehiclePurchase: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
@@ -38,7 +39,10 @@ async function cancelPurchase() {
 }
 
 describe('PurchaseReversalPanel plate hint (AUT-4446)', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    status.value = { eligible: true, blockedCode: null }
+  })
 
   it('warns when another car has the previous plate by now', async () => {
     reverse.mockResolvedValue({ plateNotRestored: 'W 4446 AB' })
@@ -54,5 +58,23 @@ describe('PurchaseReversalPanel plate hint (AUT-4446)', () => {
     await cancelPurchase()
 
     expect(toast.warning).not.toHaveBeenCalled()
+  })
+})
+
+describe('PurchaseReversalPanel with a paid bank (AUT-4601)', () => {
+  it('names the payment that has to come back first', () => {
+    status.value = {
+      eligible: false,
+      blockedCode: 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID',
+      bankPayment: { bank: 'Testbank', amount: '9000.00', paidOn: '2031-02-01' },
+    }
+
+    render(
+      <MemoryRouter>
+        <PurchaseReversalPanel purchaseId="p1" purchase={{ status: 'RECEIVED' }} draft={null} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(/Testbank.*9\.000,00.*01\.02\.2031/)).toBeInTheDocument()
   })
 })

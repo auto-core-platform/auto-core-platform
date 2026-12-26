@@ -85,6 +85,13 @@ describe('planBringTime (AUT-4622)', () => {
     ).resolves.toMatchObject({ bring_at: null, key_drop: true });
   });
 
+  it('books the next visit without the bring time of the last one', async () => {
+    const taken = { ...booked, scheduled_start_at: null, key_drop: true };
+    await expect(
+      plan({ existing: { ...taken, bring_at_manual: true } }),
+    ).resolves.toMatchObject({ bring_at: at('06:30'), key_drop: false });
+  });
+
   it('never proposes a quarter hour that has passed', async () => {
     // Work 11:00 local, now 10:50: its own quarter hour is full, the earlier ones are over.
     const start = at('10:00');

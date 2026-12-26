@@ -32,6 +32,7 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
+import { carWithCustomerConflict } from './workshop-car-away.guard.js';
 import {
   assertOrderEditable,
   deriveOrderStatus,
@@ -50,7 +51,9 @@ import { endRunningLaborForStatusChange } from './workshop-task-running-labor.js
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
+  assertTaskPayerChange,
   assertWarrantyClaimBelongsToOrder,
+  taskPayerFields,
 } from './workshop-cost-bearer.helpers.js';
 import { isSplitInvoicingEnabled } from '../invoices/invoice-split-creation.helpers.js';
 import type { UpdateWorkshopTaskDto } from './dto/update-workshop-task.dto.js';
@@ -154,6 +157,7 @@ export function buildTaskUpdateFieldData(
   if (dto.warrantyClaimId !== undefined) {
     fieldData.warranty_claim_id = dto.warrantyClaimId;
   }
+  Object.assign(fieldData, taskPayerFields(dto));
   return fieldData;
 }
 
@@ -398,6 +402,7 @@ export async function assertTaskNotBlockedByParts(
 export interface LockWorkshopRowsParams {
   tx: Prisma.TransactionClient;
   tableName:
+    | 'workshop_orders'
     | 'workshop_tasks'
     | 'workshop_task_line_items'
     | 'parts_reservations'
@@ -772,7 +777,7 @@ export async function executeApplyDerivedOrderStatus(params: {
   } = params;
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    select: { status: true },
+    select: { status: true, car_with_customer_since: true },
   });
   if (!order) {
     throw new NotFoundException(`Workshop order ${orderId} not found`);
@@ -784,12 +789,20 @@ export async function executeApplyDerivedOrderStatus(params: {
   if (statusCheck.skip) {
     return statusCheck.result;
   }
+  const completes = nextOrderStatus === WorkshopOrderStatus.COMPLETED;
+  if (completes && order.car_with_customer_since) {
+    throw carWithCustomerConflict();
+  }
 
   try {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.workshopOrder), {
       id: orderId,
       tenantId,
-      extraWhere: { site_id: siteId },
+      // AUT-4621: a car leaving in parallel must beat the completion.
+      extraWhere: {
+        site_id: siteId,
+        ...(completes ? { car_with_customer_since: null } : {}),
+      },
       from: order.status,
       to: nextOrderStatus,
       conflictMessage:
@@ -957,6 +970,7 @@ export async function executeTaskUpdateTransaction(params: {
   }
   await assertNoticeTaskTitleKept(tx, tenantId, orderId, task.title, dto.title);
   await assertSplitInvoicingAllowedFor(tx, tenantId, [dto.costBearer]);
+  await assertTaskPayerChange(tx, tenantId, taskId, dto);
   await assertWarrantyClaimBelongsToOrder(
     tx,
     tenantId,

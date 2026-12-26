@@ -3,6 +3,24 @@
   "module": "workshop-orders-and-mechanic-queue",
   "entries": [
     {
+      "operationId": "workshop.order.update",
+      "owningHook": "useTakeCarAway",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks running time, the loan car and a parallel completion before it frees bay and mechanic."
+    },
+    {
+      "operationId": "workshop.order.update",
+      "owningHook": "useCarArrival",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the mileage against the departure before it records the car as back."
+    },
+    {
+      "operationId": "workshop.order.update",
+      "owningHook": "useUndoCarAway",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows whether the old bay is still free."
+    },
+    {
       "operationId": "workshop.task.checklist.update",
       "owningHook": "useUpdateWorkshopTaskChecklist",
       "classification": "optimistic"

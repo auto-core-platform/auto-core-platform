@@ -22,6 +22,10 @@ import {
   LOANER_CORRECTION_EMPTY,
   LOANER_CORRECTION_ABOVE_NEXT_HANDOVER,
   LOANER_PERIOD_END_IN_PAST,
+  LOANER_RETURN_TIME_BEFORE_HANDOVER,
+  LOANER_TIME_IN_FUTURE,
+  LOANER_TIME_OVERLAP,
+  LOANER_TIME_REASON_REQUIRED,
   LOANER_ODOMETER_JUMP_CONFIRM_REQUIRED,
   LOANER_ODOMETER_OUT_BELOW_LAST,
   LOANER_ORDER_CUSTOMER_MISMATCH,
@@ -322,5 +326,34 @@ export function loanerCorrectionAboveNextHandoverException(
     message:
       'The return odometer must not be above the reading of the following handover.',
     maxOdometer: String(maxOdometer),
+  });
+}
+
+export function loanerTimeInFutureException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_TIME_IN_FUTURE,
+    message: 'The time of a handover or return must not be in the future.',
+  });
+}
+
+export function loanerTimeReasonRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_TIME_REASON_REQUIRED,
+    message: 'A time more than 15 minutes back needs a reason.',
+  });
+}
+
+export function loanerReturnTimeBeforeHandoverException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_RETURN_TIME_BEFORE_HANDOVER,
+    message: 'The return must not be before the handover.',
+  });
+}
+
+export function loanerTimeOverlapException(from: Date): ConflictException {
+  return new ConflictException({
+    code: LOANER_TIME_OVERLAP,
+    message: 'The time overlaps another loan of this vehicle.',
+    bookedFrom: formatLoanerPeriodBound(from),
   });
 }

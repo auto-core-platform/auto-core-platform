@@ -38,6 +38,8 @@ const purchase = (
   seller_invoice_number: null,
   trade_in_revaluations: [],
   vendor: null,
+  loan: null,
+  trade_in_sales: [],
   customer: {
     first_name: 'Private',
     last_name: 'Seller',
@@ -68,6 +70,65 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
   });
   const tradeIn = purchase({ acquisition_kind: 'TRADE_IN' });
 
+  const financed = (offset?: string) =>
+    purchase({
+      acquisition_kind: 'TRADE_IN',
+      loan: { amount: new Prisma.Decimal(900) },
+      trade_in_sales: offset
+        ? [
+            {
+              invoice: {
+                snapshot: { in_kind_offset: { amount: offset } },
+                payments: [],
+              },
+            },
+          ]
+        : [],
+    });
+
+  it.each([
+    ['the invoiced offset', financed('290.00'), '900.00'],
+    ['the loan before the sale is invoiced', financed(), '900.00'],
+    [
+      'the frozen offset after the amount changed',
+      financed('200.00'),
+      '990.00',
+    ],
+    [
+      'the frozen offset when the loan was removed after the invoice',
+      { ...financed('290.00'), loan: null },
+      '900.00',
+    ],
+    [
+      'the whole price when a loan above it was removed after the invoice',
+      {
+        ...financed(),
+        loan: null,
+        trade_in_sales: [
+          { invoice: { snapshot: {}, payments: [{ id: 'offset-1' }] } },
+        ],
+      },
+      '1190.00',
+    ],
+  ])(
+    'AUT-4601: with one account for both, books the bank share from %s',
+    (_from, row, gross) => {
+      const candidate = buildVehiclePurchaseCandidate(
+        row,
+        false,
+        withTradeInAccount('3200'),
+      );
+      expect(candidate.blockers).toEqual([]);
+      expect(candidate.rows).toEqual([
+        expect.objectContaining({
+          gross,
+          debtorAccount: '3200',
+          revenueAccount: '70000',
+        }),
+      ]);
+    },
+  );
+
   it('posts a trade-in to the stock account against the trade-in account', () => {
     const candidate = buildVehiclePurchaseCandidate(
       tradeIn,
@@ -96,6 +157,145 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
       'TRADE_IN_ACCOUNT_MISSING',
     ]);
   });
+
+  const revalued = (
+    stock_booked: boolean,
+    invoiced: boolean,
+  ): ExportVehiclePurchase['trade_in_revaluations'] => [
+    {
+      old_value: new Prisma.Decimal(8000),
+      new_value: new Prisma.Decimal(6800),
+      stock_booked,
+      invoiced,
+    },
+  ];
+  const revaluedTradeIn = (
+    loan: number | null,
+    offset: string | null,
+    revaluations: ExportVehiclePurchase['trade_in_revaluations'],
+  ) =>
+    purchase({
+      acquisition_kind: 'TRADE_IN',
+      purchase_price: new Prisma.Decimal(6800),
+      loan: loan ? { amount: new Prisma.Decimal(loan) } : null,
+      trade_in_revaluations: revaluations,
+      trade_in_sales: [
+        {
+          invoice: {
+            snapshot: offset ? { in_kind_offset: { amount: offset } } : {},
+            payments: [],
+          },
+        },
+      ],
+    });
+
+  it.each([
+    [
+      'nothing without a loan, revalued as a draft',
+      null,
+      '6800.00',
+      revalued(true, false),
+      [],
+    ],
+    [
+      'the loan, revalued as a draft',
+      5000,
+      '1800.00',
+      revalued(true, false),
+      ['5000.00'],
+    ],
+    [
+      'the loan, revalued before the receipt',
+      5000,
+      '3000.00',
+      revalued(false, true),
+      ['5000.00'],
+    ],
+    [
+      'the invoiced value, revalued in stock',
+      9000,
+      null,
+      revalued(true, true),
+      ['8000.00'],
+    ],
+    [
+      'the new value, a higher loan revalued before the receipt',
+      9000,
+      null,
+      revalued(false, true),
+      ['6800.00'],
+    ],
+  ])(
+    'AUT-4601: with one account for both, books %s',
+    async (_what, loan, offset, revaluations, gross) => {
+      const row = revaluedTradeIn(loan, offset, revaluations);
+      const prisma = {
+        site: { findMany: async () => [{ id: 'site-1' }] },
+        vehiclePurchase: {
+          findMany: async (args: {
+            where: Prisma.VehiclePurchaseWhereInput;
+          }) => (args.where.received_at ? [row] : []),
+        },
+        vehiclePurchasePayment: { findMany: async () => [] },
+        vehicleTradeInRevaluation: { findMany: async () => [] },
+        vehicleLedgerEntry: { findMany: async () => [] },
+      } as unknown as Parameters<typeof loadVehiclePurchaseCandidates>[0];
+
+      const candidates = await loadVehiclePurchaseCandidates(
+        prisma,
+        't1',
+        'entity-1',
+        new Date('2026-03-01'),
+        new Date('2026-03-31'),
+        withTradeInAccount('3200'),
+      );
+
+      expect(
+        candidates.flatMap((candidate) => candidate.rows.map((r) => r.gross)),
+      ).toEqual(gross);
+    },
+  );
+
+  const taxedFinanced = (tax_basis: 'VAT_SHOWN' | 'EU_TAX_FREE') => ({
+    ...revaluedTradeIn(5000, '3000.00', []),
+    purchase_price: new Prisma.Decimal(8000),
+    tax_basis,
+    payable_cancelled_at: new Date('2026-03-20T09:00:00.000Z'),
+  });
+  const bankRows = (candidate: { rows: { lineId?: string }[] }) =>
+    candidate.rows.filter((row) => row.lineId === 'p1:bank');
+
+  it.each(['VAT_SHOWN', 'EU_TAX_FREE'] as const)(
+    'AUT-4601: with one account for both, adds the bank share to a %s trade-in and takes it back',
+    (tax_basis) => {
+      const row = taxedFinanced(tax_basis);
+      const profile = withTradeInAccount('3200');
+      const booked = buildVehiclePurchaseCandidate(row, false, profile);
+      const reversed = buildVehiclePurchaseCandidate(row, true, profile);
+
+      expect(booked.blockers).toEqual([]);
+      expect(booked.rows).toHaveLength(2);
+      expect(bankRows(booked)).toEqual([
+        expect.objectContaining({
+          polarity: 'S',
+          gross: '5000.00',
+          debtorAccount: '3200',
+          revenueAccount: '70000',
+        }),
+      ]);
+      expect(bankRows(reversed)).toEqual([
+        expect.objectContaining({ polarity: 'H', gross: '5000.00' }),
+      ]);
+      expect(
+        buildVehiclePurchaseCandidate(row, false, {
+          ...profile,
+          vehiclePurchaseSellerAccount: undefined,
+        }).blockers,
+      ).toEqual([
+        expect.objectContaining({ code: 'VEHICLE_SELLER_ACCOUNT_MISSING' }),
+      ]);
+    },
+  );
 
   it.each([
     ['its own trade-in account', withTradeInAccount('3980'), 1],

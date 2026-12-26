@@ -162,9 +162,8 @@ function customerIssues(
       },
     ];
   }
-  // The bill-to only pays: as with an order entered by hand, its block stops the invoice, not the order.
-  return field === 'customer_external_id' &&
-    isCustomerBlockedForAction(customer.block_level, 'ORDERS')
+  // AUT-4624: as with an order entered by hand, a full block of the customer or the bill-to stops the order.
+  return isCustomerBlockedForAction(customer.block_level, 'ORDERS')
     ? [
         {
           code: 'CUSTOMER_BLOCKED_ORDERS',

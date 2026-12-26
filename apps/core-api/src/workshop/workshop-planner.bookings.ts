@@ -46,6 +46,8 @@ export type PlannerBookableOrder = {
   key_drop?: boolean;
   /** AUT-2078: set while the customer is not told that the appointment moved. */
   reschedule_notice_from_start_at?: Date | null;
+  /** AUT-4621: set while the customer has the car. */
+  car_with_customer_since?: Date | null;
   /** LABOR positions by task; loaded for the grid only. */
   tasks?: MechanicTask[];
 };
@@ -91,6 +93,7 @@ export function buildUnassignedOrders(
       ...bringOf(order),
       customer: toPlannerCustomer(order.customer),
       vehicle: order.vehicle ? toPlannerVehicle(order.vehicle) : null,
+      ...(order.car_with_customer_since ? { carWithCustomer: true } : {}),
     }));
 }
 
@@ -169,6 +172,7 @@ function toPlannerBooking(
     order.status === WorkshopOrderStatus.SCHEDULED
       ? { customerNotInformed: true }
       : {}),
+    ...(order.car_with_customer_since ? { carWithCustomer: true } : {}),
     ...(order.reported_issue?.trim()
       ? { reportedIssue: order.reported_issue.trim() }
       : {}),

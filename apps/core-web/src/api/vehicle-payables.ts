@@ -76,6 +76,16 @@ export function useRecordVehiclePayment(id: string) {
     })
 }
 
+/** Records the payment to the bank that financed the car; ACP moves no money. */
+export function usePayVehicleBank(id: string) {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...ROOT, 'pay-bank', id],
+        mutationFn: async (paidAt: string) => readDetail(await postJson(`${BASE}/${id}/loan/payment`, { paidAt })),
+        onSettled: () => refreshAfterSave(queryClient),
+    })
+}
+
 export function useCancelVehiclePayment(id: string) {
     const queryClient = useQueryClient()
     return useMutation({

@@ -1242,6 +1242,13 @@
       "public": false,
       "params": []
     },
+    "CUSTOMER_PAYER_BLOCKED_ORDERS": {
+      "public": true,
+      "params": [
+        "name",
+        "blockReason"
+      ]
+    },
     "CUSTOMER_PAYMENT_ACCOUNT_MISSING": {
       "public": false,
       "params": []
@@ -2125,6 +2132,19 @@
     "IMPORT_CORE_PART_PENDING_TAX_REVIEW": {
       "public": true,
       "params": []
+    },
+    "IMPORT_CSV_COLUMN_COUNT": {
+      "public": true,
+      "params": [
+        "actual",
+        "expected"
+      ]
+    },
+    "IMPORT_CSV_UNCLOSED_QUOTE": {
+      "public": true,
+      "params": [
+        "line"
+      ]
     },
     "IMPORT_CUSTOMER_ANONYMIZED": {
       "public": true,
@@ -3111,6 +3131,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DRAFT_PAYER_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_DRAFT_STALE": {
       "public": true,
       "params": []
@@ -3719,6 +3743,24 @@
       "params": []
     },
     "LOANER_RETURN_NOT_CORRECTABLE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_RETURN_TIME_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_TIME_IN_FUTURE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_TIME_OVERLAP": {
+      "public": true,
+      "params": [
+        "bookedFrom"
+      ]
+    },
+    "LOANER_TIME_REASON_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -4770,6 +4812,10 @@
       "params": []
     },
     "PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE": {
       "public": true,
       "params": []
     },
@@ -6327,6 +6373,34 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_LOAN_ALREADY_PAID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_LOAN_AMOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_LOAN_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_LOAN_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_LOAN_NOT_PAID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_LOAN_PURCHASE_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_LOAN_SELLER_OVERPAID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_MAKE_REQUIRED": {
       "public": true,
       "params": []
@@ -6495,11 +6569,23 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PAYABLE_BANK_ALREADY_PAID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PAYABLE_CASH_NOT_AVAILABLE": {
       "public": true,
       "params": []
     },
     "VEHICLE_PAYABLE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_LOAN_AMOUNT_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_LOAN_NOT_RECORDED": {
       "public": true,
       "params": []
     },
@@ -6569,6 +6655,14 @@
     "VEHICLE_PURCHASE_PRICE_NOT_PENDING": {
       "public": true,
       "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_BANK_PAID": {
+      "public": true,
+      "params": [
+        "bank",
+        "amount",
+        "paidOn"
+      ]
     },
     "VEHICLE_PURCHASE_REVERSAL_IN_PREP": {
       "public": true,
@@ -6795,6 +6889,10 @@
       "params": []
     },
     "VEHICLE_SALE_TRADE_IN_CREDIT_USED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_TRADE_IN_LOAN_AMOUNT_UNKNOWN": {
       "public": true,
       "params": []
     },
@@ -7207,6 +7305,38 @@
       "params": []
     },
     "WORKSHOP_CANCEL_NOTICE_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_ARRIVAL_ODOMETER_LOWER": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_ALREADY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_LOANER_ANSWER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_MANAGER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_NOT_IN_PROGRESS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_AWAY_TIME_RUNNING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_NOT_AWAY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_CAR_WITH_CUSTOMER": {
       "public": true,
       "params": []
     },
@@ -7641,6 +7771,10 @@
       "params": [
         "parts"
       ]
+    },
+    "WORKSHOP_TASK_PAYER_INVOICED": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_TIMEZONE_INVALID": {
       "public": true,

@@ -1,4 +1,20 @@
 {
+  "taskPayer": {
+    "change": "Change payer",
+    "label": "Payer",
+    "none": "No payer",
+    "search": "Search customer…",
+    "searching": "Searching…",
+    "empty": "No customer found",
+    "reset": "Use proposal",
+    "missing": "No payer found. Choose one here.",
+    "loadFailed": "Payer could not be loaded.",
+    "saveFailed": "Payer could not be saved.",
+    "source": {
+      "VEHICLE_WARRANTY": "From the vehicle warranty",
+      "SETTING": "From the settings"
+    }
+  },
   "dayPart": {
     "MORNING": "Morning",
     "AFTERNOON": "Afternoon"
@@ -2684,7 +2700,16 @@
       "save": "Save correction",
       "success": "Return corrected",
       "failed": "Correction failed",
-      "costHint": "The loan cost stays unchanged."
+      "costHint": "New times recalculate open cost. Invoices stay.",
+      "fee": {
+        "updated": "New loaner cost: {{amount}}",
+        "billed": "Billed: invoice stays unchanged",
+        "manual": "Typed amount: stays unchanged",
+        "line": "Days {{oldDays}} → {{newDays}}: {{oldAmount}} → {{newAmount}}",
+        "daysOnly": "Days {{oldDays}} → {{newDays}}",
+        "difference": "Difference: {{amount}}",
+        "close": "Close"
+      }
     },
     "actual": {
       "planned": "Planned: {{from}} – {{to}}",
@@ -2705,7 +2730,7 @@
         "future": "That time is in the future"
       },
       "unknownVehicle": "Car does not belong to this site.",
-      "notLent": "The car was not on loan.",
+      "notLent": "On the lot – no driver.",
       "loading": "Loading…",
       "failed": "Search failed.",
       "fleetFailed": "Could not load the vehicles.",
@@ -2723,6 +2748,23 @@
         "odometerOut": "Km at hand-over",
         "odometerIn": "Km at return",
         "order": "Order"
+      }
+    },
+    "time": {
+      "handedOver": "Handover time",
+      "returned": "Return time",
+      "reason": "Reason *",
+      "reasonPlaceholder": "Choose reason",
+      "reasons": {
+        "KEY_BOX": "Key box",
+        "FORGOTTEN": "Forgotten",
+        "OTHER": "Other"
+      },
+      "issue": {
+        "missing": "Enter a time",
+        "future": "Is in the future",
+        "beforeHandover": "Is before the handover",
+        "reason": "Choose a reason"
       }
     }
   },
@@ -3773,7 +3815,15 @@
     "warrantyApprovalCreateClaim": "Create claim from approval",
     "warrantyApprovalOption": "Request of {{date}}"
   },
+  "orderBlock": {
+    "customer": "Ordering customer blocked: {{name}}",
+    "payer": "Payer blocked: {{name}}",
+    "exception": "Exception granted for this order"
+  },
   "orderParties": {
+    "otherPayer": "Other payer",
+    "choosePayer": "Choose payer",
+    "saveException": "Save with exception",
     "billToBlocked": "Bill-to blocked",
     "orderingCustomer": "Ordering customer",
     "billTo": "Bill-to customer",
@@ -4493,6 +4543,63 @@
       "keepTime": "Keep {{time}}",
       "cancel": "Cancel"
     }
+  },
+  "carAway": {
+    "choose": "Select",
+    "yes": "Yes",
+    "no": "No",
+    "failed": "Action failed",
+    "take": "Customer takes the car along",
+    "confirmTake": "Hand over car",
+    "arrive": "Car is back",
+    "confirmArrive": "Save arrival",
+    "plan": "Plan next visit",
+    "confirmPlan": "Save visit",
+    "undo": "Undo car taken along",
+    "undone": "The car is back in the workshop.",
+    "undoneNoBay": "Undone. The old bay is taken, please choose a new one.",
+    "reason": "Reason",
+    "reasonNote": "Details",
+    "reasons": {
+      "PART_MISSING": "Part missing",
+      "CUSTOMER_NEEDS_CAR": "Customer needs the car",
+      "AWAITING_APPROVAL": "Waiting for approval",
+      "OTHER": "Other"
+    },
+    "odometer": "Mileage",
+    "takenBy": "Taken by",
+    "drivable": "Safe to drive",
+    "safetyNote": "Safety note",
+    "managerReason": "Workshop manager's reason",
+    "loaner": "Does the loan car come back?",
+    "lowerReason": "Reason for less than {{km}} km",
+    "damage": "New damage",
+    "date": "Date",
+    "start": "From",
+    "end": "To",
+    "bay": "Bay",
+    "mechanic": "Mechanic",
+    "missing": {
+      "reason": "Choose a reason",
+      "reasonNote": "Enter details",
+      "odometer": "Enter the mileage",
+      "takenBy": "Enter who takes the car",
+      "drivable": "Confirm whether it is safe to drive",
+      "managerReason": "Workshop manager's reason is missing",
+      "loaner": "Answer the loan car question",
+      "lowerReason": "Reason for the lower mileage is missing",
+      "slot": "Choose date and bay",
+      "endAfterStart": "End must be after the start"
+    },
+    "mark": "Car with customer since {{when}}",
+    "markShort": "Car with customer",
+    "callCustomer": "Call the customer and make an appointment",
+    "visits": "Visits",
+    "visitNumber": "Visit {{number}}",
+    "notPlanned": "not planned yet",
+    "leftLine": "Taken {{when}} by {{who}}, {{km}} km",
+    "backLine": "Back {{when}}, {{km}} km",
+    "notDrivable": "not drivable"
   },
   "payerApproval": {
     "approver": "Who approves?",

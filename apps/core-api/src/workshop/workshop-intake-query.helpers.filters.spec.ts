@@ -206,6 +206,11 @@ describe('KVA state filter (AUT-1927)', () => {
                 some: { tenant_id: 'tenant-1', site_id: 'site-1' },
               },
             },
+            // AUT-4621: the car is with the customer and no next visit is planned.
+            {
+              car_with_customer_since: { not: null },
+              scheduled_start_at: null,
+            },
           ],
         },
       ],

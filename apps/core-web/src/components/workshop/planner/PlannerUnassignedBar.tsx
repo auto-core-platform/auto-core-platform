@@ -48,6 +48,7 @@ export function PlannerUnassignedBar({ orders, total, timezone, onSchedule }: Pl
               <span className="text-muted-foreground">
                 {[
                   vehicleLabel(order),
+                  order.carWithCustomer ? t('carAway.markShort') : null,
                   order.mechanicName ?? t('planner.unassigned.noMechanic'),
                   order.scheduledStartAt
                     ? formatDateTime(order.scheduledStartAt, { timeZone: timezone })
@@ -61,13 +62,13 @@ export function PlannerUnassignedBar({ orders, total, timezone, onSchedule }: Pl
               variant="outline"
               size="sm"
               className="max-md:min-h-11"
-              aria-label={t(order.status === 'IN_PROGRESS' ? 'planner.unassigned.assignBayFor' : 'planner.unassigned.scheduleFor', {
+              aria-label={t(order.status === 'IN_PROGRESS' && !order.carWithCustomer ? 'planner.unassigned.assignBayFor' : 'planner.unassigned.scheduleFor', {
                 orderNumber: order.orderNumber,
               })}
               onClick={() => onSchedule(order)}
             >
               <CalendarPlus className="h-4 w-4" aria-hidden />
-              {t(order.status === 'IN_PROGRESS' ? 'planner.unassigned.assignBay' : 'planner.unassigned.schedule')}
+              {t(order.status === 'IN_PROGRESS' && !order.carWithCustomer ? 'planner.unassigned.assignBay' : 'planner.unassigned.schedule')}
             </Button>
           </li>
         ))}

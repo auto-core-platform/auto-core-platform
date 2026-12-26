@@ -1,3 +1,4 @@
+import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import type { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderStatus, type Prisma } from '@prisma/client';
@@ -98,6 +99,7 @@ export interface ExecuteRescheduleOrderParams {
     scheduled_start_at: Date | null;
     scheduled_end_at: Date | null;
     status: WorkshopOrderStatus;
+    car_with_customer_since?: Date | null;
   } & Pick<
     RescheduleNoticeSubject,
     'purpose' | 'customer_id' | 'reschedule_notice_from_start_at'
@@ -177,6 +179,7 @@ export async function executeRescheduleOrder(
         scheduled_start_at: existing.scheduled_start_at,
         scheduled_end_at: existing.scheduled_end_at,
         status: existing.status,
+        car_with_customer_since: existing.car_with_customer_since,
       },
       dto,
       tx,
@@ -408,6 +411,57 @@ export async function executeUpdateOrder(
   const isRetargeting = isOrderRetargeting(dto, persistedSiteId);
   assertActiveSiteMatch(isRetargeting, persistedSiteId, activeSiteId, id);
   assertExpectedSiteMatch(dto.expectedSiteId, persistedSiteId);
+
+  // AUT-4624: whoever pays after the change is checked, also the ordering customer once the payer is removed.
+  const recordPayerException = await checkPayerBlock({
+    db: services.prisma,
+    tenantId,
+    // An unchanged payer was dropped from the dto above.
+    payerId:
+      dto.billToCustomerId === undefined
+        ? null
+        : (dto.billToCustomerId ?? existing.customer_id),
+    orderId: id,
+    override: dto,
+    getUser: () => services.tenantContext.getAuthenticatedUser(),
+  });
+  const updated = await applyOrderUpdate({
+    services,
+    tenantId,
+    id,
+    dto,
+    existing,
+    persistedSiteId,
+    isRetargeting,
+  });
+  await recordPayerException({
+    orderId: id,
+    auditService: services.auditService,
+  });
+  return updated;
+}
+
+async function applyOrderUpdate(params: {
+  services: WorkshopIntakeServices;
+  tenantId: string;
+  id: string;
+  dto: UpdateWorkshopOrderDto;
+  existing: Parameters<typeof executeUpdateOrderRetargeting>[0]['existing'] &
+    Parameters<typeof executeRescheduleOrder>[0]['existing'] & {
+      mechanic_id: string | null;
+    };
+  persistedSiteId: string;
+  isRetargeting: boolean;
+}): Promise<WorkshopOrderWithRelations> {
+  const {
+    services,
+    tenantId,
+    id,
+    dto,
+    existing,
+    persistedSiteId,
+    isRetargeting,
+  } = params;
 
   if (hasIntakeValueFields(dto)) {
     return executeIntakeValuesUpdate({

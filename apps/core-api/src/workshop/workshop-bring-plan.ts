@@ -241,7 +241,9 @@ export async function planBringTime(input: {
   request: BringRequest;
   now?: Date;
 }): Promise<BringColumns | Record<string, never>> {
-  const { tx, tenantId, siteId, start, existing, request } = input;
+  const { tx, tenantId, siteId, start, request } = input;
+  // Without a start nothing is booked (car taken along, AUT-4621): stored bring values are of the last visit.
+  const existing = input.existing?.scheduled_start_at ? input.existing : null;
   const { restoreBringAt } = request;
   if (restoreBringAt === undefined && isUntouched(request, existing, start)) {
     return {};

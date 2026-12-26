@@ -769,6 +769,23 @@ describe('LeaveBookingSheet', () => {
     expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
   })
 
+  it("AUT-3057: shows SALES no charged time on a colleague's absence", () => {
+    setupMutations()
+    session.role = 'SALES'
+    // What the API and the employee list send for a colleague: no minutes, no workday length.
+    const colleague = { id: 'employee-2', name: 'Grace Hopper', role: 'MECHANIC' as const, averageWorkdayMinutes: 0 }
+    render(
+      <MemoryRouter>
+        <LeaveBookingSheet open onOpenChange={vi.fn()} employee={employees[0]} employees={[colleague]} booking={{ ...foreignBooking, leaveType: 'ABSENT', minutesCharged: null }} />
+      </MemoryRouter>,
+    )
+
+    const details = screen.getByTestId('leave-booking-details')
+    expect(details).toHaveTextContent('Grace Hopper')
+    expect(within(details).queryByText(deHr.leave.bookingSheet.chargedDays)).not.toBeInTheDocument()
+    expect(details).not.toHaveTextContent(/Min\.|Tage/)
+  })
+
   it('shows the charged leave of a booking in days with the minutes as tooltip', () => {
     setupMutations()
     session.role = 'SALES'

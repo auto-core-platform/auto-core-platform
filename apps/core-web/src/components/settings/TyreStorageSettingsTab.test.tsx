@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { useAuthSession } from '@/api/auth-session'
 import { TyreStorageSettingsTab } from './TyreStorageSettingsTab'
 
@@ -26,6 +28,13 @@ const stored = {
   storageFeeDescription: null,
   storageFeeCurrentPeriod: null,
 }
+
+const mockSession = { role: 'ADMIN' as FixtureRole }
+
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(mockSession.role),
+  useRetryAccess: vi.fn(),
+}))
 
 let sessionQrFlag = false
 
@@ -63,6 +72,7 @@ function putCall() {
 
 describe('TyreStorageSettingsTab', () => {
   beforeEach(() => {
+    mockSession.role = 'ADMIN'
     serve()
   })
   afterEach(() => {
@@ -130,6 +140,17 @@ describe('TyreStorageSettingsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(putCall()).toBeDefined())
     expect(screen.getByLabelText('Vorlauf (Arbeitstage)')).toHaveValue(5)
+  })
+
+  it('AUT-3453: WHEN SALES opens the settings THEN fees and switches are read-only and there is no save button', async () => {
+    mockSession.role = 'SALES'
+    renderTab()
+
+    expect(await screen.findByRole('checkbox', { name: 'QR-Scan' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Morgen vorbereiten' })).toBeDisabled()
+    expect(screen.getByLabelText('Vorlauf (Arbeitstage)')).toHaveAttribute('readonly')
+    expect(screen.getByTestId('tyre-storage-fee-settings').querySelectorAll('input:not([readonly])')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument()
   })
 
   it('shows a retry state when loading fails', async () => {

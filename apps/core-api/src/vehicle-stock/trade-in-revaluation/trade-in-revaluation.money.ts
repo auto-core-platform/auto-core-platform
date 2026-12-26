@@ -15,7 +15,7 @@ import {
 
 /**
  * AUT-4602: the invoice stays as issued, the trade-in part payment gets counter entries: the old one is
- * reversed and, unless the car is taken out, the new value is booked. An invoice it had closed opens again.
+ * reversed and what the new value still credits is booked. An invoice it had closed opens again.
  */
 export async function replaceTradeInPayment(
   tx: Prisma.TransactionClient,
@@ -24,7 +24,8 @@ export async function replaceTradeInPayment(
     invoiceId: string;
     revaluationId: string;
     userId: string | undefined;
-    newValue: Prisma.Decimal;
+    /** The seller's part of the new value; zero when the car is taken out. */
+    credit: Prisma.Decimal;
   },
 ): Promise<void> {
   const offsets = {
@@ -33,12 +34,14 @@ export async function replaceTradeInPayment(
     method: PaymentMethod.TRADE_IN_OFFSET,
     status: PaymentStatus.SETTLED,
   };
-  const old = await tx.payment.findFirstOrThrow({ where: offsets });
+  const old = await tx.payment.findFirst({ where: offsets });
+  // AUT-4601: a loan at or above the value credited nothing, and a lower value still does not.
+  if (!old) return;
   await tx.payment.updateMany({
     where: offsets,
     data: { status: PaymentStatus.REVERSED, reversed_at: new Date() },
   });
-  if (input.newValue.gt(0)) {
+  if (input.credit.gt(0)) {
     const key = `trade-in-offset:${input.invoiceId}:${input.revaluationId}`;
     await tx.payment.create({
       data: {
@@ -49,7 +52,7 @@ export async function replaceTradeInPayment(
         recorded_by_user_id: input.userId,
         status: PaymentStatus.SETTLED,
         method: PaymentMethod.TRADE_IN_OFFSET,
-        amount: input.newValue,
+        amount: input.credit,
         currency: old.currency,
         idempotency_key: key,
         request_hash: key,

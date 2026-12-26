@@ -18,12 +18,14 @@ import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/p
 import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
 import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
 import {
+  isRunningOnSite,
   isTimeLockedOrder,
   useScheduleError,
   usePlannerScheduledOrder,
   usePlannerSheetLabels,
   useScheduleExistingOrder,
 } from '@/features/workshop/planner/usePlannerScheduledOrder'
+import { PayerBlockNotice } from '@/components/workshop/PayerBlockNotice'
 import { PickerlOrderExistsError, usePlannerPickerlBooking } from '@/features/workshop/planner/usePlannerPickerlBooking'
 import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-plan'
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
@@ -134,7 +136,7 @@ export function PlannerCreateSheet({
   })
 
   const timeLocked = isTimeLockedOrder(scheduledOrder)
-  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, scheduledOrder?.status === 'IN_PROGRESS')
+  const labels = usePlannerSheetLabels(scheduledOrderId, scheduledOrder?.order_number, isRunningOnSite(scheduledOrder))
   usePlannerVehiclePrefill(open ? prefill?.vehicleId : undefined, setSelectedVehicle, !!selectedVehicle)
 
   const resetState = () => {
@@ -214,6 +216,7 @@ export function PlannerCreateSheet({
         appointmentTypeId: typeSelection.payloadTypeId,
         ...inputs.bringPayload,
         ...pickerl.payload,
+        ...confirmation.payer.payload,
       })
       pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
@@ -222,7 +225,7 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       pickerl.leave(order.id, selectedVehicle.id)
     } catch (error) {
-      reportCreateFailure(error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
+      reportCreateFailure(confirmation.payer.capture, error, t('planner.createSheet.toastCreateFailed'), setHeldBay, setScheduleError)
     }
   }
 
@@ -326,6 +329,8 @@ export function PlannerCreateSheet({
             </Alert>
           )}
 
+          <PayerBlockNotice block={confirmation.payer} />
+
           {heldBay && <PlannerHeldBayAlert requestId={heldBay.requestId} message={heldBay.message} />}
 
           {bayCollision && (
@@ -354,11 +359,13 @@ export function PlannerCreateSheet({
 
 /** A bay held by an online request shows the held-bay alert; every other failure is a toast. */
 function reportCreateFailure(
+  captureBlockedPayer: (error: unknown) => boolean,
   error: unknown,
   fallback: string,
   setHeldBay: (held: { requestId: string; message: string }) => void,
   setScheduleError: (message: string) => void,
 ) {
+  if (captureBlockedPayer(error)) return
   const fieldMessage = error instanceof PickerlOrderExistsError ? error.text : scheduleFieldErrorMessage(error, fallback)
   if (fieldMessage) {
     setScheduleError(fieldMessage)

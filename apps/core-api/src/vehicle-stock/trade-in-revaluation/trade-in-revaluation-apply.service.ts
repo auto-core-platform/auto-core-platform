@@ -23,6 +23,11 @@ import {
   assertPersistedSiteId,
   lockSitesAndAssertActive,
 } from '../../site/document-retarget.helpers.js';
+import {
+  bankPaidException,
+  findBankPayment,
+} from '../loan/vehicle-bank-payment.queries.js';
+import { invoiceCredit } from '../loan/vehicle-loan.split.js';
 import { findAuditActorId } from '../vehicle-sale.audit.js';
 import { VehicleLedgerService } from '../vehicle-ledger.service.js';
 import { VehiclePurchaseReversalService } from '../vehicle-purchase-reversal.service.js';
@@ -174,6 +179,7 @@ export class TradeInRevaluationApplyService {
     if (invoiced) {
       await this.bookAgainstInvoice(tx, scope.tenantId, sale, {
         revaluationId,
+        purchaseId: purchase.id,
         newValue: proposal.new_value,
       });
     }
@@ -232,7 +238,11 @@ export class TradeInRevaluationApplyService {
     tx: Tx,
     tenantId: string,
     sale: Target['sale'],
-    change: { revaluationId: string; newValue: Prisma.Decimal },
+    change: {
+      revaluationId: string;
+      purchaseId: string;
+      newValue: Prisma.Decimal;
+    },
   ): Promise<void> {
     // The counter entries are bookings of today.
     await this.finance.validateTransactionDate(new Date(), tx);
@@ -240,7 +250,18 @@ export class TradeInRevaluationApplyService {
       tenantId,
       invoiceId: sale.invoice!.id,
       userId: await findAuditActorId(tx, this.tenantContext, tenantId),
-      ...change,
+      revaluationId: change.revaluationId,
+      // AUT-4601: the invoice only ever credits what the bank does not get.
+      credit: invoiceCredit(
+        change.newValue,
+        await tx.vehiclePurchaseLoan.findFirst({
+          where: {
+            tenant_id: tenantId,
+            vehicle_purchase_id: change.purchaseId,
+          },
+          select: { amount: true },
+        }),
+      ),
     });
   }
 
@@ -259,6 +280,12 @@ export class TradeInRevaluationApplyService {
       purchase,
       scope.tenantId,
     );
+    if (blocked === 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID') {
+      throw bankPaidException(
+        blocked,
+        (await findBankPayment(tx, scope.tenantId, purchase.id))!,
+      );
+    }
     if (blocked) {
       throw new ConflictException({
         code: blocked,
@@ -289,6 +316,7 @@ export class TradeInRevaluationApplyService {
     });
     await this.bookAgainstInvoice(tx, scope.tenantId, sale, {
       revaluationId: removal.id,
+      purchaseId: purchase.id,
       newValue: new Prisma.Decimal(0),
     });
     await tx.vehicleSale.updateMany({

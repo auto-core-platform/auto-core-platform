@@ -91,3 +91,16 @@ describe('deriveNextStep (AUT-2720)', () => {
     expect(deriveNextStep({ order: { status: 'IN_PROGRESS' }, checkInOpen: false })).toEqual({ kind: 'NO_TASKS' })
   })
 })
+
+describe('deriveNextStep with the car at the customer (AUT-4621)', () => {
+  const away = { status: 'IN_PROGRESS', car_with_customer_since: new Date().toISOString(), tasks: [] }
+
+  it('asks to call the customer while no visit is planned', () => {
+    expect(deriveNextStep({ order: away, checkInOpen: true })).toEqual({ kind: 'CAR_WITH_CUSTOMER', call: true })
+  })
+
+  it('only names the absent car once a visit is planned', () => {
+    const planned = { ...away, scheduledStartAt: new Date().toISOString() }
+    expect(deriveNextStep({ order: planned, checkInOpen: false })).toEqual({ kind: 'CAR_WITH_CUSTOMER', call: false })
+  })
+})

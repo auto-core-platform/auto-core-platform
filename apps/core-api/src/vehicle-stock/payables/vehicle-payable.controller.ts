@@ -20,6 +20,7 @@ import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import {
   CancelVehiclePayablePaymentDto,
+  PayVehicleLoanDto,
   RecordVehiclePayablePaymentDto,
   VehiclePayableDetailDto,
   VehiclePayableListQueryDto,
@@ -63,6 +64,18 @@ export class VehiclePayableController {
     @Body() dto: RecordVehiclePayablePaymentDto,
   ) {
     return this.payables.record(id, dto);
+  }
+
+  @Post(':id/loan/payment')
+  @ApiOperation({
+    summary: 'Record the payment to the bank; ACP moves no money (AUT-4601)',
+  })
+  @ApiOkResponse({ type: VehiclePayableDetailDto })
+  payBank(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: PayVehicleLoanDto,
+  ) {
+    return this.payables.payBank(id, dto.paidAt);
   }
 
   @Post(':id/payments/:paymentId/cancel')

@@ -88,6 +88,8 @@ export type CapacitySourceOrder = {
   mechanic_id: string | null;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
+  /** AUT-4621: the customer has the car; it is no open car on the floor. */
+  car_with_customer_since?: Date | null;
   vehicle: { plate: string | null; make?: string; model?: string };
   customer?: {
     first_name: string;
@@ -490,7 +492,10 @@ function isOpenCar(
   today: string,
 ): boolean {
   if (order.onlineHold || isFinishedCapacityStatus(order.status)) return false;
-  return order.status !== 'SCHEDULED' || lastDate < today;
+  // AUT-4621: a car with its customer is open only once its planned visit is overdue, like an appointment.
+  const appointment =
+    order.status === 'SCHEDULED' || Boolean(order.car_with_customer_since);
+  return !appointment || lastDate < today;
 }
 
 /**

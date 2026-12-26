@@ -23,7 +23,11 @@ import {
 import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
-import { assertBillPeriodOpen } from './purchase-invoice-period.js';
+import { resolvePostingDate } from './purchase-posting-date.js';
+import {
+  assertBillPeriodOpen,
+  lockBillLockDate,
+} from './purchase-invoice-period.js';
 import { assertNotSettledVehiclePurchase } from '../vehicle-stock/payables/vehicle-payable-bill-guard.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
@@ -157,7 +161,11 @@ export class PurchaseInvoiceLifecycleService {
         });
       }
 
-      await assertBillPeriodOpen(tx, tenantId, id, invoice.invoice_date);
+      const postingDate = resolvePostingDate(
+        invoice.invoice_date,
+        invoice.posting_date,
+        await lockBillLockDate(tx, tenantId, id),
+      );
       // After the finance settings lock, which the accounting export takes too.
       await assertNotSettledVehiclePurchase(tx, tenantId, invoice);
 
@@ -187,6 +195,7 @@ export class PurchaseInvoiceLifecycleService {
         data: {
           status: PurchaseInvoiceStatus.POSTED,
           invoice_number: invoiceNumber,
+          posting_date: postingDate,
         },
       });
 
@@ -232,7 +241,11 @@ export class PurchaseInvoiceLifecycleService {
 
       const bill = await tx.purchaseInvoice.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
-        select: { invoice_date: true, reverses_invoice_id: true },
+        select: {
+          invoice_date: true,
+          posting_date: true,
+          reverses_invoice_id: true,
+        },
       });
       if (bill.reverses_invoice_id) {
         fail(
@@ -254,7 +267,12 @@ export class PurchaseInvoiceLifecycleService {
           'The bill has a counter-entry and cannot be cancelled.',
         );
       }
-      await assertBillPeriodOpen(tx, tenantId, id, bill.invoice_date);
+      await assertBillPeriodOpen(
+        tx,
+        tenantId,
+        id,
+        bill.posting_date ?? bill.invoice_date,
+      );
 
       const activePayments = await tx.purchaseInvoicePayment.count({
         where: {

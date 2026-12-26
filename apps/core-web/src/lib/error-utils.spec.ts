@@ -371,7 +371,7 @@ describe('getPermissionAwareErrorMessage', () => {
     // Verify both DE and EN purchase-bill hints render cleanly with the lock date.
     expect(
       getLockAwareErrorMessage(locked, 'fallback', i18n.t('purchaseBills.form.toast.periodLockedHint', { ns: 'finance' })),
-    ).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Rechnungsdatum im offenen Monat wählen.')
+    ).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Buchungsdatum im offenen Monat wählen.')
     expect(
       getLockAwareErrorMessage(locked, 'fallback', i18n.t('purchaseBills.cancel.periodLockedHint', { ns: 'finance' })),
     ).toBe('Fiskalperiode ist gesperrt (Sperrdatum 30.11.2026). Stattdessen Gegenbuchung im offenen Monat erstellen.')
@@ -380,7 +380,7 @@ describe('getPermissionAwareErrorMessage', () => {
     try {
       expect(
         getLockAwareErrorMessage(locked, 'fallback', i18n.t('purchaseBills.form.toast.periodLockedHint', { ns: 'finance' })),
-      ).toBe('Fiscal period locked (lock date 30/11/2026). Use an invoice date in the open month.')
+      ).toBe('Fiscal period locked (lock date 30/11/2026). Use a posting date in the open month.')
       expect(
         getLockAwareErrorMessage(locked, 'fallback', i18n.t('purchaseBills.cancel.periodLockedHint', { ns: 'finance' })),
       ).toBe('Fiscal period locked (lock date 30/11/2026). Create a counter-entry in the open month instead.')

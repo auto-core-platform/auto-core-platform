@@ -22,7 +22,7 @@ function amountBlock(values: PaymentValues, payable: VehiclePayableDetail): Paym
     const amount = readAmount(values.amount)
     if (amount == null || amount <= 0) return 'amount'
     const invoice = payable.offset_invoices.find((row) => row.id === values.invoiceId)
-    const limit = Math.min(Number(payable.open_amount), invoice ? Number(invoice.outstanding) : Infinity)
+    const limit = Math.min(Number(payable.seller_open_amount), invoice ? Number(invoice.outstanding) : Infinity)
     return amount > limit ? 'tooHigh' : null
 }
 

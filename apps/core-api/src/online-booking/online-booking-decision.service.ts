@@ -31,6 +31,7 @@ import {
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
+import { checkPayerBlock } from '../workshop/workshop-payer-block.helpers.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -762,6 +763,13 @@ export class OnlineBookingDecisionService {
         { billToCustomerId: undefined },
         customer,
       );
+      // AUT-4624: as for the customer, no exception on accept.
+      await checkPayerBlock({
+        db: tx,
+        tenantId,
+        payerId: billToCustomerId,
+        customerId,
+      });
       const order = await this.createOrder(
         tx,
         tenantId,

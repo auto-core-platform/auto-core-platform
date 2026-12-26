@@ -51,6 +51,7 @@ export function plannerOrderFilter(
             {
               scheduled_end_at: { lte: overdueAt },
               status: { in: FLOOR_STATUSES },
+              car_with_customer_since: null,
             },
           ]
         : []),
@@ -62,6 +63,7 @@ export function plannerOrderFilter(
         scheduled_start_at: null,
         scheduled_end_at: null,
         status: { in: FLOOR_STATUSES },
+        car_with_customer_since: null,
       },
     ],
   };

@@ -198,3 +198,17 @@ describe('bring time (AUT-4622)', () => {
     expect(buildOverdueIntakeRows([evening], NOW, TZ, nextDay.fromMs)).toHaveLength(1)
   })
 })
+
+describe('next visit of a car the customer took along (AUT-4621)', () => {
+  const second = at('second', '2026-12-10T10:00:00Z', { status: 'IN_PROGRESS', carWithCustomer: true })
+
+  it('lists it as expected today, not as accepted', () => {
+    const rows = buildIntakeTodayRows([second], NOW, TZ, RANGE)
+    expect(rows.map((row) => [row.state, row.secondVisit])).toEqual([['expected', true]])
+  })
+
+  it('keeps it as overdue when the customer did not come', () => {
+    const missed = at('missed', '2026-12-08T10:00:00Z', { status: 'IN_PROGRESS', carWithCustomer: true })
+    expect(buildOverdueIntakeRows([missed], NOW, TZ, RANGE.fromMs).map((row) => row.orderId)).toEqual(['missed'])
+  })
+})

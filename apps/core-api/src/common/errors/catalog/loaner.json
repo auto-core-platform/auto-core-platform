@@ -176,6 +176,29 @@
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
   },
+  "LOANER_RETURN_TIME_BEFORE_HANDOVER": {
+    "en": "The return must not be before the handover.",
+    "de": "Die Rückgabe darf nicht vor der Übergabe liegen.",
+    "public": true
+  },
+  "LOANER_TIME_IN_FUTURE": {
+    "en": "The time must not be in the future.",
+    "de": "Der Zeitpunkt darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "LOANER_TIME_OVERLAP": {
+    "en": "Overlaps another loan of this car from {{bookedFrom}}.",
+    "de": "Überschneidet sich mit einer anderen Leihe dieses Wagens ab {{bookedFrom}}.",
+    "public": true,
+    "params": [
+      "bookedFrom"
+    ]
+  },
+  "LOANER_TIME_REASON_REQUIRED": {
+    "en": "Please choose a reason for the earlier time.",
+    "de": "Bitte einen Grund für den früheren Zeitpunkt wählen.",
+    "public": true
+  },
   "LOANER_VEHICLE_ALREADY_IN_FLEET": {
     "en": "This vehicle is already in the loaner fleet.",
     "de": "Dieses Fahrzeug ist bereits in der Ersatzwagen-Flotte.",

@@ -50,6 +50,8 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
 
     When **Split invoicing** / **Split by cost bearer** is on under Finance, each order line has a **Cost bearer**. **Issue invoice** can create several invoices (toast **… invoices created**).
 
+    Warranty and goodwill tasks show the **Payer** on the workshop order. The proposal is the provider of the warranty running on the vehicle, else the payer from the settings (company and make before make, company, general). Tasks from a recall or campaign skip the vehicle warranty and propose the payer from the settings, and so do lines with shares from a manufacturer approval. A chosen payer counts for all warranty and goodwill lines of the task. You can change it per task; customers marked **Possible warranty payer** are listed first. Each payer gets an own invoice at their labour rate. If the payer changes after a draft was created, discard the draft and create it again. Once the invoice is issued the payer is fixed.
+
     Workshop checkout asks before issuing. The title and the button are both **Issue invoice**, with *The invoice number is assigned permanently.*, **Recipient**, **Net**, **VAT**, and **Gross**. On a sales-order invoice draft the title is **Finalize invoice?** and the button is **Finalize**. On a vehicle sale: **Issue invoice?** and **Confirm and issue**.
 
     Issuing needs the customer's first and last name (plus the company name for companies) and a complete address (street, postcode, city, country). The address is under **More details** on the customer. If it is missing, the error is **Customer identity is incomplete for invoice issuance.** In workshop checkout, click **Regenerate draft** afterwards.

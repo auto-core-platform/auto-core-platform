@@ -235,6 +235,7 @@ const DEFINITIONS = [
   ],
   ['employee.create', 'Mitarbeiter anlegen', 'Create employee'],
   ['employee.delete', 'Mitarbeiter löschen', 'Delete employee'],
+  ['employee.details.read', 'Personaldaten ansehen', 'View employee records'],
   ['employee.read', 'Mitarbeiter ansehen', 'View employees'],
   ['employee.update', 'Mitarbeiter ändern', 'Edit employee'],
   ['finance.dunning.approve', 'Mahnlauf freigeben', 'Approve dunning run'],
