@@ -79,6 +79,15 @@ describe('VehicleStockList paging mode', () => {
 
   afterAll(settleVirtualizerTimers)
 
+  it('marks a car with open arrival findings as not deliverable', async () => {
+    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
+      data: { data: [{ ...row, not_deliverable: true }], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } },
+      isLoading: false,
+    })
+    renderAt('/vehicle-stock')
+    expect((await screen.findAllByText(deVehicleStock.arrival.notDeliverable)).length).toBeGreaterThan(0)
+  })
+
   // AUT-890/AUT-1694: only the draft filter lists purchase drafts, which the API pages by offset; "all statuses" keeps its pages.
   it.each([
     { entry: '/vehicle-stock', infinite: false },

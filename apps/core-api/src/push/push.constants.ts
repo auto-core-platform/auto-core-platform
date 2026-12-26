@@ -52,4 +52,6 @@ export const PUSH_DEFAULT_ROLES = [
 export const PUSH_OPERATIONAL_EVENT_TYPES: readonly NotificationEventType[] = [
   NotificationEventType.AUTOSIGN_CONNECTION_PAUSED,
   NotificationEventType.AUTOSIGN_CONNECTION_RESUMED,
+  // AUT-4603: the salesperson of a damaged car is told; this is no personal choice either.
+  NotificationEventType.VEHICLE_ARRIVAL_FINDING,
 ];

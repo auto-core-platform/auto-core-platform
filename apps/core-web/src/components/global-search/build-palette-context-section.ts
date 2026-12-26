@@ -758,6 +758,7 @@ const PALETTE_ITEMS: Record<
   },
   vehicle_stock: vehicleStockItems,
   vehicle_stock_list: () => [],
+  transport_claim_list: () => [],
   vehicle_purchase: () => [],
   vehicle_listing: () => [],
   vehicle_sale: () => [],

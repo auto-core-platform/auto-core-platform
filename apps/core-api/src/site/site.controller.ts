@@ -66,7 +66,8 @@ export class LegalEntityController {
 
   @Get(':id/accounting-profile')
   @ApiOperation({
-    summary: 'Get accounting profile for a legal entity (OWNER/ADMIN)',
+    summary:
+      'Get accounting profile for a legal entity (OWNER/ADMIN/ACCOUNTING)',
   })
   @ApiOkResponse({ type: AccountingProfileResponseDto })
   getAccountingProfile(@Param('id') id: string) {
