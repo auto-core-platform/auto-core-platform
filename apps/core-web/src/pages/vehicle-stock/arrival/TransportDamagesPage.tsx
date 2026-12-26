@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { useTransportClaims, type TransportClaim } from '@/api/vehicle-arrival'
+import { fetchDamagePhoto, useTransportClaims, type TransportClaim } from '@/api/vehicle-arrival'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
@@ -44,13 +45,47 @@ function ClaimFacts({ claim }: { claim: TransportClaim }) {
   )
 }
 
+/** A photo is large, so it is loaded only when asked for. */
+function DamagePhoto({ damageId }: { damageId: string }) {
+  const { t } = useTranslation('vehicleStock')
+  const [photo, setPhoto] = useState<string>()
+  const [failed, setFailed] = useState(false)
+  if (photo) return <img src={photo} alt={t('arrival.photo')} className="h-32 rounded-md object-cover" />
+  return (
+    <div className="space-y-1">
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        data-action-exempt="ui-state"
+        onClick={() => {
+          setFailed(false)
+          fetchDamagePhoto(damageId).then(
+            (result) => setPhoto(result.photo_data_url),
+            () => setFailed(true),
+          )
+        }}
+      >
+        {t('arrival.showPhoto')}
+      </Button>
+      {failed && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('arrival.loadFailed')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export default function TransportDamagesPage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
   const access = useActionAccess()
-  const { data, error } = useTransportClaims()
+  const claims = useTransportClaims()
+  const { error } = claims
+  const data = useMemo(() => claims.data?.pages.flatMap((page) => page.data), [claims.data])
   const [dialog, setDialog] = useState<Dialog>(null)
   const actions = useMemo(() => createTransportClaimActions(t), [t])
   const definitions = useMemo(() => [actions.edit, actions.refund], [actions])
@@ -79,7 +114,7 @@ export default function TransportDamagesPage() {
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {data?.map((claim) => {
             const { vehicle, damages, missing_items: missing } = claim.check
-            const photo = damages.find((damage) => damage.photo_data_url)?.photo_data_url
+            const photographed = damages.find((damage) => damage.has_photo)
             const record = { id: claim.id, refunded: claim.refund_amount !== null }
             return (
               <li key={claim.id} className="space-y-3 rounded-lg border border-muted p-4">
@@ -95,9 +130,7 @@ export default function TransportDamagesPage() {
                     {(claim.against === 'CARRIER' ? damages.map((damage) => damage.place) : missing).join(', ')}
                   </p>
                 </div>
-                {claim.against === 'CARRIER' && photo && (
-                  <img src={photo} alt={t('arrival.photo')} className="h-32 rounded-md object-cover" />
-                )}
+                {claim.against === 'CARRIER' && photographed && <DamagePhoto damageId={photographed.id} />}
                 <ClaimFacts claim={claim} />
                 <div className="flex flex-wrap gap-2">
                   <RegistryActionButton action={actions.edit} record={record} runContext={context} access={access} className="min-h-11" />
@@ -107,6 +140,18 @@ export default function TransportDamagesPage() {
             )
           })}
         </ul>
+      )}
+      {claims.hasNextPage && (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-full"
+          data-action-exempt="ui-state"
+          disabled={claims.isFetchingNextPage}
+          onClick={() => void claims.fetchNextPage()}
+        >
+          {t('arrival.claims.loadMore')}
+        </Button>
       )}
       {selected && dialog?.kind === 'edit' && <ClaimEditDialog claim={selected} onClose={() => setDialog(null)} />}
       {selected && dialog?.kind === 'refund' && <ClaimRefundDialog claim={selected} onClose={() => setDialog(null)} />}

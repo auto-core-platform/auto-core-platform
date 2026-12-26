@@ -17,7 +17,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 /** Drawing pad of the driver's signature; empty when nothing was drawn. */
-export function DriverSignature({ handleRef }: { handleRef: Ref<DriverSignatureHandle> }) {
+export function DriverSignature({ handleRef, onEdit }: { handleRef: Ref<DriverSignatureHandle>; onEdit: () => void }) {
   const { t } = useTranslation('vehicleStock')
   const padRef = useRef<CheckInSignaturePadHandle | null>(null)
   const { canvasRef, clearCanvas, startStroke, continueStroke, endStroke } = useSignatureCanvas({
@@ -35,7 +35,10 @@ export function DriverSignature({ handleRef }: { handleRef: Ref<DriverSignatureH
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <Label>{t('arrival.signature')}</Label>
-        <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={clearCanvas}>
+        <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={() => {
+            onEdit()
+            clearCanvas()
+          }}>
           {t('arrival.signatureClear')}
         </Button>
       </div>
@@ -43,7 +46,10 @@ export function DriverSignature({ handleRef }: { handleRef: Ref<DriverSignatureH
         ref={canvasRef}
         className="theme-light h-40 w-full touch-none rounded-md border border-muted bg-card"
         aria-label={t('arrival.signature')}
-        onPointerDown={startStroke}
+        onPointerDown={(event) => {
+          onEdit()
+          startStroke(event)
+        }}
         onPointerMove={continueStroke}
         onPointerUp={endStroke}
         onPointerLeave={endStroke}

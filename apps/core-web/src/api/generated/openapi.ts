@@ -7266,6 +7266,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-arrival-checks/damages/{damageId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_damagePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-arrival-checks/vehicle/{vehicleId}": {
         parameters: {
             query?: never;
@@ -15476,6 +15492,8 @@ export interface components {
             phone?: string | null;
             /** @description Our customer number at this supplier (AUT-1831) */
             own_customer_number?: string | null;
+            /** @description Days until an open transport claim is followed up (AUT-4603) */
+            claim_follow_up_days?: number | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
             bic?: string | null;
@@ -46954,11 +46972,31 @@ export interface operations {
     };
     VehicleArrivalController_listClaims: {
         parameters: {
-            query: {
-                status: string;
+            query?: {
+                page?: number;
+                status?: "OPEN" | "CLOSED";
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_damagePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                damageId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

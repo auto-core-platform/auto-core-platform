@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -7,6 +7,7 @@ import { useCreateWorkshopOrder } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createArrivalStatusActions } from '@/features/actions/vehicle-arrival-actions'
 import { can } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -23,35 +24,40 @@ export function ArrivalStatusPanel({ vehicle }: { vehicle: PanelVehicle }) {
   const navigate = useNavigate()
   // The checks are only loaded for a car the detail already flags.
   const { data } = useVehicleArrivalState(vehicle.not_deliverable ? vehicle.id : '')
-  const clearCheck = useClearArrivalCheck()
-  const linkOrder = useLinkArrivalRepairOrder()
-  const createOrder = useCreateWorkshopOrder()
+  const { mutate: clearCheck } = useClearArrivalCheck()
+  const { mutateAsync: linkOrder } = useLinkArrivalRepairOrder()
+  const { mutateAsync: createOrder } = useCreateWorkshopOrder()
   const actions = useMemo(() => createArrivalStatusActions(t), [t])
   const open = data?.checks.find((check) => check.has_findings && !check.cleared_at)
 
-  async function repair(checkId: string) {
+  const openId = open?.id
+  const repair = useCallback(async () => {
+    if (!openId) return
     try {
       const payload = buildStockPrepPayload(vehicle, { ...EMPTY_STOCK_PREP_FORM, note: t('arrival.repairNote') }, String)
-      const order = await createOrder.mutateAsync(payload)
-      await linkOrder.mutateAsync({ checkId, workshopOrderId: order.id })
+      const order = await createOrder(payload)
+      await linkOrder({ checkId: openId, workshopOrderId: order.id })
       navigate(`/workshop/orders/${order.id}`)
     } catch (error) {
       toast.error(getErrorMessage(error, t('arrival.repairFailed')))
     }
-  }
+  }, [openId, vehicle, t, createOrder, linkOrder, navigate])
+  const clear = useCallback(() => {
+    if (!openId) return
+    clearCheck(openId, {
+      onError: (error) => toast.error(getErrorMessage(error, t('arrival.saveFailed'))),
+    })
+  }, [openId, clearCheck, t])
 
-  const record = { blocked: Boolean(open), repairOrderId: open?.repair_workshop_order_id ?? null }
-  const context = {
-    clear: () => {
-      if (!open) return
-      clearCheck.mutate(open.id, {
-        onError: (error) => toast.error(getErrorMessage(error, t('arrival.saveFailed'))),
-      })
-    },
-    repair: () => {
-      if (open) void repair(open.id)
-    },
-  }
+  const repairOrderId = open?.repair_workshop_order_id ?? null
+  const record = useMemo(
+    () => ({ id: vehicle.id, blocked: Boolean(openId), repairOrderId }),
+    [vehicle.id, openId, repairOrderId],
+  )
+  const context = useMemo(() => ({ clear, repair: () => void repair() }), [clear, repair])
+  const definitions = useMemo(() => [actions.repair, actions.clear], [actions])
+  usePublishCurrentRecordActions('vehicle_stock', record, definitions, context, access, t('arrival.title'))
+
   return (
     <section className="space-y-3 rounded-lg border border-muted p-4" aria-label={t('arrival.title')}>
       <div className="flex flex-wrap items-center gap-2">

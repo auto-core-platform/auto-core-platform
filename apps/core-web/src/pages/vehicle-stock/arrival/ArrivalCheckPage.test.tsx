@@ -1,12 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useEffect } from 'react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import deVehicleStock from '../../../../../../locales/de/vehicleStock.json'
 import ArrivalCheckPage from './ArrivalCheckPage'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
+vi.mock('@/pages/workshop/loaner-damage', () => ({ downscalePhoto: async () => 'data:image/jpeg;base64,AAAA' }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('ADMIN') }
@@ -33,18 +36,35 @@ let candidates: unknown[]
 let post: () => Promise<Response>
 const posted: unknown[] = []
 
+let palette: ReturnType<typeof useMountedPageActions> = []
+function Palette() {
+  const actions = useMountedPageActions()
+  useEffect(() => {
+    palette = actions
+  })
+  return null
+}
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ArrivalCheckPage />
+        <Palette />
       </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
 const chooseCar = async () => fireEvent.click(await screen.findByRole('button', { name: /Audi A4/ }))
+
+async function addDamageWithPhoto() {
+  fireEvent.click(screen.getByRole('button', { name: de.addDamage }))
+  fireEvent.change(screen.getByLabelText(de.place), { target: { value: 'Tür links' } })
+  fireEvent.change(screen.getByLabelText(de.photo), { target: { files: [new File(['x'], 'door.jpg', { type: 'image/jpeg' })] } })
+  await screen.findByRole('img', { name: de.photo })
+}
 
 beforeEach(() => {
   candidates = [car]
@@ -110,6 +130,74 @@ describe('ArrivalCheckPage', () => {
     await waitFor(() => expect(posted).toHaveLength(2))
     expect(posted[1]).toEqual(posted[0])
     expect(await screen.findByLabelText(de.search)).toBeTruthy()
+  })
+
+  it('counts the photo of a check that was not sent and sends it again with the photo', async () => {
+    post = () => Promise.reject(new TypeError('Failed to fetch'))
+    renderPage()
+    await chooseCar()
+    fireEvent.click(screen.getByRole('button', { name: de.withFindings }))
+    await addDamageWithPhoto()
+    fireEvent.click(screen.getByRole('button', { name: de.save }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe(de.offline.replace('{{count}}', '1'))
+
+    post = async () => json({ id: 'check-1' }, 201)
+    window.dispatchEvent(new Event('online'))
+
+    await waitFor(() => expect(posted).toHaveLength(2))
+    expect(posted[1]).toEqual(posted[0])
+    expect(posted[1]).toMatchObject({ damages: [{ photo_data_url: 'data:image/jpeg;base64,AAAA' }] })
+  })
+
+  it('does not send the old all-OK after a finding was added, and saves the finding under a new id', async () => {
+    post = () => Promise.reject(new TypeError('Failed to fetch'))
+    renderPage()
+    await chooseCar()
+    fireEvent.click(screen.getByRole('button', { name: de.allOk }))
+    await screen.findByRole('alert')
+
+    fireEvent.click(screen.getByRole('button', { name: de.withFindings }))
+    await addDamageWithPhoto()
+    post = async () => json({ id: 'check-1' }, 201)
+    window.dispatchEvent(new Event('online'))
+
+    expect(posted).toHaveLength(1)
+    expect(screen.getByLabelText(de.place)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: de.save }))
+    await waitFor(() => expect(posted).toHaveLength(2))
+    const [first, second] = posted as { client_request_id: string }[]
+    expect(second).toMatchObject({ damages: [{ place: 'Tür links' }] })
+    expect(second.client_request_id).not.toBe(first.client_request_id)
+  })
+
+  it('offers the save button that is on screen in Cmd+K, running the same save', async () => {
+    renderPage()
+    await chooseCar()
+    expect(palette.map((action) => action.label)).toEqual([de.allOk])
+
+    fireEvent.click(screen.getByRole('button', { name: de.withFindings }))
+    expect(palette.map((action) => action.label)).toEqual([de.save])
+    act(() => palette[0].onSelect())
+
+    await waitFor(() => expect(posted).toHaveLength(1))
+  })
+
+  it('does not save a mileage it cannot read, and reads a thousands separator', async () => {
+    renderPage()
+    await chooseCar()
+    fireEvent.click(screen.getByRole('button', { name: de.withFindings }))
+    fireEvent.change(screen.getByLabelText(de.mileage), { target: { value: '12,5 km' } })
+    fireEvent.click(screen.getByRole('button', { name: de.save }))
+
+    expect(screen.getByRole('alert').textContent).toBe(de.numberInvalid.replace('{{max}}', '9999999'))
+    expect(posted).toHaveLength(0)
+
+    fireEvent.change(screen.getByLabelText(de.mileage), { target: { value: '12.500' } })
+    fireEvent.click(screen.getByRole('button', { name: de.save }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ mileage: 12500 })
   })
 
   it('shows the message of the API when it refuses the check', async () => {

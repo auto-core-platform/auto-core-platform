@@ -36,8 +36,10 @@ const ARRIVED_STATUSES: VehicleStockStatus[] = [
 
 const CANDIDATE_LIMIT = 20;
 
+// Photos and the signature are large; no answer carries them. A photo is loaded on its own.
+const CHECK_OMIT = { signature_data_url: true } as const;
 const CHECK_INCLUDE = {
-  damages: { orderBy: { createdAt: 'asc' } },
+  damages: { orderBy: { createdAt: 'asc' }, omit: { photo_data_url: true } },
   claims: { orderBy: { createdAt: 'asc' } },
   carrier: { select: { id: true, name: true } },
 } satisfies Prisma.VehicleArrivalCheckInclude;
@@ -110,14 +112,19 @@ export class VehicleArrivalService {
     }));
   }
 
-  /** Every check of one car and whether it may be delivered. */
+  /** Every check of one car and whether it may be delivered. A moved car takes its checks with it. */
   async forVehicle(vehicleId: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const checks = await this.prisma.vehicleArrivalCheck.findMany({
-      where: { tenant_id: tenantId, site_id: siteId, vehicle_id: vehicleId },
+      where: {
+        ...atCurrentSite(siteId),
+        tenant_id: tenantId,
+        vehicle_id: vehicleId,
+      },
       orderBy: { createdAt: 'desc' },
       include: CHECK_INCLUDE,
+      omit: CHECK_OMIT,
     });
     return {
       delivery_blocked: checks.some(
@@ -213,6 +220,7 @@ export class VehicleArrivalService {
         check: await tx.vehicleArrivalCheck.findFirstOrThrow({
           where: { id: created.id, tenant_id: tenantId },
           include: CHECK_INCLUDE,
+          omit: CHECK_OMIT,
         }),
         pushIds: written,
       };
@@ -238,7 +246,7 @@ export class VehicleArrivalService {
       where: {
         id: workshopOrderId,
         tenant_id: check.tenant_id,
-        site_id: check.site_id,
+        site_id: await this.siteContext.getSiteId(),
         vehicle_id: check.vehicle_id,
         purpose: WorkshopOrderPurpose.STOCK_PREP,
         status: { not: WorkshopOrderStatus.CANCELLED },
@@ -271,8 +279,9 @@ export class VehicleArrivalService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const check = await this.prisma.vehicleArrivalCheck.findFirst({
-      where: { id: checkId, tenant_id: tenantId, site_id: siteId },
+      where: { ...atCurrentSite(siteId), id: checkId, tenant_id: tenantId },
       include: CHECK_INCLUDE,
+      omit: CHECK_OMIT,
     });
     if (!check) {
       throw new NotFoundException({
@@ -287,6 +296,7 @@ export class VehicleArrivalService {
     return this.prisma.vehicleArrivalCheck.findFirst({
       where: { tenant_id: tenantId, client_request_id: requestId },
       include: CHECK_INCLUDE,
+      omit: CHECK_OMIT,
     });
   }
 
@@ -329,6 +339,16 @@ export class VehicleArrivalService {
       });
     }
   }
+}
+
+/** The car's site decides who may read and close its checks; a car without a lot stays with the check's site. */
+function atCurrentSite(siteId: string): Prisma.VehicleArrivalCheckWhereInput {
+  return {
+    OR: [
+      { vehicle: { location: { site_id: siteId } } },
+      { site_id: siteId, vehicle: { location_id: null } },
+    ],
+  };
 }
 
 /** A trade-in is one whatever the client says; a car moved from another site is told by the user. */

@@ -23173,9 +23173,45 @@
         "operationId": "VehicleArrivalController_listClaims",
         "parameters": [
           {
-            "name": "status",
-            "required": true,
+            "name": "page",
+            "required": false,
             "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "CLOSED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-arrival-checks"
+        ]
+      }
+    },
+    "/api/vehicle-arrival-checks/damages/{damageId}/photo": {
+      "get": {
+        "operationId": "VehicleArrivalController_damagePhoto",
+        "parameters": [
+          {
+            "name": "damageId",
+            "required": true,
+            "in": "path",
             "schema": {
               "type": "string"
             }
@@ -47837,6 +47873,11 @@
             "type": "string",
             "nullable": true,
             "description": "Our customer number at this supplier (AUT-1831)"
+          },
+          "claim_follow_up_days": {
+            "type": "number",
+            "nullable": true,
+            "description": "Days until an open transport claim is followed up (AUT-4603)"
           },
           "contacts": {
             "type": "array",

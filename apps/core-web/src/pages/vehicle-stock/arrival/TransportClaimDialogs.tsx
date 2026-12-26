@@ -12,15 +12,28 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
-import { buildClaimUpdate, claimFormOf, parseAmount, type ClaimForm } from './claim-form'
+import { buildClaimUpdate, claimFieldErrors, claimFormOf, parseAmount, type ClaimForm } from './claim-form'
 import { cn } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 
-function TextRow({ id, label, value, onChange, decimal }: { id: string; label: string; value: string; onChange: (value: string) => void; decimal?: boolean }) {
+function TextRow({ id, label, value, onChange, decimal, error }: { id: string; label: string; value: string; onChange: (value: string) => void; decimal?: boolean; error?: string }) {
   return (
     <div className="grid gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} className="min-h-11" inputMode={decimal ? 'decimal' : undefined} value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input
+        id={id}
+        className="min-h-11"
+        inputMode={decimal ? 'decimal' : undefined}
+        value={value}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -42,7 +55,17 @@ export function ClaimEditDialog({ claim, onClose }: { claim: TransportClaim; onC
   const [form, setForm] = useState<ClaimForm>(() => claimFormOf(claim))
   const set = <K extends keyof ClaimForm>(key: K, value: ClaimForm[K]) => setForm((current) => ({ ...current, [key]: value }))
 
+  const invalid = claimFieldErrors(form)
+  const reason = invalid.expected || invalid.days ? t('arrival.claims.checkInputs') : undefined
+
+  function chooseCarrier(vendorId: string) {
+    const known = vendorId === claim.vendor_id ? claim.vendor : vendors?.data?.find((vendor) => vendor.id === vendorId)
+    const days = known?.claim_follow_up_days?.toString() ?? ''
+    setForm((current) => ({ ...current, vendorId, days, carrierDays: days }))
+  }
+
   async function save() {
+    if (reason) return
     try {
       await update.mutateAsync({ claimId: claim.id, input: buildClaimUpdate(claim, form) })
       onClose()
@@ -65,7 +88,7 @@ export function ClaimEditDialog({ claim, onClose }: { claim: TransportClaim; onC
                 id="claim-carrier"
                 className={cn(mobileNativeSelectClass, 'min-h-11')}
                 value={form.vendorId}
-                onChange={(event) => set('vendorId', event.target.value)}
+                onChange={(event) => chooseCarrier(event.target.value)}
               >
                 <option value="">{t('arrival.noCarrier')}</option>
                 {claim.vendor && !vendors?.data?.some((vendor) => vendor.id === claim.vendor_id) && (
@@ -77,12 +100,12 @@ export function ClaimEditDialog({ claim, onClose }: { claim: TransportClaim; onC
                   </option>
                 ))}
               </select>
-              <TextRow id="claim-days" label={t('arrival.claims.days')} value={form.days} onChange={(value) => set('days', value)} decimal />
+              <TextRow id="claim-days" label={t('arrival.claims.days')} value={form.days} onChange={(value) => set('days', value)} decimal error={invalid.days ? t('arrival.claims.daysInvalid') : undefined} />
             </div>
           )}
           <DateRow id="claim-reported" label={t('arrival.claims.reportedOn')} value={form.reportedOn} onChange={(value) => set('reportedOn', value)} />
           <TextRow id="claim-number" label={t('arrival.claims.number')} value={form.number} onChange={(value) => set('number', value)} />
-          <TextRow id="claim-expected" label={t('arrival.claims.expected')} value={form.expected} onChange={(value) => set('expected', value)} decimal />
+          <TextRow id="claim-expected" label={t('arrival.claims.expected')} value={form.expected} onChange={(value) => set('expected', value)} decimal error={invalid.expected ? t('arrival.claims.amountInvalid') : undefined} />
           <DateRow id="claim-follow-up" label={t('arrival.claims.followUp')} value={form.followUp} onChange={(value) => set('followUp', value)} />
           <div className="flex min-h-11 items-center gap-3">
             <input
@@ -101,10 +124,16 @@ export function ClaimEditDialog({ claim, onClose }: { claim: TransportClaim; onC
           <Button variant="outline" className="max-sm:min-h-11" data-action-exempt="ui-state" onClick={onClose}>
             {tCommon('actions.cancel')}
           </Button>
-          <Button className="max-sm:min-h-11" disabled={update.isPending} onClick={guardDateSave(save)}>
+          <Button
+            className="max-sm:min-h-11"
+            disabled={update.isPending || Boolean(reason)}
+            aria-describedby={disabledReasonDescribedBy('claim-reason', reason)}
+            onClick={guardDateSave(save)}
+          >
             {tCommon('actions.save')}
           </Button>
         </DialogFooter>
+        <DisabledReason id="claim-reason" reason={reason} className="sm:text-right" />
       </DialogContent>
     </Dialog>
   )

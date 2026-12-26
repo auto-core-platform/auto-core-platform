@@ -1263,7 +1263,13 @@
       "closed": "Abgeschlossen",
       "amount": "Betrag",
       "receivedOn": "Eingegangen am",
-      "refundBlocked": "Betrag und Datum eingeben"
-    }
+      "refundBlocked": "Betrag und Datum eingeben",
+      "loadMore": "Mehr laden",
+      "amountInvalid": "Betrag als Zahl eingeben, z. B. 1.200,00",
+      "daysInvalid": "Tage von 0 bis 365 eingeben",
+      "checkInputs": "Eingaben prüfen"
+    },
+    "numberInvalid": "Ganze Zahl bis {{max}} eingeben",
+    "showPhoto": "Foto ansehen"
   }
 }

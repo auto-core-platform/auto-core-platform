@@ -127,6 +127,21 @@ export class CreateArrivalCheckDto {
   signature_data_url?: string;
 }
 
+export class TransportClaimListQueryDto {
+  @ApiPropertyOptional({ enum: VehicleTransportClaimStatus })
+  @IsOptional()
+  @IsEnum(VehicleTransportClaimStatus)
+  status?: VehicleTransportClaimStatus;
+
+  @ApiPropertyOptional({ minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  page?: number;
+}
+
 export class LinkArrivalRepairOrderDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

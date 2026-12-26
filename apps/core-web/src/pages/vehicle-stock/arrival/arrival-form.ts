@@ -30,9 +30,22 @@ export function emptyArrivalForm(vehicle: Pick<ArrivalCandidate, 'mileage' | 'tr
   }
 }
 
-function wholeNumber(value: string): number | undefined {
-  const trimmed = value.trim()
-  return /^\d{1,7}$/.test(trimmed) ? Number(trimmed) : undefined
+export const MILEAGE_MAX = 9_999_999
+export const KEY_COUNT_MAX = 20
+
+/** `12500` or `12.500`: undefined when empty, null when it is no whole number up to `max`. */
+export function parseWholeNumber(value: string, max: number): number | null | undefined {
+  const text = value.trim()
+  if (text === '') return undefined
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(text)) return null
+  const number = Number(text.replaceAll('.', ''))
+  return number <= max ? number : null
+}
+
+export function hasInvalidNumber(form: Pick<ArrivalForm, 'mileage' | 'keyCount'>): boolean {
+  return (
+    parseWholeNumber(form.mileage, MILEAGE_MAX) === null || parseWholeNumber(form.keyCount, KEY_COUNT_MAX) === null
+  )
 }
 
 export function missingItems(form: Pick<ArrivalForm, 'missing' | 'otherMissing'>): string[] {
@@ -72,8 +85,8 @@ export function buildArrivalInput(
     vehicle_id: vehicleId,
     origin: form.origin,
     carrier_vendor_id: form.origin === 'DELIVERY' && form.carrierId ? form.carrierId : undefined,
-    mileage: wholeNumber(form.mileage),
-    key_count: wholeNumber(form.keyCount),
+    mileage: parseWholeNumber(form.mileage, MILEAGE_MAX) ?? undefined,
+    key_count: parseWholeNumber(form.keyCount, KEY_COUNT_MAX) ?? undefined,
     papers_present: form.papers === '' ? undefined : form.papers === 'yes',
     missing_items: missingItems(form),
     damages: form.damages.map(({ place, note, photo }) => ({

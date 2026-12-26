@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
+import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { createArrivalSaveActions } from '@/features/actions/vehicle-arrival-actions'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { ArrivalFindingFields } from './ArrivalFindingFields'
@@ -16,10 +17,12 @@ import {
   buildAllOkInput,
   buildArrivalInput,
   emptyArrivalForm,
+  hasInvalidNumber,
   hasDamageWithoutPlace,
   photoCount,
 } from './arrival-form'
 import { useArrivalSend } from './use-arrival-send'
+import type { ArrivalForm } from './arrival-form'
 
 function ArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; onDone: () => void }) {
   const { t } = useTranslation('vehicleStock')
@@ -34,77 +37,98 @@ function ArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; onDo
     toast.success(t('arrival.saved'))
     onDone()
   }, [onDone, t])
-  const { send, unsent, error, saving } = useArrivalSend(onSaved, t('arrival.saveFailed'))
+  const { send, discard, unsent, error, saving } = useArrivalSend(onSaved, t('arrival.saveFailed'))
 
-  async function saveFindings() {
+  const edit = (update: (current: ArrivalForm) => ArrivalForm) => {
+    discard()
+    setForm(update)
+  }
+  const saveAllOk = useCallback(() => void send(buildAllOkInput(vehicle, requestId)), [send, vehicle, requestId])
+  const saveFindings = useCallback(() => {
     const missingPlace = hasDamageWithoutPlace(form)
     setPlaceMissing(missingPlace)
-    if (missingPlace) return
-    await send(buildArrivalInput(form, vehicle.id, requestId, await signature.current?.toDataUrl()))
-  }
+    if (missingPlace || hasInvalidNumber(form)) return
+    void (async () => {
+      await send(buildArrivalInput(form, vehicle.id, requestId, await signature.current?.toDataUrl()))
+    })()
+  }, [form, send, vehicle.id, requestId])
 
-  const record = { saving }
+  // The same definition runs from the button and from Cmd+K.
+  const record = useMemo(() => ({ saving }), [saving])
+  const definitions = useMemo(() => [withFindings ? actions.save : actions.saveOk], [actions, withFindings])
+  const context = useMemo(
+    () => ({ save: withFindings ? saveFindings : saveAllOk }),
+    [withFindings, saveFindings, saveAllOk],
+  )
+  usePublishPageActions(definitions, record, context, access)
+
   return (
-    <section className="space-y-4">
-      <div>
-        <p className="font-medium">{`${vehicle.make} ${vehicle.model}`}</p>
-        <p className="text-sm text-muted-foreground">{vehicle.vin ?? vehicle.plate}</p>
-      </div>
-      {!withFindings && (
-        <>
-          <RegistryActionButton
-            action={actions.saveOk}
-            record={record}
-            runContext={{ save: () => void send(buildAllOkInput(vehicle, requestId)) }}
-            access={access}
-            variant="default"
-            className="min-h-12 w-full text-base"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-12 w-full"
-            data-action-exempt="ui-state"
-            onClick={() => setWithFindings(true)}
-          >
-            {t('arrival.withFindings')}
-          </Button>
-        </>
-      )}
-      {withFindings && (
-        <>
-          <ArrivalFindingFields vehicle={vehicle} form={form} onChange={setForm} />
-          <DriverSignature handleRef={signature} />
-          {placeMissing && (
-            <p role="alert" className="text-sm text-destructive">
-              {t('arrival.placeMissing')}
-            </p>
-          )}
-          <RegistryActionButton
-            action={actions.save}
-            record={record}
-            runContext={{ save: () => void saveFindings() }}
-            access={access}
-            variant="default"
-            className="min-h-12 w-full"
-          />
-        </>
-      )}
-      {unsent && (
-        <p role="alert" className="rounded-md border border-destructive p-3 text-destructive">
-          {t('arrival.offline', { count: photoCount(unsent) })}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
+    <section>
+      {/* While a send runs, an edit would be lost when the answer closes the form. */}
+      <fieldset disabled={saving} className="min-w-0 space-y-4 disabled:pointer-events-none">
+        <div>
+          <p className="font-medium">{`${vehicle.make} ${vehicle.model}`}</p>
+          <p className="text-sm text-muted-foreground">{vehicle.vin ?? vehicle.plate}</p>
+        </div>
+        {!withFindings && (
+          <>
+            <RegistryActionButton
+              action={actions.saveOk}
+              record={record}
+              runContext={context}
+              access={access}
+              variant="default"
+              className="min-h-12 w-full text-base"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-12 w-full"
+              data-action-exempt="ui-state"
+              onClick={() => {
+                discard()
+                setWithFindings(true)
+              }}
+            >
+              {t('arrival.withFindings')}
+            </Button>
+          </>
+        )}
+        {withFindings && (
+          <>
+            <ArrivalFindingFields vehicle={vehicle} form={form} onChange={edit} />
+            <DriverSignature handleRef={signature} onEdit={discard} />
+            {placeMissing && (
+              <p role="alert" className="text-sm text-destructive">
+                {t('arrival.placeMissing')}
+              </p>
+            )}
+            <RegistryActionButton
+              action={actions.save}
+              record={record}
+              runContext={context}
+              access={access}
+              variant="default"
+              className="min-h-12 w-full"
+            />
+          </>
+        )}
+        {unsent && (
+          <p role="alert" className="rounded-md border border-destructive p-3 text-destructive">
+            {t('arrival.offline', { count: photoCount(unsent) })}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        )}
+      </fieldset>
     </section>
   )
 }
 
-/** `?vehicle=` opens the check of that car at once (link from the stock detail). */
+/** `?vin=` opens the check of that car at once (link from the stock detail). */
 function usePresetVehicle(vin: string | null) {
   const { data } = useArrivalCandidates(vin ?? '')
   return vin ? data?.find((vehicle) => vehicle.vin === vin) : undefined

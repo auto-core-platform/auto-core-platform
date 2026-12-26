@@ -34,7 +34,7 @@ const claim = {
   check: {
     id: 'check-1',
     missing_items: [],
-    damages: [{ place: 'Tür links', photo_data_url: null }],
+    damages: [{ id: 'damage-1', place: 'Tür links', has_photo: true }],
     vehicle: { id: 'veh-1', vin: 'WAUZZZ8K9BA000001', make: 'Audi', model: 'A4', plate: null },
   },
 }
@@ -63,8 +63,15 @@ beforeEach(() => {
       posted.push({ url: target, body: JSON.parse(String(init.body)) })
       return json(claim, 201)
     }
-    if (target.includes('/claims')) return json(claims)
-    return json({ data: [], meta: {} })
+    if (target.includes('/photo')) return json({ photo_data_url: 'data:image/jpeg;base64,AAAA' })
+    if (target.includes('/claims')) {
+      const page = Number(new URL(target, 'http://test').searchParams.get('page'))
+      return json({
+        data: claims.slice(page - 1, page),
+        meta: { total: claims.length, page, limit: 1, pageCount: claims.length },
+      })
+    }
+    return json({ data: [{ id: 'vendor-2', name: 'Cargo Nord', claim_follow_up_days: 14 }], meta: {} })
   })
 })
 
@@ -87,6 +94,51 @@ describe('TransportDamagesPage', () => {
     expect(posted[0].body).toMatchObject({ amount: 550 })
   })
 
+  it('loads a photo only on demand and the next page of claims on request', async () => {
+    claims = [claim, { ...claim, id: 'claim-2', claim_number: 'TS-8' }]
+    renderIt(<TransportDamagesPage />)
+    await screen.findByText('TS-7')
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/photo'))).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: de.showPhoto }))
+    expect((await screen.findByRole('img', { name: de.photo })).getAttribute('src')).toContain('data:image/jpeg')
+
+    fireEvent.click(screen.getByRole('button', { name: de.claims.loadMore }))
+    expect(await screen.findByText('TS-8')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: de.claims.loadMore })).toBeNull()
+  })
+
+  it('shows the days of the newly chosen carrier and leaves the date to the server', async () => {
+    renderIt(<TransportDamagesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: de.claims.edit }))
+    await screen.findByRole('option', { name: 'Cargo Nord' })
+    fireEvent.change(screen.getByLabelText(de.carrier), { target: { value: 'vendor-2' } })
+    expect((screen.getByLabelText(de.claims.days) as HTMLInputElement).value).toBe('14')
+    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.save }))
+
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0].body).toMatchObject({ vendor_id: 'vendor-2' })
+    expect(posted[0].body).not.toHaveProperty('follow_up_on')
+    expect(posted[0].body).not.toHaveProperty('carrier_follow_up_days')
+  })
+
+  it('blocks saving an amount it cannot read instead of deleting the stored one', async () => {
+    renderIt(<TransportDamagesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: de.claims.edit }))
+    fireEvent.change(screen.getByLabelText(de.claims.expected), { target: { value: 'sechshundert' } })
+
+    expect(screen.getByRole('alert').textContent).toBe(de.claims.amountInvalid)
+    expect(screen.getByTestId('disabled-reason').textContent).toBe(de.claims.checkInputs)
+    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.save }))
+    expect(posted).toHaveLength(0)
+
+    fireEvent.change(screen.getByLabelText(de.claims.expected), { target: { value: '1.200,00' } })
+    fireEvent.click(screen.getByRole('button', { name: deCommon.actions.save }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0].body).toMatchObject({ expected_amount: 1200 })
+  })
+
   it('says when there is no open transport damage', async () => {
     claims = []
     renderIt(<TransportDamagesPage />)
@@ -106,6 +158,14 @@ describe('claim form', () => {
     expect(parseAmount('550.5')).toBe(550.5)
     expect(parseAmount('-1')).toBeNull()
     expect(parseAmount('abc')).toBeNull()
+  })
+
+  it('reads thousands separators and a euro sign, and rejects the rest', () => {
+    expect(parseAmount('1.200,00')).toBe(1200)
+    expect(parseAmount('1,200.00')).toBe(1200)
+    expect(parseAmount('600 €')).toBe(600)
+    expect(parseAmount('1.200')).toBe(1200)
+    expect(parseAmount('1.20,00')).toBeNull()
   })
 
   it('sends the follow-up date and carrier days only when they changed', () => {

@@ -1263,7 +1263,13 @@
       "closed": "Closed",
       "amount": "Amount",
       "receivedOn": "Received on",
-      "refundBlocked": "Enter amount and date"
-    }
+      "refundBlocked": "Enter amount and date",
+      "loadMore": "Load more",
+      "amountInvalid": "Enter an amount, e.g. 1,200.00",
+      "daysInvalid": "Enter days from 0 to 365",
+      "checkInputs": "Check your entries"
+    },
+    "numberInvalid": "Enter a whole number up to {{max}}",
+    "showPhoto": "View photo"
   }
 }

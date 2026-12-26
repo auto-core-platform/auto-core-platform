@@ -9,7 +9,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { VehicleTransportClaimStatus } from '@prisma/client';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { VehicleArrivalService } from './vehicle-arrival.service.js';
 import { VehicleTransportClaimService } from './vehicle-transport-claim.service.js';
@@ -17,6 +16,7 @@ import {
   CreateArrivalCheckDto,
   LinkArrivalRepairOrderDto,
   RecordClaimRefundDto,
+  TransportClaimListQueryDto,
   UpdateTransportClaimDto,
 } from './dto/vehicle-arrival.dto.js';
 
@@ -35,10 +35,13 @@ export class VehicleArrivalController {
   }
 
   @Get('claims')
-  listClaims(@Query('status') status?: string) {
-    return this.claims.list(
-      status === VehicleTransportClaimStatus.CLOSED ? 'CLOSED' : 'OPEN',
-    );
+  listClaims(@Query() query: TransportClaimListQueryDto) {
+    return this.claims.list(query.status, query.page);
+  }
+
+  @Get('damages/:damageId/photo')
+  damagePhoto(@Param('damageId') damageId: string) {
+    return this.claims.photo(damageId);
   }
 
   @Get('vehicle/:vehicleId')

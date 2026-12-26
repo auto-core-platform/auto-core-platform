@@ -400,6 +400,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'site_membership'],
   ),
+  'VehicleArrivalController.damagePhoto': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
   'VehicleArrivalController.create': op(
     'vehicle_stock.update',
     BACK_OFFICE,

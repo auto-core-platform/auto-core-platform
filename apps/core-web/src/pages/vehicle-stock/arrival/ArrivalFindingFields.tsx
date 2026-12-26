@@ -4,7 +4,7 @@ import type { ArrivalCandidate, ArrivalOrigin } from '@/api/vehicle-arrival'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ArrivalDamageFields } from './ArrivalDamageFields'
-import type { ArrivalForm } from './arrival-form'
+import { KEY_COUNT_MAX, MILEAGE_MAX, parseWholeNumber, type ArrivalForm } from './arrival-form'
 import { cn } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 
@@ -71,11 +71,26 @@ function MissingEquipment({ vehicle, form, onChange }: Props) {
   )
 }
 
-function NumberField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (value: string) => void }) {
+function NumberField({ id, label, value, max, onChange }: { id: string; label: string; value: string; max: number; onChange: (value: string) => void }) {
+  const { t } = useTranslation('vehicleStock')
+  const invalid = parseWholeNumber(value, max) === null
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} inputMode="numeric" className="min-h-11" value={value} onChange={(event) => onChange(event.target.value)} />
+      <Input
+        id={id}
+        inputMode="numeric"
+        className="min-h-11"
+        value={value}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? `${id}-error` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {invalid && (
+        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
+          {t('arrival.numberInvalid', { max })}
+        </p>
+      )}
     </div>
   )
 }
@@ -102,8 +117,8 @@ export function ArrivalFindingFields({ vehicle, form, onChange }: Props) {
       )}
       {form.origin === 'DELIVERY' && <CarrierSelect value={form.carrierId} onChange={(value) => set('carrierId', value)} />}
       <div className="grid grid-cols-2 gap-3">
-        <NumberField id="arrival-mileage" label={t('arrival.mileage')} value={form.mileage} onChange={(value) => set('mileage', value)} />
-        <NumberField id="arrival-keys" label={t('arrival.keys')} value={form.keyCount} onChange={(value) => set('keyCount', value)} />
+        <NumberField id="arrival-mileage" label={t('arrival.mileage')} value={form.mileage} max={MILEAGE_MAX} onChange={(value) => set('mileage', value)} />
+        <NumberField id="arrival-keys" label={t('arrival.keys')} value={form.keyCount} max={KEY_COUNT_MAX} onChange={(value) => set('keyCount', value)} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="arrival-papers">{t('arrival.papers')}</Label>

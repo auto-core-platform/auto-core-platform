@@ -18,7 +18,7 @@ const claim = {
   reported_on: null, claim_number: 'S-118', expected_amount: '600.00', refund_amount: null,
   refund_ledger_entry_id: null, follow_up_on: null, repair_cost: '600.00', difference: '600.00',
   check: {
-    id: 'check-1', missing_items: [], damages: [{ place: 'Stoßfänger hinten', photo_data_url: null }],
+    id: 'check-1', missing_items: [], damages: [{ id: 'damage-1', place: 'Stoßfänger hinten', has_photo: false }],
     vehicle: { id: car.id, vin: car.vin, make: car.make, model: car.model, plate: null },
   },
 }
@@ -64,7 +64,7 @@ test.describe('Arrival check and transport damages (AUT-4603)', () => {
     const errors = trackErrors(page)
     await mockGet(page, '/api/me/sites', [])
     await mockGet(page, '/api/vendors', { data: [claim.vendor], total: 1, page: 1, limit: 50 })
-    await mockGet(page, '/api/vehicle-arrival-checks/claims', [claim])
+    await mockGet(page, '/api/vehicle-arrival-checks/claims', { data: [claim], meta: { total: 1, page: 1, limit: 20, pageCount: 1 } })
     await new AutoCorePage(page, t.claims.title).navigate('/vehicle-stock/transport-damages')
 
     const edit = page.getByRole('button', { name: t.claims.edit })

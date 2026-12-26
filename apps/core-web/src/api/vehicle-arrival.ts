@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import { vehicleStockKeys } from './vehicle-stock'
@@ -42,7 +42,7 @@ export type ArrivalCheck = {
   missing_items: string[]
   repair_workshop_order_id: string | null
   createdAt: string
-  damages: { id: string; place: string; note: string | null; photo_data_url: string | null }[]
+  damages: { id: string; place: string; note: string | null }[]
 }
 
 export type VehicleArrivalState = { delivery_blocked: boolean; checks: ArrivalCheck[] }
@@ -64,9 +64,14 @@ export type TransportClaim = {
   check: {
     id: string
     missing_items: string[]
-    damages: { place: string; photo_data_url: string | null }[]
+    damages: { id: string; place: string; has_photo: boolean }[]
     vehicle: { id: string; vin: string | null; make: string; model: string; plate: string | null }
   }
+}
+
+export type TransportClaimPage = {
+  data: TransportClaim[]
+  meta: { total: number; page: number; limit: number; pageCount: number }
 }
 
 export type UpdateTransportClaimInput = {
@@ -122,11 +127,16 @@ export function useVehicleArrivalState(vehicleId: string) {
 }
 
 export function useTransportClaims() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: vehicleArrivalKeys.claims(),
-    queryFn: () => request<TransportClaim[]>(`${ARRIVAL_API}/claims?status=OPEN`),
+    queryFn: ({ pageParam }) => request<TransportClaimPage>(`${ARRIVAL_API}/claims?status=OPEN&page=${pageParam}`),
+    initialPageParam: 1,
+    getNextPageParam: ({ meta }) => (meta.page < meta.pageCount ? meta.page + 1 : undefined),
   })
 }
+
+export const fetchDamagePhoto = (damageId: string) =>
+  request<{ photo_data_url: string }>(`${ARRIVAL_API}/damages/${damageId}/photo`)
 
 export function useCreateArrivalCheck() {
   const queryClient = useQueryClient()

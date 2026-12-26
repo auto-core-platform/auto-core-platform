@@ -41,6 +41,14 @@ export class VendorResponseDto {
   })
   own_customer_number?: string | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    description: 'Days until an open transport claim is followed up (AUT-4603)',
+  })
+  claim_follow_up_days?: number | null;
+
   @ApiProperty({ type: [VendorContactResponseDto], required: false })
   contacts?: VendorContactResponseDto[];
 

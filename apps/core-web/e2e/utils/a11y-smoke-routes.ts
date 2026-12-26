@@ -444,7 +444,7 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     name: 'transport damages',
     path: A11Y_SMOKE_PATHS_BY_NAME['transport damages'],
     mock: async (page) => {
-      await mockApi(page, '/api/vehicle-arrival-checks/claims', []);
+      await mockApi(page, '/api/vehicle-arrival-checks/claims', { data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 0 } });
     },
     ready: titleReady(),
   },

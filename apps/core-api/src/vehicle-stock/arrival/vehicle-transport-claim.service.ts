@@ -22,7 +22,7 @@ import type {
 } from './dto/vehicle-arrival.dto.js';
 import { dayToDate, followUpDate } from './arrival.rules.js';
 
-const LIST_LIMIT = 200;
+const PAGE_SIZE = 20;
 
 const CLAIM_INCLUDE = {
   vendor: { select: { id: true, name: true, claim_follow_up_days: true } },
@@ -33,7 +33,10 @@ const CLAIM_INCLUDE = {
       has_findings: true,
       missing_items: true,
       repair_workshop_order_id: true,
-      damages: { select: { place: true, photo_data_url: true } },
+      damages: {
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, place: true },
+      },
       vehicle: {
         select: {
           id: true,
@@ -64,25 +67,69 @@ export class VehicleTransportClaimService {
     private readonly costVisibility: VehicleCostVisibility,
   ) {}
 
-  async list(status: VehicleTransportClaimStatus = 'OPEN') {
+  async list(status: VehicleTransportClaimStatus = 'OPEN', page = 1) {
     const scope = await this.scope();
-    const claims = await this.prisma.vehicleTransportClaim.findMany({
-      where: { ...scope, status },
-      orderBy: [
-        { follow_up_on: { sort: 'asc', nulls: 'last' } },
-        { createdAt: 'asc' },
-      ],
-      take: LIST_LIMIT,
-      include: CLAIM_INCLUDE,
+    const where = { ...scope, status };
+    const [claims, total] = await Promise.all([
+      this.prisma.vehicleTransportClaim.findMany({
+        where,
+        orderBy: [
+          { follow_up_on: { sort: 'asc', nulls: 'last' } },
+          { createdAt: 'asc' },
+          { id: 'asc' },
+        ],
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+        include: CLAIM_INCLUDE,
+      }),
+      this.prisma.vehicleTransportClaim.count({ where }),
+    ]);
+    return {
+      data: await this.present(scope.tenant_id, claims),
+      meta: {
+        total,
+        page,
+        limit: PAGE_SIZE,
+        pageCount: Math.ceil(total / PAGE_SIZE),
+      },
+    };
+  }
+
+  /** One damage photo, loaded when the user asks for it. */
+  async photo(damageId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const damage = await this.prisma.vehicleArrivalDamage.findFirst({
+      where: {
+        id: damageId,
+        tenant_id: tenantId,
+        photo_data_url: { not: null },
+        check: {
+          OR: [
+            { site_id: siteId },
+            { vehicle: { location: { site_id: siteId } } },
+          ],
+        },
+      },
+      select: { photo_data_url: true },
     });
-    return this.withCost(scope.tenant_id, claims);
+    if (!damage) {
+      throw new NotFoundException({
+        code: 'VEHICLE_ARRIVAL_CHECK_NOT_FOUND',
+        message: 'Arrival check not found',
+      });
+    }
+    return { photo_data_url: damage.photo_data_url };
   }
 
   async update(claimId: string, dto: UpdateTransportClaimDto) {
     const claim = await this.find(claimId);
     const vendorId =
       dto.vendor_id === undefined ? claim.vendor_id : dto.vendor_id;
-    await this.assertVendor(claim.tenant_id, dto.vendor_id);
+    const vendor = await this.assertVendor(claim.tenant_id, dto.vendor_id);
+    const changed =
+      dto.vendor_id !== undefined && dto.vendor_id !== claim.vendor_id;
+    const carrierDays = changed ? vendor?.claim_follow_up_days : null;
     const days = dto.carrier_follow_up_days;
     if (days !== undefined && vendorId) {
       await this.prisma.vendor.updateMany({
@@ -98,7 +145,7 @@ export class VehicleTransportClaimService {
         claim_number:
           dto.claim_number === undefined ? undefined : dto.claim_number || null,
         expected_amount: dto.expected_amount,
-        follow_up_on: nextFollowUp(dto, claim.reported_on),
+        follow_up_on: nextFollowUp(dto, claim.reported_on, carrierDays),
         status: dto.status,
       },
     });
@@ -173,17 +220,17 @@ export class VehicleTransportClaimService {
 
   private async one(claimId: string) {
     const claim = await this.find(claimId);
-    return (await this.withCost(claim.tenant_id, [claim]))[0];
+    return (await this.present(claim.tenant_id, [claim]))[0];
   }
 
   private async assertVendor(
     tenantId: string,
     vendorId: string | null | undefined,
   ) {
-    if (!vendorId) return;
+    if (!vendorId) return null;
     const vendor = await this.prisma.vendor.findFirst({
       where: { id: vendorId, tenant_id: tenantId },
-      select: { id: true },
+      select: { id: true, claim_follow_up_days: true },
     });
     if (!vendor) {
       throw new UnprocessableEntityException({
@@ -191,6 +238,36 @@ export class VehicleTransportClaimService {
         message: 'Carrier not found',
       });
     }
+    return vendor;
+  }
+
+  /** The claim as the page reads it: cost, and which damages have a photo, without the photos. */
+  private async present(tenantId: string, claims: ClaimRow[]) {
+    const damageIds = claims.flatMap((claim) =>
+      claim.check.damages.map((damage) => damage.id),
+    );
+    const photos = damageIds.length
+      ? await this.prisma.vehicleArrivalDamage.findMany({
+          where: {
+            tenant_id: tenantId,
+            id: { in: damageIds },
+            photo_data_url: { not: null },
+          },
+          select: { id: true },
+        })
+      : [];
+    const withPhoto = new Set(photos.map((row) => row.id));
+    const priced = await this.withCost(tenantId, claims);
+    return priced.map((claim) => ({
+      ...claim,
+      check: {
+        ...claim.check,
+        damages: claim.check.damages.map((damage) => ({
+          ...damage,
+          has_photo: withPhoto.has(damage.id),
+        })),
+      },
+    }));
   }
 
   /** Adds the booked repair cost and what stays on the car; both are cost, so only with the cost right. */
@@ -241,13 +318,15 @@ function optionalDay(day: string | null | undefined) {
   return day ? dayToDate(day) : null;
 }
 
-/** An entered date wins; new carrier days move the date from the reported day. */
+/** An entered date wins; new carrier days, or another carrier's days, move the date from the reported day. */
 function nextFollowUp(
   dto: UpdateTransportClaimDto,
   reportedOn: Date | null,
+  newCarrierDays: number | null | undefined,
 ): Date | null | undefined {
   if (dto.follow_up_on !== undefined) return optionalDay(dto.follow_up_on);
-  if (dto.carrier_follow_up_days === undefined) return undefined;
+  const days = dto.carrier_follow_up_days ?? newCarrierDays;
+  if (days === null || days === undefined) return undefined;
   const base = dto.reported_on ? dayToDate(dto.reported_on) : reportedOn;
-  return base ? followUpDate(base, dto.carrier_follow_up_days) : undefined;
+  return base ? followUpDate(base, days) : undefined;
 }

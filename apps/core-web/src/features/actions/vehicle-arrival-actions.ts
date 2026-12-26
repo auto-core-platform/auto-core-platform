@@ -23,7 +23,7 @@ export function createArrivalSaveActions(t: TFunction<'vehicleStock'>) {
   }
 }
 
-export type ArrivalStatusRecord = { blocked: boolean; repairOrderId: string | null }
+export type ArrivalStatusRecord = { id: string; blocked: boolean; repairOrderId: string | null }
 
 export type ArrivalStatusContext = { clear: () => void; repair: () => void }
 
