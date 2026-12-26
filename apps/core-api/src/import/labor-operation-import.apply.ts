@@ -42,6 +42,7 @@ type LaborSnapshotFields = {
   standard_aw: Prisma.Decimal;
   hourly_rate: Prisma.Decimal;
   internal_cost: Prisma.Decimal | null;
+  fixed_price_net?: Prisma.Decimal | null;
   category_id: string | null;
   make_brand_id?: number | null;
 };
@@ -160,6 +161,10 @@ function buildLaborUpdateData(
     internal_cost:
       existing.internal_cost !== null ? Number(existing.internal_cost) : null,
     category_id: existing.category_id,
+    fixed_price_net:
+      existing.fixed_price_net == null
+        ? null
+        : Number(existing.fixed_price_net),
     make_brand_id: existing.make_brand_id ?? null,
   };
   return assignImportUpdateFields(
@@ -172,6 +177,7 @@ function buildLaborUpdateData(
       ['standard_aw', payload.standard_aw],
       ['hourly_rate', payload.hourly_rate],
       ['internal_cost', payload.internal_cost],
+      ['fixed_price_net', payload.fixed_price_net],
       ['category_id', payload.category_id],
     ],
     options,
@@ -199,6 +205,9 @@ async function createLaborOperation(
       standard_aw: payload.standard_aw as Prisma.Decimal | number,
       hourly_rate: payload.hourly_rate as Prisma.Decimal | number,
       internal_cost: (payload.internal_cost as number | null) ?? null,
+      ...(payload.fixed_price_net == null
+        ? {}
+        : { fixed_price_net: payload.fixed_price_net as number }),
       category_id: (payload.category_id as string | null) ?? null,
       fitments: fitment
         ? {

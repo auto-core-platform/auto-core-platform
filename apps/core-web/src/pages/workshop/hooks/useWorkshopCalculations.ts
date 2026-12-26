@@ -122,7 +122,8 @@ export function calculateTaskRawTotals(task: WorkshopTask): TaskTotals {
     : (task.trackedHours ?? 0)
   const laborInternalCost = laborLines.reduce((sum, li) => {
     if (li.internalCostRate == null) return sum
-    const costHours = li.actualHours ?? li.qty
+    // A fixed-price line's quantity is not its time (AUT-4352).
+    const costHours = li.actualHours ?? (li.isFixedPrice ? (lineStandardHours(li) ?? 0) : li.qty)
     return sum + costHours * li.internalCostRate
   }, 0)
   const hasLaborCostData = laborLines.some(

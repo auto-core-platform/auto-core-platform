@@ -64,11 +64,16 @@ function shareFraction(
   return pct.div(100);
 }
 
-/** Hourly labor the payer's price group re-prices (packages keep their price). */
+/** Hourly labor the payer's price group re-prices (packages and fixed prices keep their price). */
 function isHourlyLabor(
-  line: Pick<DraftInvoiceLineItemInput, 'type' | 'package_group_id'>,
+  line: Pick<
+    DraftInvoiceLineItemInput,
+    'type' | 'package_group_id' | 'is_fixed_price'
+  >,
 ) {
-  return line.type === 'LABOR' && !line.package_group_id;
+  return (
+    line.type === 'LABOR' && !line.package_group_id && !line.is_fixed_price
+  );
 }
 
 /**

@@ -122,3 +122,50 @@ describe('TaskLineItemEditor free-text labor rate (AUT-4461)', () => {
     expect(onChange.mock.calls[0]![0]).toMatchObject([{ laborOperationId: 'op-1', unitPrice: 142 }])
   })
 })
+
+describe('TaskLineItemEditor fixed-price operation (AUT-4352)', () => {
+  beforeEach(async () => {
+    await initI18n()
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    mockGroupRate(null)
+    vi.mocked(standardFeesApi.useAvailableStandardFees).mockReturnValue({ data: [] } as never)
+    vi.mocked(laborApi.useLaborOperation).mockReturnValue({ data: null, isFetching: false } as never)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it.each([
+    [49, tle.fixedPrice],
+    [0, tle.freeOfCharge],
+  ])('WHEN an operation with fixed price %s is added THEN it is billed once at that price', (fixedPriceNet) => {
+    mockSuggestions([{ ...unrelated, standardHours: 2.5, fixedPriceNet }])
+    const onChange = vi.fn()
+    render(<TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onChange} />)
+    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'Klima' } })
+    act(() => vi.advanceTimersByTime(300))
+    fireEvent.click(screen.getByText(unrelated.description))
+    fireEvent.click(addButton())
+    expect(onChange.mock.calls[0]![0]).toMatchObject([{ qty: 1, unitPrice: fixedPriceNet, isFixedPrice: true, standardAw: 2.5 }])
+  })
+
+  it.each([
+    [49, tle.fixedPrice],
+    [0, tle.freeOfCharge],
+  ])('WHEN a line has a fixed price of %s THEN it says so', (unitPrice, label) => {
+    mockSuggestions([])
+    render(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[{ id: 'l1', type: 'LABOR', itemNo: 'AU', description: 'Abgastest', qty: 1, unitPrice, standardAw: 0.5, isFixedPrice: true }]}
+        readOnly
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
+})

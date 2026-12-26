@@ -195,6 +195,7 @@ describe('buildInvoiceSnapshotV2', () => {
             price_rule_id: null,
             price_rule_name: null,
             discount_overridden: false,
+            is_fixed_price: false,
             order_discount_type: null,
             order_discount_value: null,
             priced_at: null,

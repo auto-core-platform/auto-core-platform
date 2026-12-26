@@ -22,7 +22,15 @@ export type WorkshopLaborLineInput = {
   standardAw: number | null;
   actualHours: number | null;
   internalCostRate: number | null;
+  /** AUT-4352: qty counts units; standardAw holds the hours of one unit. */
+  isFixedPrice?: boolean;
 };
+
+/** Planned hours of a line: a fixed price keeps them per unit (AUT-4352). */
+function plannedHours(line: WorkshopLaborLineInput): number | null {
+  if (!line.isFixedPrice || line.standardAw === null) return line.standardAw;
+  return line.standardAw * line.qty;
+}
 
 export type WorkshopLaborTaskInput = {
   id: string;
@@ -62,16 +70,18 @@ export function summarizeWorkshopLaborLine(
   line: WorkshopLaborLineInput,
 ): WorkshopLaborSummaryLine {
   const revenue = line.qty * line.unitPrice;
+  const hours = line.isFixedPrice ? (plannedHours(line) ?? 0) : line.qty;
   const cost =
     line.internalCostRate === null
       ? null
-      : (line.actualHours ?? line.qty) * line.internalCostRate;
+      : (line.actualHours ?? hours) * line.internalCostRate;
+  const standardHours = plannedHours(line);
   const efficiency =
-    line.standardAw === null ||
+    standardHours === null ||
     line.actualHours === null ||
     line.actualHours === 0
       ? null
-      : line.standardAw / line.actualHours;
+      : standardHours / line.actualHours;
 
   return {
     id: line.id,
@@ -173,7 +183,7 @@ export function computeWorkshopLaborSummary(
       margin,
       margin_percent:
         margin === null || revenue <= 0 ? null : (margin / revenue) * 100,
-      standard_hours: sumLaborHours(tasks, (line) => line.standardAw),
+      standard_hours: sumLaborHours(tasks, plannedHours),
       actual_hours: tasks.reduce(
         (sum, task) => sum + resolveTaskActualHours(task),
         0,

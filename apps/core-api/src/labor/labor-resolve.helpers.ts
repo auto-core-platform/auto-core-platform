@@ -44,6 +44,8 @@ export type LaborTimeResolution =
 export type ResolvedLaborValues = LaborTimeResolution & {
   hourlyRate: number;
   rateSource: LaborRateSource;
+  /** AUT-4352: set when the line is priced with this fixed price instead of time x rate. */
+  fixedPriceNet?: number;
 };
 
 export interface LaborResolveVehicle {
@@ -63,9 +65,44 @@ export interface LaborResolveFitment {
   standard_aw: Prisma.Decimal | number | null;
 }
 
-export interface LaborResolveOperation {
-  standard_aw: Prisma.Decimal | number;
+export interface LaborResolveOperation extends FixedPriceOperation {
   hourly_rate: Prisma.Decimal | number;
+}
+
+export interface FixedPriceOperation {
+  standard_aw: Prisma.Decimal | number;
+  fixed_price_net?: Prisma.Decimal | number | null;
+  fixed_price_follows_price_group?: boolean;
+}
+
+/**
+ * AUT-4352: the fixed price that applies, or undefined when time x rate does. A price group replaces
+ * it only if the operation says so and has a time to price.
+ */
+export function appliedFixedPrice(
+  operation: FixedPriceOperation,
+  priceGroupRate: Prisma.Decimal | number | null = null,
+): number | undefined {
+  if (
+    operation.fixed_price_net === null ||
+    operation.fixed_price_net === undefined
+  ) {
+    return undefined;
+  }
+  const groupReplaces =
+    operation.fixed_price_follows_price_group === true &&
+    priceGroupRate !== null &&
+    Number(operation.standard_aw) > 0;
+  return groupReplaces ? undefined : Number(operation.fixed_price_net);
+}
+
+/** The `fixedPriceNet` field of a response: present only while a fixed price applies. */
+export function fixedPriceField(
+  operation: FixedPriceOperation,
+  priceGroupRate: Prisma.Decimal | number | null = null,
+): { fixedPriceNet?: number } {
+  const fixedPriceNet = appliedFixedPrice(operation, priceGroupRate);
+  return fixedPriceNet === undefined ? {} : { fixedPriceNet };
 }
 
 /** Context for one resolution: the vehicle and the customer's active price-group rate. */
@@ -234,6 +271,7 @@ export function resolveLaborValues(
         ? Number(context.priceGroupRate)
         : Number(operation.hourly_rate),
     rateSource: context.priceGroupRate !== null ? 'PRICE_GROUP' : 'OPERATION',
+    ...fixedPriceField(operation, context.priceGroupRate),
   };
 }
 

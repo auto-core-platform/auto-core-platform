@@ -301,6 +301,14 @@ describe('invoice-split.helpers', () => {
       expect(totals.totalGross.toFixed(2)).toBe('96.00');
     });
 
+    it('AUT-4352: keeps a fixed price against the payer rate', () => {
+      const [out] = applyPayerLaborRate(
+        [line('fixed', { is_fixed_price: true })],
+        new Prisma.Decimal(80),
+      );
+      expect(new Prisma.Decimal(out.unit_price!).eq(100)).toBe(true);
+    });
+
     it('is a no-op without a payer rate', () => {
       const lines = [line('l')];
       expect(applyPayerLaborRate(lines, null)).toBe(lines);

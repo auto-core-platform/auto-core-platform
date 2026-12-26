@@ -72728,6 +72728,10 @@
             "type": "number",
             "nullable": true
           },
+          "isFixedPrice": {
+            "type": "boolean",
+            "description": "LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit."
+          },
           "standardTimeSource": {
             "type": "string",
             "enum": [
@@ -75165,6 +75169,10 @@
           "laborOperationId": {
             "type": "string",
             "format": "uuid"
+          },
+          "isFixedPrice": {
+            "type": "boolean",
+            "description": "LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it."
           },
           "catalogItemId": {
             "type": "string",
@@ -86411,6 +86419,10 @@
           "qty": {
             "type": "number"
           },
+          "plannedHours": {
+            "type": "number",
+            "description": "Planned hours of a labor line (AUT-4352)."
+          },
           "partExecutionStatus": {
             "type": "string",
             "enum": [
@@ -89424,6 +89436,10 @@
           "hourlyRate": {
             "type": "number"
           },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Fixed price of the operation; absent without one"
+          },
           "categoryName": {
             "type": "string",
             "nullable": true
@@ -89543,6 +89559,14 @@
             "type": "object",
             "nullable": true
           },
+          "fixedPriceNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Null = no fixed price, 0 = free of charge"
+          },
+          "fixedPriceFollowsPriceGroup": {
+            "type": "boolean"
+          },
           "categoryId": {
             "type": "object",
             "format": "uuid",
@@ -89581,6 +89605,8 @@
           "description",
           "standardAw",
           "hourlyRate",
+          "fixedPriceNet",
+          "fixedPriceFollowsPriceGroup",
           "isActive",
           "fitments",
           "createdAt",
@@ -89690,6 +89716,10 @@
           "hourlyRate": {
             "type": "number"
           },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Fixed price that applies to this customer; absent when time x rate applies"
+          },
           "timeSource": {
             "type": "string",
             "enum": [
@@ -89782,6 +89812,15 @@
             "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
             "nullable": true
           },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Net fixed price of the operation instead of time x rate; 0 = free of charge, null = no fixed price",
+            "nullable": true
+          },
+          "fixedPriceFollowsPriceGroup": {
+            "type": "boolean",
+            "description": "A customer with an active price group pays time x group rate instead of the fixed price; default false"
+          },
           "categoryId": {
             "type": "string",
             "description": "Category ID",
@@ -89845,6 +89884,10 @@
             "type": "number",
             "description": "Operations whose rate differs from the new rate"
           },
+          "skippedFixedPriceCount": {
+            "type": "number",
+            "description": "Matched operations with a fixed price; they are left alone"
+          },
           "applied": {
             "type": "boolean",
             "description": "False for a preview"
@@ -89853,6 +89896,7 @@
         "required": [
           "count",
           "changedCount",
+          "skippedFixedPriceCount",
           "applied"
         ]
       },
@@ -89881,6 +89925,15 @@
             "type": "number",
             "description": "Internal cost per hour of this operation (overrides category default for cost tracking); needs vehicle_stock.cost.read to set",
             "nullable": true
+          },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Net fixed price of the operation instead of time x rate; 0 = free of charge, null = no fixed price",
+            "nullable": true
+          },
+          "fixedPriceFollowsPriceGroup": {
+            "type": "boolean",
+            "description": "A customer with an active price group pays time x group rate instead of the fixed price; default false"
           },
           "categoryId": {
             "type": "string",
@@ -91613,6 +91666,10 @@
           },
           "hourlyRate": {
             "type": "number"
+          },
+          "fixedPriceNet": {
+            "type": "number",
+            "description": "Fixed price of the operation; absent without one"
           },
           "categoryName": {
             "type": "string",

@@ -93,6 +93,7 @@ export function toRenderableInvoiceSnapshot(
       tax_rate: item.tax_rate,
       line_total: item.net,
       revenue_group_name: item.revenue_group_name,
+      ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
       ...pickLineReferences(item),
     })),
     snapshot_created_at: snapshot.snapshot_created_at,

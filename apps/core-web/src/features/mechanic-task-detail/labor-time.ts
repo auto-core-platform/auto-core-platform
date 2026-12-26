@@ -4,11 +4,11 @@ import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 
 const MS_PER_MINUTE = 60_000
 
-/** Vorgabezeit in hours: sum of LABOR line quantities. */
+/** Vorgabezeit in hours of the LABOR lines; a fixed-price line's quantity is not its time (AUT-4352). */
 export function plannedLaborHours(lineItems: MechanicTaskDetail['lineItems']): number {
   return lineItems
     .filter((lineItem) => lineItem.type === 'LABOR')
-    .reduce((sum, lineItem) => sum + lineItem.qty, 0)
+    .reduce((sum, lineItem) => sum + (lineItem.plannedHours ?? lineItem.qty), 0)
 }
 
 /** Booked minutes at response time plus the time that passed since. */

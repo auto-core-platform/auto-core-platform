@@ -2341,6 +2341,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_INVALID_FIXED_PRICE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_INVALID_HOURLY_RATE": {
       "public": true,
       "params": []
@@ -3382,6 +3386,10 @@
       "params": []
     },
     "LABOR_FITMENT_STANDARD_AW_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_FIXED_PRICE_DIFFERS": {
       "public": false,
       "params": []
     },

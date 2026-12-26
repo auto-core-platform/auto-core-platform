@@ -32,6 +32,8 @@ export function workshopOrderSelect(tenantId: string) {
               id: true,
               type: true,
               quantity: true,
+              is_fixed_price: true,
+              standard_aw: true,
               cost_bearer: true,
               customer_share_pct: true,
             },

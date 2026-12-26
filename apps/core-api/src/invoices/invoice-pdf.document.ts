@@ -317,6 +317,19 @@ function discountSuffix(
   return ` (${label})`;
 }
 
+/** AUT-4352: a fixed-price line says so, a free one that it is free of charge. */
+function fixedPriceSuffix(
+  { copy }: Parts,
+  item: InvoiceSnapshot['items'][number],
+): string {
+  if (!item.is_fixed_price) return '';
+  const key =
+    Number(item.unit_price) === 0
+      ? 'invoice.lineFreeOfCharge'
+      : 'invoice.lineFixedPrice';
+  return ` (${copy.t(key)})`;
+}
+
 /** An unknown catalog unit is printed as it is stored. */
 function quantityText(
   { copy, numbers }: Parts,
@@ -332,7 +345,7 @@ function descriptionText(
   parts: Parts,
   item: InvoiceSnapshot['items'][number],
 ): string {
-  const text = `${item.description}${discountSuffix(parts, item)}`;
+  const text = `${item.description}${fixedPriceSuffix(parts, item)}${discountSuffix(parts, item)}`;
   return item.part_number
     ? `${text}\n${parts.copy.t('invoice.partNumberLabel')}: ${item.part_number}`
     : text;

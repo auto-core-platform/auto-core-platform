@@ -313,6 +313,7 @@
       "description": "Beschreibung",
       "standard_aw": "Vorgabezeit (Std.)",
       "hourly_rate": "Stundensatz",
+      "fixed_price_net": "Festpreis netto",
       "internal_cost": "Interner Kostensatz",
       "category_name": "Kategorie",
       "fitment_make": "Marke",

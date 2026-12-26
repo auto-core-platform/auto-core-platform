@@ -2874,6 +2874,8 @@
       "LABOR": "Arbeit",
       "FEE": "Gebühr"
     },
+    "fixedPrice": "Festpreis",
+    "freeOfCharge": "Kostenlos",
     "standardAw": "Soll {{hours}} Std.",
     "laborHours": "{{hours}} Std.",
     "actualHours": "Ist-Stunden",
@@ -3616,6 +3618,8 @@
     }
   },
   "publicEstimateApproval": {
+    "lineFixedPrice": "Festpreis",
+    "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
     "loadFailed": "Der Kostenvoranschlag konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",
     "errors": {
