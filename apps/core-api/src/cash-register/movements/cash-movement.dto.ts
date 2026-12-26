@@ -326,6 +326,7 @@ export class CashBookQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(64)
   registerId?: string;
 
   @ApiPropertyOptional()
