@@ -171,15 +171,16 @@ describe.each([
     ...(line.catalogItemId ? { catalogItemId: line.catalogItemId } : {}),
   });
 
-  const replaceLines = async (items: object[]) =>
-    server()
+  const replaceLines = async (items: object[]) => {
+    // Read first: a second request while building the body would close the first one's server.
+    const expectedLineItemsVersion = (await readOrder()).tasks[0]
+      .lineItemsVersion;
+    await server()
       .patch(`${taskPath()}/line-items`)
       .set(owner())
-      .send({
-        expectedLineItemsVersion: (await readOrder()).tasks[0].lineItemsVersion,
-        items,
-      })
+      .send({ expectedLineItemsVersion, items })
       .expect(200);
+  };
 
   it('WHEN the part quantity changes THEN the core charge follows, and removing the part removes it', async () => {
     const coreQty = async () =>
