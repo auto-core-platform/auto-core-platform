@@ -299,12 +299,16 @@
       "salutation": "Salutation",
       "payment_terms_days": "Payment term",
       "payment_terms_text": "Payment terms",
+      "payment_mode": "Payment",
+      "credit_limit": "Credit limit",
       "default_bill_to_customer_id": "Default bill-to",
       "labor_price_group_id": "Labor price group",
       "custom_fields": "Custom fields",
       "dunning_block": "Dunning block",
       "mail_stop": "Advertising block",
-      "privacy_objection": "Privacy objection"
+      "privacy_objection": "Privacy objection",
+      "parts_price_group_id": "Parts price group",
+      "show_parts_discount": "Show parts discount on documents"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
@@ -382,18 +386,33 @@
       "text": "Payment text",
       "errors": {
         "integer": "Enter a whole number.",
-        "range": "Enter 0 to {{max}} days."
+        "range": "Enter 0 to {{max}} days.",
+        "amount": "Enter an amount like 2000.00."
       },
       "save": "Save",
       "readOnlyHint": "Changed by accounting, admins or owners.",
-      "readOnlyHintLabel": "Who changes payment terms?"
+      "readOnlyHintLabel": "Who changes payment?",
+      "mode": {
+        "label": "Payment",
+        "default": "Company setting",
+        "IMMEDIATE": "Immediately",
+        "ON_ACCOUNT": "On account"
+      },
+      "creditLimit": "Credit limit (€, gross)",
+      "noLimit": "No limit"
     },
     "priceGroup": {
       "label": "Price group",
       "none": "None",
       "inactiveSuffix": "inactive"
     },
-    "blockedReason": "Required fields missing: {{fields}}"
+    "blockedReason": "Required fields missing: {{fields}}",
+    "partsPriceGroup": {
+      "label": "Parts price group",
+      "automatic": "Default group",
+      "none": "None",
+      "showDiscount": "Show parts discount on documents"
+    }
   },
   "activity": {
     "loading": "Loading activity…",

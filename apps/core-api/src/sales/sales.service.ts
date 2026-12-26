@@ -1,3 +1,4 @@
+import { repriceDraftItems } from './helpers/invoice-draft-reprice.helpers.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
@@ -22,7 +23,10 @@ import {
 } from './helpers/sales-tenant-validation.helpers.js';
 import { INVOICE_ITEM_LINE_ORDER } from './helpers/document-line-order.js';
 import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers.js';
-import { resolveDueDateUpdate } from './helpers/invoice-due-date.helpers.js';
+import {
+  draftCustomerPaysImmediately,
+  resolveDueDateUpdate,
+} from './helpers/invoice-due-date.helpers.js';
 import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers.js';
 import {
   lockDraftInvoice,
@@ -109,8 +113,18 @@ export class SalesService {
     );
     return this.prisma.$transaction(async (tx) => {
       const draft = await lockDraftInvoice(tx, tenantId, id);
+      const pricedItems = await repriceDraftItems(
+        tx,
+        tenantId,
+        {
+          customerId: invoiceData.customerId ?? draft.customer_id,
+          siteId: draft.site_id,
+        },
+        items,
+        draft.items,
+      );
       const { formattedItems, totalNet, totalTax, totalGross } =
-        await buildFormattedInvoiceItems(tx, tenantId, items, {
+        await buildFormattedInvoiceItems(tx, tenantId, pricedItems, {
           existingItems: draft.items,
           globalDiscountType: draft.global_discount_type,
           globalDiscountValue: draft.global_discount_value,
@@ -129,7 +143,17 @@ export class SalesService {
           notes: invoiceData.notes,
           internal_notes: invoiceData.internalNotes,
           ...resolveSupplyDatesUpdate(invoiceData, draft),
-          ...resolveDueDateUpdate(invoiceData.dueDate, draft.date),
+          ...resolveDueDateUpdate(
+            invoiceData.dueDate,
+            draft.date,
+            undefined,
+            await draftCustomerPaysImmediately(
+              tx,
+              tenantId,
+              invoiceData.customerId ?? draft.customer_id,
+              invoiceData.dueDate,
+            ),
+          ),
           total_net: totalNet,
           total_tax: totalTax,
           total_gross: totalGross,

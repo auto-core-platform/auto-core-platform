@@ -39,6 +39,7 @@ import { CancelSalesOrderDto } from './dto/cancel-sales-order.dto.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
 import { UpdateSalesOrderDto } from './dto/update-sales-order.dto.js';
+import { CreateSalesOrderInvoiceDto } from './dto/create-sales-order-invoice.dto.js';
 import {
   SalesOrderCursorPageResponseDto,
   SalesOrderPaginatedResponseDto,
@@ -341,7 +342,13 @@ export class SalesOrderController {
 
   @Post(':id/create-invoice')
   @ApiCreatedResponse({ type: InvoiceResponseDto })
-  createInvoice(@Param('id') id: string) {
-    return this.salesOrderService.createInvoiceFromOrder(id);
+  createInvoice(
+    @Param('id') id: string,
+    @Body() dto: CreateSalesOrderInvoiceDto,
+  ) {
+    return this.salesOrderService.createInvoiceFromOrder(
+      id,
+      dto.creditLimitReason,
+    );
   }
 }

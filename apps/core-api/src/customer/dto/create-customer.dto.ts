@@ -14,6 +14,7 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  IsNumber,
 } from 'class-validator';
 import { CUSTOMER_VALIDATION_FAILED } from './customer-validation-codes.js';
 import { ISO_COUNTRY_CODES } from '../customer-address.validation.js';
@@ -24,6 +25,7 @@ import {
   CustomerSalutation,
   CustomerType,
   DisplayLanguage,
+  CustomerPaymentMode,
 } from '@prisma/client';
 
 // Salutation text ends up in documents and emails, so line breaks and invisible characters are refused.
@@ -221,6 +223,29 @@ export class CreateCustomerDto {
   @IsOptional()
   payment_terms_text?: string | null;
 
+  // AUT-4520: null is not accepted; left out on create, the company setting applies.
+  @ApiPropertyOptional({
+    enum: CustomerPaymentMode,
+    enumName: 'CustomerPaymentMode',
+    description: 'Pays immediately or on account.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsEnum(CustomerPaymentMode)
+  payment_mode?: CustomerPaymentMode;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 9999999999.99,
+    description: 'Credit limit, gross; null removes it.',
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999.99)
+  @IsOptional()
+  credit_limit?: number | null;
+
   @ApiPropertyOptional({
     type: String,
     format: 'uuid',
@@ -240,6 +265,24 @@ export class CreateCustomerDto {
   @IsUUID()
   @IsOptional()
   labor_price_group_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Parts price group; null clears it. A new customer without the field gets the default group.',
+  })
+  @IsUUID()
+  @IsOptional()
+  parts_price_group_id?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Whether parts discounts are printed on documents.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  show_parts_discount?: boolean;
 
   @ApiPropertyOptional({
     type: Object,

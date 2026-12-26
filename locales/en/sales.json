@@ -138,7 +138,8 @@
       },
       "vehicle": "Vehicle",
       "salesOrder": "Sales order",
-      "requestCreditNote": "Request credit note"
+      "requestCreditNote": "Request credit note",
+      "payNow": "Due now – record the payment."
     },
     "draft": {
       "discard": "Discard draft",
@@ -433,6 +434,16 @@
       "noNewOrder": "Full block: no new order",
       "invoiceRefused": "The invoice cannot be issued",
       "overrideNeeded": "Override the block and give a reason first"
+    },
+    "creditLimit": {
+      "title": "Credit limit exceeded",
+      "limit": "Limit",
+      "used": "Already used",
+      "document": "This document",
+      "reasonLabel": "Reason",
+      "reasonRequired": "Please enter a reason.",
+      "back": "Back",
+      "submit": "Continue anyway"
     }
   },
   "invoiceEditor": {

@@ -8,7 +8,10 @@ import {
 import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import type { EInvoicePreparedCandidate } from '../e-invoice/e-invoice-issuance.service.js';
 import type { EInvoiceCorrection } from '../finance/einvoice/einvoice-credit-note.js';
-import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
+import {
+  INVOICE_BRANDED_TEMPLATE_VERSION,
+  type InvoiceSnapshotV2,
+} from '../invoices/invoice-snapshot-v2.js';
 import {
   calendarYearInTimeZone,
   formatInvoiceNumber,
@@ -122,4 +125,20 @@ export async function creditNoteCandidate(
       timeZone: input.timeZone,
     }),
   );
+}
+
+/**
+ * A structured credit note freezes the letterhead of its original (AUT-4298, ADR-0054 §6), so the
+ * hybrid never takes one from the live brand profile. An unbranded original stays unbranded.
+ */
+export function withFrozenLetterhead(
+  snapshot: CreditNoteSnapshotV2,
+  original: InvoiceSnapshotV2,
+): CreditNoteSnapshotV2 {
+  if (!original.branding) return snapshot;
+  return {
+    ...snapshot,
+    template_version: INVOICE_BRANDED_TEMPLATE_VERSION,
+    branding: original.branding,
+  };
 }

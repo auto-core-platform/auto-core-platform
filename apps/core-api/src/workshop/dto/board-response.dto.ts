@@ -113,6 +113,13 @@ export class BoardLineItemDto {
   unitPrice!: number;
 
   @ApiProperty({
+    type: Number,
+    required: false,
+    description: 'Line discount in percent (AUT-4354); absent without one.',
+  })
+  lineDiscountPercent?: number;
+
+  @ApiProperty({
     enum: WorkshopPartLineExecutionStatus,
     required: false,
     nullable: true,

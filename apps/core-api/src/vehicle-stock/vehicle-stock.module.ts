@@ -13,6 +13,9 @@ import { KaufvertragPdfRenderer } from './kaufvertrag/kaufvertrag-pdf.renderer.j
 import { KaufvertragPdfArchiveService } from './kaufvertrag/kaufvertrag-pdf.archive.service.js';
 import { KaufvertragPdfSnapshotService } from './kaufvertrag/kaufvertrag-pdf.snapshot.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
+import { AnkaufvertragArchiveService } from './ankaufvertrag/ankaufvertrag-archive.service.js';
+import { AnkaufvertragController } from './ankaufvertrag/ankaufvertrag.controller.js';
+import { AnkaufvertragService } from './ankaufvertrag/ankaufvertrag.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
@@ -20,6 +23,7 @@ import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.serv
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
 import { VehiclePurchaseOpeningService } from './vehicle-purchase-opening.service.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
+import { VehicleSaleLineService } from './lines/vehicle-sale-line.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
 import { VehiclePayableController } from './payables/vehicle-payable.controller.js';
@@ -66,6 +70,7 @@ import {
   ],
   controllers: [
     VehiclePurchaseController,
+    AnkaufvertragController,
     VehiclePayableController,
     VehicleSaleController,
     VehicleStockController,
@@ -83,6 +88,7 @@ import {
     VehiclePayableService,
     VehiclePayableContractService,
     VehicleSaleTaxService,
+    VehicleSaleLineService,
     VehicleSaleService,
     VehicleSaleTransitionService,
     VehicleSaleFinalizeService,
@@ -93,6 +99,8 @@ import {
     KaufvertragPdfSnapshotService,
     KaufvertragPdfArchiveService,
     VehicleSaleKaufvertragPdfService,
+    AnkaufvertragArchiveService,
+    AnkaufvertragService,
     VehicleStockQueryService,
     GewaehrleistungDueCursorListService,
     GewaehrleistungDueListReadService,

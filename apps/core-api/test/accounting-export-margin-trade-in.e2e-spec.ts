@@ -2,7 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { closeFinancePeriod } from './accounting-export-test-utils.js';
+import {
+  closeFinancePeriod,
+  downloadAccountingExport,
+} from './accounting-export-test-utils.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
@@ -79,6 +82,8 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
           // AUT-4417: the received purchases are booked too.
           vehiclePurchaseStockAccount: '3200',
           vehiclePurchaseSellerAccount: '70000',
+          // AUT-4528: the sold cars leave the stock account.
+          vehicleCostOfSaleAccount: '5200',
         },
       },
     });
@@ -181,17 +186,8 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
       idempotencyKey: `aut4361-run-${previewHash.slice(0, 32)}`,
       acknowledgeOverlap: true,
     }).expect(201);
-    const file = await api()
-      .get(`/api/finance/accounting-exports/${run.body.id}/download`)
-      .set('Authorization', bearer())
-      .buffer(true)
-      .parse((response, callback) => {
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk: Buffer) => chunks.push(chunk));
-        response.on('end', () => callback(null, Buffer.concat(chunks)));
-      })
-      .expect(200);
-    return (file.body as Buffer)
+    const file = await downloadAccountingExport(app, run.body.id, authToken);
+    return file
       .toString('latin1')
       .trimEnd()
       .split('\r\n')
@@ -213,6 +209,10 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
   }
 
   const vehiclePurchaseLine = '10000,00 "S" 70001';
+  // AUT-4528: cost of sale against the stock account.
+  const costOfSaleLine = '10000,00 "S" 3200';
+  // AUT-4528: the received trade-in moves from the trade-in account to the stock account.
+  const tradeInPurchaseLine = '15000,00 "S" 3980';
 
   it('names the setting while the trade-in account is missing', async () => {
     await closeFinancePeriod(basePrisma, tenantId, day);
@@ -258,11 +258,18 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
 
     expect(ready.blockers).toEqual([]);
     // Margin VAT is the figure frozen on the document. The trade-in account has one
-    // posting per document, although the trade-in also has a received purchase.
-    // The bought car is booked once against its vendor (AUT-4417), the trade-in never.
+    // posting per document, and the received trade-in clears it onto the stock account.
+    // The bought car is booked once against its vendor (AUT-4417).
     expect(
       await exportedLines(ready.previewHash, ready.profileVersion),
-    ).toEqual([...tradeInSaleLines, vehiclePurchaseLine].sort());
+    ).toEqual(
+      [
+        ...tradeInSaleLines,
+        tradeInPurchaseLine,
+        vehiclePurchaseLine,
+        costOfSaleLine,
+      ].sort(),
+    );
   });
 
   it('books a sale without trade-in without a trade-in posting', async () => {
@@ -279,10 +286,11 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     expect(
       await exportedLines(ready.previewHash, ready.profileVersion),
     ).toEqual(
-      // Only the new purchase: the first one is already exported.
+      // Only the new purchase and cost of sale: the first ones are already exported.
       [
         ...tradeInSaleLines,
         vehiclePurchaseLine,
+        costOfSaleLine,
         '18403,36 "S" 8600',
         '1596,64 "S" 1776',
       ].sort(),
@@ -327,13 +335,15 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     const added = await exportedLines(ready.previewHash, ready.profileVersion);
     for (const line of previous) added.splice(added.indexOf(line), 1);
     // Sale at the full price on the revenue account, the car on the trade-in account.
-    // The sold stock car is booked against its vendor (AUT-4417), the trade-in never.
-    expect(added).toHaveLength(3);
+    // The sold stock car is booked against its vendor (AUT-4417), the trade-in against 3980.
+    expect(added).toHaveLength(5);
     expect(added).toEqual(
       expect.arrayContaining([
         vehiclePurchaseLine,
+        costOfSaleLine,
         expect.stringMatching(/^20000,00 "S" \d+$/),
         '8000,00 "H" 3980',
+        '8000,00 "S" 3980',
       ]),
     );
     const settlement = await api()

@@ -1,4 +1,4 @@
-import { lineGrossAmount, roundMoney } from '@/lib/money';
+import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money';
 import type { WorkshopLineItemType } from "@/api/types";
 import type { LaborStandardTimeSource } from "./labor-resolution";
 
@@ -8,6 +8,7 @@ interface EditableLineItem {
   itemNo: string;
   qty: number;
   unitPrice: number;
+  lineDiscountPercent?: number;
   partExecutionStatus?: string | null;
   standardTimeSource?: string | null;
   standardFeeId?: string | null;
@@ -60,6 +61,18 @@ function applyPatch<T extends object>(item: T, patch: Partial<T>): T {
   return repriced ? { ...next, grossUnitPrice: null } : next;
 }
 
+/** Net of one task line after its own discount. */
+export function taskLineNet(line: { qty: number; unitPrice: number; lineDiscountPercent?: number | null }): number {
+  return lineNetBeforeGlobalDiscount({
+    id: '',
+    quantity: line.qty,
+    unitPrice: line.unitPrice,
+    taxRate: 0,
+    discountType: 'PERCENTAGE',
+    discountValue: line.lineDiscountPercent,
+  })
+}
+
 export function sumLineItems(
   lineItems: EditableLineItem[],
   type: WorkshopLineItemType,
@@ -69,7 +82,7 @@ export function sumLineItems(
       .filter((item) => item.type === type)
       .reduce(
         (acc, item) =>
-          acc + roundMoney(lineGrossAmount({ quantity: item.qty, unitPrice: item.unitPrice })),
+          acc + roundMoney(taskLineNet(item)),
         0,
       ),
   );

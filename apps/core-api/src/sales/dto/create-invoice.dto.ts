@@ -1,3 +1,4 @@
+import { DiscountType, PriceSource } from '@prisma/client';
 import {
   IsString,
   IsNotEmpty,
@@ -8,10 +9,15 @@ import {
   IsUUID,
   Matches,
   MaxLength,
+  IsEnum,
+  Min,
+  Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+/** What the DECIMAL(10,2) discount column holds; the line itself bounds it further. */
+const MAX_DISCOUNT_VALUE = 99_999_999.99;
 const SUPPLY_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreateInvoiceItemDto {
@@ -44,6 +50,34 @@ export class CreateInvoiceItemDto {
   @IsUUID()
   @IsOptional()
   workshopTaskLineItemId?: string;
+
+  @ApiPropertyOptional({
+    enum: PriceSource,
+    enumName: 'PriceSource',
+    description:
+      'Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.',
+  })
+  @IsEnum(PriceSource)
+  @IsOptional()
+  priceSource?: PriceSource;
+
+  @ApiPropertyOptional({
+    enum: DiscountType,
+    enumName: 'DiscountType',
+    nullable: true,
+    description:
+      'Line discount as shown to the user; null means none. Omitted keeps the stored one.',
+  })
+  @IsEnum(DiscountType)
+  @IsOptional()
+  lineDiscountType?: DiscountType | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(MAX_DISCOUNT_VALUE)
+  @IsOptional()
+  lineDiscountValue?: number | null;
 }
 
 export class CreateInvoiceDto {

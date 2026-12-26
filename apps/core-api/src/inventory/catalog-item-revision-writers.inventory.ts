@@ -20,6 +20,7 @@ export const REGISTERED_CATALOG_ITEM_WRITER_PATHS = [
   'inventory/guarded-price/guarded-price-txe.ts',
   'inventory/inventory-item-mutations.service.ts',
   'inventory/inventory.service.ts',
+  'parts-pricing/import/price-import.service.ts',
   'prisma/fixtures/clean-db.ts',
   'prisma/fixtures/inventory.fixture.ts',
   'prisma/ui-audit-seed/ui-audit-catalog-codes.ts',

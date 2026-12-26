@@ -10,6 +10,7 @@ import {
   Car,
   CarFront,
   ChartBar,
+  ChartColumn,
   CircleDot,
   ClipboardCheck,
   ClipboardList,
@@ -396,6 +397,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: TrendingUp,
         isVisible: (context) => hasPermission(context, 'finance.revenue_report.read'),
         isActive: prefixMatch('/finance/revenue'),
+      },
+      {
+        id: 'gross-profit',
+        labelKey: 'modules.grossProfit',
+        to: APP_ROUTE_PATHS.grossProfit,
+        icon: ChartColumn,
+        isVisible: (context) => hasPermission(context, 'finance.gross_profit.read'),
+        isActive: prefixMatch('/finance/gross-profit'),
       },
       {
         id: 'credit-notes',

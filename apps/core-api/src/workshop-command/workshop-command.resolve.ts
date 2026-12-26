@@ -1,3 +1,4 @@
+import { withCustomerNetPrices } from '../parts-pricing/parts-pricing.load.js';
 import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
 import { Injectable } from '@nestjs/common';
 import {
@@ -349,6 +350,7 @@ export class WorkshopCommandResolver {
       input.tenantId,
       input.site.id,
       parsed.presetKeys,
+      customer.id,
     );
     const recognizedBase = this.intentRecognized(
       customer,
@@ -764,11 +766,17 @@ export class WorkshopCommandResolver {
     tenantId: string,
     siteId: string,
     presetKeys: string[],
+    customerId: string,
   ): Promise<PresetLoadResult> {
     if (presetKeys.length === 0) {
       return { resolved: [], durationMinutes: [], presetKeys: [] };
     }
-    const context = await this.loadPresetContext(tenantId, siteId, presetKeys);
+    const context = await this.loadPresetContext(
+      tenantId,
+      siteId,
+      presetKeys,
+      customerId,
+    );
     const resolved: ResolvedPreset[] = [];
     const durationMinutes: number[] = [];
     for (const key of presetKeys) {
@@ -792,6 +800,7 @@ export class WorkshopCommandResolver {
     tenantId: string,
     siteId: string,
     presetKeys: string[],
+    customerId: string,
   ): Promise<PresetContext> {
     const rows = await this.prisma.workshopCommandPreset.findMany({
       where: {
@@ -824,7 +833,16 @@ export class WorkshopCommandResolver {
       laborById: new Map(
         laborOperations.map((operation) => [operation.id, operation]),
       ),
-      catalogById: new Map(catalogItems.map((item) => [item.id, item])),
+      catalogById: new Map(
+        (
+          await withCustomerNetPrices(
+            this.prisma,
+            tenantId,
+            { customerId, siteId },
+            catalogItems,
+          )
+        ).map((item) => [item.id, item]),
+      ),
     };
   }
 

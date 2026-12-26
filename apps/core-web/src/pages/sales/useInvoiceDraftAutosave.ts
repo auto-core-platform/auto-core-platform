@@ -33,6 +33,15 @@ function shouldSaveDraft(payload: CreateInvoicePayload, allowedTaxRates: readonl
   )
 }
 
+/** AUT-4354: where a stored line's price came from, and the group and rule it names under the line. */
+function storedPrice({ price_source, price_group_code, price_rule_name }: Invoice['items'][number]) {
+  const named = price_source !== 'MANUAL' && price_group_code
+  return {
+    ...(price_source ? { price_source } : {}),
+    ...(named ? { price_note: { groupCode: price_group_code, ruleName: price_rule_name } } : {}),
+  }
+}
+
 interface UseInvoiceDraftAutosaveOptions {
   invoiceId: string | undefined
   invoice: Invoice | undefined
@@ -95,6 +104,7 @@ export function useInvoiceDraftAutosave({
       gross_unit_price: item.gross_unit_price == null ? null : Number(item.gross_unit_price),
       line_discount_type: item.line_discount_type ?? null,
       line_discount_value: item.line_discount_value ?? null,
+      ...storedPrice(item),
     }))
     draftNotesRef.current = invoice.notes ?? undefined
     trackInvoiceDraftVersion(invoice.id, invoice.updatedAt)

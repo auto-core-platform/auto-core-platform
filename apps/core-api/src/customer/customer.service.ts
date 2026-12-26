@@ -40,7 +40,11 @@ import {
   normalizeCustomerVatId,
 } from './customer-vat-id.validation.js';
 import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
-import { assertCustomerPriceGroupWrite } from './customer-price-group.helpers.js';
+import {
+  assertCustomerPriceGroupWrite,
+  assertPartsPriceGroupWrite,
+  newCustomerPartsPriceGroup,
+} from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
 import { mapEmailTaken } from './customer-email-taken.js';
 import { customerNotFound } from './customer-not-found.js';
@@ -52,6 +56,7 @@ import { customerCountry } from './customer-company-country.js';
 import { buildCustomerUpdateData } from './customer-update-data.js';
 import {
   assertCanChangeCustomerPaymentTerms,
+  withImpliedPaymentMode,
   withoutUnpermittedPaymentTerms,
 } from './customer-payment-terms.access.js';
 import type { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
@@ -145,6 +150,7 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'CustomerDunningBlock',
   'CustomerNote',
   'CustomerPrivacyNoticeReceipt',
+  'DunningNotice',
   'Invoice',
   'LegacyDocument',
   'LoanerBooking',
@@ -225,6 +231,7 @@ async function getCustomerReferenceCounts(
     costBearerPayers,
     signatureProofs,
     privacyReceipts,
+    dunningNotices,
     vehicleDeposits,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
@@ -273,6 +280,7 @@ async function getCustomerReferenceCounts(
       },
     }),
     prisma.customerPrivacyNoticeReceipt.count({ where: tenantScoped }),
+    prisma.dunningNotice.count({ where: tenantScoped }),
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.vehicleDeposit.count({ where: tenantScoped }),
   ]);
@@ -294,6 +302,7 @@ async function getCustomerReferenceCounts(
     costBearerPayers,
     signatureProofs,
     privacyReceipts,
+    dunningNotices,
     vehicleDeposits,
   };
 }
@@ -375,6 +384,11 @@ export class CustomerService {
       tenantId,
       createCustomerDto.labor_price_group_id,
     );
+    const partsPriceGroupId = await newCustomerPartsPriceGroup(
+      this.prisma,
+      tenantId,
+      createCustomerDto.parts_price_group_id,
+    );
     const validatedCustomFields =
       createCustomerDto.custom_fields !== undefined && this.customFields
         ? await this.customFields.prepareEntityCustomFieldsWrite(
@@ -390,6 +404,7 @@ export class CustomerService {
         this.prisma.customer.create({
           data: withPhoneDigits({
             ...restCreateDto,
+            parts_price_group_id: partsPriceGroupId,
             // Both names are optional in the DTO; a company customer may have none, the column is NOT NULL.
             first_name: createCustomerDto.first_name ?? '',
             last_name: createCustomerDto.last_name ?? '',
@@ -585,7 +600,10 @@ export class CustomerService {
 
     const role = this.tenantContext.getAuthenticatedUser?.()?.role;
     assertCanChangeCustomerPaymentTerms(updateCustomerDto, existing, role);
-    const write = withoutUnpermittedPaymentTerms(updateCustomerDto, role);
+    const write = withImpliedPaymentMode(
+      withoutUnpermittedPaymentTerms(updateCustomerDto, role),
+      existing,
+    );
 
     assertCustomerFullNameOnUpdate(existing, updateCustomerDto);
 
@@ -611,6 +629,12 @@ export class CustomerService {
       tenantId,
       updateCustomerDto.labor_price_group_id,
       existing.labor_price_group_id,
+    );
+    await assertPartsPriceGroupWrite(
+      this.prisma,
+      tenantId,
+      updateCustomerDto.parts_price_group_id,
+      existing.parts_price_group_id,
     );
 
     const blockUpdate = resolveCustomerBlockUpdate(
@@ -658,16 +682,19 @@ export class CustomerService {
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.prisma.customer.findFirst({
       where: { id, tenant_id: tenantId },
-      select: { id: true },
+      select: { payment_terms_days: true },
     });
     if (!existing) {
       throw customerNotFound();
     }
+    const write = withImpliedPaymentMode(terms, existing);
     const updated = await this.prisma.customer.update({
       where: { id, tenant_id: tenantId },
       data: {
-        payment_terms_days: terms.payment_terms_days,
-        payment_terms_text: terms.payment_terms_text,
+        payment_terms_days: write.payment_terms_days,
+        payment_terms_text: write.payment_terms_text,
+        payment_mode: write.payment_mode,
+        credit_limit: write.credit_limit,
       },
     });
     return this.maskCustomerCustomFields(updated);
@@ -742,6 +769,8 @@ export class CustomerService {
       counts.loanerBookings,
       counts.tyreSets,
       counts.legacyDocuments,
+      // Retained dunning letters (AUT-1082) keep their customer.
+      counts.dunningNotices,
       // Received money stays traceable to who paid it, also when it was paid back (AUT-4444).
       counts.vehicleDeposits,
     ].some((count) => count > 0);

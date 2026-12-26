@@ -231,4 +231,38 @@ describe('toRenderableInvoiceSnapshot', () => {
     expect(renderable).not.toHaveProperty('translation_bundle_version');
     expect(resolveInvoicePdfLayoutContext(renderable!)).toBeNull();
   });
+
+  it.each([
+    [true, '8.7805', null],
+    [undefined, '10.00', '12.20'],
+  ])(
+    'prints the parts discount unless it is hidden (AUT-4354, case 27): hidden %s',
+    (hidden, unitPrice, discount) => {
+      const [line] = v2Snapshot.items;
+      const rendered = toRenderableInvoiceSnapshot(
+        {
+          ...v2Snapshot,
+          ...(hidden ? { hide_parts_discount: hidden } : {}),
+          items: [
+            {
+              ...line,
+              quantity: '100.000',
+              unit_price: '10.00',
+              line_discount_type: 'PERCENTAGE',
+              line_discount_value: '12.20',
+              net: '878.05',
+            },
+          ],
+        },
+        'RE-1',
+        'invoice-1',
+      );
+
+      expect(rendered!.items[0]).toMatchObject({
+        unit_price: unitPrice,
+        line_discount_value: discount,
+        line_total: '878.05',
+      });
+    },
+  );
 });

@@ -16,6 +16,9 @@ type SourceField =
   | 'default_revenue_group_fee_id'
   | 'default_revenue_group_vehicle_margin_id'
   | 'default_revenue_group_manual_id'
+  | 'default_revenue_group_vehicle_standard_id'
+  | 'default_revenue_group_accessory_id'
+  | 'default_revenue_group_transfer_id'
 
 /** AUT-2595: default revenue group per fixed invoice source; revenue reports group by these. */
 export function DefaultRevenueGroupsSettings() {
@@ -33,6 +36,13 @@ export function DefaultRevenueGroupsSettings() {
       label: t('finance.defaultRevenueGroups.sources.vehicleMargin'),
     },
     { key: 'manual', field: 'default_revenue_group_manual_id', label: t('finance.defaultRevenueGroups.sources.manual') },
+    {
+      key: 'vehicle-standard',
+      field: 'default_revenue_group_vehicle_standard_id',
+      label: t('finance.defaultRevenueGroups.sources.vehicleStandard'),
+    },
+    { key: 'accessory', field: 'default_revenue_group_accessory_id', label: t('finance.defaultRevenueGroups.sources.accessory') },
+    { key: 'transfer', field: 'default_revenue_group_transfer_id', label: t('finance.defaultRevenueGroups.sources.transfer') },
   ]
 
   const save = async (field: SourceField, next: number | null) => {

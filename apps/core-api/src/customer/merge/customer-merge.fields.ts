@@ -20,7 +20,12 @@ export const CUSTOMER_MERGE_FIELD_GROUPS = {
   phone: ['phone', 'phone_digits'],
   address: ['address_street', 'address_zip', 'address_city', 'address_country'],
   vatId: ['vat_id'],
-  paymentTerms: ['payment_terms_days', 'payment_terms_text'],
+  paymentTerms: [
+    'payment_terms_days',
+    'payment_terms_text',
+    'payment_mode',
+    'credit_limit',
+  ],
   language: ['preferred_language'],
 } as const satisfies Record<string, readonly (keyof Customer)[]>;
 
@@ -34,8 +39,12 @@ export const CUSTOMER_MERGE_GROUP_NAMES = Object.keys(
   CUSTOMER_MERGE_FIELD_GROUPS,
 ) as CustomerMergeFieldGroup[];
 
-/** Country default and the email confirmation do not make a group filled on their own. */
-const NOT_CONTENT = new Set<string>(['address_country', 'contact_email_ok']);
+/** Country default, payment mode and the email confirmation do not make a group filled on their own. */
+const NOT_CONTENT = new Set<string>([
+  'address_country',
+  'contact_email_ok',
+  'payment_mode',
+]);
 
 function hasContent(
   customer: Customer,
@@ -143,6 +152,8 @@ export function buildMergedCustomerData(
     legacy_restricted_reason: restricted.legacy_restricted_reason,
     labor_price_group_id:
       target.labor_price_group_id ?? source.labor_price_group_id,
+    parts_price_group_id:
+      target.parts_price_group_id ?? source.parts_price_group_id,
     default_bill_to_customer_id: defaultBillTo(source, target),
     custom_fields: mergeCustomFields(source, target),
   };

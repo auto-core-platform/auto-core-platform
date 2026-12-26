@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { AccountingExportSettingsPanel } from "@/components/settings/accounting-export-settings-panel"
 import { DefaultRevenueGroupsSettings } from '@/components/settings/default-revenue-groups-settings'
+import { CustomerPaymentDefaultSettings } from '@/components/settings/customer-payment-default-settings'
 import { InventoryCountFourEyesSettings } from '@/components/settings/inventory-count-four-eyes-settings'
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
 import { EstimateOverrunSettings } from "@/components/settings/estimate-overrun-settings"
@@ -390,6 +391,7 @@ export function FinanceSettingsTab({
                 {canEdit ? <WriteOffLimitSettings /> : null}
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
+                {canEdit ? <CustomerPaymentDefaultSettings /> : null}
             </TabsContent>
             {canManageExports ? (
                 <TabsContent value="accounting-export" className="space-y-6">

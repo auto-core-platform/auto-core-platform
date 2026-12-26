@@ -16,6 +16,27 @@
       "serverConfirmedReason": "Records that the GDPR reply was sent; this is audit evidence and only counts once the server has stored it."
     },
     {
+      "operationId": "vehiclePurchase.contract.uploadSigned",
+      "owningHook": "useUploadSignedPurchaseContract",
+      "sourceFile": "api/vehicle-purchase-contract.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The file is stored and validated by the server; there is nothing to show before it is."
+    },
+    {
+      "operationId": "vehiclePurchase.contract.saveDetails",
+      "owningHook": "useSavePurchaseContractDetails",
+      "sourceFile": "api/vehicle-purchase-contract.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The card keeps the typed answers; the server checks them for account numbers before they count as stored."
+    },
+    {
+      "operationId": "vehiclePurchase.contract.create",
+      "owningHook": "useCreatePurchaseContract",
+      "sourceFile": "api/vehicle-purchase-contract.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server renders and archives the contract version; there is nothing to show before it is stored."
+    },
+    {
       "operationId": "vehiclePayable.recordPayment",
       "owningHook": "useRecordVehiclePayment",
       "sourceFile": "api/vehicle-payables.ts",
@@ -643,6 +664,12 @@
       "owningHook": "useUpdateVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Sale patches change price, discounts, tax treatment and warranty terms, which the server recalculates."
+    },
+    {
+      "operationId": "vehicle-stock.sale.line",
+      "owningHook": "useChangeVehicleSaleLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A sale position changes the price, VAT and discounts, which the server recalculates and checks."
     },
     {
       "operationId": "vehicle-stock.sale.margin-waiver",
@@ -1755,6 +1782,34 @@
       "sourceFile": "api/import-snapshot-restore.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server re-checks under a lock that the confirmed snapshot is still the previous one and rewrites which rows are current; the client cannot predict the result."
+    },
+    {
+      "operationId": "parts-pricing.group.save",
+      "owningHook": "useSavePartsPriceGroup",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Prices on new documents follow the rules; the server validates codes, references and ranges before the list shows the group."
+    },
+    {
+      "operationId": "parts-pricing.named-code.create",
+      "owningHook": "useCreateNamedCode",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Codes are unique per tenant; the server answers with the stored entry before rules can use it."
+    },
+    {
+      "operationId": "parts-pricing.preview",
+      "owningHook": "usePreviewPartsPrice",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reads a price the server calculates from stored rules; there is nothing to show before the answer."
+    },
+    {
+      "operationId": "parts-pricing.import",
+      "owningHook": "usePartsPriceImport",
+      "sourceFile": "api/parts-pricing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Writes groups, rules and customer assignments from files; the result, including refused rows, only exists on the server."
     },
     {
       "operationId": "accountingExport.notExported.setMark",
