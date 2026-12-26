@@ -18,7 +18,7 @@ export type VehicleOrderActionContext = {
   navigate: NavigateFunction
   markOrdered: () => void | Promise<void>
   copy: () => void | Promise<void>
-  cancel: (reason: string) => void | Promise<void>
+  cancel: (reason: string, depositChecked: boolean) => void | Promise<void>
 }
 
 const isOpen = (status: string) => status === 'DRAFT' || status === 'ORDERED' || status === 'VIN_ASSIGNED'
@@ -89,7 +89,8 @@ export function createVehicleOrderActions(t: TFunction<'vehicleStock'>) {
     }),
     isAllowed: (access) => can(access, 'vehicle_order.cancel'),
     isEnabled: (record) => isOpen(record.status),
-    run: (_record, { cancel: run }, input) => run(input?.reason ?? ''),
+    // Confirmed only if the dialog named a noted deposit; otherwise the server refuses a note added meanwhile.
+    run: (record, { cancel: run }, input) => run(input?.reason ?? '', Boolean(record.depositNote)),
   }
 
   return { back, markOrdered, copy, cancel }
