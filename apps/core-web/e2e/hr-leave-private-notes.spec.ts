@@ -16,7 +16,7 @@ import {
 } from './fixtures/hr-leave'
 
 /**
- * AUT-3097: In the team calendar, roles without leave-management rights (e.g. SALES)
+ * AUT-3097 / AUT-3096: In the team calendar, roles without leave-management rights (e.g. SALES)
  * must not see foreign private notes, cancellation reasons, or rejection reasons on any
  * leave type (tooltip or detail), while their own notes remain visible.
  * The note field also states who can read it in DE and EN.
@@ -39,8 +39,8 @@ async function setupTeamWithForeignAndOwn(page: Page): Promise<HrLeaveMockState>
     if (route.request().method() !== 'GET') return route.fallback()
     const from = new URL(route.request().url()).searchParams.get('from') ?? state.from
     state.from = from
-    const foreignSpecial = {
-      ...leaveBooking('team', from, 'BOOKED', undefined, undefined, 'SPECIAL'),
+    const foreignAbsence = {
+      ...leaveBooking('team', from, 'BOOKED', undefined, undefined, 'ABSENT'),
       id: BOOKING_ID,
       endOn: from,
       dayPart: 'MORNING',
@@ -55,13 +55,13 @@ async function setupTeamWithForeignAndOwn(page: Page): Promise<HrLeaveMockState>
       endOn: addIsoDays(from, 1),
       note: 'Familienurlaub',
     }
-    return route.fulfill(json([foreignSpecial, ownVacation]))
+    return route.fulfill(json([foreignAbsence, ownVacation]))
   })
   return state
 }
 
 for (const [width, height] of [[1280, 800], [375, 812]] as const) {
-  test(`AUT-3097: WHEN SALES opens a colleague's SPECIAL booking THEN tooltip and detail hide private note/reasons (${width}px)`, async ({ page }, testInfo) => {
+  test(`AUT-3097: WHEN SALES opens a colleague's booking THEN tooltip and detail only say Abwesend without note/reasons (${width}px)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     const state = await setupTeamWithForeignAndOwn(page)
@@ -74,14 +74,14 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     if (width < 1024) await showWeekContaining(page, colleague)
     await colleague.scrollIntoViewIfNeeded()
     await expect(colleague).toBeVisible()
-    await expect(colleague).toHaveAttribute('title', 'Sonderurlaub')
+    await expect(colleague).toHaveAttribute('title', 'Abwesend')
 
     await colleague.click()
     const detail = page.getByTestId('leave-booking-details')
     await expect(detail).toBeVisible()
     await expect(detail).toContainText('Florian Brandl')
-    await expect(detail.getByTestId('leave-booking-type')).toHaveText('Sonderurlaub')
-    await expect(detail).toContainText('Notiz—')
+    await expect(detail.getByTestId('leave-booking-type')).toHaveText('Abwesend')
+    await expect(detail.getByText('Notiz')).toHaveCount(0)
     await expect(detail.getByTestId('leave-cancel-reason')).toHaveCount(0)
     await expect(detail.getByTestId('leave-reject-reason')).toHaveCount(0)
     await testInfo.attach(`hr-leave-private-notes-foreign-detail-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

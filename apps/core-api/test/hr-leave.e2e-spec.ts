@@ -704,7 +704,66 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       const salesRow = salesRows.body.find(
         (row: { id: string }) => row.id === booked.body.id,
       );
-      expect(salesRow).toMatchObject({ leaveType: 'ABSENT', note: null });
+      // The booking is the SALES user's own, so it keeps its type and note.
+      expect(salesRow).toMatchObject({ leaveType: 'SICK', note: 'Grippe' });
+    });
+
+    it('shows SALES every colleague leave type only as ABSENT while OWNER sees the types (AUT-3096)', async () => {
+      const types = [
+        'VACATION',
+        'TIME_OFF_IN_LIEU',
+        'SICK',
+        'SPECIAL',
+        'VOCATIONAL_SCHOOL',
+        'OTHER',
+      ];
+      const first = addDays(bookingStart, 84);
+      const last = addDays(first, types.length * 7);
+      const ids: string[] = [];
+      for (const [index, leaveType] of types.entries()) {
+        const day = addDays(first, index * 7);
+        const booked = await request(app.getHttpServer())
+          .post('/api/hr/leave')
+          .set('Authorization', `Bearer ${ownerAuthToken}`)
+          .send({
+            employeeId: techEmployeeId,
+            startOn: day,
+            endOn: addDays(day, 2),
+            note: 'privat',
+            leaveType,
+          })
+          .expect(201);
+        ids.push(booked.body.id);
+      }
+
+      const list = async (token: string) => {
+        const response = await request(app.getHttpServer())
+          .get(`/api/hr/leave?from=${first}&to=${last}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        return (
+          response.body as Array<{
+            id: string;
+            leaveType: string;
+            note: string | null;
+            createdByUserId: string | null;
+          }>
+        ).filter((row) => ids.includes(row.id));
+      };
+
+      const salesRows = await list(salesAuthToken);
+      expect(salesRows).toHaveLength(types.length);
+      for (const row of salesRows) {
+        expect(row).toMatchObject({
+          leaveType: 'ABSENT',
+          note: null,
+          createdByUserId: null,
+        });
+      }
+      const ownerRows = await list(ownerAuthToken);
+      expect(ownerRows.map((row) => row.leaveType).sort()).toEqual(
+        [...types].sort(),
+      );
     });
 
     it.each([

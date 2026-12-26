@@ -546,8 +546,7 @@ export class HrLeaveService {
       : await this.resolveOptionalEmployeeId(tenantId);
     return rows.map((row) =>
       toLeaveRequestDto(row, {
-        maskSick: !canManageLeave,
-        maskNotes: !canManageLeave && row.employee_id !== myEmployeeId,
+        maskColleague: !canManageLeave && row.employee_id !== myEmployeeId,
       }),
     );
   }
