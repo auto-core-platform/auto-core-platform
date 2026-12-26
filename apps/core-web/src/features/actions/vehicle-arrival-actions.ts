@@ -3,7 +3,7 @@ import { CheckCircle2, ClipboardCheck, Euro, Pencil, Save, Wrench } from 'lucide
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
-export type ArrivalSaveRecord = { saving: boolean }
+export type ArrivalSaveRecord = { saving: boolean; photoPending: boolean }
 
 /** The two ways to finish the check: everything fine in one tap, or with the findings. */
 export function createArrivalSaveActions(t: TFunction<'vehicleStock'>) {
@@ -13,7 +13,7 @@ export function createArrivalSaveActions(t: TFunction<'vehicleStock'>) {
     label,
     icon,
     isAllowed: (access) => can(access, 'vehicle_stock.update'),
-    isEnabled: (record) => !record.saving,
+    isEnabled: (record) => !record.saving && !record.photoPending,
     whenUnavailable: 'disable',
     run: (_record, { save }) => save(),
   })

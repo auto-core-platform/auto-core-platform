@@ -9,7 +9,8 @@ import ArrivalCheckPage from './ArrivalCheckPage'
 import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
-vi.mock('@/pages/workshop/loaner-damage', () => ({ downscalePhoto: async () => 'data:image/jpeg;base64,AAAA' }))
+const downscale = vi.hoisted(() => vi.fn<() => Promise<string>>())
+vi.mock('@/pages/workshop/loaner-damage', () => ({ downscalePhoto: downscale }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('ADMIN') }
@@ -67,6 +68,8 @@ async function addDamageWithPhoto() {
 }
 
 beforeEach(() => {
+  downscale.mockReset()
+  downscale.mockResolvedValue('data:image/jpeg;base64,AAAA')
   candidates = [car]
   posted.length = 0
   post = async () => json({ id: 'check-1' }, 201)
@@ -148,6 +151,34 @@ describe('ArrivalCheckPage', () => {
     await waitFor(() => expect(posted).toHaveLength(2))
     expect(posted[1]).toEqual(posted[0])
     expect(posted[1]).toMatchObject({ damages: [{ photo_data_url: 'data:image/jpeg;base64,AAAA' }] })
+  })
+
+  it('does not save while a photo is processed, then sends it', async () => {
+    let finish: (photo: string) => void = () => {}
+    downscale.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    renderPage()
+    await chooseCar()
+    fireEvent.click(screen.getByRole('button', { name: de.withFindings }))
+    fireEvent.click(screen.getByRole('button', { name: de.addDamage }))
+    fireEvent.change(screen.getByLabelText(de.place), { target: { value: 'Tür links' } })
+    fireEvent.change(screen.getByLabelText(de.photo), {
+      target: { files: [new File(['x'], 'door.jpg', { type: 'image/jpeg' })] },
+    })
+
+    const save = screen.getByRole('button', { name: de.save }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    expect(screen.getByTestId('disabled-reason').textContent).toBe(de.photoPending)
+    fireEvent.click(save)
+    // Cmd+K offers the same save and does not send either.
+    act(() => palette.forEach((action) => action.onSelect()))
+    expect(posted).toHaveLength(0)
+
+    await act(async () => finish('data:image/jpeg;base64,BBBB'))
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: de.save }))
+
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ damages: [{ photo_data_url: 'data:image/jpeg;base64,BBBB' }] })
   })
 
   it('does not send the old all-OK after a finding was added, and saves the finding under a new id', async () => {

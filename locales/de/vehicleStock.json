@@ -1322,7 +1322,8 @@
       "checkInputs": "Eingaben prüfen"
     },
     "numberInvalid": "Ganze Zahl bis {{max}} eingeben",
-    "showPhoto": "Foto ansehen"
+    "showPhoto": "Foto ansehen",
+    "photoPending": "Foto wird verarbeitet …"
   },
   "tradeInValue": {
     "title": "Wert bei Übergabe",

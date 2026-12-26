@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useArrivalCandidates, type ArrivalCandidate } from '@/api/vehicle-arrival'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
@@ -18,6 +19,7 @@ import {
   buildArrivalInput,
   emptyArrivalForm,
   hasInvalidNumber,
+  hasPendingPhoto,
   hasDamageWithoutPlace,
   photoCount,
 } from './arrival-form'
@@ -29,10 +31,11 @@ function useSaveButton(
   actions: ReturnType<typeof createArrivalSaveActions>,
   access: ReturnType<typeof useActionAccess>,
   saving: boolean,
+  photoPending: boolean,
   save: () => void,
   withFindings: boolean,
 ) {
-  const record = useMemo(() => ({ saving }), [saving])
+  const record = useMemo(() => ({ saving, photoPending }), [saving, photoPending])
   const definitions = useMemo(() => [withFindings ? actions.save : actions.saveOk], [actions, withFindings])
   const context = useMemo(() => ({ save }), [save])
   usePublishPageActions(definitions, record, context, access)
@@ -63,18 +66,19 @@ function useArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; o
   const saveFindings = useCallback(() => {
     const missingPlace = hasDamageWithoutPlace(form)
     setPlaceMissing(missingPlace)
-    if (missingPlace || hasInvalidNumber(form)) return
+    if (missingPlace || hasInvalidNumber(form) || hasPendingPhoto(form)) return
     void (async () => {
       await send(buildArrivalInput(form, vehicle.id, requestId, await signature.current?.toDataUrl()))
     })()
   }, [form, send, vehicle.id, requestId])
 
-  const save = useSaveButton(actions, access, saving, withFindings ? saveFindings : saveAllOk, withFindings)
+  const save = useSaveButton(actions, access, saving, hasPendingPhoto(form), withFindings ? saveFindings : saveAllOk, withFindings)
   return { t, access, actions, form, edit, withFindings, setWithFindings, placeMissing, signature, discard, unsent, error, saving, ...save }
 }
 
 function ArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; onDone: () => void }) {
   const { t, access, actions, form, edit, withFindings, setWithFindings, placeMissing, signature, discard, unsent, error, saving, record, context } = useArrivalCheckForm({ vehicle, onDone })
+  const photoReason = record.photoPending ? t('arrival.photoPending') : null
   return (
     <section>
       {/* While a send runs, an edit would be lost when the answer closes the form. */}
@@ -123,7 +127,9 @@ function ArrivalCheckForm({ vehicle, onDone }: { vehicle: ArrivalCandidate; onDo
               access={access}
               variant="default"
               className="min-h-12 w-full"
+              aria-describedby={disabledReasonDescribedBy('arrival-save-reason', photoReason)}
             />
+            <DisabledReason id="arrival-save-reason" reason={photoReason} />
           </>
         )}
         {unsent && (

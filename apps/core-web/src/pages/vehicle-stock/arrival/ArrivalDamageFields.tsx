@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,12 +17,20 @@ function DamageRow({ damage, onChange }: { damage: ArrivalDamageDraft; onChange:
   const patch = (change: Partial<ArrivalDamageDraft>) =>
     onChange((damages) => damages.map((entry) => (entry.key === damage.key ? { ...entry, ...change } : entry)))
 
+  /** Only the latest pick of this damage may land. */
+  const photoRequest = useRef(0)
+
   async function addPhoto(file: File | undefined) {
     if (!file) return
+    const request = ++photoRequest.current
     setPhotoFailed(false)
+    patch({ photoPending: true })
     try {
-      patch({ photo: await downscalePhoto(file) })
+      const photo = await downscalePhoto(file)
+      if (request === photoRequest.current) patch({ photo, photoPending: false })
     } catch {
+      if (request !== photoRequest.current) return
+      patch({ photoPending: false })
       setPhotoFailed(true)
     }
   }

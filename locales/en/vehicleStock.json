@@ -1322,7 +1322,8 @@
       "checkInputs": "Check your entries"
     },
     "numberInvalid": "Enter a whole number up to {{max}}",
-    "showPhoto": "View photo"
+    "showPhoto": "View photo",
+    "photoPending": "Processing photo …"
   },
   "tradeInValue": {
     "title": "Value at handover",

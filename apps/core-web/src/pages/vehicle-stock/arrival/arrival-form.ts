@@ -2,7 +2,14 @@ import type { ArrivalCandidate, ArrivalOrigin, CreateArrivalCheckInput } from '@
 
 export const ARRIVAL_MAX_DAMAGES = 6
 
-export type ArrivalDamageDraft = { key: string; place: string; note: string; photo?: string }
+export type ArrivalDamageDraft = {
+  key: string
+  place: string
+  note: string
+  photo?: string
+  /** A picked photo is still being processed; saving now would send the damage without it. */
+  photoPending?: boolean
+}
 
 export type ArrivalForm = {
   origin: ArrivalOrigin
@@ -56,6 +63,10 @@ export function missingItems(form: Pick<ArrivalForm, 'missing' | 'otherMissing'>
 /** A damage without a place cannot be saved; the page says so instead of dropping it. */
 export function hasDamageWithoutPlace(form: Pick<ArrivalForm, 'damages'>): boolean {
   return form.damages.some((damage) => damage.place.trim() === '')
+}
+
+export function hasPendingPhoto(form: Pick<ArrivalForm, 'damages'>): boolean {
+  return form.damages.some((damage) => damage.photoPending)
 }
 
 export function photoCount(input: Pick<CreateArrivalCheckInput, 'damages'>): number {
