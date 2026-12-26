@@ -42,14 +42,7 @@ function findWriteOffs(
     where: {
       tenant_id: tenantId,
       legal_entity_id: legalEntityId,
-      OR: [
-        // Undone before any export: nothing to book and nothing to take back.
-        {
-          booked_on: range,
-          OR: [{ reversed_on: null }, { exported_at: { not: null } }],
-        },
-        { reversed_on: range, exported_at: { not: null } },
-      ],
+      OR: [{ booked_on: range }, { reversed_on: range }],
     },
     include: {
       invoice: {
@@ -110,9 +103,18 @@ function toEntry(
   };
 }
 
+/** Booked and undone on the same day and never written: both entries would only cancel each other. */
+function cancelsItself({
+  booked_on,
+  reversed_on,
+  exported_at,
+}: LoadedWriteOff): boolean {
+  return !exported_at && reversed_on?.getTime() === booked_on.getTime();
+}
+
 /**
- * AUT-2915: write-offs of a period. An exported write-off that was undone later gets a counter booking on the
- * day of the undo; the original entry stays part of its own period.
+ * AUT-2915: write-offs of a period. As for payments, an undone write-off keeps its entry on its own day and gets a
+ * counter booking on the day of the undo, whether or not its period was exported before the undo (AUT-4612).
  */
 export async function loadWriteOffExportEntries(
   prisma: PrismaService,
@@ -127,14 +129,12 @@ export async function loadWriteOffExportEntries(
   const writeOffs = await findWriteOffs(prisma, tenantId, legalEntityId, range);
 
   return writeOffs.flatMap((writeOff) => {
+    if (cancelsItself(writeOff)) return [];
     const entries: WriteOffExportEntry[] = [];
-    if (
-      inRange(writeOff.booked_on) &&
-      (!writeOff.reversed_on || writeOff.exported_at)
-    ) {
+    if (inRange(writeOff.booked_on)) {
       entries.push(toEntry(writeOff, writeOff.booked_on, false));
     }
-    if (inRange(writeOff.reversed_on) && writeOff.exported_at) {
+    if (inRange(writeOff.reversed_on)) {
       entries.push(toEntry(writeOff, writeOff.reversed_on, true));
     }
     return entries;

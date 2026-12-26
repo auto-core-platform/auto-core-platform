@@ -103,6 +103,7 @@ model Tenant {
   vehiclePurchases                 VehiclePurchase[]
   vehiclePurchaseContracts         VehiclePurchaseContractVersion[]
   vehicleSales                     VehicleSale[]
+  vehicleSaleFinancings VehicleSaleFinancing[]
   vehicleLedgerEntries             VehicleLedgerEntry[]
   vehicleInspectionRecords         VehicleInspectionRecord[]
   pickerlContactLogs               PickerlContactLog[]
@@ -182,6 +183,7 @@ model Tenant {
   loanerVehicleDamages             LoanerVehicleDamage[]
   warrantyClaims                   WarrantyClaim[]
   warrantyClaimLines               WarrantyClaimLine[]
+  warrantyBrandSettings            WarrantyBrandSetting[]
   workshopTasks                    WorkshopTask[]
   workshopTaskLineItems            WorkshopTaskLineItem[]
   employees                        Employee[]
@@ -357,6 +359,8 @@ model Tenant {
   vehicle_order_documents        VehicleOrderDocument[]
   vehicle_order_customer_changes VehicleOrderCustomerChange[]
 
+  purchase_order_replacements      PurchaseOrderReplacement[]
+  purchase_order_replacement_lines PurchaseOrderReplacementLine[]
   @@map("tenants")
 }
 
@@ -538,6 +542,7 @@ model User {
   vehicle_deposits_received VehicleDeposit[] @relation("VehicleDepositReceivedBy")
   vehicle_deposits_resolved VehicleDeposit[] @relation("VehicleDepositResolvedBy")
 
+  purchase_replacements_created PurchaseOrderReplacement[] @relation("PurchaseReplacementCreatedBy")
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
   @@index([firstName(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_first_name_trgm_idx")
@@ -1020,6 +1025,10 @@ model Payment {
   transfer_reference      String?          @db.VarChar(140)
   reversal_reason         String?
   reversed_at             DateTime?
+  /// AUT-4612: booking day of the reversal; NULL = reversed before this field existed (day of the reversal instant).
+  reversed_on             DateTime?        @db.Date
+  /// AUT-4612: booking day of a bank allocation re-matched while its statement day is locked; NULL = the usual day.
+  booked_on               DateTime?        @db.Date
   /// AUT-2945: links the two rows of one credit offset (source and target invoice); NULL for everything else.
   credit_offset_group_id  String?
   bank_export_batch       BankExportBatch? @relation("BankExportAllocation", fields: [tenant_id, bank_export_batch_id], references: [tenant_id, id], onDelete: Restrict)
@@ -1030,6 +1039,8 @@ model Payment {
   cash_movement_id        String?
   cash_movement           CashMovement?    @relation(fields: [tenant_id, cash_movement_id], references: [tenant_id, id], onDelete: Restrict)
   vehicle_purchase_offsets VehiclePurchasePayment[]
+  /// AUT-4600: paid by the bank of a financed vehicle sale; settles the bank's part, not the customer's.
+  from_financer           Boolean          @default(false)
   /// AUT-4531: run that wrote the payment into the booking file; its reversal is marked on its own.
   export_booked_at        DateTime?
   /// AUT-4531: account the booking was written to; a counter entry uses it again, whatever the profile says by then.
@@ -2247,6 +2258,7 @@ model Brand {
   laborOperationsMakeBrand LaborOperation[]        @relation("LaborOperationMakeBrand")
   laborPackages            LaborPackage[]
   costBearerPayers         CostBearerPayer[]
+  warrantyBrandSettings    WarrantyBrandSetting[]
   vehicleOrders            VehicleOrder[]
 
   parts_price_rules PartsPriceRule[]
@@ -3329,6 +3341,7 @@ model PurchaseOrder {
   order_number String
   items        PurchaseOrderItem[]
   receipts     PurchaseReceipt[]
+  replacements PurchaseOrderReplacement[]
 
   /// Expected delivery day (calendar date, no time). Open orders past it count as overdue.
   expected_delivery_date DateTime? @db.Date
@@ -3354,6 +3367,51 @@ model PurchaseOrder {
   @@index([tenant_id, site_id, status, expected_delivery_date], map: "purchase_orders_open_delivery_idx")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
   @@map("purchase_orders")
+}
+
+enum PurchaseReplacementSource {
+  SUPPLIER_CONFIRMATION
+  GOODS_RECEIPT
+  MANUAL
+}
+
+/// AUT-4581: one confirmed part-number replacement on an order (who, when, from where). The ordered lines stay.
+model PurchaseOrderReplacement {
+  id                 String                         @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant                         @relation(fields: [tenant_id], references: [id])
+  purchase_order_id  String
+  purchase_order     PurchaseOrder                  @relation(fields: [tenant_id, purchase_order_id], references: [tenant_id, id], onDelete: Cascade)
+  source             PurchaseReplacementSource
+  created_by_user_id String?
+  created_by_user    User?                          @relation("PurchaseReplacementCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  /// What the undo has to put back (order lines, reservations, job and counter lines, catalog successor).
+  undo_snapshot      Json
+  createdAt          DateTime                       @default(now())
+  lines              PurchaseOrderReplacementLine[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, purchase_order_id])
+  @@map("purchase_order_replacements")
+}
+
+/// Old order line -> replacement order line; `quantity` in units of the ordered part.
+model PurchaseOrderReplacementLine {
+  id             String                   @id @default(uuid())
+  tenant_id      String
+  tenant         Tenant                   @relation(fields: [tenant_id], references: [id])
+  replacement_id String
+  replacement    PurchaseOrderReplacement @relation(fields: [tenant_id, replacement_id], references: [tenant_id, id], onDelete: Cascade)
+  old_item_id    String
+  old_item       PurchaseOrderItem        @relation("ReplacedOrderItem", fields: [tenant_id, old_item_id], references: [tenant_id, id], onDelete: Cascade)
+  new_item_id    String
+  new_item       PurchaseOrderItem        @relation("ReplacementOrderItem", fields: [tenant_id, new_item_id], references: [tenant_id, id], onDelete: Cascade)
+  quantity       Decimal                  @db.Decimal(10, 3)
+
+  @@index([tenant_id, replacement_id])
+  @@index([tenant_id, old_item_id])
+  @@index([tenant_id, new_item_id])
+  @@map("purchase_order_replacement_lines")
 }
 
 /// AUT-4579: how an order goes to a supplier.
@@ -3491,7 +3549,11 @@ model PurchaseOrderItem {
   // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
   quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
   quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)
+  /// AUT-4581: units of this line moved to replacement lines. Ordered = `quantity + quantity_replaced`.
+  quantity_replaced      Decimal @default(0) @db.Decimal(10, 3)
 
+  replaced_by            PurchaseOrderReplacementLine[] @relation("ReplacedOrderItem")
+  replaces               PurchaseOrderReplacementLine[] @relation("ReplacementOrderItem")
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
   scanner_receipts       ScannerReceipt[]
@@ -3708,6 +3770,7 @@ model Customer {
   cost_bearer_payers         CostBearerPayer[]
   vehicle_purchases          VehiclePurchase[]                 @relation("VehiclePurchaseSeller")
   vehicle_sales              VehicleSale[]
+  vehicleSaleDrives VehicleSaleFinancing[] @relation("VehicleSaleDriver")
   loaner_bookings            LoanerBooking[]
   tyre_sets                  TyreSet[]
   appliedRegistrationIntakes RegistrationDocumentIntake[]      @relation("RegistrationIntakeAppliedCustomer")
@@ -4584,6 +4647,49 @@ model VehiclePurchasePayment {
   @@map("vehicle_purchase_payments")
 }
 
+enum VehicleSaleFinancingKind {
+  LOAN
+  LEASING
+}
+
+enum VehicleSaleFinancingState {
+  REQUESTED
+  APPROVED
+  REFUSED
+  PAPERS_SENT
+  PAID_OUT
+}
+
+/// AUT-4600: a bank or leasing company pays or buys; a sale without this row is paid with own money.
+model VehicleSaleFinancing {
+  id                   String                    @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant                    @relation(fields: [tenant_id], references: [id])
+  vehicle_sale_id      String
+  vehicle_sale         VehicleSale               @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: Cascade)
+  kind                 VehicleSaleFinancingKind
+  state                VehicleSaleFinancingState @default(REQUESTED)
+  /// Loan: the bank. Leasing: null, the leasing company is the buyer of the sale.
+  bank_name            String?
+  /// Loan only: the amount the bank pays.
+  financed_amount      Decimal?                  @db.Decimal(12, 2)
+  /// Leasing only: who drives the car; the buyer of the sale is the leasing company.
+  driver_customer_id   String?
+  driver               Customer?                 @relation("VehicleSaleDriver", fields: [tenant_id, driver_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  contract_number      String?
+  approval_valid_until DateTime?                 @db.Date
+  contract_ends_on     DateTime?                 @db.Date
+  planned_handover_on  DateTime?                 @db.Date
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, vehicle_sale_id])
+  @@index([tenant_id])
+  @@index([tenant_id, driver_customer_id])
+  @@map("vehicle_sale_financings")
+}
+
 enum VehicleSaleLineType {
   VEHICLE
   ACCESSORY
@@ -4693,6 +4799,7 @@ model VehicleSale {
   /// AUT-4545: sum of all lines of the sale; null for sales without lines (read as `sale_price`).
   total_gross                          Decimal?              @db.Decimal(12, 2)
   lines                                VehicleSaleLine[]
+  financing                            VehicleSaleFinancing?
   createdAt                            DateTime              @default(now())
   updatedAt                            DateTime              @updatedAt
 
@@ -5663,6 +5770,11 @@ model SalesOrderItem {
 
   catalog_item_id String?
   catalog_item    CatalogItem? @relation(fields: [catalog_item_id], references: [id])
+
+  /// AUT-4581: part number this line was ordered as before the supplier replaced it.
+  replaces_item_no       String?
+  /// AUT-4581: list price of the replacement while the agreed customer price stayed.
+  replacement_list_price Decimal? @db.Decimal(10, 2)
 
   description String
   quantity    Decimal @db.Decimal(10, 3)
@@ -8061,6 +8173,10 @@ model WorkshopTaskLineItem {
   description               String
   /// AUT-2309: the mechanic's own words of a part request, kept when the line links a catalog article.
   requested_text            String?
+  /// AUT-4581: part number this line was ordered as before the supplier replaced it.
+  replaces_item_no          String?
+  /// AUT-4581: list price of the replacement while the agreed customer price stayed.
+  replacement_list_price    Decimal?                         @db.Decimal(10, 2)
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
   gross_unit_price          Decimal?                         @db.Decimal(10, 2)
@@ -9195,6 +9311,17 @@ model WarrantyClaim {
   tasks              WorkshopTask[]
   invoices           Invoice[]
 
+  /// AUT-4583: values of the claim fields the brand asks for, keyed by field key.
+  claim_data                 Json?
+  /// One causing part and one main labour line of this damage case. Lines of the claim, not foreign keys.
+  causing_part_line_item_id  String?
+  main_labour_line_item_id   String?
+  /// The brand setting and the resolved field values as they were at submission.
+  brand_setting_snapshot     Json?
+  submitted_data             Json?
+  /// Amount the manufacturer approved, EUR net.
+  approved_amount_net        Decimal? @db.Decimal(12, 2)
+
   pdf_storage_bucket   String?
   pdf_storage_key      String?
   pdf_generated_at     DateTime?
@@ -9207,6 +9334,22 @@ model WarrantyClaim {
   @@index([tenant_id])
   @@index([tenant_id, workshop_order_id, status])
   @@map("warranty_claims")
+}
+
+/// AUT-4583: which claim fields a brand's manufacturer wants, shares, transfer and answer file columns.
+model WarrantyBrandSetting {
+  id        String   @id @default(uuid())
+  tenant_id String
+  tenant    Tenant   @relation(fields: [tenant_id], references: [id])
+  brand_id  Int
+  brand     Brand    @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  config    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, brand_id])
+  @@index([tenant_id])
+  @@map("warranty_brand_settings")
 }
 
 model WarrantyClaimLine {

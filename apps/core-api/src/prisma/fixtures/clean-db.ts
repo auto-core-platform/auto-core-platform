@@ -136,6 +136,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.purchaseInvoiceSequence.deleteMany(),
   },
   {
+    table: 'purchase_order_replacement_lines',
+    clean: (p) => p.purchaseOrderReplacementLine.deleteMany(),
+  },
+  {
+    table: 'purchase_order_replacements',
+    clean: (p) => p.purchaseOrderReplacement.deleteMany(),
+  },
+  {
     table: 'purchase_order_items',
     clean: (p) => p.purchaseOrderItem.deleteMany(),
   },
@@ -557,6 +565,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.partsPriceList.deleteMany(),
   },
   {
+    table: 'warranty_brand_settings',
+    clean: (p) => p.warrantyBrandSetting.deleteMany(),
+  },
+  {
     table: 'cost_bearer_payers',
     clean: (p) => p.costBearerPayer.deleteMany(),
   },
@@ -695,6 +707,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       });
       await p.vehicleLedgerEntry.deleteMany();
     },
+  },
+  {
+    table: 'vehicle_sale_financings',
+    clean: (p) => p.vehicleSaleFinancing.deleteMany(),
   },
   {
     // ON DELETE RESTRICT on trade_in_purchase_id, vehicle_id and customer_id:

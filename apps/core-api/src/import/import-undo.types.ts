@@ -63,6 +63,7 @@ export type UndoGuardPrismaClient = Pick<
   | 'vehicleSale'
   | 'vehicleOrder'
   | 'vehicleOrderCustomerChange'
+  | 'vehicleSaleFinancing'
   | 'vehiclePurchase'
   | 'loanerBooking'
   | 'vehicleLedgerEntry'

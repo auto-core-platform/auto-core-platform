@@ -172,6 +172,11 @@
     ],
     "note": "AUT-2907: the lock day (YYYY-MM-DD) that closes the booking day of a payment."
   },
+  "REVERSAL_DATE_INVALID": {
+    "en": "The reversal date must not be before the payment or in the future.",
+    "de": "Das Stornodatum darf nicht vor der Zahlung oder in der Zukunft liegen.",
+    "public": true
+  },
   "FISCAL_PERIOD_UNLOCK_FORBIDDEN": {
     "en": "Only the owner or an admin may unlock a period.",
     "de": "Nur Inhaber oder Admin dürfen eine Periode entsperren.",

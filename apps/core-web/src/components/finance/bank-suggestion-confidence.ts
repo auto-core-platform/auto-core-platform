@@ -52,7 +52,10 @@ export function assessBankSuggestion(
       hasReason(suggestion, 'INVOICE_NO_IN_REFERENCE'),
     ) !== null
   if (hasReferenceConflict) return { confidence: 'WEAK', hasReferenceConflict }
-  if (hasReason(suggestion, 'INVOICE_NO_IN_REFERENCE')) return { confidence: 'SURE', hasReferenceConflict }
+  // The contract number names one sale as surely as the invoice number does (AUT-4600).
+  if (['INVOICE_NO_IN_REFERENCE', 'CONTRACT_NO_IN_REFERENCE'].some((code) => hasReason(suggestion, code))) {
+    return { confidence: 'SURE', hasReferenceConflict }
+  }
   const supported = SUPPORTING_REASONS.some((code) => hasReason(suggestion, code))
   if (AMOUNT_REASONS.some((code) => hasReason(suggestion, code)) && supported) return { confidence: 'CHECK', hasReferenceConflict }
   return { confidence: 'WEAK', hasReferenceConflict }

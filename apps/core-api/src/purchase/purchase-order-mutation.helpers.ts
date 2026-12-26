@@ -39,6 +39,7 @@ import {
   assertVendorActiveForOrdering,
   assertVendorOrderable,
   assertPurchaseOrderItemCanBeUpdated,
+  assertPurchaseOrderItemNotReplaced,
   buildPurchaseOrderItemUpdatePayload,
   extractRequisitionIdsFromReservations,
   fetchAndValidateCatalogItems,
@@ -479,6 +480,8 @@ export async function executeDeleteItemFromPurchaseOrder(
       items: {
         where: { id: itemId },
         include: {
+          replaced_by: { select: { id: true } },
+          replaces: { select: { id: true } },
           _count: { select: { receipt_lines: true } },
           parts_reservation: {
             select: {
@@ -498,6 +501,7 @@ export async function executeDeleteItemFromPurchaseOrder(
     throw new BadRequestException('Item not found in this purchase order');
 
   assertPurchaseOrderIsNotCompleted(po.status);
+  assertPurchaseOrderItemNotReplaced(poItem);
   assertPurchaseOrderItemCanBeDeleted(po.status, poItem);
   assertNotLastLineOfSentOrder(po, po._count.items);
 
@@ -542,7 +546,11 @@ export async function executeUpdatePurchaseOrderItem(
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     include: {
       items: {
-        include: { parts_reservation: true },
+        include: {
+          parts_reservation: true,
+          replaced_by: { select: { id: true } },
+          replaces: { select: { id: true } },
+        },
       },
     },
   });
@@ -553,6 +561,9 @@ export async function executeUpdatePurchaseOrderItem(
     throw new BadRequestException('Item not found in this purchase order');
 
   assertPurchaseOrderIsNotCompleted(po.status);
+  if (updates.quantity !== undefined) {
+    assertPurchaseOrderItemNotReplaced(poItem);
+  }
   assertPurchaseOrderItemCanBeUpdated(poItem, updates);
   if (updates.quantity !== undefined) {
     const catalogItem = await tx.catalogItem.findFirst({

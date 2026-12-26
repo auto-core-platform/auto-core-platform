@@ -29,6 +29,10 @@ export type WarrantyClaimResponse = {
   causeCorrection: string | null;
   claimedAmountNet: string | null;
   linesNetAmount: string;
+  data: Record<string, string>;
+  causingPartLineItemId: string | null;
+  mainLabourLineItemId: string | null;
+  approvedAmountNet: string | null;
   externalReference: string | null;
   decisionDate: string | null;
   decisionNote: string | null;
@@ -66,6 +70,10 @@ export function toWarrantyClaimResponse(
     causeCorrection: row.cause_correction,
     claimedAmountNet: row.claimed_amount_net?.toFixed(2) ?? null,
     linesNetAmount: linesNetAmount.toFixed(2),
+    data: (row.claim_data ?? {}) as Record<string, string>,
+    causingPartLineItemId: row.causing_part_line_item_id ?? null,
+    mainLabourLineItemId: row.main_labour_line_item_id ?? null,
+    approvedAmountNet: row.approved_amount_net?.toFixed(2) ?? null,
     externalReference: row.external_reference,
     decisionDate: row.decision_date ? toIsoDay(row.decision_date) : null,
     decisionNote: row.decision_note,
