@@ -6,6 +6,7 @@ import { useNotesDraftSync } from './useNotesDraftSync'
 import { useNotesAutoFlush } from './useNotesAutoFlush'
 import { useNotesSaveQueue } from './useNotesSaveQueue'
 import { useNotesConflict } from './useNotesConflict'
+import { useNotesReconcile, type DraftRecord } from './useNotesReconcile'
 
 export { DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS }
 
@@ -15,8 +16,6 @@ type UseDiagnosticsAutosaveOptions = {
   /** Local copy of unsynced notes (survives reload and offline); none by default. */
   draft?: MechanicNotesDraft
 }
-
-type DraftRecord = { text: string; baseNotes: string }
 
 /** The local draft to restore; one equal to the server notes is dropped. */
 async function loadRestorableDraft(draft: MechanicNotesDraft, serverNotes: string): Promise<DraftRecord | null> {
@@ -134,30 +133,22 @@ export function useDiagnosticsAutosave({
     }, DIAGNOSTICS_AUTOSAVE_DEBOUNCE_MS)
   }
 
-  useEffect(() => {
-    restoreDraftRef.current = ({ text, baseNotes }) => {
-      const serverNotes = serverNotesRef.current
-      if (baseNotes === serverNotes) return handleNotesChange(text)
-      // Changed elsewhere since the draft was typed: offer both instead of dropping the own text.
-      serverNotesRef.current = baseNotes
-      showText(text)
-      setSaveState('error')
-      hold({ base: baseNotes, theirs: serverNotes })
-    }
+  const { restoreDraft, resolveConflict } = useNotesReconcile({
+    draft,
+    conflict,
+    hold,
+    close,
+    serverNotesRef,
+    showText,
+    takeServerNotes,
+    setSaveState,
+    changeNotes: handleNotesChange,
+    persist,
   })
 
-  /** `value` is saved over the newer notes; undefined keeps them and drops the own text. */
-  const resolveConflict = (value: string | undefined) => {
-    if (!conflict) return
-    close()
-    if (value === undefined) return takeServerNotes(conflict.theirs)
-    serverNotesRef.current = conflict.theirs
-    showText(value)
-    draft.save(value, conflict.theirs)
-    void persist(value).catch((err: unknown) => {
-      console.error('[MechanicTaskDetail] Saving diagnostics failed:', err)
-    })
-  }
+  useEffect(() => {
+    restoreDraftRef.current = restoreDraft
+  })
 
   return {
     notesValue,

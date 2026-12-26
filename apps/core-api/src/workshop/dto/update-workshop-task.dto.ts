@@ -8,6 +8,7 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
+import { EXPECTED_TASK_NOTES_MAX_LENGTH } from '../workshop-task-notes-conflict.helpers.js';
 
 export class UpdateWorkshopTaskDto {
   @IsString()
@@ -30,6 +31,7 @@ export class UpdateWorkshopTaskDto {
   })
   @IsString()
   @IsOptional()
+  @MaxLength(EXPECTED_TASK_NOTES_MAX_LENGTH)
   expectedMechanicNotes?: string | null;
 
   @ApiPropertyOptional({

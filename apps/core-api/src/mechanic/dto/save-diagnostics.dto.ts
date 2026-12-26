@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { INSPECTION_NOTES_MAX_LENGTH } from '../../workshop/workshop-inspection-limits.js';
+import { EXPECTED_TASK_NOTES_MAX_LENGTH } from '../../workshop/workshop-task-notes-conflict.helpers.js';
 
 export class InspectionItemValueDto {
   // Only `notes` is capped here. responseValue holds a measurement rather than free text, and mechanicNotes on
@@ -79,6 +80,7 @@ export class SaveDiagnosticsDto {
   })
   @IsString()
   @IsOptional()
+  @MaxLength(EXPECTED_TASK_NOTES_MAX_LENGTH)
   expectedMechanicNotes?: string | null;
 
   @ApiProperty({

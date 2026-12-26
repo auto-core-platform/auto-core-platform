@@ -3,6 +3,9 @@ import type { Prisma } from '@prisma/client';
 
 export const WORKSHOP_TASK_NOTES_STALE_CODE = 'WORKSHOP_TASK_NOTES_STALE';
 
+/** Far above any typed note: notes can be long (imports), and a tighter cap would block saving over them. */
+export const EXPECTED_TASK_NOTES_MAX_LENGTH = 100_000;
+
 /** The notes to write and the notes the client last saw; without the latter nothing is compared. */
 export type TaskNotesChange = {
   next: string | null | undefined;
