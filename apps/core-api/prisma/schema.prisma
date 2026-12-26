@@ -177,6 +177,7 @@ model Tenant {
   loanerVehicleDamages             LoanerVehicleDamage[]
   warrantyClaims                   WarrantyClaim[]
   warrantyClaimLines               WarrantyClaimLine[]
+  warrantyBrandSettings            WarrantyBrandSetting[]
   workshopTasks                    WorkshopTask[]
   workshopTaskLineItems            WorkshopTaskLineItem[]
   employees                        Employee[]
@@ -2062,6 +2063,7 @@ model Brand {
   laborOperationsMakeBrand LaborOperation[]        @relation("LaborOperationMakeBrand")
   laborPackages            LaborPackage[]
   costBearerPayers         CostBearerPayer[]
+  warrantyBrandSettings    WarrantyBrandSetting[]
 
   parts_price_rules PartsPriceRule[]
 
@@ -8769,6 +8771,17 @@ model WarrantyClaim {
   tasks              WorkshopTask[]
   invoices           Invoice[]
 
+  /// AUT-4583: values of the claim fields the brand asks for, keyed by field key.
+  claim_data                 Json?
+  /// One causing part and one main labour line of this damage case. Lines of the claim, not foreign keys.
+  causing_part_line_item_id  String?
+  main_labour_line_item_id   String?
+  /// The brand setting and the resolved field values as they were at submission.
+  brand_setting_snapshot     Json?
+  submitted_data             Json?
+  /// Amount the manufacturer approved, EUR net.
+  approved_amount_net        Decimal? @db.Decimal(12, 2)
+
   pdf_storage_bucket   String?
   pdf_storage_key      String?
   pdf_generated_at     DateTime?
@@ -8781,6 +8794,22 @@ model WarrantyClaim {
   @@index([tenant_id])
   @@index([tenant_id, workshop_order_id, status])
   @@map("warranty_claims")
+}
+
+/// AUT-4583: which claim fields a brand's manufacturer wants, shares, transfer and answer file columns.
+model WarrantyBrandSetting {
+  id        String   @id @default(uuid())
+  tenant_id String
+  tenant    Tenant   @relation(fields: [tenant_id], references: [id])
+  brand_id  Int
+  brand     Brand    @relation(fields: [tenant_id, brand_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  config    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, brand_id])
+  @@index([tenant_id])
+  @@map("warranty_brand_settings")
 }
 
 model WarrantyClaimLine {

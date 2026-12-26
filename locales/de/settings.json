@@ -263,6 +263,57 @@
       "failed": "Entsperren fehlgeschlagen",
       "needReason": "Bitte Begründung eingeben.",
       "needDate": "Neues Datum vor dem Sperrdatum wählen."
+    },
+    "warranty": {
+      "title": "Garantie je Marke",
+      "info": "Legt je Marke fest, welche Angaben der Hersteller beim Garantieantrag will. Marken ohne Einstellung bleiben wie bisher.",
+      "empty": "Noch keine Marke eingerichtet",
+      "loadFailed": "Einstellungen nicht geladen",
+      "add": "Marke hinzufügen",
+      "edit": "{{name}} bearbeiten",
+      "remove": "{{name}} löschen",
+      "removeFailed": "Löschen fehlgeschlagen",
+      "save": "Speichern",
+      "saved": "Gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "brand": "Marke",
+      "dealerNumber": "Händlernummer",
+      "fields": "Felder in Portal-Reihenfolge",
+      "addField": "Feld hinzufügen",
+      "up": "{{name}} nach oben",
+      "down": "{{name}} nach unten",
+      "removeField": "{{name}} entfernen",
+      "required": "Pflichtfeld",
+      "requiredField": "{{name}} ist Pflichtfeld",
+      "maxLength": "Max. Länge",
+      "maxLengthField": "Max. Länge: {{name}}",
+      "codes": "Codes, durch Komma getrennt",
+      "codesField": "Codes: {{name}}",
+      "share": {
+        "parts": "Anteil Teile %",
+        "labour": "Anteil Arbeit %",
+        "external": "Anteil Fremdleistung %"
+      },
+      "max": {
+        "parts": "Höchstbetrag Teile",
+        "labour": "Höchstbetrag Arbeit",
+        "external": "Höchstbetrag Fremdleistung"
+      },
+      "answerHeading": "Spalten der Antwortdatei",
+      "answer": {
+        "numberColumn": "Spalte Nummer",
+        "statusColumn": "Spalte Status",
+        "approvedValues": "Werte für genehmigt",
+        "rejectedValues": "Werte für abgelehnt",
+        "amountColumn": "Spalte Betrag",
+        "reasonColumn": "Spalte Grund"
+      },
+      "problem": {
+        "brand": "Marke wählen",
+        "fields": "Mindestens ein Feld hinzufügen",
+        "amounts": "Anteile bis 100, Beträge ab 0",
+        "answer": "Antwortspalten vollständig ausfüllen"
+      }
     }
   },
   "revenueGroups": {
@@ -3945,7 +3996,7 @@
       "TEST": "Testumgebung",
       "LIVE": "Echtbetrieb"
     }
-    },
+  },
   "purchaseContractText": {
     "title": "Ankaufvertrag: Text nicht anwaltlich bestätigt",
     "body": "Textversion {{version}} ist noch nicht von einem Anwalt bestätigt. Vor der Verwendung prüfen lassen."

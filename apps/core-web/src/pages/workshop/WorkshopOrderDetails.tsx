@@ -43,6 +43,7 @@ import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialo
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
 import { ClaimBillingWarning } from "@/features/workshop/warranty-claims/ClaimBillingWarning";
+import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadinessNotice";
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import { hasOrderStagedParts, useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
@@ -224,6 +225,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           isLocked={isLocked}
           invoiceWarning={
             <>
+              <WarrantyReadinessNotice orderId={order.id} />
               <ClaimBillingWarning order={order} />
               <BillingOpenFindingsHint order={order} hasIssuedInvoice={checkout.hasIssuedInvoice} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
               <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />

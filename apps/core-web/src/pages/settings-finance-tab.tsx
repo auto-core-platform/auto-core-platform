@@ -29,6 +29,7 @@ import { AccountingExportSettingsPanel } from "@/components/settings/accounting-
 import { DefaultRevenueGroupsSettings } from '@/components/settings/default-revenue-groups-settings'
 import { InventoryCountFourEyesSettings } from '@/components/settings/inventory-count-four-eyes-settings'
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
+import { WarrantyBrandSettings } from "@/components/settings/warranty-brand-settings"
 import { EstimateOverrunSettings } from "@/components/settings/estimate-overrun-settings"
 import { WriteOffLimitSettings } from '@/components/settings/write-off-limit-settings'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
@@ -386,6 +387,7 @@ export function FinanceSettingsTab({
                 <FiscalSettingsForm form={form} canEdit={canEdit} />
                 {canEdit ? <EInvoiceSellerCard legalEntityId={form.selectedLegalEntityId} /> : null}
                 {canEdit ? <SplitInvoicingSettings /> : null}
+                {canEdit ? <WarrantyBrandSettings /> : null}
                 {canEdit ? <EstimateOverrunSettings /> : null}
                 {canEdit ? <WriteOffLimitSettings /> : null}
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}

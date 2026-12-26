@@ -39,6 +39,8 @@ import {
   normalizeWarrantyClaimText,
   parseWarrantyClaimDay,
 } from './warranty-claim.rules.js';
+import { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
+import { nextClaimFields } from './warranty-claim.update.js';
 
 const WARRANTY_CLAIM_ENTITY_TYPE = 'WarrantyClaim';
 const WARRANTY_CLAIM_AUDIT_SOURCE = 'API';
@@ -90,6 +92,7 @@ export class WarrantyClaimService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly auditService: AuditService,
+    private readonly claimFields: WarrantyClaimFieldsService,
   ) {}
 
   async list(
@@ -238,17 +241,27 @@ export class WarrantyClaimService {
         !sameIds(requestedLineIds, currentLineIds);
       const effectiveLineIds = requestedLineIds ?? currentLineIds;
 
+      const fields = await nextClaimFields(
+        tx,
+        tenantId,
+        current,
+        dto,
+        linesChanged,
+      );
       const contentChanged =
         next.type !== current.type ||
         next.complaint !== current.complaint ||
         next.causeCorrection !== current.cause_correction ||
         !sameDecimal(next.claimedAmountNet, current.claimed_amount_net) ||
-        linesChanged;
+        fields.contentChanged;
       const metadataChanged =
         next.externalReference !== current.external_reference ||
         next.decisionNote !== current.decision_note ||
         !sameDay(next.decisionDate, current.decision_date);
       const statusChanged = next.status !== current.status;
+      const submitting =
+        statusChanged &&
+        next.status === WarrantyClaimStatus.SUBMITTED_EXTERNALLY;
 
       if (
         current.status === WarrantyClaimStatus.CLOSED &&
@@ -304,10 +317,7 @@ export class WarrantyClaimService {
             decision_note: next.decisionNote,
             decision_date: next.decisionDate,
             ...(statusChanged ? decisionOutcomeData(next.status) : {}),
-            ...(statusChanged &&
-            next.status === WarrantyClaimStatus.SUBMITTED_EXTERNALLY
-              ? { submitted_at: now }
-              : {}),
+            ...(submitting ? { submitted_at: now } : {}),
             ...(statusChanged && next.status === WarrantyClaimStatus.CLOSED
               ? { closed_at: now }
               : {}),
@@ -333,6 +343,15 @@ export class WarrantyClaimService {
           requestedLineIds,
         );
       }
+
+      await this.claimFields.save(tx, {
+        tenantId,
+        orderId,
+        claimId,
+        dto,
+        data: fields.data,
+        submitting,
+      });
 
       const after = toWarrantyClaimResponse(
         await this.loadClaimRow(tx, tenantId, orderId, claimId),

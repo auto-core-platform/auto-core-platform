@@ -263,6 +263,57 @@
       "failed": "Unlock failed",
       "needReason": "Enter a reason.",
       "needDate": "Pick a new date before the lock date."
+    },
+    "warranty": {
+      "title": "Warranty per brand",
+      "info": "Sets per brand what the manufacturer wants on a warranty claim. Brands without a setting stay as before.",
+      "empty": "No brand set up yet",
+      "loadFailed": "Settings not loaded",
+      "add": "Add brand",
+      "edit": "Edit {{name}}",
+      "remove": "Delete {{name}}",
+      "removeFailed": "Delete failed",
+      "save": "Save",
+      "saved": "Saved",
+      "saveFailed": "Save failed",
+      "brand": "Brand",
+      "dealerNumber": "Dealer number",
+      "fields": "Fields in portal order",
+      "addField": "Add field",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "removeField": "Remove {{name}}",
+      "required": "Required",
+      "requiredField": "{{name}} is required",
+      "maxLength": "Max length",
+      "maxLengthField": "Max length: {{name}}",
+      "codes": "Codes, comma separated",
+      "codesField": "Codes: {{name}}",
+      "share": {
+        "parts": "Parts share %",
+        "labour": "Labour share %",
+        "external": "External share %"
+      },
+      "max": {
+        "parts": "Parts maximum",
+        "labour": "Labour maximum",
+        "external": "External maximum"
+      },
+      "answerHeading": "Columns of the answer file",
+      "answer": {
+        "numberColumn": "Number column",
+        "statusColumn": "Status column",
+        "approvedValues": "Values for approved",
+        "rejectedValues": "Values for rejected",
+        "amountColumn": "Amount column",
+        "reasonColumn": "Reason column"
+      },
+      "problem": {
+        "brand": "Choose a brand",
+        "fields": "Add at least one field",
+        "amounts": "Shares up to 100, amounts from 0",
+        "answer": "Fill in all answer columns"
+      }
     }
   },
   "revenueGroups": {
@@ -3945,7 +3996,7 @@
       "TEST": "Test environment",
       "LIVE": "Live"
     }
-    },
+  },
   "purchaseContractText": {
     "title": "Purchase contract: wording not confirmed by a lawyer",
     "body": "Text version {{version}} is not yet confirmed by a lawyer. Have it checked before use."
