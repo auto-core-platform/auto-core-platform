@@ -41,6 +41,7 @@ Existing behaviour that stays:
 - Type and key never change after creation. Keys are never reused, also after archiving.
 - Select values are stored as the option text. Replacing an option converts stored values, and a removed option stays readable on records that hold it.
 - Unknown and archived keys are rejected on write. Archived values stay stored but are not shown on the record. The access report contains them.
+- Reserved keys (AUT-4643): one central list, `RESERVED_CUSTOM_FIELD_KEYS`, contains the keys ACP itself stores in `custom_fields`, such as the advertising block, its origin and its history. Creating a field with a reserved key is rejected with `CUSTOM_FIELD_KEY_RESERVED`. An older field with such a key stays and is marked `reserved_key`. Records and the import mapping do not offer it, values sent for it are ignored, and its stored values are never converted. The list applies to workshop orders as well.
 
 New behaviour:
 
@@ -48,7 +49,6 @@ New behaviour:
 - **Print option** per field, off by default, at most 5 printable fields per entity. When a field is marked as personal data, the option warns that the printed value is kept with the invoice for the statutory period. When the option is switched on for a vehicle field that already has stored values, the administrator sees how many vehicles hold a value and is warned that a value can come from an earlier owner. The administrator either confirms that the values may be printed or clears them all in the same step. Without this choice the option stays off.
 - **English label** for the field and for each select option, optional. The stored option text stays the value. The English label of a removed option stays stored while records still hold that option.
 - **Version number** per definition. Every change to a definition sends the version it is based on. An older version gets 409 and changes nothing. Replacing a select option converts many records in several calls: each further call uses the version returned by the previous one. Reordering neither checks nor increases the version.
-- **Reserved keys.** One central list contains the keys ACP itself stores in `custom_fields`, such as the advertising block, its origin and its history. Creating a field with a reserved key is rejected with a clear message.
 - **Printable characters.** A value of a printable field is checked when it is saved against the characters the invoice PDF can render. This includes imports. The print option cannot be switched on while stored values, labels or options contain characters the PDF cannot render. The message links to the records.
 
 ## Change of owner
@@ -102,7 +102,7 @@ Long texts wrap and may continue on the next page. Nothing is cut off.
 
 - The access report contains the fields of the customer's workshop orders from the first release.
 - Erasure empties all custom fields on the customer's workshop orders, as it does today for the customer and their vehicles. It does not depend on the personal data marker.
-- The audit log never stores custom field values of workshop orders or vehicles. Today both are logged as full rows, so add `custom_fields` to the denied audit fields of both. Import undo logs vehicles under the type `VEHICLE`, so map that type to the policy of `Vehicle` as well. The log may name the changed field keys. AUT-4647 covers vehicles and the values already stored in the log.
+- The audit log never stores custom field values. For customers and vehicles this already holds. For vehicles, AUT-4647 denied `custom_fields`, mapped the type `VEHICLE` of the import undo to the policy of `Vehicle`, and removed the values already stored in the log. Still open: `WorkshopOrder` is logged as a full row, so add its `custom_fields` to the denied audit fields in the same release as the column. The log may name the changed field keys.
 - Issued invoices keep the frozen values for the period of [ADR-0059](../../01-ADR/2026-12-26-statutory-document-retention.md).
 - Update the [deletion policy](../../../deletion-policy.md) with the implementation.
 
