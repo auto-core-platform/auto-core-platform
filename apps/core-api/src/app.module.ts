@@ -34,6 +34,7 @@ import { PublicApiModule } from './public-api/public-api.module.js';
 import { PurchaseModule } from './purchase/purchase.module.js';
 import { VendorModule } from './vendor/vendor.module.js';
 import { SalesModule } from './sales/sales.module.js';
+import { DownPaymentsModule } from './down-payments/down-payments.module.js';
 import { CustomerModule } from './customer/customer.module.js';
 import { CustomerConsentModule } from './customer-consent/customer-consent.module.js';
 import { FinanceModule } from './finance/finance.module.js';
@@ -133,6 +134,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     PurchaseModule,
     VendorModule,
     SalesModule,
+    DownPaymentsModule,
     CustomerConsentModule,
     CustomerModule,
     FinanceModule,

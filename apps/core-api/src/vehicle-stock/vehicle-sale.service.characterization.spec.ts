@@ -75,6 +75,7 @@ describe('VehicleSaleService characterization', () => {
     workshopOrder: { count: jest.fn(), findFirst: jest.fn() },
     vehicleLedgerEntry: { findMany: jest.fn() },
     invoiceSequence: { upsert: jest.fn() },
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       count: jest.fn().mockResolvedValue(0),
       create: jest.fn(),

@@ -1,0 +1,331 @@
+import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
+import { loadAccountingExportCandidates } from '../src/finance/accounting-export/accounting-export-candidates.js';
+import { allocationRulesForProfile } from '../src/finance/accounting-export/accounting-export-allocation-rules.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
+import {
+  seedInvoiceReadyCustomer,
+  seedReadySellerAndAccountingProfile,
+} from './invoice-snapshot-v2-test-utils.js';
+import {
+  cleanupTestTenantGraph,
+  createMemberBearer,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+/** AUT-3338: down payment invoices and their deduction on the final invoice. */
+describe('Down payments (e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let owner: string;
+  let tech: string;
+  let customerId: string;
+  let vendorId: string;
+
+  beforeAll(async () => {
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    installFakeInvoiceArchiveStorage(app);
+    basePrisma = app.get(PrismaService);
+    const tenant = await createTestTenant(basePrisma, 'aut3338');
+    tenantId = tenant.tenantId;
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    const auth = app.get(AuthService);
+    owner = `Bearer ${createTestAuthToken(auth, tenant)}`;
+    await createMemberBearer(basePrisma, auth, tenant, 'TECH');
+    const member = await basePrisma.user.findUniqueOrThrow({
+      where: { firebaseUid: `e2e-tech-${tenantId}` },
+    });
+    tech = `Bearer ${createTestAuthToken(auth, tenant, {
+      sub: member.firebaseUid!,
+      email: member.email,
+      role: 'TECH',
+    })}`;
+    await seedReadySellerAndAccountingProfile(prisma, tenantId, {
+      includeVehicleMargin: true,
+    });
+    customerId = (await seedInvoiceReadyCustomer(basePrisma, tenantId)).id;
+    vendorId = (
+      await prisma.vendor.create({
+        data: {
+          tenant_id: tenantId,
+          name: 'Demo Vehicle Vendor',
+          email: 'vendor-aut3338@test.invalid',
+          account_number: 'VC-3338',
+        },
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    if (tenantId) {
+      await basePrisma.$executeRawUnsafe(
+        'DELETE FROM "invoice_brand_asset_references" WHERE "tenant_id" = $1',
+        tenantId,
+      );
+      await prisma.documentBrandProfile.deleteMany();
+      await prisma.documentBrandAsset.deleteMany();
+      await cleanupTestTenantGraph(basePrisma, tenantId);
+    }
+    await teardownTestApp(app, basePrisma);
+  });
+
+  const api = () => request(app.getHttpServer());
+  const post = (path: string, body?: object, bearer = owner) =>
+    api().post(`/api${path}`).set('Authorization', bearer).send(body);
+
+  const invoiceRow = (id: string) =>
+    prisma.invoice.findFirstOrThrow({
+      where: { id },
+      include: { items: { orderBy: { position: 'asc' } } },
+    });
+
+  const pay = (invoiceId: string, amount: string) =>
+    post(`/invoices/${invoiceId}/transfer-payments`, {
+      amount,
+      bookingDate: viennaToday(),
+      reference: 'Anzahlung',
+      idempotencyKey: randomUUID(),
+    }).expect(201);
+
+  async function engineOrder() {
+    const order = await post('/sales-orders', {
+      customer_id: customerId,
+      items: [
+        {
+          description: 'Engine',
+          quantity: 1,
+          unit_price: 3333.33,
+          tax_rate: 20,
+        },
+      ],
+    }).expect(201);
+    return order.body.id as string;
+  }
+
+  async function exportRows() {
+    const invoice = await prisma.invoice.findFirstOrThrow({
+      where: { legal_entity_id: { not: null } },
+    });
+    const today = new Date(`${viennaToday()}T00:00:00.000Z`);
+    const candidates = await loadAccountingExportCandidates(
+      prisma,
+      tenantId,
+      invoice.legal_entity_id!,
+      today,
+      today,
+      allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
+        rzl: { steuercodes: { vat20: '20' } },
+      }),
+    );
+    return new Map(candidates.map((candidate) => [candidate.id, candidate]));
+  }
+
+  // A deducted down payment books as a positive row on the other side.
+  const taxOf = (rows: { tax: string; polarity: string }[] = []) =>
+    rows
+      .reduce(
+        (sum, row) => sum + Number(row.tax) * (row.polarity === 'S' ? 1 : -1),
+        0,
+      )
+      .toFixed(2);
+
+  it('1,500 of 4,000: down payment invoice, payment, final invoice with 2,083.33 + 416.67 left', async () => {
+    const orderId = await engineOrder();
+    const asked = await post('/down-payments', {
+      salesOrderId: orderId,
+      amount: 1500,
+    }).expect(201);
+    expect(asked.body).toMatchObject({
+      net: '1250.00',
+      tax: '250.00',
+      gross: '1500.00',
+      status: 'OPEN',
+      number: expect.any(String),
+    });
+
+    const draft = await post(`/sales-orders/${orderId}/create-invoice`).expect(
+      201,
+    );
+    const finalize = () =>
+      api()
+        .put(`/api/sales/invoices/${draft.body.id}/finalize`)
+        .set('Authorization', owner);
+    const refused = await finalize().expect(409);
+    expect(refused.body.code).toBe('DOWN_PAYMENT_UNPAID');
+    // Unpaid: its VAT is not due yet.
+    expect((await exportRows()).has(asked.body.invoiceId)).toBe(false);
+
+    await pay(asked.body.invoiceId, '1500.00');
+    const paidRows = (await exportRows()).get(asked.body.invoiceId);
+    expect(paidRows).toMatchObject({ date: viennaToday(), blockers: [] });
+    expect(taxOf(paidRows?.rows)).toBe('250.00');
+
+    await finalize().expect(200);
+    const final = await invoiceRow(draft.body.id);
+    expect(final.total_net.toFixed(2)).toBe('2083.33');
+    expect(final.total_tax.toFixed(2)).toBe('416.67');
+    expect(final.total_gross.toFixed(2)).toBe('2500.00');
+    expect(final.items.at(-1)?.description).toContain(asked.body.number);
+    expect(final.items.at(-1)?.line_total?.toFixed(2)).toBe('-1250.00');
+    expect(final.snapshot).toMatchObject({
+      total_gross: '2500.00',
+      down_payments: [
+        { number: asked.body.number, net: '1250.00', tax: '250.00' },
+      ],
+    });
+    const finalRows = (await exportRows()).get(final.id);
+    expect(finalRows?.blockers).toEqual([]);
+    expect(taxOf(finalRows?.rows)).toBe('416.67');
+
+    const list = await api()
+      .get('/api/down-payments')
+      .query({ salesOrderId: orderId })
+      .set('Authorization', owner)
+      .expect(200);
+    expect(list.body.items).toEqual([
+      expect.objectContaining({
+        status: 'DEDUCTED',
+        deductedOnNumber: final.invoice_number,
+      }),
+    ]);
+  });
+
+  it('a lost order: the unpaid down payment is cancelled by credit note and no longer counts', async () => {
+    const orderId = await engineOrder();
+    const asked = await post('/down-payments', {
+      salesOrderId: orderId,
+      percent: 25,
+    }).expect(201);
+    expect(asked.body.gross).toBe('1000.00');
+
+    const credit = await post(`/invoices/${asked.body.invoiceId}/credit-notes`, {
+      date: viennaToday(),
+      reason: 'Order cancelled',
+      mode: 'FULL',
+    });
+    expect(credit.body).toMatchObject({ status: 'DRAFT' });
+    await post(`/credit-notes/${credit.body.id}/finalize`, {
+      expectedVersion: 1,
+      idempotencyKey: `aut3338-${credit.body.id}`,
+    }).expect(201);
+
+    const list = await api()
+      .get('/api/down-payments')
+      .query({ salesOrderId: orderId })
+      .set('Authorization', owner)
+      .expect(200);
+    expect(list.body.items[0].status).toBe('CANCELLED');
+    const rows = await exportRows();
+    expect(rows.has(asked.body.invoiceId)).toBe(false);
+    expect(rows.has(credit.body.id)).toBe(false);
+  });
+
+  it('refuses more than the order is worth, an empty request and a tech', async () => {
+    const orderId = await engineOrder();
+    const tooMuch = await post('/down-payments', {
+      salesOrderId: orderId,
+      amount: 4000.01,
+    }).expect(422);
+    expect(tooMuch.body.code).toBe('DOWN_PAYMENT_EXCEEDS_TOTAL');
+    const empty = await post('/down-payments', {
+      salesOrderId: orderId,
+    }).expect(422);
+    expect(empty.body.code).toBe('DOWN_PAYMENT_AMOUNT_INVALID');
+    await post(
+      '/down-payments',
+      { salesOrderId: orderId, amount: 100 },
+      tech,
+    ).expect(403);
+    await api()
+      .get('/api/down-payments')
+      .query({ salesOrderId: orderId })
+      .set('Authorization', tech)
+      .expect(403);
+  });
+
+  async function stockVehicle(vin: string): Promise<string> {
+    const created = await post('/vehicle-purchases', {
+      seller_type: 'VENDOR',
+      vendor_id: vendorId,
+      tax_basis: 'DEALER_MARGIN',
+      vin,
+      make: 'Volkswagen',
+      model: 'Golf',
+      year: 2018,
+      purchase_price: 3600,
+    }).expect(201);
+    const received = await post(
+      `/vehicle-purchases/${created.body.id}/receive`,
+    ).expect(201);
+    return received.body.vehicle_id as string;
+  }
+
+  const draftSale = async (vehicleId: string) =>
+    (
+      await post('/vehicle-sales', {
+        vehicle_id: vehicleId,
+        customer_id: customerId,
+        sale_price: 4800,
+      }).expect(201)
+    ).body.id as string;
+
+  it('margin car: a receipt without VAT, and only the rest of the margin VAT on the final invoice', async () => {
+    const saleId = await draftSale(await stockVehicle('WVWAUT33380000001'));
+    const asked = await post('/down-payments', {
+      vehicleSaleId: saleId,
+      amount: 2400,
+    }).expect(201);
+    expect(asked.body).toMatchObject({ tax: '0.00', gross: '2400.00' });
+    expect((await invoiceRow(asked.body.invoiceId)).snapshot).toMatchObject({
+      tax_mode: 'MARGIN_SCHEME',
+      down_payment: true,
+      margin: { margin_tax: '100.00' },
+    });
+    await pay(asked.body.invoiceId, '2400.00');
+
+    const finalized = await post(`/vehicle-sales/${saleId}/finalize`).expect(
+      201,
+    );
+    const final = await invoiceRow(finalized.body.invoice.id);
+    expect(final.total_gross.toFixed(2)).toBe('2400.00');
+    // The row carries the margin VAT of the rest; the document shows none.
+    expect(final.total_tax.toFixed(2)).toBe('100.00');
+    expect(final.total_net.toFixed(2)).toBe('2300.00');
+    expect(final.snapshot).toMatchObject({ margin: { margin_tax: '100.00' } });
+  });
+
+  it('takes the reservation deposit over into a paid down payment invoice', async () => {
+    const vehicleId = await stockVehicle('WVWAUT33380000002');
+    await api()
+      .patch(`/api/vehicle-stock/${vehicleId}`)
+      .set('Authorization', owner)
+      .send({
+        reserved_for_customer_id: customerId,
+        reservation_deposit: 300,
+        reservation_deposit_method: 'BANK_TRANSFER',
+      })
+      .expect(200);
+    const saleId = await draftSale(vehicleId);
+
+    const taken = await post('/down-payments', {
+      vehicleSaleId: saleId,
+    }).expect(201);
+    expect(taken.body).toMatchObject({ gross: '300.00', status: 'PAID' });
+
+    const finalized = await post(`/vehicle-sales/${saleId}/finalize`).expect(
+      201,
+    );
+    const final = await invoiceRow(finalized.body.invoice.id);
+    expect(final.total_gross.toFixed(2)).toBe('4500.00');
+  });
+});

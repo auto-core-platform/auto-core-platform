@@ -114,6 +114,7 @@ function prismaWith(
   };
   const common = { date: DATE, site_id: 'site-1', legal_entity_id: 'le-1' };
   return {
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       findMany: jest.fn().mockResolvedValue(
         kind === 'INVOICE'

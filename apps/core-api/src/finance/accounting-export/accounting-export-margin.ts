@@ -148,17 +148,28 @@ export function marginDocumentIssue(input: {
   return null;
 }
 
+export function isDownPaymentLine(
+  snapshot: { down_payments?: { line_id: string }[] },
+  lineId: string | undefined,
+): boolean {
+  return !!snapshot.down_payments?.some((line) => line.line_id === lineId);
+}
+
 /**
  * AUT-3583: the amounts a margin invoice books. A trade-in taken as part payment is frozen beside the
  * lines and books like a negative line, so the postings still sum to the amount due.
  */
 export function invoiceLineGrosses(snapshot: {
-  items: { gross: string }[];
+  items: { id?: string; gross: string }[];
   in_kind_offset?: { amount: string };
+  down_payments?: { line_id: string }[];
 }): string[] {
   const offset = snapshot.in_kind_offset;
   return [
-    ...snapshot.items.map((line) => line.gross),
+    // AUT-3338: deducted down payments book on their own and carry no VAT of this document.
+    ...snapshot.items
+      .filter((line) => !isDownPaymentLine(snapshot, line.id))
+      .map((line) => line.gross),
     ...(offset ? [`-${offset.amount}`] : []),
   ];
 }

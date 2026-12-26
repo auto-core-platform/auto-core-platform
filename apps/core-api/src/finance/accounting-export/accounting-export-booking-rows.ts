@@ -4,7 +4,10 @@ import type { InvoiceSnapshotV2TaxBucket } from '../../invoices/invoice-snapshot
 import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
-import { buildMarginBookingRows } from './accounting-export-margin.js';
+import {
+  buildMarginBookingRows,
+  isDownPaymentLine,
+} from './accounting-export-margin.js';
 import { buildTradeInOffsetRows } from './accounting-export-trade-in.js';
 import type { AccountingExportBookingRow } from './accounting-export.types.js';
 
@@ -182,6 +185,33 @@ export function buildInvoiceRows(
       parseAllocation(snapshotItem?.accounting_allocation);
     const gross = snapshotItem?.gross;
     if (!allocation || !gross || gross === '0.00') {
+      continue;
+    }
+
+    // AUT-3338: the margin VAT of a down payment was booked with its receipt; only its sale is taken back.
+    if (
+      snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME &&
+      isDownPaymentLine(snapshot, item.id)
+    ) {
+      rows.push({
+        documentId: invoice.id,
+        documentKind: 'INVOICE',
+        documentNumber: invoice.invoice_number,
+        documentDate,
+        lineId: item.id,
+        polarity: 'S',
+        net: gross,
+        tax: '0.00',
+        taxRate: '0.00',
+        gross,
+        debtorAccount: allocation.debtorAccount,
+        revenueAccount: allocation.revenueAccount,
+        buKey: null,
+        bookingText: buildBookingText({
+          documentKind: 'INVOICE',
+          documentNumber: invoice.invoice_number,
+        }),
+      });
       continue;
     }
 

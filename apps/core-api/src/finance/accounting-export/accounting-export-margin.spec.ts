@@ -163,6 +163,7 @@ function marginCreditNote(overrides: { id?: string } = {}) {
 
 function prismaWith(invoices: unknown[], creditNotes: unknown[] = []) {
   return {
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: { findMany: jest.fn().mockResolvedValue(invoices) },
     creditNote: { findMany: jest.fn().mockResolvedValue(creditNotes) },
     invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },

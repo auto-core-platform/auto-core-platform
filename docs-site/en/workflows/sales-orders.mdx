@@ -33,3 +33,7 @@ A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Sto
 Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
 The **Picked** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
+
+## Requesting a down payment
+
+On a sales order, workshop order or vehicle sale, **Request down payment** (also in Ctrl+K) creates a down payment invoice for a gross amount or a percentage. It is numbered from the normal invoice series. The final invoice deducts paid down payments with number, date, net and tax. Pay an open down payment invoice or cancel it by credit note first. On a vehicle sale, leaving the dialog empty takes over the reservation deposit already received. E-invoices do not support the deduction yet.

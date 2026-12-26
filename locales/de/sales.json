@@ -571,5 +571,27 @@
     },
     "lineCancelled": "Position storniert",
     "requestCancellation": "Storno anfragen"
+  },
+  "downPayments": {
+    "title": "Anzahlungen",
+    "request": "Anzahlung verlangen",
+    "searchKeywords": "Anzahlungsrechnung Vorauszahlung",
+    "amount": "Betrag brutto",
+    "percent": "Prozent",
+    "create": "Anzahlungsrechnung erstellen",
+    "takeDeposit": "Reservierungsanzahlung übernehmen",
+    "depositHint": "Bereits erhalten: {{amount}}. Leere Felder übernehmen diesen Betrag.",
+    "reason": "Betrag oder Prozent eingeben (nur eines)",
+    "empty": "Keine Anzahlung verlangt.",
+    "amounts": "{{gross}} brutto · netto {{net}} · USt {{tax}}",
+    "openHint": "Offene Anzahlung vor der Schlussrechnung bezahlen oder stornieren.",
+    "loadFailed": "Anzahlungen konnten nicht geladen werden.",
+    "createFailed": "Anzahlung konnte nicht erstellt werden.",
+    "status": {
+      "OPEN": "Offen",
+      "PAID": "Bezahlt",
+      "CANCELLED": "Storniert",
+      "DEDUCTED": "Abgezogen auf {{number}}"
+    }
   }
 }

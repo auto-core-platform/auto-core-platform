@@ -18,6 +18,7 @@ import {
 } from '@prisma/client';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { releaseFullyCreditedInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
+import { carriesDownPayments } from '../invoices/down-payment-settlement.js';
 import { recordCreditNoteAudit } from './credit-note-audit.js';
 import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
 import {
@@ -1037,7 +1038,9 @@ export class CreditNotesService {
     originalSnapshot: InvoiceSnapshotV2,
     creditedAt: Date,
   ) {
-    if (!invoice.workshop_order_id) return;
+    // AUT-3338: a credited down payment or final invoice stops counting, whatever order it has.
+    const downPayments = carriesDownPayments(originalSnapshot);
+    if (!invoice.workshop_order_id && !downPayments) return;
     const credits = await this.loadPriorCredits(
       invoice.tenant_id,
       invoice.id,
@@ -1048,6 +1051,13 @@ export class CreditNotesService {
       credits,
     );
     if (coverage !== 'FULLY_CREDITED') return;
+    if (!invoice.workshop_order_id) {
+      await tx.invoice.updateMany({
+        where: { id: invoice.id, tenant_id: invoice.tenant_id },
+        data: { fully_credited_at: creditedAt },
+      });
+      return;
+    }
     await releaseFullyCreditedInvoice(tx, this.domainEventStore, {
       tenantId: invoice.tenant_id,
       invoiceId: invoice.id,

@@ -155,6 +155,7 @@ const creditNotes = [creditRecord('cn-v2-de', 'CN-2026-0001')];
 
 function prismaFixture(): PrismaService {
   return {
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: { findMany: jest.fn().mockResolvedValue(invoices) },
     creditNote: { findMany: jest.fn().mockResolvedValue(creditNotes) },
     invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },

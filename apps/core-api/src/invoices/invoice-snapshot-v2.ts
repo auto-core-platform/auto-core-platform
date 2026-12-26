@@ -1,4 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import type { DeductedDownPayment } from './down-payment-settlement.js';
 import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
 import {
   CustomerType,
@@ -233,6 +234,10 @@ export type InvoiceSnapshotV2 = {
   in_kind_offset?: { description: string; amount: string };
   /** AUT-4444: deposit already received; lowers the amount to pay, not `total_gross`. */
   deposit_paid?: { amount: string; received_on: string };
+  /** AUT-3338: the document is a down payment invoice. */
+  down_payment?: true;
+  /** AUT-3338: down payments deducted by negative lines. */
+  down_payments?: DeductedDownPayment[];
   branding?: InvoiceSnapshotV2Branding;
   /** AUT-4295: the frozen serialization inputs of a structured invoice; absent otherwise. */
   e_invoice?: {
@@ -275,6 +280,8 @@ type BuildInvoiceSnapshotV2Input = {
   margin?: InvoiceSnapshotV2Margin;
   inKindOffset?: { description: string; amount: Prisma.Decimal };
   depositPaid?: { amount: Prisma.Decimal; receivedOn: Date };
+  downPaymentDocument?: boolean;
+  downPayments?: DeductedDownPayment[];
   branding?: InvoiceSnapshotV2Branding;
   orderingCustomer?: Customer | null;
   committedAt?: Date;
@@ -738,6 +745,18 @@ function buildDepositPaidSnapshot(
     : {};
 }
 
+function buildDownPaymentSnapshot(
+  input: Pick<
+    BuildInvoiceSnapshotV2Input,
+    'downPaymentDocument' | 'downPayments'
+  >,
+): Pick<InvoiceSnapshotV2, 'down_payment' | 'down_payments'> {
+  return {
+    ...(input.downPaymentDocument ? { down_payment: true as const } : {}),
+    ...(input.downPayments ? { down_payments: input.downPayments } : {}),
+  };
+}
+
 export function buildInvoiceSnapshotV2(
   input: BuildInvoiceSnapshotV2Input,
 ): InvoiceSnapshotV2 {
@@ -842,6 +861,7 @@ export function buildInvoiceSnapshotV2(
     ...(margin ? { margin } : {}),
     ...buildInKindOffsetSnapshot(input.inKindOffset),
     ...buildDepositPaidSnapshot(input.depositPaid),
+    ...buildDownPaymentSnapshot(input),
     notes: invoice.notes ?? null,
     tax_mode: invoice.tax_mode,
     snapshot_created_at: committedAt.toISOString(),

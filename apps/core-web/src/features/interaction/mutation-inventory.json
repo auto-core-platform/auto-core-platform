@@ -2164,6 +2164,13 @@
       "sourceFile": "api/warranty-approvals.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server decides which lines were done and computes the claimed amount before the claim exists."
+    },
+    {
+      "operationId": "downPayment.create",
+      "owningHook": "useCreateDownPayment",
+      "sourceFile": "api/down-payments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A down payment invoice is a numbered legal document; number and amounts come from the server."
     }
   ]
 }
