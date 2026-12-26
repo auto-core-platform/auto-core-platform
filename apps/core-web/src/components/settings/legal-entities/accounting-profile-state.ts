@@ -65,6 +65,7 @@ export type ProfileFormState = CustomerPaymentFormValues & {
   stockAdjustmentAccount: string
   datevPurchaseTax: DatevPurchaseTaxFormValues
   datevSupplyPeriod: boolean
+  bookingRowsPerLine: boolean
   roundingAccount: string
   roundingSteuercode: string
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
@@ -92,6 +93,7 @@ function splitAccountParams(params: AccountingSerializerParams) {
   const rest = { ...params }
   delete rest.rzl
   delete rest.datev
+  delete rest.bookingRowsPerLine
   delete rest.purchaseCostTypeAccounts
   const accounts = {
     purchaseExpenseAccount: '',
@@ -149,6 +151,7 @@ export function toProfileFormState(profile: AccountingProfileRecord): ProfileFor
     rzlSteuercodeVat10: profile.serializer_params.rzl?.steuercodes?.vat10 ?? '',
     datevPurchaseTax: toDatevPurchaseTaxFormState(profile.serializer_params.datev),
     datevSupplyPeriod: isSupplyPeriodStored(profile.serializer_params),
+    bookingRowsPerLine: profile.serializer_params.bookingRowsPerLine === true,
   }
 }
 
@@ -195,6 +198,7 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     customerPaymentSource: blankToNull(form.customerPaymentSource),
     customerPaymentAccount: blankToNull(form.customerPaymentAccount),
     customerOffsetAccount: blankToNull(form.customerOffsetAccount),
+    bookingRowsPerLine: form.bookingRowsPerLine,
   }
   if (!isRzl) {
     return form.profileCode === DATEV_PROFILE_CODE

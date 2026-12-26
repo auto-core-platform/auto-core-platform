@@ -400,6 +400,16 @@ export class AccountingProfileSerializerParamsDto {
   @Matches(/^[0-9]{1,9}$/)
   customerOffsetAccount?: string | null;
 
+  @ApiPropertyOptional({
+    type: Boolean,
+    nullable: true,
+    description:
+      'Export one booking row per document line instead of one per account and tax code (AUT-2904). Off by default.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  bookingRowsPerLine?: boolean | null;
+
   @ApiPropertyOptional({ type: RzlSerializerParamsDto })
   @IsOptional()
   @ValidateNested()

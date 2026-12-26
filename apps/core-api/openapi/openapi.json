@@ -54123,6 +54123,11 @@
             "nullable": true,
             "description": "Clearing account for customer credit offsets (AUT-4531). 1 to 9 digits."
           },
+          "bookingRowsPerLine": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Export one booking row per document line instead of one per account and tax code (AUT-2904). Off by default."
+          },
           "rzl": {
             "$ref": "#/components/schemas/RzlSerializerParamsDto"
           },
