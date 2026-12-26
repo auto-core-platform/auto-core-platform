@@ -23,6 +23,11 @@ import {
   lineTaxResponseFields,
   orderTaxRateFields,
 } from './workshop-line-tax-rate.helpers.js';
+import { deductionResponseFields } from './workshop-deduction-line.js';
+import {
+  coreLineResponseFields,
+  orderCoreLineFields,
+} from './workshop-core-lines.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
 import {
@@ -134,7 +139,12 @@ function invoiceFields(order: {
 }
 
 export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
-  site?: { legal_entity: { country_iso: LegalEntityCountry } | null } | null;
+  site?: {
+    legal_entity: {
+      country_iso: LegalEntityCountry;
+      at_core_value_taxation?: boolean;
+    } | null;
+  } | null;
   online_booking_request?: {
     createdAt: Date;
     message: string | null;
@@ -370,6 +380,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
       'payer_approval_recorded_at',
     ),
     ...orderTaxRateFields(site),
+    ...orderCoreLineFields({ ...order, site }),
     onlineBookingRequest: online_booking_request
       ? {
           receivedAt: online_booking_request.createdAt,
@@ -415,12 +426,14 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               ? { grossUnitPrice: Number(line.gross_unit_price) }
               : {}),
             ...lineTaxResponseFields(line),
+            ...coreLineResponseFields(line),
             ...linePriceResponseFields(line),
             catalogItemId: line.catalog_item_id,
             ...(line.standard_fee_auto ? { standardFeeAuto: true } : {}),
             ...(line.standard_fee_id
               ? { standardFeeId: line.standard_fee_id }
               : {}),
+            ...deductionResponseFields(line),
             ...catalogItemFields(line as LineWithCatalogItem),
             partExecutionStatus: line.part_execution_status,
             laborOperationId: line.labor_operation_id,

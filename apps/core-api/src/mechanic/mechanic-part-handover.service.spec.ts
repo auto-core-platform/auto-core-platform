@@ -29,6 +29,7 @@ describe('MechanicPartHandoverService', () => {
     },
     workshopTaskLineItem: {
       findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
+      findMany: jest.fn(async () => []),
       updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     auditLog: { create: jest.fn<(...args: unknown[]) => Promise<unknown>>() },

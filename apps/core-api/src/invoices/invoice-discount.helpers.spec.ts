@@ -493,6 +493,46 @@ describe('executeUpdateInvoiceDiscounts', () => {
     expect(tx.invoiceItem.updateMany).not.toHaveBeenCalled();
   });
 
+  it('keeps a deduction line below zero without a line discount and refuses one on it (AUT-4378)', async () => {
+    const base = buildDraftInvoice();
+    const draft = buildDraftInvoice({
+      items: [
+        base.items[0],
+        { ...base.items[1], unit_price: d('-20.00'), line_total: d('-20.00') },
+      ],
+    });
+    const run = (lineItems: unknown[]) => {
+      const { tx, auditService, tenantContext } = createMocks(draft);
+      return executeUpdateInvoiceDiscounts(tx as never, {
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        invoiceId: 'inv-1',
+        dto: { lineItems: lineItems as never },
+        auditService,
+        tenantContext,
+      });
+    };
+
+    await expect(
+      run([
+        {
+          id: 'line-1',
+          discountType: DiscountType.PERCENTAGE,
+          discountValue: 10,
+        },
+      ]),
+    ).resolves.toMatchObject({ id: 'inv-1' });
+    await expect(
+      run([
+        {
+          id: 'line-2',
+          discountType: DiscountType.PERCENTAGE,
+          discountValue: 10,
+        },
+      ]),
+    ).rejects.toThrow(UnprocessableEntityException);
+  });
+
   it('Scenario 3: throws 409 INVOICE_NOT_DRAFT and writes nothing when invoice is not DRAFT', async () => {
     const issued = buildDraftInvoice({ status: InvoiceStatus.ISSUED });
     const { tx, auditService, tenantContext } = createMocks(issued);

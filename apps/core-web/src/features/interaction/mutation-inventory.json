@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "workshop.order.line.core",
+      "owningHook": "useCoreLineMutation",
+      "sourceFile": "api/workshop-core-lines.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server applies the country and setting rules, picks the default amount and creates the linked line."
+    },
+    {
       "operationId": "customer.erasure.request",
       "owningHook": "useRequestCustomerErasure",
       "sourceFile": "api/customer-gdpr.ts",
@@ -1875,6 +1882,27 @@
       "sourceFile": "api/receivables.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Paying back is money leaving the dealer. The server checks role, site and that the deposit is still kept as credit; the list changes only after the server confirmed it."
+    },
+    {
+      "operationId": "register.payment.pay",
+      "owningHook": "usePayRegisterPayment",
+      "sourceFile": "api/register-payments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Money is taken and signed by the TSE. The receipt, its number and the invoice status exist only after the server confirmed it."
+    },
+    {
+      "operationId": "register.payment.correct",
+      "owningHook": "useCorrectRegisterPayment",
+      "sourceFile": "api/register-payments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A signed counter entry reverses money. The server checks role, state and that there is no earlier correction."
+    },
+    {
+      "operationId": "register.receipt.offer",
+      "owningHook": "useOfferRegisterReceipt",
+      "sourceFile": "api/register-payments.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "How the receipt was handed over is a record the step may only finish with once the server stored it (an e-mail is really sent)."
     },
     {
       "operationId": "invoice.transfer.record",

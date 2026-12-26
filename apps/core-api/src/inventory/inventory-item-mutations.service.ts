@@ -63,6 +63,11 @@ import {
   MANUAL_ADJUSTMENT_REFERENCE,
   MANUAL_ADJUSTMENT_REVERSAL_REFERENCE,
 } from './revalue-unvalued-adjustments.plan.js';
+import {
+  MANUAL_RECEIPT_REVERSAL_REFERENCE,
+  assertManualReceiptReversible,
+  assertReservationsStillCovered,
+} from './manual-receipt-reversal.js';
 import type {
   AdjustmentValuationResponseDto,
   InventoryTransactionResponseDto,
@@ -394,21 +399,16 @@ export class InventoryItemMutationsService {
           `Inventory transaction ${transactionId} not found`,
         );
       }
-      if (original.type !== TransactionType.ADJUSTMENT) {
-        throw new BadRequestException(
-          'Only stock adjustments can be reversed.',
-        );
-      }
-      if (original.reversal_of_transaction_id !== null) {
-        throw new BadRequestException(
-          'A reversal transaction cannot be reversed.',
-        );
-      }
-      if (original.reversed_by.length > 0) {
-        throw new ConflictException(
-          'This stock adjustment has already been reversed.',
-        );
-      }
+      const isReceipt = await this.assertReversible(tx, tenantId, original);
+      const counterBooking = isReceipt
+        ? {
+            referenceId: MANUAL_RECEIPT_REVERSAL_REFERENCE,
+            source: 'inventory.receipt_reversal',
+          }
+        : {
+            referenceId: MANUAL_ADJUSTMENT_REVERSAL_REFERENCE,
+            source: 'inventory.adjustment_reversal',
+          };
 
       const oppositeQty = new Decimal(original.quantity).neg();
 
@@ -418,8 +418,9 @@ export class InventoryItemMutationsService {
             itemId: original.item_id,
             locationId: original.location_id,
             quantity: oppositeQty,
-            type: TransactionType.ADJUSTMENT,
-            referenceId: MANUAL_ADJUSTMENT_REVERSAL_REFERENCE,
+            type: original.type,
+            referenceId: counterBooking.referenceId,
+            receiptReversal: isReceipt,
             costBasis: original.cost_basis,
             reason: original.reason,
             note: original.note,
@@ -431,6 +432,9 @@ export class InventoryItemMutationsService {
         ],
         tx,
       );
+      if (isReceipt) {
+        await assertReservationsStillCovered(tx, tenantId, original);
+      }
 
       const reversal = await tx.inventoryTransaction.findFirstOrThrow({
         where: {
@@ -448,7 +452,7 @@ export class InventoryItemMutationsService {
           entityType: 'CATALOG_ITEM',
           entityId: original.item_id,
           action: AuditLogAction.UPDATE,
-          source: 'inventory.adjustment_reversal',
+          source: counterBooking.source,
           after: {
             originalTransactionId: original.id,
             reversalTransactionId: reversal.id,
@@ -485,6 +489,40 @@ export class InventoryItemMutationsService {
         location: reversal.location,
       };
     });
+  }
+
+  /** Adjustments and manual receipts, once each; returns whether the booking is a receipt. */
+  private async assertReversible(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    original: Parameters<typeof assertManualReceiptReversible>[3] & {
+      reversal_of_transaction_id: string | null;
+      reversed_by: ReadonlyArray<{ id: string }>;
+    },
+  ): Promise<boolean> {
+    const isReceipt = original.type === TransactionType.PURCHASE_RECEIPT;
+    if (!isReceipt && original.type !== TransactionType.ADJUSTMENT) {
+      throw new BadRequestException(
+        'Only stock adjustments and manual receipts can be reversed.',
+      );
+    }
+    if (original.reversal_of_transaction_id !== null) {
+      throw new BadRequestException(
+        'A reversal transaction cannot be reversed.',
+      );
+    }
+    if (original.reversed_by.length > 0) {
+      throw new ConflictException('This booking has already been reversed.');
+    }
+    if (isReceipt) {
+      await assertManualReceiptReversible(
+        tx,
+        this.valuationService,
+        tenantId,
+        original,
+      );
+    }
+    return isReceipt;
   }
 
   async updateItem(itemId: string, dto: UpdateInventoryItemDto) {
@@ -566,6 +604,9 @@ export class InventoryItemMutationsService {
               ? {}
               : { revenue_group_id: dto.revenue_group_id }),
             ...(unit === undefined ? {} : { unit }),
+            is_exchange_part: dto.is_exchange_part,
+            core_charge_net: dto.core_charge_net,
+            is_starter_battery: dto.is_starter_battery,
           },
         });
 

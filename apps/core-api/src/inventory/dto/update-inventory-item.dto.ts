@@ -6,6 +6,8 @@ import {
   Max,
   Min,
   ValidateIf,
+  IsBoolean,
+  IsNumber,
 } from 'class-validator';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
 import {
@@ -40,6 +42,30 @@ export class UpdateInventoryItemDto {
   @ApiProperty()
   @InventoryPrice()
   retail_price!: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Exchange part (Austauschteil): a core charge line is proposed.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  is_exchange_part?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Net core charge (Pfand) per unit; null clears it.',
+  })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99_999_999)
+  core_charge_net?: number | null;
+
+  @ApiPropertyOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  is_starter_battery?: boolean;
 
   @ApiPropertyOptional({
     enum: INVENTORY_UNITS,

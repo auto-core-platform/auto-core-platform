@@ -1,9 +1,13 @@
 import {
-  EmployeeRole,
   LeaveRequestStatus,
   WorkshopOrderStatus,
   type Prisma,
 } from '@prisma/client';
+import {
+  isPlannable,
+  PLANNABLE_WHERE,
+} from '../employee/employee-plannable.js';
+import { loadProductiveShares } from './workshop-capacity.share.js';
 import { FINISHED_CAPACITY_STATUSES } from './workshop-capacity.finished.js';
 import {
   worksAtSiteOn,
@@ -72,7 +76,10 @@ export function capacityOrderFilter(
 }
 
 export async function loadCapacityMechanics(
-  db: Pick<Prisma.TransactionClient, 'employee' | 'leaveRequest'>,
+  db: Pick<
+    Prisma.TransactionClient,
+    'employee' | 'employeeProductivity' | 'leaveRequest'
+  >,
   input: {
     tenantId: string;
     siteId: string;
@@ -85,7 +92,7 @@ export async function loadCapacityMechanics(
     where: {
       tenant_id: tenantId,
       OR: [
-        { role: EmployeeRole.MECHANIC, is_active: true },
+        { ...PLANNABLE_WHERE, is_active: true },
         { id: { in: orderMechanicIds } },
       ],
     },
@@ -95,6 +102,7 @@ export async function loadCapacityMechanics(
       name: true,
       is_active: true,
       role: true,
+      plannable: true,
       workSchedules: {
         where: { tenant_id: tenantId },
         select: {
@@ -114,10 +122,12 @@ export async function loadCapacityMechanics(
       },
     },
   });
+  const shareOf = await loadProductiveShares(db, tenantId);
   const withSchedules = employees.map((employee) => ({
     id: employee.id,
     name: employee.name,
-    isActive: employee.is_active && employee.role === EmployeeRole.MECHANIC,
+    isActive: employee.is_active && isPlannable(employee),
+    sharePercentOn: (date: string) => shareOf(employee, date),
     schedules: employee.workSchedules.map((schedule) => ({
       effectiveFrom: formatUtcDate(schedule.effective_from),
       siteId: schedule.site_id,

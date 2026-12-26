@@ -1,6 +1,7 @@
 import * as React from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import type { InventoryTransaction } from '@/api/types'
 import { InventoryLedgerLoadMore } from '@/components/inventory/InventoryLedgerLoadMore'
 import { InventoryReverseDialog } from '@/components/inventory/InventoryReverseDialog'
@@ -11,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { LedgerReference } from './LedgerReference'
+import { isManualReceipt, purchaseOrderReversalPath } from './ledger-reversal'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   formatInventoryTransactionType,
@@ -78,11 +80,22 @@ function canReverseTransaction(transaction: InventoryTransaction, canManage: boo
   return Boolean(
     canManage &&
       itemId &&
-      transaction.type === 'ADJUSTMENT' &&
+      (transaction.type === 'ADJUSTMENT' || isManualReceipt(transaction)) &&
       // AUT-3542: a transfer loss sits on the in-transit location and cannot be reversed there.
       transaction.reference?.kind !== 'STOCK_TRANSFER' &&
       !transaction.reversal_of_transaction_id &&
       !transaction.reversed_by_transaction_id,
+  )
+}
+
+function PurchaseOrderReversalLink({ transaction }: { transaction: InventoryTransaction }) {
+  const { t } = useTranslation('inventory')
+  const path = purchaseOrderReversalPath(transaction)
+  if (!path) return null
+  return (
+    <Button asChild variant="link" size="sm" className="min-h-11 px-0 lg:min-h-0">
+      <Link to={path}>{t('ledger.reverseInOrder')}</Link>
+    </Button>
   )
 }
 
@@ -229,6 +242,7 @@ function InventoryLedgerMobileList({
                 </Button>
               </div>
             ) : null}
+            {canManage ? <PurchaseOrderReversalLink transaction={transaction} /> : null}
           </li>
         )
       })}
@@ -339,6 +353,7 @@ function InventoryLedgerTable({
                           {t('ledger.reverseAction')}
                         </Button>
                       ) : null}
+                      <PurchaseOrderReversalLink transaction={transaction} />
                     </TableCell>
                   ) : null}
                 </TableRow>
@@ -417,7 +432,12 @@ export function InventoryLedgerCard({
         />
       </CardContent>
 
-      <InventoryReverseDialog itemId={itemId} targetId={reverseTargetId} onClose={() => setReverseTargetId(null)} />
+      <InventoryReverseDialog
+        itemId={itemId}
+        targetId={reverseTargetId}
+        isReceipt={transactions?.some((tx) => tx.id === reverseTargetId && tx.type === 'PURCHASE_RECEIPT') ?? false}
+        onClose={() => setReverseTargetId(null)}
+      />
     </Card>
   )
 }

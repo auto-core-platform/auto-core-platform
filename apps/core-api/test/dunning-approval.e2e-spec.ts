@@ -142,6 +142,11 @@ describe('Dunning approval (e2e)', () => {
     today = viennaToday();
     await fixture.enable(false);
     await setDunning(true);
+    // Approval needs somewhere to pay to (AUT-1084).
+    await prisma.legalEntity.update({
+      where: { id: fixture.ownership.legal_entity_id },
+      data: { iban: fixture.receivingIban },
+    });
   });
 
   afterAll(async () => {

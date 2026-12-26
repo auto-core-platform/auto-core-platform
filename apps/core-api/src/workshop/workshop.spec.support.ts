@@ -99,6 +99,9 @@ export const mockPrisma = {
   leaveRequest: {
     findMany: jest.fn(),
   },
+  employeeProductivity: {
+    findMany: jest.fn().mockResolvedValue([]),
+  },
   bay: {
     findMany: jest.fn(),
     findFirst: jest.fn(),

@@ -77,6 +77,12 @@ import {
   updateExistingTaskLineItems,
   validateSubmittedLineItemIds,
 } from './workshop-task-line-items.helpers.js';
+import { applyDeductionLines } from './workshop-deduction-line.js';
+import {
+  proposeCoreLines,
+  syncLinkedCoreLines,
+  withoutOrphanedCoreLines,
+} from './workshop-core-lines.js';
 import {
   markEditedLinesManual,
   priceNewTaskLines,
@@ -621,6 +627,12 @@ export async function executeLineItemReplacement(
   );
   assertSubmittedQuantitiesPositive(dto);
   assertEmptyItemNoUnchanged(existingItems, dto);
+  const items = await applyDeductionLines(
+    tx,
+    tenantId,
+    existingItems,
+    dto.items,
+  );
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_task_line_items',
@@ -674,22 +686,22 @@ export async function executeLineItemReplacement(
     await assertSplitInvoicingAllowedFor(
       tx,
       tenantId,
-      dto.items.map((item) => item.costBearer),
+      items.map((item) => item.costBearer),
     );
     // Only a gross price needs a VAT rate: the net price is worked back from it.
-    const tax = dto.items.some((item) => item.grossUnitPrice != null)
+    const tax = items.some((item) => item.grossUnitPrice != null)
       ? await loadLineTaxContext(tx, tenantId, siteId)
       : undefined;
     createdLines = await createNewTaskLineItems(
       tx,
       tenantId,
       taskId,
-      await priceNewTaskLines(tx, { tenantId, siteId, taskId }, dto.items),
+      await priceNewTaskLines(tx, { tenantId, siteId, taskId }, items),
       tax,
       siteId,
     );
-    await markEditedLinesManual(tx, tenantId, existingItems, dto.items);
-    await markTouchedStandardFeeLines(tx, tenantId, existingItems, dto.items);
+    await markEditedLinesManual(tx, tenantId, existingItems, items);
+    await markTouchedStandardFeeLines(tx, tenantId, existingItems, items);
     await updateExistingTaskLineItems(
       {
         tx,
@@ -697,10 +709,20 @@ export async function executeLineItemReplacement(
         siteId,
         taskId,
       },
-      dto.items,
+      withoutOrphanedCoreLines(existingItems, submittedIds, items),
       new Map(existingItems.map((item) => [item.id, item.unit_price])),
       tax,
     );
+    // AUT-644: exchange parts and batteries bring their deposit line; kept in step on edits.
+    if (existingItems.some((item) => item.line_kind)) {
+      await syncLinkedCoreLines(tx, tenantId, taskId);
+    }
+    await proposeCoreLines(tx, {
+      tenantId,
+      lineIds: createdLines
+        .filter((line) => line.catalog_item_id)
+        .map((line) => line.id),
+    });
   });
   if (atp) {
     await reserveNewPartLines(

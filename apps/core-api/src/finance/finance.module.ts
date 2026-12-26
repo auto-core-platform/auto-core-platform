@@ -24,13 +24,24 @@ import { PaymentJournalController } from './payment-journal/payment-journal.cont
 import { PaymentJournalService } from './payment-journal/payment-journal.service.js';
 import { RecapitulativeStatementController } from './recapitulative-statement/recapitulative-statement.controller.js';
 import { RecapitulativeStatementService } from './recapitulative-statement/recapitulative-statement.service.js';
+import { DunningNoticePdfController } from './dunning/notice/pdf/dunning-notice-pdf.controller.js';
+import { DunningNoticePdfRenderer } from './dunning/notice/pdf/dunning-notice-pdf.renderer.js';
+import { DunningNoticePdfService } from './dunning/notice/pdf/dunning-notice-pdf.service.js';
+import { CommonModule } from '../common/common.module.js';
+import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { AccountingExportModule } from './accounting-export/accounting-export.module.js';
 import { DashboardRevenueController } from './dashboard-revenue/dashboard-revenue.controller.js';
 import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.service.js';
 
 @Global()
 @Module({
-  imports: [PrismaModule, AccountingExportModule, AuditModule],
+  imports: [
+    PrismaModule,
+    AccountingExportModule,
+    AuditModule,
+    CommonModule,
+    DocumentBrandingModule,
+  ],
   controllers: [
     FinanceController,
     FiscalPeriodUnlockController,
@@ -38,6 +49,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     DunningProposalController,
     DunningApprovalController,
     DunningNoticeStatusController,
+    DunningNoticePdfController,
     ReceivablesController,
     DashboardRevenueController,
     PaymentJournalController,
@@ -52,6 +64,8 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     DunningProposalService,
     DunningApprovalService,
     DunningNoticeStatusService,
+    DunningNoticePdfRenderer,
+    DunningNoticePdfService,
     DunningEnabledGuard,
     ReceivablesService,
     VehicleDepositsService,

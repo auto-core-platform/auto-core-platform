@@ -11,6 +11,7 @@ describe('invoice money contract (server side of AUT-2632)', () => {
       id: line.id,
       quantity: new Prisma.Decimal(line.q),
       unitPrice: new Prisma.Decimal(line.p),
+      grossUnitPrice: line.g ? new Prisma.Decimal(line.g) : null,
       taxRate: new Prisma.Decimal(line.rate),
       lineDiscountType: line.d?.[0] ?? null,
       lineDiscountValue: line.d ? new Prisma.Decimal(line.d[1]) : null,

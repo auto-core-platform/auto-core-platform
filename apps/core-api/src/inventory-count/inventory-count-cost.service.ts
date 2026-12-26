@@ -116,6 +116,8 @@ export class InventoryCountCostService {
             site_id: { in: sites.map((site) => site.id) },
             type: TransactionType.PURCHASE_RECEIPT,
             cost_basis: { not: null },
+            reversal_of_transaction_id: null,
+            reversed_by: { none: {} },
           },
           orderBy: [{ item_id: 'asc' }, { createdAt: 'desc' }, { seq: 'desc' }],
           distinct: ['item_id'],

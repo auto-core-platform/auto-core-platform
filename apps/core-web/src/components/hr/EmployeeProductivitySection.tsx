@@ -17,6 +17,7 @@ import { formatIsoDateOnly } from '@/lib/format'
 
 type EmployeeProductivitySectionProps = {
   employeeId: string
+  plannable: boolean
   canEdit: boolean
   onDirtyChange: (dirty: boolean) => void
 }
@@ -32,7 +33,7 @@ function parsePercent(value: string): number | null {
 }
 
 /** Productive share per person with a "valid from" date: only it counts as available workshop time (AUT-3943). */
-export function EmployeeProductivitySection({ employeeId, canEdit, onDirtyChange }: EmployeeProductivitySectionProps) {
+export function EmployeeProductivitySection({ employeeId, plannable, canEdit, onDirtyChange }: EmployeeProductivitySectionProps) {
   const { t } = useTranslation('hr')
   const query = useEmployeeProductivity(employeeId)
 
@@ -52,6 +53,9 @@ export function EmployeeProductivitySection({ employeeId, canEdit, onDirtyChange
         </p>
         <InfoHint label={t('employees.productivity.hintLabel')}>{t('employees.productivity.shareHint')}</InfoHint>
       </div>
+      {plannable && query.data.currentPercent === 0 ? (
+        <p className='text-sm text-destructive'>{t('employees.plannable.noCapacity')}</p>
+      ) : null}
       {canEdit ? (
         <ProductivityForm
           key={query.data.currentPercent}

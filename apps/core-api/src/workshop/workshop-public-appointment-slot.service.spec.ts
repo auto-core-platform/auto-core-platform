@@ -52,6 +52,7 @@ function build(
     employee: {
       findMany: jest.fn().mockResolvedValue(options.employees ?? []),
     },
+    employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
     leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
     workshopOrder: {
       findMany: jest.fn().mockResolvedValue(options.orders ?? []),

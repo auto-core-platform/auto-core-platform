@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CostBearer,
   CustomerBlockLevel,
   CustomerType,
+  InvoiceLineKind,
   InvoiceStatus,
   LaborStandardTimeSource,
   PriceSource,
@@ -140,6 +141,19 @@ export class WorkshopInvoiceSummaryDto {
 export class WorkshopTaskLineItemResponseDto {
   @ApiProperty()
   id!: string;
+
+  @ApiPropertyOptional({
+    enum: InvoiceLineKind,
+    nullable: true,
+    description: 'AUT-644: core, deposit and exchange-part lines.',
+  })
+  line_kind?: InvoiceLineKind | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  linked_line_id?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  core_value_net?: string | null;
 
   @ApiProperty({ enum: WorkshopLineItemType })
   type!: WorkshopLineItemType;
@@ -370,11 +384,39 @@ export class WorkshopTaskLineItemResponseDto {
   })
   standardFeeAuto?: boolean;
 
+  @ApiPropertyOptional({ enum: InvoiceLineKind, enumName: 'InvoiceLineKind' })
+  lineKind?: InvoiceLineKind;
+
+  @ApiPropertyOptional()
+  linkedLineId?: string;
+
+  @ApiPropertyOptional({
+    description: 'AUT-644: the article is a starter battery.',
+  })
+  starterBattery?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'AUT-644: actual core value entered for the line (DE).',
+  })
+  coreValueNet?: number;
+
   @ApiProperty({
     required: false,
     description: 'Standard fee behind a fee line.',
   })
   standardFeeId?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Reason of a deduction line (negative price).',
+  })
+  deductionReason?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Revenue account (group name) of a deduction line.',
+  })
+  revenueAccountName?: string;
 }
 
 export class WorkshopTaskResponseDto {

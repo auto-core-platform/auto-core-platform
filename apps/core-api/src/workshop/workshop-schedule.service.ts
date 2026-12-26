@@ -1,3 +1,4 @@
+import { PLANNABLE_WHERE } from '../employee/employee-plannable.js';
 import {
   BadRequestException,
   ConflictException,
@@ -6,7 +7,6 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
-  EmployeeRole,
   WorkshopOrderStatus,
   WorkshopTaskStatus,
   type Prisma,
@@ -356,12 +356,12 @@ export class WorkshopScheduleService {
           id: mechanicId,
           tenant_id: tenantId,
           is_active: true,
-          role: EmployeeRole.MECHANIC,
+          ...PLANNABLE_WHERE,
         },
       });
       if (!mechanic) {
         throw new BadRequestException(
-          'Mechanic must be an active MECHANIC employee',
+          'Mechanic must be an active plannable employee',
         );
       }
     }

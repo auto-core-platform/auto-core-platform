@@ -12,6 +12,7 @@ const employee = {
   id: 'e1',
   name: 'Anna Berger',
   role: 'MECHANIC',
+  plannable: true,
   isActive: true,
   sortOrder: 1,
   userId: null,
@@ -31,8 +32,7 @@ async function mockEmployees(page: Page, calls: string[], patchStatus = 200) {
   // AUT-3050: the handover dialog lists the other mechanics and the open orders.
   const successor = { ...employee, id: 'e2', name: 'Mia Huber' }
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) => {
-    const mechanicsOnly = new URL(route.request().url()).searchParams.get('role') === 'MECHANIC'
-    const data = mechanicsOnly ? [current, successor] : [current]
+    const data = [current, successor]
     return route.fulfill(json({ data, meta: { total: data.length, page: 1, limit: 100, totalPages: 1 } }))
   })
   await page.route(/\/api\/employees\/e1\/open-orders$/, (route) =>
@@ -46,7 +46,9 @@ async function mockEmployees(page: Page, calls: string[], patchStatus = 200) {
     const request = route.request()
     calls.push(`${request.method()} ${request.postData() ?? ''}`.trim())
     if (patchStatus >= 400) return route.fulfill(json({ message: 'Fehler' }, patchStatus))
-    current = { ...current, ...(request.postDataJSON() as object) }
+    const patch = request.postDataJSON() as { role?: string }
+    // Like the API: a role change resets "plannable" to the role default.
+    current = { ...current, ...(patch.role && { plannable: patch.role === 'MECHANIC' }), ...patch }
     return route.fulfill(json(current))
   })
 }

@@ -43,6 +43,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   checkout: CheckoutState
   openFitmentSearch: (taskId: string) => void
   openPackagePicker: (taskId: string) => void
+  openDeductionDialog: (taskId: string) => void
   requestDeleteTask: (taskId: string) => void
   requestCancel: () => void
 }
@@ -58,6 +59,7 @@ export function useWorkOrderDetailActionBinding({
   checkout,
   openFitmentSearch,
   openPackagePicker,
+  openDeductionDialog,
   requestDeleteTask,
   requestCancel,
 }: UseWorkOrderDetailActionBindingOptions) {
@@ -139,6 +141,7 @@ export function useWorkOrderDetailActionBinding({
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
         openPackagePicker,
+        openDeductionDialog,
         requestDeleteTask,
         addNoticeTask: (noticeId) => void runAddNoticeTask(noticeId),
       },
@@ -154,6 +157,7 @@ export function useWorkOrderDetailActionBinding({
       order,
       openFitmentSearch,
       openPackagePicker,
+      openDeductionDialog,
       requestDeleteTask,
       requestCancel,
       requestSupplementaryBilling,

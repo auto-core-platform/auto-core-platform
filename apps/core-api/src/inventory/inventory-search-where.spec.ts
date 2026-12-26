@@ -17,6 +17,15 @@ describe('inventoryTermWhere', () => {
     expect(json).toContain(`"brand":{"name":${literal}}`);
   });
 
+  it.each(['öl', 'Öl', 'o\u0308l', 'Ölfilter', 'maß'])(
+    'skips the separator-free SKU match for %s',
+    (term) => {
+      expect(JSON.stringify(inventoryTermWhere(term))).not.toContain(
+        'sku_search',
+      );
+    },
+  );
+
   it('adds the separator-free SKU match only for alphanumeric content', () => {
     expect(JSON.stringify(inventoryTermWhere('%'))).not.toContain('sku_search');
     expect(JSON.stringify(inventoryTermWhere('of-10'))).toContain(

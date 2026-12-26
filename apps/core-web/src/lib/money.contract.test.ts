@@ -82,6 +82,14 @@ const FIXTURES: Fixture[] = [
     tax: 29.82,
     gross: 192.66,
   },
+  {
+    name: 'a gross-priced deduction line lowers the totals (AUT-4378)',
+    lines: [line('a', 1, 200, 19), { ...line('b', 1, -20, 19), grossUnitPrice: -23.8 }],
+    lineNets: [200, -20],
+    net: 180,
+    tax: 34.2,
+    gross: 214.2,
+  },
 ]
 
 describe('money contract (web side, same fixtures as the server)', () => {

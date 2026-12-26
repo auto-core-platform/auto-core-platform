@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 
 import type { Employee, EmployeeRole } from '@/api/employees'
 import { EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
+import { EmployeePlannableField } from '@/components/hr/EmployeePlannableField'
+import { defaultPlannable } from '@/components/hr/employee-plannable'
 import type { useEmployeeAccounts } from '@/components/hr/employee-account'
 import {
   DEFAULT_LANGUAGE_VALUE,
@@ -41,6 +43,12 @@ export function formatRoleLabel(role: EmployeeRole, t: TFunction<'hr'>) {
 export function getLanguageLabel(code: string | null | undefined, t: TFunction<'hr'>) {
   if (!code) return t('employees.languageDefault')
   return formatSourceLanguage(code)
+}
+
+/** A role with another default resets the plannable checkbox to that default. */
+function roleChange(role: EmployeeRole, draft: MasterDraft): Partial<MasterDraft> {
+  const next = defaultPlannable(role)
+  return next === defaultPlannable(draft.role) ? { role } : { role, plannable: next }
 }
 
 type EmployeeMasterDataSectionProps = {
@@ -127,7 +135,7 @@ export function EmployeeMasterDataSection({
         </div>
         <div className='space-y-1'>
           <Label htmlFor='employee-edit-role'>{t('employees.columns.role')}</Label>
-          <Select value={draft.role} disabled={disabled} onValueChange={(role) => patch({ role: role as EmployeeRole })}>
+          <Select value={draft.role} disabled={disabled} onValueChange={(role) => patch(roleChange(role as EmployeeRole, draft))}>
             <SelectTrigger id='employee-edit-role' className='h-11 w-full'>
               <SelectValue>{t(`employees.roles.${draft.role}`)}</SelectValue>
             </SelectTrigger>
@@ -147,6 +155,14 @@ export function EmployeeMasterDataSection({
             value={draft.hiredOn}
             disabled={disabled}
             onChange={(hiredOn) => patch({ hiredOn })}
+          />
+        </div>
+        <div className='sm:col-span-2'>
+          <EmployeePlannableField
+            id='employee-edit-plannable'
+            checked={draft.plannable}
+            disabled={disabled}
+            onChange={(plannable) => patch({ plannable })}
           />
         </div>
         <div className='space-y-1 sm:col-span-2'>

@@ -37,6 +37,8 @@ export type CapacityMechanicInput = {
   schedules: CapacityScheduleVersion[];
   /** False for a deactivated mechanic (kept for orders, never counted as staff). */
   isActive?: boolean;
+  /** AUT-3066: share of the scheduled hours that counts as capacity; absent = 100. */
+  sharePercentOn?: (date: string) => number;
   /** Booked leave as inclusive ISO date ranges. */
   leaves: { startOn: string; endOn: string; dayPart?: LeaveDayPart }[];
 };
@@ -119,7 +121,9 @@ function leaveAdjustedCapacity(
   dayPart: LeaveDayPart | null,
 ): Prisma.Decimal {
   if (dayPart === LeaveDayPart.FULL) return ZERO;
-  const full = mechanicDayCapacity(mechanic, day, siteId);
+  const full = mechanicDayCapacity(mechanic, day, siteId)
+    .mul(mechanic.sharePercentOn?.(day.date) ?? 100)
+    .div(100);
   return dayPart === null ? full : full.div(2);
 }
 

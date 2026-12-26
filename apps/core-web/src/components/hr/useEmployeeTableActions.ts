@@ -14,7 +14,7 @@ import { reportInvalidDateField } from '@/components/ui/date-field'
 import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { approxLeaveDays, daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
-import { buildMasterPatch, isAccountOnlyPatch, isSortOrderValid, type MasterDraft } from '@/components/hr/employee-detail-drafts'
+import { applyMasterPatch, buildMasterPatch, leavesPlanning, isAccountOnlyPatch, isSortOrderValid, type MasterDraft } from '@/components/hr/employee-detail-drafts'
 import { handoverFields, restoreFields, type Handover } from '@/components/hr/employee-handover'
 
 function hrT(key: string, options?: Record<string, unknown>): string {
@@ -25,6 +25,8 @@ function hrT(key: string, options?: Record<string, unknown>): string {
 export type EmployeeFormState = {
   name: string
   role: EmployeeRole
+  /** Unset = role default. */
+  plannable?: boolean
   sortOrder: string
   motherLanguageCode: string
   hiredOn: string
@@ -109,6 +111,7 @@ export function validateAndBuildCreatePayload(
   return {
     name: normalizedName,
     role: formState.role,
+    ...(formState.plannable !== undefined && { plannable: formState.plannable }),
     sortOrder: parsedSortOrder,
     isActive: true,
     motherLanguageCode: formState.motherLanguageCode || null,
@@ -134,11 +137,6 @@ type MasterSavePlan =
       success: string
       failure: string
     }
-
-/** AUT-3050: a role change away from mechanic goes through the open-orders dialog. */
-function leavesMechanicRole(employee: Employee | null, patch: ReturnType<typeof buildMasterPatch> | null): boolean {
-  return employee?.role === 'MECHANIC' && patch?.role !== undefined
-}
 
 /** Decides what a master data save sends and which messages it shows. A login-only change keeps its own texts. */
 function prepareMasterSave(draft: MasterDraft, employee: Employee): MasterSavePlan {
@@ -457,29 +455,38 @@ export function useEmployeeTableActions({
 
   const [pendingMasterPatch, setPendingMasterPatch] = React.useState<ReturnType<typeof buildMasterPatch> | null>(null)
 
+  /** Saves the other master data before a (de)activation; false after a failed save (already toasted). */
+  const saveRest = React.useCallback(
+    async (id: string, rest: ReturnType<typeof buildMasterPatch>) => {
+      try {
+        await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
+      } catch {
+        return false
+      }
+      setSelectedEmployee((current) => (current?.id === id ? applyMasterPatch(current, rest) : current))
+      return true
+    },
+    [runUpdate, setSelectedEmployee],
+  )
+
   const confirmDeactivate = React.useCallback(
     async (id: string, handover?: Handover, reassignToName?: string, lockLogin?: boolean) => {
       const rest = pendingMasterPatch
       setPendingMasterPatch(null)
-      const combined = leavesMechanicRole(selectedEmployee, rest) ? rest : null
+      const combined = leavesPlanning(selectedEmployee, rest) ? rest : null
       if (!combined && rest && Object.keys(rest).length > 0) {
-        try {
-          await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
-        } catch {
-          return
-        }
-        setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
+        if (!(await saveRest(id, rest))) return
       }
       const done = await handleDeactivate(id, handover, reassignToName, lockLogin, combined ?? undefined)
       if (done) {
         setSelectedEmployee((current) =>
           current?.id === id
-            ? ({ ...current, ...combined, isActive: false, ...(lockLogin && { loginActive: false }) } as Employee)
+            ? { ...applyMasterPatch(current, combined ?? {}), isActive: false, ...(lockLogin && { loginActive: false }) }
             : current,
         )
       }
     },
-    [handleDeactivate, pendingMasterPatch, runUpdate, selectedEmployee, setSelectedEmployee],
+    [handleDeactivate, pendingMasterPatch, saveRest, selectedEmployee, setSelectedEmployee],
   )
 
   const confirmRoleChange = React.useCallback(
@@ -497,7 +504,7 @@ export function useEmployeeTableActions({
       } catch {
         return // runUpdate already toasted
       }
-      setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...patch } as Employee) : current))
+      setSelectedEmployee((current) => (current?.id === id ? applyMasterPatch(current, patch) : current))
     },
     [pendingMasterPatch, runUpdate, setSelectedEmployee],
   )
@@ -507,12 +514,7 @@ export function useEmployeeTableActions({
       const rest = pendingMasterPatch
       setPendingMasterPatch(null)
       if (rest && Object.keys(rest).length > 0) {
-        try {
-          await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
-        } catch {
-          return
-        }
-        setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
+        if (!(await saveRest(id, rest))) return
       }
       try {
         await runUpdate(
@@ -530,7 +532,7 @@ export function useEmployeeTableActions({
         // runUpdate already toasted
       }
     },
-    [pendingMasterPatch, runUpdate, setSelectedEmployee],
+    [pendingMasterPatch, runUpdate, saveRest, setSelectedEmployee],
   )
 
   const cancelDeactivate = React.useCallback(() => setPendingMasterPatch(null), [])
@@ -572,7 +574,7 @@ export function useEmployeeTableActions({
         requestActivate(selectedEmployee)
         return false
       }
-      if (requestRoleChange && leavesMechanicRole(selectedEmployee, plan.patch)) {
+      if (requestRoleChange && leavesPlanning(selectedEmployee, plan.patch)) {
         setPendingMasterPatch(plan.patch)
         requestRoleChange(selectedEmployee)
         return false
@@ -581,11 +583,10 @@ export function useEmployeeTableActions({
         await runUpdate(selectedEmployee.id, plan.patch, plan.success, plan.failure)
         setSelectedEmployee((current) =>
           current?.id === selectedEmployee.id
-            ? ({
-                ...current,
-                ...plan.patch,
+            ? {
+                ...applyMasterPatch(current, plan.patch),
                 ...('userId' in plan.patch && { userEmail: null, userDisplayName: null }),
-              } as Employee)
+              }
             : current,
         )
         return true
@@ -612,6 +613,8 @@ export function useEmployeeTableActions({
     confirmDeactivate,
     confirmActivate,
     confirmRoleChange,
+    /** The pending dialog only ends plannability, the role stays. */
+    pendingUnplanOnly: pendingMasterPatch !== null && pendingMasterPatch.role === undefined,
     cancelDeactivate,
   }
 }

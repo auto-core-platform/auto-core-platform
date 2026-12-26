@@ -28,6 +28,7 @@ import {
   computeAccountingProfileGaps,
   type AccountingProfileGap,
 } from '../accounting-profile/accounting-profile-gaps.js';
+import { loadCoreCategoryNeeds } from '../accounting-profile/accounting-profile-readiness.js';
 import {
   isDatevSupplyPeriodEnabled,
   parseAccountingProfileSerializerParams,
@@ -231,10 +232,12 @@ export class AccountingExportReadinessService {
         },
       }),
     ]);
+    const countryIso = entity?.country_iso ?? 'AT';
     return computeAccountingProfileGaps(
       settings.profile,
-      entity?.country_iso ?? 'AT',
+      countryIso,
       revenueGroups,
+      await loadCoreCategoryNeeds(this.prisma, tenantId, countryIso),
     );
   }
 }

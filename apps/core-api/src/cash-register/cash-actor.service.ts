@@ -48,6 +48,15 @@ export class CashActorService {
     };
   }
 
+  async currentUserId(tenantId: string): Promise<string> {
+    const user = await requireActiveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    return user.id;
+  }
+
   async nameOf(tenantId: string, userId: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },

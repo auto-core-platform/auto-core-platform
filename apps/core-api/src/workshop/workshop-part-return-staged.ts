@@ -1,3 +1,4 @@
+import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -252,6 +253,7 @@ async function updateLineItemAfterReturn(
     },
   });
 
+  await syncLinkedCoreLines(tx, tenantId, taskId);
   await tx.workshopTask.updateMany({
     where: { id: taskId, tenant_id: tenantId },
     data: { line_items_version: { increment: 1 } },
