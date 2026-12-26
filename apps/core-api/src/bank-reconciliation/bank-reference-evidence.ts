@@ -4,41 +4,32 @@ const ALIAS_NUMBER =
   /(?<![\p{L}\p{N}])(rechnungsnummer|rechnungsnr|rechnungs|rechnung|rg|re|nr)(?!\p{L})[\s.:#-]*(?:(?:nummer|nr)(?!\p{L})[\s.:#-]*)?(\d{1,6})(?![\p{L}\p{N}])/giu;
 // "76/2025", "2025 0076" and "76,50" are another number or an amount; a date may follow.
 const NUMBER_CONTINUES = /^(?:[.,]\d|\s*[/-]\s*\d|\s+\d{2,}(?!\d*\.))/u;
-// "Nr." after these words numbers something else than an invoice.
-const FOREIGN_NUMBER_OWNERS = new Set([
-  'angebot',
-  'auftrag',
-  'auftrags',
-  'bestell',
-  'bestellung',
-  'gutschrift',
-  'kd',
-  'kunde',
-  'kunden',
-  'lieferschein',
-  'mitglied',
-  'police',
-  'schaden',
-  'vertrag',
-  'vertrags',
+// A bare "Nr." may number anything (contract, estimate, instalment), so it counts only at the
+// start of the purpose or after an invoice word.
+const INVOICE_WORDS = new Set([
+  're',
+  'rg',
+  'rechnung',
+  'rechnungs',
+  'rechnungsnr',
+  'rechnungsnummer',
 ]);
 
-const wordBefore = (text: string, index: number): string =>
-  (
-    text
-      .slice(0, index)
-      .replace(/[\s.\-/:#]+$/u, '')
-      .match(/\p{L}+$/u)?.[0] ?? ''
-  ).toLowerCase();
+const numbersAnInvoice = (textBefore: string): boolean => {
+  const word = textBefore
+    .replace(/[^\p{L}\p{N}]+$/u, '')
+    .match(/[\p{L}\p{N}]+$/u)?.[0];
+  return word === undefined || INVOICE_WORDS.has(word.toLowerCase());
+};
 
-/** Running numbers written after "Rechnung", "Re", "Rg" or "Nr."; a number on its own never counts. */
+/** Running numbers written after "Rechnung", "Re", "Rg" or a bare "Nr."; a number on its own never counts. */
 export function shortInvoiceNumbers(reference: string | null): number[] {
   const text = reference ?? '';
   const numbers = [...text.matchAll(ALIAS_NUMBER)].flatMap((match) => {
     const [whole, alias, digits] = match;
     const foreign =
       alias.toLowerCase() === 'nr' &&
-      FOREIGN_NUMBER_OWNERS.has(wordBefore(text, match.index));
+      !numbersAnInvoice(text.slice(0, match.index));
     const continues = NUMBER_CONTINUES.test(
       text.slice(match.index + whole.length),
     );
