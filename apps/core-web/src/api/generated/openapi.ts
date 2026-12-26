@@ -11197,7 +11197,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update leave booking dates or note (OWNER/ADMIN only) */
+        /** Update leave booking dates, type, day part or note (OWNER/ADMIN only) */
         patch: operations["HrController_updateLeave"];
         trace?: never;
     };
@@ -30276,6 +30276,16 @@ export interface components {
              * @example 2026-09-06
              */
             endOn?: string;
+            /**
+             * @description New kind of absence; omitted keeps the current one
+             * @enum {string}
+             */
+            leaveType?: "VACATION" | "TIME_OFF_IN_LIEU" | "SICK" | "SPECIAL" | "VOCATIONAL_SCHOOL" | "OTHER";
+            /**
+             * @description New part of the day for a single-day booking; ignored for ranges. Omitted keeps the current one.
+             * @enum {string}
+             */
+            dayPart?: "FULL" | "MORNING" | "AFTERNOON";
             /** @example Rescheduled holiday */
             note?: string;
         };
@@ -55735,6 +55745,8 @@ export interface operations {
                 /** @description Employee to preview for (OWNER/ADMIN only); defaults to the linked employee */
                 employeeId?: string;
                 endOn: string;
+                /** @description Booking being edited: its minutes do not count as already booked */
+                excludeLeaveId?: string;
                 startOn: string;
             };
             header?: never;

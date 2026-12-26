@@ -78,10 +78,33 @@ test('AUT-2390: WHEN the end is moved over New Year THEN "Aufteilen und speicher
   await page.getByRole('button', { name: 'Aufteilen und speichern' }).click()
 
   await expect(page.getByTestId('leave-booking-edit-form')).toBeHidden()
-  expect(state.patched).toEqual([{ startOn: ownStart, endOn: `${nextYear - 1}-12-31`, note: 'Reise' }])
+  expect(state.patched).toEqual([{ startOn: ownStart, endOn: `${nextYear - 1}-12-31`, note: 'Reise', leaveType: 'VACATION', dayPart: 'FULL' }])
   expect(state.created).toEqual([{ employeeId: ME_ID, leaveType: 'VACATION', startOn: `${nextYear}-01-01`, endOn: newYearEnd, note: 'Reise' }])
   expect(errors).toEqual([])
   await testInfo.attach('hr-leave-edit-year-split-saved-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('AUT-3104: WHEN type and range are changed and saved THEN the form previews the days and a toast names person and range', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '' }
+  const errors = trackErrors(page)
+  await openEdit(page, state)
+
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.getByRole('heading', { name: 'Buchung ändern: Werner Leiter' })).toBeVisible()
+  await expect(page.getByTestId('leave-preview')).toContainText('Rest')
+  const type = page.getByLabel('Art', { exact: true })
+  expect((await type.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await testInfo.attach('hr-leave-edit-form-preview-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await type.selectOption('SICK')
+  await expect(page.getByTestId('leave-preview')).toHaveCount(0)
+  await page.getByRole('button', { name: /^(Aufteilen und )?speichern$/i }).click()
+
+  await expect(page.getByText(new RegExp(`^Gespeichert: Werner Leiter, ${deDay(ownStart)}`))).toBeVisible()
+  expect(state.patched?.[0]).toMatchObject({ leaveType: 'SICK' })
+  expect(errors).toEqual([])
+  await testInfo.attach('hr-leave-edit-saved-toast-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('AUT-2390: WHEN the start moves onto a day with a planned order THEN the warning names the order', async ({ page }, testInfo) => {

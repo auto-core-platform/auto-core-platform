@@ -1,16 +1,21 @@
 import { useState } from 'react'
 import type { TFunction } from 'i18next'
+import { toast } from 'sonner'
 
 import type { LeaveRequest } from '@/api/hr'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
+import { LeaveBookingPreview, useLeaveBookingPreview } from '@/components/hr/LeaveBookingPreview'
 import { LeaveDateRangeFields } from '@/components/hr/LeaveDateRangeFields'
+import { LeaveTypeField } from '@/components/hr/LeaveTypeField'
 import { LeavePlannedOrdersHint } from '@/components/hr/LeavePlannedOrdersHint'
 import { LeaveYearSplitHint } from '@/components/hr/LeaveYearSplitHint'
 import { MissingHolidaysHint } from '@/components/hr/MissingHolidaysHint'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatIsoDateOnly } from '@/lib/format'
+import { type LeaveDayPart, LeaveDayPartField } from './leave-day-part'
 import { leaveErrorInterpolation } from './leave-booking-error'
 import { splitLeaveRangeByYear } from './leave-edit-split'
 import { type LeaveEditSaveResult, useLeaveEditSave } from './useLeaveEditSave'
@@ -19,6 +24,8 @@ import { Textarea } from '@/components/ui/textarea'
 
 type LeaveBookingEditFormProps = {
   booking: LeaveRequest
+  employeeName: string
+  averageWorkdayMinutes: number
   timezone: string
   t: TFunction<'hr'>
   onCancel: () => void
@@ -95,18 +102,57 @@ function LeaveEditActions({
   )
 }
 
-/** Edit start, end and note of a BOOKED leave: same date rules and hints as the booking dialog. */
-export function LeaveBookingEditForm({ booking, timezone, t, onCancel, onSaved }: LeaveBookingEditFormProps) {
+/** Day part for a single day; a longer range says before saving that a booked half day is lost. */
+function LeaveEditDayPart({
+  booked,
+  startOn,
+  endOn,
+  value,
+  onChange,
+  t,
+}: {
+  booked: LeaveDayPart
+  startOn: string
+  endOn: string
+  value: LeaveDayPart
+  onChange: (value: LeaveDayPart) => void
+  t: TFunction<'hr'>
+}) {
+  if (!startOn || !endOn) return null
+  if (startOn === endOn) return <LeaveDayPartField value={value} onChange={onChange} t={t} />
+  if (booked === 'FULL' || endOn < startOn) return null
+  return (
+    <Alert data-testid='leave-half-day-lost'>
+      <AlertDescription>{t('leave.bookingSheet.halfDayLost')}</AlertDescription>
+    </Alert>
+  )
+}
+
+function editBlockReason(endBeforeStart: boolean, rangeBlocked: boolean, t: TFunction<'hr'>): string | null {
+  if (endBeforeStart) return t('leave.bookingSheet.saveBlocked')
+  return rangeBlocked ? t('leave.bookingSheet.blocked.range') : null
+}
+
+/** Edit type, range, day part and note of a leave: same fields, preview and hints as the booking dialog. */
+export function LeaveBookingEditForm({ booking, employeeName, averageWorkdayMinutes, timezone, t, onCancel, onSaved }: LeaveBookingEditFormProps) {
   const { save, isPending, canSplit } = useLeaveEditSave(booking)
   const [startOn, setStartOn] = useState(booking.startOn)
   const [endOn, setEndOn] = useState(booking.endOn)
   const [note, setNote] = useState(booking.note ?? '')
+  // A masked (ABSENT) booking has no type to change.
+  const [leaveType, setLeaveType] = useState(booking.leaveType === 'ABSENT' ? undefined : booking.leaveType)
+  const [dayPart, setDayPart] = useState<LeaveDayPart>(booking.dayPart)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const endBeforeStart = Boolean(startOn && endOn && endOn < startOn)
   const splits = canSplit && splitLeaveRangeByYear(startOn, endOn).length > 1
   const { conflicts } = useLeavePlannedOrders(booking.employeeId, startOn, endOn, timezone, !endBeforeStart)
   const saveLabel = t(saveLabelKey(isPending, splits))
+  const previewState = useLeaveBookingPreview(
+    { employeeId: booking.employeeId, startOn, endOn, leaveType: leaveType ?? 'ABSENT', dayPart },
+    { isManager: true, active: true, averageWorkdayMinutes, excludeLeaveId: booking.id },
+  )
+  const blockReason = editBlockReason(endBeforeStart, previewState.blocked, t)
 
   const handleStartChange = (value: string) => {
     setStartOn(value)
@@ -116,14 +162,20 @@ export function LeaveBookingEditForm({ booking, timezone, t, onCancel, onSaved }
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setErrorMessage(null)
-    if (endBeforeStart) return
-    const result = await save({ startOn, endOn, note: note.trim() })
-    if (result.ok) onSaved()
-    else setErrorMessage(saveFailureMessage(result, t))
+    if (blockReason) return
+    const result = await save({ startOn, endOn, note: note.trim(), leaveType, dayPart })
+    if (!result.ok) {
+      setErrorMessage(saveFailureMessage(result, t))
+      return
+    }
+    const range = `${formatIsoDateOnly(startOn)}–${formatIsoDateOnly(endOn)}`
+    toast.success(t('leave.bookingSheet.updated', { name: employeeName, range }))
+    onSaved()
   }
 
   return (
     <form onSubmit={handleSubmit} className='space-y-5' data-testid='leave-booking-edit-form'>
+      {leaveType ? <LeaveTypeField value={leaveType} onChange={setLeaveType} t={t} /> : null}
       <LeaveDateRangeFields
         idPrefix='leave-edit'
         startOn={startOn}
@@ -133,6 +185,8 @@ export function LeaveBookingEditForm({ booking, timezone, t, onCancel, onSaved }
         onEndChange={setEndOn}
         t={t}
       />
+      <LeaveEditDayPart booked={booking.dayPart} startOn={startOn} endOn={endOn} value={dayPart} onChange={setDayPart} t={t} />
+      <LeaveBookingPreview state={previewState} />
       <LeaveYearSplitHint startOn={startOn} endOn={endOn} />
       <MissingHolidaysHint startOn={startOn} endOn={endOn} />
       <LeavePlannedOrdersHint conflicts={conflicts} />
@@ -140,8 +194,8 @@ export function LeaveBookingEditForm({ booking, timezone, t, onCancel, onSaved }
       <LeaveEditError message={errorMessage} />
       <LeaveEditActions
         saveLabel={saveLabel}
-        disabled={isPending || endBeforeStart}
-        reason={endBeforeStart ? t('leave.bookingSheet.saveBlocked') : null}
+        disabled={isPending || blockReason !== null}
+        reason={blockReason}
         onCancel={onCancel}
         t={t}
       />

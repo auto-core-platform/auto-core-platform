@@ -673,6 +673,9 @@
       "cancelEdit": "Cancel",
       "updateFailed": "Failed to update leave booking",
       "editDescription": "Change the leave booking.",
+      "editTitle": "Edit booking: {{name}}",
+      "halfDayLost": "Half day is lost: each day counts in full.",
+      "updated": "Saved: {{name}}, {{range}}",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} planned order in this period",
         "title_other": "{{name}}: {{count}} planned orders in this period",
