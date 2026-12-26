@@ -118,8 +118,9 @@ function party(name: string, value: EInvoiceParty): Xml {
   );
 }
 
+// 0 % occurs only as the untaxed counter line of an old part (AUT-644): category Z.
 const vat = (rate: string) => [
-  leaf('ram:CategoryCode', 'S'),
+  leaf('ram:CategoryCode', new Prisma.Decimal(rate).isZero() ? 'Z' : 'S'),
   leaf('ram:RateApplicablePercent', decimal(rate)),
 ];
 

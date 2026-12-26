@@ -208,7 +208,8 @@ export function DataImportCustomFieldsSection(props: DataImportCustomFieldsSecti
     return null
   }
 
-  const definitions = definitionsQuery.data ?? []
+  // The import refuses a column mapped to a reserved key, so such a field is not offered.
+  const definitions = (definitionsQuery.data ?? []).filter((def) => !def.reserved_key)
 
   const clearPreviousMapping = (csvColumn: string, keepKey?: string) => {
     const previousKey = findMappedCustomFieldKey(props.mapping, csvColumn)

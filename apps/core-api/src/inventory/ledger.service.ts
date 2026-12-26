@@ -188,6 +188,8 @@ export interface RecordTransactionParams {
   reversalOfTransactionId?: string | null;
   /** Not persisted: AUT-1050 Gegenbuchung of an unvalued correction (see inventory-valuation.math). */
   revaluationGegenbuchung?: boolean;
+  /** Not persisted: counter-booking of a manual receipt (see inventory-valuation.math). */
+  receiptReversal?: boolean;
   partsReservationId?: string | null;
   movementGroupId?: string | null;
   stockTransferId?: string | null;
@@ -337,6 +339,7 @@ export class LedgerService {
         costBasis: params.costBasis,
         isReversal: Boolean(params.reversalOfTransactionId),
         revaluationGegenbuchung: params.revaluationGegenbuchung,
+        receiptReversal: params.receiptReversal,
       })),
     );
 

@@ -1269,6 +1269,7 @@ VALUES
   ('workshop_task_line_items', 'labor_package_versions', 'tenant_id,package_version_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'standard_fees', 'tenant_id,standard_fee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_task_line_items', 'workshop_task_line_items', 'tenant_id,linked_line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_task_line_items', 'workshop_tasks', 'tenant_id,workshop_task_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_tasks', 'bays', 'tenant_id,bay_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_tasks', 'customers', 'tenant_id,payer_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),

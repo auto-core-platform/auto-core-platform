@@ -10725,6 +10725,65 @@
         ]
       }
     },
+    "/api/finance/dunning/notices/{id}/pdf": {
+      "post": {
+        "operationId": "DunningNoticePdfController_generate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningNoticePdfDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      },
+      "get": {
+        "operationId": "DunningNoticePdfController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/receivables": {
       "get": {
         "operationId": "ReceivablesController_list",
@@ -16949,6 +17008,120 @@
           }
         },
         "summary": "Cancel an open free-text part request",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-lines": {
+      "post": {
+        "operationId": "WorkshopController_addCoreLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkshopCoreLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCoreLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add a core charge, battery deposit or core value line to a part",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/core-value": {
+      "patch": {
+        "operationId": "WorkshopController_setCoreValue",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopCoreValueDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCoreLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "DE: actual core value of an exchange part line",
         "tags": [
           "Workshop"
         ]
@@ -35236,6 +35409,16 @@
             }
           },
           {
+            "name": "excludeLeaveId",
+            "required": false,
+            "in": "query",
+            "description": "Booking being edited: its minutes do not count as already booked",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "startOn",
             "required": true,
             "in": "query",
@@ -35299,7 +35482,7 @@
             }
           }
         },
-        "summary": "Update leave booking dates or note (OWNER/ADMIN only)",
+        "summary": "Update leave booking dates, type, day part or note (OWNER/ADMIN only)",
         "tags": [
           "HR"
         ]
@@ -48352,6 +48535,16 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean"
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -48380,6 +48573,18 @@
           },
           "retail_price": {
             "type": "number"
+          },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "Exchange part (Austauschteil): a core charge line is proposed."
+          },
+          "core_charge_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Net core charge (Pfand) per unit; null clears it."
+          },
+          "is_starter_battery": {
+            "type": "boolean"
           },
           "unit": {
             "type": "string",
@@ -48923,6 +49128,18 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
             "type": "array",
@@ -49213,6 +49430,16 @@
             "type": "number",
             "nullable": true
           },
+          "is_exchange_part": {
+            "type": "boolean"
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -49290,6 +49517,18 @@
           "revenue_group_id": {
             "type": "number",
             "nullable": true
+          },
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
+          },
+          "core_charge_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_starter_battery": {
+            "type": "boolean",
+            "description": "AUT-644: set only if true."
           },
           "brand_vendors": {
             "description": "Vendors supplying the brand; only set when notVendorId is used.",
@@ -49394,6 +49633,18 @@
       "CreateInventoryItemDto": {
         "type": "object",
         "properties": {
+          "is_exchange_part": {
+            "type": "boolean",
+            "description": "Exchange part (Austauschteil): a core charge line is proposed."
+          },
+          "core_charge_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Net core charge (Pfand) per unit; null clears it."
+          },
+          "is_starter_battery": {
+            "type": "boolean"
+          },
           "unit": {
             "type": "string",
             "enum": [
@@ -54122,6 +54373,9 @@
             "type": "string",
             "nullable": true
           },
+          "at_core_value_taxation": {
+            "type": "boolean"
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -54174,6 +54428,7 @@
           "country_iso",
           "is_active",
           "payment_terms_days",
+          "at_core_value_taxation",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -54900,6 +55155,10 @@
             "minimum": 12,
             "maximum": 36,
             "description": "Months loaner driver data is kept after the return; null = country default (AT 13, DE 12)."
+          },
+          "atCoreValueTaxation": {
+            "type": "boolean",
+            "description": "AT only: allow the manual taxable \"Wert Altteil (Tausch)\" line. Default off."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",
@@ -56996,6 +57255,9 @@
             "type": "boolean"
           },
           "is_warranty_payer": {
+            "type": "boolean"
+          },
+          "vat_flat_rate_farmer": {
             "type": "boolean"
           },
           "requires_order_number": {
@@ -60303,6 +60565,10 @@
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean",
+            "description": "DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser)."
+          },
           "is_warranty_payer": {
             "type": "boolean",
             "description": "AUT-4587: offered first as payer of warranty and goodwill work."
@@ -60967,6 +61233,9 @@
           "is_warranty_payer": {
             "type": "boolean"
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -61131,6 +61400,10 @@
           "show_parts_discount": {
             "type": "boolean",
             "description": "Whether parts discounts are printed on documents."
+          },
+          "vat_flat_rate_farmer": {
+            "type": "boolean",
+            "description": "DE § 24 UStG flat-rate farmer: no automatic Altteil VAT (ask the tax adviser)."
           },
           "is_warranty_payer": {
             "type": "boolean",
@@ -61865,6 +62138,10 @@
           "show_as_column": {
             "type": "boolean"
           },
+          "reserved_key": {
+            "type": "boolean",
+            "description": "The key is reserved by the system: values are no longer saved, create a replacement field."
+          },
           "sort_order": {
             "type": "number"
           },
@@ -61889,6 +62166,7 @@
           "archived",
           "searchable",
           "show_as_column",
+          "reserved_key",
           "sort_order",
           "createdAt",
           "updatedAt"
@@ -64000,6 +64278,35 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "DunningNoticePdfDto": {
+        "type": "object",
+        "properties": {
+          "noticeId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "generatedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "noticeId",
+          "status",
+          "sha256",
+          "generatedAt"
         ]
       },
       "ReceivableBucket": {
@@ -72117,6 +72424,9 @@
           "is_warranty_payer": {
             "type": "boolean"
           },
+          "vat_flat_rate_farmer": {
+            "type": "boolean"
+          },
           "requires_order_number": {
             "type": "boolean"
           },
@@ -73284,11 +73594,45 @@
           "year"
         ]
       },
+      "InvoiceLineKind": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PART_EXCHANGE",
+          "CORE_CHARGE",
+          "CORE_REFUND",
+          "BATTERY_DEPOSIT",
+          "ALTTEIL_VAT",
+          "CORE_VALUE_AT"
+        ]
+      },
       "WorkshopTaskLineItemResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string"
+          },
+          "line_kind": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "PART_EXCHANGE",
+              "CORE_CHARGE",
+              "CORE_REFUND",
+              "BATTERY_DEPOSIT",
+              "ALTTEIL_VAT",
+              "CORE_VALUE_AT"
+            ],
+            "nullable": true,
+            "description": "AUT-644: core, deposit and exchange-part lines."
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "core_value_net": {
+            "type": "string",
+            "nullable": true
           },
           "type": {
             "type": "string",
@@ -73473,6 +73817,24 @@
             "type": "boolean",
             "description": "ACP added this standard fee line and nobody changed it since."
           },
+          "lineKind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linkedLineId": {
+            "type": "string"
+          },
+          "starterBattery": {
+            "type": "boolean",
+            "description": "AUT-644: the article is a starter battery."
+          },
+          "coreValueNet": {
+            "type": "number",
+            "description": "AUT-644: actual core value entered for the line (DE)."
+          },
           "standardFeeId": {
             "type": "string",
             "description": "Standard fee behind a fee line."
@@ -73625,6 +73987,29 @@
           "message",
           "vehicleLabel",
           "requester"
+        ]
+      },
+      "WorkshopCoreLineSettingsDto": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "coreValueAt": {
+            "type": "boolean"
+          },
+          "flatRateFarmer": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "country",
+          "coreValueAt",
+          "flatRateFarmer"
         ]
       },
       "WorkshopInvoiceCreditNoteDto": {
@@ -74183,6 +74568,14 @@
             "items": {
               "type": "number"
             }
+          },
+          "coreLineSettings": {
+            "description": "AUT-644: which core and Altteil lines the order may offer.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCoreLineSettingsDto"
+              }
+            ]
           },
           "invoice": {
             "$ref": "#/components/schemas/WorkshopInvoiceSummaryDto"
@@ -75214,6 +75607,50 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "AddWorkshopCoreLineDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CORE_CHARGE",
+              "BATTERY_DEPOSIT",
+              "CORE_VALUE_AT"
+            ]
+          },
+          "amountNet": {
+            "type": "number",
+            "description": "Net amount per unit. Never prefilled for CORE_VALUE_AT; optional where a default exists."
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "WorkshopCoreLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "SetWorkshopCoreValueDto": {
+        "type": "object",
+        "properties": {
+          "coreValueNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "DE: actual net core value of the line; null goes back to 10 % of the net list price."
+          }
+        },
+        "required": [
+          "coreValueNet"
         ]
       },
       "UndoIssuePartLineDto": {
@@ -98128,6 +98565,27 @@
             "format": "date",
             "example": "2026-09-06",
             "description": "New end date (inclusive, YYYY-MM-DD)"
+          },
+          "leaveType": {
+            "type": "string",
+            "enum": [
+              "VACATION",
+              "TIME_OFF_IN_LIEU",
+              "SICK",
+              "SPECIAL",
+              "VOCATIONAL_SCHOOL",
+              "OTHER"
+            ],
+            "description": "New kind of absence; omitted keeps the current one"
+          },
+          "dayPart": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "MORNING",
+              "AFTERNOON"
+            ],
+            "description": "New part of the day for a single-day booking; ignored for ranges. Omitted keeps the current one."
           },
           "note": {
             "type": "string",

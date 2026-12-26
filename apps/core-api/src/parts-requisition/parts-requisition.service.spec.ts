@@ -76,7 +76,7 @@ function buildTransactionClient() {
     invoiceItem: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopTaskLineItem: {
       findFirst: jest.fn(),
-      findMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
     },
     workshopTask: {
@@ -392,6 +392,15 @@ describe('PartsRequisitionService', () => {
     ]);
     tx.partsReservation.updateMany.mockResolvedValue({ count: 1 });
 
+    // AUT-644: the deposit of the part is read after the part took the consumed quantity.
+    tx.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'core-1',
+        line_kind: 'CORE_CHARGE',
+        linked_line: { quantity: new Prisma.Decimal('1') },
+      },
+    ]);
+
     const result = await service.releaseReservation('reservation-1', {});
 
     expect(result.status).toBe(PartsReservationStatus.ORDERED);
@@ -404,6 +413,10 @@ describe('PartsRequisitionService', () => {
       }),
     );
     expect(ledgerService.recordTransactions).not.toHaveBeenCalled();
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+      where: { id: 'core-1', tenant_id: tenantId },
+      data: expect.objectContaining({ quantity: new Prisma.Decimal('1') }),
+    });
   });
 
   it('does not shrink the line quantity while a sibling slice remains active', async () => {

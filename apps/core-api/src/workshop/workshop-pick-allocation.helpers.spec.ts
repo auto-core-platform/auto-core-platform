@@ -796,6 +796,85 @@ describe('workshop-pick-allocation.helpers', () => {
     });
   });
 
+  describe('pick after a reversed receipt (AUT-3127)', () => {
+    type Row = {
+      item_id: string;
+      location_id: string;
+      type: TransactionType;
+      quantity: number;
+      cost_basis: Prisma.Decimal;
+      reversal_of_transaction_id: string | null;
+      reversed_by: string[];
+    };
+    type Filter = {
+      type: TransactionType;
+      quantity?: { gt: number };
+      reversal_of_transaction_id?: null;
+      reversed_by?: { none: object };
+    };
+    const matches = (row: Row, filter: Filter) =>
+      row.type === filter.type &&
+      (!filter.quantity || row.quantity > filter.quantity.gt) &&
+      (filter.reversal_of_transaction_id === undefined ||
+        row.reversal_of_transaction_id === null) &&
+      (!filter.reversed_by || row.reversed_by.length === 0);
+    const receipt = (
+      quantity: number,
+      cost: number,
+      link: Partial<Row> = {},
+    ): Row => ({
+      item_id: 'item-1',
+      location_id: 'bin-1',
+      type: TransactionType.PURCHASE_RECEIPT,
+      quantity,
+      cost_basis: new Decimal(cost),
+      reversal_of_transaction_id: null,
+      reversed_by: [],
+      ...link,
+    });
+
+    it('takes the price of the valid receipt into the transfer rows and the tote cost', async () => {
+      // Newest first: counter-booking, reversed typo receipt, valid receipt.
+      const ledger = [
+        receipt(-1, 100_000, { reversal_of_transaction_id: 'typo' }),
+        receipt(1, 100_000, { reversed_by: ['counter'] }),
+        receipt(1, 10),
+      ];
+      mockPrisma.inventoryTransaction.findMany.mockImplementation(
+        ({ where }: { where: { OR: Filter[] } }) =>
+          Promise.resolve(
+            ledger.filter((row) => where.OR.some((f) => matches(row, f))),
+          ),
+      );
+      const plan = {
+        line: { id: 'line-1', catalog_item_id: 'item-1' },
+        reservation: {
+          id: 'res-1',
+          location_id: 'bin-1',
+          quantity_received: new Decimal(0),
+        },
+        quantity: new Decimal(1),
+      } as unknown as StagePlan;
+
+      const costs = await findLatestInboundCosts(mockTx, 'tenant-1', 'site-1', [
+        plan,
+      ]);
+      const costBasis = costs.get('item-1:bin-1') ?? null;
+      const rows = buildLedgerTransactions(
+        [{ ...plan, costBasis }],
+        'tote-1',
+        'TG-1',
+      );
+
+      // The same plan cost is stored as the reservation's tote_cost_basis.
+      expect(costBasis?.toString()).toBe('10');
+      expect(rows.map((row) => row.costBasis?.toString())).toEqual([
+        '10',
+        '10',
+      ]);
+    });
+  });
+
   describe('buildLedgerTransactions', () => {
     it('creates balanced TRANSFER_OUT and TRANSFER_IN entries', () => {
       const plan: StagePlan = {

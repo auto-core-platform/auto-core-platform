@@ -6,6 +6,8 @@ import { CustomFieldEntity, CustomFieldType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   CUSTOM_FIELDS_DISABLED_CODE,
+  CUSTOM_FIELD_KEY_RESERVED_CODE,
+  RESERVED_CUSTOM_FIELD_KEYS,
   CUSTOM_FIELD_NUMBER_INVALID_CODE,
   CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
   CUSTOM_FIELD_VALUE_INVALID_CODE,
@@ -84,6 +86,12 @@ export async function loadValidatedImportCustomFieldDefs(
   }
 
   for (const mapped of mappedFields) {
+    if (RESERVED_CUSTOM_FIELD_KEYS.has(mapped.key)) {
+      throw new UnprocessableEntityException({
+        code: CUSTOM_FIELD_KEY_RESERVED_CODE,
+        message: `The custom field key "${mapped.key}" is reserved.`,
+      });
+    }
     if (!defsByKey.has(mapped.key)) {
       throw new UnprocessableEntityException({
         code: CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
@@ -235,7 +243,10 @@ export function pickIncomingCustomFields(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null;
   }
-  const record = raw as Record<string, unknown>;
+  // A plan made before the key was reserved must not write system data either.
+  const record = Object.fromEntries(
+    Object.entries(raw).filter(([key]) => !RESERVED_CUSTOM_FIELD_KEYS.has(key)),
+  );
   return Object.keys(record).length > 0 ? record : null;
 }
 

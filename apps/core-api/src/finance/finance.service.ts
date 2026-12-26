@@ -1074,6 +1074,7 @@ export class FinanceService {
             line_discount_value: true,
             tax_rate: true,
             non_revenue: true,
+            core_value_net: true,
           },
           orderBy: { id: 'asc' },
         },
