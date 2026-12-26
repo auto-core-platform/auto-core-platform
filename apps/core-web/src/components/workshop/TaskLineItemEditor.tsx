@@ -703,7 +703,7 @@ async function showStagedPartPrice(
     bill_to_customer_id: context?.billToCustomerId ?? null,
     vehicle_id: context?.vehicleId ?? null,
     // AUT-4074: the server prices the saved line for the task's payer; the merge compares the same price.
-    cost_bearer: costBearer ?? null,
+    cost_bearer: costBearer,
     part_ids: [partId],
   }).catch(() => [])
   if (price) setDraft((draft) => (draft?.catalogItemId === partId ? { ...draft, ...stagedPrice(price) } : draft))
