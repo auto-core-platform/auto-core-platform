@@ -27,6 +27,7 @@ function toWorkshopOrderListRow(order: WorkshopOrder): WorkshopOrderListRow {
     waitingStates: workshopWaitingStates(order),
     pickupPromisedAt: order.pickup_promised_at ? String(order.pickup_promised_at) : null,
     blocker: order.blocker ?? null,
+    warrantyApprovalExpired: order.warrantyApprovalExpired ?? false,
   }
 }
 

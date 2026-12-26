@@ -24,6 +24,7 @@ import { useUnbilledReceipts } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
+import { useWarrantyApprovals } from '@/api/warranty-approvals'
 import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useAuthSession } from '@/api/auth-session'
 import { useBookingRequestHistory, useBookingRequests } from '@/api/online-booking'
@@ -69,12 +70,16 @@ function useBookingRequestPaletteLists(enabled: boolean) {
  */
 function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled: boolean, access: Access | null | undefined) {
   const warrantyClaimsQuery = useWarrantyClaims(idOfEntity(recordRef, 'workshop_order', enabled))
+  const warrantyApprovalsQuery = useWarrantyApprovals(
+    can(access, 'warranty_claim.read') ? idOfEntity(recordRef, 'workshop_order', enabled) : '',
+  )
   const loanerLists = useLoanerPaletteLists(enabled && recordRef?.entity === 'loaner_vehicle', access)
   const bookingRequestLists = useBookingRequestPaletteLists(enabled && recordRef?.entity === 'booking_request')
   return {
     ...bookingRequestLists,
     ...loanerLists,
     warrantyClaims: warrantyClaimsQuery.data?.data,
+    warrantyApprovals: warrantyApprovalsQuery.data?.data,
   }
 }
 

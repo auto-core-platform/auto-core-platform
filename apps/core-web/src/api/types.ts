@@ -130,6 +130,12 @@ export type WarrantyClaimStatus = WarrantyClaim['status']
 export type CreateWarrantyClaimPayload = OpenApiSchemas['CreateWarrantyClaimDto']
 export type UpdateWarrantyClaimPayload = OpenApiSchemas['UpdateWarrantyClaimDto']
 export type WarrantyClaimListResponse = OpenApiSchemas['WarrantyClaimListResponseDto']
+export type WarrantyApproval = OpenApiSchemas['WarrantyApprovalResponseDto']
+export type WarrantyApprovalHint = WarrantyApproval['hints'][number]
+export type WarrantyApprovalListResponse = OpenApiSchemas['WarrantyApprovalListResponseDto']
+export type CreateWarrantyApprovalPayload = OpenApiSchemas['CreateWarrantyApprovalDto']
+export type AnswerWarrantyApprovalPayload = OpenApiSchemas['AnswerWarrantyApprovalDto']
+export type ApplyWarrantyApprovalPayload = OpenApiSchemas['ApplyWarrantyApprovalDto']
 
 export interface NormalizedWorkshopTask extends Omit<WorkshopTask, 'lineItems'> {
     lineItems?: NormalizedWorkshopTaskLineItem[]

@@ -1168,7 +1168,8 @@
         "customer": "Ein Kunde",
         "vehicle": "Ein Fahrzeug",
         "other": "Filter: {{value}}"
-      }
+      },
+      "approvalExpired": "Zusage abgelaufen"
     },
     "peek": {
       "mechanic": "Mechaniker",
@@ -1295,6 +1296,74 @@
       "review": "Antrag prüfen",
       "checkFailed": "Garantieanträge nicht geprüft",
       "retry": "Erneut prüfen"
+    },
+    "approval": {
+      "title": "Herstellerzusage",
+      "empty": "Noch keine Anfrage an den Hersteller.",
+      "loadError": "Anfragen konnten nicht geladen werden",
+      "failed": "Das hat nicht geklappt",
+      "applied": "Positionen aktualisiert",
+      "open": "Anfragen ansehen",
+      "replaced": "Ersetzt",
+      "expired": "Abgelaufen",
+      "status": {
+        "ASKED": "Angefragt",
+        "APPROVED": "Zugesagt",
+        "APPROVED_IN_PART": "Teilzusage",
+        "REFUSED": "Abgelehnt"
+      },
+      "askedOn": "Angefragt {{date}}",
+      "number": "Nr. {{number}}",
+      "validUntil": "gültig bis {{date}}",
+      "follows": "Folgeanfrage zu {{date}}",
+      "hint": {
+        "AWAITING_ANSWER": "Noch keine Antwort",
+        "WORK_STARTED_WITHOUT_ANSWER": "Arbeit läuft ohne Antwort",
+        "ENDS_SOON": "Zusage endet am {{date}}",
+        "EXPIRED": "Zusage seit {{date}} abgelaufen",
+        "OVER_MAXIMUM": "{{amount}} über dem Höchstbetrag"
+      },
+      "proposal": "Hersteller {{manufacturer}} · Kunde/Händler {{rest}}",
+      "proposalSplit": "Teile {{parts}} · Arbeit {{labor}} · Auftragswert {{work}}",
+      "tellCustomer": "Kunde vor Arbeitsbeginn informieren.",
+      "splitOff": "Geteilte Abrechnung ist ausgeschaltet.",
+      "action": {
+        "answer": "Antwort erfassen",
+        "applyShares": "Anteile übernehmen",
+        "toCustomer": "An Kunden",
+        "toDealer": "An Händler",
+        "createClaim": "Antrag anlegen",
+        "askMore": "Mehr anfragen",
+        "openClaim": "Antrag öffnen"
+      },
+      "ask": {
+        "title": "Zusage anfragen",
+        "moreTitle": "Höheren Betrag anfragen",
+        "reason": "Grund",
+        "lines": "Geplante Positionen",
+        "noLines": "Dieser Auftrag hat noch keine Positionen.",
+        "amount": "Geplanter Betrag (netto)",
+        "amountPlaceholder": "Summe der Positionen",
+        "askedOn": "Angefragt am",
+        "save": "Anfrage speichern",
+        "needReason": "Grund eingeben.",
+        "needLines": "Position wählen.",
+        "badAmount": "Betrag korrigieren."
+      },
+      "answer": {
+        "title": "Antwort des Herstellers",
+        "outcome": "Ergebnis",
+        "number": "Zusagenummer",
+        "validUntil": "Gültig bis",
+        "partsShare": "Anteil Teile %",
+        "laborShare": "Anteil Arbeit %",
+        "maximum": "Höchstbetrag (netto)",
+        "save": "Antwort speichern",
+        "needNumber": "Zusagenummer eingeben.",
+        "needValidUntil": "Gültigkeit eingeben.",
+        "needShares": "Anteile 0 bis 100 eingeben.",
+        "badMaximum": "Höchstbetrag korrigieren."
+      }
     }
   },
   "orderHeader": {
@@ -3620,7 +3689,14 @@
     "loanerHistoryExport": "Verlauf als CSV",
     "bookingRequestRetentionHold": "Sperrvermerk für Buchungsanfrage",
     "bookingRequestHoldSet": "Sperrvermerk setzen: {{request}}",
-    "bookingRequestHoldLift": "Sperrvermerk aufheben: {{request}}"
+    "bookingRequestHoldLift": "Sperrvermerk aufheben: {{request}}",
+    "askWarrantyApproval": "Zusage anfragen",
+    "warrantyApprovalAnswer": "Herstellerantwort erfassen",
+    "warrantyApprovalAskMore": "Höheren Betrag anfragen",
+    "warrantyApprovalBillCustomer": "Zusage: Kunde zahlt Rest",
+    "warrantyApprovalBillDealer": "Ablehnung: Händler zahlt",
+    "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
+    "warrantyApprovalOption": "Anfrage vom {{date}}"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
