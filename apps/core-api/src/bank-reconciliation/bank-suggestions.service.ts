@@ -133,6 +133,7 @@ export async function invoiceMatchEvidence(
           number: invoice.invoice_number ?? '',
           name: names.get(invoice.customer_id) ?? '',
           outstanding: outstanding(invoice),
+          contractNumber: invoice.vehicle_sale?.financing?.contract_number,
         },
         priorCustomers.has(invoice.customer_id),
       ),

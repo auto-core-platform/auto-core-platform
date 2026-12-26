@@ -21364,6 +21364,60 @@
         ]
       }
     },
+    "/api/vehicle-sales/{id}/financing": {
+      "put": {
+        "operationId": "VehicleSaleController_setFinancing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertVehicleSaleFinancingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleSaleController_removeFinancing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
     "/api/vehicle-sales/{id}/finalize": {
       "post": {
         "operationId": "VehicleSaleController_finalize",
@@ -62301,6 +62355,7 @@
             "enum": [
               "AMOUNT_EXACT",
               "INVOICE_NO_IN_REFERENCE",
+              "CONTRACT_NO_IN_REFERENCE",
               "IBAN_SEEN_BEFORE",
               "NAME_SIMILAR",
               "IBAN_MATCHES_VENDOR",
@@ -77095,6 +77150,85 @@
         },
         "required": [
           "waived"
+        ]
+      },
+      "VehicleSaleFinancingKind": {
+        "type": "string",
+        "enum": [
+          "LOAN",
+          "LEASING"
+        ]
+      },
+      "VehicleSaleFinancingState": {
+        "type": "string",
+        "enum": [
+          "REQUESTED",
+          "APPROVED",
+          "REFUSED",
+          "PAPERS_SENT",
+          "PAID_OUT"
+        ]
+      },
+      "UpsertVehicleSaleFinancingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleFinancingKind"
+              }
+            ]
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSaleFinancingState"
+              }
+            ]
+          },
+          "bank_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Loan: the bank."
+          },
+          "financed_amount": {
+            "type": "number",
+            "nullable": true,
+            "description": "Loan: amount the bank pays."
+          },
+          "leasing_company_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Leasing: the company that buys and gets the invoice."
+          },
+          "driver_customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Leasing: who drives the car."
+          },
+          "contract_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "approval_valid_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "contract_ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "planned_handover_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "state"
         ]
       },
       "ConfirmedTradeInDto": {
@@ -100230,6 +100364,10 @@
             "type": "string",
             "maxLength": 140,
             "description": "Short reference. No personal data."
+          },
+          "fromFinancer": {
+            "type": "boolean",
+            "description": "Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part."
           }
         },
         "required": [
@@ -100292,6 +100430,10 @@
             "type": "string",
             "maxLength": 140,
             "description": "Short reference. No personal data."
+          },
+          "fromFinancer": {
+            "type": "boolean",
+            "description": "Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part."
           }
         },
         "required": [

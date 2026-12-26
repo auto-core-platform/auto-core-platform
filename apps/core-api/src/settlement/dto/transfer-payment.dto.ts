@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsDateString,
   IsNotEmpty,
   IsOptional,
@@ -37,6 +38,14 @@ export class RecordTransferPaymentDto {
   @IsNotEmpty()
   @MaxLength(140)
   reference!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  fromFinancer?: boolean;
 }
 
 export class ReverseTransferPaymentDto {

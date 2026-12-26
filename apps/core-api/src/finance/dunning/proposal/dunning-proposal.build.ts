@@ -1,9 +1,11 @@
 import { CustomerType, Prisma } from '@prisma/client';
 import { calendarDateInTimeZone } from '../../../sales/helpers/invoice-number.helpers.js';
+import { computeInvoiceBalance } from '../../receivables/invoice-balance.js';
 import {
-  computeInvoiceBalance,
-  type InvoiceBalanceInput,
-} from '../../receivables/invoice-balance.js';
+  dunnableOutstanding,
+  type FinancedInvoiceInput,
+  type FinancingFacts,
+} from '../../../vehicle-stock/financing/vehicle-sale-financing.rules.js';
 import { daysOverdue } from '../../receivables/receivables-bucket.js';
 import {
   companyPositionFee,
@@ -17,7 +19,8 @@ import {
 
 const TIME_ZONE = 'Europe/Vienna';
 
-export type ProposalInvoiceRow = InvoiceBalanceInput & {
+export type ProposalInvoiceRow = FinancedInvoiceInput & {
+  vehicle_sale?: { financing: FinancingFacts | null } | null;
   id: string;
   invoice_number: string | null;
   customer_id: string;
@@ -139,7 +142,10 @@ function toPosition(
 }
 
 function evaluate(row: ProposalInvoiceRow, ctx: ProposalContext): Evaluation {
-  const balance = computeInvoiceBalance(row);
+  const balance = {
+    ...computeInvoiceBalance(row),
+    outstanding: dunnableOutstanding(row),
+  };
   if ((row.currency ?? 'EUR') !== 'EUR' || !balance.outstanding.gt(0)) {
     return { kind: 'skip' };
   }

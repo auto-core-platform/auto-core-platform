@@ -1699,6 +1699,7 @@
     "tiedSuggestions": "{{count}} Rechnungen passen gleich gut – bitte wählen",
     "reasons": {
       "AMOUNT_EXACT": "Betrag {{value}}",
+      "CONTRACT_NO_IN_REFERENCE": "Vertrag {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",

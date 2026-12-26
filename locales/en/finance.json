@@ -1699,6 +1699,7 @@
     "tiedSuggestions": "{{count}} invoices match equally well – pick one",
     "reasons": {
       "AMOUNT_EXACT": "Amount {{value}}",
+      "CONTRACT_NO_IN_REFERENCE": "Contract {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
       "NAME_SIMILAR": "Name {{value}}",
