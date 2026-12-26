@@ -132,6 +132,7 @@ describe('order with two warranty payers (AUT-4587)', () => {
     };
     const tx = {
       workshopOrder: { findFirst: jest.fn(async () => order) },
+      warrantyClaimLine: { findMany: jest.fn(async () => []) },
       invoice: { findMany: jest.fn(async () => invoices) },
       financeSettings: {
         findFirst: jest.fn(async () => ({ split_invoicing_enabled: true })),

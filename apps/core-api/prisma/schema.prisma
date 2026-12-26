@@ -6140,6 +6140,8 @@ model Invoice {
   /// AUT-640: warranty claim shown on WARRANTY/GOODWILL invoices.
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4656: set on a "one invoice per claim" draft (claim id or 'none'); null = one invoice per payer.
+  claim_group       String?
   /// AUT-4049: billing round of the workshop order this invoice belongs to.
   billing_round     Int            @default(0)
   /// AUT-4049: set when finalized credit notes cover the whole invoice; its lines can then be billed again.
@@ -6206,8 +6208,8 @@ model Invoice {
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
   @@unique([tenant_id, vehicle_sale_id])
   @@unique([tenant_id, legal_entity_id, id])
-  // AUT-640, AUT-4049: at most one DRAFT per (order, cost bearer, payer) and billing round: partial unique index
-  // `invoices_order_bearer_payer_round_draft_key` in migration SQL. After an issued invoice the payer can get
+  // AUT-640, AUT-4049, AUT-4656: at most one DRAFT per (order, cost bearer, payer, claim group) and billing round:
+  // partial unique index `invoices_order_bearer_payer_claim_round_draft_key` in migration SQL. After an issued invoice the payer can get
   // another one for work that is still unbilled (AUT-4587).
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id])
@@ -6331,6 +6333,9 @@ model InvoiceItem {
   /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").
   revenue_group_id    Int?
   revenue_group       RevenueGroup? @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4656: warranty claim of the line, from the claim lines.
+  warranty_claim_id   String?
+  warranty_claim      WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
   accounting_snapshot Json?
   /// AUT-4352: copied from the workshop line; documents mark the line as a fixed price.
   is_fixed_price      Boolean       @default(false)
@@ -6359,6 +6364,7 @@ model InvoiceItem {
   @@index([catalog_item_id])
   @@index([workshop_task_line_item_id])
   @@index([tenant_id, revenue_group_id])
+  @@index([tenant_id, warranty_claim_id])
   @@map("invoice_items")
 }
 
@@ -9765,6 +9771,7 @@ model WarrantyClaim {
   lines              WarrantyClaimLine[]
   tasks              WorkshopTask[]
   invoices           Invoice[]
+  invoice_items      InvoiceItem[]
 
   /// AUT-4583: values of the claim fields the brand asks for, keyed by field key.
   claim_data                 Json?

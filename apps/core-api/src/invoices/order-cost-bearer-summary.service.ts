@@ -9,6 +9,7 @@ import {
   isSplitInvoicingEnabled,
   previewCostBearerTotals,
 } from './invoice-split-creation.helpers.js';
+import { countWarrantyLinesWithoutClaim } from './invoice-claim-links.js';
 import { findRecallTasksWithoutPayer } from './recall-billing.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
 import type {
@@ -164,6 +165,11 @@ export class OrderCostBearerSummaryService {
           order.billing_round,
         ),
         internal_net: preview.internal?.totalNet ?? null,
+        warranty_lines_without_claim: await countWarrantyLinesWithoutClaim(
+          tx,
+          tenantId,
+          order,
+        ),
         recall_tasks_without_payer: splitInvoicing
           ? await findRecallTasksWithoutPayer(tx, tenantId, order)
           : [],

@@ -282,6 +282,7 @@
       "saved": "Saved",
       "saveFailed": "Save failed",
       "brand": "Brand",
+      "invoicePerClaim": "One invoice per claim",
       "dealerNumber": "Dealer number",
       "fields": "Fields in portal order",
       "addField": "Add field",

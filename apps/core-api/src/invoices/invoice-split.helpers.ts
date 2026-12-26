@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { discountedLineNet } from './line-net.js';
 import { CostBearer, Prisma } from '@prisma/client';
+import { NO_CLAIM_GROUP } from './invoice-claim-group.js';
 import type { DraftInvoiceLineItemInput } from './invoice-creation.helpers.js';
 import type { LinePayerChoice } from './payer/third-party-payer.js';
 
@@ -10,11 +11,12 @@ type SplitSourceLine = DraftInvoiceLineItemInput & {
   customer_share_pct?: Prisma.Decimal | number | string | null;
 };
 
-/** Lines of one invoice-to-be: one cost bearer and payer, one warranty claim at most. */
+/** Lines of one invoice-to-be: one cost bearer and payer, and with "one invoice per claim" one claim. */
 export interface CostBearerLineGroup {
   costBearer: CostBearer;
   lines: DraftInvoiceLineItemInput[];
-  warrantyClaimId: string | null;
+  /** AUT-4656: the claim (or `NO_CLAIM_GROUP`) of a per-claim invoice; null = one invoice per payer. */
+  claimGroup: string | null;
   /** Absent for the customer, whose payer is the order's bill-to. */
   payer?: LinePayerChoice;
 }
@@ -144,7 +146,10 @@ export function splitLinesByCostBearer(
       _payer?: LinePayerChoice;
     }
   >,
-  options: { goodwillLaborRate?: Prisma.Decimal | null } = {},
+  options: {
+    goodwillLaborRate?: Prisma.Decimal | null;
+    perClaim?: boolean;
+  } = {},
 ): CostBearerSplit {
   const byPayer = new Map<string, CostBearerLineGroup>();
   const internalLines: DraftInvoiceLineItemInput[] = [];
@@ -158,15 +163,18 @@ export function splitLinesByCostBearer(
       internalLines.push(line);
       return;
     }
-    const key = `${bearer}:${payer?.payerCustomerId ?? ''}`;
+    const claimGroup =
+      options.perClaim && bearer !== CostBearer.CUSTOMER
+        ? (claimId ?? NO_CLAIM_GROUP)
+        : null;
+    const key = `${bearer}:${payer?.payerCustomerId ?? ''}:${claimGroup ?? ''}`;
     const group: CostBearerLineGroup = byPayer.get(key) ?? {
       costBearer: bearer,
       lines: [],
-      warrantyClaimId: null,
+      claimGroup,
       ...(payer ? { payer } : {}),
     };
     group.lines.push(line);
-    group.warrantyClaimId ??= claimId;
     keepChoice(group, payer);
     byPayer.set(key, group);
   };

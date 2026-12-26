@@ -18610,6 +18610,8 @@ export interface components {
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
             sku?: string | null;
+            /** @description AUT-4656: warranty claim of this line. */
+            warranty_claim_id?: string | null;
             description: string;
             /** @example 1.00 */
             quantity: string;
@@ -18676,7 +18678,7 @@ export interface components {
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
-            /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
+            /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
             /** Format: date-time */
             date: string;
@@ -18860,7 +18862,7 @@ export interface components {
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
-            /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
+            /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
             /** Format: date-time */
             date: string;
@@ -18947,6 +18949,8 @@ export interface components {
             groups: components["schemas"]["OrderCostBearerGroupDto"][];
             /** @description Net value of internal work: no invoice. */
             internal_net: string | null;
+            /** @description AUT-4656: warranty lines not yet on an issued invoice that are in no warranty claim. */
+            warranty_lines_without_claim: number;
             /** @description AUT-4590: recall tasks whose cost bearer has no payer set up. */
             recall_tasks_without_payer: string[];
         };
@@ -19028,7 +19032,7 @@ export interface components {
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
-            /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
+            /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
             /** Format: date-time */
             date: string;
@@ -27088,6 +27092,8 @@ export interface components {
         };
         WarrantyBrandConfigDto: {
             dealerNumber?: string;
+            /** @description AUT-4656: one warranty invoice per claim; absent or false = one per payer. */
+            invoicePerClaim?: boolean;
             /** @description In the order of the manufacturer portal. */
             fields: components["schemas"]["WarrantyFieldSettingDto"][];
             shares: components["schemas"]["WarrantySharesDto"];

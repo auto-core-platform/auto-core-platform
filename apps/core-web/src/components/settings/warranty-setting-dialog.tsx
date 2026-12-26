@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useSaveWarrantyBrandSetting, type WarrantyBrandSetting } from '@/api/warranty-brands'
 import { BrandCombobox } from '@/components/BrandCombobox'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
@@ -82,6 +83,13 @@ export function WarrantySettingDialog({ setting, onClose }: Props) {
           value={draft.dealerNumber}
           onChange={(dealerNumber) => patch({ dealerNumber })}
         />
+        <Label className="flex min-h-11 items-center gap-3">
+          <Checkbox
+            checked={draft.invoicePerClaim}
+            onCheckedChange={(checked) => patch({ invoicePerClaim: checked === true })}
+          />
+          {t('finance.warranty.invoicePerClaim')}
+        </Label>
         <WarrantySettingFields fields={draft.fields} onChange={(fields) => patch({ fields })} />
         <div className="grid gap-3 sm:grid-cols-3">
           {AMOUNT_KEYS.map((key) => (

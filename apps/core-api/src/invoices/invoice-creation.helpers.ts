@@ -50,6 +50,7 @@ import {
   type BillingOrder,
 } from './invoice-billing-rounds.helpers.js';
 import { orderPayerOf, orderPayerRecordOf } from './payer/order-payer.js';
+import { claimsOfInvoiceLines, withClaimLinks } from './invoice-claim-links.js';
 
 export const DEFAULT_DUE_DAYS = 14;
 
@@ -376,6 +377,7 @@ export async function findWorkshopOrderForDraftInvoice(
           status: true,
           cost_bearer: true,
           customer_id: true,
+          claim_group: true,
           billing_round: true,
           fully_credited_at: true,
           items: { select: { workshop_task_line_item_id: true } },
@@ -668,6 +670,7 @@ export interface PersistDraftInvoiceParams {
     vehicle_id?: string | null;
     customer?: { show_parts_discount?: boolean } | null;
     bill_to_customer?: { show_parts_discount?: boolean } | null;
+    tasks?: Parameters<typeof claimsOfInvoiceLines>[1]['order']['tasks'];
   };
   itemsData: Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput[];
   totals: InvoiceTotals;
@@ -677,7 +680,8 @@ export interface PersistDraftInvoiceParams {
   split?: {
     costBearer: CostBearer;
     payerCustomerId: string;
-    warrantyClaimId: string | null;
+    /** AUT-4656: set on a per-claim draft, see `CostBearerLineGroup.claimGroup`. */
+    claimGroup: string | null;
   };
 }
 
@@ -714,17 +718,26 @@ export async function persistDraftInvoice(
     throw new NotFoundException('Workshop order site not found');
   }
 
+  const { items, warrantyClaimId } = withClaimLinks(
+    itemsData,
+    await claimsOfInvoiceLines(tx, {
+      tenantId,
+      costBearer: split?.costBearer,
+      splitInvoicing: !!split,
+      order,
+      lineIds: itemsData.map((item) => item.workshop_task_line_item_id),
+    }),
+  );
+
   try {
     const invoice = await tx.invoice.create({
       data: {
         tenant_id: tenantId,
         customer_id: split?.payerCustomerId ?? orderPayerOf(order).customerId!,
         ...(split
-          ? {
-              cost_bearer: split.costBearer,
-              warranty_claim_id: split.warrantyClaimId,
-            }
+          ? { cost_bearer: split.costBearer, claim_group: split.claimGroup }
           : {}),
+        warranty_claim_id: warrantyClaimId,
         vehicle_id: order.vehicle_id,
         workshop_order_id: order.id,
         ...recipientPrintSwitch(order, split?.costBearer),
@@ -739,7 +752,7 @@ export async function persistDraftInvoice(
         total_tax: totals.totalTax,
         total_gross: totals.totalGross,
         items: {
-          create: itemsData,
+          create: items,
         },
       },
       include: {

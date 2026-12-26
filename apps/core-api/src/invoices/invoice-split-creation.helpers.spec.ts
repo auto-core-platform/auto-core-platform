@@ -71,9 +71,38 @@ function setup(opts: {
   order: ReturnType<typeof order>;
   payers?: Array<Record<string, unknown>>;
   shopSupplies?: boolean;
+  /** Order line id to the claim whose claim lines hold it. */
+  claimLines?: Record<string, string>;
+  invoicePerClaim?: boolean;
 }) {
   let seq = 0;
   const tx = {
+    warrantyClaimLine: {
+      findMany: jest.fn(
+        async ({
+          where,
+        }: {
+          where: { workshop_task_line_item_id: { in: string[] } };
+        }) =>
+          where.workshop_task_line_item_id.in.flatMap((id) => {
+            const claimId = opts.claimLines?.[id];
+            return claimId
+              ? [
+                  {
+                    workshop_task_line_item_id: id,
+                    warranty_claim_id: claimId,
+                    warranty_claim: { status: 'DRAFT' },
+                  },
+                ]
+              : [];
+          }),
+      ),
+    },
+    warrantyBrandSetting: {
+      findFirst: jest.fn().mockResolvedValue({
+        config: { invoicePerClaim: opts.invoicePerClaim === true },
+      }),
+    },
     workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
     $queryRaw: jest.fn().mockResolvedValue([]),
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(opts.order) },
@@ -141,6 +170,51 @@ describe('executeCreateDraftInvoice split invoicing (AUT-640)', () => {
     labor_price_group: null,
   };
 
+  it.each([
+    [false, [['claim-1', 'claim-2']]],
+    [true, [['claim-1'], ['claim-2']]],
+  ])(
+    'flag ON: two claims of one payer, one invoice per claim %s (AUT-4656)',
+    async (invoicePerClaim, expected) => {
+      const task = (id: string, lineId: string) => ({
+        id,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        cost_bearer: CostBearer.WARRANTY,
+        warranty_claim_id: null,
+        line_items: [lineItem(lineId)],
+      });
+      const { tx, run } = setup({
+        splitEnabled: true,
+        order: order({ tasks: [task('t1', 'a1'), task('t2', 'b1')] }),
+        payers: [warrantyPayer],
+        claimLines: { a1: 'claim-1', b1: 'claim-2' },
+        invoicePerClaim,
+      });
+
+      await run();
+
+      const created = tx.invoice.create.mock.calls.map(
+        ([arg]) =>
+          arg.data as unknown as {
+            warranty_claim_id: string | null;
+            claim_group: string | null;
+            items: { create: Array<{ warranty_claim_id: string }> };
+          },
+      );
+      expect(
+        created.map((c) => c.items.create.map((i) => i.warranty_claim_id)),
+      ).toEqual(expected);
+      expect(created.map((c) => [c.warranty_claim_id, c.claim_group])).toEqual(
+        invoicePerClaim
+          ? [
+              ['claim-1', 'claim-1'],
+              ['claim-2', 'claim-2'],
+            ]
+          : [[null, null]],
+      );
+    },
+  );
+
   it('flag ON: customer + warranty + internal lines make 2 invoices and an internal summary', async () => {
     const wo = order({
       tasks: [
@@ -171,6 +245,7 @@ describe('executeCreateDraftInvoice split invoicing (AUT-640)', () => {
       splitEnabled: true,
       order: wo,
       payers: [warrantyPayer],
+      claimLines: { b1: 'claim-1' },
     });
 
     const result = (await run()) as Awaited<ReturnType<typeof run>> & {
