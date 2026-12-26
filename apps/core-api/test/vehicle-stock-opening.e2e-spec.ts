@@ -9,12 +9,16 @@ import {
 } from './helpers/vehicle-stock-suite.js';
 import { createMemberBearer } from './tenant-test-utils.js';
 import { closeFinancePeriod } from './accounting-export-test-utils.js';
-import { todayInViennaYmd } from '../src/vehicle/vehicle-valuation.util.js';
 
 const DAY_MS = 86_400_000;
-// The app counts Austrian business days: the UTC date is one day behind between midnight in Vienna and in UTC.
+const viennaDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Vienna',
+});
+// The app counts days in Vienna, which is a day ahead of UTC just after midnight.
 const daysAgo = (days: number) =>
-  todayInViennaYmd(new Date(Date.now() - days * DAY_MS));
+  new Date(Date.parse(viennaDay.format(new Date())) - days * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
 
 const STOCK_HEADERS = [
   'external_id',
