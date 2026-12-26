@@ -2337,6 +2337,13 @@
       "sourceFile": "api/hr-leave-year-end.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server refuses a second undo and restores the minutes in the same transaction."
+    },
+    {
+      "operationId": "inventory.item.changeLifecycle",
+      "owningHook": "useChangeInventoryLifecycle",
+      "sourceFile": "api/inventory-lifecycle.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deactivate, reactivate and delete change what may be ordered or remove the part; the server may refuse a delete because of bookings or orders."
     }
   ]
 }

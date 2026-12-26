@@ -25,6 +25,7 @@ export function useInventoryLifecycle(itemId: string, enabled: boolean) {
 export function useChangeInventoryLifecycle() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...inventoryKeys.all, 'lifecycle'],
     mutationFn: async ({ itemId, change }: { itemId: string; change: InventoryLifecycleChange }) => {
       const response =
         change === 'delete'
