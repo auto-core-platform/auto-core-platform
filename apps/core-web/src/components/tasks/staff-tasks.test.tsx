@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role as FixtureRole) }))
+vi.mock('@/api/staff-task-result', () => ({ useStaffTaskResult: () => ({ mutateAsync: mocks.result, isPending: false }) }))
 vi.mock('@/api/staff-tasks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/staff-tasks')>()),
   useMyStaffTasks: () => mocks.mine,
@@ -38,7 +39,6 @@ vi.mock('@/api/staff-tasks', async (importOriginal) => ({
   }),
   useCreateStaffTask: () => ({ mutateAsync: mocks.create, isPending: false }),
   useTakeStaffTask: () => ({ mutateAsync: mocks.take }),
-  useStaffTaskResult: () => ({ mutateAsync: mocks.result, isPending: false }),
   useAssignStaffTask: () => ({ mutateAsync: mocks.assign, isPending: false }),
   useReadStaffTaskNotices: () => ({ mutate: mocks.read }),
 }))

@@ -424,6 +424,7 @@ describe('Tasks and callbacks for colleagues (AUT-4521, e2e)', () => {
       site_id: branch.id,
       customer_id: customer.id,
       due_on: new Date(`${today()}T00:00:00.000Z`),
+      assignee_role: 'SALES' as const,
     };
     await prisma.staffTask.create({
       data: {
@@ -434,7 +435,7 @@ describe('Tasks and callbacks for colleagues (AUT-4521, e2e)', () => {
       },
     });
     const open = await prisma.staffTask.create({
-      data: { ...base, text: 'Offen in der Filiale', assignee_role: 'SALES' },
+      data: { ...base, text: 'Offen in der Filiale' },
     });
 
     const history = await get(

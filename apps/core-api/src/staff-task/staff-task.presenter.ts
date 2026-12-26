@@ -27,6 +27,23 @@ export type PresentContext = {
   clockFor: (timeZone: string) => SiteClock;
 };
 
+/** What this caller may do with the task; nothing once it is done. */
+function callerRights(task: TaskRow, context: PresentContext) {
+  const open = task.status === 'OPEN';
+  const caller = {
+    memberId: context.viewerMemberId,
+    role: context.viewerRole,
+  };
+  return {
+    can_work: open && canWorkTask(task, caller),
+    can_reassign: open && canReassignTask(task, caller),
+    can_take:
+      open &&
+      !task.assignee_member_id &&
+      task.assignee_role === context.viewerRole,
+  };
+}
+
 /** The task as one caller sees it: links without the right to see them are only counted. */
 export function presentTask(
   task: TaskRow,
@@ -48,11 +65,6 @@ export function presentTask(
     ? lookupLink(context.links, 'customer', task.customer_id)
     : undefined;
   const dueOn = toDayString(task.due_on);
-  const open = task.status === 'OPEN';
-  const caller = {
-    memberId: context.viewerMemberId,
-    role: context.viewerRole,
-  };
   return {
     id: task.id,
     kind: task.kind,
@@ -68,14 +80,9 @@ export function presentTask(
     assignee_member_id: task.assignee_member_id,
     assignee_name: member?.name ?? null,
     assignee_role: task.assignee_role,
-    can_work: open && canWorkTask(task, caller),
-    can_reassign: open && canReassignTask(task, caller),
+    ...callerRights(task, context),
     other_site_name:
       task.site_id === context.viewerSiteId ? null : task.site.name,
-    can_take:
-      open &&
-      !task.assignee_member_id &&
-      task.assignee_role === context.viewerRole,
     links,
     hidden_links: hidden,
     phone: task.kind === 'CALLBACK' ? (customer?.phone ?? null) : null,
@@ -84,7 +91,8 @@ export function presentTask(
     is_new:
       !!context.viewerMemberId &&
       task.unread_member_ids.includes(context.viewerMemberId),
-    away_reason: open ? awayReason(member, task.site_id) : null,
+    away_reason:
+      task.status === 'OPEN' ? awayReason(member, task.site_id) : null,
   };
 }
 
