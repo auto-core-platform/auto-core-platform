@@ -54,7 +54,8 @@ function InventoryLedgerHeaderActions({
   if (!item) return null
 
   return (
-    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+      <div className="grid grid-flow-col auto-cols-fr gap-2 empty:hidden sm:contents">
       {canManage ? (
         <>
       <Button
@@ -99,10 +100,11 @@ function InventoryLedgerHeaderActions({
         {t('actions.edit')}
       </Button>
       ) : null}
+      </div>
       <Button
         variant="outline"
         size="sm"
-        className="max-sm:col-span-2 max-sm:min-h-11 max-sm:px-2"
+        className="max-sm:min-h-11 max-sm:px-2"
         data-action-id={ENTITY_ACTION_IDS.inventoryItemPrintLabel}
         onClick={onPrintLabel}
       >
