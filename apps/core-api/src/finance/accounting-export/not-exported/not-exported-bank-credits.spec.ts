@@ -74,14 +74,17 @@ describe('bank credits that are not exported', () => {
     ]);
   });
 
-  it('lists nothing for an open credit, which stays as difference', async () => {
-    const open = scope([credit('a', { status: 'UNMATCHED' })]);
+  it.each(['UNMATCHED', 'MATCHED'])(
+    'lists nothing for a %s credit with nothing booked, which stays as difference',
+    async (status) => {
+      const open = scope([credit('a', { status })]);
 
-    expect(await loadBankCreditItems(open)).toEqual([]);
-    expect(buildControlSums(await loadBankCredits(open))).toEqual([
-      expect.objectContaining({ received: '100.00', difference: '100.00' }),
-    ]);
-  });
+      expect(await loadBankCreditItems(open)).toEqual([]);
+      expect(buildControlSums(await loadBankCredits(open))).toEqual([
+        expect.objectContaining({ received: '100.00', difference: '100.00' }),
+      ]);
+    },
+  );
 
   it('leaves out a credit that a return debit took back', async () => {
     const returned = scope([credit('a', { status: 'IGNORED' })], {

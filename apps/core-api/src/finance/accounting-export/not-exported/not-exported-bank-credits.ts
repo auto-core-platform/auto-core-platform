@@ -124,8 +124,10 @@ function notExportedPart(
     };
   }
   const rest = row.amount.minus(settled);
-  if (row.status === 'UNMATCHED' || rest.lte(0)) return null;
   const ignored = row.status === 'IGNORED';
+  // A rest exists only next to a booked part; a credit with nothing booked stays as difference.
+  const open = row.status === 'UNMATCHED' || (!ignored && !row.payments.length);
+  if (open || rest.lte(0)) return null;
   return {
     id: row.id,
     kind: ignored ? 'IGNORED_CREDIT' : 'OVERPAYMENT_REST',
