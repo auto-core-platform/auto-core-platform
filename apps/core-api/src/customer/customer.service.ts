@@ -51,7 +51,6 @@ import {
   customerHistoryWrite,
 } from './customer-field-changes.js';
 import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
-import { mapEmailTaken } from './customer-email-taken.js';
 import { customerNotFound } from './customer-not-found.js';
 import {
   assertCustomerAddressOnUpdate,
@@ -440,32 +439,26 @@ export class CustomerService {
         : undefined;
 
     const restCreateDto = omitCustomFields(createCustomerDto);
-    const created = await mapEmailTaken(
-      () =>
-        this.prisma.customer.create({
-          data: withPhoneDigits({
-            ...restCreateDto,
-            parts_price_group_id: partsPriceGroupId,
-            // Both names are optional in the DTO; a company customer may have none, the column is NOT NULL.
-            first_name: createCustomerDto.first_name ?? '',
-            last_name: createCustomerDto.last_name ?? '',
-            address_country: country,
-            ...(createCustomerDto.vat_id !== undefined
-              ? { vat_id: normalizedVatId }
-              : {}),
-            ...(createCustomerDto.block_level === CustomerBlockLevel.NONE
-              ? { block_reason: null }
-              : {}),
-            ...(validatedCustomFields !== undefined
-              ? { custom_fields: validatedCustomFields }
-              : {}),
-            tenant_id: tenantId,
-          }),
-        }),
-      this.prisma,
-      tenantId,
-      createCustomerDto.email,
-    );
+    const created = await this.prisma.customer.create({
+      data: withPhoneDigits({
+        ...restCreateDto,
+        parts_price_group_id: partsPriceGroupId,
+        // Both names are optional in the DTO; a company customer may have none, the column is NOT NULL.
+        first_name: createCustomerDto.first_name ?? '',
+        last_name: createCustomerDto.last_name ?? '',
+        address_country: country,
+        ...(createCustomerDto.vat_id !== undefined
+          ? { vat_id: normalizedVatId }
+          : {}),
+        ...(createCustomerDto.block_level === CustomerBlockLevel.NONE
+          ? { block_reason: null }
+          : {}),
+        ...(validatedCustomFields !== undefined
+          ? { custom_fields: validatedCustomFields }
+          : {}),
+        tenant_id: tenantId,
+      }),
+    });
     return this.maskCustomerCustomFields(created);
   }
 
@@ -697,18 +690,11 @@ export class CustomerService {
         ),
       );
 
-    const updated = await mapEmailTaken(
-      () =>
-        this.writeLocked(id, tenantId, {
-          customFields: customFieldsIncoming,
-          expected: updateCustomerDto.expected_values,
-          buildData,
-        }),
-      this.prisma,
-      tenantId,
-      updateCustomerDto.email,
-      id,
-    );
+    const updated = await this.writeLocked(id, tenantId, {
+      customFields: customFieldsIncoming,
+      expected: updateCustomerDto.expected_values,
+      buildData,
+    });
     return this.maskCustomerCustomFields(updated);
   }
 

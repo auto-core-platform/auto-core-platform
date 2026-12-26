@@ -110,31 +110,34 @@ export async function seedCustomersAndVehicles(
   console.log('Seeding Customers and Vehicles...');
 
   const createdCustomers = await Promise.all(
-    SAMPLE_CUSTOMERS_DATA.map((customer) =>
-      prisma.customer.upsert({
-        where: {
-          tenant_id_email: { tenant_id: tenantId, email: customer.email },
-        },
-        update: withPhoneDigits({
-          first_name: customer.first_name,
-          last_name: customer.last_name,
-          phone: customer.phone,
-          address_street: customer.address_street,
-          address_city: customer.address_city,
-          address_zip: customer.address_zip,
-        }),
-        create: withPhoneDigits({
-          tenant_id: tenantId,
-          first_name: customer.first_name,
-          last_name: customer.last_name,
-          email: customer.email,
-          phone: customer.phone,
-          address_street: customer.address_street,
-          address_city: customer.address_city,
-          address_zip: customer.address_zip,
-        }),
-      }),
-    ),
+    SAMPLE_CUSTOMERS_DATA.map(async (customer) => {
+      const fields = {
+        first_name: customer.first_name,
+        last_name: customer.last_name,
+        phone: customer.phone,
+        address_street: customer.address_street,
+        address_city: customer.address_city,
+        address_zip: customer.address_zip,
+      };
+      // The e-mail is not unique (AUT-4311): the seed owns the oldest customer with its sample address.
+      const seeded = await prisma.customer.findFirst({
+        where: { tenant_id: tenantId, email: customer.email },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      });
+      return seeded
+        ? prisma.customer.update({
+            where: { id: seeded.id },
+            data: withPhoneDigits(fields),
+          })
+        : prisma.customer.create({
+            data: withPhoneDigits({
+              ...fields,
+              tenant_id: tenantId,
+              email: customer.email,
+            }),
+          });
+    }),
   );
 
   let vehicleCount = 0;

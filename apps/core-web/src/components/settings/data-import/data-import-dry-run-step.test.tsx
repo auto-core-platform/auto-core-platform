@@ -161,6 +161,21 @@ describe('DataImportDryRunStep opening stock of another date (AUT-4482)', () => 
     await changeUiLanguage('de')
   })
 
+  it.each([
+    ['de', 'Gemeinsame E-Mail: 3'],
+    ['en', 'Shared email: 3'],
+  ] as const)('WHEN rows share an e-mail THEN the summary counts them in %s (AUT-4311)', async (locale, text) => {
+    await changeUiLanguage(locale)
+    renderTotals({ shared_email: 3 })
+    expect(screen.getByText(text)).toBeInTheDocument()
+    await changeUiLanguage('de')
+  })
+
+  it('WHEN no row shares an e-mail THEN the summary has no such badge (AUT-4311)', () => {
+    renderTotals({ shared_email: 0 })
+    expect(screen.queryByText(/Gemeinsame E-Mail/)).toBeNull()
+  })
+
   it('WHEN no row is refused for an earlier opening THEN the summary has no such line', () => {
     renderTotals({})
     expect(screen.queryByTestId('opening-other-date')).toBeNull()

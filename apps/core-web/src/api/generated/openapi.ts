@@ -2860,7 +2860,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Existing customers with the same phone number (any spelling) or UID */
+        /** Existing customers with the same phone number (any spelling), UID or e-mail */
         get: operations["CustomerController_duplicateCheck"];
         put?: never;
         post?: never;
@@ -15998,6 +15998,8 @@ export interface components {
             /** Format: uuid */
             warehouseRootId?: string;
             lines: components["schemas"]["DirectReceiptLineDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         DirectReceiptOrderDto: {
             id: string;
@@ -16032,6 +16034,8 @@ export interface components {
             vendorId: string;
             /** @description Items to include in the purchase order. May be empty: an empty DRAFT is filled in the detail; sending and receiving stay blocked until a line exists. */
             items: components["schemas"]["PurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         VendorContactResponseDto: {
             name: string;
@@ -16342,6 +16346,8 @@ export interface components {
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
             items: components["schemas"]["PurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         UpdatePurchaseOrderItemDto: {
             /**
@@ -17300,6 +17306,8 @@ export interface components {
              */
             purchaseOrderId?: string;
             items: components["schemas"]["OrderRequisitionShortageItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         RequisitionPurchaseOrderItemDto: {
             /** Format: uuid */
@@ -17314,6 +17322,8 @@ export interface components {
             /** Format: uuid */
             vendorId: string;
             items: components["schemas"]["RequisitionPurchaseOrderItemDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         LegalEntitySellerReadinessDto: {
             is_ready: boolean;
@@ -19144,7 +19154,7 @@ export interface components {
             display_name: string;
             phone: string | null;
             vat_id: string | null;
-            match_reasons: ("phone" | "vat_id")[];
+            match_reasons: ("email" | "phone" | "vat_id")[];
         };
         CustomerDuplicateCheckResponseDto: {
             data: components["schemas"]["CustomerDuplicateDto"][];
@@ -21440,6 +21450,8 @@ export interface components {
         CreateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Labor line: quantity is hours. Ignored for a line with a catalog_item_id. */
+            is_labor?: boolean;
             /** @description Line description; trimmed, must not be blank. */
             description: string;
             /** @description Quantity, must be greater than 0. */
@@ -21469,6 +21481,8 @@ export interface components {
         SalesOrderItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
+            /** @description Labor line: quantity is hours. */
+            is_labor: boolean;
             catalog_item?: components["schemas"]["CatalogItemResponseDto"] | null;
             description: string;
             /** @example 1.00 */
@@ -21545,6 +21559,8 @@ export interface components {
         UpdateSalesOrderItemDto: {
             /** Format: uuid */
             catalog_item_id?: string;
+            /** @description Labor line: quantity is hours. Ignored for a line with a catalog_item_id. */
+            is_labor?: boolean;
             /** @description Line description; trimmed, must not be blank. */
             description: string;
             /** @description Quantity, must be greater than 0. */
@@ -21625,6 +21641,8 @@ export interface components {
         CreateCounterSupplierOrderDto: {
             vendorId: string;
             lines: components["schemas"]["CounterOrderLineDto"][];
+            /** @description The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED). */
+            confirmOtherBrands?: boolean;
         };
         CounterSupplierOrderResultDto: {
             purchaseOrderId: string;
@@ -25898,6 +25916,8 @@ export interface components {
             vehicleLabel: string;
             /** @enum {string|null} */
             returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            /** @description Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240) */
+            correctByHand: boolean;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
             bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
         };
@@ -25922,6 +25942,8 @@ export interface components {
         UpsertVehicleSaleTradeInDto: {
             /** @description Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price. */
             allowance: number;
+            /** @description AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE. */
+            actual_value?: number;
             /** @description VIN of the trade-in vehicle (17 characters). */
             vin: string;
             make: string;
@@ -25997,7 +26019,7 @@ export interface components {
             /** @enum {string} */
             sale_status: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
             /** @enum {string|null} */
-            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | null;
+            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT" | null;
             invoice_number: string | null;
             /** @description Still open on the invoice; null for a draft. */
             open_amount: string | null;
@@ -29155,6 +29177,8 @@ export interface components {
             legal_hold: boolean;
             /** Format: uuid */
             bill_to_customer_id: string | null;
+            /** Format: date */
+            due_date: string | null;
             source_system: string;
             payload_sha256: string;
             file_sha256: string | null;
@@ -31608,6 +31632,8 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            /** @description Customer dry run: rows whose e-mail another customer uses too; they keep it. */
+            shared_email?: number;
             price_below_cost?: number;
             price_no_markup?: number;
             /** @description Supplier price list dry run: updated rows that change only the supplier's article, not the part's price. */
@@ -40153,6 +40179,10 @@ export interface operations {
     CustomerController_duplicateCheck: {
         parameters: {
             query?: {
+                /** @description E-mail, case is ignored */
+                email?: string;
+                /** @description Customer to leave out (the edited one) */
+                exclude_id?: string;
                 /** @description Phone number in any spelling */
                 phone?: string;
                 /** @description UID, spaces and case are ignored */

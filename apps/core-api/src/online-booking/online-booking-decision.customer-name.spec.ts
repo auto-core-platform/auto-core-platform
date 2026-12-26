@@ -127,9 +127,11 @@ describe('OnlineBookingDecisionService.accept company country (AUT-4404)', () =>
 describe('OnlineBookingDecisionService.accept email case (AUT-2370)', () => {
   it('reuses the customer whose stored email differs only in case and creates no duplicate', async () => {
     const { service, tx } = setup('Max Muster', 'max@example.at');
-    tx.customer.findFirst.mockResolvedValue({ id: 'cust-existing' });
+    tx.customer.findMany.mockResolvedValue([
+      { id: 'cust-existing', first_name: 'Max', last_name: 'Muster' },
+    ]);
     await service.accept('r-1', {}, NOW).catch(() => undefined);
-    expect(tx.customer.findFirst).toHaveBeenCalledWith(
+    expect(tx.customer.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           tenant_id: 't-1',

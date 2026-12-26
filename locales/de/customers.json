@@ -341,7 +341,7 @@
       "open": "Diesen Kunden öffnen",
       "createAnyway": "Trotzdem neu anlegen"
     },
-    "openExisting": "Kunden öffnen",
+    "emailUsedBy": "Adresse schon bei {{name}}",
     "moreDetails": "Weitere Angaben",
     "requiredHint": "* Pflichtfeld",
     "errors": {

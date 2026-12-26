@@ -1,5 +1,10 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { PaymentMethod, PaymentStatus, Prisma } from '@prisma/client';
+import {
+  PaymentMethod,
+  PaymentStatus,
+  Prisma,
+  VehiclePurchaseStatus,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   computeInvoiceBalance,
@@ -12,6 +17,12 @@ import {
   bankPaidException,
   findBankPayment,
 } from './loan/vehicle-bank-payment.queries.js';
+import {
+  isSoldSinceReceipt,
+  releaseActualValue,
+  tradeInExcess,
+} from './trade-in-actual-value.js';
+import { VehicleLedgerService } from './vehicle-ledger.service.js';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -40,8 +51,8 @@ const BLOCKED_MESSAGES: Record<VehicleSaleTradeInReturnBlockedCode, string> = {
 };
 
 /**
- * AUT-4418: what happens to the traded-in car when its sale is taken back. Keeping it changes nothing:
- * the purchase stays and the full credit note leaves its value as customer credit. Returning it cancels
+ * AUT-4418: what happens to the traded-in car when its sale is taken back. Keeping it leaves the purchase,
+ * and the full credit note leaves its value as customer credit; an actual value is dropped (AUT-4240). Returning it cancels
  * the purchase and takes the trade-in part payment back, so the value is not owed as money as well.
  */
 @Injectable()
@@ -49,6 +60,7 @@ export class VehicleSaleTradeInReturnService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly purchases: VehiclePurchaseReversalService,
+    private readonly ledger: VehicleLedgerService,
   ) {}
 
   /** The traded-in car as the take-back dialog shows it; null for a sale without trade-in. */
@@ -69,12 +81,38 @@ export class VehicleSaleTradeInReturnService {
     return {
       vehicleLabel: `${purchase.year} ${purchase.make} ${purchase.model}`,
       returnBlockedCode,
+      // AUT-4240: the car was sold on the split purchase price, which keeping it cannot repair.
+      correctByHand:
+        purchase.status === VehiclePurchaseStatus.RECEIVED &&
+        Boolean(purchase.trade_in_actual_value) &&
+        (await isSoldSinceReceipt(db, tenantId, purchase)),
       ...(returnBlockedCode === 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID'
         ? {
             bankPayment: await findBankPayment(db, tenantId, purchase.id),
           }
         : {}),
     };
+  }
+
+  /**
+   * AUT-4240: the sale whose price the excess reduced is taken back, so the kept car cost the agreed amount.
+   * Returns the excess that stays booked apart because the car is already sold.
+   */
+  async keepCarTx(
+    tx: Prisma.TransactionClient,
+    sale: TradeInSale,
+    tenantId: string,
+    siteIds: string[],
+  ): Promise<Prisma.Decimal | null> {
+    if (!sale.trade_in_purchase_id) return null;
+    const purchase = await this.loadPurchase(tx, sale, tenantId, siteIds);
+    const released = await releaseActualValue(
+      tx,
+      this.ledger,
+      tenantId,
+      purchase,
+    );
+    return released ? null : tradeInExcess(purchase);
   }
 
   /**

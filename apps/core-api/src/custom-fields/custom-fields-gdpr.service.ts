@@ -613,6 +613,7 @@ export class CustomFieldsGdprService {
           tenantId,
           customerId,
           locked?.email ?? null,
+          existing,
         );
         await anonymizeImportRows(tx, tenantId, customerId);
         await anonymizeVehicleOrderTexts(tx, tenantId, customerId);

@@ -100,3 +100,58 @@ describe('VehicleSaleTradeInSection unsaved state', () => {
     expect(ref.current?.unsaved()).toEqual(clean)
   })
 })
+
+describe('VehicleSaleTradeInSection actual value (AUT-4240)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const label = deVehicleStock.sale.tradeIn.actualValueLabel
+  const renderAt = (purchase: Parameters<typeof VehicleSaleTradeInSection>[0]['purchase'] = stored) => {
+    const ref = createRef<VehicleSaleTradeInHandle>()
+    render(
+      <VehicleSaleTradeInSection ref={ref} saleId="sale-1" salePrice={14990} purchase={purchase} editable actualValueApplies customer={null} />,
+    )
+    return ref
+  }
+
+  it('prefills the allowance, follows it and has nothing to save', async () => {
+    const ref = renderAt()
+
+    expect(screen.getByLabelText(label)).toHaveValue('5.000,00')
+    expect(ref.current?.unsaved()).toEqual(clean)
+    fireEvent.change(input('allowanceLabel'), { target: { value: '4500' } })
+    expect(screen.getByLabelText(label)).toHaveValue('4.500,00')
+  })
+
+  it('saves a lower actual value and leaves the amount due as it is', async () => {
+    upsert.mockResolvedValue({ trade_in_purchase: stored })
+    const ref = renderAt()
+
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '4000' } })
+    await act(() => ref.current!.flush())
+
+    expect(upsert).toHaveBeenCalledWith({ id: 'sale-1', data: expect.objectContaining({ allowance: 5000, actual_value: 4000 }) })
+    expect(screen.getByText(/9\.990,00/)).toBeInTheDocument()
+  })
+
+  it('refuses an actual value above the allowance', async () => {
+    const ref = renderAt()
+
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '5001' } })
+
+    expect(screen.getByText(deVehicleStock.sale.tradeIn.actualValueInvalid)).toBeInTheDocument()
+    await expect(act(() => ref.current!.flush())).rejects.toThrow(deVehicleStock.sale.tradeIn.actualValueInvalid)
+    expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it('shows the stored value', () => {
+    renderAt({ ...stored, trade_in_actual_value: '4000.00' })
+
+    expect(screen.getByLabelText(label)).toHaveValue('4.000,00')
+  })
+
+  it('has no field without the flag (DE)', () => {
+    renderStored()
+
+    expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
+  })
+})

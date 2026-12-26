@@ -29,6 +29,7 @@ import { CustomerBillToField } from './CustomerBillToField'
 import { CustomerContactPerson } from './CustomerContactPerson'
 import { CustomerEmailConfirmation } from './CustomerEmailConfirmation'
 import type { CustomerDetailResponse } from './customer-detail-model'
+import { CustomerSharedEmailHint } from '@/components/customers/CustomerSharedEmailHint'
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
 import { describeAddressFieldError } from './customer-address-error'
 import { CustomerAddressBlockEditor } from './CustomerAddressBlockEditor'
@@ -221,6 +222,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               ariaLabel={t('detail.aria.email')}
               readOnly={readOnly}
             />
+            <CustomerSharedEmailHint email={customer.email ?? ''} excludeId={customer.id} />
             <CustomerEmailConfirmation key={customer.id} customer={customer} />
           </div>
         </div>

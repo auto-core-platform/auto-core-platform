@@ -1,4 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
+import { CUSTOMER_EMAIL_IN_USE } from './customer-import.email-match.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import { extractCustomFieldMappings } from './import-custom-fields.util.js';
 import type { ImportJobTotals } from './import.types.js';
@@ -29,6 +30,15 @@ export function countPriceCheck(totals: ImportJobTotals, check: unknown): void {
   }
 }
 
+export function countSharedEmail(
+  totals: ImportJobTotals,
+  row: DryRunTotalsRow,
+): void {
+  if (row.warnings?.some((w) => w.code === CUSTOMER_EMAIL_IN_USE)) {
+    totals.shared_email = (totals.shared_email ?? 0) + 1;
+  }
+}
+
 export function countSupplierOfferOnly(
   totals: ImportJobTotals,
   row: DryRunTotalsRow,
@@ -42,13 +52,17 @@ export function countSupplierOfferOnly(
 }
 
 /**
- * The dry run's loss row counts. Apply totals start over, but a retry needs the same
- * confirmation, so every rebuild of the totals carries them along.
+ * The dry run's loss and shared e-mail row counts. Apply totals start over, but a retry needs the
+ * same confirmation and the report keeps the count, so every rebuild of the totals carries them along.
  */
 export function priceLossTotals(
   totals: ImportJobTotals | null | undefined,
-): Pick<ImportJobTotals, 'price_below_cost' | 'price_no_markup'> {
+): Pick<
+  ImportJobTotals,
+  'price_below_cost' | 'price_no_markup' | 'shared_email'
+> {
   return {
+    ...(totals?.shared_email ? { shared_email: totals.shared_email } : {}),
     ...(totals?.price_below_cost
       ? { price_below_cost: totals.price_below_cost }
       : {}),
@@ -127,6 +141,7 @@ export function computeDryRunTotals(
     countAction(totals, row.action);
     countPriceCheck(totals, row.normalized?.price_check);
     countSupplierOfferOnly(totals, row);
+    countSharedEmail(totals, row);
     if (isPriceJumpFlagged(row)) {
       totals.flagged_jumps = (totals.flagged_jumps ?? 0) + 1;
     }

@@ -4,6 +4,11 @@ import {
   MIGRATION_CSV_FILE_SPECS,
   expectedHeadersForFile,
 } from './migration-csv-dictionary.js';
+import { serializeCsv } from './csv-parse.util.js';
+import { legacyDocRecord } from './legacy-document-import.fixture.js';
+import { validateMigrationCsvFile } from './migration-csv-file.validation.js';
+import { sha256Buffer } from './migration-csv-parse.util.js';
+import type { MigrationValidationIssue } from './migration-manifest.types.js';
 
 const specDir = join(
   process.cwd(),
@@ -86,5 +91,45 @@ describe('migration-csv-dictionary vs normative specs', () => {
       'legacy_document_lines.csv'
     ].columns.find((column) => column.name === 'line_type');
     expect(lineType?.enumValues).toContain('EXTERNAL_SERVICE');
+  });
+});
+
+describe('legacy_documents.csv due_date column (AUT-4370)', () => {
+  const headers = expectedHeadersForFile('legacy_documents.csv');
+  const validate = (columns: string[], cells: Record<string, string> = {}) => {
+    const record: Record<string, string> = {
+      ...legacyDocRecord(),
+      ...cells,
+    };
+    const csv = Buffer.from(
+      serializeCsv(columns, [columns.map((h) => record[h] ?? '')], ','),
+      'utf8',
+    );
+    const issues: MigrationValidationIssue[] = [];
+    validateMigrationCsvFile(
+      'legacy_documents.csv',
+      csv,
+      {
+        name: 'legacy_documents.csv',
+        sha256: sha256Buffer(csv),
+        row_count: 1,
+      },
+      issues,
+    );
+    return issues;
+  };
+  const withoutColumn = headers.filter((h) => h !== 'due_date');
+
+  it('accepts a file with and without the column', () => {
+    expect(validate(headers, { due_date: '2026-10-14' })).toEqual([]);
+    expect(validate(headers, { due_date: '' })).toEqual([]);
+    expect(validate(withoutColumn)).toEqual([]);
+  });
+
+  it('checks the value as a date and the column position', () => {
+    expect(validate(headers, { due_date: '14.10.2026' })).toEqual([
+      expect.objectContaining({ field: 'due_date' }),
+    ]);
+    expect(validate([...withoutColumn, 'due_date'])).not.toEqual([]);
   });
 });

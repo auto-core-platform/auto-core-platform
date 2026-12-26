@@ -15,8 +15,8 @@ import { teardownTestApp } from './test-lifecycle.js';
 
 jest.setTimeout(30000);
 
-/** AUT-1238: a duplicate email answers CUSTOMER_EMAIL_TAKEN naming the customer of the same tenant, never PRISMA_P2002. */
-describe('Customer email already taken (e2e)', () => {
+/** AUT-4311: several customers of a tenant may share an e-mail; lookups never pick one silently or cross tenants. */
+describe('Customers sharing an e-mail (e2e)', () => {
   let app: INestApplication;
   let prismaA: PrismaService;
   let prismaB: PrismaService;
@@ -67,51 +67,66 @@ describe('Customer email already taken (e2e)', () => {
 
   const EMAIL = 'petra.pendler@example.at';
 
-  it('refuses a second create with the same email and names the existing customer', async () => {
+  const lookup = (token: string, query: Record<string, string>) =>
+    request(app.getHttpServer())
+      .get('/api/customers/duplicate-check')
+      .query(query)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+  const ids = (body: { data: Array<{ id: string }> }) =>
+    body.data.map((hit) => hit.id).sort();
+
+  it('creates and edits onto a used address, and the lookup names the holders of this tenant only', async () => {
     const first = await post(tokenA, {
       first_name: 'Petra',
       last_name: 'Pendler',
       email: EMAIL,
     }).expect(201);
-
     const second = await post(tokenA, {
-      first_name: 'Petra',
+      first_name: 'Paul',
       last_name: 'Pendler',
       email: EMAIL,
-      address_street: 'Hauptstraße 1',
-    }).expect(409);
-
-    expect(second.body.code).toBe('CUSTOMER_EMAIL_TAKEN');
-    expect(second.body.existingCustomerId).toBe(first.body.id);
-    expect(second.body.existingCustomerName).toBe('Petra Pendler');
-    expect(JSON.stringify(second.body)).not.toContain('PRISMA');
-  });
-
-  it('refuses changing a customer to an email another customer holds', async () => {
-    const holder = await post(tokenA, {
-      first_name: 'Holder',
-      last_name: 'Mail',
-      email: 'holder.mail@example.at',
     }).expect(201);
-    const other = await post(tokenA, {
+    const third = await post(tokenA, {
       first_name: 'Other',
       last_name: 'Person',
     }).expect(201);
+    await patch(tokenA, third.body.id as string, { email: EMAIL }).expect(200);
 
-    const response = await patch(tokenA, other.body.id as string, {
-      email: 'holder.mail@example.at',
-    }).expect(409);
-
-    expect(response.body.code).toBe('CUSTOMER_EMAIL_TAKEN');
-    expect(response.body.existingCustomerId).toBe(holder.body.id);
+    const all = await lookup(tokenA, { email: EMAIL.toUpperCase() });
+    expect(ids(all.body)).toEqual(
+      [first.body.id, second.body.id, third.body.id].sort(),
+    );
+    const edited = await lookup(tokenA, {
+      email: EMAIL,
+      exclude_id: third.body.id as string,
+    });
+    expect(ids(edited.body)).toEqual([first.body.id, second.body.id].sort());
+    const otherTenant = await lookup(tokenB, { email: EMAIL });
+    expect(otherTenant.body.data).toEqual([]);
   });
 
-  it('does not report a customer of another tenant: the same email is free there', async () => {
-    const response = await post(tokenB, {
-      first_name: 'Petra',
-      last_name: 'Pendler',
-      email: EMAIL,
+  it('merges one of two customers on an address into the other', async () => {
+    const email = 'merge.familie@example.at';
+    const source = await post(tokenA, {
+      first_name: 'Mia',
+      last_name: 'Merge',
+      email,
     }).expect(201);
-    expect(response.body.tenant_id).toBe(tenantB);
+    const target = await post(tokenA, {
+      first_name: 'Mia',
+      last_name: 'Merge',
+      email,
+    }).expect(201);
+
+    await request(app.getHttpServer())
+      .post(`/api/customers/${source.body.id as string}/merge`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ targetCustomerId: target.body.id as string })
+      .expect(200);
+
+    const left = await lookup(tokenA, { email });
+    expect(ids(left.body)).toEqual([target.body.id]);
   });
 });

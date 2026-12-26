@@ -771,6 +771,7 @@
     "openAria": "Open legacy document {{number}}",
     "priorSystem": "From prior system",
     "date": "Date",
+    "dueDate": "Due date",
     "total": "Gross",
     "retainUntil": "Retain until",
     "legalHold": "Legal hold",

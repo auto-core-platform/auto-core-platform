@@ -167,39 +167,6 @@ for (const viewport of VIEWPORTS) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
     });
 
-    test('WHEN the e-mail is taken THEN the field names the customer with a link, one PATCH, no toast', async ({ page }, testInfo) => {
-      const patches = await mockCustomer(page, {
-        status: 409,
-        body: {
-          code: 'CUSTOMER_EMAIL_TAKEN',
-          message: 'Another customer already uses this email address.',
-          existingCustomerId: 'cust-max',
-          existingCustomerName: 'Max Mustermann',
-        },
-      });
-      const problems = watchForErrors(page);
-      await page.goto(`/customers/${CUSTOMER_ID}`);
-
-      const input = await editEmail(page, 'max@example.at');
-
-      const alert = page.getByRole('alert').filter({ hasText: 'Diese E-Mail gehört bereits zu Max Mustermann.' });
-      await expect(alert).toBeVisible();
-      const link = alert.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
-      await expect(link).toHaveAttribute('href', '/customers/cust-max');
-      await link.scrollIntoViewIfNeeded();
-      await link.click({ trial: true });
-      if (viewport.width === 375) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await expect(input).toHaveValue('max@example.at');
-      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-      expect(patches).toEqual([{ email: 'max@example.at', expected_values: { email: 'klaus@example.at' } }]);
-      expect(problems).toEqual([]);
-      await revealAlert(alert);
-      await testInfo.attach(`customer-inline-email-taken-de-${viewport.name}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    });
-
     test('WHEN the e-mail is "kaputt" THEN the field shows a German error and exactly one PATCH is sent', async ({ page }, testInfo) => {
       const patches = await mockCustomer(page, {
         status: 400,

@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsNotEmpty,
   IsNumber,
@@ -29,6 +30,14 @@ export class CreateSalesOrderItemDto {
   @IsUUID()
   @IsOptional()
   catalog_item_id?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Labor line: quantity is hours. Ignored for a line with a catalog_item_id.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  is_labor?: boolean;
 
   @ApiProperty({ description: 'Line description; trimmed, must not be blank.' })
   @Transform(({ value }: { value: unknown }) =>

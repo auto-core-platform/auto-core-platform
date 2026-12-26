@@ -15,12 +15,13 @@ let hits: Array<ReturnType<typeof part>> | undefined
 let isError = false
 const onPick = vi.fn()
 const onPickFree = vi.fn()
+const onPickLabor = vi.fn()
 
 function open() {
   vi.mocked(inventoryApi.useInventory).mockImplementation(
     () => ({ data: hits && { data: hits }, isError }) as unknown as ReturnType<typeof inventoryApi.useInventory>,
   )
-  const element = () => <SalesOrderItemSearch onPick={onPick} onPickFree={onPickFree} />
+  const element = () => <SalesOrderItemSearch onPick={onPick} onPickFree={onPickFree} onPickLabor={onPickLabor} />
   const view = render(element())
   fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
   return { rerender: () => view.rerender(element()) }
@@ -37,6 +38,7 @@ describe('SalesOrderItemSearch keyboard (AUT-3352)', () => {
     isError = false
     onPick.mockReset()
     onPickFree.mockReset()
+    onPickLabor.mockReset()
   })
 
   it('WHEN hits are listed THEN the first is marked and Enter takes it', () => {
