@@ -55,6 +55,7 @@ export async function loadDunningContext(
 }
 
 export function proposalRowSelect(tenantId: string) {
+  const balance = invoiceBalanceSelect(tenantId);
   return {
     id: true,
     invoice_number: true,
@@ -72,6 +73,18 @@ export function proposalRowSelect(tenantId: string) {
       select: { current_level: true, blocked: true, block_until: true },
     },
     ...invoiceBalanceSelect(tenantId),
+    // AUT-4600: the part of a bank that agreed to pay is not the customer's to be dunned for.
+    payments: {
+      ...balance.payments,
+      select: { ...balance.payments.select, from_financer: true },
+    },
+    vehicle_sale: {
+      select: {
+        financing: {
+          select: { kind: true, state: true, financed_amount: true },
+        },
+      },
+    },
   } satisfies Prisma.InvoiceSelect;
 }
 

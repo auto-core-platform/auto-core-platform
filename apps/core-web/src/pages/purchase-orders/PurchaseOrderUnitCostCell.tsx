@@ -9,15 +9,29 @@ import { getErrorMessage } from "@/lib/error-utils";
 import { parseEuroInput } from "@/lib/euro-input";
 import { formatCurrency } from "@/lib/utils";
 
-export function UnitCostCell({
-  orderId,
-  item,
-  editable,
-}: {
+type UnitCostCellProps = {
   orderId: string;
   item: PurchaseOrderItem;
   editable: boolean;
-}) {
+};
+
+/** A cost taken over without a price on the delivery note stays marked until the supplier bill sets it (AUT-4595). */
+export function UnitCostCell(props: UnitCostCellProps) {
+  const { t } = useTranslation("finance");
+  if (!props.item.cost_estimated) return <UnitCostValue {...props} />;
+  return (
+    <span className="inline-flex flex-col items-end">
+      <UnitCostValue {...props} />
+      <span className="text-xs text-warning">{t("purchaseOrders.withoutOrder.estimated")}</span>
+    </span>
+  );
+}
+
+function UnitCostValue({
+  orderId,
+  item,
+  editable,
+}: UnitCostCellProps) {
   const { t } = useTranslation("finance");
   const updateItem = useUpdatePOItem();
   const [draft, setDraft] = useState<string | null>(null);

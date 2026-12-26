@@ -167,6 +167,19 @@ describe('manual transfer in the payments card (AUT-2640)', () => {
     expect(reverseMutate).toHaveBeenCalledWith({ paymentId: 'm1', reason: 'Falscher Betrag' }, expect.anything())
   })
 
+  it('AUT-4612: books the reversal on the entered day and names that the payment stays', () => {
+    card(withPayments([manual({ bookingDate: '2026-01-28' })], '40.00'), 'ISSUED')
+    fireEvent.click(screen.getByTestId('reverse-transfer'))
+    fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.reason), { target: { value: 'Falsch' } })
+    fireEvent.change(screen.getByLabelText(deFinance.settlement.reversalDate.label), { target: { value: '06.02.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deFinance.settlement.transfer.reverseSubmit }))
+    expect(screen.getByRole('button', { name: deFinance.settlement.reversalDate.hintLabel })).toBeInTheDocument()
+    expect(reverseMutate).toHaveBeenCalledWith(
+      { paymentId: 'm1', reason: 'Falsch', reversalDate: '2026-02-06' },
+      expect.anything(),
+    )
+  })
+
   it('hides the action and the reverse button for a role without bank access', () => {
     currentAccess = accessForRole('SALES')
     card(withPayments([manual()], '40.00'), 'ISSUED')

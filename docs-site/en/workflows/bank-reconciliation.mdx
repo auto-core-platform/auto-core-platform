@@ -38,7 +38,7 @@ In **Search another invoice**, set **Amount (€)** below the transfer to split 
 Filters above the list: **Open**, **Matched**, **Ignored**. **Load more transactions** fetches the next page. Empty lists read **No open bank transactions**, **No matched bank transactions**, or **No ignored bank transactions**.
 
 <Warning>
-**Undo** on **Matched** or **Ignored** stays available after the short toast disappears. The dialog is **Undo allocation?** or **Restore ignored transaction?** Confirm with **Undo**. Success: **Match undone.** or **Ignore undone.** If the booking date falls in a locked fiscal period, the row stays and the toast is **Fiscal period locked.** **Ctrl+Z** or **Cmd+Z** undoes the latest match or ignore, including after you leave **Bank reconciliation** and open it again.
+**Undo** on **Matched** or **Ignored** stays available after the short toast disappears. The dialog is **Undo allocation?** or **Restore ignored transaction?** Confirm with **Undo**. Success: **Match undone.** or **Ignore undone.** A reversal has its own booking day: for a returned direct debit the booking day of the return in the bank statement, otherwise today or the **Reversal date** picked in the dialog (not before the payment). The payment stays unchanged, even when its month is locked. If you then match the same transaction again and its booking day is locked, the new payment is booked on the day of the reversal. If the reversal date itself is locked, the row stays and the toast is **Booking day locked.** **Ctrl+Z** or **Cmd+Z** undoes the latest match or ignore, including after you leave **Bank reconciliation** and open it again.
 </Warning>
 
 <AccordionGroup>

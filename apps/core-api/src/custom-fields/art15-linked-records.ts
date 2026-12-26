@@ -262,6 +262,34 @@ async function fetchVehiclePurchases({
   );
 }
 
+/** Leasing sales the customer drives (AUT-4600): the company bought, so only the driving is theirs. */
+async function fetchLeasingDrives({
+  prisma,
+  tenantId,
+  customerId,
+  siteIds,
+}: Scope) {
+  const rows = await prisma.vehicleSaleFinancing.findMany({
+    where: {
+      tenant_id: tenantId,
+      driver_customer_id: customerId,
+      vehicle_sale: {
+        OR: [{ site_id: { in: siteIds } }, { site_id: null }],
+      },
+    },
+    select: {
+      contract_number: true,
+      contract_ends_on: true,
+      vehicle_sale: { select: { id: true, sale_number: true, status: true } },
+    },
+  });
+  return rows.map(({ vehicle_sale, ...drive }) => ({
+    ...vehicle_sale,
+    ...drive,
+    customer_role: 'DRIVER',
+  }));
+}
+
 function fetchVehicleSales({ prisma, tenantId, customerId, siteIds }: Scope) {
   return prisma.vehicleSale.findMany({
     where: {
@@ -602,6 +630,7 @@ export async function fetchArt15LinkedRecords(
     tyreSetDisposals,
     vehiclePurchases,
     vehicleSales,
+    leasingDrives,
     vehicleReservations,
     vehicleDeposits,
     estimates,
@@ -621,6 +650,7 @@ export async function fetchArt15LinkedRecords(
     fetchTyreSetDisposals(scope),
     fetchVehiclePurchases(scope),
     fetchVehicleSales(scope),
+    fetchLeasingDrives(scope),
     fetchVehicleReservations(scope),
     fetchVehicleDeposits(scope),
     fetchEstimates(scope),
@@ -651,7 +681,7 @@ export async function fetchArt15LinkedRecords(
       confirmation_outbox_id: undefined,
     })),
     vehicle_purchases: vehiclePurchases,
-    vehicle_sales: vehicleSales,
+    vehicle_sales: [...vehicleSales, ...leasingDrives],
     vehicle_reservations: vehicleReservations,
     vehicle_deposits: vehicleDeposits,
     estimates,

@@ -331,6 +331,20 @@
       "serverConfirmedReason": "Goods receipt posts stock ledger entries and recomputes the order status. Quantities stay server-confirmed."
     },
     {
+      "operationId": "purchase-order.direct-receipt",
+      "owningHook": "useCreateDirectReceipt",
+      "sourceFile": "api/direct-receipt.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creates and receives an order in one step: order number, stock ledger entries and job reservation are assigned by the server."
+    },
+    {
+      "operationId": "purchase-order.direct-receipt-check",
+      "owningHook": "useCheckDirectReceipt",
+      "sourceFile": "api/direct-receipt.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Read-only check sent as POST: only the server knows the open orders and booked delivery notes."
+    },
+    {
       "operationId": "parts-requisition.order-shortages",
       "owningHook": "useOrderShortages",
       "sourceFile": "api/parts-requisitions.ts",
@@ -721,6 +735,13 @@
       "owningHook": "useCancelVehicleSale",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
+    },
+    {
+      "operationId": "vehicle-stock.sale.financing",
+      "owningHook": "useSaveVehicleSaleFinancing",
+      "sourceFile": "api/vehicle-sale-financing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Financing changes the invoice recipient and the open amounts of customer and bank; checked and calculated by the server."
     },
     {
       "operationId": "vehicle-stock.sale.trade-in.upsert",

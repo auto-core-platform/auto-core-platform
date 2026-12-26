@@ -191,6 +191,27 @@ describe('addReceiptLines order price (AUT-1535)', () => {
   })
 })
 
+describe('addReceiptLines estimated cost (AUT-4595)', () => {
+  it('leaves the price empty so the bill sets it, without a price check against the estimate', () => {
+    const [line] = addReceiptLines([], 'po-1', [
+      {
+        purchaseOrderId: 'po-1',
+        purchaseOrderNumber: 'PO-2026-0002',
+        catalogItemId: 'cat-1',
+        purchaseOrderItemId: 'poi-1',
+        catalogItemName: 'Hose',
+        quantityPending: 1,
+        lastUnitCost: 8,
+        priceEstimated: true,
+        unit: 'pcs',
+      },
+    ], AT_DEFAULTS)
+    expect(line.orderUnitCost).toBeUndefined()
+    expect(isUnitCostRequired(line)).toBe(true)
+    expect(hasMissingUnitCost([line])).toBe(true)
+  })
+})
+
 describe('getRequiredFieldErrors (AUT-1546)', () => {
   it('returns all missing required fields at once', () => {
     expect(getRequiredFieldErrors('', '  ', 0)).toEqual({

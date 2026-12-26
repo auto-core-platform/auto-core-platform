@@ -31,6 +31,7 @@ import type { CatalogSearchSession } from '@/features/workshop/catalog-source-co
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
+import { OrderReceiveWithoutOrderLink } from './OrderReceiveWithoutOrderLink'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderIntakeValueField } from './OrderIntakeValueField'
 import { OrderIntakeHistory } from './OrderIntakeHistory'
@@ -158,6 +159,7 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
       actions={
         <>
           <OrderJobCardPdfButton order={order} />
+          <OrderReceiveWithoutOrderLink order={order} />
           <AuditHistoryLink record='workshop_order' id={order.id} />
         </>
       }
