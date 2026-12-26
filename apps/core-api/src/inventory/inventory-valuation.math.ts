@@ -16,6 +16,8 @@ export interface ValuationBookingInput {
   isReversal?: boolean;
   /** AUT-1050 Gegenbuchung of an unvalued correction; see applyRevaluationGegenbuchungStep. */
   revaluationGegenbuchung?: boolean;
+  /** Counter-booking of a manual receipt; see applyReceiptReversalStep. */
+  receiptReversal?: boolean;
 }
 
 export interface ValuationStepResult {
@@ -110,6 +112,39 @@ function applyRevaluationGegenbuchungStep(
   };
 }
 
+/**
+ * Counter-booking of a manual receipt: takes the received quantity out at the receipt's own cost.
+ * - A receipt without a cost never entered the pool, so nothing changes.
+ * - An emptied pool forgets its average, so the reversed price is not reused as the automatic value.
+ */
+function applyReceiptReversalStep(
+  current: ValuationState,
+  quantity: Decimal,
+  receiptCost: Decimal | null,
+): ValuationStepResult {
+  if (receiptCost === null) {
+    return { state: current, stampedCostBasis: null, isUnvaluedGap: false };
+  }
+  const rawRemaining = current.valuedQuantity.add(quantity);
+  const nextQty = rawRemaining.lte(0) ? ZERO : roundQuantity(rawRemaining);
+  return {
+    state: {
+      averageUnitCost: nextQty.eq(0)
+        ? null
+        : computeOutboundAdjustmentAverage(
+            current,
+            quantity,
+            roundUnitCost(receiptCost),
+            nextQty,
+            true,
+          ),
+      valuedQuantity: nextQty,
+    },
+    stampedCostBasis: receiptCost,
+    isUnvaluedGap: false,
+  };
+}
+
 function applyInboundValuationStep(
   current: ValuationState,
   quantity: Decimal,
@@ -181,6 +216,10 @@ export function applyValuationStep(
 
   if (booking.revaluationGegenbuchung) {
     return applyRevaluationGegenbuchungStep(current, quantity, incomingCost);
+  }
+
+  if (booking.receiptReversal) {
+    return applyReceiptReversalStep(current, quantity, incomingCost);
   }
 
   if (quantity.gt(0)) {

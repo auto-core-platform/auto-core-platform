@@ -8,6 +8,7 @@ import {
   type ValuationState,
 } from './inventory-valuation.math.js';
 import { isRevaluationGegenbuchung } from './revalue-unvalued-adjustments.plan.js';
+import { MANUAL_RECEIPT_REVERSAL_REFERENCE } from './manual-receipt-reversal.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -22,6 +23,8 @@ export interface ValuationBookingInput {
   isReversal?: boolean;
   /** AUT-1050 Gegenbuchung of an unvalued correction (see inventory-valuation.math). */
   revaluationGegenbuchung?: boolean;
+  /** Counter-booking of a manual receipt (see inventory-valuation.math). */
+  receiptReversal?: boolean;
 }
 
 export interface PreparedValuationBatch {
@@ -358,6 +361,7 @@ export class InventoryValuationService {
         costBasis: b.costBasis,
         isReversal: b.isReversal,
         revaluationGegenbuchung: b.revaluationGegenbuchung,
+        receiptReversal: b.receiptReversal,
       });
 
       stateByKey.set(key, step.state);
@@ -495,6 +499,9 @@ export class InventoryValuationService {
         site_id: { in: siteIds },
         type: TransactionType.PURCHASE_RECEIPT,
         cost_basis: { not: null },
+        // A reversed receipt (e.g. a typo price) is no last purchase price.
+        reversal_of_transaction_id: null,
+        reversed_by: { none: {} },
       },
       orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
       select: { cost_basis: true },
@@ -538,6 +545,7 @@ export class InventoryValuationService {
                 type: true,
                 cost_basis: true,
                 note: true,
+                reference_id: true,
                 reversal_of_transaction_id: true,
                 createdAt: true,
               },
@@ -579,6 +587,8 @@ export class InventoryValuationService {
           costBasis: row.cost_basis,
           isReversal: row.reversal_of_transaction_id !== null,
           revaluationGegenbuchung: isRevaluationGegenbuchung(row),
+          receiptReversal:
+            row.reference_id === MANUAL_RECEIPT_REVERSAL_REFERENCE,
         });
 
         current.state = step.state;
