@@ -1367,6 +1367,7 @@
     "STOCK_ADJUST_QUANTITY_REQUIRED": "Bitte Menge oder gezählte Menge angeben.",
     "STOCK_ADJUST_ZERO_QUANTITY": "Die Korrekturmenge darf nicht null sein.",
     "STOCK_LOCATION_NOT_STOCKABLE": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
+    "STOCK_LOCATION_PICKING_MANAGED": "Kisten und Transitplätze bucht nur die Kommissionierung.",
     "STOCK_MOVE_CROSS_SITE": "Beide Lagerplätze müssen zum selben Standort gehören.",
     "STOCK_MOVE_INSUFFICIENT_AVAILABLE": "Die Menge übersteigt den freien Bestand am Quellplatz.",
     "STOCK_MOVE_INVALID": "Diese Umlagerung ist nicht möglich.",

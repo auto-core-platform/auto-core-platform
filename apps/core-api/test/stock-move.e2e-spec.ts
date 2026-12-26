@@ -415,6 +415,126 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
       .expect(403);
   });
 
+  describe('staging totes and transit locations (AUT-3136)', () => {
+    let toteId: string;
+    let transitId: string;
+    let foreignToteId: string;
+
+    beforeAll(async () => {
+      const location = async (
+        code: string,
+        type: 'staging_tote' | 'in_transit',
+        site: string,
+      ) =>
+        (
+          await tenantPrisma().storageLocation.create({
+            data: {
+              tenant_id: tenant.tenantId,
+              site_id: site,
+              code,
+              name: code,
+              type,
+            },
+          })
+        ).id;
+      toteId = await location('AUT3136-TOTE', 'staging_tote', siteId);
+      transitId = await location('AUT3136-TRANSIT', 'in_transit', siteId);
+      foreignToteId = await location('AUT3136-TOTE-B', 'staging_tote', siteBId);
+    });
+
+    const post = (path: string, body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post(`/api/inventory${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    const countRows = () =>
+      tenantPrisma().inventoryTransaction.count({
+        where: { tenant_id: tenant.tenantId },
+      });
+
+    it.each(['tote', 'transit'])(
+      'WHEN stock is moved, received or corrected at a %s location THEN 422 and nothing is booked',
+      async (kind) => {
+        await seedStock(2);
+        const blocked = kind === 'tote' ? toteId : transitId;
+        const rowsBefore = await countRows();
+        const attempts = [
+          () =>
+            post(`/${itemId}/move`, {
+              fromLocationId: binA,
+              toLocationId: blocked,
+              quantity: 1,
+            }),
+          () =>
+            post(`/${itemId}/move`, {
+              fromLocationId: blocked,
+              toLocationId: binA,
+              quantity: 1,
+            }),
+          () =>
+            post(`/${itemId}/receive`, { locationId: blocked, quantity: 1 }),
+          () =>
+            post(`/${itemId}/adjust`, {
+              locationId: blocked,
+              quantity: 1,
+              reason: 'FOUND',
+            }),
+          () =>
+            post(`/${itemId}/adjust`, {
+              locationId: blocked,
+              countedQuantity: 1,
+              expectedQuantity: 0,
+              reason: 'INVENTORY_COUNT',
+            }),
+        ];
+
+        for (const attempt of attempts) {
+          const res = await attempt().expect(422);
+          expect(res.body.code).toBe('STOCK_LOCATION_PICKING_MANAGED');
+        }
+
+        expect(await countRows()).toBe(rowsBefore);
+        expect(await onHand(binA)).toBe(2);
+        expect(await onHand(blocked)).toBe(0);
+        await resetStock();
+      },
+    );
+
+    it('WHEN a part is created with opening stock in a tote THEN 422 and no part is created', async () => {
+      const res = await post('', {
+        sku: 'AUT3136-NEW',
+        name: 'Tote opening stock',
+        cost_price: 1,
+        retail_price: 2,
+        initial_stock: { locationId: toteId, quantity: 1 },
+      }).expect(422);
+
+      expect(res.body.code).toBe('STOCK_LOCATION_PICKING_MANAGED');
+      expect(
+        await tenantPrisma().catalogItem.count({
+          where: { sku: 'AUT3136-NEW' },
+        }),
+      ).toBe(0);
+    });
+
+    it('WHEN the tote belongs to a site the caller has not access to THEN it stays "not found"', async () => {
+      const roleToken = await createRoleBearer(
+        app,
+        prisma,
+        tenant,
+        siteId,
+        'ADMIN',
+      );
+
+      const res = await move(
+        { fromLocationId: binA, toLocationId: foreignToteId, quantity: 1 },
+        roleToken,
+      ).expect(404);
+
+      expect(res.body.code).not.toBe('STOCK_LOCATION_PICKING_MANAGED');
+    });
+  });
+
   describe('concurrent moves and workshop picks (scenario 4)', () => {
     const onHandByLocation = async (item: string) =>
       new Map(

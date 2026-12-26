@@ -86,6 +86,7 @@ import type {
 } from './dto/inventory-response.dto.js';
 
 import Decimal = Prisma.Decimal;
+import { assertManualBookingLocation } from './picking-managed-location.js';
 
 const MANUAL_RECEIPT_REFERENCE = 'manual-receipt';
 
@@ -149,7 +150,15 @@ export class InventoryItemMutationsService {
       unit: itemData.unit,
       quantity: initialStock.quantity,
     });
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     return await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        initialStock.locationId,
+        authorizedSiteIds,
+      );
       const created = await this.inventoryService.createItem(itemData, tx);
       await this.ledgerService.recordTransactions(
         [
@@ -203,6 +212,12 @@ export class InventoryItemMutationsService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        dto.locationId,
+        authorizedSiteIds,
+      );
       const fresh = await this.claimAndGuardReceipt(tx, dto, {
         tenantId,
         itemId,
@@ -378,6 +393,12 @@ export class InventoryItemMutationsService {
     const createdByUserId = await this.resolveInternalUserId();
 
     await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        dto.locationId,
+        authorizedSiteIds,
+      );
       const legalEntityId = await this.resolveLegalEntityForLocation(
         tx,
         tenantId,
