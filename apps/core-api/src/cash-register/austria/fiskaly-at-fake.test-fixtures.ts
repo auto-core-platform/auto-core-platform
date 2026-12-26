@@ -16,7 +16,12 @@ export function createFakeFiskalyAt() {
   const receipts = new Map<string, Body[]>();
   const state = {
     /** The provider applies the change, but the answer never arrives. Cleared once used. */
-    loseAnswerTo: null as null | { method: string; path: RegExp },
+    loseAnswerTo: null as null | {
+      method: string;
+      path: RegExp;
+      /** Only the change to this state. */
+      to?: string;
+    },
     fonCheck: 'SUCCESS' as 'SUCCESS' | 'ERROR' | null,
     /** Refuses the FinanzOnline user with a message that repeats what was sent. */
     rejectFinanzOnline: false,
@@ -150,7 +155,12 @@ export function createFakeFiskalyAt() {
     calls.push({ method, path: url.pathname, body });
     const [status, answer] = route(method, url, body);
     const lose = state.loseAnswerTo;
-    if (lose && lose.method === method && lose.path.test(url.pathname)) {
+    if (
+      lose &&
+      lose.method === method &&
+      lose.path.test(url.pathname) &&
+      (!lose.to || lose.to === body?.state)
+    ) {
       state.loseAnswerTo = null;
       return Promise.reject(new TypeError('fetch failed'));
     }

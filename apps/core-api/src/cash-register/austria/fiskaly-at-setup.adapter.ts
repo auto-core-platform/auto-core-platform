@@ -70,6 +70,14 @@ function compact(value: string | null): string | null {
   return value ? value.replaceAll(/\s/g, '') : null;
 }
 
+function registerInfo(register: Body | null): Partial<AtRegisterInfo> {
+  const env = register?._env;
+  return {
+    serialNumber: text(register?.serial_number) ?? undefined,
+    env: env === 'TEST' || env === 'LIVE' ? env : undefined,
+  };
+}
+
 function rows(body: Body | null): Body[] {
   return Array.isArray(body?.data) ? (body.data as Body[]) : [];
 }
@@ -274,9 +282,12 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
         await this.signAt(step, credentials, 'PUT', path, { description }),
       ).body;
     const register = await this.initialize(credentials, path, found);
-    const serialNumber = text(register?.serial_number);
-    const env = register?._env;
-    if (!serialNumber || (env !== 'TEST' && env !== 'LIVE')) {
+    // An ended register must not count as set up again.
+    if (register?.state === 'DECOMMISSIONED') {
+      throw new AtProviderError('rejected', step);
+    }
+    const { serialNumber, env } = registerInfo(register);
+    if (register?.state !== 'INITIALIZED' || !serialNumber || !env) {
       throw new AtProviderError('unavailable', step);
     }
     return { serialNumber, env };
@@ -329,12 +340,15 @@ export class FiskalyAtSetupAdapter implements AustrianSetupProvider {
   async decommissionRegister(
     credentials: AtAccountCredentials,
     registerId: string,
-  ): Promise<void> {
+  ): Promise<Partial<AtRegisterInfo> | null> {
     const step: Step = 'decommissionRegister';
     const path = `/cash-register/${encodeURIComponent(registerId)}`;
     const register = await this.read(step, credentials, path);
-    if (!register || register.state === 'DECOMMISSIONED') return;
-    await this.changeState(step, credentials, path, 'DECOMMISSIONED');
+    if (!register) return null;
+    if (register.state !== 'DECOMMISSIONED') {
+      await this.changeState(step, credentials, path, 'DECOMMISSIONED');
+    }
+    return registerInfo(register);
   }
 
   async exportDataLog(

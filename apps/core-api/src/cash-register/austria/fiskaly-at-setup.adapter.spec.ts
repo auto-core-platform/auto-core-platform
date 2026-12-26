@@ -108,8 +108,23 @@ describe('FiskalyAtSetupAdapter (AUT-4498)', () => {
   });
 
   it('takes a register that was never created as already out of use', async () => {
-    await adapter.decommissionRegister(credentials, 'unknown');
+    await expect(
+      adapter.decommissionRegister(credentials, 'unknown'),
+    ).resolves.toBeNull();
 
     expect(fake.calls.map((call) => call.method)).toEqual(['POST', 'GET']);
+  });
+
+  it('reports an ended register and does not set it up again', async () => {
+    await adapter.ensureRegister(credentials, 'register-1', 'Werkstatt');
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(
+        adapter.decommissionRegister(credentials, 'register-1'),
+      ).resolves.toEqual({ serialNumber: 'FAKE-1', env: 'TEST' });
+    }
+    await expect(
+      adapter.ensureRegister(credentials, 'register-1', 'Werkstatt'),
+    ).rejects.toMatchObject({ kind: 'rejected' });
   });
 });

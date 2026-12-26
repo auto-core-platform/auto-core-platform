@@ -44,14 +44,16 @@ async function usesTestRegister(
   where: { tenant_id: string; site_id: string },
   active: { env: FiscalRegisterEnv }[],
 ) {
-  if (active.length) {
-    return active.every((row) => row.env === FiscalRegisterEnv.TEST);
-  }
+  // A payment signs with the bound register, whatever the site's cash registers say.
   const bound = await db.fiscalRegister.findFirst({
     where,
     select: { env: true },
   });
-  return bound?.env === FiscalRegisterEnv.TEST;
+  if (bound) return bound.env === FiscalRegisterEnv.TEST;
+  return (
+    active.length > 0 &&
+    active.every((row) => row.env === FiscalRegisterEnv.TEST)
+  );
 }
 
 export async function registerBlocker(

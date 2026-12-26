@@ -347,9 +347,16 @@ export class AustrianRegisterService {
     const credentials = this.accounts.credentialsOf(account);
     const registerId = register.provider_register_id!;
     try {
-      await this.provider.decommissionRegister(credentials, registerId);
-      // A setup that never got an answer may have left no register behind.
-      if (!register.serial_number) return null;
+      // Asked at the provider: a setup with a lost answer left no serial number here.
+      const known = await this.provider.decommissionRegister(
+        credentials,
+        registerId,
+      );
+      if (!known) return null;
+      await this.prisma.cashRegister.updateMany({
+        where: { id: register.id, tenant_id: register.tenant_id },
+        data: { serial_number: known.serialNumber, env: known.env },
+      });
       await this.storeReceipts(
         register,
         await this.provider.listProviderReceipts(credentials, registerId),

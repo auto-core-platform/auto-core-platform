@@ -79,7 +79,15 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       createdAt: new Date().toISOString(),
     }
     let finanzOnlineVerifiedAt: string | null = null
+    await page.addInitScript(() => {
+      window.print = () => {
+        document.body.dataset.printed = 'true'
+      }
+    })
     await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/receipts/receipt-1/printed'), (route) =>
+      route.fulfill({ json: {} }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
       route.fulfill({ json: [{ ...SITE, legal_entity: { ...SITE.legal_entity, country_iso: 'AT' } }] }),
     )
@@ -141,6 +149,20 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    await dialog.getByRole('button', { name: t.receipt.print }).tap()
+    await expect(page.locator('body')).toHaveAttribute('data-printed', 'true')
+    await page.emulateMedia({ media: 'print' })
+    const sheet = page.getByTestId('register-receipt-print')
+    await expect(sheet.getByText(t.receipt.result.FAILED)).toBeVisible()
+    await expect(sheet.locator('canvas')).toBeVisible()
+    // A canvas gets its width only once the QR code is drawn.
+    await expect(sheet.locator('canvas')).toHaveAttribute('width', /^\d+$/)
+    await expect(dialog).toBeHidden()
+    await testInfo.attach('register-receipt-print-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.emulateMedia({ media: 'screen' })
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
 

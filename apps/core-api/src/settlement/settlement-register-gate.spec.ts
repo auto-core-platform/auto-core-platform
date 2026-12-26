@@ -64,6 +64,13 @@ describe('registerBlocker (AUT-4498)', () => {
       { registers: [{ state: 'ACTIVE', env: 'TEST' as const }] },
     ],
     ['a bound test register', { bound: 'TEST' as const }],
+    [
+      'a bound test register beside an active live register',
+      {
+        registers: [{ state: 'ACTIVE', env: 'LIVE' as const }],
+        bound: 'TEST' as const,
+      },
+    ],
   ])('A15: refuses %s in a production tenant', async (_name, options) => {
     process.env.NODE_ENV = 'production';
 
@@ -84,6 +91,14 @@ describe('registerBlocker (AUT-4498)', () => {
       'a live register in production',
       'production',
       { registers: [{ state: 'ACTIVE', env: 'LIVE' as const }] },
+    ],
+    [
+      'a bound live register beside an active test register',
+      'production',
+      {
+        registers: [{ state: 'ACTIVE', env: 'TEST' as const }],
+        bound: 'LIVE' as const,
+      },
     ],
     ['a test register outside production', 'test', { bound: 'TEST' as const }],
     ['a site without any register', 'production', {}],

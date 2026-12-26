@@ -385,6 +385,29 @@ describe('Austrian register setup (AUT-4498, e2e, fake provider)', () => {
     expect((await setUp(id, 409)).code).toBe('CASH_REGISTER_STATE_CONFLICT');
   });
 
+  it('WHEN the answer to the initialization is lost and the register taken out of use THEN its receipts and data log are stored', async () => {
+    await enterUser();
+    const { id } = await createRegister();
+    fake.state.loseAnswerTo = {
+      method: 'PATCH',
+      path: /\/cash-register\/[^/]+$/,
+      to: 'INITIALIZED',
+    };
+    await setUp(id, 503);
+
+    expect(await decommission(id)).toMatchObject({
+      state: 'DECOMMISSIONED',
+      serialNumber: 'FAKE-1',
+    });
+
+    expect(
+      (await listReceipts(id)).map((r: { type: string }) => r.type),
+    ).toEqual(expect.arrayContaining(['INITIALIZATION', 'DECOMMISSION']));
+    expect(
+      await db().registerExport.count({ where: { register_id: id } }),
+    ).toBe(1);
+  });
+
   async function waitingMovement(registerId: string) {
     const movement = await db().cashMovement.create({
       data: {

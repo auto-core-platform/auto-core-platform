@@ -67,11 +67,14 @@ export interface AustrianSetupProvider {
     credentials: AtAccountCredentials,
     registerId: string,
   ): Promise<AtProviderReceipt[]>;
-  /** Does nothing when the register is already decommissioned or was never created. */
+  /**
+   * Ends the register unless it already ended. `null` when the provider does not know it,
+   * else what the provider knows about it.
+   */
   decommissionRegister(
     credentials: AtAccountCredentials,
     registerId: string,
-  ): Promise<void>;
+  ): Promise<Partial<AtRegisterInfo> | null>;
   /** The data log (DEP) of the register as JSON text. */
   exportDataLog(
     credentials: AtAccountCredentials,
