@@ -3351,6 +3351,8 @@ model PurchaseOrder {
   /// AUT-4579: name of an order type of the supplier setting (e.g. stock, urgent); the setting maps it to its code.
   order_type             String?
   back_order_allowed     Boolean             @default(true)
+  /// AUT-4595: created by a goods receipt without a purchase order (bought at the counter).
+  without_order          Boolean             @default(false)
   order_files            PurchaseOrderFile[]
   order_uploads          PurchaseOrderUpload[]
 
@@ -3544,6 +3546,10 @@ model PurchaseOrderItem {
   quantity_received      Decimal @default(0) @db.Decimal(10, 3)
   quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
   unit_cost              Decimal? @db.Decimal(10, 2)
+  /// AUT-4595: received without a price; the supplier bill sets the cost.
+  price_missing_at_receipt Boolean @default(false)
+  /// AUT-4595: `unit_cost` is only an estimate until a posted bill sets it.
+  cost_estimated           Boolean @default(false)
   // Over-delivery the vendor sent beyond the order: accepted units raised `quantity`, rejected units go back.
   quantity_over_accepted Decimal @default(0) @db.Decimal(10, 3)
   quantity_rejected      Decimal @default(0) @db.Decimal(10, 3)

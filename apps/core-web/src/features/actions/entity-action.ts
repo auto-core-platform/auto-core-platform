@@ -500,6 +500,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleListingExportAssertion: 'vehicleListing.exportAssertion',
   vehicleListingChannelActive: 'vehicleListing.channelActive',
   purchaseOrderCreate: 'purchaseOrder.create',
+  purchaseOrderReceiveWithoutOrder: 'purchaseOrder.receiveWithoutOrder',
   purchaseOrderFilterOverdue: 'purchaseOrder.filterOverdue',
   purchaseOrderMarkAsSent: 'purchaseOrder.markAsSent',
   purchaseOrderSend: 'purchaseOrder.send',

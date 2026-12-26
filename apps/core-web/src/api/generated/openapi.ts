@@ -603,6 +603,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/direct-receipt/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open orders with the same parts and an earlier receipt with the same delivery note number */
+        post: operations["DirectReceiptController_check"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/direct-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Goods receipt without a purchase order */
+        post: operations["DirectReceiptController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -15085,6 +15119,70 @@ export interface components {
             /** @description Minimum retention of audit entries in years */
             retentionYears: number;
         };
+        CheckDirectReceiptDto: {
+            /** Format: uuid */
+            vendorId: string;
+            deliveryNoteNumber?: string;
+            catalogItemIds: string[];
+        };
+        DirectReceiptDuplicateDto: {
+            purchaseOrderId: string;
+            orderNumber: string;
+            /** @example 2026-12-09 */
+            receivedOn: string;
+        };
+        DirectReceiptOpenLineDto: {
+            catalogItemId: string;
+            purchaseOrderItemId: string;
+            purchaseOrderId: string;
+            orderNumber: string;
+            openQuantity: number;
+            /** @description Workshop order the open line is already reserved for. */
+            jobOrderNumber: string | null;
+            /** @description Customer (sales) order the open line was ordered for. Its goods are set aside for that order, not for a job. */
+            salesOrderNumber: string | null;
+            /** @description Net unit cost of the order line. It applies when set; a typed cost only fills a line without one. */
+            unitCost: number | null;
+        };
+        CheckDirectReceiptResponseDto: {
+            duplicate: components["schemas"]["DirectReceiptDuplicateDto"] | null;
+            openLines: components["schemas"]["DirectReceiptOpenLineDto"][];
+        };
+        DirectReceiptLineDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            quantity: number;
+            /** @description Net unit cost. Omit when unknown: the cost is estimated until the supplier bill sets it. */
+            unitCost?: number;
+            /**
+             * Format: uuid
+             * @description Open order line of this supplier that the part belongs to. It is received there; a quantity above its open rest goes on the new order.
+             */
+            purchaseOrderItemId?: string;
+        };
+        CreateDirectReceiptDto: {
+            /** Format: uuid */
+            vendorId: string;
+            deliveryNoteNumber: string;
+            /** @example 2026-12-09 */
+            receivedOn?: string;
+            /**
+             * Format: uuid
+             * @description Workshop order the new parts are reserved for.
+             */
+            workshopOrderId?: string;
+            /** Format: uuid */
+            warehouseRootId?: string;
+            lines: components["schemas"]["DirectReceiptLineDto"][];
+        };
+        DirectReceiptOrderDto: {
+            id: string;
+            orderNumber: string;
+        };
+        DirectReceiptResponseDto: {
+            /** @description Orders that received goods; the new one (if any) is first. */
+            orders: components["schemas"]["DirectReceiptOrderDto"][];
+        };
         PurchaseOrderItemDto: {
             /**
              * @description Catalog item ID
@@ -15218,6 +15316,8 @@ export interface components {
              * @example 12.50
              */
             unit_cost: string | null;
+            /** @description Received without a price: unit_cost is only an estimate until a posted bill sets it. */
+            cost_estimated?: boolean;
             /** @description Workshop job this item is reserved for; null for plain stock orders. */
             job_reservation?: components["schemas"]["PurchaseOrderJobReservationDto"] | null;
             /** @description Counter order this line was ordered for. */
@@ -15230,6 +15330,8 @@ export interface components {
         };
         PurchaseOrderResponseDto: {
             id: string;
+            /** @description Created by a goods receipt without a purchase order. */
+            without_order?: boolean;
             vendor_id: string;
             vendor: components["schemas"]["VendorResponseDto"];
             status: components["schemas"]["PurchaseOrderStatus"];
@@ -15728,6 +15830,10 @@ export interface components {
             quantityPending: number;
             /** @description Order unit cost; null while the order line has no price. */
             lastUnitCost: number | null;
+            /** @description Received without a price: lastUnitCost is only an estimate until a bill sets it. */
+            priceEstimated: boolean;
+            /** @description Delivery note numbers of the receipts of this line. */
+            deliveryNoteNumbers: string[];
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };
@@ -34223,6 +34329,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditIntegrityResponseDto"];
+                };
+            };
+        };
+    };
+    DirectReceiptController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckDirectReceiptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckDirectReceiptResponseDto"];
+                };
+            };
+        };
+    };
+    DirectReceiptController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. The same key with the same body books once. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDirectReceiptDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectReceiptResponseDto"];
                 };
             };
         };

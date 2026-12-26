@@ -1343,6 +1343,18 @@
       "public": true,
       "params": []
     },
+    "DIRECT_RECEIPT_JOB_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DIRECT_RECEIPT_JOB_WITHOUT_TASK": {
+      "public": true,
+      "params": []
+    },
+    "DIRECT_RECEIPT_ORDER_LINE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "DRY_RUN_FLAG_INVALID": {
       "public": true,
       "params": []

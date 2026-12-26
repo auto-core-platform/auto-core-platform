@@ -334,6 +334,10 @@
         "label": "Find a tyre set",
         "description": "Plate, bin or TS number"
       },
+      "receiveWithoutOrder": {
+        "label": "Goods without an order",
+        "description": "Book a delivery note directly"
+      },
       "createTask": {
         "label": "New task",
         "description": "Create a task for yourself or a colleague.",
@@ -376,6 +380,7 @@
     "mechanicLeave": "My leave",
     "mechanicTimes": "My times",
     "workshopLoanerWhoHad": "Who had the car?",
+    "purchaseOrderWithoutOrder": "Goods without an order",
     "vehicleOrderNew": "New vehicle order",
     "vehicleOrderDetail": "Vehicle order"
   },
