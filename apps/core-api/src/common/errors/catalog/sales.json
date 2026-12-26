@@ -1,4 +1,16 @@
 {
+  "CUSTOMER_CREDIT_LIMIT_EXCEEDED": {
+    "en": "Credit limit exceeded. Enter a reason to go on.",
+    "de": "Kreditlimit überschritten. Mit Begründung geht es weiter.",
+    "public": true,
+    "params": [
+      "limit",
+      "used",
+      "documentAmount",
+      "currency"
+    ],
+    "note": "Warning, not a block: repeat the step with creditLimitReason."
+  },
   "SALES_ORDER_CANCELLED": {
     "en": "The sales order is cancelled.",
     "de": "Der Auftrag ist storniert.",
@@ -69,6 +81,15 @@
     "de": "Der Auftrag hat keine Positionen. Bitte erfassen Sie zuerst Positionen.",
     "public": true
   },
+  "SALES_ORDER_QUANTITY_UNBILLED": {
+    "en": "Less is billed than ordered.",
+    "de": "Es wird weniger verrechnet als bestellt.",
+    "public": true,
+    "structuredParams": [
+      "unbilledLines"
+    ],
+    "note": "AUT-4437: issuing needs the confirmation that the unbilled order quantity is dropped."
+  },
   "SALES_ORDER_STALE": {
     "en": "The order was changed in the meantime. Check the new version.",
     "de": "Der Auftrag wurde inzwischen geändert. Bitte den neuen Stand prüfen.",
@@ -88,6 +109,11 @@
     "de": "Das Teil ist schon da. Im Lager behalten oder zurücksenden.",
     "public": true,
     "note": "AUT-4512 counter part orders."
+  },
+  "SALES_PART_CANCEL_REQUEST_NEEDED": {
+    "en": "Already ordered. Request the cancellation from the parts list.",
+    "de": "Schon bestellt. Storno in der Teileliste anfragen.",
+    "public": true
   },
   "SALES_PART_NOT_ORDERABLE": {
     "en": "This line needs no supplier order.",
@@ -137,15 +163,6 @@
     "public": true,
     "note": "AS-5c sales picks (AUT-1203). The sales order screen shows the message inline."
   },
-  "SALES_ORDER_QUANTITY_UNBILLED": {
-    "en": "Less is billed than ordered.",
-    "de": "Es wird weniger verrechnet als bestellt.",
-    "public": true,
-    "structuredParams": [
-      "unbilledLines"
-    ],
-    "note": "AUT-4437: issuing needs the confirmation that the unbilled order quantity is dropped."
-  },
   "SALES_STOCK_INSUFFICIENT": {
     "en": "{{itemNo}}: {{requested}} needed, {{available}} available.",
     "de": "{{itemNo}}: {{requested}} benötigt, {{available}} verfügbar.",
@@ -155,17 +172,5 @@
       "requested",
       "available"
     ]
-  },
-  "CUSTOMER_CREDIT_LIMIT_EXCEEDED": {
-    "en": "Credit limit exceeded. Enter a reason to go on.",
-    "de": "Kreditlimit überschritten. Mit Begründung geht es weiter.",
-    "public": true,
-    "params": [
-      "limit",
-      "used",
-      "documentAmount",
-      "currency"
-    ],
-    "note": "Warning, not a block: repeat the step with creditLimitReason."
   }
 }

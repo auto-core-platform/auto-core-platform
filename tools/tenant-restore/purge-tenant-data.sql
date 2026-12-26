@@ -188,6 +188,7 @@ VALUES
   ('inventory_counts'),
   ('inventory_stocks'),
   ('labor_package_items'),
+  ('part_cancellations'),
   ('purchase_invoice_payments'),
   ('purchase_order_files'),
   ('purchase_order_replacements'),
@@ -762,6 +763,8 @@ VALUES
   ('notification_outbox', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('notification_outbox', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('order_file_formats', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('part_cancellations', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('part_cancellations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('part_fitments', 'master_parts', 'master_part_id', 'id', 'CASCADE', 'CASCADE'),
   ('parts_groups', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('parts_price_groups', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1694,6 +1697,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_files"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_invoice_payments"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."part_cancellations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_package_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

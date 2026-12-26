@@ -1,9 +1,11 @@
 import { useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { getErrorMessage } from '@/lib/error-utils'
 import { toast } from 'sonner'
 import { useDecideCancellation, type CounterCancellation, type CounterDecision } from '@/api/counter-parts'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
+import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
   createCounterPartCancelSupplierOrderAction,
@@ -41,17 +43,24 @@ export function CancellationChoice({ cancellation }: { cancellation: CounterCanc
         {t('counterParts.cancelText', { part: cancellation.partName, number: cancellation.purchaseOrderNumber })}
       </p>
       <div className="flex flex-wrap items-start gap-2">
-        <div className="space-y-1">
-          <CounterActionButton
-            createAction={createCounterPartCancelSupplierOrderAction}
-            subject={subject}
-            variant="default"
-            enabled={!arrived && !decide.isPending}
-            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
-            onRun={cancelOrder}
-          />
-          <DisabledReason id={reasonId} reason={reason} />
-        </div>
+        {cancellation.sent && !arrived ? (
+          // The supplier knows of the order: the request and their answer are recorded in the parts list.
+          <Button asChild className="min-h-11">
+            <Link to="/purchase-orders/shortages">{t('counterParts.requestCancellation')}</Link>
+          </Button>
+        ) : (
+          <div className="space-y-1">
+            <CounterActionButton
+              createAction={createCounterPartCancelSupplierOrderAction}
+              subject={subject}
+              variant="default"
+              enabled={!arrived && !decide.isPending}
+              aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+              onRun={cancelOrder}
+            />
+            <DisabledReason id={reasonId} reason={reason} />
+          </div>
+        )}
         <CounterActionButton createAction={createCounterPartKeepStockAction} subject={subject} enabled={!decide.isPending} onRun={keepStock} />
         <CounterActionButton createAction={createCounterPartReturnAction} subject={subject} enabled={!decide.isPending} onRun={sendBack} />
       </div>

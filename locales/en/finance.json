@@ -2749,5 +2749,74 @@
     "shortNumberTo": "Short no. to",
     "typeFormat": "Format for order type {{number}}",
     "sameFormat": "Same as above"
+  },
+  "partCancellation": {
+    "onOrder": "Parts on order",
+    "expected": "expected {{date}}",
+    "orderState": {
+      "DRAFT": "not sent yet",
+      "ORDERED": "ordered",
+      "PARTIAL": "partly delivered"
+    },
+    "wish": {
+      "CANCEL": "Please cancel the part",
+      "ANY": "Don't mind"
+    },
+    "removeLineTitle": "This part is on order",
+    "removeLine": "Remove line",
+    "back": "Back",
+    "listTitle": "No longer needed",
+    "orderTitle": "Cancellations",
+    "request": "Request cancellation",
+    "dropDraft": "Remove from draft",
+    "keep": "Keep for stock",
+    "returnLater": "Return after arrival",
+    "reassign": "Use for another job",
+    "confirmed": "Cancellation confirmed",
+    "refused": "Refused",
+    "done": "Done",
+    "requestTitle": "Request cancellation",
+    "reassignTitle": "Waiting jobs",
+    "confirmedTitle": "Cancellation confirmed",
+    "refusedTitle": "Cancellation refused",
+    "noWaitingJob": "No job is waiting for this part.",
+    "channelLabel": "How to ask",
+    "channel": {
+      "EMAIL": "E-mail",
+      "PORTAL": "Portal",
+      "PHONE": "By phone"
+    },
+    "email": "Supplier e-mail",
+    "pdfAttached": "The request is attached as PDF.",
+    "contact": "Spoke with",
+    "portalText": "Text for the portal",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "send": "Send request",
+    "markRequested": "Mark as requested",
+    "requested": "Cancellation requested",
+    "emailMissing": "Enter the e-mail address",
+    "contactMissing": "Enter who you spoke with",
+    "cost": "Costs in EUR (note only)",
+    "costNote": "Note",
+    "costInvalid": "Enter a valid amount",
+    "costs": "Costs",
+    "becomesStock": "The part becomes stock.",
+    "save": "Save",
+    "state": {
+      "REQUESTED": "Cancellation requested",
+      "ARRIVED": "Arrived",
+      "CONFIRMED": "Cancelled",
+      "REFUSED": "Refused",
+      "KEEP_STOCK": "Kept for stock",
+      "RETURN_AFTER_ARRIVAL": "Return after arrival",
+      "REASSIGNED": "Other job"
+    },
+    "hint": {
+      "ARRIVED": "Cancellation too late: the goods are here.",
+      "REFUSED": "Supplier refused: becomes stock."
+    },
+    "loadFailed": "Cancellations could not be loaded.",
+    "saveFailed": "Could not be saved."
   }
 }
