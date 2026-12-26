@@ -179,6 +179,113 @@ function SuccessorProposal({
   );
 }
 
+/** Quantities, prices and options once it is clear that the new number replaces the ordered part. */
+function ReplacementFields({
+  draft,
+  previews,
+  part: orderedSku,
+  otherLines,
+  customer,
+  onChange,
+}: {
+  draft: ReplacementDraft;
+  previews: (ReplacementPreview | undefined)[];
+  part: string;
+  otherLines: PurchaseOrderItem[];
+  customer: ReplacementPreview["customer"] | undefined;
+  onChange: (changes: Partial<ReplacementDraft>) => void;
+}) {
+  const { t } = useTranslation("finance");
+  const changePart = (key: number, changes: Partial<PartDraft>) =>
+    onChange({ parts: draft.parts.map((part) => (part.key === key ? { ...part, ...changes } : part)) });
+  return (
+    <>
+      <div className="grid gap-1">
+        <Label htmlFor="replacement-units" className={REQUIRED_LABEL_CLASS}>
+          {t("purchaseOrders.replacement.units", { part: orderedSku })}
+        </Label>
+        <Input
+          id="replacement-units"
+          inputMode="decimal"
+          aria-required="true"
+          value={draft.units}
+          onChange={(event) => onChange({ units: event.target.value })}
+          className="max-sm:min-h-11"
+        />
+      </div>
+      {draft.parts.map((part, index) => (
+        <div key={part.key} className="grid gap-3">
+          {index > 0 ? (
+            <ReplacementNumberField part={part} preview={previews[index]} onChange={(changes) => changePart(part.key, changes)} />
+          ) : null}
+          <ReplacementPartDetails part={part} preview={previews[index]} onChange={(changes) => changePart(part.key, changes)} />
+        </div>
+      ))}
+      {draft.parts.length < MAX_PART_ROWS ? (
+        <Button
+          variant="outline"
+          className="min-h-11 justify-self-start"
+          data-action-exempt="ui-state"
+          onClick={() => onChange({ parts: [...draft.parts, emptyPart(draft.parts.length)] })}
+        >
+          {t("purchaseOrders.replacement.addPart")}
+        </Button>
+      ) : null}
+      <ReplacementOptions draft={draft} otherLines={otherLines} onChange={onChange} />
+      <ApprovedPriceNote customer={customer} />
+    </>
+  );
+}
+
+/** What the typed number means: the known successor needs no question, any other one does. */
+function numberState(number: string, preview: ReplacementPreview | undefined, kind: ReplacementDraft["kind"]) {
+  const known = isKnownSuccessor(number, preview);
+  const asksKind = Boolean(number.trim()) && !known;
+  return {
+    asksKind,
+    isReplacement: known || (asksKind && kind === "replacement"),
+    wrong: asksKind && kind === "wrong",
+  };
+}
+
+function ReplacementFooter({
+  built,
+  hideSubmit,
+  pending,
+  onSubmit,
+  onClose,
+}: {
+  built: ReturnType<typeof buildReplacement>;
+  /** Nothing to save for a wrong delivery; with a price question the two price buttons save. */
+  hideSubmit: boolean;
+  pending: boolean;
+  onSubmit: (request: ReplacementRequest) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("finance");
+  const reason = built.reason ? t(`purchaseOrders.replacement.reasons.${built.reason}`) : null;
+  return (
+    <DialogFooter>
+      <Button variant="outline" className="min-h-11" onClick={onClose}>
+        {t("actions.cancel")}
+      </Button>
+      {hideSubmit ? null : (
+        <div className="grid gap-1 sm:justify-items-end">
+          <SubmitButtonPending
+            pending={pending}
+            label={t("purchaseOrders.replacement.submit")}
+            onClick={() => built.value && onSubmit(built.value)}
+            disabled={built.value === null}
+            describedBy={disabledReasonDescribedBy("replacement-reason", reason)}
+            className="min-h-11"
+          />
+          <DisabledReason id="replacement-reason" reason={reason} />
+        </div>
+      )}
+    </DialogFooter>
+  );
+}
+
 function ReplacementForm({
   po,
   item,
@@ -202,13 +309,9 @@ function ReplacementForm({
     change({ parts: draft.parts.map((part) => (part.key === key ? { ...part, ...changes } : part)) });
 
   const [first] = draft.parts;
-  const known = isKnownSuccessor(first.number, base);
-  const asksKind = Boolean(first.number.trim()) && !known;
-  const isReplacement = known || (asksKind && draft.kind === "replacement");
+  const { asksKind, isReplacement, wrong } = numberState(first.number, base, draft.kind);
   const built = buildReplacement(draft, previews, item, po.items, i18n.language);
-  const reason = built.reason ? t(`purchaseOrders.replacement.reasons.${built.reason}`) : null;
   const otherLines = po.items.filter((line) => line.id !== item.id && canReplaceLine(po.status, line));
-  const wrong = asksKind && draft.kind === "wrong";
 
   return (
     <DialogContent fullScreenOnPhone className="max-w-lg" aria-describedby={undefined}>
@@ -230,63 +333,25 @@ function ReplacementForm({
         <ReplacementNumberField part={first} preview={previews[0]} onChange={(changes) => changePart(first.key, changes)} />
         {asksKind ? <KindChoice part={sku} kind={draft.kind} onChoose={(kind) => change({ kind })} /> : null}
         {isReplacement ? (
-          <>
-            <div className="grid gap-1">
-              <Label htmlFor="replacement-units" className={REQUIRED_LABEL_CLASS}>
-                {t("purchaseOrders.replacement.units", { part: sku })}
-              </Label>
-              <Input
-                id="replacement-units"
-                inputMode="decimal"
-                aria-required="true"
-                value={draft.units}
-                onChange={(event) => change({ units: event.target.value })}
-                className="max-sm:min-h-11"
-              />
-            </div>
-            {draft.parts.map((part, index) => (
-              <div key={part.key} className="grid gap-3">
-                {index > 0 ? (
-                  <ReplacementNumberField part={part} preview={previews[index]} onChange={(changes) => changePart(part.key, changes)} />
-                ) : null}
-                <ReplacementPartDetails part={part} preview={previews[index]} onChange={(changes) => changePart(part.key, changes)} />
-              </div>
-            ))}
-            {draft.parts.length < MAX_PART_ROWS ? (
-              <Button
-                variant="outline"
-                className="min-h-11 justify-self-start"
-                data-action-exempt="ui-state"
-                onClick={() => change({ parts: [...draft.parts, emptyPart(draft.parts.length)] })}
-              >
-                {t("purchaseOrders.replacement.addPart")}
-              </Button>
-            ) : null}
-            <ReplacementOptions draft={draft} otherLines={otherLines} onChange={change} />
-            <ApprovedPriceNote customer={base?.customer} />
-          </>
+          <ReplacementFields
+            draft={draft}
+            previews={previews}
+            part={sku}
+            otherLines={otherLines}
+            customer={base?.customer}
+            onChange={change}
+          />
         ) : null}
         {question ? <PriceChoice question={question} disabled={isPending} onChoose={save} /> : null}
       </div>
 
-      <DialogFooter>
-        <Button variant="outline" className="min-h-11" onClick={onClose}>
-          {t("actions.cancel")}
-        </Button>
-        {wrong || question ? null : (
-          <div className="grid gap-1 sm:justify-items-end">
-            <SubmitButtonPending
-              pending={isPending}
-              label={t("purchaseOrders.replacement.submit")}
-              onClick={() => built.value && save(built.value)}
-              disabled={built.value === null}
-              describedBy={disabledReasonDescribedBy("replacement-reason", reason)}
-              className="min-h-11"
-            />
-            <DisabledReason id="replacement-reason" reason={reason} />
-          </div>
-        )}
-      </DialogFooter>
+      <ReplacementFooter
+        built={built}
+        hideSubmit={wrong || Boolean(question)}
+        pending={isPending}
+        onSubmit={save}
+        onClose={onClose}
+      />
     </DialogContent>
   );
 }

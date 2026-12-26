@@ -84,6 +84,33 @@ function readUnits(text: string, item: PurchaseOrderItem): number | null {
   return value !== null && value <= openRemainder(item) ? value : null;
 }
 
+type PartPrices = Pick<ReplacementPartRequest, "unitCost" | "listPrice" | "salesPrice">;
+
+function readPrices(part: PartDraft, language: string): PartPrices | null {
+  const cost = readPrice(part.unitCost, language);
+  const list = readPrice(part.listPrice, language);
+  const sales = readPrice(part.salesPrice, language);
+  if (cost.invalid || list.invalid || sales.invalid) return null;
+  return { unitCost: cost.value, listPrice: list.value, salesPrice: sales.value };
+}
+
+/** A known article needs only quantity and purchase price; a new one its number and a price to sell it at. */
+function partRequest(
+  part: PartDraft,
+  match: ReplacementPreview["match"],
+  quantity: number,
+  prices: PartPrices,
+): Built<ReplacementPartRequest> {
+  if (match) {
+    return { value: { catalogItemId: match.catalogItemId, quantity, unitCost: prices.unitCost }, reason: null };
+  }
+  if (prices.listPrice === undefined && prices.salesPrice === undefined) return fail("salesPriceRequired");
+  return {
+    value: { sku: part.number.trim(), name: part.name.trim() || undefined, quantity, ...prices },
+    reason: null,
+  };
+}
+
 function buildPart(
   part: PartDraft,
   preview: ReplacementPreview | undefined,
@@ -96,26 +123,9 @@ function buildPart(
   if (preview.match?.catalogItemId === item.catalog_item_id) return fail("samePart");
   const perUnit = parseQuantityInput(part.perUnit);
   if (perUnit === null || perUnit <= 0) return fail("quantityInvalid");
-  const quantity = Math.round(units * perUnit * 1000) / 1000;
-  const cost = readPrice(part.unitCost, language);
-  const list = readPrice(part.listPrice, language);
-  const sales = readPrice(part.salesPrice, language);
-  if (cost.invalid || list.invalid || sales.invalid) return fail("priceInvalid");
-  if (preview.match) {
-    return { value: { catalogItemId: preview.match.catalogItemId, quantity, unitCost: cost.value }, reason: null };
-  }
-  if (list.value === undefined && sales.value === undefined) return fail("salesPriceRequired");
-  return {
-    value: {
-      sku: part.number.trim(),
-      name: part.name.trim() || undefined,
-      quantity,
-      unitCost: cost.value,
-      listPrice: list.value,
-      salesPrice: sales.value,
-    },
-    reason: null,
-  };
+  const prices = readPrices(part, language);
+  if (!prices) return fail("priceInvalid");
+  return partRequest(part, preview.match, Math.round(units * perUnit * 1000) / 1000, prices);
 }
 
 function buildOldLines(

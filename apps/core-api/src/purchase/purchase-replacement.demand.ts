@@ -377,39 +377,67 @@ async function moveToNewParts(
   if (!wholeLine) await shrinkWorkshopLine(params, source, moved);
 
   for (const [index, part] of params.parts.entries()) {
+    const takesLine = wholeLine && index === 0;
     const values = {
       part,
       quantity: quantities[index],
       price: prices[index],
       replaces: line.sku,
     };
-    let lineId = source.id;
-    if (wholeLine && index === 0) {
-      await retargetWorkshopLine(params, source, values);
-    } else {
-      lineId = await createWorkshopLine(params, source, values);
-    }
-    if (wholeReservation && index === 0 && lineId === source.id) {
-      await params.tx.partsReservation.updateMany({
-        where: { id: reservation.id, tenant_id: params.tenantId },
-        data: {
-          purchase_order_item_id: part.orderLineId,
-          quantity: quantities[index],
-        },
-      });
-      snapshotReservation(params.snapshot, reservation);
-      continue;
-    }
-    if (wholeReservation && index === 0) {
-      await shrinkReservation(params, reservation, reservation.quantity);
-    }
-    await createReservation(params, {
-      lineId,
+    await reserveNewPart(params, {
+      reservation,
       orderLineId: part.orderLineId,
       quantity: quantities[index],
-      source: reservation,
+      lineId: await jobLineFor(params, source, values, takesLine),
+      keepsReservation: wholeReservation && takesLine,
+      releasesReservation: wholeReservation && index === 0,
     });
   }
+}
+
+/** The job line of one new part: the old one retargeted, or a new one next to it. */
+async function jobLineFor(
+  params: DemandParams,
+  source: Reservation['workshop_task_line_item'],
+  values: Parameters<typeof retargetWorkshopLine>[2],
+  takesLine: boolean,
+): Promise<string> {
+  if (!takesLine) return createWorkshopLine(params, source, values);
+  await retargetWorkshopLine(params, source, values);
+  return source.id;
+}
+
+/** Reserves one new part: on the old reservation when the job line stays the same, else on a new one. */
+async function reserveNewPart(
+  params: DemandParams,
+  target: {
+    reservation: Reservation;
+    lineId: string;
+    orderLineId: string;
+    quantity: Decimal;
+    keepsReservation: boolean;
+    /** The first new part takes over everything the old reservation held. */
+    releasesReservation: boolean;
+  },
+): Promise<void> {
+  const { reservation, lineId, orderLineId, quantity } = target;
+  if (target.keepsReservation) {
+    await params.tx.partsReservation.updateMany({
+      where: { id: reservation.id, tenant_id: params.tenantId },
+      data: { purchase_order_item_id: orderLineId, quantity },
+    });
+    snapshotReservation(params.snapshot, reservation);
+    return;
+  }
+  if (target.releasesReservation) {
+    await shrinkReservation(params, reservation, reservation.quantity);
+  }
+  await createReservation(params, {
+    lineId,
+    orderLineId,
+    quantity,
+    source: reservation,
+  });
 }
 
 /**
@@ -518,21 +546,95 @@ async function updateSalesLine(
   });
 }
 
+type SoldLine = NonNullable<DemandItem['sales_order_item']>;
+
+const CLOSED_SALES: ReadonlySet<SalesOrderStatus> = new Set([
+  SalesOrderStatus.INVOICED,
+  SalesOrderStatus.CANCELLED,
+  SalesOrderStatus.COMPLETED,
+]);
+
+/** The counter line the replaced units are sold on, with how many of them move; null when none do. */
+function movableCounterLine({ item, units }: ReplacedLine) {
+  const source = item.sales_order_item;
+  if (!source || item.sales_cancel_decision !== null) return null;
+  if (CLOSED_SALES.has(source.sales_order.status)) return null;
+  const moved = movableSales(source, units);
+  return moved.gt(0) ? { source, moved } : null;
+}
+
+/** Keeps the units that are not replaced on the old counter line; returns what that line still costs. */
+async function keepRestOnLine(
+  params: DemandParams,
+  source: SoldLine,
+  moved: Decimal,
+): Promise<Decimal> {
+  if (moved.gte(source.quantity)) return new Decimal(0);
+  const quantity = source.quantity.sub(moved);
+  const discount = discountShare(source, quantity);
+  const total = salesTotal(source, quantity, source.unit_price, discount);
+  await updateSalesLine(
+    params,
+    source,
+    { quantity, total, line_discount_value: discount },
+    source.catalog_item_id,
+  );
+  return total;
+}
+
+/** Sells one new part: on the old counter line when it moves completely, else on a line next to it. */
+async function sellNewPart(
+  params: DemandParams,
+  source: SoldLine,
+  sale: {
+    part: NewPartLine;
+    quantity: Decimal;
+    price: ReturnType<typeof pricesFor>[number];
+    moved: Decimal;
+    replaces: string;
+    takesLine: boolean;
+  },
+): Promise<{ id: string; total: Decimal }> {
+  const { part, quantity, price } = sale;
+  const discount = price.unitPrice.isZero()
+    ? null
+    : discountShare(source, sale.moved);
+  const total = salesTotal(source, quantity, price.unitPrice, discount);
+  const data = {
+    catalog_item_id: part.article.id,
+    description: part.article.name,
+    quantity,
+    unit_price: price.unitPrice,
+    total,
+    line_discount_value: discount,
+    replaces_item_no: sale.replaces,
+    replacement_list_price: price.listPrice,
+  };
+  if (sale.takesLine) {
+    await updateSalesLine(params, source, data, part.article.id);
+    return { id: source.id, total };
+  }
+  const created = await params.tx.salesOrderItem.create({
+    data: {
+      ...data,
+      tenant_id: params.tenantId,
+      sales_order_id: source.sales_order.id,
+      tax_rate: source.tax_rate,
+      position: source.position,
+      line_discount_type: discount === null ? null : source.line_discount_type,
+    },
+    select: { id: true },
+  });
+  params.snapshot.createdSalesLineIds.push(created.id);
+  return { id: created.id, total };
+}
+
 /** Counter line: the new parts are sold on it (or next to it when only part of its units are replaced). */
 async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
-  const source = line.item.sales_order_item;
-  if (!source || line.item.sales_cancel_decision !== null) return;
+  const movable = movableCounterLine(line);
+  if (!movable) return;
+  const { source, moved } = movable;
   const order = source.sales_order;
-  if (
-    order.status === SalesOrderStatus.INVOICED ||
-    order.status === SalesOrderStatus.CANCELLED ||
-    order.status === SalesOrderStatus.COMPLETED
-  ) {
-    return;
-  }
-  const moved = movableSales(source, line.units);
-  if (moved.lte(0)) return;
-
   const quantities = params.parts.map((part) =>
     shareOfQuantity(part.quantity, moved, line.units),
   );
@@ -542,59 +644,25 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
     approved: order.status !== SalesOrderStatus.DRAFT,
     oldUnitPrice: source.unit_price,
   });
-  const whole = moved.gte(source.quantity);
-  let total = order.total_amount.sub(source.total);
-  if (!whole) {
-    const rest = source.quantity.sub(moved);
-    const discount = discountShare(source, rest);
-    const restTotal = salesTotal(source, rest, source.unit_price, discount);
-    total = total.add(restTotal);
-    await updateSalesLine(
-      params,
-      source,
-      { quantity: rest, total: restTotal, line_discount_value: discount },
-      source.catalog_item_id,
-    );
-  }
+  let total = order.total_amount
+    .sub(source.total)
+    .add(await keepRestOnLine(params, source, moved));
 
-  const newLineIds: string[] = [];
   for (const [index, part] of params.parts.entries()) {
-    const quantity = quantities[index];
-    const price = prices[index];
-    const discount = price.unitPrice.isZero()
-      ? null
-      : discountShare(source, moved);
-    const lineTotal = salesTotal(source, quantity, price.unitPrice, discount);
-    total = total.add(lineTotal);
-    const data = {
-      catalog_item_id: part.article.id,
-      description: part.article.name,
-      quantity,
-      unit_price: price.unitPrice,
-      total: lineTotal,
-      line_discount_value: discount,
-      replaces_item_no: line.sku,
-      replacement_list_price: price.listPrice,
-    };
-    if (whole && index === 0) {
-      await updateSalesLine(params, source, data, part.article.id);
-      newLineIds.push(source.id);
-      continue;
-    }
-    const created = await params.tx.salesOrderItem.create({
-      data: {
-        ...data,
-        tenant_id: params.tenantId,
-        sales_order_id: order.id,
-        tax_rate: source.tax_rate,
-        position: source.position,
-        line_discount_type:
-          discount === null ? null : source.line_discount_type,
-      },
-      select: { id: true },
+    const sold = await sellNewPart(params, source, {
+      part,
+      quantity: quantities[index],
+      price: prices[index],
+      moved,
+      replaces: line.sku,
+      takesLine: index === 0 && moved.gte(source.quantity),
     });
-    params.snapshot.createdSalesLineIds.push(created.id);
-    newLineIds.push(created.id);
+    total = total.add(sold.total);
+    // The receipt sets the goods aside for the counter line that now sells them.
+    await params.tx.purchaseOrderItem.updateMany({
+      where: { id: part.orderLineId, tenant_id: params.tenantId },
+      data: { sales_order_id: order.id, sales_order_item_id: sold.id },
+    });
   }
 
   params.snapshot.salesOrders.push({
@@ -605,16 +673,6 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
     where: { id: order.id, tenant_id: params.tenantId },
     data: { total_amount: total },
   });
-  // The receipt sets the goods aside for the counter line that now sells them.
-  for (const [index, part] of params.parts.entries()) {
-    await params.tx.purchaseOrderItem.updateMany({
-      where: { id: part.orderLineId, tenant_id: params.tenantId },
-      data: {
-        sales_order_id: order.id,
-        sales_order_item_id: newLineIds[index],
-      },
-    });
-  }
 }
 
 export async function moveCounterDemand(

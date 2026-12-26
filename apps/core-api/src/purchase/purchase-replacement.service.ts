@@ -372,13 +372,20 @@ export class PurchaseReplacementService {
     const existingId =
       part.catalogItemId ??
       (part.sku ? (await findSkuHolder(tx, tenantId, part.sku))?.id : null);
-    if (existingId) {
-      const item = await tx.catalogItem.findFirst({
-        where: { id: existingId, tenant_id: tenantId },
-      });
-      if (!item) throw new NotFoundException('Catalog item not found');
-      return item;
-    }
+    if (!existingId) return this.createArticle(tx, tenantId, old, part);
+    const item = await tx.catalogItem.findFirst({
+      where: { id: existingId, tenant_id: tenantId },
+    });
+    if (!item) throw new NotFoundException('Catalog item not found');
+    return item;
+  }
+
+  private async createArticle(
+    tx: Tx,
+    tenantId: string,
+    old: OrderItem,
+    part: ReplacementPartDto,
+  ) {
     const retail = part.salesPrice ?? part.listPrice;
     if (!part.sku || retail === undefined) {
       throw new BadRequestException({

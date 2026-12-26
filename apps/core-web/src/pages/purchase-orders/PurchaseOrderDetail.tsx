@@ -74,7 +74,10 @@ import {
 } from "./usePurchaseOrderQuickAdd";
 import { useReceiveSubmit } from "./useReceiveSubmit";
 import { ReplacementDialog } from "./ReplacementDialog";
-import { ReplacementLineActionsContext } from "./replacement-line-actions";
+import {
+  ReplacementLineActionsContext,
+  type ReplacementLineActions,
+} from "./replacement-line-actions";
 import { usePartReplacement } from "./usePartReplacement";
 import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { formatDate } from "@/lib/format";
@@ -117,10 +120,11 @@ function usePurchaseOrderActionParams(
   setReceiveOpen: (open: boolean) => void,
   setSendOpen: (open: boolean) => void,
   itemInputRef: React.RefObject<HTMLInputElement | null>,
-  openReplacement: (itemId: string) => void,
 ) {
   const poLoaded = Boolean(po);
   const [isCancelOpen, setCancelOpen] = useState(false);
+  const replacement = usePartReplacement(po);
+  const openReplacement = replacement.open;
   const editAccess = usePurchaseOrderEditAccess(po);
   const { canUnlock, setConfirmOpen } = editAccess;
   const dispatch = useCallback(
@@ -161,7 +165,7 @@ function usePurchaseOrderActionParams(
   useActionParamDispatch(dispatch);
   const openSend = useCallback(() => setSendOpen(true), [setSendOpen]);
   const openCancel = useCallback(() => setCancelOpen(true), []);
-  return { ...editAccess, openSend, openCancel, isCancelOpen, setCancelOpen };
+  return { ...editAccess, openSend, openCancel, isCancelOpen, setCancelOpen, replacement };
 }
 
 function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
@@ -276,13 +280,11 @@ export default function PurchaseOrderDetail() {
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
   const markAsSent = useMarkAsSent(lineEditing, t);
-  const replacement = usePartReplacement(po);
   const editAccess = usePurchaseOrderActionParams(
     po,
     setIsReceiveDialogOpen,
     setIsSendDialogOpen,
     quickAdd.itemInputRef,
-    replacement.open,
   );
 
   const poUnbilledCount = usePurchaseOrderUnbilledCount(po);
@@ -318,15 +320,14 @@ export default function PurchaseOrderDetail() {
         <PurchaseOrderSummaryCards po={po} unbilledCount={poUnbilledCount} />
 
         <div className="max-lg:order-3 lg:col-span-2">
-          <ReplacementLineActionsContext.Provider value={replacement.lineActions}>
-            <LineItemsCard
-              po={po}
-              quickAdd={quickAdd}
-              mergeFeedback={mergeFeedback}
-              lineEditing={lineEditing}
-              editAccess={editAccess}
-            />
-          </ReplacementLineActionsContext.Provider>
+          <LineItemsCard
+            po={po}
+            quickAdd={quickAdd}
+            mergeFeedback={mergeFeedback}
+            lineEditing={lineEditing}
+            editAccess={editAccess}
+            lineActions={editAccess.replacement.lineActions}
+          />
         </div>
         <div className="max-lg:order-5 lg:col-span-3">
           <PickupLabels order={po} />
@@ -348,7 +349,7 @@ export default function PurchaseOrderDetail() {
         po={po}
       />
 
-      <ReplacementDialog po={po} itemId={replacement.itemId} onClose={replacement.close} />
+      <ReplacementDialog po={po} itemId={editAccess.replacement.itemId} onClose={editAccess.replacement.close} />
 
       <ReceiveGoodsDialog
         open={isReceiveDialogOpen}
@@ -365,12 +366,14 @@ function LineItemsCard({
   mergeFeedback,
   lineEditing,
   editAccess,
+  lineActions,
 }: {
   po: PurchaseOrder;
   quickAdd: ReturnType<typeof usePurchaseOrderQuickAdd>;
   mergeFeedback: ReturnType<typeof useMergeFeedback>;
   lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>;
   editAccess: PurchaseOrderEditAccess;
+  lineActions: ReplacementLineActions | null;
 }) {
   const { t } = useTranslation("finance");
   return (
@@ -383,13 +386,15 @@ function LineItemsCard({
       <CardContent className="space-y-2 p-3">
         <PurchaseOrderEditGate access={editAccess} />
         {editAccess.editable && <QuickAddBar quickAdd={quickAdd} />}
-        <LineItemsTable
-          po={po}
-          highlightedRowId={mergeFeedback.highlightedRowId}
-          poppedQtyRowId={mergeFeedback.poppedQtyRowId}
-          editing={lineEditing}
-          editable={editAccess.editable}
-        />
+        <ReplacementLineActionsContext.Provider value={lineActions}>
+          <LineItemsTable
+            po={po}
+            highlightedRowId={mergeFeedback.highlightedRowId}
+            poppedQtyRowId={mergeFeedback.poppedQtyRowId}
+            editing={lineEditing}
+            editable={editAccess.editable}
+          />
+        </ReplacementLineActionsContext.Provider>
       </CardContent>
     </Card>
   );
