@@ -227,7 +227,10 @@ describe('Vehicle arrival check (e2e)', () => {
       api()
         .post(`/api/vehicle-arrival-checks/claims/${claimId}/refund`)
         .set('Authorization', bearer())
-        .send({ amount: 550, received_on: created.body.createdAt.slice(0, 10) });
+        .send({
+          amount: 550,
+          received_on: created.body.createdAt.slice(0, 10),
+        });
     const res = await refund().expect(201);
 
     expect(res.body).toMatchObject({
@@ -300,7 +303,7 @@ describe('Vehicle arrival check (e2e)', () => {
         '/api/vehicle-arrival-checks/claims/00000000-0000-4000-8000-000000000000/refund',
       )
       .set('Authorization', auth)
-      .send({ amount: 1, received_on: '2020-01-01' })
+      .send({ amount: 1, received_on: new Date().toISOString().slice(0, 10) })
       .expect(403);
 
     await api()

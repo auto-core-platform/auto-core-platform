@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useVendors } from '@/api/vendors'
 import type { ArrivalCandidate, ArrivalOrigin } from '@/api/vehicle-arrival'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ArrivalDamageFields } from './ArrivalDamageFields'
@@ -48,10 +47,12 @@ function MissingEquipment({ vehicle, form, onChange }: Props) {
       {options.length === 0 && <p className="text-sm text-muted-foreground">{t('arrival.noOptions')}</p>}
       {options.map((label, index) => (
         <div key={label} className="flex min-h-11 items-center gap-3">
-          <Checkbox
+          <input
+            type="checkbox"
+            className="size-5 shrink-0 accent-primary"
             id={`arrival-missing-${index}`}
             checked={form.missing.includes(label)}
-            onCheckedChange={(checked) => toggle(label, checked === true)}
+            onChange={(event) => toggle(label, event.target.checked)}
           />
           <Label htmlFor={`arrival-missing-${index}`} className="flex-1 py-2">
             {label}

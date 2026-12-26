@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import { useVendors } from '@/api/vendors'
 import { useRecordClaimRefund, useUpdateTransportClaim, type TransportClaim } from '@/api/vehicle-arrival'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
 import { guardDateSave } from '@/components/ui/date-guard'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -86,7 +85,13 @@ export function ClaimEditDialog({ claim, onClose }: { claim: TransportClaim; onC
           <TextRow id="claim-expected" label={t('arrival.claims.expected')} value={form.expected} onChange={(value) => set('expected', value)} decimal />
           <DateRow id="claim-follow-up" label={t('arrival.claims.followUp')} value={form.followUp} onChange={(value) => set('followUp', value)} />
           <div className="flex min-h-11 items-center gap-3">
-            <Checkbox id="claim-closed" checked={form.closed} onCheckedChange={(checked) => set('closed', checked === true)} />
+            <input
+              type="checkbox"
+              className="size-5 shrink-0 accent-primary"
+              id="claim-closed"
+              checked={form.closed}
+              onChange={(event) => set('closed', event.target.checked)}
+            />
             <Label htmlFor="claim-closed" className="flex-1 py-2">
               {t('arrival.claims.closed')}
             </Label>

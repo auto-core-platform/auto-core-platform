@@ -4,11 +4,13 @@ import { NotificationEventType, type Prisma } from '@prisma/client';
 export async function findSalespersonUserId(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteId: string,
   vehicleId: string,
 ): Promise<string | null> {
   const sale = await tx.vehicleSale.findFirst({
     where: {
       tenant_id: tenantId,
+      site_id: siteId,
       vehicle_id: vehicleId,
       status: { not: 'CANCELLED' },
       seller_employee_id: { not: null },

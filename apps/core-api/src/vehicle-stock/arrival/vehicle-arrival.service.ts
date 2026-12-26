@@ -197,7 +197,7 @@ export class VehicleArrivalService {
         await this.openClaims(tx, tenantId, created.id, dto, carrier, today);
       }
       const salesperson = hasFindings
-        ? await findSalespersonUserId(tx, tenantId, dto.vehicle_id)
+        ? await findSalespersonUserId(tx, tenantId, siteId, dto.vehicle_id)
         : null;
       const written = salesperson
         ? await this.push.enqueueUserInTx(
