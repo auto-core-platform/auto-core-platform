@@ -17,6 +17,12 @@ import {
   useWorkshopSettings,
 } from '@/api/workshop'
 import { useCalendarImpactGuard } from '@/components/settings/calendar-impact-guard'
+import {
+  bringSettingsForm,
+  bringSettingsPayload,
+  type BringSettingsValues,
+  WorkshopBringSettingsFields,
+} from '@/components/settings/workshop-bring-settings-fields'
 import { WorkshopCopyFromSite } from '@/components/settings/workshop-copy-from-site'
 import { DataTable } from '@/components/data-table/DataTable'
 import { toastLeaveRecalc } from '@/components/settings/holiday-leave-recalc-toast'
@@ -77,7 +83,7 @@ type SettingsFormState = {
   holidayCountryIso: string
   holidaySubdivisionCode: string
   openingHours: OpeningHourFormRow[]
-}
+} & BringSettingsValues
 
 function normalizeTimeValue(value: string): string {
   const match = /^(\d{2}):(\d{2})/.exec(value)
@@ -90,6 +96,7 @@ function settingsToFormState(settings: WorkshopSettingsResponse): SettingsFormSt
     slotMinutes: settings.slotMinutes,
     holidayCountryIso: settings.holidayCountryIso,
     holidaySubdivisionCode: settings.holidaySubdivisionCode ?? '',
+    ...bringSettingsForm(settings),
     openingHours: settings.openingHours.map((hour) => ({
       weekday: hour.weekday,
       isClosed: hour.isClosed,
@@ -183,6 +190,7 @@ export function WorkshopHoursSettingsPanel() {
       slotMinutes: formState.slotMinutes,
       holidayCountryIso: formState.holidayCountryIso.trim().toUpperCase(),
       holidaySubdivisionCode: formState.holidaySubdivisionCode.trim() || null,
+      ...bringSettingsPayload(formState),
       openingHours: formState.openingHours.map((hour) => ({
         weekday: hour.weekday,
         isClosed: hour.isClosed,
@@ -265,6 +273,11 @@ export function WorkshopHoursSettingsPanel() {
                   previous ? { ...previous, holidayCountryIso, holidaySubdivisionCode } : previous,
                 )
               }}
+            />
+            <WorkshopBringSettingsFields
+              value={formState}
+              disabled={!canManage}
+              onChange={(patch) => setFormState((previous) => (previous ? { ...previous, ...patch } : previous))}
             />
           </div>
 

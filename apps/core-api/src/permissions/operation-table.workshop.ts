@@ -102,6 +102,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'WorkshopOrdersController.payerProposal': op(
+    'workshop.order.create',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'WorkshopOrdersController.create': op(
     'workshop.order.create',
     BACK_OFFICE_DEMO,
@@ -531,6 +536,31 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   // AUT-3750: taking a handover back needs the same right as recording it.
   'WorkshopOrderHandoverController.revert': op(
     'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  // AUT-4621: the customer takes the car along while the order stays open.
+  'WorkshopCarAwayController.getState': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCarAwayController.takeAway': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCarAwayController.recordArrival': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCarAwayController.undo': op(
+    'workshop.order.update',
     BACK_OFFICE,
     'site',
     ['document_site'],
@@ -969,7 +999,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'TyreStorageController.updateSettings': op(
     'tyre.settings.update',
-    BACK_OFFICE,
+    ADMINS,
     'site',
   ),
   'TyreStorageController.dueForSwap': op('tyre.set.read', BACK_OFFICE, 'site'),

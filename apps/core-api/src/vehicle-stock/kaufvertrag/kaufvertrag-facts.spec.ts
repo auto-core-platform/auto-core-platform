@@ -24,9 +24,11 @@ function expectUnprocessable(fn: () => unknown, code: string) {
     fn();
   } catch (error) {
     expect(error).toBeInstanceOf(UnprocessableEntityException);
-    expect((error as UnprocessableEntityException).getResponse()).toMatchObject({
-      code,
-    });
+    expect((error as UnprocessableEntityException).getResponse()).toMatchObject(
+      {
+        code,
+      },
+    );
     return;
   }
   throw new Error(`Expected UnprocessableEntityException with code ${code}`);
@@ -109,7 +111,11 @@ describe('resolveKaufvertragGewaehrleistung', () => {
           ...CONSUMER_SALE,
           shortenedNegotiated: true,
           firstRegistrationDate: null,
-          stored: { baseEndsOn: null, presumptionEndsOn: null, ruleVersion: null },
+          stored: {
+            baseEndsOn: null,
+            presumptionEndsOn: null,
+            ruleVersion: null,
+          },
         }),
       'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
     );
@@ -122,7 +128,11 @@ describe('resolveKaufvertragGewaehrleistung', () => {
           ...CONSUMER_SALE,
           buyerIsConsumer: false,
           shortenedNegotiated: true,
-          stored: { baseEndsOn: null, presumptionEndsOn: null, ruleVersion: null },
+          stored: {
+            baseEndsOn: null,
+            presumptionEndsOn: null,
+            ruleVersion: null,
+          },
         }),
       'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
     );
@@ -181,38 +191,33 @@ describe('resolveKaufvertragGewaehrleistung', () => {
           ...CONSUMER_SALE,
           contractConcludedAt: new Date('2021-12-31T00:00:00.000Z'),
           handedOverAt: new Date('2022-01-10T00:00:00.000Z'),
-          stored: { baseEndsOn: null, presumptionEndsOn: null, ruleVersion: null },
+          stored: {
+            baseEndsOn: null,
+            presumptionEndsOn: null,
+            ruleVersion: null,
+          },
         }),
       'GEWAEHRLEISTUNG_RULE_NOT_AVAILABLE',
     );
   });
 
   it.each([
-    [
-      'base end date',
-      { baseEndsOn: new Date('2028-10-07T00:00:00.000Z') },
-    ],
+    ['base end date', { baseEndsOn: new Date('2028-10-07T00:00:00.000Z') }],
     [
       'presumption end date',
       { presumptionEndsOn: new Date('2027-10-09T00:00:00.000Z') },
     ],
-    [
-      'rule version',
-      { ruleVersion: 'at-used-vehicle-vgg-2022-v1' },
-    ],
-  ])(
-    'refuses when the stored snapshot disagrees on %s',
-    (_label, override) => {
-      expectUnprocessable(
-        () =>
-          resolveKaufvertragGewaehrleistung({
-            ...CONSUMER_SALE,
-            stored: { ...CONSUMER_SALE.stored, ...override },
-          }),
-        'KAUFVERTRAG_GEWAEHRLEISTUNG_SNAPSHOT_STALE',
-      );
-    },
-  );
+    ['rule version', { ruleVersion: 'at-used-vehicle-vgg-2022-v1' }],
+  ])('refuses when the stored snapshot disagrees on %s', (_label, override) => {
+    expectUnprocessable(
+      () =>
+        resolveKaufvertragGewaehrleistung({
+          ...CONSUMER_SALE,
+          stored: { ...CONSUMER_SALE.stored, ...override },
+        }),
+      'KAUFVERTRAG_GEWAEHRLEISTUNG_SNAPSHOT_STALE',
+    );
+  });
 });
 
 describe('assertKaufvertragSaleEligible', () => {
@@ -231,8 +236,7 @@ describe('assertKaufvertragSaleEligible', () => {
 
   it('refuses cancelled sales', () => {
     expectUnprocessable(
-      () =>
-        assertKaufvertragSaleEligible({ ...eligible, status: 'CANCELLED' }),
+      () => assertKaufvertragSaleEligible({ ...eligible, status: 'CANCELLED' }),
       'KAUFVERTRAG_SALE_CANCELLED',
     );
   });
@@ -246,14 +250,20 @@ describe('assertKaufvertragSaleEligible', () => {
 
   it('accepts a German seller', () => {
     expect(
-      assertKaufvertragSaleEligible({ ...eligible, seller: { country_iso: 'DE' } })
-        .seller,
+      assertKaufvertragSaleEligible({
+        ...eligible,
+        seller: { country_iso: 'DE' },
+      }).seller,
     ).toEqual({ country_iso: 'DE' });
   });
 
   it('refuses a seller outside Austria and Germany', () => {
     expectUnprocessable(
-      () => assertKaufvertragSaleEligible({ ...eligible, seller: { country_iso: 'CH' } }),
+      () =>
+        assertKaufvertragSaleEligible({
+          ...eligible,
+          seller: { country_iso: 'CH' },
+        }),
       'KAUFVERTRAG_SELLER_COUNTRY_UNSUPPORTED',
     );
   });

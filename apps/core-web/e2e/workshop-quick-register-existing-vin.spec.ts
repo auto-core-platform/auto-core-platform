@@ -2,6 +2,7 @@ import { test, expect } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson, openIntakeNewVehicleDialog, shopFormValues, watchForErrors } from './helpers/quick-register'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { mockEmptyPayerProposal } from './utils/start-service-mocks'
 
 const oi = deWorkshop.orderIntake
 /** The one expected 409 of the flow and the browser's console line for that same request. */
@@ -44,6 +45,7 @@ test.describe('AUT-1942/AUT-1961: Annahme mit vorhandener FIN', () => {
         ? route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
         : route.fallback(),
     )
+    await mockEmptyPayerProposal(page)
     await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] }, meta: { total: 0, page: 1, limit: 0, totalPages: 0 } })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), async (route) => {
       bodies.push(route.request().postDataJSON() as Record<string, unknown>)

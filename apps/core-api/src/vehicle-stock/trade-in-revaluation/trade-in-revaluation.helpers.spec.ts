@@ -19,6 +19,7 @@ const OPEN: ValueBlockFacts = {
   saleStatus: VehicleSaleStatus.INVOICED,
   invoiceCredited: false,
   purchaseStatus: VehiclePurchaseStatus.RECEIVED,
+  hasActualValue: false,
   taxBasis: null,
   carGone: false,
 };
@@ -26,6 +27,16 @@ const OPEN: ValueBlockFacts = {
 describe('trade-in value rules (AUT-4602)', () => {
   it.each<[string, Partial<ValueBlockFacts>, string | null]>([
     ['an invoiced sale', {}, null],
+    [
+      'an invoice taxed on an actual value (AUT-4240)',
+      { hasActualValue: true },
+      'VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT',
+    ],
+    [
+      'a draft with an actual value',
+      { saleStatus: VehicleSaleStatus.DRAFT, hasActualValue: true },
+      null,
+    ],
     ['a draft', { saleStatus: VehicleSaleStatus.DRAFT }, null],
     ['a sold car', { carGone: true }, 'VEHICLE_TRADE_IN_CAR_SOLD'],
     [
@@ -85,5 +96,12 @@ describe('trade-in value rules (AUT-4602)', () => {
       remainder: '-200.00',
     });
     expect(loanSplit({ ...loan, loan_open: false }, money(6800))).toBeNull();
+    // AUT-4601: the recorded financing wins over what the seller declared.
+    expect(
+      loanSplit(
+        { ...loan, loan: { bank: 'Testbank', amount: money(5000) } },
+        money(6800),
+      ),
+    ).toMatchObject({ bank: 'Testbank', to_bank: '5000.00' });
   });
 });

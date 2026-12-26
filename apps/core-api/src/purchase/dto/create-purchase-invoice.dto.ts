@@ -14,6 +14,7 @@ import {
   Max,
 } from 'class-validator';
 import {
+  PurchaseCostType,
   PurchasePriceChoice,
   PurchaseShortageChoice,
   PurchaseTaxCode,
@@ -73,6 +74,17 @@ export class CreatePurchaseInvoiceLineDto {
   @IsIn([19, 7])
   @IsOptional()
   exportTaxRate?: number | null;
+
+  @ApiPropertyOptional({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    description:
+      'Omitted: the supplier default. A line with a purchase order item is always PARTS.',
+  })
+  @IsEnum(PurchaseCostType)
+  @IsOptional()
+  costType?: PurchaseCostType | null;
 }
 
 export class CreatePurchaseInvoiceDto {
@@ -109,6 +121,18 @@ export class CreatePurchaseInvoiceDto {
   @IsCalendarDate('DATE_INVALID')
   @IsNotEmpty()
   dueDate!: string;
+
+  /** AUT-4613: day the bill is booked (yyyy-MM-dd). */
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: String,
+    description:
+      'Posting date, not before the bill date. Omit to keep, null for the default: the bill date, or the first open day when that is locked.',
+  })
+  @IsOptional()
+  @IsCalendarDate('DATE_INVALID')
+  postingDate?: string | null;
 
   /** AUT-1537: last Skonto day (yyyy-MM-dd) and percent, copied from the vendor terms in the form. */
   @ApiProperty({ required: false, nullable: true, type: String })

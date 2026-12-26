@@ -20,6 +20,7 @@ import { NotificationOutboxService } from '../notifications/notification-outbox.
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopAppointmentConfirmationDto } from './dto/workshop-appointment-confirmation.dto.js';
 import { buildAppointmentConfirmationEmail } from './workshop-appointment-confirmation-email.js';
+import { effectiveBringAt } from './workshop-bring-time.js';
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import {
   assertBackOfficeRole,
@@ -32,6 +33,9 @@ const CONFIRMATION_SELECT = {
   order_number: true,
   status: true,
   scheduled_start_at: true,
+  bring_at: true,
+  key_drop: true,
+  car_with_customer_since: true,
   customer: {
     select: {
       id: true,
@@ -109,7 +113,8 @@ export class WorkshopAppointmentConfirmationService {
       vehicle: order.vehicle,
       sellerName: seller.name,
       orderNumber: order.order_number,
-      startAt: order.scheduled_start_at,
+      startAt: effectiveBringAt(order),
+      keyDrop: order.key_drop,
       timeZone: seller.timeZone,
       tenantDefaultLocale: seller.locale,
     });
@@ -117,7 +122,7 @@ export class WorkshopAppointmentConfirmationService {
     const enqueued = await this.outbox.enqueueInTx(tx, {
       tenantId: scope.tenantId,
       eventType: NotificationEventType.WORKSHOP_APPOINTMENT_CONFIRMATION,
-      occurrenceId: `${order.id}:${order.scheduled_start_at.toISOString()}`,
+      occurrenceId: `${order.id}:${effectiveBringAt(order).toISOString()}`,
       channel: NotificationChannel.EMAIL,
       recipientKind: NotificationRecipientKind.CUSTOMER,
       recipientKey: `customer:${order.customer!.id}`,
@@ -165,10 +170,11 @@ async function findScheduledOrder(
     select: CONFIRMATION_SELECT,
   });
   if (!order) throw new NotFoundException('Workshop order not found');
-  if (
-    order.status !== WorkshopOrderStatus.SCHEDULED ||
-    !order.scheduled_start_at
-  ) {
+  // AUT-4621: the next visit of an order whose car is away is an appointment too.
+  const isAppointment =
+    order.status === WorkshopOrderStatus.SCHEDULED ||
+    Boolean(order.car_with_customer_since);
+  if (!isAppointment || !order.scheduled_start_at) {
     throw new ConflictException(
       'An appointment confirmation needs a scheduled order with a start time.',
     );

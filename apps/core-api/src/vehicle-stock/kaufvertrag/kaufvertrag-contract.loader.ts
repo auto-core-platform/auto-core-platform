@@ -68,8 +68,11 @@ async function loadTradeIn(
   if (!id || !siteId) return null;
   const purchase = await db.vehiclePurchase.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
+    include: { loan: { select: { bank: true, amount: true } } },
   });
   if (!purchase) return null;
+  // A recorded loan (AUT-4601) is newer than what was noted when the car was taken in.
+  const { loan } = purchase;
   return {
     value: purchase.purchase_price,
     facts: {
@@ -79,9 +82,10 @@ async function loadTradeIn(
       plate: purchase.plate,
       mileage: purchase.mileage,
       value: purchase.purchase_price.toFixed(2),
-      loan_open: purchase.loan_open,
-      loan_bank: purchase.loan_bank,
-      loan_amount: purchase.loan_amount?.toFixed(2) ?? null,
+      loan_open: loan ? true : purchase.loan_open,
+      loan_bank: loan?.bank ?? purchase.loan_bank,
+      loan_amount:
+        loan?.amount?.toFixed(2) ?? purchase.loan_amount?.toFixed(2) ?? null,
       known_accidents: purchase.known_accidents,
       known_defects: purchase.known_defects,
     },

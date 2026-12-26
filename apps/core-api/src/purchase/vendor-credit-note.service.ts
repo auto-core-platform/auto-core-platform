@@ -10,7 +10,8 @@ import { resolvePdfStorageBucket } from '../common/pdf/pdf-bucket.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
+import { lockFinanceSettingsAndLoadLockDate } from '../finance/fiscal-lock.helpers.js';
+import { resolvePostingDate } from './purchase-posting-date.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import type {
@@ -76,6 +77,7 @@ function toView(row: ViewRow): VendorCreditNoteResponseDto {
     vendor_name: row.vendor.name,
     credit_number: row.credit_number,
     credit_date: row.credit_date,
+    posting_date: row.posting_date,
     total_amount: row.total_amount.toFixed(2),
     remaining_amount: row.remaining_amount.toFixed(2),
     tax_rate: row.tax_rate.toFixed(2),
@@ -286,12 +288,11 @@ export class VendorCreditNoteService {
     const numberKey = normalizeVendorInvoiceNumber(creditNumber);
 
     const row = await this.prisma.$transaction(async (tx) => {
-      // AUT-2878: saving books the credit note, so the lock date of its legal entity applies.
-      await lockFinanceSettingsAndAssertOpen(
-        tx,
-        tenantId,
+      // AUT-2878: saving books the credit note, so the lock date of its legal entity applies to the posting date.
+      const postingDate = resolvePostingDate(
         creditDate,
-        legalEntity.id,
+        dto.postingDate ? new Date(dto.postingDate) : null,
+        await lockFinanceSettingsAndLoadLockDate(tx, tenantId, legalEntity.id),
       );
       await lockVendorBillNumbers(tx, tenantId, vendor.id);
       const duplicate = await tx.vendorCreditNote.findFirst({
@@ -318,6 +319,7 @@ export class VendorCreditNoteService {
           credit_number: creditNumber,
           credit_number_normalized: numberKey,
           credit_date: creditDate,
+          posting_date: postingDate,
           total_amount: new Decimal(dto.amount),
           remaining_amount: new Decimal(dto.amount),
           tax_rate: taxRate,

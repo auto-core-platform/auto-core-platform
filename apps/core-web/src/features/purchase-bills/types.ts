@@ -1,3 +1,5 @@
+import type { PurchaseCostType } from './cost-type'
+
 export type PurchaseTaxCode = 'DOMESTIC' | 'INTRA_COMMUNITY' | 'REVERSE_CHARGE' | 'THIRD_COUNTRY'
 
 export interface BillLine {
@@ -20,6 +22,8 @@ export interface BillLine {
   taxCode: PurchaseTaxCode
   /** Reference VAT rate (19 or 7) for DE IG/RC DATEV export; payable rate remains 0. */
   exportTaxRate?: 19 | 7 | null
+  /** AUT-3274: unset follows the supplier default; null is "no cost type". */
+  costType?: PurchaseCostType | null
 }
 
 export interface ReceiptSummary {
@@ -55,6 +59,8 @@ export type PurchaseBillSnapshot = {
   vendorInvoiceNumber: string
   invoiceDate: string
   dueDate: string
+  /** AUT-4613: chosen posting date; null = default. */
+  postingDate?: string | null
   documentTotal: string
   lines: BillLine[]
   immediate?: boolean

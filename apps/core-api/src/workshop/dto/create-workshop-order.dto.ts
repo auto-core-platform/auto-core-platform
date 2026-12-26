@@ -1,4 +1,5 @@
 import { AllowPastStartField } from './allow-past-start.decorator.js';
+import { BringTimeFieldsDto } from './bring-time.fields.js';
 import {
   IsBoolean,
   IsString,
@@ -28,7 +29,7 @@ function isPhoneBookedPickerlWithout(
   return dto.createPickerlTask === true && value === undefined;
 }
 
-export class CreateWorkshopOrderDto {
+export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
   @ApiPropertyOptional({
     description:
       'Adds the §57a Begutachtung task and the tenant preparation checklist.',
@@ -59,7 +60,7 @@ export class CreateWorkshopOrderDto {
     nullable: true,
     type: String,
     description:
-      'Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.',
+      'Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.',
   })
   @IsOptional()
   @IsUUID()

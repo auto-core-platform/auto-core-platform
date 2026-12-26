@@ -3,7 +3,7 @@ import { CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
-import type { RescheduleNoticeTarget } from '@/components/workshop/planner/planner-reschedule-notice'
+import { toldTimeChanged, type RescheduleNoticeTarget } from '@/components/workshop/planner/planner-reschedule-notice'
 import { MoveAppointmentDialog } from '@/components/workshop/reschedule/MoveAppointmentDialog'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
@@ -35,9 +35,10 @@ export function OrderMoveAppointment({ target }: { target: MoveAppointmentTarget
         target={open ? target : null}
         timezone={DEFAULT_TIME_ZONE}
         onClose={() => onOpenChange(false)}
-        onMoved={(moved, window) => {
+        onMoved={(moved, window, saved) => {
           const startMoved = Date.parse(window.startAt) !== Date.parse(moved.startIso)
-          if (startMoved && moved.status === 'SCHEDULED' && moved.customerName) {
+          const told = { scheduledStartAt: moved.startIso, bringAt: moved.bring?.bringAt || undefined }
+          if (startMoved && toldTimeChanged(told, saved) && moved.status === 'SCHEDULED' && moved.customerName) {
             setNotice({ orderId: moved.orderId, orderNumber: moved.orderNumber, customerName: moved.customerName })
           }
         }}

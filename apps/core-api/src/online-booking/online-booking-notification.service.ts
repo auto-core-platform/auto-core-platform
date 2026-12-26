@@ -115,6 +115,8 @@ export class OnlineBookingNotificationService {
       requestId: string;
       /** Set when added to an existing order: the mail names its appointment and drops the wished time. */
       attached?: AttachedOrderTimes;
+      /** AUT-4622: when the car is brought, if that is not the confirmed start. */
+      bringAt?: Date;
     },
   ): Promise<OnlineBookingEmailResult> {
     return this.enqueueInTx(tx, input, {
@@ -134,7 +136,7 @@ export class OnlineBookingNotificationService {
             attached: input.attached,
           });
         }
-        const startAt = row.scheduled_start_at;
+        const startAt = input.bringAt ?? row.scheduled_start_at;
         return startAt
           ? renderOnlineBookingAcceptedEmail({
               ...facts,

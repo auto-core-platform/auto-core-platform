@@ -68,5 +68,6 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0056 | One Sales Price Resolver With Parts Price Groups and Optional Site Prices | Accepted | 2026-12-24 | [2026-12-24-parts-price-groups.md](2026-12-24-parts-price-groups.md) |
 | ADR-0057 | ACP Is the Cash Register for German Sites, Signed by a Cloud TSE | Accepted | 2026-12-24 | [2026-12-24-german-cash-register.md](2026-12-24-german-cash-register.md) |
 | ADR-0058 | The General Ledger Stays Outside ACP | Accepted | 2026-12-25 | [2026-12-25-bookkeeping-outside-acp.md](2026-12-25-bookkeeping-outside-acp.md) |
+| ADR-0059 | Statutory Retention Depends on Country and Document Type | Accepted | 2026-12-26 | [2026-12-26-statutory-document-retention.md](2026-12-26-statutory-document-retention.md) |
 
-Next free number: **ADR-0059**.
+Next free number: **ADR-0060**.

@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useCreateWorkshopOrder } from '@/api/workshop'
 import { PlannerConfirmationOption } from '@/components/workshop/planner/PlannerConfirmationOption'
 import {
   plannerConfirmationContact,
   sendPlannerConfirmation,
+  toastPlannerConfirmation,
 } from '@/features/workshop/planner/planner-confirmation'
+import { useOrderPayerChoice } from '@/features/workshop/use-order-payer-choice'
 import { usePayerBlock } from '@/features/workshop/use-payer-block'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 
 /**
- * The create mutation of the sheet together with its confirmation option (AUT-2079) and a refused payer (AUT-4624),
- * so the sheet carries one hook for them. The option is on by default when the picked customer has a confirmed address, until the advisor chooses
+ * The create mutation of the sheet together with its confirmation option (AUT-2079), payer (AUT-4623) and a refused
+ * payer (AUT-4624), so the sheet carries one hook for them. The option is on by default when the picked customer has a
+ * confirmed address, until the advisor chooses
  * otherwise. `notifyAfterCreate` sends it for the new order and reports the outcome as a toast.
  */
 export function usePlannerCreateOrder(
@@ -24,6 +26,8 @@ export function usePlannerCreateOrder(
   const { t } = useTranslation('workshop')
   const createOrder = useCreateWorkshopOrder()
   const payer = usePayerBlock(`${vehicle?.id}`, vehicle?.customer?.id)
+  // Only a new appointment gets a payer. One picked after a refusal replaces the stored choice.
+  const payerChoice = useOrderPayerChoice(scheduledOrderId || payer.otherPayer ? null : vehicle)
   const [choice, setChoice] = useState<boolean | null>(null)
   const contact = plannerConfirmationContact(vehicle)
   const checked = contact.eligible && (choice ?? true)
@@ -33,10 +37,7 @@ export function usePlannerCreateOrder(
 
   async function notifyAfterCreate(orderId: string) {
     if (!checked) return
-    const outcome = await sendPlannerConfirmation(orderId)
-    if (outcome === 'queued') toast.success(t('planner.createSheet.confirmation.toastQueued'))
-    else if (outcome === 'consentBlocked') toast.warning(t('planner.createSheet.confirmation.toast.consentBlocked'))
-    else toast.warning(t('planner.createSheet.confirmation.toast.notSent'))
+    toastPlannerConfirmation(await sendPlannerConfirmation(orderId), t)
   }
 
   const option = (
@@ -50,5 +51,5 @@ export function usePlannerCreateOrder(
     />
   )
 
-  return { createOrder, payer, option, notifyAfterCreate }
+  return { createOrder, payer, payerChoice, option, notifyAfterCreate }
 }

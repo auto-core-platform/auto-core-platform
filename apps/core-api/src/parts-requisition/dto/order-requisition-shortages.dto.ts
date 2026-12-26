@@ -9,6 +9,7 @@ import {
   Max,
   Min,
   ValidateNested,
+  IsBoolean,
 } from 'class-validator';
 import { PartsRequisitionItemDto } from './create-parts-requisition.dto.js';
 
@@ -47,4 +48,12 @@ export class OrderRequisitionShortagesDto {
   @ValidateNested({ each: true })
   @Type(() => OrderRequisitionShortageItemDto)
   items!: OrderRequisitionShortageItemDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherBrands?: boolean;
 }

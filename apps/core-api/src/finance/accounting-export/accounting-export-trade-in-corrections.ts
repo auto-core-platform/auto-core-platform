@@ -1,4 +1,8 @@
 import { Prisma } from '@prisma/client';
+import {
+  invoiceCredit,
+  uncreditedDrop,
+} from '../../vehicle-stock/loan/vehicle-loan.split.js';
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
@@ -46,6 +50,7 @@ const CORRECTION_SELECT = {
       site_id: true,
       payable_cancelled_at: true,
       export_booked_at: true,
+      loan: { select: { amount: true } },
       customer: {
         select: { first_name: true, last_name: true, company_name: true },
       },
@@ -73,12 +78,68 @@ function booksStock(
   );
 }
 
+/**
+ * AUT-4601: with one account for stock and trade-ins, the part of the drop the invoice had not credited
+ * (the loan took it) still has to leave that account for a car in stock. It is owed like the bank share,
+ * against the account of private sellers. A draft value needs it only if the car was exported before.
+ */
+function uncreditedStock(
+  correction: ExportTradeInCorrection,
+  rules: AccountingExportAllocationRules,
+): Prisma.Decimal {
+  const { loan, payable_cancelled_at, export_booked_at } =
+    correction.vehicle_purchase;
+  const exportedBefore =
+    export_booked_at !== null && export_booked_at < correction.applied_at!;
+  const due =
+    correction.stock_booked &&
+    (correction.invoiced || exportedBefore) &&
+    !(payable_cancelled_at && !export_booked_at) &&
+    Boolean(rules.vehiclePurchaseStockAccount) &&
+    rules.marginScheme.tradeInAccount === rules.vehiclePurchaseStockAccount;
+  return due
+    ? uncreditedDrop(correction.old_value, correction.new_value, loan)
+    : new Prisma.Decimal(0);
+}
+
+/** A correction that moves no money on any account is not exported. */
+function hasRows(
+  correction: ExportTradeInCorrection,
+  rules: AccountingExportAllocationRules,
+): boolean {
+  return (
+    (correction.invoiced && creditDifference(correction).gt(0)) ||
+    booksStock(correction, rules) ||
+    uncreditedStock(correction, rules).gt(0)
+  );
+}
+
 function debtorAccountOf(correction: ExportTradeInCorrection): string {
   return (
     correction.vehicle_sale.invoice?.items
       .map((item) => parseAllocation(item.accounting_snapshot)?.debtorAccount)
       .find(Boolean) ?? ''
   );
+}
+
+function sellerAccountIssues(
+  correction: ExportTradeInCorrection,
+  rules: AccountingExportAllocationRules,
+): { code: AccountingExportBlockerCode; message: string }[] {
+  const needed = uncreditedStock(correction, rules).gt(0);
+  if (
+    !needed ||
+    ACCOUNT_NUMBER_PATTERN.test(rules.vehiclePurchaseSellerAccount ?? '')
+  ) {
+    return [];
+  }
+  return [
+    {
+      code: 'VEHICLE_SELLER_ACCOUNT_MISSING',
+      message:
+        'Creditor account for private vehicle sellers is missing in the export profile.',
+    },
+  ];
 }
 
 function correctionIssues(
@@ -99,6 +160,7 @@ function correctionIssues(
       message: 'Vehicle stock account is missing in the export profile.',
     });
   }
+  issues.push(...sellerAccountIssues(correction, rules));
   if (correction.invoiced && !debtorAccountOf(correction)) {
     issues.push({
       code: 'ACCOUNTING_MAPPING_INCOMPLETE',
@@ -108,35 +170,76 @@ function correctionIssues(
   return issues;
 }
 
-/** The counter entries: what the customer owes again, and what the car in stock is worth less. */
+/** AUT-4601: with a loan the invoice had only credited the seller's part, so only that comes back. */
+function creditDifference(correction: ExportTradeInCorrection) {
+  const { loan } = correction.vehicle_purchase;
+  return invoiceCredit(correction.old_value, loan).sub(
+    invoiceCredit(correction.new_value, loan),
+  );
+}
+
+type Posting = [
+  line: string,
+  amount: Prisma.Decimal,
+  account: string,
+  counterAccount: string,
+];
+
+/** What moves: the customer owes again, and the stock account gives the lost value back. */
+function correctionPostings(
+  correction: ExportTradeInCorrection,
+  rules: AccountingExportAllocationRules,
+): Posting[] {
+  const tradeInAccount = rules.marginScheme.tradeInAccount ?? '';
+  const stockAccount = rules.vehiclePurchaseStockAccount ?? '';
+  const postings: Posting[] = [];
+  if (correction.invoiced) {
+    postings.push([
+      'debtor',
+      creditDifference(correction),
+      debtorAccountOf(correction),
+      tradeInAccount,
+    ]);
+  }
+  if (booksStock(correction, rules)) {
+    postings.push([
+      'stock',
+      correction.old_value.sub(correction.new_value),
+      tradeInAccount,
+      stockAccount,
+    ]);
+  }
+  postings.push([
+    'loan',
+    uncreditedStock(correction, rules),
+    rules.vehiclePurchaseSellerAccount ?? '',
+    stockAccount,
+  ]);
+  return postings.filter(([, amount]) => amount.gt(0));
+}
+
+/** The counter entries of one correction. */
 function correctionRows(
   correction: ExportTradeInCorrection,
   rules: AccountingExportAllocationRules,
 ) {
   const purchase = correction.vehicle_purchase;
-  const tradeInAccount = rules.marginScheme.tradeInAccount ?? '';
   const invoiceNumber = correction.vehicle_sale.invoice?.invoice_number ?? '';
-  const row = (line: string, account: string, counterAccount: string) => ({
-    ...plainRow({
-      id: correction.id,
-      kind: 'VEHICLE_TRADE_IN_CORRECTION' as const,
-      number: purchase.purchase_number,
-      date: calendarDateInTimeZone(correction.applied_at!),
-      amount: correction.old_value.sub(correction.new_value),
-      account,
-      counterAccount,
-      text: `Korr. ${purchase.purchase_number} ${invoiceNumber}`,
+  return correctionPostings(correction, rules).map(
+    ([line, amount, account, counterAccount]) => ({
+      ...plainRow({
+        id: correction.id,
+        kind: 'VEHICLE_TRADE_IN_CORRECTION' as const,
+        number: purchase.purchase_number,
+        date: calendarDateInTimeZone(correction.applied_at!),
+        amount,
+        account,
+        counterAccount,
+        text: `Korr. ${purchase.purchase_number} ${invoiceNumber}`,
+      }),
+      lineId: `${correction.id}:${line}`,
     }),
-    lineId: `${correction.id}:${line}`,
-  });
-  return [
-    ...(correction.invoiced
-      ? [row('debtor', debtorAccountOf(correction), tradeInAccount)]
-      : []),
-    ...(booksStock(correction, rules)
-      ? [row('stock', tradeInAccount, rules.vehiclePurchaseStockAccount ?? '')]
-      : []),
-  ];
+  );
 }
 
 function partyName(
@@ -213,7 +316,7 @@ export function buildTradeInCorrectionCandidates(
 ): AccountingExportCandidate[] {
   if (!rules.marginScheme.switchable) return [];
   return corrections
-    .filter((row) => row.invoiced || booksStock(row, rules))
+    .filter((row) => hasRows(row, rules))
     .map((row) => {
       const candidate = buildTradeInCorrectionCandidate(row, rules);
       return row.export_booked_at

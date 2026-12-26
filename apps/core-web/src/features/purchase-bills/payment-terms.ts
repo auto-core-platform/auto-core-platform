@@ -1,3 +1,4 @@
+import type { PurchaseCostType } from './cost-type'
 import { addDays, format } from 'date-fns'
 import { parseLocalDate } from '@/lib/date-utils'
 
@@ -8,6 +9,8 @@ export type VendorPaymentTerms = {
   payment_term_days?: number | null
   skonto_days?: number | null
   skonto_percent?: string | number | null
+  /** AUT-3274: travels with the supplier's terms; a saved line without a choice gets it. */
+  default_cost_type?: PurchaseCostType | null
 }
 
 export type SkontoOffer = { deadline: string; percent: number; amount: number }

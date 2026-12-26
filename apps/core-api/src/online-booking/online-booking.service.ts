@@ -491,7 +491,7 @@ export class OnlineBookingService {
   }
 
   async createAppointmentType(dto: CreateWorkshopAppointmentTypeDto) {
-    this.assertRole(ADVISOR_ROLES);
+    this.assertRole(ADMIN_ROLES);
     const tenantId = await this.tenantContext.getTenantId();
     await this.assertNameFree(tenantId, dto.name);
     await this.assertBayForType(tenantId, {
@@ -524,7 +524,7 @@ export class OnlineBookingService {
     id: string,
     dto: UpdateWorkshopAppointmentTypeDto,
   ) {
-    this.assertRole(ADVISOR_ROLES);
+    this.assertRole(ADMIN_ROLES);
     const tenantId = await this.tenantContext.getTenantId();
     const existing = await this.prisma.workshopAppointmentType.findFirst({
       where: { id, tenant_id: tenantId },

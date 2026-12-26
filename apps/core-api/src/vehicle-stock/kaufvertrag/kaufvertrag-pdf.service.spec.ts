@@ -601,6 +601,37 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       });
       expect(vehiclePurchase.findFirst).toHaveBeenCalledWith({
         where: { id: 'purchase-1', tenant_id: TENANT_ID, site_id: SITE_ID },
+        include: { loan: { select: { bank: true, amount: true } } },
+      });
+    });
+
+    it('names a loan recorded on the trade-in after it was taken in', async () => {
+      const harness = createHarness(
+        loadedSale({ trade_in_purchase_id: 'purchase-1' }),
+      );
+      harness.contractModels.vehiclePurchase.findFirst.mockResolvedValue({
+        make: 'Demo',
+        model: 'Alt 1.2',
+        vin: 'DEMOVIN0000000009',
+        plate: null,
+        mileage: 150000,
+        loan_bank: null,
+        loan_amount: null,
+        known_accidents: null,
+        known_defects: null,
+        purchase_price: new Prisma.Decimal('4000'),
+        loan_open: false,
+        loan: { bank: 'Demo Bank', amount: new Prisma.Decimal('1200') },
+      });
+
+      await harness.service.generateNow(SALE_ID);
+
+      expect(
+        harness.renderer.render.mock.calls[0][0].contract.trade_in,
+      ).toMatchObject({
+        loan_open: true,
+        loan_bank: 'Demo Bank',
+        loan_amount: '1200.00',
       });
     });
 

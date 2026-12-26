@@ -50,9 +50,12 @@ function invalidScalar(
 
 /**
  * Open items carry credits and refunds as negative amounts (CSV 1.1). A negative order line passes the bundle
- * check too: its import refuses that row with its own code instead of the whole bundle.
+ * check too: its import refuses that row with its own code instead of the whole bundle. Legacy history keeps the
+ * sign of the old system.
  */
 const SIGNED_COLUMNS: Record<string, readonly string[]> = {
+  'legacy_documents.csv': ['net_total', 'vat_total', 'gross_total'],
+  'legacy_document_lines.csv': ['unit_price', 'quantity'],
   'open_items.csv': ['original_amount', 'remaining_amount'],
   'open_order_lines.csv': ['unit_price_net', 'net_amount', 'quantity'],
 };

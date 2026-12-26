@@ -359,7 +359,7 @@ export function FinanceSettingsTab({
 }: {
     form: FinanceSettingsForm;
     canManageExports: boolean;
-    /** Accounting profile is only readable for roles with legal_entity.accounting_profile.read. */
+    /** The profile form is shown only to roles with legal_entity.accounting_profile.update. */
     canSeeExportProfile?: boolean;
     canEdit?: boolean;
     /** Deep link from the export readiness page: start on the accounting export sub tab. */

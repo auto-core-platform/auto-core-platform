@@ -98,6 +98,7 @@
     "ledgerDate": "Date",
     "ledgerReceipt": "Document",
     "ledgerTotal": "Cost basis",
+    "ledgerPurchaseGroup": "Purchase {{number}}",
     "ledgerTypes": {
       "PURCHASE": "Purchase",
       "WORKSHOP_COST": "Workshop cost",
@@ -211,7 +212,8 @@
         "reserved": "Release the reservation first",
         "periodLocked": "The period is locked",
         "workshopCost": "Workshop costs were booked",
-        "moved": "The car was moved"
+        "moved": "The car was moved",
+        "bankPaid": "{{bank}} got {{amount}} on {{date}}. Cancel that payment first."
       }
     },
     "leave": {
@@ -305,6 +307,20 @@
     "totalsLine_other": "{{count}} sales · Gross margin {{margin}} · Net {{net}}"
   },
   "sale": {
+    "contractDateMissing": "Contract date missing",
+    "correction": {
+      "recordHandover": "Record handover",
+      "correct": "Correct warranty",
+      "reason": "Reason",
+      "reasonRequired": "Enter a reason",
+      "handoverRequired": "Enter the handover date",
+      "contractRequired": "Enter the contract date",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Saved",
+      "failed": "Saving failed",
+      "handoverReason": "Handover recorded after invoice"
+    },
     "cancel": {
       "action": "Cancel sale",
       "title": "Cancel sale {{saleNumber}}",
@@ -463,6 +479,10 @@
       "hintSaveFirst": "Save the sale first.",
       "hintSaveFirstAria": "Trade-in hint",
       "allowanceLabel": "Allowance (EUR)",
+      "actualValueLabel": "Actual value (EUR)",
+      "actualValueHintAria": "About the actual value",
+      "actualValueHint": "Change only if the trade-in is worth less than the allowance. The customer pays the same; margin VAT uses this value.",
+      "actualValueInvalid": "Actual value: more than 0, at most the allowance.",
       "vin": "VIN",
       "make": "Make",
       "model": "Model",
@@ -499,6 +519,7 @@
       "confirmLabel": "Confirm and issue",
       "openNotice": "Warning: {{label}} “{{title}}” open.",
       "loanerReservation": "Warning: loaner reserved for {{name}} from {{from}}.",
+      "tradeInBank": "Loan paid to the bank",
       "financingNotApproved": "Warning: the financing is not approved. Continue anyway?",
       "financingNotPaid": "Warning: the bank has not paid yet."
     },
@@ -1096,6 +1117,53 @@
       "mileage": "Mileage is missing"
     }
   },
+  "loan": {
+    "title": "Open financing",
+    "bank": "Bank",
+    "contractNumber": "Contract number",
+    "amount": "Payoff amount (€)",
+    "validUntil": "Valid until",
+    "validUntilLine": "Valid until {{date}}",
+    "save": "Save",
+    "saved": "Financing saved",
+    "amountUnknown": "Amount open: no payout",
+    "history": "Amounts from the bank",
+    "letterFile": "Letter from the bank",
+    "letterSaved": "Letter saved",
+    "papersSaved": "Papers received",
+    "removeTitle": "Remove financing?",
+    "removeText": "The split is removed.",
+    "keep": "Keep",
+    "removed": "Financing removed",
+    "loadFailed": "Financing could not be loaded",
+    "saveFailed": "Saving failed",
+    "papersMissing": "The bank still holds the car papers.",
+    "split": {
+      "title": "Split",
+      "bank": "To the bank",
+      "customer": "Customer part",
+      "owes": "Customer owes"
+    },
+    "state": {
+      "LETTER_REQUESTED": "Letter requested",
+      "AMOUNT_KNOWN": "Amount known",
+      "PAID": "Bank paid",
+      "PAPERS_RECEIVED": "Papers received"
+    },
+    "reason": {
+      "bank": "Enter the bank",
+      "contractNumber": "Enter the contract number",
+      "amount": "Enter a valid amount",
+      "amountRequired": "Enter the amount"
+    },
+    "actions": {
+      "record": "Record financing",
+      "remove": "Remove financing",
+      "papers": "Papers received",
+      "uploadLetter": "Upload letter",
+      "openLetter": "Open letter"
+    }
+  },
   "orders": {
     "title": "Vehicle orders",
     "createTitle": "New order",
@@ -1259,6 +1327,88 @@
       }
     }
   },
+  "arrival": {
+    "title": "Arrival check",
+    "search": "Enter VIN",
+    "scan": "Scan VIN",
+    "scanFailed": "No VIN found",
+    "loadFailed": "Loading failed",
+    "noCars": "No cars to check",
+    "allOk": "All is well",
+    "withFindings": "Record a finding",
+    "save": "Save check",
+    "saved": "Check saved",
+    "saveFailed": "Saving failed",
+    "offline": "No network: check and {{count}} photos not sent yet. Keep this page open.",
+    "origin": "Origin",
+    "origins": {
+      "DELIVERY": "Delivery",
+      "TRANSFER": "Other site"
+    },
+    "carrier": "Carrier",
+    "noCarrier": "No carrier",
+    "mileage": "Mileage",
+    "keys": "Number of keys",
+    "papers": "Papers present",
+    "notChecked": "Not checked",
+    "yes": "Yes",
+    "no": "No",
+    "damages": "Damage",
+    "addDamage": "Add damage",
+    "removeDamage": "Remove damage",
+    "place": "Place *",
+    "placeMissing": "Give a place for every damage",
+    "note": "Note",
+    "photo": "Photo",
+    "photoFailed": "The photo could not be read",
+    "missing": "Missing equipment",
+    "noOptions": "No equipment recorded",
+    "otherMissing": "Other missing part",
+    "driver": "Driver's name",
+    "signature": "Driver's signature",
+    "signatureClear": "Clear",
+    "notDeliverable": "Not deliverable",
+    "missingItem": "Missing: {{item}}",
+    "clear": "Deliverable again",
+    "clearTitle": "Finding dealt with?",
+    "clearDescription": "The car may then be delivered again.",
+    "keep": "Cancel",
+    "repairOrder": "Create repair order",
+    "repairNote": "Transport damage",
+    "repairFailed": "Order not created",
+    "openRepairOrder": "Open repair order",
+    "start": "Check the car",
+    "claims": {
+      "title": "Open transport damages",
+      "empty": "No open transport damages",
+      "edit": "Edit claim",
+      "refund": "Record refund",
+      "against": {
+        "CARRIER": "Against carrier",
+        "MANUFACTURER": "Against manufacturer"
+      },
+      "number": "Claim number",
+      "reportedOn": "Reported on",
+      "followUp": "Follow-up",
+      "days": "Follow up after days",
+      "expected": "Expected amount",
+      "refundOnCar": "Refund (car cost)",
+      "refundSeparate": "Refund (separate)",
+      "repairCost": "Repair cost",
+      "difference": "Difference",
+      "closed": "Closed",
+      "amount": "Amount",
+      "receivedOn": "Received on",
+      "refundBlocked": "Enter amount and date",
+      "loadMore": "Load more",
+      "amountInvalid": "Enter an amount, e.g. 1,200.00",
+      "daysInvalid": "Enter days from 0 to 365",
+      "checkInputs": "Check your entries"
+    },
+    "numberInvalid": "Enter a whole number up to {{max}}",
+    "showPhoto": "View photo",
+    "photoPending": "Processing photo …"
+  },
   "tradeInValue": {
     "title": "Value at handover",
     "infoAria": "About the value at handover",
@@ -1331,6 +1481,7 @@
     },
     "blocked": {
       "carSold": "The traded-in car is already sold. Settle the difference by hand: bill the customer and correct it in accounting.",
+      "inMarginVat": "The margin VAT on the invoice depends on this value. To change it, credit the invoice and take the sale back.",
       "notChangeable": "The value can no longer be changed here."
     }
   }

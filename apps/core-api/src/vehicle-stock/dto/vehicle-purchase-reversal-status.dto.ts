@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VehiclePurchaseStatus } from '@prisma/client';
 import { VEHICLE_PURCHASE_REVERSAL_BLOCKED } from '../vehicle-purchase.reversal.js';
+import { VehicleBankPaymentDto } from './vehicle-bank-payment.dto.js';
 
 const BLOCKED_CODES = [
   ...Object.values(VEHICLE_PURCHASE_REVERSAL_BLOCKED),
@@ -19,6 +20,12 @@ export class VehiclePurchaseReversalStatusDto {
 
   @ApiProperty({ enum: BLOCKED_CODES, nullable: true })
   blockedCode!: (typeof BLOCKED_CODES)[number] | null;
+
+  @ApiPropertyOptional({
+    type: () => VehicleBankPaymentDto,
+    description: 'Only when the bank was paid: that payment (AUT-4601)',
+  })
+  bankPayment?: VehicleBankPaymentDto;
 
   @ApiPropertyOptional({
     description:

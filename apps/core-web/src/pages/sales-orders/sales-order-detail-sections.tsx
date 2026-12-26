@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { LaborLineMark } from './LaborLineMark'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -209,6 +210,7 @@ function SalesOrderItemRows({
     <div key={item.id} role="row" className={cn(LINE_ROW_BASE, 'grid-cols-2', ITEM_COLUMNS)}>
       <div role="cell" className="col-span-2 min-w-0 @xl:col-span-1">
         <div className="font-medium">{item.description}</div>
+        <LaborLineMark isLabor={item.is_labor} />
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
         <ReplacedPartNote replacesItemNo={item.replaces_item_no} listPrice={item.replacement_list_price} unitPrice={item.unit_price} />
         {stockBadge(item.catalog_item_id)}

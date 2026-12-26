@@ -16,6 +16,10 @@ import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.
 import { AnkaufvertragArchiveService } from './ankaufvertrag/ankaufvertrag-archive.service.js';
 import { AnkaufvertragController } from './ankaufvertrag/ankaufvertrag.controller.js';
 import { AnkaufvertragService } from './ankaufvertrag/ankaufvertrag.service.js';
+import { PushModule } from '../push/push.module.js';
+import { VehicleArrivalController } from './arrival/vehicle-arrival.controller.js';
+import { VehicleArrivalService } from './arrival/vehicle-arrival.service.js';
+import { VehicleTransportClaimService } from './arrival/vehicle-transport-claim.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehicleOrderController } from './orders/vehicle-order.controller.js';
@@ -33,6 +37,9 @@ import { VehicleSaleAccessoryService } from './lines/vehicle-sale-accessory.serv
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { VehicleSaleLineService } from './lines/vehicle-sale-line.service.js';
 import { VehiclePurchaseController } from './vehicle-purchase.controller.js';
+import { VehicleLoanController } from './loan/vehicle-loan.controller.js';
+import { VehicleLoanLetterService } from './loan/vehicle-loan-letter.service.js';
+import { VehicleLoanService } from './loan/vehicle-loan.service.js';
 import { VehiclePayableContractService } from './payables/vehicle-payable-contract.service.js';
 import { VehiclePayableController } from './payables/vehicle-payable.controller.js';
 import { VehiclePayableService } from './payables/vehicle-payable.service.js';
@@ -84,6 +91,7 @@ import {
     DocumentBrandingModule,
     Autoscout24DmsModule,
     CustomerConsentModule,
+    PushModule,
     InventoryModule,
   ],
   controllers: [
@@ -91,12 +99,14 @@ import {
     VehicleOrderController,
     AnkaufvertragController,
     VehiclePayableController,
+    VehicleLoanController,
     VehiclePurchaseBillController,
     VehicleSaleController,
     TradeInRevaluationController,
     VehicleStockController,
     VehicleNovaStatusController,
     VehicleMediaController,
+    VehicleArrivalController,
   ],
   providers: [
     VehicleCostVisibility,
@@ -112,6 +122,8 @@ import {
     VehiclePurchaseOpeningService,
     VehiclePayableService,
     VehiclePayableContractService,
+    VehicleLoanService,
+    VehicleLoanLetterService,
     VehiclePurchaseBillService,
     VehicleNovaStatusService,
     VehicleSaleTaxService,
@@ -145,6 +157,8 @@ import {
     GcsVehicleMediaStorage,
     { provide: VEHICLE_MEDIA_STORAGE, useExisting: GcsVehicleMediaStorage },
     VehicleMediaService,
+    VehicleArrivalService,
+    VehicleTransportClaimService,
   ],
   exports: [
     VehicleCostVisibility,

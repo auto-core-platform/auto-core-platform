@@ -46,7 +46,10 @@ export async function loadTradeInSale(
           tenant_id: scope.tenantId,
           site_id: { in: scope.siteIds },
         },
-        include: { vehicle: true },
+        include: {
+          vehicle: true,
+          loan: { select: { bank: true, amount: true } },
+        },
       })
     : null;
   return { sale, purchase };
@@ -72,5 +75,6 @@ export async function valueBlock(
     purchaseStatus: purchase?.status ?? null,
     taxBasis: purchase?.tax_basis ?? null,
     carGone: stockBlock === 'VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD',
+    hasActualValue: Boolean(purchase?.trade_in_actual_value),
   });
 }

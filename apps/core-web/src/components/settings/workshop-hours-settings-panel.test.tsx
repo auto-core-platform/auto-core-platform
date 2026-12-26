@@ -214,6 +214,22 @@ describe('WorkshopHoursSettingsPanel', () => {
     ])
   })
 
+  it('saves the default bring time and the limit', async () => {
+    mocks.updateSettingsMutateAsync.mockResolvedValue({ ...defaultSettings, leaveRecalc: { recalculated: 0 } })
+    renderTab()
+    const limit = screen.getByLabelText(deSettings.workshopHours.bringLimit)
+    fireEvent.change(limit, { target: { value: '2' } })
+    const time = screen.getByLabelText(deSettings.workshopHours.bringTimeDefault)
+    fireEvent.change(time, { target: { value: '07:30' } })
+    fireEvent.blur(time)
+    fireEvent.click(screen.getByRole('button', { name: deSettings.workshopHours.saveHours }))
+    await waitFor(() =>
+      expect(mocks.updateSettingsMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ bringTimeDefault: '07:30', bringLimitPerQuarter: 2 }),
+      ),
+    )
+  })
+
   it('saves timezone and weekday hours for admins', async () => {
     renderTab()
 

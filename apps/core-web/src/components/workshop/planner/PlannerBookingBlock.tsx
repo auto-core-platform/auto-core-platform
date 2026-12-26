@@ -12,6 +12,8 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { formatIsoDateOnly, formatIsoDateTimeInZone, formatTimeInZone } from '@/lib/format'
+import { formatDateTime } from '@/lib/format/display'
+import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { cn } from '@/lib/utils'
 import { PlannerBookingMenu } from './PlannerBookingMenu'
 import { PlannerBookingPeek } from './PlannerBookingPeek'
@@ -115,6 +117,16 @@ function CustomerNotInformedMarker({ show }: { show: boolean }) {
     >
       <BellRing className="size-3 shrink-0" aria-hidden />
       <span className="truncate">{t('planner.grid.customerNotInformed')}</span>
+    </p>
+  )
+}
+
+function CarWithCustomerMarker({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!show) return null
+  return (
+    <p data-testid="planner-booking-car-with-customer" className="max-w-full truncate font-medium text-warning">
+      {t('carAway.markShort')}
     </p>
   )
 }
@@ -241,8 +253,22 @@ function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: 
   return 'border-border bg-card text-foreground'
 }
 
+/** AUT-4622: the work window stays on the card; the bring time is named below the car. */
+function BringNote({ booking, timezone }: { booking: PlannerBooking; timezone: string }) {
+  const { t } = useTranslation('workshop')
+  if (!booking.bringAt) return null
+  const sameDay = formatLocalDate(new Date(booking.bringAt), timezone) === formatLocalDate(new Date(booking.scheduledStartAt), timezone)
+  const time = sameDay ? formatTimeInZone(booking.bringAt, timezone) : formatDateTime(booking.bringAt, { timeZone: timezone })
+  return (
+    <p className="max-w-full truncate font-medium tabular-nums" data-testid={`planner-bring-${booking.orderId}`}>
+      {t(booking.keyDrop ? 'bringTime.cardDrop' : 'bringTime.card', { time })}
+    </p>
+  )
+}
+
 function BookingHeader({
   booking,
+  timezone,
   isMoving,
   conflict,
   reserveTrigger,
@@ -250,6 +276,7 @@ function BookingHeader({
   children,
 }: {
   booking: PlannerBooking
+  timezone: string
   showInitials: boolean
   isMoving: boolean
   conflict: HoursConflict | null
@@ -273,8 +300,10 @@ function BookingHeader({
         {booking.vehicle.plate && <span>{booking.vehicle.plate}</span>}
         {booking.vehicle.plate && model ? <span> · {model}</span> : model}
       </p>
+      <BringNote booking={booking} timezone={timezone} />
       <ConflictNote conflict={conflict} />
       <CustomerNotInformedMarker show={booking.customerNotInformed === true} />
+      <CarWithCustomerMarker show={booking.carWithCustomer === true} />
       {children}
     </div>
   )
@@ -302,7 +331,7 @@ function BookingDetails({
   showMenu: boolean
 }) {
   const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
-  const header = { booking, isMoving, conflict, reserveTrigger, showInitials: !!week }
+  const header = { booking, timezone, isMoving, conflict, reserveTrigger, showInitials: !!week }
 
   if (week) {
     return (
@@ -423,7 +452,7 @@ function shouldReserveTrigger(
 
 /** Running cards cannot be moved; the card explains why (AUT-2074). */
 function isLockedRunning(booking: PlannerBooking, flags: { isDragging: boolean; noDrag: boolean }): boolean {
-  return booking.status === 'IN_PROGRESS' && !flags.noDrag && !flags.isDragging
+  return booking.status === 'IN_PROGRESS' && !booking.carWithCustomer && !flags.noDrag && !flags.isDragging
 }
 
 /** Locked running cards: hover title plus a toast on press, so touch and keyboard users see the reason too. */

@@ -52,6 +52,8 @@ vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
 }))
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
+// The open financing has its own component tests (AUT-4601).
+vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ PurchaseLoanSection: () => null }))
 vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => ({ data: id ? buyerRecord.value : undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))
@@ -96,6 +98,7 @@ const existingSale = {
   vehicle_id: 'vehicle-1',
   customer_id: 'buyer-1',
   sale_price: 12000,
+  contract_concluded_at: '2026-10-01',
   customer: {
     id: 'buyer-1',
     type: 'PRIVATE',
@@ -167,6 +170,17 @@ describe('VehicleSalePage NoVA preview boundary', () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+  })
+
+  it.each([true, false])('warns while the bank still has the papers: %s (AUT-4601)', (missing) => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, loan_papers_missing: missing } })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByText(deVehicleStock.loan.papersMissing) !== null).toBe(missing)
   })
 
   it('keeps the margin-sale update payload unchanged when the NoVA preview is used', async () => {
@@ -1587,5 +1601,36 @@ describe('VehicleSalePage open internal order (AUT-4551)', () => {
     const button = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
     expect(button).toBeDisabled()
     expect(button).toHaveAccessibleDescription('Interner Auftrag WO-1 ist noch offen')
+  })
+})
+
+describe('VehicleSalePage contract date before the invoice (AUT-3582)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    listingState.value = null
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: stockVehicle })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+  })
+  afterEach(cleanup)
+
+  it.each([
+    [null, true],
+    ['2026-10-01T00:00:00.000Z', false],
+  ])('a draft with contract date %s disables the invoice button: %s', (contractDate, blocked) => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, contract_concluded_at: contractDate } })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    const button = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
+    expect(button.hasAttribute('disabled')).toBe(blocked)
+    expect(screen.queryByText(deVehicleStock.sale.contractDateMissing) !== null).toBe(blocked)
+    expect(screen.getByRole('textbox', { name: deVehicleStock.sale.contractDate })).toBeRequired()
   })
 })

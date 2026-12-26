@@ -82,6 +82,14 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('WHEN the kept car is already sold THEN the dialog says to correct it by hand (AUT-4240)', async () => {
+    renderHint('OWNER', reversal({ tradeIn: { vehicleLabel: '2016 Skoda Octavia', returnBlockedCode: null, correctByHand: true } }))
+    const dialog = await openDialog()
+    expect(dialog).toHaveTextContent('von Hand korrigieren')
+    fireEvent.click(screen.getByRole('radio', { name: hint.tradeIn.return }))
+    expect(dialog).not.toHaveTextContent('von Hand korrigieren')
+  })
+
   it('WHEN "return" is picked THEN the car goes back with the take-back', async () => {
     renderHint('OWNER', withTradeIn())
     await openDialog()
@@ -103,6 +111,21 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
     expect(back).toBeDisabled()
     expect(back).toHaveAccessibleDescription(reason)
     expect(screen.getByRole('radio', { name: hint.tradeIn.keep })).toBeChecked()
+  })
+
+  it('WHEN the bank of the trade-in car was paid THEN the reason names the payment (AUT-4601)', async () => {
+    renderHint(
+      'OWNER',
+      reversal({
+        tradeIn: {
+          vehicleLabel: '2016 Skoda Octavia',
+          returnBlockedCode: 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID',
+          bankPayment: { bank: 'Testbank', amount: '9000.00', paidOn: '2031-02-01' },
+        },
+      }),
+    )
+    await openDialog()
+    expect(screen.getByRole('radio', { name: hint.tradeIn.return })).toHaveAccessibleDescription(/Testbank.*9\.000,00.*01\.02\.2031/)
   })
 
   it('WHEN the take-back with a trade-in fails THEN the dialog stays open', async () => {

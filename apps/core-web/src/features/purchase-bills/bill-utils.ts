@@ -262,6 +262,7 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     taxRate: Number(line.tax_rate),
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
     ...exportTaxRateOf(line.export_tax_rate),
+    ...(line.cost_type === undefined ? {} : { costType: line.cost_type }),
   }))
 }
 
@@ -271,8 +272,12 @@ function exportTaxRateOf(value: unknown): Pick<BillLine, 'exportTaxRate'> {
   return rate === 19 || rate === 7 ? { exportTaxRate: rate } : {}
 }
 
-export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
-  return lines.map((line) => ({
+/** `supplierDefault` is what the form shows for a line without a choice; it is saved as shown. */
+export function buildInvoiceItems(
+  lines: BillLine[],
+  supplierDefault?: BillLine['costType'],
+): PurchaseInvoiceLineDto[] {
+  return lines.map(({ costType = supplierDefault, ...line }) => ({
     purchaseOrderItemId: line.purchaseOrderItemId,
     description: line.description.trim(),
     quantity: Number(line.quantity),
@@ -280,6 +285,8 @@ export function buildInvoiceItems(lines: BillLine[]): PurchaseInvoiceLineDto[] {
     taxRate: Number(line.taxRate),
     taxCode: line.taxCode,
     ...(line.exportTaxRate != null ? { exportTaxRate: line.exportTaxRate } : {}),
+    // Still unknown (supplier not loaded) is left out: the API then presets its default.
+    ...(costType === undefined ? {} : { costType }),
   }))
 }
 

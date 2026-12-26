@@ -18,6 +18,11 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import {
+  hasMissingLoanPapers,
+  loadTradeInLoanSplit,
+} from './loan/vehicle-loan.queries.js';
+import { toSplitDto } from './loan/vehicle-loan.mapper.js';
 import { netAmountDue } from './vehicle-trade-in.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
 import { resolveGarantieFacts } from './kaufvertrag/kaufvertrag-garantie.js';
@@ -36,6 +41,10 @@ import {
 } from './vehicle-sale.warranty.js';
 import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
+import {
+  isActualValueCountry,
+  tradeInExcess,
+} from './trade-in-actual-value.js';
 import { isStandardSale, loadSalePurchaseTax } from './vehicle-sale-tax.js';
 import { taxPurchasePrice } from './vehicle-cost.js';
 import { loadFinancingView } from './financing/vehicle-sale-financing.view.js';
@@ -229,7 +238,21 @@ export class VehicleSaleService {
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
     const financing = await this.financingView(sale, tenantId, tradeIn);
-    const figures = await this.previewFigures(sale, tenantId, entries);
+    const actualValueApplies = await this.tradeInActualValueApplies(
+      sale,
+      tenantId,
+    );
+    const figures = await this.previewFigures(
+      sale,
+      tenantId,
+      entries,
+      tradeInExcess(actualValueApplies ? tradeIn : null),
+    );
+    const tradeInLoan = await loadTradeInLoanSplit(
+      this.prisma,
+      tenantId,
+      tradeIn,
+    );
     return {
       ...omitKaufvertragArchiveInternals(sale),
       ...toGewaehrleistungReadFields(sale, viennaIsoDay(new Date())),
@@ -237,14 +260,22 @@ export class VehicleSaleService {
       vehicle: stripVehicleIdentityResolutionState(sale.vehicle),
       trade_in_purchase: tradeIn,
       ...figures,
+      trade_in_actual_value_applies: actualValueApplies,
       financing,
       lines: toSaleLineResponses(sale),
       open_internal_order: await this.findOpenInternalOrder(sale, tenantId),
       total_gross: sale.total_gross ?? sale.sale_price,
       reservation_deposit: saleReservationDeposit(sale),
+      // AUT-4601: with a loan only the seller's part of the trade-in comes off the price.
       amount_due_preview: netAmountDue(
         sale.sale_price,
-        tradeIn?.purchase_price ?? null,
+        tradeInLoan?.customerShare ?? tradeIn?.purchase_price ?? null,
+      ),
+      trade_in_loan: toSplitDto(tradeInLoan),
+      loan_papers_missing: await hasMissingLoanPapers(
+        this.prisma,
+        tenantId,
+        sale.vehicle_id,
       ),
     };
   }
@@ -287,11 +318,27 @@ export class VehicleSaleService {
     });
   }
 
+  /** AUT-4240: only an AT margin draft asks for the actual value of the trade-in. */
+  private async tradeInActualValueApplies(
+    sale: PreviewSale,
+    tenantId: string,
+  ): Promise<boolean> {
+    if (
+      sale.status !== VehicleSaleStatus.DRAFT ||
+      !sale.site_id ||
+      isStandardSale(sale.vehicle, sale.margin_waived)
+    ) {
+      return false;
+    }
+    return isActualValueCountry(this.prisma, tenantId, sale.site_id);
+  }
+
   /** Figures of the sale page with the tax case of the vehicle's current purchase (AUT-3579). */
   private async previewFigures(
     sale: PreviewSale & { lines: SaleLine[] },
     tenantId: string,
     entries: Awaited<ReturnType<VehicleLedgerService['listForVehicle']>>,
+    excess: Prisma.Decimal,
   ) {
     const draft = sale.status === VehicleSaleStatus.DRAFT;
     const purchase =
@@ -316,6 +363,7 @@ export class VehicleSaleService {
       entries,
       purchase,
       vatRate,
+      tradeInExcess: excess,
       // A rate is only loaded for a draft, the only state with a computed total.
       lineTotals: previewLineTotals(sale.lines, vatRate),
     });

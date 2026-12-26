@@ -14,7 +14,7 @@ function openSearch(orderId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <SalesOrderItemSearch orderId={orderId} onPick={vi.fn()} onPickFree={vi.fn()} />
+      <SalesOrderItemSearch orderId={orderId} onPick={vi.fn()} onPickFree={vi.fn()} onPickLabor={vi.fn()} />
     </QueryClientProvider>,
   )
   fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
@@ -48,7 +48,7 @@ describe('SalesOrderItemSearch (AUT-3362)', () => {
     const client = new QueryClient()
     render(
       <QueryClientProvider client={client}>
-        <SalesOrderItemSearch orderId="so-1" onPick={vi.fn()} onPickFree={vi.fn()} />
+        <SalesOrderItemSearch orderId="so-1" onPick={vi.fn()} onPickFree={vi.fn()} onPickLabor={vi.fn()} />
       </QueryClientProvider>,
     )
     expect(requested()).toEqual([])

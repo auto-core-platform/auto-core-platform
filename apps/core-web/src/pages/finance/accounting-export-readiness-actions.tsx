@@ -7,9 +7,9 @@ import { ROUNDING_ACCOUNT_FIELD_ID } from '@/components/settings/rounding-accoun
 import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
-/** Profile and mapping forms need legal_entity.accounting_profile.read; other roles get no link to them. */
+/** Profile and mapping forms need legal_entity.accounting_profile.update; other roles get no link to them. */
 export function useCanOpenExportProfile(): boolean {
-  return can(useAccess(), 'legal_entity.accounting_profile.read')
+  return can(useAccess(), 'legal_entity.accounting_profile.update')
 }
 
 type BlockerTarget = 'settings' | 'document' | 'none'

@@ -15,6 +15,7 @@ import {
   Max,
   Min,
   ValidateNested,
+  IsBoolean,
 } from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import {
@@ -96,6 +97,14 @@ export class CreateDirectReceiptDto {
   @ValidateNested({ each: true })
   @Type(() => DirectReceiptLineDto)
   lines!: DirectReceiptLineDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherBrands?: boolean;
 }
 
 export class CheckDirectReceiptDto {

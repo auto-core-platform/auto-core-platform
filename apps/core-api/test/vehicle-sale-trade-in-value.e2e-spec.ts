@@ -159,7 +159,7 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
     `${prefix}4602${String(++serial).padStart(17 - prefix.length - 4, '0')}`;
 
   /** A 20,000 sale with an 8,000 trade-in that was agreed at 60,000 km. */
-  async function draftWithTradeIn() {
+  async function draftWithTradeIn(actualValue?: number) {
     const purchase = await post('/vehicle-purchases', {
       seller_type: 'VENDOR',
       vendor_id: vendorId,
@@ -181,6 +181,7 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
     const saleId = sale.body.id as string;
     const tradeIn = await put(`/vehicle-sales/${saleId}/trade-in`, {
       allowance: 8000,
+      actual_value: actualValue,
       vin: nextVin('TRDNB0'),
       make: 'Skoda',
       model: 'Octavia',
@@ -265,6 +266,30 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
         return [fields[0], fields[1], fields[6], fields[7]].join(' ');
       });
   }
+
+  it('AUT-4601: with a loan, a new value only takes back the seller part', async () => {
+    const draft = await draftWithTradeIn();
+    await put(`/vehicle-purchases/${draft.purchaseId}/loan`, {
+      bank: 'Demo Bank',
+      contract_number: 'LOAN-1',
+      amount: 5000,
+    }).expect(200);
+    const finalized = await post(
+      `/vehicle-sales/${draft.saleId}/finalize`,
+    ).expect(201);
+    const invoiceId = finalized.body.invoice.id as string;
+    expect(await outstanding(invoiceId)).toBe('17000.00');
+    const agree = async (value: number) => {
+      const proposed = await propose(draft.saleId, value).expect(201);
+      await sign(draft.saleId, proposed.body.revaluations[0].id).expect(201);
+      return outstanding(invoiceId);
+    };
+
+    expect(await agree(6800)).toBe('18200.00');
+    // Below the loan nothing is credited any more, also for a further change.
+    expect(await agree(4000)).toBe('20000.00');
+    expect(await agree(3000)).toBe('20000.00');
+  });
 
   it('books 6,800 after the invoice: 1,200 more owed, VAT unchanged, exported once', async () => {
     const sold = await invoiceWithTradeIn({ receive: true });
@@ -430,5 +455,101 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
     expect(
       correction.filter((line) => line.startsWith('8000,00')),
     ).toContainEqual(expect.stringMatching(/^8000,00 "S" \d+ 3980$/));
+  });
+
+  // Last: its invoice carries an Austrian seller, which the DE exports above cannot take.
+  it('AUT-4240: AT refuses a new value once invoiced, and drops the actual value below it before', async () => {
+    const { vat_id } = await prisma.legalEntity.findFirstOrThrow({
+      where: { id: entityId },
+    });
+    // An Austrian seller invoices only with a VAT ID.
+    const setCountry = (country_iso: 'AT' | 'DE', vatId: string | null) =>
+      prisma.legalEntity.update({
+        where: { id: entityId },
+        data: { country_iso, vat_id: vatId },
+      });
+    await setCountry('AT', 'ATU12345678');
+    try {
+      const draft = await draftWithTradeIn(6000);
+      await post(`/vehicle-sales/${draft.saleId}/finalize`).expect(201);
+      await post(`/vehicle-purchases/${draft.purchaseId}/receive`).expect(201);
+      const booked = async () => {
+        const rows = await prisma.vehicleLedgerEntry.findMany({
+          where: { vehicle_purchase_id: draft.purchaseId },
+        });
+        const car = await prisma.vehiclePurchase.findFirstOrThrow({
+          where: { id: draft.purchaseId },
+          include: { vehicle: true },
+        });
+        const sum = (type: string) =>
+          rows
+            .filter((row) => row.entry_type === type)
+            .reduce((total, row) => total + Number(row.amount), 0);
+        return {
+          purchasePrice: sum('PURCHASE'),
+          excess: sum('ADJUSTMENT'),
+          stockCost: Number(car.vehicle!.stock_cost_basis),
+        };
+      };
+      const agree = async (value: number) => {
+        const proposed = await propose(draft.saleId, value).expect(201);
+        await sign(draft.saleId, proposed.body.revaluations[0].id).expect(201);
+        return booked();
+      };
+
+      expect(await booked()).toEqual({
+        purchasePrice: 6000,
+        excess: 2000,
+        stockCost: 8000,
+      });
+      // The invoiced margin VAT holds the excess, so neither a new value nor a take-out is possible.
+      const state = await get(valuePath(draft.saleId)).expect(200);
+      expect(state.body.blocked_code).toBe(
+        'VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT',
+      );
+      const proposal = await propose(draft.saleId, 7000).expect(409);
+      expect(proposal.body.code).toBe('VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT');
+      const takeOut = await post(`${valuePath(draft.saleId)}/take-out`, {
+        reason: 'No agreement',
+      }).expect(409);
+      expect(takeOut.body.code).toBe('VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT');
+      expect(await booked()).toEqual({
+        purchasePrice: 6000,
+        excess: 2000,
+        stockCost: 8000,
+      });
+
+      // Before the invoice a new value below the actual one replaces it, also for a booked-in car.
+      for (const receiveFirst of [false, true]) {
+        const open = await draftWithTradeIn(6000);
+        const receive = () =>
+          post(`/vehicle-purchases/${open.purchaseId}/receive`).expect(201);
+        if (receiveFirst) await receive();
+        const lower = await propose(open.saleId, 5000).expect(201);
+        await sign(open.saleId, lower.body.revaluations[0].id).expect(201);
+        const finalized = await post(
+          `/vehicle-sales/${open.saleId}/finalize`,
+        ).expect(201);
+        // (20000 - 10000) / 6: nothing of the sale price is excess any more.
+        expect(Number(finalized.body.invoice.total_tax)).toBeCloseTo(
+          1666.67,
+          2,
+        );
+        if (!receiveFirst) await receive();
+        const car = await prisma.vehiclePurchase.findFirstOrThrow({
+          where: { id: open.purchaseId },
+          include: { vehicle: true, ledger_entries: true },
+        });
+        expect(car.trade_in_actual_value).toBeNull();
+        expect(car.vehicle!.stock_cost_basis?.toFixed(2)).toBe('5000.00');
+        expect(
+          car.ledger_entries
+            .filter((row) => row.entry_type === 'PURCHASE')
+            .reduce((total, row) => total + Number(row.amount), 0),
+        ).toBeCloseTo(5000, 2);
+      }
+    } finally {
+      await setCountry('DE', vat_id);
+    }
   });
 });

@@ -1,7 +1,4 @@
-import {
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { LegalEntityCountry, Prisma } from '@prisma/client';
 import { readFileSync } from 'node:fs';
 import {
@@ -290,7 +287,9 @@ describe('purchase-invoice.helpers', () => {
         'tenant-1',
         DE_POLICY,
       );
-      expect(deResult.linesData.map((l) => [l.tax_rate, l.export_tax_rate])).toEqual([
+      expect(
+        deResult.linesData.map((l) => [l.tax_rate, l.export_tax_rate]),
+      ).toEqual([
         [0, 19],
         [0, 7],
         [0, null],
@@ -687,7 +686,11 @@ describe('carryOverExportTaxRates (AUT-2885)', () => {
 
   it('keeps the rate of duplicates that all agree, whatever was deleted or reordered', () => {
     const other = { ...stored[0], description: 'Other' };
-    const lines = [duplicate(7), { ...other, export_tax_rate: null }, duplicate(7)];
+    const lines = [
+      duplicate(7),
+      { ...other, export_tax_rate: null },
+      duplicate(7),
+    ];
     expect(
       carryOverExportTaxRates(
         [{ ...item, description: 'Other' }, item],

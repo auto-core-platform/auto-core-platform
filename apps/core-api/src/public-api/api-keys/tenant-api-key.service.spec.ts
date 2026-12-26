@@ -47,7 +47,7 @@ function storedKey(overrides: Record<string, unknown> = {}) {
     expires_at: null,
     revoked_at: null,
     replaced_by_key_id: null,
-    created_by: { email: 'owner@example.test' },
+    created_by: { email: 'owner@example.test', memberships: [{ is_active: true }] },
     revoked_by: null,
     ...overrides,
   };
@@ -266,6 +266,52 @@ describe('TenantApiKeyService', () => {
       await expect(service.list(NOW)).resolves.toEqual({
         data: [expect.objectContaining({ id: KEY_ID, status: 'ACTIVE' })],
       });
+    });
+  });
+
+  describe('creator of a key (AUT-3522)', () => {
+    it.each([
+      ['deactivated', [{ is_active: false }], true],
+      ['active', [{ is_active: true }], false],
+      ['no longer a member', [], false],
+    ])('flags a creator who is %s', async (_label, memberships, expected) => {
+      const { service, tenantApiKey } = createHarness(ownerUser());
+      tenantApiKey.findMany.mockResolvedValue([
+        storedKey({ created_by: { email: 'gone@example.test', memberships } }),
+      ]);
+
+      const { data } = await service.list(NOW);
+
+      expect(data[0]).toEqual(
+        expect.objectContaining({
+          createdByUserId: DB_USER_ID,
+          createdByDeactivated: expected,
+          status: 'ACTIVE',
+        }),
+      );
+    });
+
+    it('reads the creator membership of the caller tenant only', async () => {
+      const { service, tenantApiKey } = createHarness(ownerUser());
+
+      await service.list(NOW);
+
+      expect(tenantApiKey.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: TENANT_ID },
+          include: expect.objectContaining({
+            created_by: {
+              select: {
+                email: true,
+                memberships: {
+                  where: { tenant_id: TENANT_ID },
+                  select: { is_active: true },
+                },
+              },
+            },
+          }),
+        }),
+      );
     });
   });
 

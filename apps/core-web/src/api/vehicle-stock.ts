@@ -260,6 +260,8 @@ export type VehicleStockRow = {
   created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
+  /** AUT-4603: the arrival check found damage or missing parts that are not dealt with yet. */
+  not_deliverable?: boolean
   /** The cover photo, shown as a thumbnail in the list. */
   cover_photo_id?: string | null
   location?: { id: string; name: string } | null
@@ -463,6 +465,8 @@ export type VehicleSaleTradeInPurchase = {
   plate: string | null
   color: string | null
   purchase_price: string | number
+  /** AUT-4240: set only when an AT trade-in is worth less than the allowance. */
+  trade_in_actual_value?: string | number | null
 }
 
 export type VehicleSaleVehicle = Pick<VehicleStockRow, 'id' | 'make' | 'model' | 'year' | 'vin' | 'plate' | 'color' | 'inventory_role' | 'mileage' | 'stock_status'> &
@@ -524,6 +528,12 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
   reservation_deposit?: string | number | null
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  /** AUT-4240: AT margin draft, the trade-in asks for its actual value. */
+  trade_in_actual_value_applies?: boolean
+  /** AUT-4601: how the trade-in value splits between bank and buyer; null without a loan. */
+  trade_in_loan?: components['schemas']['VehicleLoanSplitDto'] | null
+  /** AUT-4601: the bank has not sent the papers of the sold car yet. */
+  loan_papers_missing?: boolean
   /** AUT-4600: loan or leasing; null when the customer pays with own money. */
   financing?: VehicleSaleFinancing | null
   /** Vehicle facts the sale needs; readable with `vehicle_sale.read`, without the stock endpoint. */
@@ -1182,6 +1192,32 @@ export function useFinalizeVehicleSale() {
       void queryClient.invalidateQueries({ queryKey: vehicleKeys.all })
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
     },
+  })
+}
+
+export type CorrectVehicleSaleWarranty = components['schemas']['CorrectGewaehrleistungSnapshotDto']
+
+/** Records the handover or corrects the warranty facts of an invoiced sale; the server audits the reason. */
+export function useCorrectVehicleSaleWarranty() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'gewaehrleistung-correction'],
+    mutationFn: async ({ id, data }: { id: string; data: CorrectVehicleSaleWarranty }) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/gewaehrleistung-correction`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!response.ok) await parseError(response, 'Failed to correct warranty data')
+      return response.json() as Promise<VehicleSale>
+    },
+    // Awaited, so the page that remounts afterwards reads the refetched sale.
+    onSuccess: () =>
+      Promise.all(
+        [vehicleStockKeys.all, vehicleKeys.all, vehicleGewaehrleistungKeys.all].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
   })
 }
 

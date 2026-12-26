@@ -177,7 +177,9 @@ describe('hashKaufvertragSnapshot', () => {
       }),
     );
 
-    expect(hashKaufvertragSnapshot(second)).toBe(hashKaufvertragSnapshot(first));
+    expect(hashKaufvertragSnapshot(second)).toBe(
+      hashKaufvertragSnapshot(first),
+    );
   });
 
   it('changes when the Garantie terms change', () => {
@@ -197,7 +199,10 @@ describe('hashKaufvertragSnapshot', () => {
     const base = buildKaufvertragSnapshot(input());
     const changed = buildKaufvertragSnapshot(
       input({
-        warranty: { ...WARRANTY, baseEndsOn: new Date('2028-10-07T00:00:00.000Z') },
+        warranty: {
+          ...WARRANTY,
+          baseEndsOn: new Date('2028-10-07T00:00:00.000Z'),
+        },
       }),
     );
 

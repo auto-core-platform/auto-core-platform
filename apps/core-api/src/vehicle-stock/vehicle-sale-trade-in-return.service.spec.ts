@@ -58,6 +58,7 @@ function setup(options: { paidOut?: string; stockBlock?: string } = {}) {
   const service = new VehicleSaleTradeInReturnService(
     {} as never,
     purchases as never,
+    { append: jest.fn() } as never,
   );
   return { service, tx, purchases };
 }
@@ -82,6 +83,7 @@ describe('VehicleSaleTradeInReturnService (AUT-4418)', () => {
     ).resolves.toEqual({
       vehicleLabel: '2016 Skoda Octavia',
       returnBlockedCode: null,
+      correctByHand: false,
     });
   });
 

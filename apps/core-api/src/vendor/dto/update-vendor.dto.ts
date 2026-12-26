@@ -2,6 +2,7 @@ import {
   IsEmail,
   IsArray,
   IsBoolean,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -14,6 +15,7 @@ import {
   IsObject,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { PurchaseCostType } from '@prisma/client';
 import { ApiProperty } from '@nestjs/swagger';
 import { PHONE_NUMBER_MAX_LENGTH } from '../../common/decorators/phone-number.decorator.js';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
@@ -149,6 +151,17 @@ export class UpdateVendorDto {
   @Max(100)
   @IsOptional()
   skontoPercent?: number | null;
+
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    required: false,
+    nullable: true,
+    description: "Preset cost type of this supplier's bill lines (AUT-3274)",
+  })
+  @IsEnum(PurchaseCostType)
+  @IsOptional()
+  defaultCostType?: PurchaseCostType | null;
 
   @IsString()
   @MaxLength(200)

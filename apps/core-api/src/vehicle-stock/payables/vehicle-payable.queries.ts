@@ -1,6 +1,8 @@
+import { ConflictException } from '@nestjs/common';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { NOT_REVERSED_WHERE } from '../../purchase/purchase-invoice-payment.helpers.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { billKey } from './vehicle-payable.helpers.js';
 
 export const PAYABLE_INCLUDE = {
@@ -14,6 +16,15 @@ export const PAYABLE_INCLUDE = {
     },
   },
   trade_in_sales: { select: { sale_number: true, status: true } },
+  loan: {
+    select: {
+      amount: true,
+      bank: true,
+      contract_number: true,
+      papers_received_on: true,
+      valid_until: true,
+    },
+  },
   supplier_bill: true,
   payments: {
     orderBy: [{ paid_at: 'asc' }, { createdAt: 'asc' }],
@@ -97,4 +108,21 @@ export function isBookedAsBill(
     purchase.seller_invoice_number &&
     keys.has(billKey(purchase.vendor_id, purchase.seller_invoice_number)),
   );
+}
+
+/** Touch-lock: parallel writes on one purchase serialize here, so an open amount cannot be paid twice. */
+export async function lockPurchaseRow(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  found: { id: string; site_id: string | null },
+  now: Date,
+): Promise<void> {
+  await lockSitesAndAssertActive(tx, tenantId, [found.site_id!]);
+  const locked = await tx.vehiclePurchase.updateMany({
+    where: { id: found.id, tenant_id: tenantId },
+    data: { updatedAt: now },
+  });
+  if (locked.count !== 1) {
+    throw new ConflictException('Vehicle purchase changed; please retry');
+  }
 }

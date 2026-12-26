@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { PurchaseCostType } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { BrandResponseDto } from '../../brand/dto/brand-response.dto.js';
@@ -41,6 +42,14 @@ export class VendorResponseDto {
   })
   own_customer_number?: string | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    description: 'Days until an open transport claim is followed up (AUT-4603)',
+  })
+  claim_follow_up_days?: number | null;
+
   @ApiProperty({ type: [VendorContactResponseDto], required: false })
   contacts?: VendorContactResponseDto[];
 
@@ -63,6 +72,14 @@ export class VendorResponseDto {
     description: 'Decimal string',
   })
   skonto_percent?: string | null;
+
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    required: false,
+  })
+  default_cost_type?: PurchaseCostType | null;
 
   @ApiProperty({ description: 'false = deactivated (AUT-1835)' })
   is_active!: boolean;

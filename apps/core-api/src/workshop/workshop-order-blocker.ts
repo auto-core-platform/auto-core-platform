@@ -28,6 +28,8 @@ export const WORKSHOP_ORDER_BLOCKER_KINDS = [
   'WORK_RUNNING',
   'WAITING_FOR_ARRIVAL',
   'WAITING_TO_START',
+  'CAR_WITH_CUSTOMER',
+  'CALL_CUSTOMER',
 ] as const;
 
 export type WorkshopOrderBlockerKind =
@@ -68,6 +70,7 @@ export interface WorkshopOrderBlockerInput {
   updatedAt: Date;
   scheduled_start_at: Date | null;
   pickup_promised_at: Date | null;
+  car_with_customer_since?: Date | null;
   mechanic_id: string | null;
   check_in: { status: WorkshopCheckInStatus; createdAt: Date } | null;
   tasks: BlockerTask[];
@@ -115,6 +118,7 @@ const checkInOpen: Rule = (order, now) => {
   ) {
     return null;
   }
+  if (order.car_with_customer_since) return null;
   if (order.check_in?.status === WorkshopCheckInStatus.COMPLETED) return null;
   return {
     kind: 'CHECK_IN_OPEN',
@@ -155,9 +159,15 @@ const waitingTask: Rule = (order) => {
   return null;
 };
 
-/** A planned part is no wait before the appointment: a new part line starts as `PENDING_PICK`. */
-const missingParts: Rule = (order, now) => {
-  const lines = order.tasks
+type PartLine = {
+  type: string;
+  part_execution_status: WorkshopPartLineExecutionStatus | null;
+};
+
+function openPartLines<L extends PartLine>(
+  tasks: ReadonlyArray<{ status: WorkshopTaskStatus; line_items: L[] }>,
+): L[] {
+  return tasks
     .filter((task) => task.status !== WorkshopTaskStatus.DONE)
     .flatMap((task) => task.line_items)
     .filter(
@@ -165,6 +175,32 @@ const missingParts: Rule = (order, now) => {
         line.type === 'PART' &&
         OPEN_PART_STATUSES.includes(line.part_execution_status ?? ''),
     );
+}
+
+/** Part lines of unfinished tasks that are not there yet. */
+export function openPartLineCount(
+  tasks: ReadonlyArray<{ status: WorkshopTaskStatus; line_items: PartLine[] }>,
+): number {
+  return openPartLines(tasks).length;
+}
+
+/**
+ * AUT-4621: the customer has the car. Without a planned next visit and with every part there, the workshop
+ * has to call; otherwise the order waits for the visit or the part.
+ */
+const carAway: Rule = (order) => {
+  if (!order.car_with_customer_since || !isOpen(order)) return null;
+  const call =
+    order.scheduled_start_at === null && openPartLineCount(order.tasks) === 0;
+  return {
+    kind: call ? 'CALL_CUSTOMER' : 'CAR_WITH_CUSTOMER',
+    since: order.car_with_customer_since,
+  };
+};
+
+/** A planned part is no wait before the appointment: a new part line starts as `PENDING_PICK`. */
+const missingParts: Rule = (order, now) => {
+  const lines = openPartLines(order.tasks);
   if (lines.length === 0) return null;
   const appointment = waitingSince(order, now);
   return {
@@ -222,6 +258,7 @@ const progress: Rule = (order, now) => {
 const RULES: Rule[] = [
   checkInOpen,
   estimateBlocker,
+  carAway,
   waitingTask,
   missingParts,
   readyForBilling,

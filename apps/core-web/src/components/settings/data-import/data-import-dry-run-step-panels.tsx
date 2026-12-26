@@ -1,4 +1,5 @@
 import { Download } from 'lucide-react'
+import { RrpBasisSelect } from './data-import-rrp-basis-select'
 import { useTranslation } from 'react-i18next'
 
 import type { ImportJob } from '@/api/imports'
@@ -153,6 +154,11 @@ export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
         <InfoHint label={t('dataImport.mapping.options.useAsPartPriceHintLabel')}>
           {t('dataImport.mapping.options.useAsPartPriceHint')}
         </InfoHint>
+        <RrpBasisSelect
+          id="step4-opt-rrp-basis"
+          isNet={Boolean(props.options.rrp_is_net)}
+          onChange={(rrp_is_net) => props.onOptionsChange({ rrp_is_net })}
+        />
         {props.supplierOptionChanged ? (
           <span className="text-xs text-warning ml-auto">
             {t('dataImport.dryRun.rerunRequired')}

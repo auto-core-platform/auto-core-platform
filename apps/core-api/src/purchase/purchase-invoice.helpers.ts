@@ -1,7 +1,13 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { LegalEntityCountry, Prisma, PurchaseTaxCode } from '@prisma/client';
+import {
+  LegalEntityCountry,
+  Prisma,
+  PurchaseCostType,
+  PurchaseTaxCode,
+} from '@prisma/client';
 
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { withCostTypes } from './purchase-cost-type.js';
 import { SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY } from '../sales/helpers/sales-order-update.helpers.js';
 
 import Decimal = Prisma.Decimal;
@@ -21,6 +27,7 @@ export type LineInput = {
   taxRate?: number;
   taxCode?: PurchaseTaxCode;
   exportTaxRate?: number | null;
+  costType?: PurchaseCostType | null;
 };
 
 /** VAT rates an incoming bill may carry; `defaultRate` is the standard rate preselected for domestic lines. */
@@ -64,6 +71,7 @@ export type CalculatedLineData = {
   tax_code: PurchaseTaxCode;
   export_tax_rate: number | null;
   line_total: Prisma.Decimal;
+  cost_type?: PurchaseCostType;
 };
 
 type PurchaseInvoiceInput = {
@@ -285,6 +293,7 @@ export function calculateLineAmounts(
         policy,
       ),
       line_total: lineTotal,
+      ...(line.costType ? { cost_type: line.costType } : {}),
     };
   });
   if (linesData.length > 0) assertPurchaseInvoiceTotalPositive(totalAmount);
@@ -292,41 +301,83 @@ export function calculateLineAmounts(
   return { linesData, totalAmount };
 }
 
-type ExistingLineRate = {
+type ExistingLine = {
   purchase_order_item_id: string | null;
   description: string;
-  export_tax_rate: Prisma.Decimal | null;
 };
 
 /**
- * An update replaces all lines, and lines have no stable identity. An item that
- * omits `exportTaxRate` keeps the stored rate only if every stored line with the
- * same key (order item, else same description) has that same rate.
+ * An update replaces all lines, and lines have no stable identity. A stored value
+ * belongs to an item only if every stored line with the same key (order item,
+ * else same description) has that same value.
  */
-export function carryOverExportTaxRates(
-  items: LineInput[],
-  existing: readonly ExistingLineRate[],
-): LineInput[] {
+function storedValueByLine<Line extends ExistingLine, Value>(
+  existing: readonly Line[],
+  read: (line: Line) => Value,
+): (item: LineInput) => { value: Value } | undefined {
   const keyOf = (orderItemId: string | null | undefined, text: string) =>
     orderItemId ?? `text:${text.trim()}`;
-  const storedRates = new Map<string, Set<number | null>>();
+  const stored = new Map<string, Set<Value>>();
   for (const line of existing) {
     const key = keyOf(line.purchase_order_item_id, line.description);
-    const rates = storedRates.get(key) ?? new Set<number | null>();
-    rates.add(
-      line.export_tax_rate === null ? null : Number(line.export_tax_rate),
-    );
-    storedRates.set(key, rates);
+    stored.set(key, (stored.get(key) ?? new Set<Value>()).add(read(line)));
   }
-  return items.map((item) => {
-    if (item.exportTaxRate !== undefined) return item;
-    const rates = storedRates.get(
+  return (item) => {
+    const values = stored.get(
       keyOf(item.purchaseOrderItemId, item.description),
     );
-    if (rates?.size !== 1) return item;
-    const [rate] = rates;
-    return rate === null ? item : { ...item, exportTaxRate: rate };
+    if (values?.size !== 1) return undefined;
+    const [value] = values;
+    return { value };
+  };
+}
+
+/** An item that omits `exportTaxRate` keeps the stored rate. */
+export function carryOverExportTaxRates(
+  items: LineInput[],
+  existing: readonly (ExistingLine & {
+    export_tax_rate: Prisma.Decimal | null;
+  })[],
+): LineInput[] {
+  const storedRate = storedValueByLine(existing, (line) =>
+    line.export_tax_rate === null ? null : Number(line.export_tax_rate),
+  );
+  return items.map((item) => {
+    if (item.exportTaxRate !== undefined) return item;
+    const rate = storedRate(item)?.value;
+    return rate == null ? item : { ...item, exportTaxRate: rate };
   });
+}
+
+/** An item that omits `costType` keeps the stored one, also a stored "none". */
+export function carryOverCostTypes(
+  items: LineInput[],
+  existing: readonly (ExistingLine & { cost_type: PurchaseCostType | null })[],
+): LineInput[] {
+  const storedCostType = storedValueByLine(existing, (line) => line.cost_type);
+  return items.map((item) => {
+    if (item.costType !== undefined) return item;
+    const stored = storedCostType(item);
+    return stored ? { ...item, costType: stored.value } : item;
+  });
+}
+
+/** The items of an update, completed with what the replaced lines and the supplier hold. */
+export function replacementLineItems(
+  items: LineInput[],
+  draft: {
+    vendor_id: string;
+    lines: Parameters<typeof carryOverExportTaxRates>[1] &
+      Parameters<typeof carryOverCostTypes>[1];
+  },
+  vendor: { id: string; default_cost_type: PurchaseCostType | null },
+): LineInput[] {
+  // Another supplier means another default, so nothing is carried over.
+  const kept = draft.vendor_id === vendor.id ? draft.lines : [];
+  return withCostTypes(
+    carryOverCostTypes(carryOverExportTaxRates(items, draft.lines), kept),
+    vendor.default_cost_type,
+  );
 }
 
 export function resolveExportTaxRate(

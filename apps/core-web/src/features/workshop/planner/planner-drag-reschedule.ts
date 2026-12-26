@@ -29,7 +29,8 @@ export function isPlannerRescheduleNoOp(booking: PlannerBooking, request: Planne
 }
 
 export function isPlannerDragReschedulable(booking: PlannerBooking | undefined): booking is PlannerBooking {
-  return !!booking && (booking.status === 'SCHEDULED' || booking.status === 'INTAKE')
+  // A car the customer took along is not on a bay: its next visit moves like a new appointment (AUT-4621).
+  return !!booking && (booking.status === 'SCHEDULED' || booking.status === 'INTAKE' || Boolean(booking.carWithCustomer))
 }
 
 export function buildDaySlotReschedule(

@@ -189,6 +189,7 @@ export async function executeCreatePurchaseOrder(
   siteId: string,
   vendorId: string,
   items: { catalogItemId: string; quantity: number; unitCost?: number }[],
+  confirmOtherBrands?: boolean,
 ) {
   assertPurchaseOrderItemsWithinLimits(items);
   const vendor = await prisma.vendor.findFirst({
@@ -197,7 +198,14 @@ export async function executeCreatePurchaseOrder(
   });
   assertVendorOrderable(vendor);
 
-  await fetchAndValidateCatalogItems(prisma, tenantId, items, vendor);
+  await fetchAndValidateCatalogItems(
+    prisma,
+    tenantId,
+    items,
+    vendor,
+    undefined,
+    confirmOtherBrands,
+  );
 
   return prisma.$transaction(async (tx) => {
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
@@ -235,6 +243,7 @@ export async function executeAddItemsToPurchaseOrder(
   siteId: string,
   orderId: string,
   items: { catalogItemId: string; quantity: number; unitCost?: number }[],
+  confirmOtherBrands?: boolean,
 ) {
   assertPurchaseOrderItemsWithinLimits(items);
   const po = await prisma.purchaseOrder.findFirst({
@@ -254,6 +263,7 @@ export async function executeAddItemsToPurchaseOrder(
     items,
     po.vendor,
     po.items,
+    confirmOtherBrands,
   );
 
   return prisma.$transaction(async (tx) => {

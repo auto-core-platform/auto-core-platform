@@ -174,6 +174,8 @@ ACP writes **no date of supply and no tax period** into the BMD file. Finding of
 
 Before BMD gets this function, a person checks the import definition in BMD NTCS or asks BMD support.
 
+**Posting date of incoming documents (AUT-4613).** The BMD profile exports no incoming bills or supplier credits, so the posting date has no effect on this file. If they are added, `Buchungsdatum` is the posting date and `Belegdatum` the document date.
+
 ## Release gate
 
 - Environment variable `ACCOUNTING_EXPORT_BMD_SERIALIZER_ENABLED`, default **off**. It is listed in `.env.example` and in the env schema.

@@ -71,7 +71,8 @@ describe('VehicleSaleService', () => {
     legalEntity: { findFirst: jest.Mock };
     legalEntityFinanceSettings: { findFirst: jest.Mock; update: jest.Mock };
     vehicleInspectionRecord: { findFirst: jest.Mock };
-    vehiclePurchase: { findFirst: jest.Mock };
+    vehiclePurchase: { findFirst: jest.Mock; count: jest.Mock };
+    vehiclePurchaseLoan: { findFirst: jest.Mock };
     vehicleListing: { findFirst: jest.Mock };
     vehicleListingChannel: { update: jest.Mock };
     $queryRaw: jest.Mock;
@@ -123,7 +124,9 @@ describe('VehicleSaleService', () => {
       vehicleInspectionRecord: { findFirst: jest.fn().mockResolvedValue(null) },
       vehiclePurchase: {
         findFirst: jest.fn().mockResolvedValue(null),
+        count: jest.fn().mockResolvedValue(0),
       },
+      vehiclePurchaseLoan: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleListing: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleListingChannel: { update: jest.fn() },
       customer: { findFirst: jest.fn() },

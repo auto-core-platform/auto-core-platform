@@ -1,6 +1,6 @@
 import { WorkshopOrderStatus } from '@prisma/client';
 import {
-  isOnFloor,
+  isCarOnFloor,
   type FloorOccupancyOrder,
 } from './workshop-floor-occupancy.js';
 import type { TimeWindow } from './workshop-planner.window.js';
@@ -39,7 +39,7 @@ export function holdBayFromForCarsOnFloor<T extends FloorOccupancyOrder>(
   return orders.map((order) => {
     const start = order.scheduled_start_at;
     const onTheBay =
-      isOnFloor(order.status) &&
+      isCarOnFloor(order) &&
       start !== null &&
       start > from &&
       (order.status === WorkshopOrderStatus.IN_PROGRESS || start < todayEnd);

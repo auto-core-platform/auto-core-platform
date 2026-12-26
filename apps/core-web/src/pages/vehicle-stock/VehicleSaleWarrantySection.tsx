@@ -11,6 +11,8 @@ import { useShorteningRule } from './useShorteningRule'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
 import type { VehicleSaleForm } from './useVehicleSaleForm'
 import { Textarea } from '@/components/ui/textarea'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { VehicleSaleWarrantyCorrection } from './VehicleSaleWarrantyCorrection'
 
 const TEXTAREA_CLASS =
   `min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${mobileFieldTextClass}`
@@ -114,6 +116,23 @@ function FirstRegistrationField({
   )
 }
 
+/** Required before the invoice (AUT-3582): without it no period starts and there is no Kaufvertrag. */
+function ContractDateField({ form, locked }: { form: VehicleSaleForm; locked: boolean }) {
+  const { t } = useTranslation('vehicleStock')
+  return (
+    <label className="block space-y-1 text-sm">
+      <span className={`text-muted-foreground ${locked ? '' : REQUIRED_LABEL_CLASS}`}>{t('sale.contractDate')}</span>
+      <DateField
+        aria-label={t('sale.contractDate')}
+        required={!locked}
+        disabled={locked}
+        value={form.contractDate}
+        onChange={form.setContractDate}
+      />
+    </label>
+  )
+}
+
 /** The optional Garantie the dealer gives on top of the statutory Gewährleistung. */
 function GarantieFields({ form, locked }: { form: VehicleSaleForm; locked: boolean }) {
   const { t } = useTranslation('vehicleStock')
@@ -161,7 +180,9 @@ export function VehicleSaleWarrantySection({
   shorteningSaveError,
   clearShorteningSaveError,
   onFirstRegistrationSaved,
+  onCorrected,
 }: {
+  onCorrected: () => void
   form: VehicleSaleForm
   sale: VehicleSale | undefined
   vehicle: VehicleStockDetail | undefined
@@ -188,15 +209,8 @@ export function VehicleSaleWarrantySection({
         {warrantyBadge ? <StatusBadge status={warrantyBadge.status} label={warrantyBadge.label} /> : null}
       </div>
       {sale?.gewaehrleistung_ends_on ? <GewaehrleistungFristen sale={sale} /> : null}
-      <label className="block space-y-1 text-sm">
-        <span className="text-muted-foreground">{t('sale.contractDate')}</span>
-        <DateField
-          aria-label={t('sale.contractDate')}
-          disabled={locked}
-          value={form.contractDate}
-          onChange={form.setContractDate}
-        />
-      </label>
+      <VehicleSaleWarrantyCorrection sale={sale} onCorrected={onCorrected} />
+      <ContractDateField form={form} locked={locked} />
       <label className="block space-y-1 text-sm">
         <span className="text-muted-foreground">{t('sale.handoverDate')}</span>
         <DateField

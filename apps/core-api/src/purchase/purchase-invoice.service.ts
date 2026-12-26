@@ -37,13 +37,14 @@ import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
   calculateLineAmounts,
-  carryOverExportTaxRates,
+  replacementLineItems,
   resolvePurchaseTaxPolicy,
   assertPoItemsOfVendor,
   normalizeVendorInvoiceNumber,
   lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+import { withCostTypes } from './purchase-cost-type.js';
 import { BILLED_LINES_SELECT } from './purchase-billed-goods.helpers.js';
 import { toBilledGoodsDetail } from './purchase-billed-goods.view.js';
 import {
@@ -51,6 +52,9 @@ import {
   assertStoredLinesOfBillCompany,
   COMPANY_LINE_SELECT,
 } from './purchase-invoice-company.js';
+import { savedPostingDate } from './purchase-posting-date.js';
+import { billLegalEntityIds } from './purchase-invoice-period.js';
+import { loadEffectiveLockDate } from '../finance/fiscal-lock.helpers.js';
 
 import { findSimilarVendorInvoice } from './purchase-invoice-similar.js';
 import {
@@ -191,6 +195,28 @@ export class PurchaseInvoiceService {
   }
 
   /**
+   * AUT-4613: last locked day for the posting date of a supplier bill or credit: of the chosen company, else of
+   * the saved bill, else of the company a new document would get.
+   */
+  async postingLock(billId?: string, legalEntityId?: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const entityIds =
+      billId && !legalEntityId
+        ? [...(await billLegalEntityIds(this.prisma, tenantId, billId))]
+        : [await this.resolveLegalEntityId(tenantId, legalEntityId)];
+    const lockDates = await Promise.all(
+      (entityIds.length > 0 ? entityIds : [null]).map((entityId) =>
+        loadEffectiveLockDate(this.prisma, tenantId, entityId),
+      ),
+    );
+    const latest = lockDates
+      .flatMap((date) => (date ? [date.toISOString().slice(0, 10)] : []))
+      .sort()
+      .at(-1);
+    return { lockDay: latest ?? null };
+  }
+
+  /**
    * Order lines a bill of this vendor can be linked to: delivered and not billed, or ordered and not yet
    * delivered (bill before goods, AUT-4594). Quantities are those open for the bill being edited.
    */
@@ -274,6 +300,7 @@ export class PurchaseInvoiceService {
       }));
   }
 
+  /** Returns the supplier, or rejects one of another tenant. */
   private async assertVendorExists(tenantId: string, vendorId: string) {
     const vendorExists = await this.prisma.vendor.findFirst({
       where: { id: vendorId, tenant_id: tenantId },
@@ -283,6 +310,7 @@ export class PurchaseInvoiceService {
         'Vendor not found or belongs to another tenant',
       );
     }
+    return vendorExists;
   }
 
   /**
@@ -478,7 +506,7 @@ export class PurchaseInvoiceService {
     const { items, ...data } = createDto;
     assertPurchaseInvoiceInput(createDto);
 
-    await this.assertVendorExists(tenantId, data.vendorId);
+    const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const legalEntityId = await this.resolveLegalEntityId(
       tenantId,
       data.legalEntityId,
@@ -503,7 +531,7 @@ export class PurchaseInvoiceService {
       );
 
       const { linesData, totalAmount } = calculateLineAmounts(
-        items,
+        withCostTypes(items, vendor.default_cost_type),
         tenantId,
         taxPolicy,
       );
@@ -518,6 +546,11 @@ export class PurchaseInvoiceService {
             data.vendorInvoiceNumber,
           ),
           invoice_date: new Date(data.invoiceDate),
+          posting_date: savedPostingDate(
+            data.postingDate,
+            null,
+            new Date(data.invoiceDate),
+          ),
           due_date: new Date(data.dueDate),
           ...skontoSnapshot(data),
           status: PurchaseInvoiceStatus.DRAFT,
@@ -551,7 +584,7 @@ export class PurchaseInvoiceService {
     const { items, ...data } = updateDto;
     assertPurchaseInvoiceInput(updateDto);
 
-    await this.assertVendorExists(tenantId, data.vendorId);
+    const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const requestedLegalEntityId = data.legalEntityId
       ? await this.resolveLegalEntityId(
           tenantId,
@@ -632,7 +665,7 @@ export class PurchaseInvoiceService {
 
       // 4. Update invoice header and create new lines
       const { linesData, totalAmount } = calculateLineAmounts(
-        carryOverExportTaxRates(items, existingInvoice.lines),
+        replacementLineItems(items, existingInvoice, vendor),
         tenantId,
         taxPolicy,
       );
@@ -649,6 +682,11 @@ export class PurchaseInvoiceService {
             data.vendorInvoiceNumber,
           ),
           invoice_date: new Date(data.invoiceDate),
+          posting_date: savedPostingDate(
+            data.postingDate,
+            existingInvoice.posting_date,
+            new Date(data.invoiceDate),
+          ),
           due_date: new Date(data.dueDate),
           ...skontoSnapshot(data),
           total_amount: totalAmount,
@@ -855,6 +893,7 @@ export class PurchaseInvoiceService {
         taxCode: line.tax_code,
         exportTaxRate:
           line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
+        costType: line.cost_type,
       })),
     });
   }

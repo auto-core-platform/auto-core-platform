@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   PurchaseInvoiceStatus,
+  PurchaseCostType,
   PurchaseShortageChoice,
   PurchaseTaxCode,
 } from '@prisma/client';
@@ -81,6 +82,14 @@ export class PurchaseInvoiceLineResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   export_tax_rate?: number | null;
+
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    required: false,
+    nullable: true,
+  })
+  cost_type?: PurchaseCostType | null;
 
   @ApiProperty({ type: String, example: '10.00' })
   line_total!: string;
@@ -235,6 +244,15 @@ export class PurchaseInvoiceResponseDto {
 
   @ApiProperty()
   invoice_date!: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    required: false,
+    description: 'AUT-4613 posting date; null = the bill date.',
+  })
+  posting_date?: Date | null;
 
   @ApiProperty()
   due_date!: Date;
@@ -492,4 +510,15 @@ export class PurchaseTaxPolicyResponseDto {
 
   @ApiProperty({ description: 'Standard rate preselected for new lines.' })
   defaultRate!: number;
+}
+
+export class PurchasePostingLockResponseDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '2026-01-31',
+    description:
+      'Last locked day (yyyy-MM-dd), or null when nothing is locked.',
+  })
+  lockDay!: string | null;
 }
