@@ -18,6 +18,7 @@ import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { LineNumberInput } from './LineNumberInput'
 import { workshopKeys } from '@/api/workshop'
 import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
+import { estimateCardCustomerOf, type PayerOrder } from '@/features/workshop/payer-references'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
 
 vi.mock('@/api/workshop-estimates', async () => {
@@ -170,8 +171,15 @@ const CUSTOMER = { id: 'cust-1', type: 'PRIVATE' as const, first_name: 'Erika', 
 /** The customer record the send dialog reads. `contact_email_ok` is the stored contact confirmation. */
 const customerRecord: { contact_email_ok: boolean } = { contact_email_ok: false }
 let orderCustomer: typeof CUSTOMER | null = null
-/** Set when someone else than the order's customer gets the estimate (AUT-4588). */
-let blockSubject: typeof CUSTOMER | undefined
+
+/** The customer the order panel gives the card when the leasing company approves (AUT-4588). */
+function leasingApproves(driver: object, leasing: object): typeof CUSTOMER {
+  return estimateCardCustomerOf({
+    approver_kind: 'PAYER',
+    customer: { ...CUSTOMER, ...driver },
+    bill_to_customer: { ...CUSTOMER, id: 'cust-leasing', ...leasing },
+  } as unknown as PayerOrder) as unknown as typeof CUSTOMER
+}
 
 function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: string): ReactElement {
   return (
@@ -181,7 +189,6 @@ function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: str
       isLocked={isLocked}
       orderRevision={orderRevision}
       customer={orderCustomer}
-      blockSubject={blockSubject ?? orderCustomer}
       vehicleId='veh-1'
     />
   )
@@ -230,7 +237,6 @@ function rerenderCard(view: ReturnType<typeof render>, orderStatus = 'IN_PROGRES
 
 beforeEach(() => {
   queryClient = new QueryClient()
-  blockSubject = undefined
   initialPath = '/'
   approvalLimit = null
   store.versions = null
@@ -302,8 +308,7 @@ describe('WorkshopEstimateCard', () => {
 
   it('asks for the override for a blocked driver although the leasing company is not blocked (AUT-4588)', () => {
     authRole.role = 'OWNER'
-    orderCustomer = CUSTOMER
-    blockSubject = { ...CUSTOMER, block_level: 'ALL', block_reason: 'Zahlungsverzug' } as typeof CUSTOMER
+    orderCustomer = leasingApproves({ block_level: 'ALL' }, {})
     renderCard('INTAKE')
 
     expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeDisabled()
@@ -311,8 +316,7 @@ describe('WorkshopEstimateCard', () => {
   })
 
   it('does not stop the creation for a blocked leasing company, as the API accepts it (AUT-4588)', () => {
-    orderCustomer = { ...CUSTOMER, block_level: 'ALL', block_reason: 'Zahlungsverzug' } as typeof CUSTOMER
-    blockSubject = CUSTOMER
+    orderCustomer = leasingApproves({}, { block_level: 'ALL' })
     renderCard('INTAKE')
 
     expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeEnabled()

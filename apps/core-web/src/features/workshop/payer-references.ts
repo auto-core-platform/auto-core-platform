@@ -28,6 +28,13 @@ export function estimateRecipientOf(order: PayerOrder) {
   return chosen ?? order.customer ?? null
 }
 
+/** The recipient for the estimate card, with the block of the order's customer: that one the API checks on create. */
+export function estimateCardCustomerOf(order: PayerOrder) {
+  const recipient = estimateRecipientOf(order)
+  if (!recipient) return null
+  return { ...recipient, block_level: order.customer?.block_level, block_reason: order.customer?.block_reason }
+}
+
 export function missingPayerReferences(order: PayerOrder) {
   const payer = payerOf(order)
   return {

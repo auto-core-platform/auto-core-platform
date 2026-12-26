@@ -10,7 +10,7 @@ import { WorkshopReadyEmailNotice } from '@/components/workshop/WorkshopReadyEma
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { ApprovalLimitContext } from '@/features/workshop/approval-limit'
 import { useExtraWorkWarning } from '@/features/workshop/use-extra-work-warning'
-import { estimateRecipientOf } from '@/features/workshop/payer-references'
+import { estimateCardCustomerOf } from '@/features/workshop/payer-references'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { OrderPartiesSummary } from './OrderParties'
 
@@ -33,8 +33,7 @@ export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; 
           orderStatus={order.status}
           isLocked={isLocked}
           orderRevision={JSON.stringify(order.tasks ?? [])}
-          customer={estimateRecipientOf(order)}
-          blockSubject={order.customer ?? null}
+          customer={estimateCardCustomerOf(order)}
           vehicleId={order.vehicle_id}
         />
       </ApprovalLimitContext>
