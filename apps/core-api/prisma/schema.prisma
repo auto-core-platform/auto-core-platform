@@ -362,6 +362,8 @@ model Tenant {
   parts_price_list_items PartsPriceListItem[]
   parts_price_groups     PartsPriceGroup[]
   parts_price_rules      PartsPriceRule[]
+  vehicle_order_documents        VehicleOrderDocument[]
+  vehicle_order_customer_changes VehicleOrderCustomerChange[]
 
   purchase_order_replacements      PurchaseOrderReplacement[]
   purchase_order_replacement_lines PurchaseOrderReplacementLine[]
@@ -3875,6 +3877,9 @@ model Customer {
   parts_price_group_id String?          @db.Uuid
   parts_price_group    PartsPriceGroup? @relation(fields: [tenant_id, parts_price_group_id], references: [tenant_id, id], onDelete: Restrict)
   show_parts_discount  Boolean          @default(true)
+  vehicle_orders                 VehicleOrder[]
+  vehicle_order_documents        VehicleOrderDocument[]
+  vehicle_order_customer_changes VehicleOrderCustomerChange[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, email]) // tenant-scoped
@@ -6687,6 +6692,7 @@ model Employee {
   vehicleSalesAsSeller       VehicleSale[]               @relation("VehicleSaleSeller")
   createdAt                  DateTime                    @default(now())
   updatedAt                  DateTime                    @updatedAt
+  vehicle_orders_sold VehicleOrder[] @relation("VehicleOrderSeller")
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, user_id])
@@ -11099,6 +11105,19 @@ model VehicleOrder {
   expected_date               DateTime?                @db.Date
   cancelled_at                DateTime?
   cancel_reason               String?
+  /// AUT-4548: customer order. All customer columns are empty for a stock order.
+  customer_id                 String?
+  customer                    Customer?                @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  agreed_price_gross          Decimal?                 @db.Decimal(12, 2)
+  seller_employee_id          String?
+  seller_employee             Employee?                @relation("VehicleOrderSeller", fields: [tenant_id, seller_employee_id], references: [tenant_id, id], onDelete: Restrict)
+  /// Day on which the customer signed the latest stored order.
+  contract_date               DateTime?                @db.Date
+  /// Until AUT-4559: a deposit booked elsewhere.
+  deposit_note                String?
+  signature_state             VehicleOrderSignature    @default(NONE)
+  documents                   VehicleOrderDocument[]
+  customer_changes            VehicleOrderCustomerChange[]
   options                     VehicleOrderOption[]
   date_changes                VehicleOrderDateChange[]
   createdAt                   DateTime                 @default(now())
@@ -11109,6 +11128,8 @@ model VehicleOrder {
   @@unique([tenant_id, vendor_id, make_key, supplier_order_number], map: "vehicle_orders_tenant_vendor_make_supplier_number_key")
   @@index([tenant_id])
   @@index([tenant_id, site_id, status])
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, seller_employee_id])
   @@map("vehicle_orders")
 }
 
@@ -11144,6 +11165,63 @@ model VehicleOrderDateChange {
 
   @@index([tenant_id, vehicle_order_id])
   @@map("vehicle_order_date_changes")
+}
+
+enum VehicleOrderSignature {
+  NONE
+  SIGNED
+  /// Opened again with a reason; the stored PDF no longer covers the order.
+  REOPENED
+}
+
+enum VehicleOrderCustomerChangeKind {
+  ASSIGNED
+  WITHDRAWN
+  CANCELLED
+  REOPENED
+}
+
+/// Signed order as PDF. A new signature adds a version; nothing is overwritten.
+model VehicleOrderDocument {
+  id               String       @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant       @relation(fields: [tenant_id], references: [id])
+  vehicle_order_id String
+  order            VehicleOrder @relation(fields: [tenant_id, vehicle_order_id], references: [tenant_id, id], onDelete: Restrict)
+  /// The customer who signed; kept after a withdrawal.
+  customer_id      String
+  customer         Customer     @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  version          Int
+  storage_bucket   String?
+  storage_key      String
+  sha256           String       @db.Char(64)
+  size_bytes       Int
+  signed_on        DateTime     @db.Date
+  actor_user_id    String?
+  createdAt        DateTime     @default(now())
+
+  @@unique([tenant_id, vehicle_order_id, version])
+  @@index([tenant_id, customer_id])
+  @@map("vehicle_order_documents")
+}
+
+/// Append-only: who the order belonged to. Stores the customer ID, never the name.
+model VehicleOrderCustomerChange {
+  id               String                         @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant                         @relation(fields: [tenant_id], references: [id])
+  vehicle_order_id String
+  order            VehicleOrder                   @relation(fields: [tenant_id, vehicle_order_id], references: [tenant_id, id], onDelete: Restrict)
+  customer_id      String
+  customer         Customer                       @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  kind             VehicleOrderCustomerChangeKind
+  reason           String?
+  actor_user_id    String?
+  createdAt        DateTime                       @default(now())
+
+  @@index([tenant_id, vehicle_order_id])
+  @@index([tenant_id, customer_id])
+  @@map("vehicle_order_customer_changes")
 }
 
 // ---------------------------------------------------------------------------

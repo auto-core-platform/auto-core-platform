@@ -1187,7 +1187,8 @@
     "sections": {
       "car": "Fahrzeug",
       "supplier": "Lieferant",
-      "dates": "Termine"
+      "dates": "Termine",
+      "customer": "Kunde"
     },
     "fields": {
       "make": "Marke",
@@ -1239,7 +1240,56 @@
       "title": "Bestellung stornieren",
       "reason": "Grund",
       "submit": "Endgültig stornieren",
-      "description": "Die Stornierung ist endgültig."
+      "description": "Die Stornierung ist endgültig.",
+      "deposit": "Die Stornierung ist endgültig. Anzahlung prüfen: {{note}}"
+    },
+    "kinds": {
+      "customer": "Kundenbestellungen",
+      "stock": "Lagerbestellungen"
+    },
+    "customer": {
+      "assign": "Kunde zuordnen",
+      "edit": "Kundendaten ändern",
+      "upload": "Unterschrift hochladen",
+      "reopen": "Bestellung ändern",
+      "withdraw": "Kunde tritt zurück",
+      "withdrawSubmit": "Rücktritt erfassen",
+      "openDocument": "PDF öffnen",
+      "save": "Speichern",
+      "price": "Vereinbarter Preis brutto",
+      "seller": "Verkäufer",
+      "noSeller": "Kein Verkäufer",
+      "contractDate": "Vertragsdatum",
+      "depositNote": "Anzahlung (Notiz)",
+      "file": "Unterschriebenes PDF",
+      "signedOn": "Unterschrieben am",
+      "reason": "Begründung",
+      "version": "Version {{version}}",
+      "lockedLabel": "Was ist gesperrt?",
+      "lockedHint": "Preis, Kunde und Konfiguration sind gesperrt. „Bestellung ändern“ öffnet sie mit Begründung.",
+      "customerMissing": "Bitte einen Kunden wählen",
+      "priceMissing": "Bitte den Preis eingeben",
+      "fileMissing": "Bitte ein PDF wählen",
+      "signedOnMissing": "Bitte das Unterschriftsdatum wählen",
+      "reasonMissing": "Bitte eine Begründung eingeben",
+      "depositUnchecked": "Bitte die Anzahlung prüfen",
+      "withdrawDescription": "Die Bestellung wird zur Lagerbestellung.",
+      "notedDeposit": "Notierte Anzahlung: {{note}}",
+      "depositChecked": "Anzahlung geprüft",
+      "signature": {
+        "SIGNED": "Unterschrieben",
+        "REOPENED": "Neue Unterschrift nötig"
+      },
+      "changes": {
+        "ASSIGNED": "Zugeordnet",
+        "WITHDRAWN": "Zurückgetreten",
+        "CANCELLED": "Storniert",
+        "REOPENED": "Zum Ändern geöffnet"
+      },
+      "reopenDialog": {
+        "title": "Bestellung ändern?",
+        "description": "Danach ist eine neue Unterschrift nötig. Alte PDFs bleiben."
+      }
     }
   },
   "tradeInValue": {

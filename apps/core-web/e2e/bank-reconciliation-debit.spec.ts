@@ -409,3 +409,45 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('One debit pays several bills (AUT-4617, 375)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('the dialog of a supplier debit shows the running sum and fits the phone', async ({ page }, testInfo) => {
+    const errors = await openSupplierDebit(page)
+    await page.route('**/api/bank-reconciliation/transactions/tx-pay-1/collective*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          vendors: [{ vendorId: 'v1', name: 'Teile Lieferant GmbH' }],
+          vendorId: 'v1',
+          preselection: 'DUE_DAY',
+          canOverrideSkonto: false,
+          bills: ['1', '2', '3'].map((n) => ({
+            invoiceId: n,
+            number: `ER-2026-000${n}`,
+            dueDate: '2026-11-10',
+            openAmount: n === '3' ? '300.00' : '250.00',
+            discount: '0.00',
+            preselected: true,
+          })),
+          credits: [{ creditNoteId: 'c1', number: 'GS-77', remainingAmount: '52.06', preselected: true }],
+        }),
+      }),
+    )
+    await page.getByRole('button', { name: deFinance.bankReconciliation.collective.open }).click()
+    const dialog = page.getByRole('dialog', { name: deFinance.bankReconciliation.collective.title })
+
+    await expect(dialog.getByTestId('bank-collective-difference')).toContainText('0,00')
+    const book = dialog.getByRole('button', { name: deFinance.bankReconciliation.collective.book })
+    await expect(book).toBeEnabled()
+    await expect(book).toBeInViewport()
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await testInfo.attach('debit-collective-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(errors).toEqual([])
+  })
+})

@@ -59,6 +59,16 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('VehicleOrderList (AUT-4544)', () => {
+  it('WHEN an order belongs to a customer THEN the row names them and the filter asks only for customer orders', () => {
+    mocks.result = { data: { data: [{ ...row, customer_name: 'Erika Muster' }], meta: { total: 1 } } }
+    open()
+    expect(screen.getAllByText('Erika Muster').length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByTestId('vehicle-order-for-customer'))
+    expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'customer' }))
+    fireEvent.click(screen.getByTestId('vehicle-order-for-customer'))
+    expect(mocks.list).toHaveBeenLastCalledWith(expect.objectContaining({ kind: undefined }))
+  })
+
   it('WHEN orders are listed THEN each shows customer, supplier, dates and its warnings', () => {
     open()
     expect(screen.getByRole('link', { name: 'VO-2026-0001' })).toHaveAttribute('href', '/vehicle-stock/orders/o-1')

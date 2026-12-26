@@ -788,6 +788,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.vehiclePurchaseLoan.deleteMany(),
   },
   {
+    table: 'vehicle_order_documents',
+    clean: (p) => p.vehicleOrderDocument.deleteMany(),
+  },
+  {
+    table: 'vehicle_order_customer_changes',
+    clean: (p) => p.vehicleOrderCustomerChange.deleteMany(),
+  },
+  {
     table: 'vehicle_order_date_changes',
     clean: (p) => p.vehicleOrderDateChange.deleteMany(),
   },

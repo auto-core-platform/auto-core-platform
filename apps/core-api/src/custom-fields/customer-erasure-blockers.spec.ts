@@ -42,6 +42,9 @@ function createMockClient(
     salesOrder: {
       findMany: jest.fn().mockResolvedValue(overrides.salesOrders ?? []),
     },
+    vehicleOrder: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     vehicleSale: {
       findMany: jest.fn().mockResolvedValue(overrides.vehicleSales ?? []),
     },
