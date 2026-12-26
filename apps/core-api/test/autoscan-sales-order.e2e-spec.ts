@@ -294,6 +294,24 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     expect(summary?.['NoticeSummary']).toMatchObject({ Priority: 'Warning' });
   });
 
+  it('3c: finishing above the credit limit is refused and the order stays IN_PROGRESS', async () => {
+    const f = await fixture(3);
+    await call(clerk, 'InitCustomerOrder', { Id: f.orderId });
+    await update(clerk, f, '3');
+    const setLimit = (credit_limit: number | null) =>
+      tp().customer.update({
+        where: { id: customerId },
+        data: { credit_limit },
+      });
+    await setLimit(0.01);
+
+    const finish = await call(clerk, 'FinishCustomerOrder', { Id: f.orderId });
+    await setLimit(null);
+
+    expect(finish['StatusCode']).toBe('A20713');
+    expect(await statusOf(f.orderId)).toBe('IN_PROGRESS');
+  });
+
   it('4: a free-text line is not sent and does not block finishing', async () => {
     const f = await fixture(2);
     await tp().salesOrderItem.create({

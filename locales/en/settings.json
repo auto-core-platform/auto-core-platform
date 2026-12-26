@@ -263,6 +263,11 @@
       "failed": "Unlock failed",
       "needReason": "Enter a reason.",
       "needDate": "Pick a new date before the lock date."
+    },
+    "customerPayment": {
+      "title": "Payment of new customers",
+      "label": "New customers pay",
+      "info": "Existing customers stay as they are."
     }
   },
   "revenueGroups": {

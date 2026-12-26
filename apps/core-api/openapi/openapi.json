@@ -13186,6 +13186,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesOrderInvoiceDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -49305,6 +49315,13 @@
           "ALL"
         ]
       },
+      "CustomerPaymentMode": {
+        "type": "string",
+        "enum": [
+          "IMMEDIATE",
+          "ON_ACCOUNT"
+        ]
+      },
       "CustomerSalutation": {
         "type": "string",
         "enum": [
@@ -49426,6 +49443,18 @@
             "nullable": true
           },
           "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
             "type": "string",
             "nullable": true
           },
@@ -52242,6 +52271,21 @@
             "nullable": true,
             "maxLength": 1000
           },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "format": "uuid",
@@ -52874,6 +52918,18 @@
             "type": "string",
             "nullable": true
           },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "string",
+            "nullable": true
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "nullable": true
@@ -53020,6 +53076,21 @@
             "nullable": true,
             "maxLength": 1000
           },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "format": "uuid",
@@ -53065,6 +53136,21 @@
             "type": "string",
             "nullable": true,
             "maxLength": 1000
+          },
+          "payment_mode": {
+            "description": "Pays immediately or on account.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 9999999999.99,
+            "description": "Credit limit, gross; null removes it."
           }
         }
       },
@@ -53340,6 +53426,18 @@
             "type": "string",
             "nullable": true
           },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
+            "type": "string",
+            "nullable": true
+          },
           "preferred_language": {
             "nullable": true,
             "allOf": [
@@ -53364,6 +53462,8 @@
           "vat_id",
           "payment_terms_days",
           "payment_terms_text",
+          "payment_mode",
+          "credit_limit",
           "preferred_language"
         ]
       },
@@ -54681,6 +54781,13 @@
           "inventory_count_four_eyes": {
             "type": "boolean"
           },
+          "default_customer_payment_mode": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
           "default_revenue_group_labor_id": {
             "type": "number",
             "nullable": true
@@ -54720,6 +54827,7 @@
           "write_off_skonto_percent_limit",
           "dunning_enabled",
           "inventory_count_four_eyes",
+          "default_customer_payment_mode",
           "default_revenue_group_labor_id",
           "default_revenue_group_fee_id",
           "default_revenue_group_vehicle_margin_id",
@@ -54777,6 +54885,14 @@
           "inventory_count_four_eyes": {
             "type": "boolean",
             "description": "Four-eyes rule (AUT-2122): the user who completed a stocktake may not post it."
+          },
+          "default_customer_payment_mode": {
+            "description": "AUT-4520: payment mode of new customers.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
           },
           "default_revenue_group_labor_id": {
             "type": "number",
@@ -60291,6 +60407,11 @@
               "$ref": "#/components/schemas/UpdateSalesOrderItemDto"
             }
           },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged."
+          },
           "status": {
             "allOf": [
               {
@@ -60347,6 +60468,15 @@
         "required": [
           "released_quantity"
         ]
+      },
+      "CreateSalesOrderInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "creditLimitReason": {
+            "type": "string",
+            "description": "AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged."
+          }
+        }
       },
       "CounterDemandLineDto": {
         "type": "object",
@@ -63386,6 +63516,18 @@
             "nullable": true
           },
           "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_mode": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPaymentMode"
+              }
+            ]
+          },
+          "credit_limit": {
             "type": "string",
             "nullable": true
           },

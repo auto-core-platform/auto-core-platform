@@ -1049,6 +1049,15 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_CREDIT_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "limit",
+        "used",
+        "documentAmount",
+        "currency"
+      ]
+    },
     "CUSTOMER_EMAIL_IN_USE": {
       "public": true,
       "params": []
@@ -2987,6 +2996,10 @@
       "params": []
     },
     "INVOICE_DUE_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "INVOICE_DUE_DATE_PAYS_IMMEDIATELY": {
       "public": true,
       "params": []
     },

@@ -1,3 +1,4 @@
+import { withImpliedPaymentMode } from '../customer/customer-payment-terms.access.js';
 import {
   AuditLogAction,
   ImportEntityType,
@@ -59,6 +60,8 @@ type CustomerSnapshotFields = {
   block_reason: string | null;
   payment_terms_days: number | null;
   payment_terms_text: string | null;
+  payment_mode: string | null;
+  credit_limit: { toString(): string } | null;
 };
 
 function buildCustomerUpdateData(
@@ -67,7 +70,13 @@ function buildCustomerUpdateData(
   options: ImportJobOptions,
 ): Prisma.CustomerUpdateInput {
   const data = assignImportUpdateFields(
-    existing,
+    {
+      ...existing,
+      // NULL is "auf Rechnung": a fill-empty import must not turn it into "sofort".
+      payment_mode: existing.payment_mode ?? 'ON_ACCOUNT',
+      credit_limit:
+        existing.credit_limit === null ? null : Number(existing.credit_limit),
+    },
     [
       ['type', payload.type],
       ['company_name', payload.company_name],
@@ -86,6 +95,8 @@ function buildCustomerUpdateData(
       ['letter_salutation', payload.letter_salutation],
       ['payment_terms_days', payload.payment_terms_days],
       ['payment_terms_text', payload.payment_terms_text],
+      ['payment_mode', payload.payment_mode],
+      ['credit_limit', payload.credit_limit],
     ],
     options,
   );
@@ -94,6 +105,16 @@ function buildCustomerUpdateData(
     data.contact_email_ok = false;
   }
   Object.assign(data, planBlockUpdate(existing, payload, options));
+  // Fill-empty never replaces how a customer pays; otherwise new own days mean "auf Rechnung" (AUT-4520).
+  if (!options.fill_empty_only && payload.payment_mode === undefined) {
+    const implied = withImpliedPaymentMode(
+      { payment_terms_days: payload.payment_terms_days as number | undefined },
+      existing,
+    );
+    if (implied.payment_terms_days !== undefined) {
+      Object.assign(data, implied);
+    }
+  }
   return withPhoneDigits(data);
 }
 
@@ -165,6 +186,8 @@ function pickCreateTerms(
     block_reason: terms.block_reason,
     payment_terms_days: terms.payment_terms_days,
     payment_terms_text: terms.payment_terms_text,
+    payment_mode: terms.payment_mode,
+    credit_limit: terms.credit_limit,
   };
 }
 

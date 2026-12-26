@@ -1,3 +1,4 @@
+import { CustomerPaymentMode } from '@prisma/client';
 import {
   IsBoolean,
   IsInt,
@@ -9,6 +10,7 @@ import {
   MaxLength,
   ValidateIf,
   IsNumber,
+  IsEnum,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt32 } from '../../common/decorators/is-int32.decorator.js';
@@ -125,6 +127,15 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   inventory_count_four_eyes?: boolean;
+
+  @ApiPropertyOptional({
+    enum: CustomerPaymentMode,
+    enumName: 'CustomerPaymentMode',
+    description: 'AUT-4520: payment mode of new customers.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsEnum(CustomerPaymentMode)
+  default_customer_payment_mode?: CustomerPaymentMode;
 
   @ApiPropertyOptional({
     type: Number,

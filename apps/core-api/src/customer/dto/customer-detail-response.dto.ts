@@ -5,10 +5,15 @@ import {
   InvoiceStatus,
   SalesOrderStatus,
   WorkshopOrderStatus,
+  CustomerPaymentMode,
 } from '@prisma/client';
 import { ApiProperty } from '@nestjs/swagger';
 import { CustomerVehiclePartyDto } from '../../vehicle/dto/vehicle-party.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
+import {
+  ApiCreditLimit,
+  ApiPaymentMode,
+} from './customer-payment-fields.decorators.js';
 
 export class CustomerHistoryMetaDto {
   @ApiProperty()
@@ -180,6 +185,12 @@ export class CustomerDetailResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   payment_terms_text?: string | null;
+
+  @ApiPaymentMode()
+  payment_mode?: CustomerPaymentMode | null;
+
+  @ApiCreditLimit()
+  credit_limit?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   default_bill_to_customer_id?: string | null;

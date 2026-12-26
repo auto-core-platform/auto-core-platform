@@ -9,6 +9,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage, getErrorCode } from '@/lib/error-utils'
 import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
+import { openCreditLimitWarning } from '@/pages/sales-orders/credit-limit-warning-store'
 import { requestInvoiceDraftEditorNavigation } from './invoice-draft-editor-navigation'
 
 export type InvoiceDraftCreateRequest = {
@@ -99,6 +100,7 @@ export function useInvoicePendingCreate(serverRows: InvoiceListEntry[], dataUpda
       toast.info(getErrorMessage(error, t('invoices.list.createFailed')))
       requestInvoiceDraftEditorNavigation(invoiceId)
     },
+    takeOverFailure: (error, payload) => openCreditLimitWarning(error, { orderId: payload.orderId }),
     onCreated: (created) => {
       toast.success(t('orders.detail.invoiceDraftCreated'))
       requestInvoiceDraftEditorNavigation(created.id)

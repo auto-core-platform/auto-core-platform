@@ -55,6 +55,8 @@ export function pickCustomerAuditSnapshot(customer: {
   block_reason: string | null;
   payment_terms_days: number | null;
   payment_terms_text: string | null;
+  payment_mode?: string | null;
+  credit_limit?: { toString(): string } | null;
 }): Record<string, unknown> {
   return {
     type: customer.type,
@@ -76,6 +78,8 @@ export function pickCustomerAuditSnapshot(customer: {
     block_reason: customer.block_reason,
     payment_terms_days: customer.payment_terms_days,
     payment_terms_text: customer.payment_terms_text,
+    payment_mode: customer.payment_mode,
+    credit_limit: customer.credit_limit && customer.credit_limit.toString(),
   };
 }
 

@@ -468,6 +468,8 @@ const TERMS_KEYS = [
   'block_reason',
   'payment_terms_days',
   'payment_terms_text',
+  'payment_mode',
+  'credit_limit',
 ] as const;
 
 function pickTermsFields(row: NormalizedCustomerRow) {

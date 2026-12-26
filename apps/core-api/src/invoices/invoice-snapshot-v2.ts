@@ -28,10 +28,25 @@ import {
 export const INVOICE_PAYMENT_TERMS_MISSING_CODE =
   'INVOICE_PAYMENT_TERMS_MISSING';
 
+/** AUT-4520: "sofort". NULL (customers from before the setting) is on account. */
+export function paysImmediately(
+  customer: Partial<Pick<Customer, 'payment_mode'>> | null | undefined,
+): boolean {
+  return customer?.payment_mode === 'IMMEDIATE';
+}
+
+const IMMEDIATE_PAYMENT_TERMS_TEXT: Record<DisplayLanguage, string> = {
+  de: 'Zahlbar sofort ohne Abzug.',
+  en: 'Payable immediately without deduction.',
+};
+
 export function resolveInvoicePaymentTermsDays(
-  customer: Pick<Customer, 'payment_terms_days'>,
+  customer: Pick<Customer, 'payment_terms_days'> &
+    Partial<Pick<Customer, 'payment_mode'>>,
   seller: { payment_terms_days?: number | null },
 ): number {
+  // AUT-4520: "sofort" is due on the invoice day, whatever days are stored.
+  if (paysImmediately(customer)) return 0;
   const days = customer.payment_terms_days ?? seller.payment_terms_days;
   if (
     days === null ||
@@ -50,11 +65,18 @@ export function resolveInvoicePaymentTermsDays(
 }
 
 export function resolveInvoicePaymentTermsText(
-  customer: Pick<Customer, 'payment_terms_text'>,
+  customer: Pick<Customer, 'payment_terms_text'> &
+    Partial<Pick<Customer, 'payment_mode'>>,
   seller: { payment_terms_text?: string | null },
+  documentLocale: DisplayLanguage = DEFAULT_DISPLAY_LANGUAGE,
 ): string {
   const customerText = customer.payment_terms_text?.trim();
-  return customerText || (seller.payment_terms_text ?? '');
+  if (customerText) return customerText;
+  // The company text usually names a payment period, which "sofort" does not have.
+  if (paysImmediately(customer)) {
+    return IMMEDIATE_PAYMENT_TERMS_TEXT[documentLocale];
+  }
+  return seller.payment_terms_text ?? '';
 }
 
 export const INVOICE_SNAPSHOT_SCHEMA_VERSION = 2;
@@ -796,7 +818,11 @@ export function buildInvoiceSnapshotV2(
     supply_date_to: calendarDateInTimeZone(supplyTo, timeZone),
     payment_terms: {
       days: paymentDays,
-      text: resolveInvoicePaymentTermsText(invoice.customer, seller),
+      text: resolveInvoicePaymentTermsText(
+        invoice.customer,
+        seller,
+        documentLocale,
+      ),
     },
     items: snapshotItems,
     ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),
