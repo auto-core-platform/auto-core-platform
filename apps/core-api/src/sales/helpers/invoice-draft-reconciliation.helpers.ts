@@ -26,6 +26,16 @@ export async function lockDraftInvoice(
   return draft;
 }
 
+/** AUT-3330: the tax case and its VIES check belong to one customer; another one starts domestic. */
+export function taxCaseResetOnCustomerChange(
+  draft: { customer_id: string },
+  customerId: string | undefined,
+) {
+  return customerId && customerId !== draft.customer_id
+    ? { tax_case: 'DOMESTIC' as const, tax_case_evidence: Prisma.DbNull }
+    : {};
+}
+
 export async function reconcileDraftInvoiceItems(
   tx: Prisma.TransactionClient,
   params: {
@@ -33,6 +43,8 @@ export async function reconcileDraftInvoiceItems(
     tenantId: string;
     headerData: {
       customer_id: string;
+      tax_case?: 'DOMESTIC';
+      tax_case_evidence?: typeof Prisma.DbNull;
       vehicle_id?: string | null;
       notes?: string | null;
       internal_notes?: string | null;

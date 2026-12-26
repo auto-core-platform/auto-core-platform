@@ -27,6 +27,7 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
           item_no: true,
           description: true,
           quantity: true,
+          is_fixed_price: true,
           unit_price: true,
           gross_unit_price: true,
           line_discount_type: true,

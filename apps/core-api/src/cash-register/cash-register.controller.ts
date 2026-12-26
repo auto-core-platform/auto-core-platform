@@ -6,20 +6,25 @@ import {
   Param,
   Post,
   Put,
+  Query,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { AustrianRegisterService } from './austria/austrian-register.service.js';
+import { RegisterExportService } from './austria/register-export.service.js';
 import { CashRegisterService } from './cash-register.service.js';
 import {
   FinanzOnlineStatusDto,
   FinanzOnlineUserDto,
+  RegisterExportQueryDto,
   RegisterReceiptDto,
 } from './dto/austrian-register.dto.js';
 import {
@@ -35,6 +40,7 @@ export class CashRegisterController {
   constructor(
     private readonly cashRegisters: CashRegisterService,
     private readonly austrian: AustrianRegisterService,
+    private readonly archives: RegisterExportService,
   ) {}
 
   @Get()
@@ -107,6 +113,25 @@ export class CashRegisterController {
     @Param('registerId') registerId: string,
   ) {
     return this.austrian.listReceipts(siteId, registerId);
+  }
+
+  @Get(':registerId/data-export')
+  @ApiOperation({
+    summary:
+      'Austria: data log or receipt contents of a period, for an auditor (OWNER/ADMIN/ACCOUNTING)',
+  })
+  @ApiProduces('application/json')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  async downloadRegisterExport(
+    @Param('siteId') siteId: string,
+    @Param('registerId') registerId: string,
+    @Query() query: RegisterExportQueryDto,
+  ) {
+    const file = await this.archives.download(siteId, registerId, query);
+    return new StreamableFile(Buffer.from(file.content), {
+      type: 'application/json',
+      disposition: `attachment; filename="${file.filename}"`,
+    });
   }
 
   @Post(':registerId/receipts/:receiptId/printed')

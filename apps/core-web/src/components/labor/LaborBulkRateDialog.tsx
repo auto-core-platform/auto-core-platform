@@ -37,8 +37,10 @@ export function LaborBulkRateDialog({ open, search, categoryId, onClose }: { ope
   const apply = async () => {
     if (validRate === null) return
     try {
-      await mutateAsync({ hourlyRate: validRate, search: search || undefined, categoryId: categoryId || undefined, dryRun: false })
-      toast.success(t('labor.workValues.bulk.applied'))
+      const result = await mutateAsync({ hourlyRate: validRate, search: search || undefined, categoryId: categoryId || undefined, dryRun: false })
+      toast.success(t('labor.workValues.bulk.applied'), {
+        description: result.skippedFixedPriceCount > 0 ? t('labor.workValues.bulk.skippedFixed', { count: result.skippedFixedPriceCount }) : undefined,
+      })
       onClose()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('labor.workValues.toast.bulkFailed')))
@@ -66,6 +68,9 @@ export function LaborBulkRateDialog({ open, search, categoryId, onClose }: { ope
         </div>
         <p className="min-h-6 text-sm" data-testid="labor-bulk-preview" aria-live="polite">
           {showPreview ? t('labor.workValues.bulk.preview', { count: preview.count, changed: preview.changedCount, rate: formatCurrency(validRate) }) : ''}
+          {showPreview && preview.skippedFixedPriceCount > 0 ? (
+            <span className="block text-muted-foreground">{t('labor.workValues.bulk.skippedFixed', { count: preview.skippedFixedPriceCount })}</span>
+          ) : null}
         </p>
         <DialogFooter className="max-sm:gap-2">
           <Button type="button" variant="outline" onClick={onClose}>

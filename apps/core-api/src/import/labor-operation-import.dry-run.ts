@@ -129,6 +129,10 @@ async function loadLaborMatchContext(
           ? Number(operation.internal_cost)
           : null,
       category_id: operation.category_id,
+      fixed_price_net:
+        operation.fixed_price_net == null
+          ? null
+          : Number(operation.fixed_price_net),
       fitments: operation.fitments.map(mapFitment),
       make_brand_id: operation.make_brand_id,
     });

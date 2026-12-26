@@ -6,6 +6,7 @@ import {
   WorkshopLineItemType,
 } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { laborLineHours } from '../../common/labor/labor-line-hours.js';
 import { loadSplitHours } from '../../workshop/workshop-kpi-split-hours.js';
 import type { RevenueReportDocument } from '../finance-revenue-report.types.js';
 import { customerName } from '../receivables/receivables-items.js';
@@ -53,6 +54,8 @@ function invoiceSelect(tenantId: string) {
                 id: true,
                 type: true,
                 quantity: true,
+                is_fixed_price: true,
+                standard_aw: true,
                 cost_bearer: true,
                 customer_share_pct: true,
               },
@@ -68,7 +71,14 @@ function invoiceSelect(tenantId: string) {
         quantity: true,
         catalog_item_id: true,
         workshop_task_line_item_id: true,
-        workshop_task_line_item: { select: { type: true, quantity: true } },
+        workshop_task_line_item: {
+          select: {
+            type: true,
+            quantity: true,
+            is_fixed_price: true,
+            standard_aw: true,
+          },
+        },
       },
     },
   } satisfies Prisma.InvoiceSelect;
@@ -150,6 +160,15 @@ function headersOf(
   );
 }
 
+/** A fixed-price line bills units, so each one stands for the stored hours (AUT-4352). */
+function fixedUnitHours(
+  line: InvoiceRow['items'][number]['workshop_task_line_item'],
+) {
+  return line?.is_fixed_price
+    ? { hoursPerUnit: laborLineHours({ ...line, quantity: 1 }) }
+    : {};
+}
+
 function itemFacts(invoices: Iterable<InvoiceRow>): Map<string, ItemFacts> {
   const facts = new Map<string, ItemFacts>();
   for (const invoice of invoices) {
@@ -158,6 +177,7 @@ function itemFacts(invoices: Iterable<InvoiceRow>): Map<string, ItemFacts> {
         quantity: item.quantity,
         catalogItemId: item.catalog_item_id,
         lineType: item.workshop_task_line_item?.type ?? null,
+        ...fixedUnitHours(item.workshop_task_line_item),
         workshop: invoice.workshop_order_id !== null,
       });
     }

@@ -119,7 +119,8 @@
     "revenueGroups": "Revenue groups",
     "vehicleArrival": "Arrival check",
     "transportDamages": "Transport damages",
-    "vehicleOrders": "Vehicle orders"
+    "vehicleOrders": "Vehicle orders",
+    "recapitulativeStatement": "EC sales list"
   },
   "navReportActions": {
     "age": "Open stock age report",

@@ -1,3 +1,4 @@
+import { laborLineHours } from '../common/labor/labor-line-hours.js';
 import {
   Prisma,
   WorkshopOrderStatus,
@@ -124,6 +125,8 @@ export type RawTaskDetailRecord = {
     description: string;
     requested_text?: string | null;
     quantity: Prisma.Decimal | number;
+    is_fixed_price?: boolean;
+    standard_aw?: Prisma.Decimal | null;
     part_execution_status: WorkshopPartLineExecutionStatus | null;
   }>;
 };
@@ -271,6 +274,9 @@ export function mapToMechanicTaskDetail(
       description: li.description,
       requestedText: li.requested_text ?? null,
       qty: Number(li.quantity),
+      ...(li.type === 'LABOR'
+        ? { plannedHours: laborLineHours(li).toNumber() }
+        : {}),
       partExecutionStatus: li.part_execution_status ?? null,
       blocksCompletion: blockingLineIds.has(li.id),
     })),

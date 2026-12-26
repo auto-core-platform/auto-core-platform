@@ -16,14 +16,11 @@ import {
   type EmployeeLoginAccessContext,
   type EmployeeLoginLockState,
 } from '@/components/hr/employee-login-access'
-import { filterPeople } from '@/components/hr/employee-search'
-import { NameSearchField } from '@/components/hr/NameSearchField'
+import { handoverGroups, handoverValue, UNASSIGN, type Handover } from '@/components/hr/employee-handover'
+import { HandoverPicker } from '@/components/hr/HandoverPicker'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-
-const UNASSIGN = '__UNASSIGN__'
 
 type EmployeeDeactivateDialogProps = {
   employee: Employee | null
@@ -31,8 +28,8 @@ type EmployeeDeactivateDialogProps = {
   /** AUT-3050: same open-orders handover, asked when the role changes away from mechanic. */
   roleChange?: boolean
   onCancel: () => void
-  /** `reassignTo`: employee id to hand open orders to, `null` to clear the assignment. */
-  onConfirm: (id: string, reassignTo: string | null | undefined, lockLogin?: boolean) => void
+  /** `handover`: who gets the open orders, `null` to clear the assignment. */
+  onConfirm: (id: string, handover: Handover | undefined, lockLogin?: boolean) => void
 }
 
 export function EmployeeDeactivateDialog({ employee, ...rest }: EmployeeDeactivateDialogProps) {
@@ -124,14 +121,13 @@ function DeactivateDialogContent({
   const { t } = useTranslation(['hr', 'common'])
   const openOrdersQuery = useEmployeeOpenOrders(employee.id)
   const mechanicsQuery = useEmployees({ role: 'MECHANIC', limit: 100, fetchAll: true })
-  const [target, setTarget] = React.useState(UNASSIGN)
+  const [targets, setTargets] = React.useState<Record<string, string>>({})
   const [lockLogin, setLockLogin] = React.useState(true)
-  const [term, setTerm] = React.useState('')
 
   const orders = openOrdersQuery.data?.orders ?? []
   const count = openOrdersQuery.data?.count ?? 0
   const candidates = (mechanicsQuery.data?.data ?? []).filter((mechanic) => mechanic.id !== employee.id)
-  const { matches, options } = filterPeople(candidates, term, target)
+  const groups = handoverGroups(openOrdersQuery.data)
   const ready = !openOrdersQuery.isLoading && !openOrdersQuery.isError
   const variant = DIALOG_VARIANTS[roleChange ? 'roleChange' : 'deactivate']
   // A role change leaves the login as it is.
@@ -140,7 +136,7 @@ function DeactivateDialogContent({
     : getEmployeeLoginLockState(employee, loginAccess)
 
   const confirm = () => {
-    const reassignTo = count === 0 ? undefined : target === UNASSIGN ? null : target
+    const reassignTo = count === 0 ? undefined : handoverValue(groups, targets)
     if (lockState.kind === 'allowed') {
       return onConfirm(employee.id, reassignTo, lockLogin)
     }
@@ -149,7 +145,7 @@ function DeactivateDialogContent({
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && onCancel()}>
-      <AlertDialogContent data-testid={variant.testId}>
+      <AlertDialogContent data-testid={variant.testId} className='max-h-[calc(100dvh-2rem)] overflow-y-auto'>
         <AlertDialogHeader>
           <AlertDialogTitle>{t(variant.title, { name: employee.name })}</AlertDialogTitle>
           <AlertDialogDescription>
@@ -172,29 +168,16 @@ function DeactivateDialogContent({
                 </li>
               ))}
             </ul>
-            <div className='space-y-2'>
-              <Label htmlFor='employee-deactivate-target'>{t('employees.deactivateDialog.handover')}</Label>
-              <NameSearchField
-                label={t('nameSearch.label')}
-                value={term}
-                onChange={setTerm}
-                matchCount={matches.length}
-                onPickOnly={() => setTarget(matches[0].id)}
+            {groups.map((group) => (
+              <HandoverPicker
+                key={group.key}
+                group={group}
+                perSite={groups.length > 1}
+                mechanics={candidates}
+                value={targets[group.key] ?? UNASSIGN}
+                onChange={(value) => setTargets((current) => ({ ...current, [group.key]: value }))}
               />
-              <Select value={target} onValueChange={setTarget}>
-                <SelectTrigger id='employee-deactivate-target' className='min-h-11 w-full'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={UNASSIGN}>{t('employees.deactivateDialog.unassign')}</SelectItem>
-                  {options.map((mechanic) => (
-                    <SelectItem key={mechanic.id} value={mechanic.id}>
-                      {mechanic.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            ))}
           </div>
         )}
 

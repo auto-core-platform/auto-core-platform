@@ -137,6 +137,21 @@
     ],
     "note": "Employee delete conflicts (AUT-1399): name and number of blocking records."
   },
+  "EMPLOYEE_HANDOVER_MECHANIC_NOT_AT_SITE": {
+    "en": "This mechanic does not work at the {{siteName}} site.",
+    "de": "Dieser Mechaniker arbeitet nicht am Standort {{siteName}}.",
+    "public": true,
+    "params": [
+      "siteName"
+    ],
+    "note": "AUT-3044: handover of open orders on deactivation; same site rule as the workshop board."
+  },
+  "EMPLOYEE_HANDOVER_SITES_CHANGED": {
+    "en": "The open orders have changed. Please deactivate again.",
+    "de": "Die offenen Aufträge haben sich geändert. Bitte erneut deaktivieren.",
+    "public": true,
+    "note": "AUT-3044: the per-site handover does not cover every site of the open orders."
+  },
   "EMPLOYEE_HAS_HR_RECORDS": {
     "en": "{{employeeName}} has time, leave or evidence records ({{count}}) and cannot be deleted.",
     "de": "{{employeeName}} hat Zeit-, Urlaubs- oder Nachweisdaten ({{count}}) und kann nicht gelöscht werden.",

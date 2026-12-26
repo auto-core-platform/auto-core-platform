@@ -5,6 +5,8 @@ import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useSetVehicleSaleMarginWaiver, type VehicleSale } from '@/api/vehicle-stock'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { TaxCaseCard } from '@/components/tax-case/TaxCaseCard'
+import { mayNeedTaxCase } from '@/components/tax-case/tax-case-state'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
@@ -79,6 +81,14 @@ export function VehicleSaleTaxControls({
         </Alert>
       ) : null}
       {waivable && !block ? <MarginWaiverButton sale={sale} /> : null}
+      {sale?.status === 'DRAFT' ? (
+        <TaxCaseCard
+          target={{ kind: 'vehicleSale', id: sale.id }}
+          version={`${sale.customer_id}|${sale.margin_waived}`}
+          disabled={locked}
+          relevant={mayNeedTaxCase(sale.customer, sale.tax_case)}
+        />
+      ) : null}
     </>
   )
 }

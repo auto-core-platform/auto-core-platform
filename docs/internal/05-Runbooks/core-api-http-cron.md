@@ -11,6 +11,7 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | Scheduler job | Schedule | Time zone |
 | --- | --- | --- |
 | `cron-autoscout24-dms-deactivation-retry` | `*/20 * * * *` | Europe/Vienna |
+| `cron-cash-register-duties` | `17 * * * *` | Europe/Vienna (not yet created on QA, added with AUT-4500) |
 | `cron-autosign-signature-sync` | `*/2 * * * *` | Europe/Vienna (not yet created on QA, added with AUT-2730) |
 | `cron-customer-consent-proof-purge` | `23 3 * * *` | Europe/Vienna |
 | `cron-customer-note-retention-purge` | `29 3 * * *` | Europe/Vienna (not yet created on QA, added after 2026-11-02) |
@@ -38,9 +39,9 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-autosign-signature-reconcile` | `7 * * * *` | Europe/Vienna (not yet created on QA) |
 | `cron-autosign-evidence-purge` | `41 3 * * *` | Europe/Vienna (not yet created on QA) |
 
-The registry holds 27 names; QA runs 18 Scheduler jobs. The rows marked "not yet created on QA" were added to the registry after QA moved to Cloud Scheduler on 2026-11-02 (`inventory-price-ops-job` in AUT-931, `customer-note-retention-purge` in AUT-1040, `autosign-signature-sync` in AUT-2730, `autosign-signature-reconcile` in AUT-2731, `autosign-evidence-purge` in AUT-2738, `online-booking-request-retention` in AUT-3782, `e-invoice-publication` in AUT-4299). They are listed in `CORE_API_CRON_SCHEDULER_PENDING_ON_QA`; their schedules are the intended ones, not live ones.
+The registry holds 28 names; QA runs 18 Scheduler jobs. The rows marked "not yet created on QA" were added to the registry after QA moved to Cloud Scheduler on 2026-11-02 (`inventory-price-ops-job` in AUT-931, `customer-note-retention-purge` in AUT-1040, `autosign-signature-sync` in AUT-2730, `autosign-signature-reconcile` in AUT-2731, `autosign-evidence-purge` in AUT-2738, `online-booking-request-retention` in AUT-3782, `e-invoice-publication` in AUT-4299, `cash-register-duties` in AUT-4500). They are listed in `CORE_API_CRON_SCHEDULER_PENDING_ON_QA`; their schedules are the intended ones, not live ones.
 
-**Action for Infra:** create `cron-inventory-price-ops-job` (`0 * * * *`) `cron-customer-note-retention-purge` (`29 3 * * *`) and `cron-autosign-signature-sync` (`*/2 * * * *`) `cron-autosign-signature-reconcile` (`7 * * * *`) and `cron-autosign-evidence-purge` (`41 3 * * *`) and `cron-online-booking-request-retention` (`13 4 * * *`) and `cron-e-invoice-publication` (`*/20 * * * *`), or confirm in the PR that they are intentionally excluded (then set the entry to `null`). After creation, remove the job from `CORE_API_CRON_SCHEDULER_PENDING_ON_QA` and the "not yet created" mark.
+**Action for Infra:** create `cron-cash-register-duties` (`17 * * * *`), `cron-inventory-price-ops-job` (`0 * * * *`) `cron-customer-note-retention-purge` (`29 3 * * *`) and `cron-autosign-signature-sync` (`*/2 * * * *`) `cron-autosign-signature-reconcile` (`7 * * * *`) and `cron-autosign-evidence-purge` (`41 3 * * *`) and `cron-online-booking-request-retention` (`13 4 * * *`) and `cron-e-invoice-publication` (`*/20 * * * *`), or confirm in the PR that they are intentionally excluded (then set the entry to `null`). After creation, remove the job from `CORE_API_CRON_SCHEDULER_PENDING_ON_QA` and the "not yet created" mark.
 
 ## Add a Scheduler job for a new registry job
 

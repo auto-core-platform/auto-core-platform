@@ -1,4 +1,9 @@
+import type { DunningSendChannel } from '@prisma/client';
 import type { DunningNoticeDto } from './dunning-notice.dto.js';
+import type {
+  DunningNoticeRecordDto,
+  DunningNoticeStatus,
+} from './dunning-notice-status.dto.js';
 import type { DunningNoticeSnapshot } from './dunning-notice.snapshot.js';
 
 /** Built from the stored snapshot only, so a replayed request answers exactly as the first one did. */
@@ -28,5 +33,32 @@ export function toNoticeDto(row: {
       outstanding: position.outstanding,
       fee: position.fee,
     })),
+  };
+}
+
+export function noticeStatus(row: {
+  sent_at: Date | null;
+  cancelled_at: Date | null;
+}): DunningNoticeStatus {
+  if (row.cancelled_at) return 'CANCELLED';
+  return row.sent_at ? 'SENT' : 'APPROVED';
+}
+
+/** The letter as approved plus where it stands now. */
+export function toNoticeRecordDto(
+  row: Parameters<typeof toNoticeDto>[0] & {
+    sent_at: Date | null;
+    sent_channel: DunningSendChannel | null;
+    cancelled_at: Date | null;
+    cancel_reason: string | null;
+  },
+): DunningNoticeRecordDto {
+  return {
+    ...toNoticeDto(row),
+    status: noticeStatus(row),
+    sentAt: row.sent_at?.toISOString() ?? null,
+    sentChannel: row.sent_channel,
+    cancelledAt: row.cancelled_at?.toISOString() ?? null,
+    cancelReason: row.cancel_reason,
   };
 }

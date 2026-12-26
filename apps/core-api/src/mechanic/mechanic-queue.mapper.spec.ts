@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import {
   WorkshopLineItemType,
   WorkshopOrderStatus,
@@ -172,6 +173,22 @@ describe('mechanic-queue.mapper', () => {
     };
 
     const mapped = mapToMechanicTaskDetail(raw, true);
+    // AUT-4352: a fixed-price line counts units; its hours are stored per unit.
+    const fixed = mapToMechanicTaskDetail(
+      {
+        ...raw,
+        line_items: [
+          {
+            ...raw.line_items[0],
+            quantity: 2,
+            is_fixed_price: true,
+            standard_aw: new Prisma.Decimal('2.5'),
+          },
+        ],
+      },
+      true,
+    );
+    expect(fixed.lineItems[0]).toMatchObject({ qty: 2, plannedHours: 5 });
     expect(mapped).toEqual({
       taskId: 'task-1',
       taskTitle: 'Oil service',
@@ -207,6 +224,7 @@ describe('mechanic-queue.mapper', () => {
           description: 'Oil drain and fill',
           requestedText: 'Ölwechsel komplett',
           qty: 1,
+          plannedHours: 1,
           partExecutionStatus: null,
           blocksCompletion: false,
         },

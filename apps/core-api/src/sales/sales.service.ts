@@ -31,6 +31,7 @@ import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers
 import {
   lockDraftInvoice,
   reconcileDraftInvoiceItems,
+  taxCaseResetOnCustomerChange,
 } from './helpers/invoice-draft-reconciliation.helpers.js';
 import {
   allowedInvoiceTaxRates,
@@ -139,6 +140,7 @@ export class SalesService {
         tenantId,
         headerData: {
           customer_id: invoiceData.customerId,
+          ...taxCaseResetOnCustomerChange(draft, invoiceData.customerId),
           vehicle_id: invoiceData.vehicleId,
           notes: invoiceData.notes,
           internal_notes: invoiceData.internalNotes,

@@ -630,4 +630,70 @@ describe('HR Work Schedule API (e2e)', () => {
       .send({ days: scheduleDays })
       .expect(404);
   });
+
+  it('creates an employee at the chosen site and lists that home site (AUT-3063)', async () => {
+    // The owner is a member of this second site; `unauthorizedSiteId` stays without membership.
+    const graz = await runWithTenantContext(tenantId, async () => {
+      const main = await prisma.site.findFirstOrThrow({
+        where: { tenant_id: tenantId, id: siteId },
+        select: { legal_entity_id: true },
+      });
+      const owner = await prisma.siteMembership.findFirstOrThrow({
+        where: { tenant_id: tenantId, site_id: siteId },
+        orderBy: { createdAt: 'asc' },
+        select: { user_id: true },
+      });
+      const site = await prisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: main.legal_entity_id,
+          code: 'GRAZ',
+          name: 'Graz',
+          timezone: 'Europe/Vienna',
+          slot_minutes: 30,
+          holiday_country_iso: 'AT',
+          is_active: true,
+        },
+        select: { id: true },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: owner.user_id,
+          site_id: site.id,
+          is_active: true,
+        },
+      });
+      return site;
+    });
+    const create = (chosen: string, name: string, token = ownerToken) =>
+      request(app.getHttpServer())
+        .post('/api/employees')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name, role: 'MECHANIC', siteId: chosen });
+
+    await create(graz.id, 'Graz Mechanic').expect(201);
+    await create(unauthorizedSiteId, 'No Membership').expect(422);
+    await create(foreignSiteId, 'Foreign Site').expect(422);
+    await create(graz.id, 'By Tech', techToken).expect(403);
+
+    const list = await request(app.getHttpServer())
+      .get('/api/employees?limit=100')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+    const rows = list.body.data as Array<{
+      name: string;
+      homeSiteId: string | null;
+      homeSiteName: string | null;
+    }>;
+    expect(rows.find((row) => row.name === 'Graz Mechanic')).toMatchObject({
+      homeSiteId: graz.id,
+      homeSiteName: 'Graz',
+    });
+    expect(
+      rows.filter((row) =>
+        ['No Membership', 'Foreign Site', 'By Tech'].includes(row.name),
+      ),
+    ).toEqual([]);
+  });
 });

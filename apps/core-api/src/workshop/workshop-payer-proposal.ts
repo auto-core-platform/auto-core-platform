@@ -8,7 +8,7 @@ import { toPartyInterval } from '../vehicle/vehicle-party.writer.js';
 import {
   PAYER_PARTY_ROLES,
   resolveOrderPayer,
-} from './workshop-order-payer.js';
+} from '../invoices/payer/order-payer.js';
 import type {
   PayerProposalCustomerDto,
   PayerProposalResponseDto,

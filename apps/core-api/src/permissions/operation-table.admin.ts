@@ -246,6 +246,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'site',
   ),
+  'CashRegisterController.downloadRegisterExport': op(
+    'cash_register.read',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
   'CashRegisterController.listRegisterReceipts': op(
     'cash_register.read',
     ADMINS_ACCOUNTING,

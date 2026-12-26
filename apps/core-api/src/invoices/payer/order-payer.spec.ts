@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
-import { resolveOrderPayer } from './workshop-order-payer.js';
-import { collectPayerMissingFields } from './workshop-payer-proposal.js';
+import { resolveOrderPayer } from './order-payer.js';
+import { collectPayerMissingFields } from '../../workshop/workshop-payer-proposal.js';
 
 const TODAY = '2030-06-15';
 const DRIVER = 'driver';
@@ -51,9 +51,10 @@ describe('resolveOrderPayer (AUT-4623)', () => {
     await expect(
       resolve(client, { billToCustomerId: 'chosen' }),
     ).resolves.toEqual({ billToCustomerId: 'chosen', source: 'EXPLICIT' });
-    await expect(
-      resolve(client, { billToCustomerId: null }),
-    ).resolves.toEqual({ billToCustomerId: null, source: 'EXPLICIT' });
+    await expect(resolve(client, { billToCustomerId: null })).resolves.toEqual({
+      billToCustomerId: null,
+      source: 'EXPLICIT',
+    });
     expect(client.vehicleParty.findMany).not.toHaveBeenCalled();
   });
 

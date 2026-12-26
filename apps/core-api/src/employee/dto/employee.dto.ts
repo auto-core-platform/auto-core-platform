@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -15,6 +15,8 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { HR_FIELD_TOO_LONG_CONTEXT } from '../../hr/dto/hr-field-limits.js';
@@ -102,6 +104,15 @@ export class CreateEmployeeDto {
   @IsUUID()
   userId?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Home site of the initial work schedule; the caller must be a member of it. Without it: the active site.',
+  })
+  @IsOptional()
+  @IsUUID()
+  siteId?: string;
+
   @MotherLanguageCodeField()
   motherLanguageCode?: string | null;
 
@@ -124,6 +135,28 @@ export class CreateEmployeeDto {
   @Min(0)
   @Max(366)
   annualLeaveDays?: number;
+}
+
+export class EmployeeSiteHandoverDto {
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Site of the orders, or null for orders without a site.',
+  })
+  @ValidateIf((entry: EmployeeSiteHandoverDto) => entry.siteId !== null)
+  @IsUUID()
+  siteId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Mechanic for these orders, or null to leave them unassigned.',
+  })
+  @ValidateIf((entry: EmployeeSiteHandoverDto) => entry.mechanicId !== null)
+  @IsUUID()
+  mechanicId!: string | null;
 }
 
 export class UpdateEmployeeDto {
@@ -159,6 +192,19 @@ export class UpdateEmployeeDto {
   reassignOpenOrdersTo?: string | null;
 
   @ApiPropertyOptional({
+    type: [EmployeeSiteHandoverDto],
+    description:
+      'Only with isActive=false or a role change away from MECHANIC, instead of ' +
+      'reassignOpenOrdersTo: one mechanic per site of the open orders.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => EmployeeSiteHandoverDto)
+  reassignOpenOrdersBySite?: EmployeeSiteHandoverDto[];
+
+  @ApiPropertyOptional({
     type: [String],
     format: 'uuid',
     description:
@@ -181,6 +227,18 @@ export class UpdateEmployeeDto {
   @IsOptional()
   @IsUUID()
   restoreFromMechanicId?: string | null;
+
+  @ApiPropertyOptional({
+    type: [EmployeeSiteHandoverDto],
+    description:
+      'Undo of reassignOpenOrdersBySite, instead of restoreFromMechanicId: the same entries.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => EmployeeSiteHandoverDto)
+  restoreFromBySite?: EmployeeSiteHandoverDto[];
 
   @ApiPropertyOptional({ minimum: 0 })
   @IsOptional()
@@ -282,6 +340,18 @@ export class EmployeeResponseDto {
 
   @ApiProperty()
   sortOrder!: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Site of the work schedule version in force today (else the first upcoming one). Null without a site and for a colleague without employee.details.read.',
+  })
+  homeSiteId?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  homeSiteName?: string | null;
 
   @ApiPropertyOptional({
     format: 'uuid',
@@ -447,6 +517,24 @@ export class EmployeeOpenOrderDto {
 
   @ApiProperty({ enum: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] })
   status!: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  siteId!: string | null;
+}
+
+export class EmployeeHandoverSiteDto {
+  @ApiProperty({ format: 'uuid' })
+  siteId!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description: 'Active mechanics who work at this site today.',
+  })
+  mechanicIds!: string[];
 }
 
 export class EmployeeOpenOrdersResponseDto {
@@ -455,4 +543,10 @@ export class EmployeeOpenOrdersResponseDto {
 
   @ApiProperty({ type: [EmployeeOpenOrderDto] })
   orders!: EmployeeOpenOrderDto[];
+
+  @ApiProperty({
+    type: [EmployeeHandoverSiteDto],
+    description: 'Sites of the open orders; orders without a site add none.',
+  })
+  sites!: EmployeeHandoverSiteDto[];
 }

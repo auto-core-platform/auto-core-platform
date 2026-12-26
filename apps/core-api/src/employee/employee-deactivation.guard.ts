@@ -1,23 +1,13 @@
 import { ConflictException } from '@nestjs/common';
-import {
-  AttendanceEventType,
-  EmployeeRole,
-  WorkshopOrderStatus,
-} from '@prisma/client';
+import { AttendanceEventType, EmployeeRole } from '@prisma/client';
 import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { OPEN_ORDER_STATUSES } from './employee-handover.js';
 
 export const EMPLOYEE_CLOCKED_IN_CODE = 'EMPLOYEE_CLOCKED_IN';
 export const EMPLOYEE_LABOR_RUNNING_CODE = 'EMPLOYEE_LABOR_RUNNING';
 export const EMPLOYEE_OPEN_ORDERS_DECISION_CODE =
   'EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED';
-
-/** Orders a mechanic still has to work on: handed over on deactivation and role change. */
-export const OPEN_ORDER_STATUSES = [
-  WorkshopOrderStatus.SCHEDULED,
-  WorkshopOrderStatus.INTAKE,
-  WorkshopOrderStatus.IN_PROGRESS,
-] as const;
 
 export function leavesMechanicRole(
   from: EmployeeRole,
@@ -29,13 +19,13 @@ export function leavesMechanicRole(
 /**
  * AUT-3050: leaving the mechanic role takes the person off the board. Running labor time
  * must be stopped first, and open orders need the same decision as on deactivation
- * (hand over, or `null` to clear the assignment).
+ * (one mechanic, one per site, or `null` to clear the assignment).
  */
 export async function assertCanLeaveMechanicRole(
   prisma: PrismaService,
   tenantId: string,
   employee: { id: string; name: string },
-  reassignOpenOrdersTo: string | null | undefined,
+  hasHandoverDecision: boolean,
 ): Promise<void> {
   const [openLabor, openOrders] = await Promise.all([
     prisma.laborEntry.count({
@@ -57,7 +47,7 @@ export async function assertCanLeaveMechanicRole(
       employeeName: employee.name,
     });
   }
-  if (openOrders > 0 && reassignOpenOrdersTo === undefined) {
+  if (openOrders > 0 && !hasHandoverDecision) {
     throw new ConflictException({
       code: EMPLOYEE_OPEN_ORDERS_DECISION_CODE,
       message: 'Offene Aufträge: bitte übergeben oder Zuordnung entfernen',

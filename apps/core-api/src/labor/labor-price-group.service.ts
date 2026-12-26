@@ -173,6 +173,7 @@ export class LaborPriceGroupService {
       where: {
         tenant_id: tenantId,
         type: 'LABOR',
+        is_fixed_price: false,
         hourly_rate_snapshot: { not: new Prisma.Decimal(hourlyRate) },
         workshop_task: {
           status: { not: 'DONE' },

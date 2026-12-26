@@ -5,6 +5,8 @@ import { AustrianRegisterService } from './austria/austrian-register.service.js'
 import { AUSTRIAN_SETUP_PROVIDER } from './austria/austrian-setup.types.js';
 import { FiscalProviderAccountService } from './austria/fiscal-provider-account.service.js';
 import { FiskalyAtSetupAdapter } from './austria/fiskaly-at-setup.adapter.js';
+import { RegisterDutiesService } from './austria/register-duties.service.js';
+import { RegisterExportService } from './austria/register-export.service.js';
 import { CashActorService } from './cash-actor.service.js';
 import { CashAuthorizationService } from './cash-authorization.service.js';
 import { CashRegisterAccessController } from './cash-register-access.controller.js';
@@ -31,6 +33,8 @@ import { GERMAN_TSE_PROVIDER } from './germany/german-tse.types.js';
     CashAuthorizationService,
     AustrianRegisterService,
     FiscalProviderAccountService,
+    RegisterExportService,
+    RegisterDutiesService,
     {
       provide: AUSTRIAN_SETUP_PROVIDER,
       useFactory: () => new FiskalyAtSetupAdapter(),

@@ -53,6 +53,9 @@ import { SOURCE_LANGUAGE_CODES, formatSourceLanguage } from '@/constants/voice-l
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getEmployeeRowActions } from '@/components/hr/employee-row-actions'
 import { LeaveMinutesSummary } from '@/components/hr/LeaveMinutesSummary'
+import { EmployeeSiteField } from '@/components/hr/EmployeeSiteField'
+import { employeeSiteColumns } from '@/components/hr/employee-site-columns'
+import { useEmployeeSites } from '@/components/hr/useEmployeeSites'
 import { EmployeeDuplicateHint } from '@/components/hr/EmployeeDuplicateHint'
 import { useEmployeeDuplicate } from '@/components/hr/useEmployeeDuplicate'
 import { EmployeeDeactivateDialog } from '@/components/hr/EmployeeDeactivateDialog'
@@ -88,6 +91,12 @@ function leaveDaysOf(employee: Employee, field: 'annualLeaveMinutes' | 'remainin
   return employee[field] / Math.max(employee.averageWorkdayMinutes, 1)
 }
 
+const TEXT_SORT_FIELDS = ['motherLanguageCode', 'hiredOn', 'homeSiteName'] as const
+
+function isTextSortField(field: string): field is (typeof TEXT_SORT_FIELDS)[number] {
+  return (TEXT_SORT_FIELDS as readonly string[]).includes(field)
+}
+
 function sortEmployees(
   employees: Employee[],
   sortField?: string,
@@ -118,7 +127,7 @@ function sortEmployees(
       return direction * (left.userEmail ?? '').localeCompare(right.userEmail ?? '')
     }
 
-    if (sortField === 'motherLanguageCode' || sortField === 'hiredOn') {
+    if (isTextSortField(sortField)) {
       const leftValue = left[sortField] ?? ''
       const rightValue = right[sortField] ?? ''
       return direction * leftValue.localeCompare(rightValue)
@@ -243,7 +252,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { status: statusFilter, role: roleFilter } = readEmployeeFilters(queryParams.filters)
+  const { status: statusFilter, role: roleFilter, site: siteFilter } = readEmployeeFilters(queryParams.filters)
   const { data: responseData, isLoading, isError, refetch } = useEmployees({
     includeInactive: statusFilter !== 'active',
     role: roleFilter,
@@ -252,7 +261,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   })
   const { columnFilters, setColumnFilters } = tableState
   const changeFilter = React.useCallback(
-    (id: 'status' | 'role', value: string | undefined) => {
+    (id: 'status' | 'role' | 'site', value: string | undefined) => {
       setColumnFilters(withEmployeeFilter(columnFilters, id, value))
       setPagination((previous) => ({ ...previous, pageIndex: 0 }))
     },
@@ -298,6 +307,13 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     () => (responseData?.data ?? []).filter((employee) => matchesStatusFilter(employee, statusFilter)),
     [responseData?.data, statusFilter],
   )
+  const sites = useEmployeeSites({
+    employees,
+    filterValue: siteFilter,
+    canReadDetails,
+    createOpen,
+    chosenSiteId: formState.siteId,
+  })
   // Detail reads the live list row by id (fresh server values); the snapshot is only a fallback.
   const selectedEmployee = React.useMemo(
     () => employees.find((employee) => employee.id === selectedSnapshot?.id) ?? selectedSnapshot,
@@ -308,8 +324,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
 
   const filteredEmployees = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
-    return employees.filter((employee) => matchesEmployeeSearch(employee, term, t, accountLabels))
-  }, [accountLabels, employees, queryParams.search, t])
+    return sites.rows.filter((employee) => matchesEmployeeSearch(employee, term, t, accountLabels))
+  }, [accountLabels, sites.rows, queryParams.search, t])
 
   const sortedEmployees = React.useMemo(
     () => sortEmployees(filteredEmployees, queryParams.sortField, queryParams.sortDirection),
@@ -373,6 +389,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     selectedEmployee,
     setSelectedEmployee,
     formState,
+    createSiteId: sites.createSiteId,
     setFormState,
     onCreateOpenChange,
     onCreated: handleCreated,
@@ -464,6 +481,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         cell: ({ row }) => <span>{formatRoleLabel(row.original.role, t)}</span>,
         meta: { mobile: 'subtitle' },
       },
+      ...employeeSiteColumns(sites.showList, t),
       {
         accessorKey: 'motherLanguageCode',
         meta: { defaultHidden: true },
@@ -526,7 +544,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         ),
       },
     ],
-    [accountLabels, canReadDetails, canUpdateEmployee, openDetails, runUpdate, t],
+    [accountLabels, canReadDetails, canUpdateEmployee, openDetails, runUpdate, sites.showList, t],
   )
 
   return (
@@ -548,6 +566,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
             role={roleFilter}
             onStatusChange={(next) => changeFilter('status', next)}
             onRoleChange={(next) => changeFilter('role', next)}
+            sites={sites.filterOptions}
+            siteId={sites.filter}
+            onSiteChange={(next) => changeFilter('site', next)}
           />
         }
         setPagination={setPagination}
@@ -601,8 +622,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
           cancelDeactivate()
           setRoleChangeTarget(null)
         }}
-        onConfirm={(id, reassignTo) => {
-          void confirmRoleChange(id, reassignTo)
+        onConfirm={(id, handover) => {
+          void confirmRoleChange(id, handover)
           setRoleChangeTarget(null)
         }}
       />
@@ -692,6 +713,13 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                 </SelectContent>
               </Select>
             </div>
+
+            <EmployeeSiteField
+              show={sites.showField}
+              sites={sites.createOptions}
+              value={sites.createSiteId}
+              onChange={(siteId) => setFormState((previous) => ({ ...previous, siteId }))}
+            />
 
             <div className='space-y-2'>
               <Label htmlFor='employee-sort-order'>{t('employees.createDialog.sortOrder')}</Label>

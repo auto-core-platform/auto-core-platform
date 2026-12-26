@@ -1,6 +1,7 @@
 import { NotificationChannel, NotificationRecipientKind } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { findErasedCustomerIds } from '../../audit/audit-erased-customers.js';
+import { createDunningNoticeAdapter } from './customer-activity.dunning.js';
 import { customerChangesForAuditDiff } from '../customer-field-changes.js';
 import { withPayerNames } from './customer-activity.payer-names.js';
 import {
@@ -36,6 +37,7 @@ export function createCustomerActivityAdapters(
     createLoanerBookingAdapter(prisma),
     createCustomerNoteAdapter(prisma),
     createTaskAdapter(prisma),
+    createDunningNoticeAdapter(prisma),
     createAuditLogAdapter(prisma),
   ];
 }

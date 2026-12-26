@@ -34,6 +34,7 @@ import {
   ReceiptText,
   Scale,
   ScanLine,
+  ScrollText,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -468,6 +469,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: WalletCards,
         isVisible: (context) => hasPermission(context, 'finance.receivables.read'),
         isActive: prefixMatch('/finance/payment-journal'),
+      },
+      {
+        id: 'recapitulative-statement',
+        labelKey: 'modules.recapitulativeStatement',
+        to: APP_ROUTE_PATHS.recapitulativeStatement,
+        icon: ScrollText,
+        isVisible: (context) => hasPermission(context, 'finance.receivables.read'),
+        isActive: prefixMatch('/finance/recapitulative-statement'),
       },
       {
         id: 'payables',

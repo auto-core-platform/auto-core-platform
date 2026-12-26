@@ -216,3 +216,26 @@ describe('workshop estimate lines', () => {
     ]);
   });
 });
+
+describe('fixed-price labor lines (AUT-4352)', () => {
+  const free: EstimateSourceLine = {
+    ...labor('line-free', '1', '0'),
+    is_fixed_price: true,
+  };
+
+  it('marks the line and does not block sending a free one', () => {
+    const [line] = buildWorkshopEstimateLines([free], atEstimatePricing());
+    expect(line.is_fixed_price).toBe(true);
+    expect(
+      collectEstimateCustomerSendBlockers([free]),
+    ).toEqual([]);
+  });
+
+  it('leaves other lines unmarked', () => {
+    const [line] = buildWorkshopEstimateLines(
+      [labor('line-1', '1', '90')],
+      atEstimatePricing(),
+    );
+    expect(line).not.toHaveProperty('is_fixed_price');
+  });
+});

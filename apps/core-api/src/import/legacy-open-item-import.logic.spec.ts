@@ -316,7 +316,6 @@ describe('snapshot day checks', () => {
           record: record({
             balance_as_of: balance,
             doc_date: '2026-01-15',
-            due_date: '',
           }),
         },
       ],
@@ -376,19 +375,16 @@ describe('open item amounts and the column limit', () => {
     '999999999999.00',
     '100000000',
     '-100.000.000,00',
-  ])(
-    'reports %s with field and reason on both amounts',
-    (amount) => {
-      const [row] = plan(
-        record({ original_amount: amount, remaining_amount: amount }),
-      );
-      expect(row.action).toBe(ImportRowAction.ERROR);
-      expect(row.errors.map(({ code, field }) => [code, field])).toEqual([
-        ['IMPORT_AMOUNT_OUT_OF_RANGE', 'original_amount'],
-        ['IMPORT_AMOUNT_OUT_OF_RANGE', 'remaining_amount'],
-      ]);
-    },
-  );
+  ])('reports %s with field and reason on both amounts', (amount) => {
+    const [row] = plan(
+      record({ original_amount: amount, remaining_amount: amount }),
+    );
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors.map(({ code, field }) => [code, field])).toEqual([
+      ['IMPORT_AMOUNT_OUT_OF_RANGE', 'original_amount'],
+      ['IMPORT_AMOUNT_OUT_OF_RANGE', 'remaining_amount'],
+    ]);
+  });
 });
 
 describe('viennaIsoDay as the open items today', () => {
@@ -399,5 +395,53 @@ describe('viennaIsoDay as the open items today', () => {
     expect(viennaIsoDay(new Date('2026-12-20T22:59:00.000Z'))).toBe(
       '2026-12-20',
     );
+  });
+});
+
+describe('missing due date warning (AUT-2990)', () => {
+  const codes = (overrides: Record<string, string>) =>
+    plan(record({ due_date: '', ...overrides }))[0].warnings.map(
+      (warning) => warning.code,
+    );
+
+  it('warns for an invoice without due date and keeps it importable', () => {
+    const [row] = plan(record({ due_date: '' }));
+    expect(row.action).toBe(ImportRowAction.CREATE);
+    expect(row.warnings).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_OPEN_ITEM_NO_DUE_DATE',
+        field: 'due_date',
+      }),
+    ]);
+    expect(row.normalized).toMatchObject({ due_date: null });
+  });
+
+  it.each([
+    [
+      'a credit memo',
+      {
+        doc_type: 'CREDIT_MEMO',
+        original_amount: '-12.00',
+        remaining_amount: '-12.00',
+      },
+    ],
+    [
+      'a payment',
+      {
+        doc_type: 'PAYMENT',
+        original_amount: '-12.00',
+        remaining_amount: '-12.00',
+      },
+    ],
+    ['a settled invoice', { remaining_amount: '0.00' }],
+    [
+      'an invoice with instalment dates',
+      {
+        instalments: '[{"due_date":"2026-10-14","remaining_amount":"70.00"}]',
+      },
+    ],
+    ['an invoice with a due date', { due_date: '2026-10-14' }],
+  ])('does not warn for %s', (_name, overrides) => {
+    expect(codes(overrides)).toEqual([]);
   });
 });

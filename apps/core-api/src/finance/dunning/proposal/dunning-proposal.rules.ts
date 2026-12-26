@@ -37,17 +37,28 @@ export function reachedLevel(
 
 /**
  * The level an invoice is proposed at, or null when it is not due for a further notice.
- * `currentLevel` is the level of the last notice (0 = none yet or only the level-0 reminder).
+ * `currentLevel` is the level of the last valid notice (0 = none yet or only the level-0 reminder). Levels are never
+ * skipped (AUT-1083): the ceiling is the first reminder above `currentLevel`, however long the invoice is overdue,
+ * so a level that was never sent or was cancelled comes first. The level-0 reminder itself is optional.
  */
 export function proposedLevel(
   levels: readonly ProposalLevelConfig[],
   overdueDays: number,
   currentLevel: number,
+  noticed: boolean = currentLevel > 0,
 ): ProposalLevelConfig | null {
-  const reached = reachedLevel(levels, overdueDays);
+  const ceiling = Math.min(
+    ...levels
+      .filter((entry) => entry.level > currentLevel)
+      .map((entry) => entry.level),
+  );
+  const reached = reachedLevel(
+    levels.filter((entry) => entry.level <= ceiling),
+    overdueDays,
+  );
   if (!reached) return null;
   const further =
-    reached.level > currentLevel || (reached.level === 0 && currentLevel === 0);
+    reached.level > currentLevel || (reached.level === 0 && !noticed);
   return further ? reached : null;
 }
 

@@ -15,6 +15,7 @@ import { getErrorBody, getErrorCode, getErrorMessage, getErrorStatus } from '@/l
 import { approxLeaveDays, daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 import { buildMasterPatch, isAccountOnlyPatch, isSortOrderValid, type MasterDraft } from '@/components/hr/employee-detail-drafts'
+import { handoverFields, restoreFields, type Handover } from '@/components/hr/employee-handover'
 
 function hrT(key: string, options?: Record<string, unknown>): string {
   const t = i18n.getFixedT(i18n.language, 'hr') as (k: string, o?: Record<string, unknown>) => string
@@ -28,6 +29,8 @@ export type EmployeeFormState = {
   motherLanguageCode: string
   hiredOn: string
   annualLeaveDays: string
+  /** '' until another site than the prefilled one is chosen. */
+  siteId?: string
 }
 
 export const defaultFormState: EmployeeFormState = {
@@ -37,6 +40,7 @@ export const defaultFormState: EmployeeFormState = {
   motherLanguageCode: '',
   hiredOn: '',
   annualLeaveDays: '',
+  siteId: '',
 }
 
 export function parseAnnualLeaveDaysFromForm(annualLeaveDays: string): number | undefined {
@@ -108,6 +112,7 @@ export function validateAndBuildCreatePayload(
     sortOrder: parsedSortOrder,
     isActive: true,
     motherLanguageCode: formState.motherLanguageCode || null,
+    ...(formState.siteId && { siteId: formState.siteId }),
     ...(hasHrEditAccess
       ? {
           hiredOn: formState.hiredOn || null,
@@ -180,6 +185,8 @@ export type UseEmployeeTableActionsOptions = {
   selectedEmployee: Employee | null
   setSelectedEmployee: React.Dispatch<React.SetStateAction<Employee | null>>
   formState: EmployeeFormState
+  /** Home site sent with a create: the one the dialog shows; '' for single-site companies. */
+  createSiteId?: string
   setFormState: React.Dispatch<React.SetStateAction<EmployeeFormState>>
   onCreateOpenChange: (open: boolean) => void
   /** Called with the new employee after a successful create. */
@@ -199,6 +206,7 @@ export function useEmployeeTableActions({
   selectedEmployee,
   setSelectedEmployee,
   formState,
+  createSiteId,
   setFormState,
   onCreateOpenChange,
   onCreated,
@@ -214,9 +222,6 @@ export function useEmployeeTableActions({
         name?: string
         role?: EmployeeRole
         isActive?: boolean
-        reassignOpenOrdersTo?: string | null
-        restoreOrderIds?: string[]
-        restoreFromMechanicId?: string | null
         sortOrder?: number
         motherLanguageCode?: string | null
         hiredOn?: string | null
@@ -249,7 +254,7 @@ export function useEmployeeTableActions({
       setNameError(null)
       let payload: ReturnType<typeof validateAndBuildCreatePayload>
       try {
-        payload = validateAndBuildCreatePayload(formState, hasHrEditAccess)
+        payload = validateAndBuildCreatePayload({ ...formState, siteId: createSiteId }, hasHrEditAccess)
       } catch (error: unknown) {
         if (error instanceof ClientValidationError && error.field === 'name') {
           setNameError(getErrorMessage(error))
@@ -269,18 +274,18 @@ export function useEmployeeTableActions({
         toast.error(getErrorMessage(error, hrT('employees.toast.createFailed')))
       }
     },
-    [createMutation, formState, hasHrEditAccess, onCreateOpenChange, onCreated, setFormState],
+    [createMutation, createSiteId, formState, hasHrEditAccess, onCreateOpenChange, onCreated, setFormState],
   )
 
   /** Reactivates and gives the handed-over orders back; the toast names what stayed with the new mechanic. */
   const undoDeactivation = React.useCallback(
-    async (id: string, handedOver: string[], from: string | null, fromName?: string, unlockLogin?: boolean) => {
+    async (id: string, handedOver: string[], from?: Handover, fromName?: string, unlockLogin?: boolean) => {
       try {
         const updated = await updateMutation.mutateAsync({
           id,
           data: {
             isActive: true,
-            ...(handedOver.length > 0 && { restoreOrderIds: handedOver, restoreFromMechanicId: from }),
+            ...restoreFields(handedOver, from),
             ...(unlockLogin && { unlockLogin: true }),
           },
         })
@@ -295,7 +300,7 @@ export function useEmployeeTableActions({
   const handleDeactivate = React.useCallback(
     async (
       id: string,
-      reassignOpenOrdersTo?: string | null,
+      handover?: Handover,
       reassignToName?: string,
       lockLogin?: boolean,
       /** Other master data that must be saved in the same request (role change away from mechanic). */
@@ -308,7 +313,7 @@ export function useEmployeeTableActions({
           data: {
             ...withPatch,
             isActive: false,
-            ...(reassignOpenOrdersTo !== undefined && { reassignOpenOrdersTo }),
+            ...handoverFields(handover),
             ...(lockLogin !== undefined && { lockLogin }),
           },
         })
@@ -321,7 +326,7 @@ export function useEmployeeTableActions({
       const undo = {
         label: hrT('employees.toast.undo'),
         onClick: () => {
-          void undoDeactivation(id, handedOver, reassignOpenOrdersTo ?? null, reassignToName, lockLogin)
+          void undoDeactivation(id, handedOver, handover, reassignToName, lockLogin)
         },
       }
       toast.success(hrT('employees.toast.deactivated'), withPatch ? undefined : { action: undo })
@@ -453,7 +458,7 @@ export function useEmployeeTableActions({
   const [pendingMasterPatch, setPendingMasterPatch] = React.useState<ReturnType<typeof buildMasterPatch> | null>(null)
 
   const confirmDeactivate = React.useCallback(
-    async (id: string, reassignOpenOrdersTo?: string | null, reassignToName?: string, lockLogin?: boolean) => {
+    async (id: string, handover?: Handover, reassignToName?: string, lockLogin?: boolean) => {
       const rest = pendingMasterPatch
       setPendingMasterPatch(null)
       const combined = leavesMechanicRole(selectedEmployee, rest) ? rest : null
@@ -465,7 +470,7 @@ export function useEmployeeTableActions({
         }
         setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
       }
-      const done = await handleDeactivate(id, reassignOpenOrdersTo, reassignToName, lockLogin, combined ?? undefined)
+      const done = await handleDeactivate(id, handover, reassignToName, lockLogin, combined ?? undefined)
       if (done) {
         setSelectedEmployee((current) =>
           current?.id === id
@@ -478,14 +483,14 @@ export function useEmployeeTableActions({
   )
 
   const confirmRoleChange = React.useCallback(
-    async (id: string, reassignOpenOrdersTo?: string | null) => {
+    async (id: string, handover?: Handover) => {
       const patch = pendingMasterPatch
       setPendingMasterPatch(null)
       if (!patch) return
       try {
         await runUpdate(
           id,
-          { ...patch, ...(reassignOpenOrdersTo !== undefined && { reassignOpenOrdersTo }) },
+          { ...patch, ...handoverFields(handover) },
           hrT('employees.toast.updated'),
           hrT('employees.toast.updateFailed'),
         )

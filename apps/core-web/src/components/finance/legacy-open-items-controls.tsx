@@ -103,6 +103,7 @@ export function useLegacyOpenItemFilter() {
   const legalEntityId = readId(searchParams.get('legalEntityId'), ALL_LEGAL_ENTITIES)
   const overdueOnly = searchParams.get('overdue') === 'true'
   const includeSettled = searchParams.get('settled') === 'true'
+  const noDueDate = searchParams.get('noDueDate') === 'true'
   const page = readPage(searchParams.get('page'))
   const sort = parseLegacyOpenItemSort(searchParams)
   const bucket = parseLegacyOpenItemBucket(searchParams)
@@ -119,6 +120,7 @@ export function useLegacyOpenItemFilter() {
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     includeSettled: includeSettled || undefined,
+    noDueDate: noDueDate || undefined,
     customerId: pickedId(customerId, ALL_CUSTOMERS),
     legalEntityId: pickedId(legalEntityId, ALL_LEGAL_ENTITIES),
     search: search || undefined,
@@ -131,7 +133,12 @@ export function useLegacyOpenItemFilter() {
     setSort: (value: LegacyOpenItemSort | undefined) =>
       update({ sort: value?.field ?? null, dir: value?.direction ?? null, page: null }),
     bucket,
-    setBucket: (value: LegacyOpenItemAgeBucket | undefined) => update({ bucket: value ?? null, page: null }),
+    setBucket: (value: LegacyOpenItemAgeBucket | undefined) =>
+      update({ bucket: value ?? null, page: null, ...(value ? { noDueDate: null } : {}) }),
+    noDueDate,
+    // Nothing without a due date is overdue, so this filter and the overdue ones replace each other.
+    toggleNoDueDate: () =>
+      update({ page: null, ...(noDueDate ? { noDueDate: null } : { noDueDate: 'true', overdue: null, bucket: null }) }),
     filter,
     page,
     view,
@@ -139,7 +146,7 @@ export function useLegacyOpenItemFilter() {
     setPage: (value: number) => update({ page: value > 1 ? String(value) : null }),
     overdueOnly,
     setOverdueOnly: (toggle: (value: boolean) => boolean) =>
-      update({ overdue: toggle(overdueOnly) ? 'true' : null, page: null }),
+      update({ page: null, ...(toggle(overdueOnly) ? { overdue: 'true', noDueDate: null } : { overdue: null }) }),
     includeSettled,
     setIncludeSettled: () => update({ settled: includeSettled ? null : 'true', page: null }),
     searchInput,
