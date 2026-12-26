@@ -133,6 +133,36 @@ describe('Kassieren dialog (AUT-4489)', () => {
     expect(pay).toHaveAccessibleDescription(text.disabled.invoice)
   })
 
+  it('cancels the started transaction after 15 minutes without input', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const pay = await openDialog()
+      await waitFor(() => expect(pay).toBeEnabled())
+
+      await vi.advanceTimersByTimeAsync(15 * 60_000)
+
+      await waitFor(() => expect(sent('/mov-1/cancel')).toHaveLength(1))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('finishes without a receipt only after the printer is reported broken with a reason', async () => {
+    const pay = await openDialog()
+    await waitFor(() => expect(pay).toBeEnabled())
+    fireEvent.click(pay)
+
+    fireEvent.click(await screen.findByRole('button', { name: text.receipt.printerBroken }))
+    const report = screen.getByRole('button', { name: text.receipt.reportPrinter })
+    expect(report).toBeDisabled()
+    fireEvent.change(screen.getByLabelText(text.receipt.printerReason), { target: { value: 'Papierstau' } })
+    fireEvent.click(report)
+
+    await waitFor(() => expect(screen.getByRole('button', { name: text.receipt.done })).toBeEnabled())
+    expect(sent('/receipt/offer')[0]!.body).toEqual({ kind: 'PRINTER_BROKEN', reason: 'Papierstau' })
+  })
+
   it('shows an empty state without a register', async () => {
     server.options = { ...options, registers: [] }
     renderUi(<RegisterPaymentButton siteId="site-1" invoiceId="inv-1" access={accessForRole('OWNER')} />)
