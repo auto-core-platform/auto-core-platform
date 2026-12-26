@@ -42,6 +42,26 @@ function DownPaymentRow({ payment }: { payment: DownPayment }) {
   )
 }
 
+function DownPaymentList({ payments, error }: { payments?: DownPayment[]; error: Error | null }) {
+  const { t } = useTranslation('sales')
+  return (
+    <>
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {getErrorMessage(error, t('downPayments.loadFailed'))}
+        </p>
+      ) : null}
+      {payments && payments.length === 0 ? <p className="text-sm text-muted-foreground">{t('downPayments.empty')}</p> : null}
+      <ul className="space-y-2">
+        {payments?.map((payment) => <DownPaymentRow key={payment.id} payment={payment} />)}
+      </ul>
+      {payments?.some((payment) => payment.status === 'OPEN') ? (
+        <p className="text-sm text-muted-foreground">{t('downPayments.openHint')}</p>
+      ) : null}
+    </>
+  )
+}
+
 type DownPaymentsCardProps = {
   source: DownPaymentSource
   /** False where the order can no longer take one, or on the invoice draft that deducts them. */
@@ -78,18 +98,7 @@ export function DownPaymentsCard({ source, canRequest, heldDeposit }: DownPaymen
         ) : null}
       </CardHeader>
       <CardContent className="space-y-2">
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {getErrorMessage(error, t('downPayments.loadFailed'))}
-          </p>
-        ) : null}
-        {data && data.length === 0 ? <p className="text-sm text-muted-foreground">{t('downPayments.empty')}</p> : null}
-        <ul className="space-y-2">
-          {data?.map((payment) => <DownPaymentRow key={payment.id} payment={payment} />)}
-        </ul>
-        {data?.some((payment) => payment.status === 'OPEN') ? (
-          <p className="text-sm text-muted-foreground">{t('downPayments.openHint')}</p>
-        ) : null}
+        <DownPaymentList payments={data} error={error} />
       </CardContent>
       <DownPaymentDialog
         open={open}
