@@ -26,6 +26,7 @@ import {
   isDryRunExpired,
   isJobRowsPurged,
   isOpenItemSnapshotBlocked,
+  supplierOptionsDiffer,
   type ImportRowFilter,
   type ImportWizardOptions,
 } from './import-wizard-logic'
@@ -84,13 +85,7 @@ function sameCustomerChoice(
 
 /** The preview no longer matches these choices until the dry run is run again. */
 function hasSupplierOptionChanged(options: ImportWizardOptions, job: ImportJob): boolean {
-  const planned = (job.options ?? {}) as ImportWizardOptions
-  return (
-    options.create_new_catalog_items !== Boolean(planned.create_new_catalog_items) ||
-    Boolean(options.use_as_part_price) !== Boolean(planned.use_as_part_price) ||
-    Boolean(options.confirm_unbranded_brand) !== Boolean(planned.confirm_unbranded_brand) ||
-    Boolean(options.rrp_is_net) !== Boolean(planned.rrp_is_net)
-  )
+  return supplierOptionsDiffer((job.options ?? {}) as ImportWizardOptions, options)
 }
 
 /** Wizard step 4: report of the dry-run with the validated rows of the file. */

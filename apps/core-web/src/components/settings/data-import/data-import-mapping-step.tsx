@@ -35,7 +35,7 @@ import {
   type ImportEntityTypeUi,
   type ImportFieldDefinition,
 } from './import-field-labels'
-import type { ImportWizardOptions } from './import-wizard-logic'
+import { fileBrandState, type ImportWizardOptions } from './import-wizard-logic'
 
 type ImportOptionCheckboxProps = {
   id: string
@@ -103,9 +103,7 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
     props.onMappingChange(fieldKey, csvColumn)
   }
 
-  const supplierBrands = props.supplierBrands ?? []
-  const needsFileBrand = props.entityType === 'SUPPLIER_PRICE_LIST' && !props.mapping.brand
-  const brandRequired = needsFileBrand && supplierBrands.length > 1
+  const fileBrand = fileBrandState(props)
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-mapping">
@@ -250,14 +248,11 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
         ) : null}
       </div>
 
-      {needsFileBrand ? (
-        <DataImportFileBrand
-          supplierBrands={supplierBrands}
-          value={props.options.brand_id}
-          required={brandRequired}
-          onChange={(brand_id) => props.onOptionsChange({ brand_id })}
-        />
-      ) : null}
+      <DataImportFileBrand
+        {...fileBrand}
+        value={props.options.brand_id}
+        onChange={(brand_id) => props.onOptionsChange({ brand_id })}
+      />
 
       {props.previewRows.length > 0 ? (
         <div className="space-y-2">
@@ -305,10 +300,7 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
 
       <DataImportSkippedColumns columns={props.skippedColumns} />
 
-      <DataImportMappingActions
-        {...props}
-        brandMissing={brandRequired && props.options.brand_id === undefined}
-      />
+      <DataImportMappingActions {...props} brandMissing={fileBrand.missing} />
     </section>
   )
 }

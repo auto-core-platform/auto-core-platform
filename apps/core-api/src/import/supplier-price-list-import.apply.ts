@@ -559,21 +559,14 @@ function planChunkLinks(
   });
 }
 
-function buildSupplierChunkWrites(
+/** One write per supplier link; the last row of a chunk wins. */
+function supplierLinkWrites(
   ctx: SupplierApplyContext,
-  parsed: ParsedSupplierChunk,
-  itemById: Map<string, CatalogPriceFields>,
   planned: ReturnType<typeof planChunkLinks>,
-) {
-  const catalogUpdatesById = new Map<
-    string,
-    { id: string; newCost: number; newRetail: number }
-  >();
-  const priceHistoryCreates: Prisma.CatalogPriceHistoryCreateManyInput[] = [];
-  const vendorWrites = new Map<string, SupplierLinkWrite>();
-
+): SupplierLinkWrite[] {
+  const writes = new Map<string, SupplierLinkWrite>();
   for (const { op, target, existing } of planned) {
-    vendorWrites.set(
+    writes.set(
       existing?.id ?? JSON.stringify([op.articleNo.toLowerCase(), target.id]),
       {
         id: existing?.id,
@@ -587,6 +580,23 @@ function buildSupplierChunkWrites(
         },
       },
     );
+  }
+  return [...writes.values()];
+}
+
+function buildSupplierChunkWrites(
+  ctx: SupplierApplyContext,
+  parsed: ParsedSupplierChunk,
+  itemById: Map<string, CatalogPriceFields>,
+  planned: ReturnType<typeof planChunkLinks>,
+) {
+  const catalogUpdatesById = new Map<
+    string,
+    { id: string; newCost: number; newRetail: number }
+  >();
+  const priceHistoryCreates: Prisma.CatalogPriceHistoryCreateManyInput[] = [];
+
+  for (const { op, target } of planned) {
     if (op.kind === 'create') {
       priceHistoryCreates.push({
         tenant_id: ctx.tenantId,
@@ -632,7 +642,7 @@ function buildSupplierChunkWrites(
     }
   }
 
-  const writes = [...vendorWrites.values()];
+  const writes = supplierLinkWrites(ctx, planned);
   return {
     catalogUpdates: [...catalogUpdatesById.values()],
     priceHistoryCreates,

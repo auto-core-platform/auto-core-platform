@@ -167,34 +167,51 @@ function distinctItems(list: Candidate[]): SupplierPriceListCatalogItem[] {
   return [...new Map(list.map((c) => [c.item.id, c.item])).values()];
 }
 
+/** A list without a brand takes the number's one part, never one of several. */
+function matchUnbrandedRow(
+  linked: Candidate[],
+  own: Candidate[],
+): SupplierRowMatch {
+  const parts = distinctItems(linked);
+  if (parts.length > 1) {
+    return { kind: 'error', issue: ambiguousIssue(parts) };
+  }
+  const first = linked[0] ?? own[0];
+  return first ? { kind: 'match', ...first } : { kind: 'none', takenBy: null };
+}
+
+/** The row's part among those of one brand (null: parts without a brand). */
+function matchAmong(
+  { linked, own }: { linked: Candidate[]; own: Candidate[] },
+  brandId: number | null,
+  context: SupplierPriceListMatchContext,
+): SupplierRowMatch | null {
+  const ofBrand = (c: Candidate) => brandOf(c.item, context) === brandId;
+  const sameLinked = linked.filter(ofBrand);
+  const parts = distinctItems(sameLinked);
+  if (parts.length > 1) {
+    return { kind: 'error', issue: ambiguousIssue(parts) };
+  }
+  const found = sameLinked[0] ?? own.find(ofBrand);
+  return found ? { kind: 'match', ...found } : null;
+}
+
 function matchByNumber(
   articleNo: string,
   brand: RowBrand,
   context: SupplierPriceListMatchContext,
 ): SupplierRowMatch {
-  const { linked, own } = candidates(articleNo, brand, context);
+  const found = candidates(articleNo, brand, context);
   if (brand.name === null) {
-    const parts = distinctItems(linked);
-    if (parts.length > 1) {
-      return { kind: 'error', issue: ambiguousIssue(parts) };
-    }
-    const first = linked[0] ?? own[0];
-    return first
-      ? { kind: 'match', ...first }
-      : { kind: 'none', takenBy: null };
+    return matchUnbrandedRow(found.linked, found.own);
   }
-  const ofBrand = (brandId: number | null) => (c: Candidate) =>
-    brandOf(c.item, context) === brandId;
-  for (const brandId of brand.id === null ? [null] : [brand.id, null]) {
-    const sameLinked = linked.filter(ofBrand(brandId));
-    const parts = distinctItems(sameLinked);
-    if (parts.length > 1) {
-      return { kind: 'error', issue: ambiguousIssue(parts) };
+  return (
+    (brand.id === null ? null : matchAmong(found, brand.id, context)) ??
+    matchAmong(found, null, context) ?? {
+      kind: 'none',
+      takenBy: (found.linked[0] ?? found.own[0])?.item ?? null,
     }
-    const found = sameLinked[0] ?? own.find(ofBrand(brandId));
-    if (found) return { kind: 'match', ...found };
-  }
-  return { kind: 'none', takenBy: (linked[0] ?? own[0])?.item ?? null };
+  );
 }
 
 /** Match order: (1) EAN, (2) supplier article number, (3) own part number. */

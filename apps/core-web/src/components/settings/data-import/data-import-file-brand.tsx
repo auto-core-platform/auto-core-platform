@@ -13,17 +13,25 @@ type BrandOption = { id: number; name: string }
  * Brand of every row of a price list without a brand column. The supplier's brands are offered,
  * or every parts brand when the supplier has none. Required when the supplier delivers several.
  */
-export function DataImportFileBrand({
+export function DataImportFileBrand(props: {
+  shown: boolean
+  supplierBrands: BrandOption[]
+  value: number | undefined
+  onChange: (brandId: number | undefined) => void
+}) {
+  return props.shown ? <FileBrandSelect {...props} /> : null
+}
+
+function FileBrandSelect({
   supplierBrands,
   value,
-  required,
   onChange,
 }: {
   supplierBrands: BrandOption[]
   value: number | undefined
-  required: boolean
   onChange: (brandId: number | undefined) => void
 }) {
+  const required = supplierBrands.length > 1
   const { t } = useTranslation('settings')
   const allBrands = useBrands(
     { isPartManufacturer: true },

@@ -96,17 +96,33 @@ async function upsertOptionalVendorArticle(
         )
       : null;
 
-  const part = await tx.catalogItem.findFirst({
-    where: { tenant_id: tenantId, id: catalogItemId },
-    select: { brand_id: true },
-  });
-  await writeSupplierLink(tx, {
+  await linkPartToSupplier(tx, {
     tenant_id: tenantId,
     vendor_id: vendorId,
     vendor_article_no: vendorPartNo,
-    target: { id: catalogItemId, brandId: part?.brand_id ?? null },
+    catalogItemId,
     last_cost: lastCost,
     last_rrp: lastRrp,
+  });
+}
+
+/** The supplier's number is keyed by the part's brand. */
+async function linkPartToSupplier(
+  tx: Prisma.TransactionClient,
+  {
+    catalogItemId,
+    ...link
+  }: Omit<Parameters<typeof writeSupplierLink>[1], 'target'> & {
+    catalogItemId: string;
+  },
+): Promise<void> {
+  const part = await tx.catalogItem.findFirst({
+    where: { tenant_id: link.tenant_id, id: catalogItemId },
+    select: { brand_id: true },
+  });
+  await writeSupplierLink(tx, {
+    ...link,
+    target: { id: catalogItemId, brandId: part?.brand_id ?? null },
   });
 }
 
