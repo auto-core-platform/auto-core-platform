@@ -99,6 +99,8 @@ export class VehicleSaleTransitionService {
         tenantId,
         sale.vehicle_id,
         dto.customer_id,
+        undefined,
+        { allowPreparation: true },
       );
     }
 
