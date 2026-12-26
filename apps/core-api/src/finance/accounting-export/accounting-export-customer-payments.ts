@@ -90,13 +90,11 @@ type ExportRun = {
   from: string;
   to: string;
   createdAt: Date;
+  /** Set when the run was taken back (AUT-4672). */
+  withdrawnAt?: Date | null;
   bankStatement: boolean;
 };
 
-/**
- * All runs, taken back ones too (AUT-4672): the booking day is fixed once the event is recorded. A down payment is
- * delivered per invoice and day, so a day that moved back would write money of a later file a second time.
- */
 async function loadExportRuns(
   prisma: PrismaService,
   tenantId: string,
@@ -111,6 +109,7 @@ async function loadExportRuns(
       date_from: true,
       date_to: true,
       createdAt: true,
+      withdrawn_at: true,
       profile_snapshot: true,
     },
   });
@@ -122,6 +121,7 @@ async function loadExportRuns(
       from: isoDay(run.date_from),
       to: isoDay(run.date_to),
       createdAt: run.createdAt,
+      withdrawnAt: run.withdrawn_at,
       bankStatement:
         snapshot?.serializerParams?.customerPaymentSource === 'BANK_STATEMENT',
     };
@@ -131,6 +131,8 @@ async function loadExportRuns(
 /**
  * The day the event is booked on: its value day, or the day it was recorded when a run had already written the
  * value day by then. Runs that leave bank payments to the statement never write them, except a counter entry.
+ * A run counts if it was not yet taken back when the event was recorded (AUT-4672). A later withdrawal does not move
+ * the day: a down payment is delivered per invoice and day, so it would be written a second time.
  */
 export function bookingDayOf(
   entry: JournalEntry,
@@ -142,6 +144,7 @@ export function bookingDayOf(
     (run) =>
       (always || !run.bankStatement) &&
       run.createdAt < entry.recordedAt &&
+      (!run.withdrawnAt || entry.recordedAt < run.withdrawnAt) &&
       run.from <= entry.valueDate &&
       entry.valueDate <= run.to,
   );

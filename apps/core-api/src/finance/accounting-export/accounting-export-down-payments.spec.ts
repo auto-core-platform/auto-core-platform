@@ -115,7 +115,7 @@ type Receipt = {
 };
 
 /** An earlier export run of one month. */
-type Run = { month: Month; createdOn: string; withdrawn?: boolean };
+type Run = { month: Month; createdOn: string; withdrawnOn?: string };
 
 /** A down payment invoice of 1,500 dated 31 January, with these receipts and optionally a credit of this amount. */
 function world(
@@ -181,11 +181,12 @@ function world(
     // Answers like the database: asked for runs that still count, it leaves out the taken back ones.
     accountingExport: (args) =>
       runs
-        .filter((run) => args.where.withdrawn_at !== null || !run.withdrawn)
+        .filter((run) => args.where.withdrawn_at !== null || !run.withdrawnOn)
         .map((run) => ({
           date_from: new Date(Date.UTC(2027, run.month - 1, 1)),
           date_to: new Date(Date.UTC(2027, run.month, 0)),
           createdAt: at(run.createdOn),
+          withdrawn_at: run.withdrawnOn ? at(run.withdrawnOn) : null,
           profile_snapshot: null,
           document_manifest: [],
         })),
@@ -274,18 +275,18 @@ describe('export of down payments (AUT-3338)', () => {
   });
 
   it.each([
-    ['counts', false],
-    ['was taken back', true],
+    ['still counts', undefined],
+    ['was taken back after the recording', '2027-03-25'],
   ])(
     'AUT-4672: keeps the booking day of a late receipt when the run before it %s',
-    async (_name, withdrawn) => {
+    async (_name, withdrawnOn) => {
       const prisma = world(
         [
           { amount: '500.00', on: '2027-02-10' },
           { amount: '500.00', on: '2027-02-10', recordedOn: '2027-03-20' },
         ],
         undefined,
-        [{ month: 2, createdOn: '2027-03-01', withdrawn }],
+        [{ month: 2, createdOn: '2027-03-01', withdrawnOn }],
       );
       const money = async (month: Month) =>
         (await exported(prisma, month)).map((c) => [c.date, c.rows[0][1]]);
@@ -294,6 +295,19 @@ describe('export of down payments (AUT-3338)', () => {
       expect(await money(3)).toEqual([['2027-03-20', '500.00']]);
     },
   );
+
+  it('AUT-4672: books a receipt recorded after the run was taken back on its value day', async () => {
+    const prisma = world(
+      [{ amount: '500.00', on: '2027-02-10', recordedOn: '2027-03-20' }],
+      undefined,
+      [{ month: 2, createdOn: '2027-03-01', withdrawnOn: '2027-03-05' }],
+    );
+
+    expect((await exported(prisma, 2)).map((c) => c.date)).toEqual([
+      '2027-02-10',
+    ]);
+    expect(await exported(prisma, 3)).toEqual([]);
+  });
 
   it('takes back only the 500 that were received when the whole invoice is credited', async () => {
     const prisma = world([{ amount: '500.00', on: '2027-02-10' }], {
