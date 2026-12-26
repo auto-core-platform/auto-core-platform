@@ -332,6 +332,7 @@ function OrderDialogs({
           isLoadingPreview={cancel.isLoadingPreview}
           previewError={cancel.previewError}
           customerNotice={cancel.customerNotice}
+          onOrder={cancel.onOrder}
           onClose={cancel.close}
           onConfirm={() => void cancel.confirm()}
         />

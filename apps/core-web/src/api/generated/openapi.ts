@@ -1400,6 +1400,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/part-cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/on-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_onOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/wish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_wish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/request-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartCancellationController_requestDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/part-cancellations/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PartCancellationController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -5608,6 +5720,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/payer-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_recordPayerApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/payer-approval/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_payerApprovalDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/reschedule-notice": {
         parameters: {
             query?: never;
@@ -6925,6 +7069,118 @@ export interface paths {
         get: operations["VehicleSaleController_getKaufvertragPdf"];
         put?: never;
         post: operations["VehicleSaleController_generateKaufvertragPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/arrival": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["TradeInRevaluationController_saveArrival"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_propose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/proposals/{revaluationId}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/take-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TradeInRevaluationController_takeOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/revaluations/{revaluationId}/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/trade-in-value/statement/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TradeInRevaluationController_getStatement"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16311,6 +16567,97 @@ export interface components {
             shortNumberFrom?: number | null;
             shortNumberTo?: number | null;
         };
+        PartCancellationOriginDto: {
+            /** @enum {string} */
+            type: "WORKSHOP" | "COUNTER";
+            id: string;
+            number: string;
+        };
+        PartCancellationDto: {
+            purchaseOrderItemId: string;
+            purchaseOrderId: string;
+            purchaseOrderNumber: string;
+            vendorName: string;
+            sku: string;
+            partName: string;
+            /** @description Open quantity: ordered and not received. */
+            quantity: string;
+            unit: string;
+            /** @enum {string} */
+            state: "OPEN" | "REQUESTED" | "ARRIVED" | "CONFIRMED" | "REFUSED" | "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGNED";
+            /** @description False for a draft that was never sent. */
+            sent: boolean;
+            /** @description The job or customer order no longer needs the part. */
+            abandoned: boolean;
+            origin: components["schemas"]["PartCancellationOriginDto"] | null;
+            /** @enum {string|null} */
+            wish: "CANCEL" | "ANY" | null;
+            /** Format: date */
+            expectedDate: string | null;
+            /** @enum {string|null} */
+            channel: "EMAIL" | "PORTAL" | "PHONE" | null;
+            contactName: string | null;
+            /** Format: date-time */
+            requestedAt: string | null;
+            costAmount: string | null;
+            costNote: string | null;
+        };
+        OnOrderPartDto: {
+            purchaseOrderItemId: string;
+            workshopLineItemId: string | null;
+            salesOrderItemId: string | null;
+            partName: string;
+            sku: string;
+            vendorName: string;
+            /** @enum {string} */
+            state: "DRAFT" | "ORDERED" | "PARTIAL";
+            /** Format: date */
+            expectedDate: string | null;
+            quantity: string;
+            unit: string;
+        };
+        PartCancellationWishDto: {
+            purchaseOrderItemIds: string[];
+            /** @enum {string} */
+            wish: "CANCEL" | "ANY";
+        };
+        WaitingJobDto: {
+            workshopTaskLineItemId: string;
+            orderNumber: string;
+        };
+        PartCancellationRequestDraftDto: {
+            /** @enum {string} */
+            channel: "EMAIL" | "PORTAL" | "PHONE";
+            recipientEmail: string | null;
+            /** @description Text to copy into the portal. */
+            text: string;
+            waitingJobs: components["schemas"]["WaitingJobDto"][];
+        };
+        RequestPartCancellationDto: {
+            /** @description A note only, never charged. */
+            costAmount?: number;
+            costNote?: string;
+            /** @enum {string} */
+            channel: "EMAIL" | "PORTAL" | "PHONE";
+            /** @description Who was called (channel PHONE). */
+            contactName?: string;
+            recipientEmail?: string;
+            /** @enum {string} */
+            language?: "de" | "en";
+        };
+        AnswerPartCancellationDto: {
+            /** @description A note only, never charged. */
+            costAmount?: number;
+            costNote?: string;
+            /** @enum {string} */
+            answer: "CONFIRMED" | "REFUSED";
+        };
+        DecidePartCancellationDto: {
+            /** @enum {string} */
+            decision: "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGN" | "ACKNOWLEDGE";
+            /** @description The waiting job (REASSIGN). */
+            workshopTaskLineItemId?: string;
+        };
         CreatePartsReservationDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -17384,6 +17731,8 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -18140,9 +18489,11 @@ export interface components {
             /** @description Bill recall work to the customer although the manufacturer normally pays. */
             recallBillingConfirmed?: boolean;
         };
-        CustomerBlockOverrideDto: {
+        IssueInvoiceDto: {
             overrideCustomerBlock?: boolean;
             blockOverrideReason?: string;
+            /** @description AUT-4588: owner and admin issue without the payer numbers, with this reason. */
+            payerReferenceOverrideReason?: string;
         };
         DocumentBrandThemeResponseDto: {
             /** @enum {number} */
@@ -18332,6 +18683,10 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description As payer, this customer wants an order number (AUT-4588). */
+            requires_order_number?: boolean;
+            /** @description As payer, this customer wants an approval (AUT-4588). */
+            requires_approval?: boolean;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -18490,6 +18845,8 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -18537,6 +18894,10 @@ export interface components {
             parts_price_group_id?: string | null;
             /** @description Whether parts discounts are printed on documents. */
             show_parts_discount?: boolean;
+            /** @description As payer, this customer wants an order number (AUT-4588). */
+            requires_order_number?: boolean;
+            /** @description As payer, this customer wants an approval (AUT-4588). */
+            requires_approval?: boolean;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -19542,7 +19903,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -19576,14 +19937,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -19678,7 +20039,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -19737,7 +20098,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
@@ -19781,7 +20142,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -20777,6 +21138,8 @@ export interface components {
             partName: string;
             quantity: string;
             receivedQuantity: string;
+            /** @description The supplier already knows of the order. */
+            sent: boolean;
         };
         CounterOrderStatusDto: {
             lines: components["schemas"]["CounterStatusLineDto"][];
@@ -21643,6 +22006,8 @@ export interface components {
             labor_price_group_id?: string | null;
             parts_price_group_id?: string | null;
             show_parts_discount?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -21933,6 +22298,13 @@ export interface components {
             exceeded: boolean;
             /** @description The limit counts as approval: no cost estimate was sent and the order is within it. */
             covers_approval: boolean;
+            /**
+             * @description AUT-4588: PAYER for the limit of a recorded payer approval.
+             * @enum {string}
+             */
+            source: "INTAKE" | "PAYER";
+            /** @description Gross amount above the limit, "0.00" within. */
+            missing_gross: string;
         };
         WorkshopCustomerSummaryDto: {
             id: string;
@@ -21945,6 +22317,8 @@ export interface components {
             phone?: string | null;
             /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
             contact_email_ok?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
         };
         WorkshopBillToCustomerDto: {
             id: string;
@@ -21957,6 +22331,8 @@ export interface components {
             phone?: string | null;
             /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
             contact_email_ok?: boolean;
+            requires_order_number?: boolean;
+            requires_approval?: boolean;
             /** @enum {string} */
             block_level?: "NONE" | "INVOICING" | "ALL";
             block_reason?: string | null;
@@ -22202,6 +22578,20 @@ export interface components {
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
             /** @description Payer (Rechnungsempfänger) when different from the customer. */
             bill_to_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
+            /**
+             * @description AUT-4588: who approves the estimate.
+             * @enum {string}
+             */
+            approver_kind?: "CUSTOMER" | "PAYER" | "CONTACT";
+            approver_customer_id?: string | null;
+            approver_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
+            payer_order_number?: string | null;
+            payer_approval_number?: string | null;
+            payer_approval_limit_cents?: number | null;
+            /** Format: date-time */
+            payer_approval_date?: string | null;
+            payer_approval_name?: string | null;
+            payer_approval_document_name?: string | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             /** @description AUT-1884: set when the order came from an accepted online booking request. */
@@ -22308,6 +22698,18 @@ export interface components {
              * @description Payer; null clears it. Rejected once the order is invoiced.
              */
             billToCustomerId?: string | null;
+            /**
+             * @description AUT-4588: who approves and gets the estimate.
+             * @enum {string}
+             */
+            approverKind?: "CUSTOMER" | "PAYER" | "CONTACT";
+            /**
+             * Format: uuid
+             * @description The other contact; required with approverKind CONTACT.
+             */
+            approverCustomerId?: string;
+            /** @description AUT-4588: the payer's order number; null clears it. */
+            payerOrderNumber?: string | null;
             /** Format: uuid */
             siteId?: string;
             /** Format: uuid */
@@ -22986,6 +23388,10 @@ export interface components {
              */
             warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
         };
+        CustomerBlockOverrideDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+        };
         WorkshopEstimateApprovalDto: {
             id: string;
             /** @enum {string} */
@@ -23446,6 +23852,9 @@ export interface components {
             /** Format: date-time */
             vehicleHandedOverAt: string;
             vehicleHandedOverBy: string | null;
+        };
+        WorkshopPayerApprovalResponseDto: {
+            orderId: string;
         };
         RecordRescheduleNoticeDto: {
             /**
@@ -24638,6 +25047,13 @@ export interface components {
             model: string;
             year: number;
             mileage?: number;
+            /** @description Condition agreed in the contract for the trade-in. */
+            agreed_condition?: string;
+            /**
+             * Format: date
+             * @description Last day the agreed value holds.
+             */
+            valid_until?: string;
             /** Format: date */
             first_registration_date?: string;
             plate?: string;
@@ -24654,6 +25070,67 @@ export interface components {
             buyer_is_consumer: boolean;
             gewaehrleistung_shortened_negotiated: boolean;
             gewaehrleistung_note?: string | null;
+        };
+        TradeInLoanSplitDto: {
+            bank: string | null;
+            loan_amount: string;
+            /** @description Paid to the bank out of the trade-in value. */
+            to_bank: string;
+            /** @description Value less the loan; negative when the value no longer covers it. */
+            remainder: string;
+        };
+        TradeInFactsDto: {
+            purchase_id: string;
+            /** @description The car is already booked into stock. */
+            received: boolean;
+            vehicle_label: string;
+            value: string;
+            agreed_mileage: number | null;
+            agreed_condition: string | null;
+            /** Format: date */
+            valid_until: string | null;
+            arrival_mileage: number | null;
+            arrival_condition: string | null;
+            mileage_difference: number | null;
+            loan_split: components["schemas"]["TradeInLoanSplitDto"] | null;
+        };
+        TradeInRevaluationDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "NEW_VALUE" | "TAKEN_OUT";
+            /** @enum {string} */
+            status: "PROPOSED" | "APPLIED";
+            old_value: string;
+            new_value: string;
+            difference: string;
+            reason: string;
+            photo_count: number;
+            signed: boolean;
+            /** @description Booked against the issued invoice; only then is there a statement. */
+            invoiced: boolean;
+            created_at: string;
+            applied_at: string | null;
+            loan_split: components["schemas"]["TradeInLoanSplitDto"] | null;
+        };
+        TradeInValueStateDto: {
+            /** @enum {string} */
+            sale_status: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
+            /** @enum {string|null} */
+            blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | null;
+            invoice_number: string | null;
+            /** @description Still open on the invoice; null for a draft. */
+            open_amount: string | null;
+            trade_in: components["schemas"]["TradeInFactsDto"] | null;
+            revaluations: components["schemas"]["TradeInRevaluationDto"][];
+        };
+        SaveTradeInArrivalDto: {
+            /** @description Mileage of the car as it arrived. */
+            mileage: number;
+            /** @description Condition of the car as it arrived. */
+            condition?: string;
+        };
+        TakeOutTradeInDto: {
+            reason: string;
         };
         VehicleStockMarginRoleTotalsDto: {
             count: number;
@@ -36262,6 +36739,163 @@ export interface operations {
             };
         };
     };
+    PartCancellationController_list: {
+        parameters: {
+            query?: {
+                purchaseOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartCancellationDto"][];
+                };
+            };
+        };
+    };
+    PartCancellationController_onOrder: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+                workshopLineItemIds?: string;
+                workshopOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnOrderPartDto"][];
+                };
+            };
+        };
+    };
+    PartCancellationController_wish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartCancellationWishDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_requestDraft: {
+        parameters: {
+            query?: {
+                language?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartCancellationRequestDraftDto"];
+                };
+            };
+        };
+    };
+    PartCancellationController_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestPartCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerPartCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartCancellationController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecidePartCancellationDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PartsRequisitionController_createReservation: {
         parameters: {
             query?: never;
@@ -37969,7 +38603,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+                "application/json": components["schemas"]["IssueInvoiceDto"];
             };
         };
         responses: {
@@ -40165,7 +40799,7 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
@@ -44013,6 +44647,61 @@ export interface operations {
             };
         };
     };
+    WorkshopController_recordPayerApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    number?: string;
+                    /** @example 500.00 */
+                    limit_amount?: string;
+                    /** Format: date */
+                    date: string;
+                    name: string;
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPayerApprovalResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_payerApprovalDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     WorkshopOrderRescheduleNoticeController_record: {
         parameters: {
             query?: never;
@@ -46409,6 +47098,179 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    TradeInRevaluationController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_saveArrival: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveTradeInArrivalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_propose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    new_value: number;
+                    reason: string;
+                    photos?: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                revaluationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    signature: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_takeOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakeOutTradeInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeInValueStateDto"];
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_getFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file: string;
+                id: string;
+                revaluationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    TradeInRevaluationController_getStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
         };
     };

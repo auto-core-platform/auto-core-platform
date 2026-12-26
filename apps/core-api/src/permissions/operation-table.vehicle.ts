@@ -736,6 +736,48 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'fiscal_lock', 'business_state'],
   ),
+  'TradeInRevaluationController.getState': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'TradeInRevaluationController.getFile': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'TradeInRevaluationController.getStatement': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'TradeInRevaluationController.saveArrival': op(
+    'vehicle_sale.trade_in.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'TradeInRevaluationController.propose': op(
+    'vehicle_sale.trade_in.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'TradeInRevaluationController.sign': op(
+    'vehicle_sale.trade_in.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
+  'TradeInRevaluationController.takeOut': op(
+    'vehicle_sale.trade_in.remove',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'VehicleSaleController.upsertTradeIn': op(
     'vehicle_sale.trade_in.update',
     BACK_OFFICE,

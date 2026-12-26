@@ -4160,6 +4160,22 @@
       "public": true,
       "params": []
     },
+    "PART_CANCELLATION_ARRIVED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_CONTACT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_JOB_NOT_WAITING": {
+      "public": true,
+      "params": []
+    },
+    "PART_CANCELLATION_NOTHING_OPEN": {
+      "public": true,
+      "params": []
+    },
     "PART_NOT_AVAILABLE": {
       "public": false,
       "params": []
@@ -5133,6 +5149,10 @@
       "params": []
     },
     "SALES_PART_ALREADY_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_PART_CANCEL_REQUEST_NEEDED": {
       "public": true,
       "params": []
     },
@@ -6726,6 +6746,30 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_TRADE_IN_CAR_SOLD": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_FILE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_PROPOSAL_STALE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_VALUE_NOT_LOWER": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_TRANSPORT_CLAIM_NOT_FOUND": {
       "public": true,
       "params": []
@@ -7307,6 +7351,22 @@
       "params": []
     },
     "WORKSHOP_PART_RETURN_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_APPROVAL_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_APPROVAL_PDF_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_REFERENCE_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_REFERENCE_OVERRIDE_FORBIDDEN": {
       "public": true,
       "params": []
     },

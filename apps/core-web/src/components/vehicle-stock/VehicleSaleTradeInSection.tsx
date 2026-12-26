@@ -332,6 +332,18 @@ export function VehicleSaleTradeInSection({
           <span className="text-muted-foreground">{t('sale.tradeIn.plateOptional')}</span>
           <Input disabled={!canEdit} value={draft.plate} onChange={handleFieldChange('plate')} />
         </label>
+        <label className="space-y-1 text-sm">
+          <span className="text-muted-foreground">{t('sale.tradeIn.agreedCondition')}</span>
+          <Input maxLength={500} disabled={!canEdit} value={draft.agreedCondition} onChange={handleFieldChange('agreedCondition')} />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="text-muted-foreground">{t('sale.tradeIn.validUntil')}</span>
+          <DateField
+            disabled={!canEdit}
+            value={draft.validUntil}
+            onChange={(validUntil) => setDraft((current) => ({ ...current, validUntil }))}
+          />
+        </label>
       </div>
       <p id={VALIDATION_MESSAGE_ID} aria-live="polite" className="text-xs text-destructive">
         {validationMessage}

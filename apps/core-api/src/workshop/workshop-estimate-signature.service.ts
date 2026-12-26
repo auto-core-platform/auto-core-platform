@@ -22,6 +22,7 @@ import { toSignatureRequestDto } from '../signature/signature-request.mapper.js'
 import type { SignatureRequestResponseDto } from '../signature/signature-request.dto.js';
 import { SignatureRequestService } from '../signature/signature-request.service.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
+import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import { resolveCustomerEstimateRecipientEmail } from './workshop-estimate-customer-email.js';
 import { assertVersionDecidable } from './workshop-estimate-decision.helpers.js';
 import {
@@ -63,6 +64,13 @@ type CreateParams = {
   clientRequestKey?: string;
   now: Date;
 };
+
+const SIGNEE_SELECT = {
+  id: true,
+  email: true,
+  contact_email_ok: true,
+  preferred_language: true,
+} as const;
 
 /**
  * The estimate side of the signature core (ADR-0049 §3.2, §4, §8.1): creates requests for a version, lists them and
@@ -343,14 +351,10 @@ export class WorkshopEstimateSignatureService {
             workshop_order_id: true,
             workshop_order: {
               select: {
-                customer: {
-                  select: {
-                    id: true,
-                    email: true,
-                    contact_email_ok: true,
-                    preferred_language: true,
-                  },
-                },
+                approver_kind: true,
+                customer: { select: SIGNEE_SELECT },
+                bill_to_customer: { select: SIGNEE_SELECT },
+                approver_customer: { select: SIGNEE_SELECT },
               },
             },
           },
@@ -364,7 +368,7 @@ export class WorkshopEstimateSignatureService {
       });
     }
     assertVersionDecidable(row, now);
-    const customer = row.estimate.workshop_order.customer;
+    const customer = resolveEstimateRecipient(row.estimate.workshop_order);
     if (!row.legal_entity_id || !customer) {
       throw new ConflictException({
         code: 'ESTIMATE_VERSION_NOT_DECIDABLE',

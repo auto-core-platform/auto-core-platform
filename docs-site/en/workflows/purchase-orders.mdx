@@ -42,6 +42,12 @@ A format can also have a **Header record** and a **Trailer record**, for example
 
 An order already sent by e-mail stays with the supplier, even if you set up an order file later.
 
+## Part no longer needed: cancel it with the supplier
+
+When a job is cancelled or a part line that is already on order is removed, ACP shows supplier, state and expected date and asks **Please cancel the part** or **Don't mind**. The part then appears under **Parts demand** in **No longer needed**: **Request cancellation** (e-mail with a PDF, text for the portal or by phone with a name), **Keep for stock**, **Use for another job** or **Return after arrival**.
+
+After the request, record the answer: **Cancellation confirmed** removes the open quantity from the order, **Refused** keeps the line and the part becomes stock. Receiving stays possible until the answer. Cancellation costs are a note only. Drafts that were never sent are changed without a message to the supplier.
+
 <Warning>
 You cannot receive after **Completed**. Fiscal lock still applies to dated receipts and bills. Sent and partially received orders are locked until you confirm **Edit order** (**Edit order?**, *The vendor already has this order. Tell them about any changes.*, **Edit**). Completed orders are **Read only**.
 </Warning>

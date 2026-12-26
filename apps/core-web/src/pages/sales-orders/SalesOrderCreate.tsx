@@ -40,7 +40,9 @@ import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
-import { useSalesOrderFinishAction, useSalesOrderLineRemoval, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
+import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
+import { useSalesOrderOnOrderRemoval } from './useSalesOrderOnOrderRemoval'
+import { useSalesOrderFinishAction, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
@@ -350,11 +352,7 @@ export function SalesOrderLinesCard({
   const { t } = useTranslation('sales')
   const { fields, append, remove } = lines
   const items = form.watch('items')
-  const removal = useSalesOrderLineRemoval(
-    fields,
-    items.map((item) => String(item?.description ?? '').trim()),
-    remove,
-  )
+  const { removal, onOrderDialog } = useSalesOrderOnOrderRemoval(orderId, fields, items, remove)
   // 0 % exists in every country list, so a list inferred earlier is kept while only 0 % lines remain.
   const inferred = allowedRatesFor(items.map((item) => item?.tax_rate))
   const [kept, setKept] = useState<readonly number[]>([])
@@ -435,6 +433,7 @@ export function SalesOrderLinesCard({
         <DiscountSummary items={items} />
         <OrderTotalsFooter summary={summary} />
       </CardContent>
+      <OnOrderRemoveDialog {...onOrderDialog} />
     </Card>
   )
 }

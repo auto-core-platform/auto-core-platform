@@ -629,5 +629,35 @@
     "en": "The refund of this claim is already recorded.",
     "de": "Die Erstattung dieser Reklamation ist schon erfasst.",
     "public": true
+  },
+  "VEHICLE_TRADE_IN_CAR_SOLD": {
+    "en": "The traded-in car is already sold. Book the difference by hand.",
+    "de": "Der Gebrauchte ist bereits verkauft. Differenz bitte von Hand buchen.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_FILE_UNSUPPORTED": {
+    "en": "Please use a JPG or PNG photo, or a signed PDF.",
+    "de": "Bitte ein JPG- oder PNG-Foto oder ein unterschriebenes PDF verwenden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_PROPOSAL_STALE": {
+    "en": "The trade-in changed meanwhile. Reload and try again.",
+    "de": "Die Inzahlungnahme wurde inzwischen geändert. Bitte neu laden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
+    "en": "The new value needs the customer's signature.",
+    "de": "Der neue Wert braucht die Unterschrift des Kunden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE": {
+    "en": "The trade-in value of this sale can no longer be changed.",
+    "de": "Der Wert der Inzahlungnahme kann nicht mehr geändert werden.",
+    "public": true
+  },
+  "VEHICLE_TRADE_IN_VALUE_NOT_LOWER": {
+    "en": "The new value must be above zero and below the current one.",
+    "de": "Der neue Wert muss über null und unter dem bisherigen liegen.",
+    "public": true
   }
 }
