@@ -22,8 +22,10 @@ export const invoiceKeys = {
     detail: (id: string) => [...invoiceKeys.all, id] as const,
     cursorList: (params: InvoiceCursorParams) => [...invoiceKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InvoiceCursorFilters) => [...invoiceKeys.all, 'capped-count', filters] as const,
+    orderCostBearersOfOrder: (orderId: string) =>
+        [...invoiceKeys.all, 'order-cost-bearers', orderId] as const,
     orderCostBearers: (orderId: string, signature: string) =>
-        [...invoiceKeys.all, 'order-cost-bearers', orderId, signature] as const,
+        [...invoiceKeys.orderCostBearersOfOrder(orderId), signature] as const,
 }
 
 const KNOWN_INVOICE_CURSOR_SORTS = new Set(['date', 'invoice_number', 'number'])

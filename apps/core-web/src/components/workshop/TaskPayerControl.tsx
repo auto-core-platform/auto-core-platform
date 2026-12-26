@@ -1,9 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import type { CostBearer, WarrantyPayerOptions, WorkshopTask } from '@/api/types'
-import { warrantyPayerOptionsKey, useWarrantyPayerOptions } from '@/api/warranty-payer-options'
+import { useWarrantyPayerOptions } from '@/api/warranty-payer-options'
 import { useUpdateWorkshopTask } from '@/api/workshop'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -31,7 +30,6 @@ export function shownPayer(options: WarrantyPayerOptions, taskId: string, bearer
 /** AUT-4587: who pays a warranty or goodwill task; a missing payer is said here, not at billing. */
 export function TaskPayerControl({ workshopOrderId, task, bearer, readOnly }: TaskPayerControlProps) {
   const { t } = useTranslation('workshop')
-  const queryClient = useQueryClient()
   const updateTask = useUpdateWorkshopTask()
   const { data: options, isError } = useWarrantyPayerOptions(workshopOrderId, true)
 
@@ -47,8 +45,6 @@ export function TaskPayerControl({ workshopOrderId, task, bearer, readOnly }: Ta
       await updateTask.mutateAsync({ orderId: workshopOrderId, taskId: task.id, payerCustomerId })
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('taskPayer.saveFailed')))
-    } finally {
-      await queryClient.invalidateQueries({ queryKey: warrantyPayerOptionsKey(workshopOrderId) })
     }
   }
 

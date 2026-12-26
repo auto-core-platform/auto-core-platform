@@ -711,6 +711,7 @@
     "INVOICE_DISCOUNT_INVALID": "The discount type or value is invalid.",
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Discount line item does not belong to this invoice.",
     "INVOICE_DRAFT_COST_BEARER_MISSING": "Other cost bearers have no draft. Discard and recreate.",
+    "INVOICE_DRAFT_PAYER_CHANGED": "Payer changed. Discard the draft and recreate.",
     "INVOICE_DRAFT_STALE": "Order changed since the draft. Regenerate the draft.",
     "INVOICE_DRAFT_VERSION_STALE": "The draft was changed in the meantime. Reload it.",
     "INVOICE_DUE_BEFORE_INVOICE_DATE": "Due date is before the invoice date.",

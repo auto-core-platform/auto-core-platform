@@ -711,6 +711,7 @@
     "INVOICE_DISCOUNT_INVALID": "Der Rabatt-Typ oder Rabattwert ist ungültig.",
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Die Rabattposition gehört nicht zu dieser Rechnung.",
     "INVOICE_DRAFT_COST_BEARER_MISSING": "Andere Kostenträger ohne Entwurf. Verwerfen und neu anlegen.",
+    "INVOICE_DRAFT_PAYER_CHANGED": "Zahler geändert. Entwurf verwerfen und neu anlegen.",
     "INVOICE_DRAFT_STALE": "Auftrag seit dem Entwurf geändert. Entwurf neu erzeugen.",
     "INVOICE_DRAFT_VERSION_STALE": "Der Entwurf wurde inzwischen geändert. Bitte neu laden.",
     "INVOICE_DUE_BEFORE_INVOICE_DATE": "Fälligkeit liegt vor dem Rechnungsdatum.",

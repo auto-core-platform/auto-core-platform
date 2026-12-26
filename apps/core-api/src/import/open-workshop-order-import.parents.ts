@@ -12,7 +12,10 @@ import {
   type ImportedOrder,
   type ImportedTask,
 } from './open-workshop-order-import.types.js';
-import { runningWarrantyWhere } from '../invoices/warranty-payer.helpers.js';
+import {
+  customerRateSelect,
+  runningWarrantyWhere,
+} from '../invoices/warranty-payer.helpers.js';
 
 /** Reads run in the preview and again in the apply transaction. */
 type ParentClient = Pick<
@@ -31,31 +34,37 @@ export const OPEN_ORDER_STATUSES: readonly WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
 ];
 
-const ORDER_SELECT = {
-  id: true,
-  status: true,
-  customer_id: true,
-  bill_to_customer_id: true,
-  vehicle: {
-    select: {
-      make_brand_id: true,
-      parties: {
-        where: runningWarrantyWhere(),
-        select: { customer_id: true },
+/** Built per read: the running warranties and the price rates are those of today. */
+function orderSelect() {
+  return {
+    id: true,
+    status: true,
+    customer_id: true,
+    bill_to_customer_id: true,
+    vehicle: {
+      select: {
+        make_brand_id: true,
+        parties: {
+          where: runningWarrantyWhere(),
+          select: {
+            customer_id: true,
+            customer: { select: customerRateSelect() },
+          },
+        },
       },
     },
-  },
-  site: {
-    select: {
-      legal_entity_id: true,
-      legal_entity: { select: { country_iso: true } },
+    site: {
+      select: {
+        legal_entity_id: true,
+        legal_entity: { select: { country_iso: true } },
+      },
     },
-  },
-  _count: { select: { invoices: true } },
-} satisfies Prisma.WorkshopOrderSelect;
+    _count: { select: { invoices: true } },
+  } satisfies Prisma.WorkshopOrderSelect;
+}
 
 type StoredOrder = Prisma.WorkshopOrderGetPayload<{
-  select: typeof ORDER_SELECT;
+  select: ReturnType<typeof orderSelect>;
 }>;
 
 export function chunked<T>(values: T[]): T[][] {
@@ -76,9 +85,7 @@ function toImportedOrder(order: StoredOrder): ImportedOrder {
     payer_id: order.bill_to_customer_id ?? order.customer_id,
     vehicle_brand_id: order.vehicle.make_brand_id,
     legal_entity_id: order.site?.legal_entity_id ?? null,
-    warranty_provider_ids: [
-      ...new Set(order.vehicle.parties?.map((party) => party.customer_id)),
-    ],
+    warranty_providers: order.vehicle.parties,
     tax_country: order.site?.legal_entity?.country_iso ?? null,
   };
 }
@@ -116,7 +123,7 @@ export async function loadImportedOrders(
       // site-scope-exempt: a tenant admin's import file may hold orders of every site (AUT-631)
       ...(await prisma.workshopOrder.findMany({
         where: { tenant_id: input.tenantId, id: { in: ids } },
-        select: ORDER_SELECT,
+        select: orderSelect(),
       })),
     );
   }
@@ -168,7 +175,7 @@ export async function loadImportedTasks(
       select: {
         id: true,
         cost_bearer: true,
-        workshop_order: { select: ORDER_SELECT },
+        workshop_order: { select: orderSelect() },
       },
     });
     tasks.push(

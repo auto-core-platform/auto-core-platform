@@ -7,12 +7,9 @@ import deWorkshop from '../../../../../locales/de/workshop.json'
 import { TaskPayerControl } from './TaskPayerControl'
 
 const mutateAsync = vi.fn()
-const invalidateQueries = vi.fn()
 const state: { options?: WarrantyPayerOptions; isError: boolean } = { isError: false }
 
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries }) }))
 vi.mock('@/api/warranty-payer-options', () => ({
-  warrantyPayerOptionsKey: (orderId: string) => ['warranty-payer-options', orderId],
   useWarrantyPayerOptions: () => ({ data: state.options, isError: state.isError }),
 }))
 vi.mock('@/api/workshop', () => ({ useUpdateWorkshopTask: () => ({ mutateAsync, isPending: false }) }))
@@ -61,7 +58,6 @@ describe('TaskPayerControl (AUT-4587)', () => {
     state.isError = false
     mutateAsync.mockReset()
     mutateAsync.mockResolvedValue({})
-    invalidateQueries.mockReset()
   })
   afterEach(cleanup)
 
@@ -72,13 +68,12 @@ describe('TaskPayerControl (AUT-4587)', () => {
     expect(screen.queryByRole('button', { name: 'reset' })).toBeNull()
   })
 
-  it('WHEN another marked payer is picked THEN it is saved on the task and the proposal is reloaded', async () => {
+  it('WHEN another marked payer is picked THEN it is saved on the task', async () => {
     show()
     fireEvent.click(screen.getByRole('button', { name: 'Hersteller GmbH' }))
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'wo-1', taskId: 'task-1', payerCustomerId: 'maker' }),
     )
-    await waitFor(() => expect(invalidateQueries).toHaveBeenCalled())
   })
 
   it('WHEN a payer is chosen on the task THEN it is shown and can be reset to the proposal', async () => {

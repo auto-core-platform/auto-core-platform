@@ -2,8 +2,8 @@ import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
 } from '../workshop/workshop-estimate-approval-gate.js';
-import { BadRequestException } from '@nestjs/common';
-import { CostBearer, Prisma } from '@prisma/client';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import {
@@ -49,6 +49,8 @@ import {
   billedLineFilter,
   invoicesOfCurrentRound,
 } from './invoice-billing-rounds.helpers.js';
+
+export const INVOICE_DRAFT_PAYER_CHANGED_CODE = 'INVOICE_DRAFT_PAYER_CHANGED';
 
 type DraftInvoice = Awaited<ReturnType<typeof persistDraftInvoice>>;
 
@@ -125,12 +127,15 @@ async function planSplit(
       'Workshop order has only internal work: no invoice is created',
     );
   }
-  return withoutBilledLines(split, params.order, excludeInvoiceId);
+  return {
+    ...withoutBilledLines(split, params.order, excludeInvoiceId),
+    allGroups: split.groups,
+  };
 }
 
 /**
- * The group an invoice of this cost bearer and payer stands for. A single proposed group also takes an
- * invoice to an earlier payer: a changed setting does not move a draft, only a choice on the task does.
+ * The group a draft of this cost bearer and payer stands for. The customer has one group, whoever the
+ * draft is made out to (bill-to is checked on its own); warranty and goodwill need the same payer.
  */
 export function groupForPayer<
   T extends Pick<CostBearerLineGroup, 'costBearer' | 'payer'>,
@@ -139,26 +144,39 @@ export function groupForPayer<
   bearer: CostBearer,
   payerCustomerId: string | null | undefined,
 ): T | undefined {
-  const ofBearer = groups.filter((group) => group.costBearer === bearer);
-  const exact = ofBearer.find(
-    (group) => group.payer?.payerCustomerId === payerCustomerId,
+  return groups.find(
+    (group) =>
+      group.costBearer === bearer &&
+      (bearer === CostBearer.CUSTOMER ||
+        group.payer?.payerCustomerId === payerCustomerId),
   );
-  if (exact) return exact;
-  const [only] = ofBearer;
-  return ofBearer.length === 1 && !only.payer?.chosen ? only : undefined;
 }
 
-/** Whether an invoice of the current round already stands for this group. */
+/**
+ * Whether an invoice of the current round already stands for this group: it is made out to the group's
+ * payer, or it carries one of its lines (the payer changed since). Another payer's invoice does not count.
+ * An invoice that names no order line stands for the bearer while the bearer has one payer.
+ */
 function isGroupInvoiced(
   group: CostBearerLineGroup,
   groups: CostBearerLineGroup[],
   order: WorkshopOrderForDraftInvoice,
 ): boolean {
-  return invoicesOfCurrentRound(order).some(
-    (invoice) =>
-      (invoice.cost_bearer ?? CostBearer.CUSTOMER) === group.costBearer &&
-      groupForPayer(groups, group.costBearer, invoice.customer_id) === group,
-  );
+  const lineIds = new Set(group.lines.map((line) => line.id));
+  const onlyPayer =
+    groups.filter((other) => other.costBearer === group.costBearer).length ===
+    1;
+  return invoicesOfCurrentRound(order).some((invoice) => {
+    const bearer = invoice.cost_bearer ?? CostBearer.CUSTOMER;
+    if (bearer !== group.costBearer) return false;
+    if (groupForPayer([group], bearer, invoice.customer_id)) return true;
+    const billed = (invoice.items ?? []).flatMap(
+      (item) => item.workshop_task_line_item_id ?? [],
+    );
+    return billed.length === 0
+      ? onlyPayer
+      : billed.some((id) => lineIds.has(id));
+  });
 }
 
 /** AUT-4049: a group only bills the lines that no counting invoice carries yet. */
@@ -265,6 +283,18 @@ async function createDraftForGroup(
   });
 }
 
+/** The group with all its lines, the billed ones included. */
+function groupOfSamePayer(
+  allGroups: CostBearerLineGroup[],
+  group: CostBearerLineGroup,
+): CostBearerLineGroup {
+  return groupForPayer(
+    allGroups,
+    group.costBearer,
+    group.payer?.payerCustomerId ?? null,
+  )!;
+}
+
 /**
  * AUT-640: one draft invoice per (cost bearer, payer). INTERNAL lines get no invoice, only a
  * settlement summary. A group that already has an invoice (a cancelled one included: it is corrected
@@ -274,11 +304,12 @@ export async function createSplitDraftInvoices(
   tx: Prisma.TransactionClient,
   params: SplitParams,
 ): Promise<SplitDraftInvoicesResult> {
-  const { groups, internalLines } = await planSplit(tx, params);
+  const { groups, allGroups, internalLines } = await planSplit(tx, params);
 
   const created: NonNullable<DraftInvoice>[] = [];
   for (const group of groups) {
-    if (isGroupInvoiced(group, groups, params.order)) continue;
+    const whole = groupOfSamePayer(allGroups, group);
+    if (isGroupInvoiced(whole, allGroups, params.order)) continue;
     const invoice = await createDraftForGroup(tx, params, group);
     if (invoice) created.push(invoice);
   }
@@ -391,14 +422,30 @@ export async function buildCurrentDraftLines(
       draftId,
     ).lineItems;
   }
+  const bearer = costBearer ?? CostBearer.CUSTOMER;
   const { groups } = await planSplit(tx, params, draftId);
-  const group = groupForPayer(
-    groups,
-    costBearer ?? CostBearer.CUSTOMER,
-    params.payerCustomerId,
-  );
-  if (!group) return null;
-  return groupLinesAndPayer(params, group).lines;
+  const group = groupForPayer(groups, bearer, params.payerCustomerId);
+  if (group) return groupLinesAndPayer(params, group).lines;
+  assertPayerUnchanged(groups, bearer);
+  return null;
+}
+
+/**
+ * AUT-4587: the bearer still has lines, but for another payer (or none can be picked): the draft keeps
+ * its recipient, so it can neither be issued nor regenerated.
+ */
+function assertPayerUnchanged(
+  groups: CostBearerLineGroup[],
+  bearer: CostBearer,
+): void {
+  const other = groups.find((group) => group.costBearer === bearer);
+  if (!other) return;
+  if (other.payer?.error) throw other.payer.error;
+  throw new ConflictException({
+    code: INVOICE_DRAFT_PAYER_CHANGED_CODE,
+    message:
+      'The payer changed after this draft was created. Discard this draft and create the drafts again.',
+  });
 }
 
 /**
@@ -414,10 +461,28 @@ export async function findUninvoicedBearers(
     ...params,
     order: withoutCurrentRound(params.order),
   });
-  const missing = groups.filter(
-    (group) => !isGroupInvoiced(group, groups, params.order),
+  // AUT-4587: a line on an issued invoice is billed, whoever the proposal names now.
+  const open = unbilledGroups(
+    groups,
+    billedLineFilter(issuedOnly(params.order)),
+  );
+  const missing = open.filter(
+    (group) =>
+      !isGroupInvoiced(groupOfSamePayer(groups, group), groups, params.order),
   );
   return [...new Set(missing.map((group) => group.costBearer))];
+}
+
+/** The order with its issued invoices only. */
+function issuedOnly(
+  order: WorkshopOrderForDraftInvoice,
+): WorkshopOrderForDraftInvoice {
+  return {
+    ...order,
+    invoices: order.invoices?.filter(
+      (invoice) => invoice.status !== InvoiceStatus.DRAFT,
+    ),
+  };
 }
 
 /**

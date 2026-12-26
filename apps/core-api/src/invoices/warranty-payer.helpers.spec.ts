@@ -145,13 +145,18 @@ describe('groupForPayer (AUT-4587)', () => {
     expect(groupForPayer(groups, CostBearer.WARRANTY, 'c')).toBeUndefined();
   });
 
-  it('keeps a draft of an earlier setting on the only proposed group, not on a chosen one', () => {
+  it('does not take another payer for a warranty draft, chosen or proposed', () => {
     const proposed = [group('new', false)];
-    expect(groupForPayer(proposed, CostBearer.WARRANTY, 'old')).toBe(
+    expect(groupForPayer(proposed, CostBearer.WARRANTY, 'old')).toBeUndefined();
+    expect(groupForPayer(proposed, CostBearer.WARRANTY, 'new')).toBe(
       proposed[0],
     );
-    expect(
-      groupForPayer([group('new', true)], CostBearer.WARRANTY, 'old'),
-    ).toBeUndefined();
+  });
+
+  it('takes the customer group whoever the draft is made out to', () => {
+    const groups = [{ costBearer: CostBearer.CUSTOMER }];
+    expect(groupForPayer(groups, CostBearer.CUSTOMER, 'anyone')).toBe(
+      groups[0],
+    );
   });
 });

@@ -657,7 +657,7 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
       expect(order.status).toBe('INVOICED');
     });
 
-    it('a draft is stale once another payer is chosen on the task', async () => {
+    it('a draft is refused once another payer is chosen on the task', async () => {
       await putPayer({ payer_customer_id: importerId });
       const orderId = await completedOrder([
         { costBearer: 'WARRANTY', unitPrice: 100 },
@@ -672,7 +672,66 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
         api().patch(`/api/invoices/${draft.body.id}/issue`),
       );
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe('INVOICE_DRAFT_STALE');
+      expect(res.body.code).toBe('INVOICE_DRAFT_PAYER_CHANGED');
+    });
+
+    /** Task 1 proposed (manufacturer), Task 2 with the insurer chosen; both drafts created. */
+    async function twoPayerDrafts() {
+      await putPayer({ payer_customer_id: importerId });
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const insurerTask = await taskOf(orderId, 'Task 2');
+      await patchTask(orderId, insurerTask.id, {
+        payerCustomerId: insurerId,
+      }).expect(200);
+      await createDraft(orderId).expect(201);
+      const [manufacturer, insurer] = await warrantyInvoices(orderId);
+      return { orderId, manufacturer, insurer };
+    }
+    const statusOf = async (orderId: string) =>
+      (await prisma.workshopOrder.findFirstOrThrow({ where: { id: orderId } }))
+        .status;
+
+    it('creates the discarded draft of the proposed payer again and issues both', async () => {
+      const { orderId, manufacturer, insurer } = await twoPayerDrafts();
+      await asAdmin(api().delete(`/api/invoices/${manufacturer.id}`)).expect(
+        200,
+      );
+
+      await createDraft(orderId).expect(201);
+      const [again] = await warrantyInvoices(orderId);
+      expect(again.customer_id).toBe(importerId);
+      await issue(again.id);
+      await issue(insurer.id);
+      expect(await statusOf(orderId)).toBe('INVOICED');
+    });
+
+    it('issues the second invoice after the setting changed once the first was issued', async () => {
+      const { orderId, manufacturer, insurer } = await twoPayerDrafts();
+      await issue(manufacturer.id);
+      await putPayer({ payer_customer_id: ordererId });
+
+      await issue(insurer.id);
+      expect(await statusOf(orderId)).toBe('INVOICED');
+    });
+
+    it('refuses a draft once the payer is reset or a warranty is stored later', async () => {
+      await putPayer({ payer_customer_id: importerId });
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const draft = await createDraft(orderId).expect(201);
+      await runningInsurerWarranty(orderId);
+
+      for (const action of ['issue', 'regenerate']) {
+        const res = await asAdmin(
+          api().patch(`/api/invoices/${draft.body.id}/${action}`),
+        );
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('INVOICE_DRAFT_PAYER_CHANGED');
+      }
     });
 
     it('takes the company and brand setting before the brand setting', async () => {

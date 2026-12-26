@@ -2,9 +2,9 @@ import { ConflictException } from '@nestjs/common';
 import { CostBearer, ImportEntityType, type Prisma } from '@prisma/client';
 import {
   laborRateOf,
-  mostExactPayerRows,
   pickCostBearerPayer,
 } from '../invoices/invoice-split.helpers.js';
+import { proposePayer } from '../invoices/warranty-payer.helpers.js';
 import {
   toIsoDate,
   validRateSelect,
@@ -108,38 +108,29 @@ function mismatch(message: string): PayerCheck {
 
 type PayerOrder = Pick<
   ImportedOrder,
-  'vehicle_brand_id' | 'legal_entity_id' | 'warranty_provider_ids'
+  'vehicle_brand_id' | 'legal_entity_id' | 'warranty_providers'
 >;
 
-/** The payer invoicing would pick, or why it would pick none. */
+/** The payer invoicing would propose, or why it would propose none. */
 function resolvePayer(
   bearer: CostBearer,
   order: PayerOrder,
   ctx: Pick<PayerContext, 'configuredPayers'>,
 ): ReturnType<typeof pickCostBearerPayer> | { issue: ImportRowIssue } {
-  const rows = ctx.configuredPayers.filter((row) => row.cost_bearer === bearer);
-  // A running warranty of the vehicle is billed before any setting, as invoicing does.
-  const [provider, ...others] = order.warranty_provider_ids ?? [];
-  const legalEntityId = order.legal_entity_id ?? null;
-  if (provider && others.length === 0) {
-    const named = rows.filter((row) => row.payer_customer_id === provider);
-    const [row] = mostExactPayerRows(
-      named,
-      order.vehicle_brand_id,
-      legalEntityId,
-    );
-    return {
-      payerCustomerId: provider,
-      laborHourlyRate: row ? laborRateOf(row.labor_price_group) : null,
-    };
-  }
+  const providers = order.warranty_providers ?? [];
   try {
-    return pickCostBearerPayer(
-      rows,
-      bearer,
-      order.vehicle_brand_id,
-      legalEntityId,
-    );
+    return proposePayer(bearer, {
+      rows: ctx.configuredPayers.filter((row) => row.cost_bearer === bearer),
+      providers: [...new Set(providers.map((party) => party.customer_id))],
+      brandId: order.vehicle_brand_id,
+      legalEntityId: order.legal_entity_id ?? null,
+      ownRates: new Map(
+        providers.map((party) => [
+          party.customer_id,
+          laborRateOf(party.customer?.labor_price_group ?? null),
+        ]),
+      ),
+    });
   } catch (error) {
     if (!(error instanceof ConflictException)) throw error;
     const { code } = error.getResponse() as { code: string };

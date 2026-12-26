@@ -3033,6 +3033,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DRAFT_PAYER_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "INVOICE_DRAFT_STALE": {
       "public": true,
       "params": []

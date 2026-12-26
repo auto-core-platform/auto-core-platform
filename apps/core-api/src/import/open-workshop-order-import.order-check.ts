@@ -33,7 +33,10 @@ import {
   usesReservedKeyPrefix,
   type OpenOrderLinePayload,
 } from './open-workshop-order-import.types.js';
-import { runningWarrantyWhere } from '../invoices/warranty-payer.helpers.js';
+import {
+  customerRateSelect,
+  runningWarrantyWhere,
+} from '../invoices/warranty-payer.helpers.js';
 
 const TYPE = ImportEntityType.OPEN_WORKSHOP_ORDER;
 const ROW_PAGE = 1_000;
@@ -41,42 +44,48 @@ const MAX_LISTED = 200;
 
 type Scope = { tenantId: string; jobId: string; sourceSystem: string };
 
-const ORDER_SELECT = {
-  id: true,
-  order_number: true,
-  vehicle: {
-    select: {
-      make_brand_id: true,
-      parties: {
-        where: runningWarrantyWhere(),
-        select: { customer_id: true },
-      },
-    },
-  },
-  site: { select: { legal_entity_id: true } },
-  tasks: {
-    select: {
-      cost_bearer: true,
-      line_items: {
-        select: {
-          id: true,
-          description: true,
-          type: true,
-          quantity: true,
-          unit_price: true,
-          cost_bearer: true,
-          customer_share_pct: true,
-          package_group_id: true,
-          part_execution_status: true,
-          createdAt: true,
+/** Built per read: the running warranties and the price rates are those of today. */
+function orderSelect() {
+  return {
+    id: true,
+    order_number: true,
+    vehicle: {
+      select: {
+        make_brand_id: true,
+        parties: {
+          where: runningWarrantyWhere(),
+          select: {
+            customer_id: true,
+            customer: { select: customerRateSelect() },
+          },
         },
       },
     },
-  },
-} satisfies Prisma.WorkshopOrderSelect;
+    site: { select: { legal_entity_id: true } },
+    tasks: {
+      select: {
+        cost_bearer: true,
+        line_items: {
+          select: {
+            id: true,
+            description: true,
+            type: true,
+            quantity: true,
+            unit_price: true,
+            cost_bearer: true,
+            customer_share_pct: true,
+            package_group_id: true,
+            part_execution_status: true,
+            createdAt: true,
+          },
+        },
+      },
+    },
+  } satisfies Prisma.WorkshopOrderSelect;
+}
 
 type StoredOrder = Prisma.WorkshopOrderGetPayload<{
-  select: typeof ORDER_SELECT;
+  select: ReturnType<typeof orderSelect>;
 }>;
 
 /** One order while its lines are added up. */
@@ -106,11 +115,7 @@ class OrderSum {
       {
         vehicle_brand_id: this.order.vehicle.make_brand_id,
         legal_entity_id: this.order.site?.legal_entity_id ?? null,
-        warranty_provider_ids: [
-          ...new Set(
-            this.order.vehicle.parties?.map((party) => party.customer_id),
-          ),
-        ],
+        warranty_providers: this.order.vehicle.parties,
       },
       this.payers,
     );
@@ -157,7 +162,7 @@ async function loadOpenOrders(prisma: PrismaService, scope: Scope) {
           },
         ],
       },
-      select: ORDER_SELECT,
+      select: orderSelect(),
     });
     for (const order of orders) sums.set(order.id, new OrderSum(order, payers));
   }

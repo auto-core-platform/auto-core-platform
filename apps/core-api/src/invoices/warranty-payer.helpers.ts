@@ -65,6 +65,19 @@ async function runningWarrantyProviders(
   return [...new Set(parties.map((party) => party.customer_id))];
 }
 
+/** What the price group of a payer is read from, as valid today. */
+export function customerRateSelect() {
+  return {
+    labor_price_group: {
+      select: {
+        hourly_rate: true,
+        is_active: true,
+        rates: validRateSelect(toIsoDate(new Date())),
+      },
+    },
+  };
+}
+
 /** The price group of chosen payers that no setting names: the customer's own. */
 async function customerLaborRates(
   tx: Prisma.TransactionClient,
@@ -74,20 +87,65 @@ async function customerLaborRates(
   if (customerIds.length === 0) return new Map();
   const customers = await tx.customer.findMany({
     where: { tenant_id: tenantId, id: { in: customerIds } },
-    select: {
-      id: true,
-      labor_price_group: {
-        select: {
-          hourly_rate: true,
-          is_active: true,
-          rates: validRateSelect(toIsoDate(new Date())),
-        },
-      },
-    },
+    select: { id: true, ...customerRateSelect() },
   });
   return new Map(
     customers.map((row) => [row.id, laborRateOf(row.labor_price_group)]),
   );
+}
+
+/** Whose settings and warranties count, for one cost bearer of one order. */
+export interface PayerRules {
+  /** The settings of the cost bearer. */
+  rows: PayerRow[];
+  /** Customers of the warranties running on the vehicle. */
+  providers: string[];
+  brandId: number | null;
+  legalEntityId: string | null;
+  /** Price group of the customer records, for payers no setting names. */
+  ownRates: Map<string, Prisma.Decimal | null>;
+}
+
+/** The setting that names this payer gives the price group, else the customer record. */
+function payerRate(rules: PayerRules, payerId: string): Prisma.Decimal | null {
+  const [named] = mostExactPayerRows(
+    rules.rows.filter((row) => row.payer_customer_id === payerId),
+    rules.brandId,
+    rules.legalEntityId,
+  );
+  return named
+    ? laborRateOf(named.labor_price_group)
+    : (rules.ownRates.get(payerId) ?? null);
+}
+
+/** The proposal: the running warranty of the vehicle, else the setting. Invoicing and import share it. */
+export function proposePayer(
+  bearer: CostBearer,
+  rules: PayerRules,
+): PayerProposal {
+  if (rules.providers.length > 1) {
+    throw new ConflictException({
+      code: 'COST_BEARER_PAYER_AMBIGUOUS',
+      message: `Several warranties run on the vehicle: choose the payer for cost bearer ${bearer} on the task.`,
+    });
+  }
+  const [provider] = rules.providers;
+  if (provider) {
+    return {
+      payerCustomerId: provider,
+      laborHourlyRate: payerRate(rules, provider),
+      source: 'VEHICLE_WARRANTY',
+    };
+  }
+  return {
+    ...pickCostBearerPayer(
+      rules.rows,
+      bearer,
+      rules.brandId,
+      rules.legalEntityId,
+    ),
+    source: 'SETTING',
+  };
 }
 
 /**
@@ -118,46 +176,14 @@ export async function loadPayerBook(
   const ownRates = await customerLaborRates(tx, scope.tenantId, [
     ...new Set([...chosenPayerIds, ...providers]),
   ]);
-  const rowsOf = (bearer: CostBearer) =>
-    rows.filter((row) => row.cost_bearer === bearer);
-
-  /** The setting that names this payer gives the price group, else the customer record. */
-  const rateFor = (bearer: CostBearer, payerId: string) => {
-    const [named] = mostExactPayerRows(
-      rowsOf(bearer).filter((row) => row.payer_customer_id === payerId),
-      scope.brandId,
-      legalEntityId,
-    );
-    return named
-      ? laborRateOf(named.labor_price_group)
-      : (ownRates.get(payerId) ?? null);
-  };
-
-  const propose = (bearer: CostBearer): PayerProposal => {
-    if (providers.length > 1) {
-      throw new ConflictException({
-        code: 'COST_BEARER_PAYER_AMBIGUOUS',
-        message: `Several warranties run on the vehicle: choose the payer for cost bearer ${bearer} on the task.`,
-      });
-    }
-    const [provider] = providers;
-    if (provider) {
-      return {
-        payerCustomerId: provider,
-        laborHourlyRate: rateFor(bearer, provider),
-        source: 'VEHICLE_WARRANTY',
-      };
-    }
-    return {
-      ...pickCostBearerPayer(
-        rowsOf(bearer),
-        bearer,
-        scope.brandId,
-        legalEntityId,
-      ),
-      source: 'SETTING',
-    };
-  };
+  const rulesOf = (bearer: CostBearer): PayerRules => ({
+    rows: rows.filter((row) => row.cost_bearer === bearer),
+    providers,
+    brandId: scope.brandId,
+    legalEntityId,
+    ownRates,
+  });
+  const propose = (bearer: CostBearer) => proposePayer(bearer, rulesOf(bearer));
 
   const resolve = (
     bearer: CostBearer,
@@ -166,7 +192,7 @@ export async function loadPayerBook(
     if (chosenPayerId) {
       return {
         payerCustomerId: chosenPayerId,
-        laborHourlyRate: rateFor(bearer, chosenPayerId),
+        laborHourlyRate: payerRate(rulesOf(bearer), chosenPayerId),
         chosen: true,
       };
     }
