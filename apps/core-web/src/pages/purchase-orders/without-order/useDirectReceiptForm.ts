@@ -7,6 +7,7 @@ import type { Vendor } from '@/api/types'
 import { todayInputValue } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
+import { useOtherBrandConfirm } from '@/features/vendor-brand/use-other-brand-confirm'
 import { useReceiveWarehouse } from '../receive-warehouse'
 import { rememberVendorId } from '../recent-vendors'
 import { blockReason, toPayload, type DraftJob, type DraftLine, type LineChoices } from './direct-receipt-form'
@@ -14,7 +15,8 @@ import { blockReason, toPayload, type DraftJob, type DraftLine, type LineChoices
 export function useDirectReceiptForm() {
   const { t } = useTranslation('finance')
   const navigate = useNavigate()
-  const [vendorId, setVendorId] = useState('')
+  const [supplier, setSupplier] = useState({ id: '', hasBrands: false })
+  const vendorId = supplier.id
   const [deliveryNoteNumber, setDeliveryNoteNumber] = useState('')
   const [receivedOn, setReceivedOn] = useState(() => todayInputValue())
   const [job, setJob] = useState<DraftJob | null>(null)
@@ -23,6 +25,7 @@ export function useDirectReceiptForm() {
   const warehouse = useReceiveWarehouse(true)
   const check = useCheckDirectReceipt()
   const create = useCreateDirectReceipt()
+  const otherBrand = useOtherBrandConfirm()
   // One key per content: a retry after a lost answer is booked once, a changed receipt is a new one.
   const sent = useRef<{ content: string; key: string } | null>(null)
 
@@ -35,8 +38,8 @@ export function useDirectReceiptForm() {
 
   const showError = (error: unknown) => toast.error(getErrorMessage(error, t('purchaseOrders.withoutOrder.failed')))
 
-  const book = (choices: LineChoices) => {
-    const payload = toPayload({
+  const book = (choices: LineChoices, confirmOtherBrands?: boolean) => {
+    const draft = toPayload({
       vendorId,
       deliveryNoteNumber,
       receivedOn,
@@ -45,6 +48,7 @@ export function useDirectReceiptForm() {
       lines,
       choices,
     })
+    const payload = { ...draft, confirmOtherBrands }
     const content = JSON.stringify(payload)
     if (sent.current?.content !== content) sent.current = { content, key: generateId() }
     create.mutate(
@@ -56,7 +60,7 @@ export function useDirectReceiptForm() {
         },
         onError: (error) => {
           setMatch(null)
-          showError(error)
+          if (!otherBrand.ask(error, () => book(choices, true))) showError(error)
         },
       },
     )
@@ -82,7 +86,7 @@ export function useDirectReceiptForm() {
     pickVendor: (vendor: Vendor) => {
       rememberVendorId(vendor.id)
       if (vendor.id !== vendorId) setLines([])
-      setVendorId(vendor.id)
+      setSupplier({ id: vendor.id, hasBrands: Boolean(vendor.supportedBrands?.length) })
     },
     deliveryNoteNumber,
     setDeliveryNoteNumber,
@@ -97,6 +101,8 @@ export function useDirectReceiptForm() {
     removeLine: (catalogItemId: string) =>
       setLines((current) => current.filter((l) => l.catalogItemId !== catalogItemId)),
     warehouse,
+    otherBrand,
+    vendorHasBrands: supplier.hasBrands,
     reason,
     isBusy: check.isPending || create.isPending,
     submit,

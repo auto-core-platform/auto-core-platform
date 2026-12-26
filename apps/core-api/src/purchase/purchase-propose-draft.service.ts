@@ -21,6 +21,7 @@ import {
   proposePurchaseOrderInputSchema,
   type ProposePurchaseOrderInput,
 } from './purchase-propose-draft.schema.js';
+import { assertOtherBrandsConfirmed } from './vendor-brand.js';
 
 export const PURCHASE_PROPOSE_DISCLAIMER =
   'Preview amounts and unit costs are built from tenant catalog and supplier article data only; supplier CSV price lists do not guarantee part fitment.';
@@ -99,6 +100,7 @@ export class PurchaseProposeDraftService {
         {
           vendorId: parsed.vendor_id,
           items: dtoItems,
+          confirmOtherBrands: parsed.confirm_other_brands,
         },
       );
 
@@ -268,17 +270,6 @@ export class PurchaseProposeDraftService {
           'Catalog item for the reservation slice is not available.',
         );
       }
-      if (
-        catalogItem.brand &&
-        !vendor.supportedBrands.some(
-          (brand) => brand.id === catalogItem.brand_id,
-        )
-      ) {
-        throw new UnprocessableEntityException(
-          `Vendor ${vendor.name} does not support brand ${catalogItem.brand.name}.`,
-        );
-      }
-
       const resolved = resolvePurchaseLineCost(
         catalogItem,
         vendorArticleByCatalogId.get(catalogItem.id),
@@ -305,6 +296,12 @@ export class PurchaseProposeDraftService {
         cost_source: resolved.source,
       });
     }
+
+    assertOtherBrandsConfirmed(
+      vendor,
+      catalogItems,
+      parsed.confirm_other_brands,
+    );
 
     const totalsNet = previewLines
       .reduce(

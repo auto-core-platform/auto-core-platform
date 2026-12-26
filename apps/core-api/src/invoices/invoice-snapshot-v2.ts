@@ -165,6 +165,8 @@ export type InvoiceSnapshotV2Margin = {
   cost_basis: string;
   /** Einkaufspreis the margin VAT deducts (`vehicle-margin-v2`); absent on v1 documents. */
   purchase_price?: string;
+  /** AUT-4240: AT swap, the part of `total_gross` that is not consideration. */
+  trade_in_excess?: string;
   margin_tax: string;
   tax_rate: string;
   calculation_profile: string;

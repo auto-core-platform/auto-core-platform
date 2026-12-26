@@ -487,4 +487,42 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
       await check({ catalogItemIds: [part.id] }, bearer).expect(403);
     }
   });
+
+  it('WHEN the supplier lacks the brand of the part THEN the receipt warns and books once confirmed (AUT-4351)', async () => {
+    const [assigned, other] = await Promise.all(
+      ['Assigned 4351', 'Other 4351'].map((name) =>
+        prisma.brand.create({
+          data: {
+            tenant_id: tenantId,
+            name,
+            normalized_name: name.toLowerCase(),
+            isPartManufacturer: true,
+          },
+        }),
+      ),
+    );
+    const restricted = await prisma.vendor.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Brand wholesaler',
+        email: 'brand@vendor.test',
+        account_number: 'AUT4351',
+        supportedBrands: { connect: { id: assigned.id } },
+      },
+    });
+    const part = await createPart();
+    await prisma.catalogItem.update({
+      where: { id: part.id },
+      data: { brand_id: other.id },
+    });
+    const body = {
+      vendorId: restricted.id,
+      deliveryNoteNumber: 'LS-4351',
+      lines: [{ catalogItemId: part.id, quantity: 1 }],
+    };
+
+    const warned = await receipt(body).expect(400);
+    expect(warned.body.code).toBe('VENDOR_BRAND_NOT_SUPPORTED');
+    await receipt({ ...body, confirmOtherBrands: true }).expect(201);
+  });
 });

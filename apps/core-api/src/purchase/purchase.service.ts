@@ -77,7 +77,11 @@ export class PurchaseService {
     return this.proposeDraft.buildExecutionContext();
   }
 
-  async createPurchaseOrder(vendorId: string, items: PurchaseOrderItemInput[]) {
+  async createPurchaseOrder(
+    vendorId: string,
+    items: PurchaseOrderItemInput[],
+    confirmOtherBrands?: boolean,
+  ) {
     const scope = await this.getScope();
     return helpers.executeCreatePurchaseOrder(
       this.prisma,
@@ -85,6 +89,7 @@ export class PurchaseService {
       scope[1],
       vendorId,
       items,
+      confirmOtherBrands,
     );
   }
 
@@ -128,6 +133,7 @@ export class PurchaseService {
   async addItemsToPurchaseOrder(
     orderId: string,
     items: { catalogItemId: string; quantity: number; unitCost?: number }[],
+    confirmOtherBrands?: boolean,
   ) {
     const [tenantId, siteId] = await this.getScope();
     return helpers.executeAddItemsToPurchaseOrder(
@@ -136,6 +142,7 @@ export class PurchaseService {
       siteId,
       orderId,
       items,
+      confirmOtherBrands,
     );
   }
 

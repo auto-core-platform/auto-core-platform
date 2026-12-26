@@ -9,7 +9,7 @@ export function buildVendorHeaderParts(
   const account = vendor.account_number?.trim()
   if (account) parts.push(t('vendors.detail.header.account', { ns: 'finance', number: account }))
   const brands = (vendor.supportedBrands ?? []).map((b) => b.name).filter(Boolean)
-  if (brands.length > 0) parts.push(brands.join(', '))
+  parts.push(brands.length > 0 ? brands.join(', ') : t('vendors.detail.header.noBrands', { ns: 'finance' }))
   return parts
 }
 
@@ -17,6 +17,5 @@ export function buildVendorHeaderParts(
 export function VendorHeaderSummary({ vendor }: { vendor: VendorDetailResponse }) {
   const { t } = useTranslation(['finance'])
   const parts = buildVendorHeaderParts(vendor, t as unknown as (key: string, options?: Record<string, unknown>) => string)
-  if (parts.length === 0) return null
   return <span data-testid='vendor-header-summary'>{parts.join(' · ')}</span>
 }

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { resolveLocalesRoot } from '../common/i18n/locales-root.js';
 import {
   identityMapping,
   ORDER_HEADERS,
@@ -137,6 +140,20 @@ describe('planOpenOrderRow', () => {
       'IMPORT_ORDER_VEHICLE_MISSING',
     ]);
   });
+
+  it.each([
+    ['de', 'als Kundenauftrag mit Arbeitspositionen'],
+    ['en', 'as a sales order with labor lines'],
+  ])(
+    'WHEN an order names no vehicle THEN the %s text points to the sales order (AUT-4369)',
+    (language, hint) => {
+      const file = join(resolveLocalesRoot(process.cwd()), language, 'errors.json');
+      const { codes } = JSON.parse(readFileSync(file, 'utf8')) as {
+        codes: Record<string, string>;
+      };
+      expect(codes.IMPORT_ORDER_VEHICLE_MISSING).toContain(hint);
+    },
+  );
 
   it('AUT-4623: names the payer ACP would take when the file names none', () => {
     const storedPayers = {

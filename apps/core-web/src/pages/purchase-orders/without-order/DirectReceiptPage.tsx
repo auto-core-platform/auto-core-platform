@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { OtherBrandDialog } from '@/features/vendor-brand/OtherBrandDialog'
 import { todayInputValue } from '@/lib/date-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
@@ -103,6 +104,7 @@ export default function DirectReceiptPage() {
         </Button>
         <DisabledReason id="direct-submit-reason" reason={reason} />
       </div>
+      <OtherBrandDialog brand={form.otherBrand} actionId={ENTITY_ACTION_IDS.purchaseOrderReceiveWithoutOrder} />
       {form.match ? (
         <DirectReceiptMatchDialog
           match={form.match}

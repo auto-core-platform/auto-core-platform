@@ -432,6 +432,7 @@ export const MIGRATION_CSV_FILE_SPECS: Record<
       enumCol('origin', true, ['SOURCE', 'PRIOR_SYSTEM']),
       col('doc_no', true),
       col('doc_date', true),
+      { ...col('due_date', false), omittable: true },
       col('order_no', false),
       col('legal_entity_code', true),
       col('site_code', false),

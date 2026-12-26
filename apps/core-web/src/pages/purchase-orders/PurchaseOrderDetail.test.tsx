@@ -1168,7 +1168,7 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
     })
 
-    it('shows parts of other brands greyed out with the vendor that supplies them', async () => {
+    it('offers parts of other brands with the vendor that supplies them (AUT-4351)', async () => {
       renderPage()
       await typeSearch('oth')
       expect(inventoryApi.useInventory).toHaveBeenCalledWith(
@@ -1177,18 +1177,34 @@ describe('PurchaseOrderDetail behavior', () => {
       )
       const other = screen.getByTestId('po-other-brand-suggestion')
       expect(within(other).getByText('OTH-009')).toBeInTheDocument()
-      expect(screen.getByText(/^Nicht bei /)).toBeInTheDocument()
+      expect(screen.getByText(detail.otherBrandsGroup)).toBeInTheDocument()
       expect(other).toHaveTextContent(/Bestellbar bei Other Supplies/)
       fireEvent.click(other)
-      expect(screen.getByText('Bestand: 4')).toBeInTheDocument()
-      expect(qtyInput()).toBeDisabled()
+      expect(qtyInput()).toBeEnabled()
+    })
+
+    it('warns before adding a part of another brand and adds it once confirmed (AUT-4351)', async () => {
+      addMutate.mockImplementation((input: { confirmOtherBrands?: boolean }, options: { onError: (error: Error) => void }) => {
+        if (!input.confirmOtherBrands) options.onError(Object.assign(new Error('refused'), {
+        status: 400,
+        data: { code: 'VENDOR_BRAND_NOT_SUPPORTED', vendorName: 'Bosch Automotive', brandName: 'Other', itemNo: 'OTH-009' },
+      }))
+      })
+      renderPage()
+      await typeSearch('oth')
+      fireEvent.click(screen.getByTestId('po-other-brand-suggestion'))
+      fireEvent.click(addButton())
+      const dialog = screen.getByRole('alertdialog')
+      expect(dialog).toHaveTextContent(/Bosch Automotive.*Other.*OTH-009/)
+      fireEvent.click(within(dialog).getByRole('button', { name: deFinance.otherBrand.confirm }))
+      expect(addMutate).toHaveBeenLastCalledWith(expect.objectContaining({ orderId: 'po-1', confirmOtherBrands: true }), expect.any(Object))
     })
 
     it('says so when no vendor supplies the other brand', async () => {
       setInventory([boschPart], [{ ...otherBrandPart, brand_vendors: [] }])
       renderPage()
       await typeSearch('oth')
-      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent(/Kein Lieferant für Other/)
+      expect(screen.getByTestId('po-other-brand-suggestion')).toHaveTextContent('Marke Other nicht hinterlegt')
     })
 
     it('shows the first supplier and the count of further suppliers of the other brand', async () => {
@@ -1240,7 +1256,7 @@ describe('PurchaseOrderDetail behavior', () => {
     })
 
     it('shows the no-brands hint with link above the parts when the vendor has no brands (AUT-2583)', async () => {
-      setInventory([], [otherBrandPart])
+      setInventory([boschPart], [otherBrandPart])
       setPo({ ...draftPurchaseOrder, vendor: { ...draftPurchaseOrder.vendor, supportedBrands: [] } })
       renderPage()
       await typeSearch('oth')
@@ -1251,7 +1267,10 @@ describe('PurchaseOrderDetail behavior', () => {
         `/vendors/${draftPurchaseOrder.vendor_id}?tab=brands`,
       )
       expect(screen.getAllByTestId('po-no-vendor-brands-hint')).toHaveLength(1)
-      expect(screen.getByTestId('po-other-brand-suggestion')).toBeInTheDocument()
+      // AUT-4351: not restricted, so every part is searched and none is an "other brand".
+      expect(inventoryApi.useInventory).toHaveBeenCalledWith({ search: 'oth', pageSize: 20, vendorId: undefined }, { enabled: true })
+      expect(screen.getByText('BRK-002')).toBeInTheDocument()
+      expect(screen.queryByTestId('po-other-brand-suggestion')).not.toBeInTheDocument()
     })
 
     it('shows the hint with link in the empty state when the vendor has no brands (AUT-2583)', async () => {

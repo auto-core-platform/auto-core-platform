@@ -14,6 +14,7 @@ type DocumentRow = {
   doc_no: string;
   doc_date: Date;
   corrected_doc_no?: string | null;
+  due_date?: Date | null;
   order_no: string | null;
   customer_id: string | null;
   bill_to_customer_id?: string | null;
@@ -142,6 +143,7 @@ export function toLegacyDetail(
     ...toLegacySummary(row),
     bill_to_customer_id: row.bill_to_customer_id ?? null,
     corrected_doc_no: row.corrected_doc_no ?? null,
+    due_date: row.due_date ? day(row.due_date) : null,
     source_system: row.source_system ?? '',
     payload_sha256: row.payload_sha256 ?? '',
     file_sha256: row.file_sha256 ?? null,

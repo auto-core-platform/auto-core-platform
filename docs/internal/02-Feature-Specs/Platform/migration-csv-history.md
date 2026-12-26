@@ -32,6 +32,7 @@ Unknown historical customer/bill-to/vehicle references are retained as opaque va
 | origin | R enum | SOURCE or PRIOR_SYSTEM; latter means the source had itself imported older history. |
 | doc_no | R text | Original number, including leading zeroes; no ACP sequence. A condensed summary without a source number uses a stable explicit `summary:<external_id>` display reference, not a fabricated invoice number. |
 | doc_date | R date | Original business date, <= cutover_date; never extraction date substituted for missing evidence. Missing date is error. |
+| due_date | O date | INVOICE and CREDIT_MEMO only; on other types a value is a row error. The due date the source states, blank = unknown; never calculated from doc_date or payment terms. The column may be left out entirely (files written before AUT-4370); when present it stands here. |
 | order_no | O text | Original order number. |
 | legal_entity_code | R code | Verified historical seller. |
 | site_code | O code | Explicit historical ownership, no inferred current site. |
@@ -130,9 +131,9 @@ The main schema's `counts_by_type` counts physical logical rows per CSV. Additio
 These short examples have every header except the optional `corrected_doc_no`. Codes SELLER_A, S1, C001 and V001 are synthetic preconfigured references; `asset_example.pdf` must have a real manifest entry/hash if used in a complete fixture. Here pdf_asset_name is blank, honestly recording a missing PDF.
 
 ```csv
-external_id,doc_type,origin,doc_no,doc_date,order_no,legal_entity_code,site_code,customer_external_id,bill_to_customer_external_id,vehicle_external_id,vin_snapshot,mileage,currency,net_total,vat_total,gross_total,vat_breakdown,detail_level,summary_text,pdf_asset_name,legal_hold
-H001,INVOICE,SOURCE,OLD-001,2026-09-30,,SELLER_A,S1,C001,,V001,,10000,EUR,100.00,20.00,120.00,"[{""tax_code"":""VAT20"",""vat_rate"":""20.00"",""vat_note"":null,""net"":""100.00"",""vat"":""20.00"",""gross"":""120.00""}]",LINES,,,false
-H002,CREDIT_MEMO,PRIOR_SYSTEM,OLD-C01,2026-09-30,,SELLER_A,S1,C001,,,,,EUR,10.00,2.00,12.00,"[{""tax_code"":""VAT20"",""vat_rate"":""20.00"",""vat_note"":null,""net"":""10.00"",""vat"":""2.00"",""gross"":""12.00""}]",SUMMARY,Original credit summary,,false
+external_id,doc_type,origin,doc_no,doc_date,due_date,order_no,legal_entity_code,site_code,customer_external_id,bill_to_customer_external_id,vehicle_external_id,vin_snapshot,mileage,currency,net_total,vat_total,gross_total,vat_breakdown,detail_level,summary_text,pdf_asset_name,legal_hold
+H001,INVOICE,SOURCE,OLD-001,2026-09-30,2026-10-14,,SELLER_A,S1,C001,,V001,,10000,EUR,100.00,20.00,120.00,"[{""tax_code"":""VAT20"",""vat_rate"":""20.00"",""vat_note"":null,""net"":""100.00"",""vat"":""20.00"",""gross"":""120.00""}]",LINES,,,false
+H002,CREDIT_MEMO,PRIOR_SYSTEM,OLD-C01,2026-09-30,,,SELLER_A,S1,C001,,,,,EUR,10.00,2.00,12.00,"[{""tax_code"":""VAT20"",""vat_rate"":""20.00"",""vat_note"":null,""net"":""10.00"",""vat"":""2.00"",""gross"":""12.00""}]",SUMMARY,Original credit summary,,false
 ```
 
 ```csv

@@ -27,6 +27,35 @@ describe('invoice-line-items.helpers', () => {
     prisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
   });
 
+  describe('AUT-4369: revenue group of lines without a part on a draft edit', () => {
+    const stored = {
+      description: 'Felge richten',
+      unit_price: new Prisma.Decimal(90),
+      catalog_item_id: null,
+      revenue_group_id: 4,
+      revenue_group_name: 'Arbeit',
+    };
+    const manual = { id: 9, name: 'Sonstiges' };
+    const build = async (description: string, unitPrice: number) =>
+      (
+        await buildFormattedInvoiceItems(
+          scoped,
+          'tenant-1',
+          [{ description, quantity: 1, unitPrice, taxRate: 20 }],
+          { existingItems: [stored], defaultRevenueGroup: manual },
+        )
+      ).formattedItems[0];
+
+    it.each([
+      ['unchanged', 'Felge richten', 90, 4],
+      ['repriced', 'Felge richten', 100, 4],
+      ['renamed', 'Felge richten und wuchten', 90, 4],
+      ['replaced by another line', 'Pfand', 5, 9],
+    ])('keeps or drops the group of a %s line', async (_case, description, price, id) => {
+      expect((await build(description, price)).revenue_group_id).toBe(id);
+    });
+  });
+
   it('rejects empty item lists', () => {
     expect(() => assertInvoiceHasItems([])).toThrow(BadRequestException);
   });

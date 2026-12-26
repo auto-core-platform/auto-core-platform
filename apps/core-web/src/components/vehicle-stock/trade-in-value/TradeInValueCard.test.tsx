@@ -188,6 +188,11 @@ describe('TradeInValueCard', () => {
     expect(screen.queryByRole('region', { name: 'Keine Einigung' })).toBeNull()
   })
 
+  it('says to credit and take back once the invoiced VAT holds the value', () => {
+    show({ blocked_code: 'VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT' })
+    expect(screen.getByTestId('trade-in-value-blocked').textContent).toContain('Rechnung gutschreiben')
+  })
+
   it('WHEN the member may only read THEN no control changes anything', () => {
     role.value = 'ACCOUNTING'
     show({ revaluations: [revaluation] })

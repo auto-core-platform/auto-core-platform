@@ -19,6 +19,7 @@ const OPEN: ValueBlockFacts = {
   saleStatus: VehicleSaleStatus.INVOICED,
   invoiceCredited: false,
   purchaseStatus: VehiclePurchaseStatus.RECEIVED,
+  hasActualValue: false,
   taxBasis: null,
   carGone: false,
 };
@@ -26,6 +27,16 @@ const OPEN: ValueBlockFacts = {
 describe('trade-in value rules (AUT-4602)', () => {
   it.each<[string, Partial<ValueBlockFacts>, string | null]>([
     ['an invoiced sale', {}, null],
+    [
+      'an invoice taxed on an actual value (AUT-4240)',
+      { hasActualValue: true },
+      'VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT',
+    ],
+    [
+      'a draft with an actual value',
+      { saleStatus: VehicleSaleStatus.DRAFT, hasActualValue: true },
+      null,
+    ],
     ['a draft', { saleStatus: VehicleSaleStatus.DRAFT }, null],
     ['a sold car', { carGone: true }, 'VEHICLE_TRADE_IN_CAR_SOLD'],
     [
