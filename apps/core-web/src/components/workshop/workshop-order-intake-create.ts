@@ -37,6 +37,8 @@ export type CreateOrderPayload = {
   /** The advisor's decision on the vehicle's appointment (AUT-1955). */
   scheduledOrderId?: string
   createSeparate?: boolean
+  /** Open orders the advisor was warned about and confirmed (AUT-4395). */
+  confirmedOpenOrderIds?: string[]
   /** Structured intake commitments (AUT-1962). */
   pickupPromisedAt?: string
   callbackPhone?: string
@@ -185,6 +187,8 @@ function reportIntakeCreateFailure(vehicle: ExistingVehicle, error: unknown, dep
     vehicleId: vehicle.id,
     tab: deps.activeTab,
     formSignature: deps.formSignature,
+    confirmedOpenOrderIds: deps.orderPayload.confirmedOpenOrderIds,
+    scheduledOrderId: deps.orderPayload.scheduledOrderId,
   })
   if (conflict && deps.isCurrentAttempt()) {
     deps.notify.onConflict(conflict)

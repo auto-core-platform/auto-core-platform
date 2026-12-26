@@ -12,7 +12,8 @@ type InlineEditMode = 'text' | 'textarea'
 
 type InlineEditProps = {
   value?: string | null
-  onSave: (nextValue: string) => Promise<void> | void
+  /** `startValue` is the value the edit began with, also when `value` changed while the editor was open. */
+  onSave: (nextValue: string, startValue: string) => Promise<void> | void
   /** Called when the editor opens, with the value the edit starts from. */
   onEditStart?: (value: string) => void
   /** Optional Zod schema to validate the draft value before committing. */
@@ -140,7 +141,7 @@ type InlineEditSessionOptions = {
   readOnly: boolean
   value?: string | null
   emptyText?: string
-  onSave: (nextValue: string) => Promise<void> | void
+  onSave: (nextValue: string, startValue: string) => Promise<void> | void
   onEditStart?: (value: string) => void
   schema?: ZodType<string>
   describeSaveError?: (error: unknown) => React.ReactNode
@@ -168,6 +169,7 @@ function useInlineEditSession({
   const skipBlurCommitRef = React.useRef(false)
   const savingRef = React.useRef(false)
   const failedDraftRef = React.useRef<string | null>(null)
+  const startValueRef = React.useRef(normalizedValue)
   const refocusAfterSaveRef = React.useRef(false)
 
   // A refused save re-enables the input only after the failed render; focus it then (AUT-2372).
@@ -229,7 +231,8 @@ function useInlineEditSession({
   const commitEdit = React.useCallback(async () => {
     // Disabling the input while saving blurs it; that blur must not send the same value a second time.
     if (savingRef.current) return false
-    if (draftValue === normalizedValue) {
+    // Unchanged against either: an untouched draft must not undo what arrived meanwhile.
+    if (draftValue === normalizedValue || draftValue === startValueRef.current) {
       setValidationError(null)
       closeEditor()
       return true
@@ -246,7 +249,7 @@ function useInlineEditSession({
     try {
       savingRef.current = true
       setIsSaving(true)
-      await onSave(draftValue)
+      await onSave(draftValue, startValueRef.current)
       closeEditor()
       return true
     } catch (error) {
@@ -275,6 +278,7 @@ function useInlineEditSession({
   const beginEdit = () => {
     if (readOnly) return
     failedDraftRef.current = null
+    startValueRef.current = normalizedValue
     setDraftValue(normalizedValue)
     skipBlurCommitRef.current = false
     setIsEditing(true)

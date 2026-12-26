@@ -19,6 +19,7 @@ import {
   toPaymentTermsText,
   validatePaymentTermsDays,
 } from './customer-payment-terms'
+import { toastCustomerSaved } from './customer-values'
 import { PaymentModeSelect } from './PaymentModeSelect'
 import { useCanEditPaymentTerms } from './use-can-edit-payment-terms'
 
@@ -101,7 +102,7 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit }: Paym
     }
     setLimitError(null)
     try {
-      await updateTerms.mutateAsync({
+      const result = await updateTerms.mutateAsync({
         id: customerId,
         data: {
           payment_terms_days: invalid ? (days ?? null) : toPaymentTermsDays(daysValue, true),
@@ -109,8 +110,14 @@ function usePaymentTermsForm({ customerId, days, text, mode, creditLimit }: Paym
           payment_mode: modeValue,
           credit_limit: toCreditLimit(limitValue, true),
         },
+        seen: {
+          payment_terms_days: days ?? null,
+          payment_terms_text: text ?? null,
+          payment_mode: mode ?? null,
+          credit_limit: creditLimit ?? null,
+        },
       })
-      toast.success(t('detail.updated'))
+      toastCustomerSaved(result, t('detail.updated'), t('conflict.kept'))
     } catch (err) {
       toast.error(getErrorMessage(err, t('detail.updateFailed')))
     }

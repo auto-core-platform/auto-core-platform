@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import type { WorkshopSearchResponse } from '@/api/types'
 import type { LegacyOpenItemOverdueCustomer } from '@/api/useLegacyOpenItems'
 import { PaymentHintBadge } from '@/components/customers/OverdueInvoicesHint'
-import { IntakeActiveOrderLine, IntakeVehicleAction, isScheduledOrder } from './IntakeVehicleOrder'
+import { IntakeActiveOrderLines, IntakeVehicleAction, isScheduledOrder } from './IntakeVehicleOrder'
 import { IntakeNoOwnerHint, type IntakeOwnerlessVehicle } from './IntakeAssignOwner'
 import { formatMakeModelYear, IntakeLastVisit, IntakePhoneLink, IntakePlate } from './IntakeVehicleFacts'
 
@@ -36,7 +36,7 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onA
             {t('intakeDashboard.vin', { vin: vehicle.vin?.trim() || tCommon('placeholders.missing') })}
           </div>
           <IntakeLastVisit visit={vehicle.last_visit} />
-          <IntakeActiveOrderLine order={vehicle.active_order} />
+          <IntakeActiveOrderLines orders={vehicle.active_orders} />
           {owner ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
               <span>{t('intakeDashboard.owner', { name: formatCustomerName(owner) })}</span>

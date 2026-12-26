@@ -1,6 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { formatViennaDateTime } from './vienna-date-time.js';
+import {
+  formatViennaDateTime,
+  siteDay,
+  siteDayDate,
+} from './vienna-date-time.js';
 
 describe('formatViennaDateTime', () => {
   it('uses TT.MM.JJJJ, HH:mm with a four-digit year', () => {
@@ -31,5 +35,23 @@ describe('formatViennaDateTime', () => {
     for (const file of files) {
       expect(readFileSync(file, 'utf8')).not.toMatch(/dateStyle:\s*'short'/);
     }
+  });
+});
+
+describe('siteDay (AUT-4469)', () => {
+  it.each([
+    ['winter, first of the month', '2026-01-31T23:30:00.000Z', '2026-02-01'],
+    ['summer, first of the month', '2026-06-30T22:30:00.000Z', '2026-07-01'],
+  ])('is the local day at 00:30 in %s', (_name, instant, day) => {
+    expect(siteDay(new Date(instant))).toBe(day);
+    expect(siteDayDate(new Date(instant)).toISOString()).toBe(
+      `${day}T00:00:00.000Z`,
+    );
+  });
+
+  it('follows the given time zone', () => {
+    expect(siteDay(new Date('2026-01-31T23:30:00.000Z'), 'UTC')).toBe(
+      '2026-01-31',
+    );
   });
 });

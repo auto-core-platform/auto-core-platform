@@ -1,5 +1,6 @@
 import type { Type } from '@nestjs/common';
 import { RegisterRecoveryService } from '../cash-register/payment/register-recovery.service.js';
+import { RegisterDutiesService } from '../cash-register/austria/register-duties.service.js';
 import { Autoscout24DmsDeactivationRetryService } from '../vehicle/listing-export/autoscout24-dms/autoscout24-dms-deactivation-retry.service.js';
 import { SignatureEvidenceRetentionService } from '../signature/signature-evidence-retention.service.js';
 import { SignatureReconcileService } from '../signature/signature-reconcile.service.js';
@@ -34,6 +35,7 @@ import type { CoreApiCronJobRunner } from './core-api-cron-job-runner.js';
 export const CORE_API_CRON_JOB_RUNNER_TYPES = {
   'autoscout24-dms-deactivation-retry': Autoscout24DmsDeactivationRetryService,
   'autosign-evidence-purge': SignatureEvidenceRetentionService,
+  'cash-register-duties': RegisterDutiesService,
   'autosign-signature-reconcile': SignatureReconcileService,
   'autosign-signature-sync': SignatureSyncService,
   'cash-movement-recovery': RegisterRecoveryService,

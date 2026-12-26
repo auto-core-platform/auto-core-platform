@@ -56,7 +56,7 @@ import type {
   ListBankTransactionsQueryDto,
 } from './bank-reconciliation.dto.js';
 import { BANK_FOLLOW_UP_WHERE } from './bank-follow-up.service.js';
-import { bankRefLookupKeys, dedupeBankEntries } from './bank-import-dedupe.js';
+import { bankRefLookupWhere, dedupeBankEntries } from './bank-import-dedupe.js';
 import { loadBankIgnoreInfo, type BankIgnoreInfo } from './bank-ignore-info.js';
 import {
   normalizeIban,
@@ -926,7 +926,7 @@ export class BankReconciliationService {
         tenant_id: tenantId,
         legal_entity_id: legalEntityId,
         receiving_iban: receivingIban,
-        bank_ref: { in: bankRefLookupKeys(entries) },
+        OR: bankRefLookupWhere(entries),
       },
       select: {
         bank_ref: true,
@@ -934,6 +934,8 @@ export class BankReconciliationService {
         is_credit: true,
         amount: true,
         currency: true,
+        remitter_name: true,
+        reference_text: true,
       },
     });
     return dedupeBankEntries(entries, existing).entries;

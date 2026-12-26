@@ -641,15 +641,26 @@ export function pickClosestScheduledOrder<
   })[0];
 }
 
+/** AUT-4395: an open order the user was warned about and confirmed no longer blocks a second one. */
+export function unconfirmedOrders(
+  confirmedOrderIds: readonly string[],
+): Prisma.WorkshopOrderWhereInput {
+  return confirmedOrderIds.length > 0
+    ? { id: { notIn: [...confirmedOrderIds] } }
+    : {};
+}
+
 export async function findLiveOrderForVehicle(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
   vehicleId: string,
   ignoreScheduled = false,
+  confirmedOrderIds: readonly string[] = [],
 ) {
   return tx.workshopOrder.findFirst({
     where: {
+      ...unconfirmedOrders(confirmedOrderIds),
       tenant_id: tenantId,
       site_id: siteId,
       vehicle_id: vehicleId,
@@ -799,16 +810,16 @@ export interface SearchActiveOrder {
 }
 
 /**
- * AUT-1954: one live order per vehicle (tenant + site scoped). A started order wins over a scheduled
- * one; among scheduled orders the closest appointment wins, as `tryPromoteScheduledOrder` does.
+ * AUT-1954, AUT-4395: all live orders per vehicle (tenant + site scoped), the leading one first. A started order
+ * comes before a scheduled one; among scheduled orders the closest appointment, as `tryPromoteScheduledOrder` does.
  */
 export async function findActiveOrdersByVehicle(
   prisma: PrismaService,
   tenantId: string,
   siteId: string,
   vehicleIds: string[],
-): Promise<Map<string, SearchActiveOrder>> {
-  const result = new Map<string, SearchActiveOrder>();
+): Promise<Map<string, SearchActiveOrder[]>> {
+  const result = new Map<string, SearchActiveOrder[]>();
   if (vehicleIds.length === 0) return result;
   const orders = await prisma.workshopOrder.findMany({
     where: {
@@ -833,11 +844,12 @@ export async function findActiveOrdersByVehicle(
       : Number.MAX_SAFE_INTEGER;
   const compare = (left: SearchActiveOrder, right: SearchActiveOrder) =>
     ACTIVE_ORDER_RANK[left.status] - ACTIVE_ORDER_RANK[right.status] ||
-    distance(left) - distance(right);
+    distance(left) - distance(right) ||
+    left.order_number.localeCompare(right.order_number);
   for (const { vehicle_id, ...order } of orders) {
-    const current = result.get(vehicle_id);
-    if (!current || compare(order, current) < 0) result.set(vehicle_id, order);
+    result.set(vehicle_id, [...(result.get(vehicle_id) ?? []), order]);
   }
+  result.forEach((list) => list.sort(compare));
   return result;
 }
 
@@ -879,16 +891,20 @@ function toLastVisitPayload(
   return visit ? { date: visit.at, odometer: visit.odometer } : null;
 }
 
-function toActiveOrderPayload(order: SearchActiveOrder | undefined) {
-  return order
-    ? {
-        id: order.id,
-        order_number: order.order_number,
-        status: order.status,
-        scheduled_start_at: order.scheduled_start_at,
-        updated_at: order.updatedAt,
-      }
-    : null;
+function toActiveOrderPayload(order: SearchActiveOrder) {
+  return {
+    id: order.id,
+    order_number: order.order_number,
+    status: order.status,
+    scheduled_start_at: order.scheduled_start_at,
+    updated_at: order.updatedAt,
+  };
+}
+
+/** `active_order` is the leading one, which the main action of a hit acts on. */
+function toActiveOrdersPayload(orders: SearchActiveOrder[] = []) {
+  const all = orders.map(toActiveOrderPayload);
+  return { active_order: all[0] ?? null, active_orders: all };
 }
 
 export async function executeSearchWorkshop(
@@ -946,14 +962,14 @@ export async function executeSearchWorkshop(
         customer: vehicle.customer
           ? omitCustomFields(vehicle.customer)
           : vehicle.customer,
-        active_order: toActiveOrderPayload(activeOrders.get(vehicle.id)),
+        ...toActiveOrdersPayload(activeOrders.get(vehicle.id)),
         last_visit: toLastVisitPayload(lastVisits.get(vehicle.id)),
       })),
       customers: customers.map((customer) => ({
         ...omitCustomFields(customer),
         vehicles: customer.vehicles?.map((vehicle) => ({
           ...omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
-          active_order: toActiveOrderPayload(activeOrders.get(vehicle.id)),
+          ...toActiveOrdersPayload(activeOrders.get(vehicle.id)),
           last_visit: toLastVisitPayload(lastVisits.get(vehicle.id)),
         })),
       })),

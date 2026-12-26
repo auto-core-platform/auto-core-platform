@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateCustomer } from '@/api/customers'
+import { toastCustomerSaved } from '@/components/customers/customer-values'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -25,7 +26,7 @@ type Props = {
     title_suffix?: string | null
     letter_salutation?: string | null
   }
-  onSaveText: (field: TextField, value: string) => Promise<void> | void
+  onSaveText: (field: TextField, value: string, startValue: string) => Promise<void> | void
   readOnly?: boolean
 }
 
@@ -34,8 +35,8 @@ export function CustomerSalutationSection({ customer, onSaveText, readOnly = fal
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
   const saveSalutation = (salutation: CustomerSalutationValue | null) =>
-    updateCustomer.mutateAsync({ id: customer.id, data: { salutation } }).then(
-      () => void toast.success(t('detail.updated')),
+    updateCustomer.mutateAsync({ id: customer.id, data: { salutation }, seen: { salutation: customer.salutation ?? null } }).then(
+      (result) => toastCustomerSaved(result, t('detail.updated'), t('conflict.kept')),
       () => void toast.error(t('detail.updateFailed')),
     )
   const textFields = [
@@ -88,7 +89,7 @@ export function CustomerSalutationSection({ customer, onSaveText, readOnly = fal
           <div className='text-xs text-muted-foreground mb-1'>{label}</div>
           <InlineEdit
             value={customer[name]}
-            onSave={(nextValue) => onSaveText(name, nextValue)}
+            onSave={(nextValue, startValue) => onSaveText(name, nextValue, startValue)}
             maxLength={CUSTOMER_FIELD_MAX_LENGTH[name]}
             placeholder={placeholder}
             emptyText={readOnly ? '—' : t('salutation.empty')}

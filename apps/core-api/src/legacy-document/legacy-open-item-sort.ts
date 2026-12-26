@@ -13,10 +13,6 @@ export type LegacyOpenItemSortField =
 export type LegacyOpenItemSortDirection =
   (typeof LEGACY_OPEN_ITEM_SORT_DIRECTIONS)[number];
 
-/** Order without a chosen column (NULLS LAST for due_date on PostgreSQL ascending). */
-export const DEFAULT_ORDER_BY: Prisma.LegacyDocumentOrderByWithRelationInput[] =
-  [{ due_date: 'asc' }, { doc_no: 'asc' }, { id: 'asc' }];
-
 export function remainingOrderBy(
   direction: LegacyOpenItemSortDirection,
 ): Prisma.LegacyDocumentOrderByWithRelationInput[] {

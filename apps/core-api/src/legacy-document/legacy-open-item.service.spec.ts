@@ -166,14 +166,16 @@ describe('LegacyOpenItemService.exportCsv', () => {
   it('exports every row once over several chunks in the list order, scoped to the tenant', async () => {
     const { service, findMany } = build();
     const lines: string[] = [];
-    for await (const line of service.exportCsv({}, 'de')) lines.push(line);
+    for await (const line of service.exportCsv({ sort: 'remaining' }, 'de')) {
+      lines.push(line);
+    }
     expect(lines).toHaveLength(total + 1);
     expect(new Set(lines.slice(1)).size).toBe(total);
     expect(findMany).toHaveBeenCalledTimes(3);
     for (const [args] of findMany.mock.calls) {
       expect(args.where?.tenant_id).toBe('t1');
       expect(args.orderBy).toEqual([
-        { due_date: 'asc' },
+        { remaining_amount: { sort: 'asc', nulls: 'last' } },
         { doc_no: 'asc' },
         { id: 'asc' },
       ]);
@@ -182,6 +184,55 @@ describe('LegacyOpenItemService.exportCsv', () => {
 });
 
 describe('LegacyOpenItemService.exportCsv sorted', () => {
+  it.each([undefined, 'dueDate'] as const)(
+    'orders by the earliest open instalment and exports that date (sort %s)',
+    async (sort) => {
+      const item = (doc_no: string, due: string, rates: string[]) => ({
+        id: doc_no,
+        doc_no,
+        doc_date: new Date('2019-12-01T00:00:00.000Z'),
+        due_date: new Date(`${due}T00:00:00.000Z`),
+        instalment_due_date: rates.length
+          ? new Date(`${rates[0]}T00:00:00.000Z`)
+          : null,
+        currency: 'EUR',
+        gross_total: new Prisma.Decimal(20),
+        remaining_amount: new Prisma.Decimal(20),
+        customer: null,
+        payload_json: {
+          instalments: rates.map((due_date) => ({
+            due_date,
+            remaining_amount: '10.00',
+          })),
+        },
+      });
+      const rows = [
+        item('PLAIN', '2020-02-01', []),
+        item('RATES', '2099-01-01', ['2020-01-01', '2099-01-01']),
+      ];
+      const service = new LegacyOpenItemService(
+        {
+          legacyDocument: {
+            findMany: jest.fn(() => Promise.resolve(rows)),
+            groupBy: jest.fn(() =>
+              Promise.resolve([{ legal_entity_id: 'le-1' }]),
+            ),
+          },
+        } as never,
+        { getTenantId: () => Promise.resolve('t1') } as never,
+      );
+      const lines: string[] = [];
+      for await (const line of service.exportCsv({ sort }, 'en')) {
+        lines.push(line);
+      }
+      const cells = lines.slice(1).map((line) => line.split(';'));
+      expect(cells.map((row) => [row[2], row[4]])).toEqual([
+        ['RATES', '2020-01-01'],
+        ['PLAIN', '2020-02-01'],
+      ]);
+    },
+  );
+
   it('reads the sort keys and each chunk inside the tenant and keeps the chosen order', async () => {
     const rows = ['2020-02-01', '2020-01-01'].map((due, index) => ({
       id: `id-${index}`,
@@ -483,6 +534,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
           groupBy,
           aggregate,
           findMany,
+          count: () => Promise.resolve(0),
           findFirst: () =>
             Promise.resolve({ payload_json: { balance_as_of: '2000-01-31' } }),
         },
@@ -548,6 +600,7 @@ describe('LegacyOpenItemService.customerTotals', () => {
       total: 2,
       totals: { remaining_amount: '20.00', overdue_amount: '10.00' },
       aging: { buckets: expect.any(Array) },
+      no_due_date_count: 0,
     });
     for (const mock of [groupBy, aggregate, findMany, customers]) {
       expect(JSON.stringify(mock.mock.calls[0][0].where)).toContain(
@@ -624,12 +677,62 @@ describe('LegacyOpenItemService.list', () => {
 
     await service.list({ search: 'Pölzll' }, { page: 1, pageSize: 50 });
 
-    // The page, the overdue sum and the four age groups.
-    expect(findMany).toHaveBeenCalledTimes(6);
+    // The sort keys, the page, the overdue sum and the four age groups.
+    expect(findMany).toHaveBeenCalledTimes(7);
     for (const [args] of findMany.mock.calls) {
       expect(JSON.stringify(args.where)).toContain(
         '{"customer_id":{"in":["c1"]}}',
       );
     }
+  });
+});
+
+describe('LegacyOpenItemService without due date (AUT-2990)', () => {
+  type Args = { where: Record<string, unknown> };
+
+  function build() {
+    const count = jest.fn((_args: Args) => Promise.resolve(3));
+    const findMany = jest.fn((_args: Args) => Promise.resolve([]));
+    const service = new LegacyOpenItemService(
+      {
+        legacyDocument: {
+          findMany,
+          findFirst: () => Promise.resolve(null),
+          count,
+          aggregate: () => Promise.resolve({ _sum: {} }),
+          groupBy: () => Promise.resolve([]),
+        },
+        legalEntity: { findMany: () => Promise.resolve([]) },
+        migrationRun: { count: () => Promise.resolve(0) },
+      } as never,
+      { getTenantId: () => Promise.resolve('t1') } as never,
+    );
+    return { service, count, findMany };
+  }
+
+  const NO_DUE_DATE = {
+    tenant_id: 't1',
+    remaining_amount: { gt: new Prisma.Decimal(0) },
+    due_date: null,
+    instalment_due_date: null,
+  };
+
+  it('counts them per tenant, ignoring the overdue switch and the own filter', async () => {
+    const { service, count } = build();
+    const result = await service.list(
+      { overdue: true, noDueDate: true },
+      { page: 1, pageSize: 50 },
+    );
+    expect(result.no_due_date_count).toBe(3);
+    // The first count is the list total, the second one the filter's figure.
+    const figure = count.mock.calls[1][0].where;
+    expect(figure).toMatchObject(NO_DUE_DATE);
+    expect(figure).not.toHaveProperty('AND');
+  });
+
+  it('lists only receivables without any due date', async () => {
+    const { service, findMany } = build();
+    await service.list({ noDueDate: true }, { page: 1, pageSize: 50 });
+    expect(findMany.mock.calls[0][0].where).toMatchObject(NO_DUE_DATE);
   });
 });

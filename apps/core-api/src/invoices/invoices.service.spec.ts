@@ -37,6 +37,7 @@ describe('InvoicesService', () => {
 
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
+    invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       count: jest.fn().mockResolvedValue(0),
       create: jest.fn(),

@@ -42,6 +42,8 @@ function findWriteOffs(
     where: {
       tenant_id: tenantId,
       legal_entity_id: legalEntityId,
+      // AUT-3338: a down payment books the money received only, so its unpaid rest has nothing to take back.
+      invoice: { down_payment: { is: null } },
       OR: [{ booked_on: range }, { reversed_on: range }],
     },
     include: {

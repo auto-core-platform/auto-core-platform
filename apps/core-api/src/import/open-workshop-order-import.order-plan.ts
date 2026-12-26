@@ -52,6 +52,8 @@ type OrderSite = { id: string; is_active: boolean; timezone: string };
 
 /** An order that keeps its vehicle busy: stored in ACP, or planned by an earlier row of the file. */
 export type LiveOrder = {
+  /** Empty for an order of the file, which ACP does not have yet. */
+  id: string;
   site_id: string | null;
   order_number: string;
   status: WorkshopOrderStatus;
@@ -271,25 +273,29 @@ function invoicingWarnings(refs: References): ImportRowIssue[] {
 }
 
 /**
- * The live order that stands against this one, by the rules of a new order in ACP: a job in the workshop ignores
- * later appointments, an appointment only clashes with a live order on the same day.
+ * The live orders next to this one, by the rules of a new order in ACP: a job in the workshop ignores later
+ * appointments, an appointment only meets a live order on the same day.
  */
-function findLiveClash(
+function findLiveClashes(
   payload: OpenOrderPayload,
   site: OrderSite,
   ctx: OrderPlanContext,
-): LiveOrder | undefined {
+): LiveOrder[] {
   const live = (ctx.liveOrders.get(payload.vehicle_id) ?? []).filter(
     (order) => order.site_id === site.id,
   );
   if (payload.kind !== 'SCHEDULED') {
-    return live.find((order) => order.status !== WorkshopOrderStatus.SCHEDULED);
+    return live.filter(
+      (order) => order.status !== WorkshopOrderStatus.SCHEDULED,
+    );
   }
   const window = {
     start: new Date(payload.planned_start_at ?? 0),
     end: new Date(payload.planned_end_at ?? 0),
   };
-  return live.find((order) => liveOrderSharesDay(order, window, site.timezone));
+  return live.filter((order) =>
+    liveOrderSharesDay(order, window, site.timezone),
+  );
 }
 
 export function clashIssue(
@@ -317,6 +323,7 @@ function rememberLiveOrder(payload: OpenOrderPayload, ctx: OrderPlanContext) {
   const toDate = (value: string | null) => (value ? new Date(value) : null);
   const live = ctx.liveOrders.get(payload.vehicle_id) ?? [];
   live.push({
+    id: '',
     site_id: payload.site_id,
     order_number: payload.original_order_no,
     status:
@@ -390,11 +397,9 @@ function planNewOrder(
     odometer: intake.odometer,
     odometer_supplied: intake.odometer_supplied,
   };
-  const clash = findLiveClash(payload, site, ctx);
-  if (clash) {
-    errors.push(clashIssue(clash));
-    return fail();
-  }
+  // AUT-4395: a second open order is taken over as it is; the preview names the other one, applying confirms it.
+  const clashes = findLiveClashes(payload, site, ctx);
+  payload.accepted_order_ids = clashes.flatMap(({ id }) => (id ? [id] : []));
   rememberLiveOrder(payload, ctx);
   return {
     row_no: rowNo,
@@ -403,6 +408,7 @@ function planNewOrder(
     entity_id: null,
     errors: [],
     warnings: [
+      ...clashes.map(clashIssue),
       ...dates.warnings,
       ...intake.warnings,
       ...invoicingWarnings(refs),
@@ -465,8 +471,8 @@ function planOrderAgain(
 }
 
 /**
- * A quote never keeps an open order out: when the file has both for one vehicle, the quote is planned after the
- * orders. Everything else stays in file order, because apply writes the rows in that order.
+ * When the file has an open order and a quote for one vehicle, the quote is planned after the orders, so the
+ * warning about the second order stands on the quote. Everything else stays in file order, because apply writes the rows in that order.
  */
 export function quotesAfterOrders<
   T extends Pick<OpenOrderRow, 'kind' | 'vehicle_external_id'>,

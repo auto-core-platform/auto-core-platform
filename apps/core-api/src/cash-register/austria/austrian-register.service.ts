@@ -1,7 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  CashMovementState,
   CashRegisterState,
   LegalEntityCountry,
   Prisma,
@@ -25,20 +24,18 @@ import {
 } from './austrian-setup.errors.js';
 import {
   AUSTRIAN_SETUP_PROVIDER,
-  type AtProviderReceipt,
   type AtSellerIdentity,
   type AustrianSetupProvider,
 } from './austrian-setup.types.js';
 import { FiscalProviderAccountService } from './fiscal-provider-account.service.js';
+import {
+  RegisterExportService,
+  sha256,
+  type RegisterArchive,
+} from './register-export.service.js';
 import { toRegisterReceiptDto } from './register-receipt.mapper.js';
-
-/** States of a movement that no longer waits for the signature of a register. */
-const NOT_WAITING: CashMovementState[] = [
-  CashMovementState.DRAFT,
-  CashMovementState.SIGNED,
-  CashMovementState.CANCELLED,
-  CashMovementState.NOT_REQUIRED,
-];
+import { storeProviderReceipts } from './store-provider-receipts.js';
+import { WAITING_MOVEMENT } from './waiting-movements.js';
 
 type SellerRow = {
   id: string;
@@ -70,6 +67,7 @@ export class AustrianRegisterService {
     private readonly registers: CashRegisterService,
     private readonly sites: CashRegisterSiteService,
     private readonly accounts: FiscalProviderAccountService,
+    private readonly archives: RegisterExportService,
     @Inject(AUSTRIAN_SETUP_PROVIDER)
     private readonly provider: AustrianSetupProvider,
   ) {}
@@ -123,7 +121,8 @@ export class AustrianRegisterService {
         where: { id: register.id, tenant_id: tenantId },
         data: { serial_number: info.serialNumber, env: info.env },
       });
-      await this.storeReceipts(
+      await storeProviderReceipts(
+        this.prisma,
         register,
         await this.provider.listProviderReceipts(
           credentials,
@@ -146,7 +145,7 @@ export class AustrianRegisterService {
       return this.dto(tenantId, register.id);
     }
     await this.assertNothingWaits(this.prisma, register);
-    const log = register.provider_register_id
+    const archive = register.provider_register_id
       ? await this.decommissionAtProvider(register)
       : null;
     await this.prisma.$transaction(async (tx) => {
@@ -156,14 +155,16 @@ export class AustrianRegisterService {
         data: { id: register.id },
       });
       await this.assertNothingWaits(tx, register);
-      if (log !== null) {
+      if (archive !== null) {
         await tx.registerExport.create({
           data: {
             tenant_id: tenantId,
             site_id: register.site_id,
             register_id: register.id,
-            content: log,
-            sha256: createHash('sha256').update(log).digest('hex'),
+            content: archive.dataLog,
+            sha256: sha256(archive.dataLog),
+            receipts_content: archive.receipts,
+            receipts_sha256: sha256(archive.receipts),
           },
         });
       }
@@ -262,39 +263,6 @@ export class AustrianRegisterService {
     return stored.provider_register_id!;
   }
 
-  private async storeReceipts(
-    register: CashRegister,
-    receipts: AtProviderReceipt[],
-  ) {
-    for (const receipt of receipts) {
-      const checked = {
-        check_result: receipt.check,
-        checked_at: receipt.check === 'PENDING' ? null : new Date(),
-        answer: receipt.answer as Prisma.InputJsonValue,
-      };
-      await this.prisma.registerReceipt.upsert({
-        where: {
-          tenant_id_register_id_provider_receipt_id: {
-            tenant_id: register.tenant_id,
-            register_id: register.id,
-            provider_receipt_id: receipt.id,
-          },
-        },
-        create: {
-          tenant_id: register.tenant_id,
-          site_id: register.site_id,
-          register_id: register.id,
-          provider_receipt_id: receipt.id,
-          receipt_number: receipt.number,
-          receipt_type: receipt.type,
-          signed_at: receipt.signedAt,
-          ...checked,
-        },
-        update: checked,
-      });
-    }
-  }
-
   /** No payment before a positive result: only that makes the register ACTIVE. */
   private async activateIfChecked(register: CashRegister) {
     const passed = await this.prisma.registerReceipt.findFirst({
@@ -325,7 +293,7 @@ export class AustrianRegisterService {
       where: {
         tenant_id: register.tenant_id,
         register_id: register.id,
-        signing_state: { notIn: NOT_WAITING },
+        ...WAITING_MOVEMENT,
       },
       select: { id: true },
     });
@@ -337,10 +305,10 @@ export class AustrianRegisterService {
     }
   }
 
-  /** Ends the register at the provider and returns its last data log. */
+  /** Ends the register at the provider and returns its last archive. */
   private async decommissionAtProvider(
     register: CashRegister,
-  ): Promise<string | null> {
+  ): Promise<RegisterArchive | null> {
     const account = await this.accounts.find(
       register.tenant_id,
       register.legal_entity_id,
@@ -359,11 +327,12 @@ export class AustrianRegisterService {
         where: { id: register.id, tenant_id: register.tenant_id },
         data: { serial_number: known.serialNumber, env: known.env },
       });
-      await this.storeReceipts(
+      await storeProviderReceipts(
+        this.prisma,
         register,
         await this.provider.listProviderReceipts(credentials, registerId),
       );
-      return await this.provider.exportDataLog(credentials, registerId);
+      return await this.archives.build(register, credentials);
     } catch (error) {
       throw toSetupHttpError(error);
     }
@@ -372,7 +341,7 @@ export class AustrianRegisterService {
   private async dto(tenantId: string, id: string): Promise<CashRegisterDto> {
     const row = await this.prisma.cashRegister.findFirstOrThrow({
       where: { id, tenant_id: tenantId },
-      include: this.registers.startReceiptInclude(tenantId),
+      include: this.registers.receiptInclude(tenantId),
     });
     return toCashRegisterDto(row);
   }

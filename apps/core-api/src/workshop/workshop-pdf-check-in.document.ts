@@ -133,7 +133,7 @@ function checklistBlocks(
 }
 
 function signatureBlocks(
-  { snapshot }: WorkshopCheckInForPdf,
+  { snapshot, time_zone }: WorkshopCheckInForPdf,
   signature: string,
   copy: Copy,
   documentLocale: DisplayLanguage,
@@ -155,7 +155,7 @@ function signatureBlocks(
         {
           type: 'signature',
           image: signature,
-          caption: `${copy.signedByLabel}: ${signed_by_name}\n${copy.signedAtLabel}: ${formatCheckInTimestamp(signed_at, documentLocale)} UTC`,
+          caption: `${copy.signedByLabel}: ${signed_by_name}\n${copy.signedAtLabel}: ${formatCheckInTimestamp(signed_at, documentLocale, time_zone)}`,
         },
       ],
     },

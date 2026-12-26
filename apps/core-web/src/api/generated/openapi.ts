@@ -2833,6 +2833,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/down-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DownPaymentsController_list"];
+        put?: never;
+        post: operations["DownPaymentsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers": {
         parameters: {
             query?: never;
@@ -5525,6 +5541,22 @@ export interface paths {
         get: operations["WorkshopEstimateController_listPage"];
         put?: never;
         post: operations["WorkshopEstimateController_createQuote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/estimates/quote-target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_quoteTarget"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13659,6 +13691,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-registers/{registerId}/data-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Austria: data log or receipt contents of a period, for an auditor (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CashRegisterController_downloadRegisterExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites/{siteId}/cash-registers/{registerId}/receipts/{receiptId}/printed": {
         parameters: {
             query?: never;
@@ -19230,6 +19279,34 @@ export interface components {
             data: components["schemas"]["DomainEventEnvelopeResponseDto"][];
             meta: components["schemas"]["DomainEventFeedMetaDto"];
         };
+        DownPaymentDto: {
+            id: string;
+            invoiceId: string;
+            number: string;
+            /** Format: date */
+            date: string;
+            net: string;
+            tax: string;
+            gross: string;
+            /** @enum {string} */
+            status: "OPEN" | "PAID" | "CANCELLED" | "DEDUCTED";
+            deductedOnNumber: string | null;
+        };
+        DownPaymentListDto: {
+            items: components["schemas"]["DownPaymentDto"][];
+        };
+        CreateDownPaymentDto: {
+            /** Format: uuid */
+            salesOrderId?: string;
+            /** Format: uuid */
+            workshopOrderId?: string;
+            /** Format: uuid */
+            vehicleSaleId?: string;
+            /** @description Gross amount. Without amount and percent the held reservation deposit of a vehicle sale is taken over. */
+            amount?: number;
+            /** @description Share of the order total in percent. */
+            percent?: number;
+        };
         CreateCustomerDto: {
             type?: components["schemas"]["CustomerType"];
             company_name?: string;
@@ -19499,6 +19576,10 @@ export interface components {
                 [key: string]: unknown;
             };
             contact_email_ok?: boolean;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
         };
         UpdateCustomerPaymentTermsDto: {
             payment_terms_days?: number | null;
@@ -19507,6 +19588,10 @@ export interface components {
             payment_mode?: components["schemas"]["CustomerPaymentMode"];
             /** @description Credit limit, gross; null removes it. */
             credit_limit?: number | null;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
         };
         ErasureBlockerPageDto: {
             id: string;
@@ -20889,6 +20974,7 @@ export interface components {
             doc_type: string;
             doc_no: string;
             doc_date: string;
+            /** @description Earliest open instalment, else the due date of the item */
             due_date: string | null;
             currency: string;
             original_amount: string;
@@ -20930,6 +21016,8 @@ export interface components {
             items: components["schemas"]["LegacyOpenItemResponseDto"][];
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
             aging: components["schemas"]["LegacyOpenItemAgingDto"];
+            /** @description Receivables without a due date for customer, legal entity and search */
+            no_due_date_count: number;
         };
         LegacyOpenItemCustomerTotalDto: {
             customer_id: string | null;
@@ -20952,6 +21040,8 @@ export interface components {
             total: number;
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
             aging: components["schemas"]["LegacyOpenItemAgingDto"];
+            /** @description Receivables without a due date for customer, legal entity and search */
+            no_due_date_count: number;
         };
         LegacyOpenItemCustomerOptionDto: {
             customer_id: string;
@@ -22606,6 +22696,8 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            /** @description All live orders of the vehicle, `active_order` first. */
+            active_orders: components["schemas"]["WorkshopSearchActiveOrderDto"][];
             last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerVehicleDto: {
@@ -22684,6 +22776,8 @@ export interface components {
                 [key: string]: unknown;
             };
             active_order: components["schemas"]["WorkshopSearchActiveOrderDto"] | null;
+            /** @description All live orders of the vehicle, `active_order` first. */
+            active_orders: components["schemas"]["WorkshopSearchActiveOrderDto"][];
             last_visit: components["schemas"]["WorkshopSearchLastVisitDto"] | null;
         };
         WorkshopSearchCustomerDto: {
@@ -22992,6 +23086,8 @@ export interface components {
             scheduledOrderId?: string;
             /** @description Intake only: create a new order and leave the scheduled appointments of the vehicle untouched. */
             createSeparate?: boolean;
+            /** @description Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create. */
+            confirmedOpenOrderIds?: string[];
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
         };
@@ -24173,11 +24269,24 @@ export interface components {
             version: number;
             /** @description True when the vehicle already had an open order (and estimate) that was reused. */
             reused: boolean;
+            /** @description False when the open order already had an estimate, which is returned unchanged (AUT-2843). */
+            estimateCreated: boolean;
             /**
              * @description Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).
              * @example []
              */
             warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
+        };
+        WorkshopEstimateQuoteTargetResponseDto: {
+            /**
+             * @description NEW_ORDER: a new intake order is created. OPEN_ORDER: a new estimate on the open order. EXISTING_ESTIMATE: the estimate of the open order is opened, nothing is created. ORDER_CONFLICT: the live order cannot be reused (409).
+             * @enum {string}
+             */
+            target: "NEW_ORDER" | "OPEN_ORDER" | "EXISTING_ESTIMATE" | "ORDER_CONFLICT";
+            /** @description Number of the live order. */
+            orderNumber?: string;
+            /** @description Set for EXISTING_ESTIMATE. */
+            estimateNumber?: string;
         };
         CustomerBlockOverrideDto: {
             overrideCustomerBlock?: boolean;
@@ -26642,6 +26751,8 @@ export interface components {
             scheduledOrderId?: string;
             /** @description Intake only: create a new order and leave the scheduled appointments of the vehicle untouched. */
             createSeparate?: boolean;
+            /** @description Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create. */
+            confirmedOpenOrderIds?: string[];
         };
         RecordFollowUpDto: {
             /** @enum {string} */
@@ -27887,7 +27998,7 @@ export interface components {
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -33458,6 +33569,35 @@ export interface components {
             /** Format: uuid */
             idempotencyKey: string;
         };
+        AnnualReceiptDto: {
+            /** @example 2026 */
+            year: number;
+            /**
+             * @description The receipt and its FinanzOnline check.
+             * @enum {string}
+             */
+            check: "MISSING" | "PENDING" | "FAILED" | "OK";
+            /** @description From 15 January until the check is positive. */
+            overdue: boolean;
+        };
+        RegisterDutiesDto: {
+            annualReceipt: components["schemas"]["AnnualReceiptDto"] | null;
+            /**
+             * @description Past months without a monthly receipt.
+             * @example [
+             *       "2026-03"
+             *     ]
+             */
+            missingMonths: string[];
+            /** @enum {string|null} */
+            receiptFailure: "PROVIDER" | "REJECTED" | "OUTAGE" | "WAITING" | "NO_CLOSE" | "MISMATCH" | null;
+            /** Format: date-time */
+            receiptFailedAt: string | null;
+            /** @enum {string|null} */
+            exportFailure: "PROVIDER" | "REJECTED" | "OUTAGE" | "WAITING" | "NO_CLOSE" | "MISMATCH" | null;
+            /** Format: date-time */
+            exportFailedAt: string | null;
+        };
         CashRegisterDto: {
             id: string;
             name: string;
@@ -33473,6 +33613,8 @@ export interface components {
              * @enum {string|null}
              */
             startCheck: "PENDING" | "OK" | "FAILED" | null;
+            /** @description Austria: period receipts and archive of a register in use. */
+            duties?: components["schemas"]["RegisterDutiesDto"];
         };
         CashLimitsDto: {
             /** @example 100 */
@@ -40363,6 +40505,52 @@ export interface operations {
             };
         };
     };
+    DownPaymentsController_list: {
+        parameters: {
+            query?: {
+                salesOrderId?: string;
+                vehicleSaleId?: string;
+                workshopOrderId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownPaymentListDto"];
+                };
+            };
+        };
+    };
+    DownPaymentsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDownPaymentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownPaymentDto"];
+                };
+            };
+        };
+    };
     CustomerController_findAll: {
         parameters: {
             query?: {
@@ -42306,6 +42494,8 @@ export interface operations {
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 legalEntityId?: string;
+                /** @description Only receivables without a due date (no credits, payments or settled items) */
+                noDueDate?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 page?: number;
@@ -42341,6 +42531,8 @@ export interface operations {
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 legalEntityId?: string;
+                /** @description Only receivables without a due date (no credits, payments or settled items) */
+                noDueDate?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 page?: number;
@@ -42400,6 +42592,8 @@ export interface operations {
                 /** @description Also show settled items (remaining 0.00); hidden by default */
                 includeSettled?: boolean;
                 legalEntityId?: string;
+                /** @description Only receivables without a due date (no credits, payments or settled items) */
+                noDueDate?: boolean;
                 /** @description Only items past their due date */
                 overdue?: boolean;
                 /** @description Document number (prefix), customer name (umlaut and typo tolerant) or remaining or original amount */
@@ -45456,6 +45650,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopEstimateQuoteResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_quoteTarget: {
+        parameters: {
+            query: {
+                customerId: string;
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateQuoteTargetResponseDto"];
                 };
             };
         };
@@ -60270,6 +60486,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegisterReceiptDto"][];
+                };
+            };
+        };
+    };
+    CashRegisterController_downloadRegisterExport: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description The data log (DEP), or the receipt contents with line texts. */
+                part: "log" | "receipts";
+                to: string;
+            };
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };

@@ -25,3 +25,21 @@ export function formatViennaDateTime(
 ): string {
   return FORMATS[language].format(value);
 }
+
+/**
+ * The calendar day (`YYYY-MM-DD`) of an instant in the site time zone. The UTC day is still yesterday for the first
+ * one or two hours after local midnight.
+ */
+export function siteDay(instant: Date, timeZone = 'Europe/Vienna'): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(instant);
+}
+
+/** `siteDay` as the UTC midnight a `@db.Date` column stores. */
+export function siteDayDate(instant: Date): Date {
+  return new Date(`${siteDay(instant)}T00:00:00.000Z`);
+}

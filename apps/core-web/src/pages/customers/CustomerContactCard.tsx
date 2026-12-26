@@ -33,6 +33,8 @@ import { CustomerSharedEmailHint } from '@/components/customers/CustomerSharedEm
 import { describeCustomerFieldError, hasCustomerFieldError } from './customer-field-error'
 import { describeAddressFieldError } from './customer-address-error'
 import { CustomerAddressBlockEditor } from './CustomerAddressBlockEditor'
+import { CustomerFieldConflictDialog } from './CustomerFieldConflictDialog'
+import { toastCustomerSaved } from '@/components/customers/customer-values'
 import { ContactCardMoreSection, ContactCardMoreToggle } from './CustomerContactCardMore'
 
 const NAME_FIELDS: readonly CustomerField[] = ['first_name', 'last_name', 'company_name']
@@ -44,14 +46,19 @@ const ADDRESS_CHECKED_FIELDS: readonly CustomerField[] = ['address_zip', 'addres
 const isOptimisticField = (field: CustomerField) =>
   !NAME_FIELDS.includes(field) && !ADDRESS_CHECKED_FIELDS.includes(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: '' } })
 
+/** One inline edit: the entry and the value the editor started from (AUT-4447). */
+type FieldEdit = { next: string; seen: string }
+
 function useSaveCustomerField(customerId: string) {
   const { t } = useTranslation('customers')
   const updateCustomer = useUpdateCustomer()
 
   // The refusal's code is translated (never the English API text); a reason shown at an open editor needs no toast.
-  return useOptimisticFieldSave<CustomerField, string>({
-    save: (field, value) => updateCustomer.mutateAsync({ id: customerId, data: { [field]: value } }),
-    isOptimistic: (field, value) => isOptimisticField(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: value } }),
+  return useOptimisticFieldSave<CustomerField, FieldEdit>({
+    save: (field, edit) =>
+      updateCustomer.mutateAsync({ id: customerId, data: { [field]: edit.next }, seen: { [field]: edit.seen } }),
+    isOptimistic: (field, edit) => isOptimisticField(field) && isCustomerUpdateOptimisticEligible({ data: { [field]: edit.next } }),
+    onSaved: (result) => toastCustomerSaved(result, t('detail.updated'), t('conflict.kept')),
     successMessage: t('detail.updated'),
     failureMessage: t('detail.updateFailed'),
     isShownAtField: (error, field) => !isOptimisticField(field) && hasCustomerFieldError(error, field),
@@ -71,7 +78,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   const moreId = useId()
   const moreIds = [`${moreId}-identity`, `${moreId}-salutation`, `${moreId}-details`]
   // A private customer's names cannot be cleared (both are required): say so at the field before sending, as the create dialog does.
-  const handleSaveCustomerField = (field: CustomerField, value: string) => {
+  const handleSaveCustomerField = (field: CustomerField, value: string, seen: string) => {
     const missing = NAME_FIELDS.includes(field) ? missingCustomerNameField({ ...customer, [field]: value }) : null
     if (missing) {
       throw new ClientValidationError(
@@ -79,7 +86,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
         'name',
       )
     }
-    return saveField(field, value)
+    return saveField(field, { next: value, seen })
   }
   // A refused ZIP names the stored country; a refused country names the ZIP it clashes with (AUT-2828).
   const describeAddressError = (field: 'address_zip' | 'address_country') => (error: unknown) =>
@@ -121,7 +128,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.companyName')}</div>
                 <InlineEdit
                   value={customer.company_name}
-                  onSave={(nextValue) => handleSaveCustomerField('company_name', nextValue)}
+                  onSave={(nextValue, startValue) => handleSaveCustomerField('company_name', nextValue, startValue)}
                   describeSaveError={describeFieldError('company_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.company_name}
                   placeholder={t('detail.placeholders.companyName')}
@@ -137,7 +144,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.firstName')}</div>
                 <InlineEdit
                   value={customer.first_name}
-                  onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
+                  onSave={(nextValue, startValue) => handleSaveCustomerField('first_name', nextValue, startValue)}
                   describeSaveError={describeFieldError('first_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                   placeholder={t('detail.placeholders.firstName')}
@@ -150,7 +157,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.lastName')}</div>
                 <InlineEdit
                   value={customer.last_name}
-                  onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
+                  onSave={(nextValue, startValue) => handleSaveCustomerField('last_name', nextValue, startValue)}
                   describeSaveError={describeFieldError('last_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                   placeholder={t('detail.placeholders.lastName')}
@@ -170,7 +177,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactFirstName')}</div>
                 <InlineEdit
                   value={customer.first_name}
-                  onSave={(nextValue) => handleSaveCustomerField('first_name', nextValue)}
+                  onSave={(nextValue, startValue) => handleSaveCustomerField('first_name', nextValue, startValue)}
                   describeSaveError={describeFieldError('first_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.first_name}
                   placeholder={t('detail.placeholders.firstName')}
@@ -183,7 +190,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.contactLastName')}</div>
                 <InlineEdit
                   value={customer.last_name}
-                  onSave={(nextValue) => handleSaveCustomerField('last_name', nextValue)}
+                  onSave={(nextValue, startValue) => handleSaveCustomerField('last_name', nextValue, startValue)}
                   describeSaveError={describeFieldError('last_name')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.last_name}
                   placeholder={t('detail.placeholders.lastName')}
@@ -207,7 +214,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <ContactValue
               kind='email'
               value={customer.email}
-              onSave={(nextValue) => handleSaveCustomerField('email', nextValue)}
+              onSave={(nextValue, startValue) => handleSaveCustomerField('email', nextValue, startValue)}
               describeSaveError={describeFieldError('email')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.email}
               placeholder={t('detail.placeholders.email')}
@@ -226,7 +233,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           <ContactValue
             kind='phone'
             value={customer.phone}
-            onSave={(nextValue) => handleSaveCustomerField('phone', nextValue)}
+            onSave={(nextValue, startValue) => handleSaveCustomerField('phone', nextValue, startValue)}
             maxLength={CUSTOMER_FIELD_MAX_LENGTH.phone}
             placeholder={t('detail.placeholders.phone')}
             emptyText={empty(t('detail.empty.phone'))}
@@ -241,7 +248,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.street')}</div>
             <InlineEdit
               value={customer.address_street}
-              onSave={(nextValue) => handleSaveCustomerField('address_street', nextValue)}
+              onSave={(nextValue, startValue) => handleSaveCustomerField('address_street', nextValue, startValue)}
               describeSaveError={describeFieldError('address_street')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_street}
               placeholder={t('detail.placeholders.street')}
@@ -255,7 +262,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.zip')}</div>
                 <InlineEdit
                   value={customer.address_zip}
-                  onSave={(nextValue) => handleSaveCustomerField('address_zip', nextValue)}
+                  onSave={(nextValue, startValue) => handleSaveCustomerField('address_zip', nextValue, startValue)}
                   describeSaveError={describeAddressError('address_zip')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_zip}
                   placeholder={t('detail.placeholders.zip')}
@@ -269,7 +276,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
                 <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.city')}</div>
                 <InlineEdit
                   value={customer.address_city}
-                  onSave={(nextValue) => handleSaveCustomerField('address_city', nextValue)}
+                  onSave={(nextValue, startValue) => handleSaveCustomerField('address_city', nextValue, startValue)}
                   describeSaveError={describeFieldError('address_city')}
                   maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_city}
                   placeholder={t('detail.placeholders.city')}
@@ -284,7 +291,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <InlineEdit
               value={customer.address_country}
               formatDisplay={(value) => formatCountryName(value, i18n.language)}
-              onSave={(nextValue) => handleSaveCustomerField('address_country', nextValue)}
+              onSave={(nextValue, startValue) => handleSaveCustomerField('address_country', nextValue, startValue)}
               describeSaveError={describeAddressError('address_country')}
               maxLength={CUSTOMER_FIELD_MAX_LENGTH.address_country}
               placeholder={t('detail.placeholders.country')}
@@ -301,7 +308,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <div className='mt-1'>
               <InlineEdit
                 value={customer.vat_id}
-                onSave={(nextValue) => handleSaveCustomerField('vat_id', nextValue)}
+                onSave={(nextValue, startValue) => handleSaveCustomerField('vat_id', nextValue, startValue)}
                 describeSaveError={describeFieldError('vat_id')}
                 maxLength={CUSTOMER_FIELD_MAX_LENGTH.vat_id}
                 placeholder={t('detail.placeholders.vatId')}
@@ -320,10 +327,11 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             <CustomFieldsSection
               entity='CUSTOMER'
               values={customer.custom_fields}
-              onSaveField={(key, value) =>
+              onSaveField={(key, value, seen) =>
                 updateCustomer.mutateAsync({
                   id: customer.id,
                   data: { custom_fields: { [key]: value } },
+                  seen: { custom_fields: { [key]: seen } },
                 })
               }
             />
@@ -350,6 +358,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           )}
         </ContactCardMoreSection>
         <ContactCardMoreToggle controls={moreIds} expanded={expanded} onToggle={() => setExpanded((open) => !open)} />
+        <CustomerFieldConflictDialog />
       </CardContent>
     </Card>
   )
