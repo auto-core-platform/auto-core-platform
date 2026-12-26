@@ -12,6 +12,7 @@ import {
   createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { createRoleBearer } from './helpers/role-session.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Legal entity accounting profile (e2e)', () => {
@@ -73,6 +74,46 @@ describe('Legal entity accounting profile (e2e)', () => {
     expect(response.body.mapping_rules).toEqual([]);
     expect(response.body.mapping_readiness.is_ready).toBe(false);
     expect(response.body.required_source_categories.length).toBeGreaterThan(0);
+  });
+
+  it('AUT-3473: ACCOUNTING reads the profile but cannot change it, SALES cannot read it', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
+    const entity = await tenantPrisma.legalEntity.findFirstOrThrow({
+      where: { tenant_id: tenantA.tenantId },
+    });
+    const group = await tenantPrisma.revenueGroup.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        name: 'Werkstatt',
+        tax_rate: '20',
+        account_number: '4000',
+      },
+    });
+    const site = await tenantPrisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantA.tenantId },
+    });
+    const bearerFor = async (role: 'ACCOUNTING' | 'SALES') =>
+      `Bearer ${await createRoleBearer(app, prisma, tenantA, site.id, role)}`;
+    const accounting = await bearerFor('ACCOUNTING');
+    const sales = await bearerFor('SALES');
+    const url = `/legal-entities/${entity.id}/accounting-profile`;
+
+    const read = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', accounting)
+      .expect(200);
+    expect(read.body.mapping_readiness.unmapped_categories).toContain(
+      `revenue_group:${group.id}`,
+    );
+    await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', accounting)
+      .send({ expectedVersion: read.body.version, clientNumber: '1' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', sales)
+      .expect(403);
   });
 
   it('allows OWNER/ADMIN to save incomplete profile fields', async () => {

@@ -37,7 +37,7 @@ async function openRevenueGroups(page: import('@playwright/test').Page, role: 'A
   await mockRevenueGroupTaxRates(page);
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) => {
     if (route.request().method() === 'POST') {
-      const created = { id: 'rg-2', ...route.request().postDataJSON() };
+      const created = { id: 'rg-2', is_active: true, ...route.request().postDataJSON() };
       groups.push(created);
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) });
     }
