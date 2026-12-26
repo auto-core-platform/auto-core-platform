@@ -605,35 +605,55 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       });
     });
 
-    it('names a loan recorded on the trade-in after it was taken in', async () => {
-      const harness = createHarness(
-        loadedSale({ trade_in_purchase_id: 'purchase-1' }),
-      );
-      harness.contractModels.vehiclePurchase.findFirst.mockResolvedValue({
-        make: 'Demo',
-        model: 'Alt 1.2',
-        vin: 'DEMOVIN0000000009',
-        plate: null,
-        mileage: 150000,
-        loan_bank: null,
-        loan_amount: null,
-        known_accidents: null,
-        known_defects: null,
-        purchase_price: new Prisma.Decimal('4000'),
-        loan_open: false,
-        loan: { bank: 'Demo Bank', amount: new Prisma.Decimal('1200') },
-      });
+    it.each([
+      [
+        'below the value',
+        '1200',
+        { bank_part: '1200.00', owed_extra: null },
+        '15700.00',
+      ],
+      [
+        'above the value',
+        '4500',
+        { bank_part: '4000.00', owed_extra: '500.00' },
+        '18500.00',
+      ],
+      ['not yet named', null, { bank_part: null, owed_extra: null }, null],
+    ])(
+      'splits the trade-in credit like the invoice for a loan %s',
+      async (_label, amount, payoff, amountDue) => {
+        const harness = createHarness(
+          loadedSale({ trade_in_purchase_id: 'purchase-1' }),
+        );
+        harness.contractModels.vehiclePurchase.findFirst.mockResolvedValue({
+          make: 'Demo',
+          model: 'Alt 1.2',
+          vin: 'DEMOVIN0000000009',
+          plate: null,
+          mileage: 150000,
+          purchase_price: new Prisma.Decimal('4000'),
+          loan_open: false,
+          loan_bank: null,
+          loan_amount: null,
+          known_accidents: null,
+          known_defects: null,
+          loan: {
+            bank: 'Demo Bank',
+            amount: amount ? new Prisma.Decimal(amount) : null,
+          },
+        });
 
-      await harness.service.generateNow(SALE_ID);
+        await harness.service.generateNow(SALE_ID);
 
-      expect(
-        harness.renderer.render.mock.calls[0][0].contract.trade_in,
-      ).toMatchObject({
-        loan_open: true,
-        loan_bank: 'Demo Bank',
-        loan_amount: '1200.00',
-      });
-    });
+        const { contract } = harness.renderer.render.mock.calls[0][0];
+        expect(contract.amount_due).toBe(amountDue);
+        expect(contract.trade_in).toMatchObject({
+          loan_open: true,
+          loan_bank: 'Demo Bank',
+          payoff,
+        });
+      },
+    );
 
     it('leaves trade-in, deposit and sticker empty when the sale has none', async () => {
       const harness = createHarness(loadedSale());
@@ -667,6 +687,19 @@ describe('VehicleSaleKaufvertragPdfService', () => {
       kaufvertrag_archive_generation: '7',
       kaufvertrag_archive_sha256: PDF_SHA256,
       kaufvertrag_generated_at: new Date('2026-10-09T08:00:00.000Z'),
+      kaufvertrag_snapshot: {
+        sale: {
+          sale_price_eur: '18500.00',
+          contract_concluded_at: '2026-10-02',
+        },
+        vehicle: { vin: 'DEMOVIN0000000001' },
+        buyer: {
+          type: 'PRIVATE',
+          company_name: null,
+          first_name: 'Erika',
+          last_name: 'Musterfrau',
+        },
+      },
     });
 
     it.each([
@@ -681,8 +714,9 @@ describe('VehicleSaleKaufvertragPdfService', () => {
           customer: { ...loadedSale().customer, address_street: 'Neuweg 9' },
         },
       ],
+      ['the sale was reversed', { status: 'REVERSED' as const }],
     ])(
-      'serves the stored v1 object of an invoiced sale when %s',
+      'serves the stored v1 object of a signed sale when %s',
       async (_label, changes) => {
         const harness = createHarness(loadedSale({ ...stored(), ...changes }));
 
@@ -704,6 +738,28 @@ describe('VehicleSaleKaufvertragPdfService', () => {
             key: stored().kaufvertrag_archive_key,
             generation: '7',
           }),
+        );
+      },
+    );
+
+    it.each([
+      ['the price', { sale_price: new Prisma.Decimal('17900') }],
+      [
+        'the buyer',
+        { customer: { ...loadedSale().customer, last_name: 'Beispiel' } },
+      ],
+    ])(
+      'writes a new contract when %s changed after the v1 PDF and before the invoice',
+      async (_label, changes) => {
+        const harness = createHarness(loadedSale({ ...stored(), ...changes }));
+
+        await expect(harness.service.getPdf(SALE_ID)).rejects.toBeInstanceOf(
+          NotFoundException,
+        );
+        await harness.service.requestGeneration(SALE_ID, { targetBaseUrl: '' });
+
+        expect(harness.renderer.render.mock.calls[0][0].template_version).toBe(
+          KAUFVERTRAG_TEMPLATE_VERSION,
         );
       },
     );

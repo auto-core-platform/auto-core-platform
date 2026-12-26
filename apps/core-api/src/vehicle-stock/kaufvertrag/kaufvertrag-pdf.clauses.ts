@@ -30,6 +30,18 @@ function day(value: string | null): string {
   return value ? formatDeDay(value) : BLANK;
 }
 
+/** A loan above the old car's value is owed on top and is not part of the invoice. */
+function loanExcess(tradeIn: KaufvertragContract['trade_in']): TypstBlock[] {
+  const owed = tradeIn?.payoff?.owed_extra;
+  return owed
+    ? [
+        text(
+          `Der Kredit übersteigt den Wert des Altfahrzeugs. Diese Differenz von ${formatDeEuro(owed)} schuldet der Käufer zusätzlich zum Restbetrag.`,
+        ),
+      ]
+    : [];
+}
+
 function priceClause(snapshot: KaufvertragSnapshot): KaufvertragClause {
   const { contract, sale } = snapshot;
   const rows: [string, string][] = [
@@ -46,6 +58,15 @@ function priceClause(snapshot: KaufvertragSnapshot): KaufvertragClause {
       'Anrechnung Altfahrzeug',
       `− ${formatDeEuro(contract.trade_in.value)}`,
     ]);
+    const { payoff } = contract.trade_in;
+    if (payoff) {
+      rows.push([
+        'davon Ablöse an die Bank',
+        payoff.bank_part
+          ? `+ ${formatDeEuro(payoff.bank_part)}`
+          : 'noch nicht bekannt',
+      ]);
+    }
   }
   if (contract.deposit) {
     const paidOn = contract.deposit.paid_on;
@@ -55,13 +76,17 @@ function priceClause(snapshot: KaufvertragSnapshot): KaufvertragClause {
     ]);
   }
   rows.push(
-    ['Restbetrag', formatDeEuro(contract.amount_due)],
+    [
+      'Restbetrag',
+      contract.amount_due ? formatDeEuro(contract.amount_due) : BLANK,
+    ],
     ['Zahlungsart', contract.payment_method ?? BLANK],
   );
   return {
     title: 'Preis und Zahlung',
     blocks: [
       fields(rows),
+      ...loanExcess(contract.trade_in),
       ...(contract.vat
         ? []
         : [

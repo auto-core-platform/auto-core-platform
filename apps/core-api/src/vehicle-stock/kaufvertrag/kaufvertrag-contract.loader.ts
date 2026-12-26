@@ -4,6 +4,7 @@ import {
   VehicleSaleStatus,
   type Prisma,
 } from '@prisma/client';
+import { splitLoan } from '../loan/vehicle-loan.split.js';
 import { privatePartyId } from '../financing/vehicle-sale-financing.rules.js';
 import { computeGewaehrleistung } from '../gewaehrleistung/compute-gewaehrleistung.js';
 import { saleReservationDeposit } from '../vehicle-reservation.js';
@@ -59,11 +60,26 @@ export type KaufvertragSigningFacts = {
   >;
 };
 
+function payoffFacts(
+  value: Prisma.Decimal,
+  split: NonNullable<ReturnType<typeof splitLoan>>,
+): NonNullable<KaufvertragTradeIn['payoff']> {
+  const { bankAmount, customerShare, customerOwes } = split;
+  return {
+    bank_part: bankAmount && value.minus(customerShare).toFixed(2),
+    owed_extra: customerOwes.gt(0) ? customerOwes.toFixed(2) : null,
+  };
+}
+
 async function loadTradeIn(
   db: Prisma.TransactionClient,
   tenantId: string,
   sale: KaufvertragSigningSource,
-): Promise<{ facts: KaufvertragTradeIn; value: Prisma.Decimal } | null> {
+): Promise<{
+  facts: KaufvertragTradeIn;
+  /** What the invoice credits for the car; null while the loan amount is unknown. */
+  credit: Prisma.Decimal | null;
+} | null> {
   const { trade_in_purchase_id: id, site_id: siteId } = sale;
   if (!id || !siteId) return null;
   const purchase = await db.vehiclePurchase.findFirst({
@@ -73,9 +89,13 @@ async function loadTradeIn(
   if (!purchase) return null;
   // A recorded loan (AUT-4601) is newer than what was noted when the car was taken in.
   const { loan } = purchase;
+  const value = purchase.purchase_price;
+  // Same split as the invoice: only a recorded loan lowers the credit.
+  const split = splitLoan(value, { loan });
   return {
-    value: purchase.purchase_price,
+    credit: split ? split.bankAmount && split.customerShare : value,
     facts: {
+      payoff: split ? payoffFacts(value, split) : null,
       make: purchase.make,
       model: purchase.model,
       vin: purchase.vin,
@@ -190,7 +210,10 @@ async function loadSigningFacts(
       deposit: deposit
         ? { amount: deposit.toFixed(2), paid_on: depositDay }
         : null,
-      amount_due: amountDue(sale.sale_price, [tradeIn?.value, deposit]),
+      amount_due:
+        tradeIn && !tradeIn.credit
+          ? null
+          : amountDue(sale.sale_price, [tradeIn?.credit, deposit]),
     },
   };
 }

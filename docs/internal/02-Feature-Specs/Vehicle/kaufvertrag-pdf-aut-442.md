@@ -29,7 +29,8 @@ This section replaces the wording and country rules further down where they diff
 - Known defects (consumer) and the one-year period each have their own signature field.
 - Entries on the sale (DRAFT only): known defects, reason for the shortening, warranty excluded (business buyer only), EU notice shown, previous owners, documents and keys, payment method, payment due date, oral promises. Trade-in, deposit, §57a sticker and plate are read from their records.
 - The margin scheme note (AUT-3587 comment) is printed for margin sales; standard sales show net, VAT and gross.
-- An invoiced sale whose archive is `kaufvertrag-brand-v1` keeps serving that object, whatever the records say by now. A draft gets the new template on its next generation; the old object stays in storage.
+- A signed sale (`INVOICED` or `REVERSED`) whose `kaufvertrag-brand-v1` archive states the invoiced price, buyer, VIN and contract date keeps serving that object; mileage, address and branding may differ by now.
+- A recorded loan on the trade-in (AUT-4601) lowers the credit as on the invoice: the bank's part has its own row, a loan above the car's value is owed on top, and an unknown bank amount leaves the remaining amount blank. A draft gets the new template on its next generation; the old object stays in storage.
 - Finalize freezes the facts other records keep changing (mileage, plate, §57a sticker, handover city, tax figures, trade-in, deposit, amount due) in `vehicle_sales.kaufvertrag_signing_facts`, so a signed contract is not rewritten. Once the invoice exists it decides the tax treatment.
 - Handover city: the site's, else the legal entity's. German sellers get German register and VAT ID labels.
 - Open: the official EU harmonised notice is not attached by the PDF, and there is no stored privacy-notice link (the contract leaves a blank line).

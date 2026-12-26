@@ -164,6 +164,7 @@ describe('Kaufvertrag document blocks', () => {
     loan_amount: null,
     known_accidents: null,
     known_defects: 'Delle an der Tür',
+    payoff: null,
   };
   const germany = (overrides: Partial<SpecInput> = {}) =>
     textOf({
@@ -240,6 +241,29 @@ describe('Kaufvertrag document blocks', () => {
     ]) {
       expect(text).toContain(expected);
     }
+  });
+
+  it('prints the bank part of a loan as its own row and what is owed on top', () => {
+    const tradeIn = {
+      make: 'Demo',
+      model: 'Alt 1.2',
+      vin: null,
+      plate: null,
+      mileage: null,
+      value: '4000.00',
+      loan_open: true,
+      loan_bank: 'Demo Bank',
+      loan_amount: '4500.00',
+      known_accidents: null,
+      known_defects: null,
+      payoff: { bank_part: '4000.00', owed_extra: '500.00' },
+    };
+    const text = textOf({
+      contract: { ...BASE_CONTRACT, trade_in: tradeIn },
+    });
+
+    expect(text).toContain('davon Ablöse an die Bank + 4.000,00 €');
+    expect(text).toContain('Differenz von 500,00 € schuldet der Käufer');
   });
 
   it('prints no trade-in clause without a trade-in', () => {
@@ -433,6 +457,7 @@ describe('Kaufvertrag document', () => {
         ...BASE_CONTRACT,
         plate: 'W-DEMO2',
         trade_in: {
+          payoff: null,
           make: 'Demo',
           model: 'Alt 1.2',
           vin: 'DEMOVIN0000000009',

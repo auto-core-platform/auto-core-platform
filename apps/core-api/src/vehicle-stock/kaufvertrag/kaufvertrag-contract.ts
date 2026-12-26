@@ -15,6 +15,11 @@ export type KaufvertragTradeIn = {
   loan_amount: string | null;
   known_accidents: string | null;
   known_defects: string | null;
+  /**
+   * AUT-4601: how a recorded loan lowers the credit for the old car; null without one.
+   * `bank_part` is null while the bank has not named its amount.
+   */
+  payoff: { bank_part: string | null; owed_extra: string | null } | null;
 };
 
 export type KaufvertragContract = {
@@ -29,8 +34,11 @@ export type KaufvertragContract = {
   vat: { rate: string; net: string; tax: string } | null;
   trade_in: KaufvertragTradeIn | null;
   deposit: { amount: string; paid_on: string | null } | null;
-  /** Price less trade-in and deposit. */
-  amount_due: string;
+  /**
+   * Price less the seller's part of the trade-in and the deposit, as the invoice leaves it open.
+   * Null while the loan amount of the trade-in is unknown.
+   */
+  amount_due: string | null;
   payment_method: string | null;
   payment_terms: string | null;
   known_defects: string | null;

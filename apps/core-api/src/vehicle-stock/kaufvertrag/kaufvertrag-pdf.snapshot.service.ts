@@ -20,6 +20,7 @@ import {
   type KaufvertragSnapshotBranding,
   type KaufvertragSnapshotBuyer,
   type KaufvertragSnapshotInput,
+  type KaufvertragSnapshotV1,
 } from './kaufvertrag-snapshot.js';
 import {
   KAUFVERTRAG_SALE_INCLUDE,
@@ -123,11 +124,35 @@ export function resolveCachedArchive(
 }
 
 /**
+ * Whether a stored v1 snapshot states the terms the invoice fixed. A draft could be changed after
+ * its PDF was made; mileage, address and branding may differ by now.
+ */
+function statesInvoicedTerms(sale: LoadedSale): boolean {
+  const stored = sale.kaufvertrag_snapshot as KaufvertragSnapshotV1 | null;
+  if (!stored) return false;
+  const { customer } = sale;
+  return (
+    stored.sale.sale_price_eur === sale.sale_price.toFixed(2) &&
+    stored.sale.contract_concluded_at ===
+      sale.contract_concluded_at?.toISOString().slice(0, 10) &&
+    stored.vehicle.vin === sale.vehicle.vin?.trim() &&
+    stored.buyer.type === customer.type &&
+    stored.buyer.company_name === (customer.company_name ?? null) &&
+    stored.buyer.first_name === customer.first_name &&
+    stored.buyer.last_name === customer.last_name
+  );
+}
+
+/**
  * The archive of an invoiced sale made with the template before AUT-3587. Such a contract was
  * signed with that text, so it stays the contract whatever the live records say by now.
  */
 export function standingLegacyArchive(sale: LoadedSale) {
-  if (sale.status !== VehicleSaleStatus.INVOICED) return null;
+  // REVERSED was invoiced and signed too; a CANCELLED sale never was.
+  const signed =
+    sale.status === VehicleSaleStatus.INVOICED ||
+    sale.status === VehicleSaleStatus.REVERSED;
+  if (!signed || !statesInvoicedTerms(sale)) return null;
   const sha256 = sale.kaufvertrag_snapshot_sha256;
   const archive = sha256 ? resolveCachedArchive(sale, sha256) : null;
   return sha256 &&
