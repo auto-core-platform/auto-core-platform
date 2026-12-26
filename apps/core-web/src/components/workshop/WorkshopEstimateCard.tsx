@@ -129,8 +129,8 @@ export interface WorkshopEstimateCardProps {
   orderRevision?: string
   /** Who gets the estimate (AUT-4588). The send dialog shows its email and checks the contact confirmation. */
   customer?: EstimateSendCustomer | null
-  /** The order's customer, whose block the API checks on create; `customer` unless someone else approves. */
-  blockSubject?: EstimateSendCustomer | null
+  /** The order's customer, whose block the API checks on create. */
+  blockSubject: EstimateSendCustomer | null
   /** The order's vehicle; the approved estimate's "Termin planen" opens the planner prefilled with it. */
   vehicleId?: string | null
 }
@@ -1204,7 +1204,7 @@ export function WorkshopEstimateCard({
   isLocked,
   orderRevision,
   customer = null,
-  blockSubject = customer,
+  blockSubject,
   vehicleId = null,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')

@@ -181,7 +181,7 @@ function card(orderStatus = 'IN_PROGRESS', isLocked = false, orderRevision?: str
       isLocked={isLocked}
       orderRevision={orderRevision}
       customer={orderCustomer}
-      blockSubject={blockSubject}
+      blockSubject={blockSubject ?? orderCustomer}
       vehicleId='veh-1'
     />
   )
