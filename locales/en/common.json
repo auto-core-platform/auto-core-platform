@@ -961,5 +961,9 @@
       "unclassified": "Recipient type not recorded",
       "inherited": "From customer: {{value}}"
     }
+  },
+  "replacedPart": {
+    "replaces": "replaces {{sku}}",
+    "priceKept": "List price {{listPrice}}, customer pays {{price}}"
   }
 }

@@ -22,6 +22,8 @@ import { VehicleArrivalService } from './arrival/vehicle-arrival.service.js';
 import { VehicleTransportClaimService } from './arrival/vehicle-transport-claim.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
+import { VehicleOrderController } from './orders/vehicle-order.controller.js';
+import { VehicleOrderService } from './orders/vehicle-order.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { VehiclePurchaseReversalService } from './vehicle-purchase-reversal.service.js';
 import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
@@ -82,6 +84,7 @@ import {
   ],
   controllers: [
     VehiclePurchaseController,
+    VehicleOrderController,
     AnkaufvertragController,
     VehiclePayableController,
     VehicleSaleController,
@@ -96,6 +99,7 @@ import {
     VehicleLedgerService,
     VehicleCostService,
     VehiclePurchaseService,
+    VehicleOrderService,
     VehiclePurchaseReversalService,
     VehiclePurchaseTaxService,
     VehiclePurchaseOpeningService,

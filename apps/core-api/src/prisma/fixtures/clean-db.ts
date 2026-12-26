@@ -136,6 +136,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.purchaseInvoiceSequence.deleteMany(),
   },
   {
+    table: 'purchase_order_replacement_lines',
+    clean: (p) => p.purchaseOrderReplacementLine.deleteMany(),
+  },
+  {
+    table: 'purchase_order_replacements',
+    clean: (p) => p.purchaseOrderReplacement.deleteMany(),
+  },
+  {
     table: 'purchase_order_items',
     clean: (p) => p.purchaseOrderItem.deleteMany(),
   },
@@ -557,6 +565,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.partsPriceList.deleteMany(),
   },
   {
+    table: 'warranty_brand_settings',
+    clean: (p) => p.warrantyBrandSetting.deleteMany(),
+  },
+  {
     table: 'cost_bearer_payers',
     clean: (p) => p.costBearerPayer.deleteMany(),
   },
@@ -763,6 +775,15 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inspectionReportIdentity.deleteMany(),
   },
   { table: 'vehicle_media', clean: (p) => p.vehicleMedia.deleteMany() },
+  {
+    table: 'vehicle_order_date_changes',
+    clean: (p) => p.vehicleOrderDateChange.deleteMany(),
+  },
+  {
+    table: 'vehicle_order_options',
+    clean: (p) => p.vehicleOrderOption.deleteMany(),
+  },
+  { table: 'vehicle_orders', clean: (p) => p.vehicleOrder.deleteMany() },
   {
     table: 'vehicle_purchase_contract_versions',
     clean: (p) => p.vehiclePurchaseContractVersion.deleteMany(),

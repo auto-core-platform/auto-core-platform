@@ -253,6 +253,18 @@ Details: [spec section "Opening balance"](../02-Feature-Specs/Vehicle/vehicle-st
 
 ---
 
+## Amendment (2026-12-25, AUT-4544): the vehicle order is a document before purchase and sale
+
+A car is ordered months before it has a VIN. `VehicleOrder` (table `vehicle_orders`) records this as an own document **before** `VehiclePurchase` and `VehicleSale`.
+
+- It creates **no `Vehicle` row and no ledger row**, so it never counts in the stock value or the days in stock.
+- One order is one car. The later slices create the normal purchase (and for a customer order the normal sale) from it; the order does not replace either.
+- Its numbers come from `FinanceSettings` (`VO-2026-`).
+
+Details: [vehicle order spec](../02-Feature-Specs/Vehicle/vehicle-order.md).
+
+---
+
 ## Linear Tracking
 
 | Field | Value |

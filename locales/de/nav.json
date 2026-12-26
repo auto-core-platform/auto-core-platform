@@ -118,7 +118,8 @@
     "accountingExportSettings": "Buchhaltungsexport",
     "revenueGroups": "Erlösgruppen",
     "vehicleArrival": "Ankunftsprüfung",
-    "transportDamages": "Transportschäden"
+    "transportDamages": "Transportschäden",
+    "vehicleOrders": "Fahrzeugbestellungen"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
@@ -376,7 +377,9 @@
     "tyrePrepare": "Reifen vorbereiten",
     "mechanicLeave": "Mein Urlaub",
     "mechanicTimes": "Meine Zeiten",
-    "workshopLoanerWhoHad": "Wer hatte den Wagen?"
+    "workshopLoanerWhoHad": "Wer hatte den Wagen?",
+    "vehicleOrderNew": "Neue Fahrzeugbestellung",
+    "vehicleOrderDetail": "Fahrzeugbestellung"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

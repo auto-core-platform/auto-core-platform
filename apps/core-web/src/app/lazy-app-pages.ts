@@ -88,6 +88,8 @@ export const VehicleStockDetail = lazyWithRetry(() => import('@/pages/vehicle-st
 export const VehicleListingEditorPage = lazyWithRetry(
   () => import('@/pages/vehicle-stock/VehicleListingEditorPage'),
 )
+export const VehicleOrderList = lazyWithRetry(() => import('@/pages/vehicle-orders/VehicleOrderList'))
+export const VehicleOrderPage = lazyWithRetry(() => import('@/pages/vehicle-orders/VehicleOrderPage'))
 export const VehiclePurchasePage = lazyWithRetry(() => import('@/pages/vehicle-stock/VehiclePurchasePage'))
 export const VehicleSalePage = lazyWithRetry(() => import('@/pages/vehicle-stock/VehicleSalePage'))
 export const loadSalesOrderList = () => import('@/pages/sales-orders/SalesOrderList')

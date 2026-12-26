@@ -61,6 +61,8 @@ import { ClaimPayerPanel } from "./ClaimPayerPanel";
 import type { OrderBilling } from "./claim-billing";
 import { useClaimPayer } from "./use-claim-payer";
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
+import { ClaimBrandSection } from "@/components/warranty/ClaimBrandSection";
+import { useClaimBrand } from "./use-claim-brand";
 
 type WarrantyClaimEditorProps = {
   orderId: string;
@@ -221,7 +223,7 @@ export function WarrantyClaimEditor({
 
   const changeStatus = async (
     status: Exclude<WarrantyClaimStatus, "DRAFT">,
-    extra: Pick<UpdateWarrantyClaimPayload, "decisionDate" | "decisionNote"> = {},
+    extra: Pick<UpdateWarrantyClaimPayload, "decisionDate" | "decisionNote" | "externalReference"> = {},
   ): Promise<boolean> => {
     setBusyAction(status);
     try {
@@ -264,6 +266,11 @@ export function WarrantyClaimEditor({
   };
 
   const payer = useClaimPayer({ orderId, claim, tasks, order });
+  const claimBrand = useClaimBrand(orderId, claim, flushPendingChanges, (externalReference) => {
+    // The number goes with the status change, so the draft must not send its older one afterwards.
+    if (externalReference !== undefined) updateDraft({ externalReference });
+    return changeStatus("SUBMITTED_EXTERNALLY", externalReference === undefined ? {} : { externalReference });
+  });
 
   const { buttonProps: claimActionButtonProps, submitBlockedReason } = useWarrantyClaimActions({
     orderId,
@@ -274,12 +281,13 @@ export function WarrantyClaimEditor({
     hasCancelledLine,
     handlers: {
       print: () => void handlePrint(),
-      submit: () => void changeStatus("SUBMITTED_EXTERNALLY"),
+      submit: claimBrand.submit,
       approve: () => setDecisionOutcome("APPROVED"),
       reject: () => setDecisionOutcome("REJECTED"),
       close: () => setCloseConfirmOpen(true),
       delete: () => deletion.setOpen(true),
       useLinesTotal: () => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) }),
+      ...claimBrand.handlers,
       ...payer.handlers,
     },
   });
@@ -486,6 +494,18 @@ export function WarrantyClaimEditor({
           </div>
         </div>
       </div>
+
+      <ClaimBrandSection
+        claim={claim}
+        claimBrand={claimBrand}
+        draft={draft}
+        locked={contentLocked}
+        metadataLocked={metadataLocked}
+        busyAction={busyAction}
+        isBusy={isBusy}
+        buttonProps={claimActionButtonProps}
+        onChange={updateDraft}
+      />
 
       <WarrantyClaimDecisionDialog
         key={decisionOutcome ?? "closed"}

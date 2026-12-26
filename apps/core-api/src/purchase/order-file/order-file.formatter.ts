@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import iconv from 'iconv-lite';
+import type { ExportFileFormatter } from '../../common/export-file/file-formatter.js';
 import type {
   OrderFileColumn,
   OrderFileIssue,
@@ -8,20 +9,15 @@ import type {
   OrderRow,
 } from './order-file.format.js';
 
-export interface OrderFileResult {
-  content: Buffer;
-  /** Any issue means the file must not be handed out. */
-  issues: OrderFileIssue[];
-}
-
 /**
  * The common interface of all order file formats. The free setup is the first implementation; a programmed
  * format of a brand is added to `ORDER_FILE_FORMATTERS` without touching the order page.
  */
-export interface OrderFileFormatter {
-  extension(spec: OrderFileSpec): string;
-  render(rows: readonly OrderRow[], spec: OrderFileSpec): OrderFileResult;
-}
+export type OrderFileFormatter = ExportFileFormatter<
+  OrderRow,
+  OrderFileSpec,
+  OrderFileIssue
+>;
 
 export const CONFIGURABLE_FORMAT_KIND = 'CONFIGURABLE';
 

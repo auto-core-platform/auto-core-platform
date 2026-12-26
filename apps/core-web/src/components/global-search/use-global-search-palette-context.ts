@@ -32,6 +32,7 @@ import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-ac
 import { createWorkshopScanLabelAction } from '@/features/actions/workshop-command-actions'
 import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
+import { createVehicleOrderListActions } from '@/features/actions/vehicle-order-actions'
 import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { listVehicleStockReportsActions, vehicleStockReportsBucketActionId } from '@/features/actions/vehicle-stock-reports-actions'
 import { useVehicleStockReportsPaletteRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
@@ -226,6 +227,8 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
     areHrLeavePageActionsHidden() ? [] : mapNavigateActions(c, Object.values(createHrLeavePageActions(c.translations.hr)), {}),
   [APP_ROUTE_PATHS.vehicleStock]: (c) =>
     mapRegistryActionsToPalette(Object.values(createVehicleStockListActions(c.translations.vehicleStock)), c.access, {}, { navigate: c.navigate }, () => ''),
+  [APP_ROUTE_PATHS.vehicleOrders]: (c) =>
+    mapNavigateActions(c, [createVehicleOrderListActions(c.translations.vehicleStock).create], {}),
   [APP_ROUTE_PATHS.vehicleStockPurchaseNew]: (c) =>
     mapRegistryActionsToPalette(
       [createVehiclePurchaseActions(c.translations.vehicleStock).back],

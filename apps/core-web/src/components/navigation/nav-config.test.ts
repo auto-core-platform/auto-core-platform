@@ -113,6 +113,8 @@ const STOCK_ROUTES = ['/vehicles/gewaehrleistung-due', '/vehicle-stock', '/vehic
 /** The arrival check writes (`vehicle_stock.update`): DEMO may not (AUT-4603). */
 const ARRIVAL_ROLES: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'SALES']
 const PICKERL_ROLES: readonly FixtureRole[] = VEHICLE_ROLES
+/** `/vehicle-stock/orders` follows `vehicle_order.read`: ACCOUNTING holds it, TECH does not (AUT-4544). */
+const ORDER_ROLES: readonly FixtureRole[] = [...VEHICLE_ROLES, 'ACCOUNTING']
 /** `/vendors` follows `vendor.read`: ACCOUNTING holds it (AUT-1826), TECH does not (AUT-1827). */
 const VENDOR_ROLES: readonly FixtureRole[] = [...VEHICLE_ROLES, 'ACCOUNTING']
 
@@ -191,10 +193,11 @@ describe('nav config: no route lost', () => {
     expect(ALL_ITEMS.map((item) => item.to)).toContain(route)
   })
 
-  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, booking requests and open campaigns entries and keeps one entry per route', () => {
+  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns and vehicle order entries and keeps one entry per route', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
+    expect(routes).toContain('/vehicle-stock/orders')
     expect(routes).toContain('/workshop/estimates')
     expect(routes).toContain('/finance/bank-reconciliation')
     expect(routes).toContain(RECEIVABLES)
@@ -206,7 +209,7 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(CAMPAIGNS)
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 18)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 19)
   })
 })
 
@@ -288,11 +291,12 @@ describe('nav config: visibility per role (ticket table)', () => {
     const stock = STOCK_ROLES.includes(roleCase.role) ? STOCK_ROUTES : []
     const arrival = ARRIVAL_ROLES.includes(roleCase.role) ? ['/vehicle-stock/arrival'] : []
     const vendors = VENDOR_ROLES.includes(roleCase.role) ? ['/vendors'] : []
+    const orders = ORDER_ROLES.includes(roleCase.role) ? ['/vehicle-stock/orders'] : []
     const pick = PICK_ROLES.includes(roleCase.role) ? [PICK_LIST] : []
     const partsDemand = PARTS_DEMAND_ROLES.includes(roleCase.role) ? [PARTS_DEMAND] : []
     const stockRead = STOCK_READ_ROLES.includes(roleCase.role) ? STOCK_READ_ROUTES : []
     expect([...visible].sort()).toEqual(
-      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...arrival, ...vendors, ...pick, ...partsDemand, ...stockRead, ...roleCase.gated].sort(),
+      [...UNGATED_ROUTES, ...loaner, ...vehicles, ...board, ...pickerl, ...stock, ...arrival, ...vendors, ...orders, ...pick, ...partsDemand, ...stockRead, ...roleCase.gated].sort(),
     )
   })
 
