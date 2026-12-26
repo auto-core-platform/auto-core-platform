@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useInventory } from '@/api/inventory'
+import { lookupInventorySku, useInventory } from '@/api/inventory'
 import { deInventory } from '@/test/de-inventory'
 import { AddItemDialog } from './AddItemDialog'
 import { describeAddItemFieldErrors, type AddItemDraft } from './add-item-form'
@@ -43,7 +43,10 @@ function fillRequired() {
 }
 
 describe('AddItemDialog further numbers (AUT-3132)', () => {
-  beforeEach(() => searchResult([]))
+  beforeEach(() => {
+    searchResult([])
+    vi.mocked(lookupInventorySku).mockResolvedValue({ itemId: null, similar: [] })
+  })
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
