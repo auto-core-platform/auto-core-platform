@@ -104,6 +104,23 @@ export class UpdateLeaveRequestDto {
   endOn?: string;
 
   @ApiPropertyOptional({
+    enum: LeaveType,
+    description: 'New kind of absence; omitted keeps the current one',
+  })
+  @IsOptional()
+  @IsEnum(LeaveType)
+  leaveType?: LeaveType;
+
+  @ApiPropertyOptional({
+    enum: LeaveDayPart,
+    description:
+      'New part of the day for a single-day booking; ignored for ranges. Omitted keeps the current one.',
+  })
+  @IsOptional()
+  @IsEnum(LeaveDayPart)
+  dayPart?: LeaveDayPart;
+
+  @ApiPropertyOptional({
     type: String,
     maxLength: 500,
     example: 'Rescheduled holiday',
@@ -207,6 +224,16 @@ export class QueryLeavePreviewDto {
   @IsOptional()
   @IsEnum(LeaveDayPart)
   dayPart?: LeaveDayPart;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    description:
+      'Booking being edited: its minutes do not count as already booked',
+  })
+  @IsOptional()
+  @IsUUID()
+  excludeLeaveId?: string;
 }
 
 export class LeavePreviewPartDto {

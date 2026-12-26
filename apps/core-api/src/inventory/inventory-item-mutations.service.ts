@@ -14,6 +14,11 @@ import {
   toRevisionError,
 } from './catalog-item-revision-guard.js';
 import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
+import { claimReceiptKey } from '../purchase/purchase-receipt-idempotency.helpers.js';
+import {
+  assertItemDeliveryNoteNotBooked,
+  lockDeliveryNote,
+} from './delivery-note-duplicate.js';
 import { lockCreditNoteStockReturn } from '../credit-notes/credit-note-stock-return.js';
 import {
   findSkuConflict,
@@ -63,6 +68,11 @@ import {
   MANUAL_ADJUSTMENT_REFERENCE,
   MANUAL_ADJUSTMENT_REVERSAL_REFERENCE,
 } from './revalue-unvalued-adjustments.plan.js';
+import {
+  MANUAL_RECEIPT_REVERSAL_REFERENCE,
+  assertManualReceiptReversible,
+  assertReservationsStillCovered,
+} from './manual-receipt-reversal.js';
 import type {
   AdjustmentValuationResponseDto,
   InventoryTransactionResponseDto,
@@ -71,6 +81,8 @@ import type {
 import Decimal = Prisma.Decimal;
 
 const MANUAL_RECEIPT_REFERENCE = 'manual-receipt';
+
+const INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE = 'inventory.receive';
 
 @Injectable()
 export class InventoryItemMutationsService {
@@ -140,7 +152,15 @@ export class InventoryItemMutationsService {
     });
   }
 
-  async receiveStock(itemId: string, dto: ReceiveInventoryStockDto) {
+  /**
+   * With an `idempotencyKey` the same request books once. A delivery note number that is already booked for the
+   * part is refused until the caller confirms it (AUT-3133).
+   */
+  async receiveStock(
+    itemId: string,
+    dto: ReceiveInventoryStockDto,
+    idempotencyKey?: string,
+  ) {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
@@ -151,6 +171,13 @@ export class InventoryItemMutationsService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      const fresh = await this.claimAndGuardReceipt(tx, dto, {
+        tenantId,
+        itemId,
+        siteIds: authorizedSiteIds,
+        idempotencyKey,
+      });
+      if (!fresh) return;
       const referenceId = dto.creditNoteId
         ? await lockCreditNoteStockReturn(tx, {
             tenantId,
@@ -208,6 +235,46 @@ export class InventoryItemMutationsService {
         tx,
       );
     });
+  }
+
+  /**
+   * False when the request key has already booked. Refuses an unconfirmed delivery note number that is already
+   * booked for the part (AUT-3133).
+   */
+  private async claimAndGuardReceipt(
+    tx: Prisma.TransactionClient,
+    dto: ReceiveInventoryStockDto,
+    scope: {
+      tenantId: string;
+      itemId: string;
+      siteIds: string[];
+      idempotencyKey: string | undefined;
+    },
+  ): Promise<boolean> {
+    const { tenantId, itemId, siteIds, idempotencyKey } = scope;
+    const { confirmDuplicateDeliveryNote, ...content } = dto;
+    if (idempotencyKey !== undefined) {
+      const fresh = await claimReceiptKey(
+        tx,
+        tenantId,
+        itemId,
+        { key: idempotencyKey, content },
+        INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE,
+      );
+      if (!fresh) return false;
+    }
+    const reference = dto.creditNoteId ? undefined : dto.reference;
+    if (!reference) return true;
+    await lockDeliveryNote(tx, tenantId, reference);
+    if (!confirmDuplicateDeliveryNote) {
+      await assertItemDeliveryNoteNotBooked(tx, {
+        tenantId,
+        siteIds,
+        itemId,
+        reference,
+      });
+    }
+    return true;
   }
 
   async getAdjustmentValuation(
@@ -394,21 +461,16 @@ export class InventoryItemMutationsService {
           `Inventory transaction ${transactionId} not found`,
         );
       }
-      if (original.type !== TransactionType.ADJUSTMENT) {
-        throw new BadRequestException(
-          'Only stock adjustments can be reversed.',
-        );
-      }
-      if (original.reversal_of_transaction_id !== null) {
-        throw new BadRequestException(
-          'A reversal transaction cannot be reversed.',
-        );
-      }
-      if (original.reversed_by.length > 0) {
-        throw new ConflictException(
-          'This stock adjustment has already been reversed.',
-        );
-      }
+      const isReceipt = await this.assertReversible(tx, tenantId, original);
+      const counterBooking = isReceipt
+        ? {
+            referenceId: MANUAL_RECEIPT_REVERSAL_REFERENCE,
+            source: 'inventory.receipt_reversal',
+          }
+        : {
+            referenceId: MANUAL_ADJUSTMENT_REVERSAL_REFERENCE,
+            source: 'inventory.adjustment_reversal',
+          };
 
       const oppositeQty = new Decimal(original.quantity).neg();
 
@@ -418,8 +480,9 @@ export class InventoryItemMutationsService {
             itemId: original.item_id,
             locationId: original.location_id,
             quantity: oppositeQty,
-            type: TransactionType.ADJUSTMENT,
-            referenceId: MANUAL_ADJUSTMENT_REVERSAL_REFERENCE,
+            type: original.type,
+            referenceId: counterBooking.referenceId,
+            receiptReversal: isReceipt,
             costBasis: original.cost_basis,
             reason: original.reason,
             note: original.note,
@@ -431,6 +494,9 @@ export class InventoryItemMutationsService {
         ],
         tx,
       );
+      if (isReceipt) {
+        await assertReservationsStillCovered(tx, tenantId, original);
+      }
 
       const reversal = await tx.inventoryTransaction.findFirstOrThrow({
         where: {
@@ -448,7 +514,7 @@ export class InventoryItemMutationsService {
           entityType: 'CATALOG_ITEM',
           entityId: original.item_id,
           action: AuditLogAction.UPDATE,
-          source: 'inventory.adjustment_reversal',
+          source: counterBooking.source,
           after: {
             originalTransactionId: original.id,
             reversalTransactionId: reversal.id,
@@ -485,6 +551,40 @@ export class InventoryItemMutationsService {
         location: reversal.location,
       };
     });
+  }
+
+  /** Adjustments and manual receipts, once each; returns whether the booking is a receipt. */
+  private async assertReversible(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    original: Parameters<typeof assertManualReceiptReversible>[3] & {
+      reversal_of_transaction_id: string | null;
+      reversed_by: ReadonlyArray<{ id: string }>;
+    },
+  ): Promise<boolean> {
+    const isReceipt = original.type === TransactionType.PURCHASE_RECEIPT;
+    if (!isReceipt && original.type !== TransactionType.ADJUSTMENT) {
+      throw new BadRequestException(
+        'Only stock adjustments and manual receipts can be reversed.',
+      );
+    }
+    if (original.reversal_of_transaction_id !== null) {
+      throw new BadRequestException(
+        'A reversal transaction cannot be reversed.',
+      );
+    }
+    if (original.reversed_by.length > 0) {
+      throw new ConflictException('This booking has already been reversed.');
+    }
+    if (isReceipt) {
+      await assertManualReceiptReversible(
+        tx,
+        this.valuationService,
+        tenantId,
+        original,
+      );
+    }
+    return isReceipt;
   }
 
   async updateItem(itemId: string, dto: UpdateInventoryItemDto) {
@@ -566,6 +666,9 @@ export class InventoryItemMutationsService {
               ? {}
               : { revenue_group_id: dto.revenue_group_id }),
             ...(unit === undefined ? {} : { unit }),
+            is_exchange_part: dto.is_exchange_part,
+            core_charge_net: dto.core_charge_net,
+            is_starter_battery: dto.is_starter_battery,
           },
         });
 

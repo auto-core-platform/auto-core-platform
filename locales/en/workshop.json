@@ -1307,6 +1307,8 @@
       "ownBearer": "A line has its own payer, cannot switch.",
       "switchFailed": "Could not change the payer",
       "warningTitle": "Check claim and payer",
+      "linesWithoutClaim_one": "{{count}} warranty line without a claim",
+      "linesWithoutClaim_other": "{{count}} warranty lines without a claim",
       "issueOpen": "Claim open, paid by: {{payer}}",
       "issueApproved": "Approved, but paid by: {{payer}}",
       "issueRejected": "Rejected, but paid by: {{payer}}",
@@ -4657,5 +4659,53 @@
     "overrideReason": "Reason to issue anyway",
     "ownerAdminOnly": "Only owner or admin can skip it",
     "issueDisabled": "Payer number is missing"
+  },
+  "deduction": {
+    "add": "Add deduction",
+    "srPurpose": "Negative line with its own text.",
+    "text": "Text",
+    "amount": "Gross amount (€)",
+    "reason": "Reason",
+    "account": "Revenue account",
+    "accountPlaceholder": "Choose account",
+    "accountsFailed": "Accounts could not be loaded.",
+    "noAccounts": "No revenue accounts set up.",
+    "cancel": "Cancel",
+    "submit": "Add",
+    "badge": "Deduction",
+    "reasonValue": "Reason: {{reason}}",
+    "accountValue": "Account: {{account}}",
+    "grossValue": "Gross: {{amount}}",
+    "missing": {
+      "text": "Enter a text",
+      "amount": "Enter an amount above 0",
+      "reason": "Enter a reason",
+      "account": "Choose a revenue account"
+    }
+  },
+  "coreLines": {
+    "batteryOffer": "No old battery returned: charge EUR 7.50 deposit",
+    "toggle": "Core / deposit",
+    "toggleAria": "Core / deposit: {{name}}",
+    "paletteLabel": "Core / deposit: {{name}}",
+    "kind": "Type",
+    "kinds": {
+      "CORE_CHARGE": "Core charge",
+      "BATTERY_DEPOSIT": "Battery deposit",
+      "CORE_VALUE_AT": "Old part value (exchange)"
+    },
+    "amount": "Net amount (EUR)",
+    "add": "Add line",
+    "amountInvalid": "Enter an amount of 0 or more",
+    "amountMissing": "Enter an amount",
+    "coreValue": "Net old part value (EUR)",
+    "coreValueDefault": "10% of list",
+    "saveValue": "Save value",
+    "unchanged": "Nothing changed",
+    "farmer": "§ 24: clarify manually with tax adviser",
+    "farmerHintLabel": "About flat-rate farmers",
+    "farmerHint": "For flat-rate farmers (§ 24 UStG) no VAT on the old part is calculated automatically.",
+    "returnedAtOnce": "Old part handed over at once? Delete this line.",
+    "failed": "Could not save"
   }
 }

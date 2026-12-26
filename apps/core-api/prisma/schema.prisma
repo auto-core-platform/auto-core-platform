@@ -333,6 +333,7 @@ model Tenant {
   cash_movements                   CashMovement[]
   cash_movement_lines              CashMovementLine[]
   cash_movement_tenders            CashMovementTender[]
+  cash_receipt_events              CashReceiptEvent[]
   cash_closings                    CashClosing[]
   register_outages                 RegisterOutage[]
   standard_fees          StandardFee[]
@@ -786,6 +787,14 @@ enum CashTenderKind {
   CARD
 }
 
+enum CashReceiptEventKind {
+  PRINTED
+  NOT_TAKEN
+  SCREEN
+  EMAIL
+  PRINTER_BROKEN
+}
+
 enum CashClosingExportState {
   PENDING
   SENT
@@ -872,6 +881,8 @@ model LegalEntity {
   tenant_id                        String
   tenant                           Tenant                                @relation(fields: [tenant_id], references: [id])
   name                             String
+  /// AUT-644: AT only; allows a manual taxable "Wert Altteil (Tausch)" line.
+  at_core_value_taxation           Boolean                               @default(false)
   country_iso                      LegalEntityCountry
   is_active                        Boolean                               @default(true)
   address_street                   String?
@@ -1469,6 +1480,7 @@ model CashMovement {
   lines                 CashMovementLine[]
   tenders               CashMovementTender[]
   payments              Payment[]
+  receipt_events        CashReceiptEvent[]
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -1528,6 +1540,23 @@ model CashMovementTender {
 }
 
 /// AUT-4488: daily closing. Only the export state changes after it was written.
+/// AUT-4489: every print and electronic offer of a register receipt, with user and time.
+model CashReceiptEvent {
+  id          String               @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  movement_id String
+  movement    CashMovement         @relation(fields: [tenant_id, site_id, movement_id], references: [tenant_id, site_id, id], onDelete: Restrict)
+  kind        CashReceiptEventKind
+  user_id     String
+  user_name   String?
+  createdAt   DateTime             @default(now())
+
+  @@index([tenant_id, movement_id])
+  @@map("cash_receipt_events")
+}
+
 model CashClosing {
   id              String                 @id @default(uuid())
   tenant_id       String
@@ -2197,6 +2226,12 @@ model DunningNotice {
   cancel_reason       String?                 @db.VarChar(500)
   cancelled_by_user_id String?
   approved_by_user_id String?
+  /// AUT-1084: immutable PDF archive, written once by the first generation (DB trigger).
+  pdf_archive_bucket     String?
+  pdf_archive_key        String?
+  pdf_archive_generation String?
+  pdf_archive_sha256     String?                 @db.VarChar(64)
+  pdf_generated_at       DateTime?
   positions           DunningNoticePosition[]
   createdAt           DateTime                @default(now())
 
@@ -2439,6 +2474,8 @@ model CatalogItem {
   /// Generated: sku without separators (AUT-1447); never written by the app.
   sku_search               String?                      @default(dbgenerated())
   name                     String
+  /// Generated: folded name (ß/ss, ö/oe/o, AUT-3131); never written by the app.
+  search_key               String?                      @default(dbgenerated())
   cost_price               Decimal?                     @db.Decimal(10, 2)
   retail_price             Decimal                      @db.Decimal(10, 2)
   unit                     String                       @default("pcs")
@@ -2468,6 +2505,11 @@ model CatalogItem {
   vendorArticles           VendorArticle[]
   catalogPriceHistories    CatalogPriceHistory[]
   inventoryValuations      InventoryValuation[]
+  /// AUT-644: exchange part (Austauschteil); a core charge is proposed with it.
+  is_exchange_part         Boolean                      @default(false)
+  /// AUT-644: net core charge (Pfand) per unit.
+  core_charge_net          Decimal?                     @db.Decimal(10, 2)
+  is_starter_battery       Boolean                      @default(false)
   revision                 BigInt                       @default(0)
   vehicle_sale_lines  VehicleSaleLine[]
   createdAt                DateTime                     @default(now())
@@ -2495,6 +2537,7 @@ model CatalogItem {
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_name_trgm_idx")
   @@index([sku(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_trgm_idx")
   @@index([sku_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_sku_search_trgm_idx")
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "catalog_items_search_key_trgm_idx")
   @@map("catalog_items")
 }
 
@@ -3932,6 +3975,8 @@ model Customer {
   vehicle_order_documents        VehicleOrderDocument[]
   vehicle_order_customer_changes VehicleOrderCustomerChange[]
 
+  /// AUT-644: DE § 24 UStG; no automatic Altteil VAT.
+  vat_flat_rate_farmer Boolean @default(false)
   @@unique([tenant_id, id])
   @@index([tenant_id, email]) // tenant-scoped
   @@index([tenant_id])
@@ -4932,10 +4977,17 @@ enum VehicleSaleLineType {
   TRANSFER
   OTHER
   DISCOUNT
+  REGISTRATION_FEE
 }
 
 enum VehicleSaleLineTaxRule {
   STANDARD
+  PASS_THROUGH
+}
+
+/// AUT-4550: money on an invoice that is not the seller's revenue. NOVA comes with slice B4.
+enum InvoiceItemNonRevenue {
+  PASS_THROUGH
 }
 
 /// AUT-4545: one position of a vehicle sale. A discount is stored positive and counts as minus.
@@ -4955,6 +5007,10 @@ model VehicleSaleLine {
   total_gross             Decimal                @db.Decimal(12, 2)
   tax_rule                VehicleSaleLineTaxRule @default(STANDARD)
   tax_rate                Decimal                @db.Decimal(5, 2)
+  /// AUT-4550 pass-through only: receipt number of the authority and who confirmed it.
+  pass_through_reference  String?
+  tax_confirmed_by        String?
+  tax_confirmed_at        DateTime?
   /// Discount only: the line the discount belongs to.
   discount_target_line_id String?
   discount_target_line    VehicleSaleLine?       @relation("VehicleSaleLineDiscount", fields: [tenant_id, discount_target_line_id], references: [tenant_id, id], onDelete: Cascade)
@@ -6143,6 +6199,8 @@ model Invoice {
   /// AUT-640: warranty claim shown on WARRANTY/GOODWILL invoices.
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4656: set on a "one invoice per claim" draft (claim id or 'none'); null = one invoice per payer.
+  claim_group       String?
   /// AUT-4049: billing round of the workshop order this invoice belongs to.
   billing_round     Int            @default(0)
   /// AUT-4049: set when finalized credit notes cover the whole invoice; its lines can then be billed again.
@@ -6165,6 +6223,8 @@ model Invoice {
   total_net   Decimal @db.Decimal(10, 2)
   total_tax   Decimal @db.Decimal(10, 2)
   total_gross Decimal @db.Decimal(10, 2)
+  /// AUT-4550: the part of the totals that is not revenue, frozen when issued.
+  non_revenue_total Decimal @default(0) @db.Decimal(12, 2)
 
   notes          String?
   internal_notes String?
@@ -6209,8 +6269,8 @@ model Invoice {
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
   @@unique([tenant_id, vehicle_sale_id])
   @@unique([tenant_id, legal_entity_id, id])
-  // AUT-640, AUT-4049: at most one DRAFT per (order, cost bearer, payer) and billing round: partial unique index
-  // `invoices_order_bearer_payer_round_draft_key` in migration SQL. After an issued invoice the payer can get
+  // AUT-640, AUT-4049, AUT-4656: at most one DRAFT per (order, cost bearer, payer, claim group) and billing round:
+  // partial unique index `invoices_order_bearer_payer_claim_round_draft_key` in migration SQL. After an issued invoice the payer can get
   // another one for work that is still unbilled (AUT-4587).
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id])
@@ -6329,11 +6389,16 @@ model InvoiceItem {
   line_discount_value Decimal?      @db.Decimal(10, 2)
   /// AUT-4545: the agreed gross discount of a vehicle sale line; the rounding uses it instead of the net one.
   line_discount_gross Decimal?      @db.Decimal(10, 2)
+  /// AUT-4550: not revenue; reports leave the line out.
+  non_revenue InvoiceItemNonRevenue?
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
   /// AUT-2595: reports group by this id and show the current group name (null = "Ohne Erlösgruppe").
   revenue_group_id    Int?
   revenue_group       RevenueGroup? @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4656: warranty claim of the line, from the claim lines.
+  warranty_claim_id   String?
+  warranty_claim      WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
   accounting_snapshot Json?
   /// AUT-4352: copied from the workshop line; documents mark the line as a fixed price.
   is_fixed_price      Boolean       @default(false)
@@ -6341,6 +6406,12 @@ model InvoiceItem {
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
   position            Int           @default(0)
 
+  /// AUT-644: null means STANDARD.
+  line_kind           InvoiceLineKind?
+  /// AUT-644: the invoice line this core/deposit/Altteil line belongs to (no FK: drafts recreate lines).
+  linked_line_id      String?
+  /// AUT-644: taxable core value of an ALTTEIL_VAT line; its tax is charged, the value is not.
+  core_value_net      Decimal?      @db.Decimal(10, 2)
   credit_note_items CreditNoteItem[]
 
   createdAt DateTime @default(now())
@@ -6362,6 +6433,7 @@ model InvoiceItem {
   @@index([catalog_item_id])
   @@index([workshop_task_line_item_id])
   @@index([tenant_id, revenue_group_id])
+  @@index([tenant_id, warranty_claim_id])
   @@map("invoice_items")
 }
 
@@ -6383,6 +6455,8 @@ model CreditNote {
   total_net            Decimal          @default(0) @db.Decimal(10, 2)
   total_tax            Decimal          @default(0) @db.Decimal(10, 2)
   total_gross          Decimal          @default(0) @db.Decimal(10, 2)
+  /// AUT-4550: the part of the totals that is not revenue, frozen when issued.
+  non_revenue_total Decimal @default(0) @db.Decimal(12, 2)
   snapshot             Json?
   idempotency_key      String?
   request_hash         String?
@@ -6824,6 +6898,8 @@ model Employee {
   phonetic_codes String[] @default([])
 
   role                       EmployeeRole
+  /// AUT-3066: plannable in the workshop; null = role default (mechanics only).
+  plannable                  Boolean?
   is_active                  Boolean                     @default(true)
   sort_order                 Int                         @default(0)
   mother_language_code       String?
@@ -8518,6 +8594,17 @@ enum LaborPauseReason {
   ATTENDANCE_PUNCH
 }
 
+/// AUT-644: what a workshop or invoice line is.
+enum InvoiceLineKind {
+  STANDARD
+  PART_EXCHANGE
+  CORE_CHARGE
+  CORE_REFUND
+  BATTERY_DEPOSIT
+  ALTTEIL_VAT
+  CORE_VALUE_AT
+}
+
 enum WorkshopLineItemType {
   LABOR
   PART
@@ -8694,6 +8781,8 @@ model WorkshopTaskLineItem {
   tax_rate                  Decimal?                         @db.Decimal(5, 2)
   /// AUT-4368: why the line has 0 % VAT; printed on the invoice.
   tax_reason                String?
+  /// AUT-4378: why a deduction line (free text, negative price) is given; set = deduction line.
+  deduction_reason          String?
   catalog_item_id           String?
   catalog_item              CatalogItem?                     @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
   source_system             String?
@@ -8729,6 +8818,14 @@ model WorkshopTaskLineItem {
   standard_fee_auto         Boolean                          @default(false)
   /// AUT-4070: revenue group snapshot of a standard fee line, for the invoice.
   revenue_group_name        String?
+  /// AUT-644: null means STANDARD.
+  line_kind           InvoiceLineKind?
+  /// AUT-644: the exchange part or battery line a core/deposit line belongs to.
+  linked_line_id      String?
+  linked_line         WorkshopTaskLineItem?  @relation("LinkedCoreLine", fields: [tenant_id, linked_line_id], references: [tenant_id, id], onDelete: Cascade)
+  core_lines          WorkshopTaskLineItem[] @relation("LinkedCoreLine")
+  /// AUT-644: actual core value entered for the line (DE); overrides 10 % of the list price.
+  core_value_net      Decimal?               @db.Decimal(10, 2)
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
@@ -8750,6 +8847,7 @@ model WorkshopTaskLineItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([tenant_id, linked_line_id])
   @@index([item_no_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "workshop_task_line_items_item_no_search_trgm_idx")
   @@index([labor_operation_id])
   @@index([catalog_item_id])
@@ -9836,6 +9934,7 @@ model WarrantyClaim {
   lines              WarrantyClaimLine[]
   tasks              WorkshopTask[]
   invoices           Invoice[]
+  invoice_items      InvoiceItem[]
 
   /// AUT-4583: values of the claim fields the brand asks for, keyed by field key.
   claim_data                 Json?

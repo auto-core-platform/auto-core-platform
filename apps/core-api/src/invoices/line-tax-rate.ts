@@ -15,6 +15,8 @@ import { resolveInvoiceTaxCountry } from '../sales/helpers/invoice-item-validati
 export type LineTaxContext = {
   /** Standard rate of the country of the legal entity that owns the document. */
   countryRate: Prisma.Decimal;
+  /** AUT-644: country of the legal entity; decides the core/Altteil rules. */
+  country: LegalEntityCountry;
   defaults: DefaultRevenueGroups;
 };
 
@@ -44,7 +46,11 @@ export async function loadLineTaxContext(
     resolveInvoiceTaxCountry(db, tenantId, { site_id: siteId }),
     loadDefaultRevenueGroups(db, tenantId),
   ]);
-  return { countryRate: countryDefaultVatRate(country), defaults };
+  return {
+    countryRate: countryDefaultVatRate(country),
+    country: country ?? LegalEntityCountry.AT,
+    defaults,
+  };
 }
 
 /** Labor and ancillary-service lines take the default group configured in the finance settings (AUT-2595). */

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 
 import { type LeaveRequest, useCancelLeave, useCreateEmployeeLeave, useUpdateLeave } from '@/api/hr'
+import { type LeaveDayPart, effectiveDayPart } from './leave-day-part'
 import { splitLeaveRangeByYear } from './leave-edit-split'
+import type { BookableLeaveType } from './leave-type'
 
-type SaveInput = { startOn: string; endOn: string; note: string }
+type SaveInput = { startOn: string; endOn: string; note: string; leaveType?: BookableLeaveType; dayPart: LeaveDayPart }
 export type LeaveEditSaveResult = { ok: true } | { ok: false; error: unknown; rolledBack?: boolean }
 
 /**
@@ -20,7 +22,8 @@ export function useLeaveEditSave(booking: LeaveRequest) {
   const restore = async (createdIds: string[]): Promise<boolean> => {
     try {
       for (const id of createdIds) await cancelLeave.mutateAsync({ id })
-      await updateLeave.mutateAsync({ id: booking.id, data: { startOn: booking.startOn, endOn: booking.endOn, note: booking.note ?? '' } })
+      const { startOn, endOn, dayPart } = booking
+      await updateLeave.mutateAsync({ id: booking.id, data: { startOn, endOn, note: booking.note ?? '', leaveType: bookableType, dayPart } })
       return true
     } catch {
       return false
@@ -31,12 +34,14 @@ export function useLeaveEditSave(booking: LeaveRequest) {
   // An absence recorded from attendance cannot be booked anew, so its range is never split.
   const canSplit = bookableType !== undefined
 
-  const save = async ({ startOn, endOn, note }: SaveInput): Promise<LeaveEditSaveResult> => {
+  const save = async ({ startOn, endOn, note, leaveType, dayPart }: SaveInput): Promise<LeaveEditSaveResult> => {
     const [first, ...later] = canSplit ? splitLeaveRangeByYear(startOn, endOn) : [{ startOn, endOn }]
     setIsPending(true)
     try {
       try {
-        await updateLeave.mutateAsync({ id: booking.id, data: { startOn: first.startOn, endOn: first.endOn, note } })
+        // The day part follows the whole range: a single-day first part of a longer leave is a full day.
+        const change = { leaveType, dayPart: effectiveDayPart(dayPart, startOn, endOn) }
+        await updateLeave.mutateAsync({ id: booking.id, data: { startOn: first.startOn, endOn: first.endOn, note, ...change } })
       } catch (error) {
         return { ok: false, error }
       }
@@ -45,7 +50,7 @@ export function useLeaveEditSave(booking: LeaveRequest) {
         for (const part of later) {
           const created = await createLeave.mutateAsync({
             employeeId: booking.employeeId,
-            leaveType: bookableType,
+            leaveType,
             startOn: part.startOn,
             endOn: part.endOn,
             ...(note ? { note } : {}),

@@ -19,6 +19,11 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import {
+  LeavePlannedOrdersResponseDto,
+  QueryLeavePlannedOrdersDto,
+} from './dto/hr-leave-planned-orders.dto.js';
+import { HrLeavePlannedOrdersService } from './hr-leave-planned-orders.service.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CancelHrAttendanceDto,
@@ -94,6 +99,7 @@ export class HrController {
     private readonly workSchedule: HrWorkScheduleService,
     private readonly attendanceCalendar: HrAttendanceCalendarService,
     private readonly attendanceRequest: HrAttendanceRequestService,
+    private readonly leavePlannedOrders: HrLeavePlannedOrdersService,
   ) {}
 
   @Get('me')
@@ -529,6 +535,19 @@ export class HrController {
     return this.leave.previewLeave(query);
   }
 
+  @Get('leave/planned-orders')
+  @MechanicAccessible()
+  @ApiOperation({
+    summary:
+      'Open planned orders overlapping a leave range (employeeId: OWNER/ADMIN only)',
+  })
+  @ApiResponse({ status: 200, type: LeavePlannedOrdersResponseDto })
+  async listLeavePlannedOrders(
+    @Query() query: QueryLeavePlannedOrdersDto,
+  ): Promise<LeavePlannedOrdersResponseDto> {
+    return this.leavePlannedOrders.listPlannedOrders(query);
+  }
+
   @Get('leave')
   @ApiOperation({
     summary: 'Get team leave bookings for date range (OWNER/ADMIN/SALES)',
@@ -542,7 +561,8 @@ export class HrController {
 
   @Patch('leave/:id')
   @ApiOperation({
-    summary: 'Update leave booking dates or note (OWNER/ADMIN only)',
+    summary:
+      'Update leave booking dates, type, day part or note (OWNER/ADMIN only)',
   })
   @ApiResponse({ status: 200, type: LeaveRequestResponseDto })
   async updateLeave(

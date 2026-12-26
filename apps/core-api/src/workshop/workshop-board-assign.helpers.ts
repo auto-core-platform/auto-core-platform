@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { isPlannable } from '../employee/employee-plannable.js';
 import { workdayMinutesFromTimes } from '../hr/hr-work-schedule.time.js';
 import { formatLocalDate } from './workshop-planner.time.js';
 import { WORKSHOP_BOARD_ERROR_CODES } from './workshop-board-handover.helpers.js';
@@ -74,6 +75,7 @@ async function assertAssignableMechanic(
     select: {
       id: true,
       role: true,
+      plannable: true,
       is_active: true,
       workSchedules: currentScheduleSelect(today),
     },
@@ -86,10 +88,10 @@ async function assertAssignableMechanic(
     });
   }
 
-  if (mechanic.role !== 'MECHANIC') {
+  if (!isPlannable(mechanic)) {
     throw new UnprocessableEntityException({
       code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_WRONG_ROLE,
-      message: `Employee ${mechanicId} is not a MECHANIC (role: ${mechanic.role})`,
+      message: `Employee ${mechanicId} is not plannable (role: ${mechanic.role})`,
     });
   }
 
@@ -136,7 +138,7 @@ async function assertAssignableBay(
 
 /**
  * Shared validation for board assign and INTAKE create. A missing, foreign or inactive
- * resource is a 404; a non-MECHANIC employee or one of another site is a 422.
+ * resource is a 404; a non-plannable employee or one of another site is a 422.
  */
 export async function assertAssignableBoardResources({
   tx,

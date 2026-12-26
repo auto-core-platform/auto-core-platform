@@ -10,11 +10,13 @@ vi.mock('@/api/inventory', () => ({ lookupInventorySku: vi.fn() }))
 vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [] }) }))
 vi.mock('@/components/BrandCombobox', () => ({ BrandCombobox: () => null }))
 
-async function leaveSkuField(sku: string) {
+const oil = { itemId: 'item-oil', sku: 'AU-OEL-5W30', brandId: null, unit: 'l', quantityAvailable: 20.8 }
+
+async function leaveSkuField(sku: string, onCreate = vi.fn()) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <AddItemDialog onCreate={vi.fn()} />
+        <AddItemDialog onCreate={onCreate} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -31,7 +33,7 @@ describe('AddItemDialog SKU check (AUT-1459)', () => {
   })
 
   it('clears the warning when the dialog is cancelled and reopened', async () => {
-    vi.mocked(lookupInventorySku).mockResolvedValue('item-42')
+    vi.mocked(lookupInventorySku).mockResolvedValue({ itemId: 'item-42', similar: [] })
     await leaveSkuField('OF-1007-MAH')
     expect(await screen.findByRole('alert')).toHaveTextContent('OF-1007-MAH')
     fireEvent.click(screen.getByRole('button', { name: /abbrechen|cancel/i }))
@@ -48,5 +50,49 @@ describe('AddItemDialog SKU check (AUT-1459)', () => {
     await leaveSkuField('NEW-2')
     await waitFor(() => expect(lookupInventorySku).toHaveBeenCalledWith('NEW-2'))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+function fillRestAndSubmit() {
+  fireEvent.change(screen.getByLabelText('Bezeichnung'), { target: { value: 'Motoröl' } })
+  fireEvent.change(screen.getByLabelText(/Einkaufspreis/), { target: { value: '5' } })
+  fireEvent.change(screen.getByLabelText(/Verkaufspreis/), { target: { value: '9' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }))
+}
+
+describe('AddItemDialog similar part number (AUT-3130)', () => {
+  afterEach(() => {
+    cleanup()
+    vi.clearAllMocks()
+  })
+
+  it('warns with stock and a link for the same brand and creates only after the confirmation', async () => {
+    vi.mocked(lookupInventorySku).mockResolvedValue({ itemId: null, similar: [oil] })
+    const onCreate = vi.fn()
+    await leaveSkuField('AUOEL5W30', onCreate)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gleiche Marke, ähnlicher Artikel: AU-OEL-5W30 · 20,8 l')
+    expect(screen.getByRole('link', { name: 'Artikel öffnen' })).toHaveAttribute('href', '/inventory/item-oil/ledger?sku=AU-OEL-5W30')
+
+    fillRestAndSubmit()
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(screen.getByText('Bitte bestätigen')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Trotzdem anlegen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }))
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ sku: 'AUOEL5W30', confirm_similar_sku: true }))
+  })
+
+  it('only hints at another brand and creates without a confirmation', async () => {
+    vi.mocked(lookupInventorySku).mockResolvedValue({ itemId: null, similar: [{ ...oil, brandId: 7 }] })
+    const onCreate = vi.fn()
+    await leaveSkuField('au oel 5w30', onCreate)
+
+    expect(await screen.findByText(/^Ähnlicher/)).toHaveTextContent('Ähnlicher Artikel vorhanden: AU-OEL-5W30 · 20,8 l')
+    expect(screen.queryByRole('checkbox', { name: 'Trotzdem anlegen' })).toBeNull()
+
+    fillRestAndSubmit()
+    expect(onCreate).toHaveBeenCalledTimes(1)
+    expect(onCreate.mock.calls[0]?.[0]).not.toHaveProperty('confirm_similar_sku')
   })
 })

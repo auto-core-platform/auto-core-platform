@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import { loadImportedTasks } from './open-workshop-order-import.parents.js';
 import {
@@ -30,6 +31,8 @@ export type OrderLineContext = {
     { id: string; code: string; internal_cost: Prisma.Decimal | null }
   >;
   parts: Map<string, { id: string; sku: string }>;
+  /** Default fee account; an imported deduction is booked on it. */
+  deductionAccount: string | null;
 };
 
 const present = (values: Array<string | null>): string[] => [
@@ -78,8 +81,10 @@ export async function loadOrderLineContext(
     select: { id: true, site_id: true },
   });
   if (!order?.site_id) throw new ApplyRowStaleError();
+  const defaults = await loadDefaultRevenueGroups(tx, tenantId);
   return {
     order: { id: order.id, site_id: order.site_id },
+    deductionAccount: defaults.fee?.name ?? null,
     tasks: await loadTargetTasks(tx, ctx, orderId, lines),
     payers: await loadPayerContext(
       tx,

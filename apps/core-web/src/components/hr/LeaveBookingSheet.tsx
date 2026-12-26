@@ -47,13 +47,13 @@ import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
 import {
-  BOOKABLE_LEAVE_TYPES,
   DEFAULT_LEAVE_TYPE,
   type BookableLeaveType,
   deductsLeave,
   leaveTypeClass,
   leaveTypeLabelKey,
 } from './leave-type'
+import { LeaveTypeField } from './LeaveTypeField'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -178,15 +178,19 @@ function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
 }
 
+function leaveEmployeeName(employeeId: string, employee: LeaveEmployee, employees: LeaveEmployee[]): string {
+  return employees.find((candidate) => candidate.id === employeeId)?.name ?? employee.name
+}
+
 function getBookingAverageWorkday(booking: LeaveRequest, employee: LeaveEmployee, employees: LeaveEmployee[]): number {
   const owner = [employee, ...employees].find((candidate) => candidate.id === booking.employeeId)
   return owner?.averageWorkdayMinutes ?? 0
 }
 
-function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'bookOwn' | 'edit'; t: TFunction<'hr'> }) {
+function LeaveSheetTitles({ scope, name, t }: { scope: 'view' | 'book' | 'bookOwn' | 'edit'; name?: string; t: TFunction<'hr'> }) {
   return (
     <div className='space-y-2'>
-      <SheetTitle>{t(`leave.bookingSheet.${scope === 'edit' ? 'view' : scope}Title`)}</SheetTitle>
+      <SheetTitle>{t(`leave.bookingSheet.${scope}Title`, { name })}</SheetTitle>
       <SheetDescription>{t(`leave.bookingSheet.${scope}Description`)}</SheetDescription>
     </div>
   )
@@ -332,10 +336,10 @@ function LeaveBookingView({
   return (
     <>
       <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-        <LeaveSheetTitles scope={editing ? 'edit' : 'view'} t={t} />
+        <LeaveSheetTitles scope={editing ? 'edit' : 'view'} name={employeeName} t={t} />
       </SheetHeader>
       {editing ? (
-        <LeaveBookingEditForm key={booking.id} booking={booking} timezone={timezone} t={t} onCancel={() => edit?.onEditingChange(false)} onSaved={onClose} />
+        <LeaveBookingEditForm key={booking.id} booking={booking} employeeName={employeeName} averageWorkdayMinutes={avgMinutesPerWorkday} timezone={timezone} t={t} onCancel={() => edit?.onEditingChange(false)} onSaved={onClose} />
       ) : (
         <>
           <div className='mb-6'>
@@ -345,40 +349,6 @@ function LeaveBookingView({
         </>
       )}
     </>
-  )
-}
-
-function LeaveTypeField({
-  value,
-  onChange,
-  t,
-}: {
-  value: BookableLeaveType
-  onChange: (value: BookableLeaveType) => void
-  t: TFunction<'hr'>
-}) {
-  return (
-    <div className='space-y-2'>
-      <Label htmlFor='leave-type'>{t('leave.bookingSheet.type')}</Label>
-      <select
-        id='leave-type'
-        className='flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:h-10 md:text-sm'
-        value={value}
-        aria-describedby={deductsLeave(value) ? undefined : 'leave-type-hint'}
-        onChange={(event) => onChange(event.target.value as BookableLeaveType)}
-      >
-        {BOOKABLE_LEAVE_TYPES.map((type) => (
-          <option key={type} value={type}>
-            {t(leaveTypeLabelKey(type))}
-          </option>
-        ))}
-      </select>
-      {deductsLeave(value) ? null : (
-        <p id='leave-type-hint' className='text-sm text-muted-foreground'>
-          {t('leave.bookingSheet.typeNoDeduction')}
-        </p>
-      )}
-    </div>
   )
 }
 
@@ -438,7 +408,8 @@ function LeaveBookingForm({
   minStartOn,
   endBeforeStart,
   previewState,
-  conflicts,
+  planned,
+  employeeName,
   errorMessage,
   onSubmit: handleSubmit,
   t,
@@ -450,7 +421,8 @@ function LeaveBookingForm({
   minStartOn?: string
   endBeforeStart: boolean
   previewState: ReturnType<typeof useLeaveBookingPreview>
-  conflicts: ReturnType<typeof useLeavePlannedOrders>['conflicts']
+  planned: ReturnType<typeof useLeavePlannedOrders>
+  employeeName: string
   errorMessage: string | null
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
   t: TFunction<'hr'>
@@ -508,7 +480,7 @@ function LeaveBookingForm({
 
       <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
       <MissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
-      <LeavePlannedOrdersHint conflicts={conflicts} />
+      <LeavePlannedOrdersHint name={employeeName} state={planned} />
 
       <div className='space-y-2'>
         <Label htmlFor='leave-note'>{t('leave.bookingSheet.note')}</Label>
@@ -626,7 +598,8 @@ export function LeaveBookingSheet({
             minStartOn={minStartOn}
             endBeforeStart={endBeforeStart}
             previewState={previewState}
-            conflicts={planned.conflicts}
+            planned={planned}
+            employeeName={leaveEmployeeName(formState.employeeId, employee, employees)}
             errorMessage={errorMessage}
             onSubmit={handleSubmit}
             t={t}

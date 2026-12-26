@@ -7,6 +7,10 @@ export const FIXED_SOURCE_CATEGORY_KEYS = {
   LABOR: 'labor',
   MANUAL_LINE: 'manual_line',
   VEHICLE_MARGIN: 'vehicle_margin',
+  /** AUT-644: core charge and battery deposit, their refund and the VAT on the old part (DE). */
+  CORE_CHARGE: 'core_charge',
+  CORE_REFUND: 'core_refund',
+  ALTTEIL_VAT: 'altteil_vat',
 } as const;
 
 /** AUT-3330: revenue category of a tax-free or not taxable invoice; one mapping per case, at 0 %. */

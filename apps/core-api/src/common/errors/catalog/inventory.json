@@ -57,6 +57,21 @@
     "de": "Der Standardplatz enthält noch Bestand dieses Artikels.",
     "public": true
   },
+  "DELIVERY_NOTE_ALREADY_BOOKED": {
+    "en": "Delivery note {{reference}} is already booked.",
+    "de": "Lieferschein {{reference}} ist schon gebucht.",
+    "public": true,
+    "params": [
+      "reference",
+      "quantity",
+      "bookedAt",
+      "bookedBy"
+    ],
+    "nullableParams": [
+      "bookedBy"
+    ],
+    "note": "AUT-3133: a goods receipt with a delivery note number that is already booked. The receive dialogs show date, quantity and person and offer to book anyway."
+  },
   "GUARDED_REQUEST_INVALID": {
     "en": "Guarded request invalid.",
     "de": "Die geschützte Preisänderung ist ungültig.",
@@ -75,6 +90,16 @@
       "itemId"
     ],
     "note": "Names the SKU and the item that already holds it, so the client can link to it."
+  },
+  "INVENTORY_ITEM_SKU_SIMILAR": {
+    "en": "Similar item exists: {{sku}}.",
+    "de": "Ähnlicher Artikel vorhanden: {{sku}}.",
+    "public": true,
+    "params": [
+      "sku",
+      "itemId"
+    ],
+    "note": "AUT-3130: same brand, part number differs only in separators; resend with confirm_similar_sku."
   },
   "INVENTORY_MUTATION_FORBIDDEN": {
     "en": "You do not have permission for this.",
@@ -290,5 +315,32 @@
     "params": [
       "max"
     ]
+  },
+  "STOCK_RECEIPT_REVERSAL_CONSUMED": {
+    "en": "Already used. Correct the stock via an adjustment.",
+    "de": "Menge schon verbraucht. Bitte per Bestandskorrektur ändern.",
+    "public": true,
+    "note": "AUT-3127: reversal of a manual receipt whose quantity or value has left stock."
+  },
+  "STOCK_RECEIPT_REVERSAL_NOT_MANUAL": {
+    "en": "Only manual receipts can be reversed here.",
+    "de": "Nur manuelle Wareneingänge sind hier stornierbar.",
+    "public": true,
+    "note": "AUT-3127: the receipt was booked by a document."
+  },
+  "STOCK_RECEIPT_REVERSAL_PURCHASE_ORDER": {
+    "en": "Booked from purchase order {{orderNumber}}. Reverse it there.",
+    "de": "Aus Bestellung {{orderNumber}} gebucht. Bitte dort stornieren.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-3127: receipts from purchase orders are reversed at the order."
+  },
+  "STOCK_RECEIPT_REVERSAL_RESERVED": {
+    "en": "Quantity is reserved. Release the reservation first.",
+    "de": "Menge ist reserviert. Bitte zuerst die Reservierung lösen.",
+    "public": true,
+    "note": "AUT-3127: reversal of a manual receipt would take reserved stock."
   }
 }

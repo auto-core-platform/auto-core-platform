@@ -841,6 +841,23 @@ describe('HrLeaveService', () => {
       expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
     });
 
+    it('AUT-3104: leaves the edited booking out of the booked total, within the tenant', async () => {
+      await service.previewLeave({
+        ...query,
+        excludeLeaveId: 'leave-1',
+      });
+
+      expect(mockPrisma.leaveRequest.aggregate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'emp-2',
+            id: { not: 'leave-1' },
+          }),
+        }),
+      );
+    });
+
     it('uses the stored balance with carryover and scopes bookings to the tenant', async () => {
       mockPrisma.employeeLeaveBalance.findFirst.mockResolvedValue({
         allowance_minutes: 5000,
@@ -1830,6 +1847,100 @@ describe('HrLeaveService', () => {
       expect(mockPrisma.leaveRequest.aggregate).not.toHaveBeenCalled();
       expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
       expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+    });
+    describe('type and day part (AUT-3104)', () => {
+      const singleDay = {
+        ...baseExisting,
+        start_on: new Date('2026-09-01T00:00:00.000Z'),
+        end_on: new Date('2026-09-01T00:00:00.000Z'),
+        day_part: 'MORNING',
+        minutes_charged: 255,
+      };
+
+      const arrange = (existing: object) => {
+        mockPrisma.leaveRequest.findFirst
+          .mockReset()
+          .mockResolvedValueOnce(existing)
+          .mockResolvedValueOnce({ status: LeaveRequestStatus.BOOKED })
+          .mockResolvedValueOnce(null);
+        mockWorkdayService.countChargeableMinutes.mockResolvedValue(510);
+        mockPrisma.employeeLeaveBalance.upsert.mockResolvedValue({
+          allowance_minutes: 12875,
+          carryover_minutes: 0,
+        });
+        mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+          _sum: { minutes_charged: 0 },
+        });
+        mockPrisma.leaveRequest.update.mockResolvedValue(baseExisting);
+      };
+
+      const savedData = () =>
+        mockPrisma.leaveRequest.update.mock.calls[0][0].data;
+
+      it('changes vacation to sick leave without a balance check, scoped to the tenant', async () => {
+        arrange(baseExisting);
+
+        await service.updateLeave('leave-1', { leaveType: 'SICK' });
+
+        expect(mockPrisma.leaveRequest.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenant_id_id: { tenant_id: 'tenant-1', id: 'leave-1' } },
+          }),
+        );
+        expect(savedData()).toMatchObject({ leave_type: 'SICK' });
+        expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+      });
+
+      it('checks the balance when sick leave becomes vacation', async () => {
+        arrange({ ...baseExisting, leave_type: 'SICK' });
+        mockPrisma.leaveRequest.aggregate.mockResolvedValue({
+          _sum: { minutes_charged: 12875 },
+        });
+
+        await expect(
+          service.updateLeave('leave-1', { leaveType: 'VACATION' }),
+        ).rejects.toMatchObject({
+          response: { code: 'LEAVE_INSUFFICIENT_BALANCE' },
+        });
+        expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
+      });
+
+      it('changes the day part of a single-day booking and recharges it', async () => {
+        arrange(singleDay);
+
+        await service.updateLeave('leave-1', { dayPart: 'FULL' });
+
+        expect(savedData()).toMatchObject({
+          day_part: 'FULL',
+          minutes_charged: 510,
+          leave_type: 'VACATION',
+        });
+      });
+
+      it('keeps the half day when only the note changes', async () => {
+        arrange(singleDay);
+
+        await service.updateLeave('leave-1', { note: 'x' });
+
+        expect(savedData()).toMatchObject({
+          day_part: 'MORNING',
+          minutes_charged: 255,
+        });
+      });
+
+      it('charges full days when the range covers more than one day', async () => {
+        arrange(singleDay);
+
+        await service.updateLeave('leave-1', {
+          endOn: '2026-09-02',
+          dayPart: 'AFTERNOON',
+        });
+
+        expect(savedData()).toMatchObject({
+          day_part: 'FULL',
+          minutes_charged: 510,
+        });
+      });
     });
   });
 

@@ -104,6 +104,8 @@ export class PurchaseController {
         deliveryNoteNumber: receivePurchaseOrderDto.deliveryNoteNumber,
         receivedOn: receivePurchaseOrderDto.receivedOn,
         note: receivePurchaseOrderDto.note,
+        confirmDuplicateDeliveryNote:
+          receivePurchaseOrderDto.confirmDuplicateDeliveryNote,
       },
       idempotencyKey,
     );

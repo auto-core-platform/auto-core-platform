@@ -20,6 +20,7 @@ import {
 } from './accounting-profile-update-data.js';
 import { validateAccountingProfilePatch } from './accounting-profile.validation.js';
 import { loadDefaultRevenueGroups } from '../default-revenue-groups.helpers.js';
+import { loadCoreCategoryNeeds } from './accounting-profile-readiness.js';
 import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../revenue-group.mapper.js';
 
 @Injectable()
@@ -45,6 +46,7 @@ export class AccountingProfileService {
       entity.country_iso,
       revenueGroups,
       await this.loadDefaultRevenueGroupIds(tenantId),
+      await loadCoreCategoryNeeds(this.prisma, tenantId, entity.country_iso),
     );
   }
 
@@ -109,6 +111,7 @@ export class AccountingProfileService {
       entity.country_iso,
       revenueGroups,
       await this.loadDefaultRevenueGroupIds(tenantId),
+      await loadCoreCategoryNeeds(this.prisma, tenantId, entity.country_iso),
     );
   }
 

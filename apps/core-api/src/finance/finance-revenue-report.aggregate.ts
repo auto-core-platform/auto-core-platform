@@ -1,6 +1,7 @@
 import {
   CostBearer,
   DiscountType,
+  InvoiceItemNonRevenue,
   InvoiceTaxMode,
   Prisma,
 } from '@prisma/client';
@@ -39,7 +40,10 @@ export type RevenueInvoiceRow = {
     line_total: Prisma.Decimal | null;
     line_discount_type: DiscountType | null;
     line_discount_value: Prisma.Decimal | null;
+    core_value_net?: Prisma.Decimal | null;
     tax_rate: Prisma.Decimal;
+    /** AUT-4550: set on money that is not revenue; the report leaves the line out. */
+    non_revenue?: InvoiceItemNonRevenue | null;
   }>;
 };
 
@@ -63,6 +67,7 @@ export type RevenueCreditNoteRow = {
     original_invoice_item: {
       id?: string;
       revenue_group_id: number | null;
+      non_revenue?: InvoiceItemNonRevenue | null;
     };
   }>;
 };
@@ -146,6 +151,7 @@ function standardInvoiceBilledLines(
       taxRate: item.tax_rate,
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
+      coreValueNet: item.core_value_net,
     })),
     invoice.global_discount_type,
     invoice.global_discount_value,
@@ -275,11 +281,13 @@ function invoiceGroupedAmounts(invoice: RevenueInvoiceRow): GroupedAmounts[] {
     return [{ groupId: primaryGroup, amounts: marginDocumentAmounts(invoice) }];
   }
   const billedByLineId = standardInvoiceBilledLines(invoice);
-  return sortedItems(invoice.items).map((item) => ({
-    groupId: item.revenue_group_id,
-    invoiceItemId: item.id,
-    amounts: standardInvoiceLineAmounts(billedByLineId, item),
-  }));
+  return sortedItems(invoice.items.filter((item) => !item.non_revenue)).map(
+    (item) => ({
+      groupId: item.revenue_group_id,
+      invoiceItemId: item.id,
+      amounts: standardInvoiceLineAmounts(billedByLineId, item),
+    }),
+  );
 }
 
 function creditNoteGroupedAmounts(
@@ -295,7 +303,10 @@ function creditNoteGroupedAmounts(
       },
     ];
   }
-  return creditNote.items.map((item) => ({
+  const revenueItems = creditNote.items.filter(
+    (item) => !item.original_invoice_item.non_revenue,
+  );
+  return revenueItems.map((item) => ({
     groupId: item.original_invoice_item.revenue_group_id,
     invoiceItemId: item.original_invoice_item.id,
     amounts: readCreditLineAmounts(item.snapshot) ?? emptyAmounts(),

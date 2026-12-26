@@ -11,6 +11,8 @@ export type MoneyContractFixture = {
     q: string;
     p: string;
     rate: string;
+    /** Agreed gross unit price of a gross-priced line. */
+    g?: string;
     d?: [DiscountType, string];
   }>;
   global?: [DiscountType, string];
@@ -110,5 +112,16 @@ export const MONEY_CONTRACT_FIXTURES: MoneyContractFixture[] = [
     net: '162.84',
     tax: '29.82',
     gross: '192.66',
+  },
+  {
+    name: 'a gross-priced deduction line lowers the totals (AUT-4378)',
+    lines: [
+      { id: 'a', q: '1', p: '200', rate: '19' },
+      { id: 'b', q: '1', p: '-20', rate: '19', g: '-23.80' },
+    ],
+    lineNets: ['200.00', '-20.00'],
+    net: '180.00',
+    tax: '34.20',
+    gross: '214.20',
   },
 ];

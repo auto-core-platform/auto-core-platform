@@ -3,7 +3,11 @@ import { NotificationOutboxRecoveryService } from './notification-outbox-recover
 
 describe('NotificationOutboxRecoveryService', () => {
   let prisma: {
-    notificationOutbox: { findMany: jest.Mock; updateMany: jest.Mock };
+    notificationOutbox: {
+      findMany: jest.Mock;
+      updateMany: jest.Mock;
+      updateManyAndReturn: jest.Mock;
+    };
   };
   let systemPrisma: { tenant: { findMany: jest.Mock } };
   let requestContext: { runAsWorker: jest.Mock };
@@ -12,13 +16,17 @@ describe('NotificationOutboxRecoveryService', () => {
 
   /** The writes in call order: the stale-unsent pass is always first, then one write per row touched. */
   const writes = () =>
-    prisma.notificationOutbox.updateMany.mock.calls.map(([arg]) => arg);
+    [
+      ...prisma.notificationOutbox.updateManyAndReturn.mock.calls,
+      ...prisma.notificationOutbox.updateMany.mock.calls,
+    ].map(([arg]) => arg);
 
   beforeEach(() => {
     prisma = {
       notificationOutbox: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        updateManyAndReturn: jest.fn().mockResolvedValue([]),
       },
     };
     systemPrisma = {
@@ -42,6 +50,51 @@ describe('NotificationOutboxRecoveryService', () => {
       requestContext as never,
       wakeUps as never,
     );
+  });
+
+  /** The alert lines the sweep wrote. */
+  const mailFailures = () => {
+    const logger = (service as unknown as { logger: { error: () => void } })
+      .logger;
+    return jest.spyOn(logger, 'error').mockImplementation(() => {});
+  };
+
+  const mailFailureLine = (id: string, code: string) =>
+    JSON.stringify({
+      type: 'mail_delivery_failed',
+      source: 'notification_outbox',
+      id,
+      tenantId: 'tenant-1',
+      code,
+    });
+
+  it('raises the mail failure alert for stale e-mail rows only (AUT-4264)', async () => {
+    const error = mailFailures();
+    prisma.notificationOutbox.updateManyAndReturn.mockResolvedValueOnce([
+      { id: 'outbox-20', channel: 'EMAIL' },
+      { id: 'outbox-21', channel: 'PUSH' },
+    ]);
+
+    await service.recover();
+
+    expect(error.mock.calls).toEqual([
+      [mailFailureLine('outbox-20', 'STALE_UNSENT')],
+    ]);
+  });
+
+  it('raises the mail failure alert for an e-mail claim that used every attempt (AUT-4264)', async () => {
+    const error = mailFailures();
+    prisma.notificationOutbox.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { id: 'outbox-22', attempts: 5, body: null, channel: 'EMAIL' },
+      ]);
+
+    await service.recover();
+
+    expect(error.mock.calls).toEqual([
+      [mailFailureLine('outbox-22', 'LEASE_EXPIRED')],
+    ]);
   });
 
   it('fails notices that waited past the sending window, before any wake-up', async () => {
@@ -113,9 +166,7 @@ describe('NotificationOutboxRecoveryService', () => {
     prisma.notificationOutbox.findMany
       .mockResolvedValueOnce([{ id: 'outbox-7' }])
       .mockResolvedValueOnce([]);
-    prisma.notificationOutbox.updateMany
-      .mockResolvedValueOnce({ count: 0 })
-      .mockResolvedValueOnce({ count: 0 });
+    prisma.notificationOutbox.updateMany.mockResolvedValueOnce({ count: 0 });
 
     await service.recover();
 
@@ -222,9 +273,7 @@ describe('NotificationOutboxRecoveryService', () => {
     prisma.notificationOutbox.findMany
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: 'outbox-4', attempts: 2 }]);
-    prisma.notificationOutbox.updateMany
-      .mockResolvedValueOnce({ count: 0 })
-      .mockResolvedValueOnce({ count: 0 });
+    prisma.notificationOutbox.updateMany.mockResolvedValueOnce({ count: 0 });
 
     await service.recover();
 

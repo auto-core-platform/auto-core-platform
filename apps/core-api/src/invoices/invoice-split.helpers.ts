@@ -1,6 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { discountedLineNet } from './line-net.js';
-import { CostBearer, Prisma } from '@prisma/client';
+import { CostBearer, InvoiceLineKind, Prisma } from '@prisma/client';
+import { altteilCoreValue } from './core-lines.js';
+import { NO_CLAIM_GROUP } from './invoice-claim-group.js';
 import type { DraftInvoiceLineItemInput } from './invoice-creation.helpers.js';
 import type { LinePayerChoice } from './payer/third-party-payer.js';
 
@@ -10,11 +12,12 @@ type SplitSourceLine = DraftInvoiceLineItemInput & {
   customer_share_pct?: Prisma.Decimal | number | string | null;
 };
 
-/** Lines of one invoice-to-be: one cost bearer and payer, one warranty claim at most. */
+/** Lines of one invoice-to-be: one cost bearer and payer, and with "one invoice per claim" one claim. */
 export interface CostBearerLineGroup {
   costBearer: CostBearer;
   lines: DraftInvoiceLineItemInput[];
-  warrantyClaimId: string | null;
+  /** AUT-4656: the claim (or `NO_CLAIM_GROUP`) of a per-claim invoice; null = one invoice per payer. */
+  claimGroup: string | null;
   /** Absent for the customer, whose payer is the order's bill-to. */
   payer?: LinePayerChoice;
 }
@@ -123,9 +126,38 @@ export function splitGoodwillLine<T extends SplitSourceLine>(
       customer_share_pct: null,
     };
   };
-  return {
+  return withSharedCoreValue(line, fraction, {
     customer: part(customerNet, CostBearer.CUSTOMER),
     goodwill: part(goodwillNet, CostBearer.GOODWILL),
+  });
+}
+
+/**
+ * AUT-644: the Altteil base belongs to the whole part line, so it is worked out once and split by the same
+ * share; the goodwill part takes the remainder.
+ */
+function withSharedCoreValue<T extends SplitSourceLine>(
+  line: T,
+  fraction: Prisma.Decimal,
+  parts: { customer: T | null; goodwill: T | null },
+): { customer: T | null; goodwill: T | null } {
+  const { customer, goodwill } = parts;
+  if (line.line_kind !== InvoiceLineKind.PART_EXCHANGE) return parts;
+  if (!customer || !goodwill) return parts;
+  const { coreValue } = altteilCoreValue({
+    actualCoreValue:
+      line.core_value_net == null
+        ? null
+        : new Prisma.Decimal(line.core_value_net),
+    listUnitPrice:
+      line.catalog_item?.retail_price ??
+      new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0),
+    quantity: new Prisma.Decimal(line.quantity),
+  });
+  const share = coreValue.mul(fraction).toDecimalPlaces(CENTS, ROUND);
+  return {
+    customer: { ...customer, core_value_net: share },
+    goodwill: { ...goodwill, core_value_net: coreValue.sub(share) },
   };
 }
 
@@ -144,7 +176,10 @@ export function splitLinesByCostBearer(
       _payer?: LinePayerChoice;
     }
   >,
-  options: { goodwillLaborRate?: Prisma.Decimal | null } = {},
+  options: {
+    goodwillLaborRate?: Prisma.Decimal | null;
+    perClaim?: boolean;
+  } = {},
 ): CostBearerSplit {
   const byPayer = new Map<string, CostBearerLineGroup>();
   const internalLines: DraftInvoiceLineItemInput[] = [];
@@ -158,15 +193,18 @@ export function splitLinesByCostBearer(
       internalLines.push(line);
       return;
     }
-    const key = `${bearer}:${payer?.payerCustomerId ?? ''}`;
+    const claimGroup =
+      options.perClaim && bearer !== CostBearer.CUSTOMER
+        ? (claimId ?? NO_CLAIM_GROUP)
+        : null;
+    const key = `${bearer}:${payer?.payerCustomerId ?? ''}:${claimGroup ?? ''}`;
     const group: CostBearerLineGroup = byPayer.get(key) ?? {
       costBearer: bearer,
       lines: [],
-      warrantyClaimId: null,
+      claimGroup,
       ...(payer ? { payer } : {}),
     };
     group.lines.push(line);
-    group.warrantyClaimId ??= claimId;
     keepChoice(group, payer);
     byPayer.set(key, group);
   };

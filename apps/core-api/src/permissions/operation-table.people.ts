@@ -235,6 +235,12 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'self',
     ['employee_identity', 'own_record'],
   ),
+  'HrController.listLeavePlannedOrders': op(
+    'hr.self.leave.create',
+    BACK_OFFICE_TECH,
+    'self',
+    ['employee_identity', 'own_record'],
+  ),
   'HrController.createEmployeeLeave': op('hr.leave.create', ADMINS, 'tenant'),
   'HrController.cancelLeave': op(
     'hr.leave.cancel',

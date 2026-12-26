@@ -333,7 +333,7 @@ function buildSaleItems(input: {
         taxRate: figures.taxRate,
         revenueGroup: groups.vehicle_margin ?? null,
       });
-  return { items, totals: null };
+  return { items, totals: null, nonRevenueTotal: undefined };
 }
 
 export function buildVehicleSaleInvoiceData(input: {
@@ -359,7 +359,7 @@ export function buildVehicleSaleInvoiceData(input: {
   /** AUT-4545: lines of a standard sale; without further lines the sale is one price. */
   lines: readonly SaleLine[];
 }) {
-  const { items, totals } = buildSaleItems(input);
+  const { items, totals, nonRevenueTotal } = buildSaleItems(input);
   const supplyDate = handoverSupplyDate(input.posted.handed_over_at);
   return {
     tenant_id: input.tenantId,
@@ -387,6 +387,7 @@ export function buildVehicleSaleInvoiceData(input: {
     total_net: totals?.totalNet ?? input.figures.net,
     total_tax: totals?.totalTax ?? input.figures.vat,
     total_gross: totals?.totalGross ?? input.salePrice,
+    non_revenue_total: nonRevenueTotal,
     items: {
       create: items.map((line) => ({
         tenant_id: input.tenantId,

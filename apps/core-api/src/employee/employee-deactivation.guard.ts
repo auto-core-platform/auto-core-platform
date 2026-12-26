@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { AttendanceEventType, EmployeeRole } from '@prisma/client';
+import { AttendanceEventType } from '@prisma/client';
 import { EFFECTIVE_ATTENDANCE_WHERE } from '../hr/hr-attendance-sequence.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { OPEN_ORDER_STATUSES } from './employee-handover.js';
@@ -9,19 +9,12 @@ export const EMPLOYEE_LABOR_RUNNING_CODE = 'EMPLOYEE_LABOR_RUNNING';
 export const EMPLOYEE_OPEN_ORDERS_DECISION_CODE =
   'EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED';
 
-export function leavesMechanicRole(
-  from: EmployeeRole,
-  to: EmployeeRole | undefined,
-): boolean {
-  return from === EmployeeRole.MECHANIC && !!to && to !== from;
-}
-
 /**
- * AUT-3050: leaving the mechanic role takes the person off the board. Running labor time
+ * AUT-3050 / AUT-3066: a person who stops being plannable leaves the board. Running labor time
  * must be stopped first, and open orders need the same decision as on deactivation
  * (one mechanic, one per site, or `null` to clear the assignment).
  */
-export async function assertCanLeaveMechanicRole(
+export async function assertCanLeavePlanning(
   prisma: PrismaService,
   tenantId: string,
   employee: { id: string; name: string },

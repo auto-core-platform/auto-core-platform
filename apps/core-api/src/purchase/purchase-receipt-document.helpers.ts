@@ -24,6 +24,8 @@ export interface ReceiptDocumentInput {
   deliveryNoteNumber?: string;
   receivedOn?: string;
   note?: string;
+  /** The member saw that the delivery note number is already booked and books anyway (AUT-3133). */
+  confirmDuplicateDeliveryNote?: boolean;
   receivedByUserId?: string | null;
 }
 

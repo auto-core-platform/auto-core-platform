@@ -189,6 +189,10 @@
       "title": "{{name}}: Rolle ändern?",
       "confirm": "Rolle ändern"
     },
+    "unplanDialog": {
+      "title": "{{name}}: Aus der Planung nehmen?",
+      "confirm": "Speichern"
+    },
     "activateDialog": {
       "title": "{{name}} aktivieren?",
       "loginLockedNotice": "Der verknüpfte Zugang ist derzeit gesperrt.",
@@ -203,6 +207,11 @@
       "inactive": "Es gibt bereits einen inaktiven Mitarbeiter „{{name}}“.",
       "open": "Öffnen",
       "reactivate": "Reaktivieren"
+    },
+    "plannable": {
+      "label": "In der Werkstatt planbar",
+      "note": "Kapazität laut Anteil unter „Produktiv“.",
+      "noCapacity": "Planbar, aber 0 % Kapazität."
     },
     "productivity": {
       "current": "Heute produktiv: {{percent}} %",
@@ -698,13 +707,20 @@
       "cancelEdit": "Abbrechen",
       "updateFailed": "Urlaubsbuchung konnte nicht geändert werden",
       "editDescription": "Urlaubsbuchung ändern.",
+      "editTitle": "Buchung ändern: {{name}}",
+      "halfDayLost": "Halber Tag entfällt: Jeder Tag zählt ganz.",
+      "updated": "Gespeichert: {{name}}, {{range}}",
       "plannedOrders": {
         "title_one": "{{name}}: {{count}} geplanter Auftrag im Zeitraum",
         "title_other": "{{name}}: {{count}} geplante Aufträge im Zeitraum",
         "item": "{{orderNumber}}, {{date}} {{time}}",
+        "until": "bis {{date}}",
+        "unavailable": "Geplante Aufträge nicht prüfbar.",
         "replan": "Im Planer umplanen",
         "toast_one": "Gebucht. {{count}} geplanter Auftrag betroffen ({{orders}}).",
-        "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}})."
+        "toast_other": "Gebucht. {{count}} geplante Aufträge betroffen ({{orders}}).",
+        "toastOwn_one": "{{count}} geplanter Auftrag betroffen ({{orders}}).",
+        "toastOwn_other": "{{count}} geplante Aufträge betroffen ({{orders}})."
       },
       "type": "Art",
       "typeNoDeduction": "Zieht keinen Urlaub ab.",

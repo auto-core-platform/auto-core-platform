@@ -9,6 +9,7 @@ const document = (
   sign,
   snapshot: {
     total_net: totalNet,
+    items: [] as Array<{ net: string; non_revenue?: string }>,
     tax_case: {
       code,
       seller_vat_id: 'ATU12345678',
@@ -48,5 +49,33 @@ describe('recapitulativeRows (AUT-3330)', () => {
         { sign: 1, snapshot: null },
       ]),
     ).toEqual([]);
+  });
+
+  it('AUT-4550: leaves money paid for the customer out of invoices, credit notes and reversals', () => {
+    const withFee = (
+      totalNet: string,
+      car: string,
+      fee: string,
+      sign: 1 | -1,
+    ) => {
+      const base = document('IC_SUPPLY', totalNet, sign);
+      return {
+        ...base,
+        snapshot: {
+          ...base.snapshot,
+          items: [{ net: car }, { net: fee, non_revenue: 'PASS_THROUGH' }],
+        },
+      };
+    };
+    const invoice = withFee('10180.00', '10000.00', '180.00', 1);
+    const creditNote = withFee('1180.00', '1000.00', '180.00', -1);
+    // A reversed credit note carries negated amounts.
+    const reversal = withFee('-1180.00', '-1000.00', '-180.00', -1);
+    const net = (documents: Parameters<typeof recapitulativeRows>[0]) =>
+      recapitulativeRows(documents)[0].netAmount;
+
+    expect(net([invoice])).toBe('10000.00');
+    expect(net([invoice, creditNote])).toBe('9000.00');
+    expect(net([invoice, creditNote, reversal])).toBe('10000.00');
   });
 });

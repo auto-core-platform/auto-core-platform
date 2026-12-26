@@ -408,8 +408,8 @@ describe('SupplierChunkedApplyRunner', () => {
           cost_price: 12,
           retail_price: 24,
           rrp: 30,
-          old_cost: 10,
-          old_retail: 20,
+          old_cost_price: 10,
+          old_retail_price: 20,
         },
       })),
       ...Array.from({ length: createCount }, (_, idx) => ({
@@ -537,8 +537,8 @@ describe('SupplierChunkedApplyRunner', () => {
           supplier_article_no: 'UPD-1',
           cost_price: 12,
           retail_price: 24,
-          old_cost: 10,
-          old_retail: 20,
+          old_cost_price: 10,
+          old_retail_price: 20,
         },
       },
       {
@@ -550,8 +550,8 @@ describe('SupplierChunkedApplyRunner', () => {
           supplier_article_no: 'UPD-STALE',
           cost_price: 12,
           retail_price: 24,
-          old_cost: 10,
-          old_retail: 20,
+          old_cost_price: 10,
+          old_retail_price: 20,
         },
       },
       {
@@ -563,8 +563,8 @@ describe('SupplierChunkedApplyRunner', () => {
           supplier_article_no: 'UPD-3',
           cost_price: 30,
           retail_price: 50,
-          old_cost: 20,
-          old_retail: 40,
+          old_cost_price: 20,
+          old_retail_price: 40,
         },
       },
     ];

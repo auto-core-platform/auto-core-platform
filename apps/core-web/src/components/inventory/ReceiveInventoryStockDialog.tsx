@@ -17,8 +17,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { parseQuantityText, QuantitySubmit, quantityInputProps, useQuantityReason } from './quantity-field'
+import { BookedDeliveryNoteWarning } from './BookedDeliveryNoteWarning'
+import { useBookedDeliveryNote } from '@/lib/booked-delivery-note'
+import { useDialogKey } from '@/lib/use-dialog-key'
 import { ReceiveRetailHint, useReceiveRetailAdjust } from './ReceiveRetailHint'
 import { useReturnBooking } from './use-return-booking'
+import { UnitCostDeviationHint } from './UnitCostDeviationHint'
+import { unitCostDeviation } from './unit-cost-deviation'
 import { InfoHint } from '@/components/ui/info-hint'
 import { isDefaultBin, presetReceiveBin } from './default-bin'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
@@ -102,9 +107,13 @@ function ReceiveValueSummary({
 function ReceiveCostFields({
   unitCostText,
   onUnitCostChange,
+  enteredCost,
   averageCost,
   creditNumber,
+  onReferenceChange,
 }: {
+  onReferenceChange: (value: string) => void
+  enteredCost: number | undefined
   unitCostText: string
   onUnitCostChange: (value: string) => void
   averageCost: number | null
@@ -128,7 +137,9 @@ function ReceiveCostFields({
           placeholder={placeholder}
           inputMode="decimal"
           className="max-sm:min-h-11"
+          aria-describedby={unitCostDeviation(enteredCost, averageCost) ? 'receive-unit-cost-hint' : undefined}
         />
+        <UnitCostDeviationHint id="receive-unit-cost-hint" enteredCost={enteredCost} averageCost={averageCost} />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="receive-reference">{t('dialogs.receiveStock.reference')}</Label>
@@ -137,6 +148,7 @@ function ReceiveCostFields({
           id="receive-reference"
           name="reference"
           defaultValue={creditNumber}
+          onChange={(event) => onReferenceChange(event.target.value)}
           readOnly={creditNumber !== undefined}
           maxLength={100}
           placeholder={t('dialogs.receiveStock.referencePlaceholder')}
@@ -160,6 +172,19 @@ async function runAfterReceive(
   }
 }
 
+/** A double click must not send the receipt twice: the button turns busy only after the next render. */
+function useSingleSubmit(open: boolean, submit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>) {
+  const busy = React.useRef(false)
+  return (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!open || busy.current) return
+    busy.current = true
+    void submit(event).finally(() => {
+      busy.current = false
+    })
+  }
+}
+
 function useReceiveSubmit({
   itemId,
   locationId,
@@ -170,7 +195,13 @@ function useReceiveSubmit({
   afterReceive,
   creditNoteId,
   onBookingSettled,
+  idempotencyKey,
+  duplicate,
+  open,
 }: {
+  open: boolean
+  idempotencyKey: string
+  duplicate: ReturnType<typeof useBookedDeliveryNote>
   itemId: string
   creditNoteId: string | undefined
   /** Runs after every booking attempt, booked or refused. */
@@ -201,7 +232,11 @@ function useReceiveSubmit({
     const reference = String(formData.get('reference') ?? '').trim()
     onQuantityError(null)
     try {
-      await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference, creditNoteId))
+      await receiveMutation.mutateAsync({
+        ...buildReceiveRequest(locationId, quantity, parsedUnitCost, reference, creditNoteId),
+        ...duplicate.confirmation,
+        idempotencyKey,
+      })
       toast.success(t('dialogs.receiveStock.success'))
       await runAfterReceive(afterReceive, {
         applied: t('retailSuggestion.receiveApplied'),
@@ -209,6 +244,7 @@ function useReceiveSubmit({
       })
       onDone()
     } catch (error: unknown) {
+      if (duplicate.capture(error, reference)) return
       const message = getErrorMessage(error, t('dialogs.receiveStock.failed'))
       if (getErrorCode(error) === 'STOCK_QUANTITY_NOT_WHOLE') onQuantityError(message)
       else toast.error(message)
@@ -217,20 +253,8 @@ function useReceiveSubmit({
     }
   }
 
-  return { submit, isPending: receiveMutation.isPending }
-}
-
-/** A double click must not send the receipt twice: the button turns busy only after the next render. */
-function useSingleSubmit(open: boolean, submit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>) {
-  const busy = React.useRef(false)
-  return (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!open || busy.current) return
-    busy.current = true
-    void submit(event).finally(() => {
-      busy.current = false
-    })
-  }
+  const submitOnce = useSingleSubmit(open, submit)
+  return { submitOnce, isPending: receiveMutation.isPending }
 }
 
 type DefaultLocations = Parameters<typeof isDefaultBin>[0]
@@ -308,6 +332,8 @@ function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: str
   const locationId = pickedId ?? presetReceiveBin(item?.default_locations, locations)
   const [quantityText, setQuantityText] = React.useState(defaultQuantity ?? '')
   const [unitCostText, setUnitCostText] = React.useState('')
+  /** Refusal of the server at the quantity field. */
+  const [quantityError, setQuantityError] = React.useState<string | null>(null)
   const { data: valuation } = useAdjustmentValuation(itemId, locationId, open)
   const averageCost = valuation?.unitCost == null ? null : Number(valuation.unitCost)
 
@@ -315,6 +341,7 @@ function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: str
     if (!open) {
       setPickedId(null)
       setUnitCostText('')
+      setQuantityError(null)
     }
     setQuantityText(defaultQuantity ?? '')
   }, [open, defaultQuantity])
@@ -332,7 +359,20 @@ function useReceiveFormState(itemId: string, open: boolean, defaultQuantity: str
     valuation,
     averageCost,
     parsedUnitCost: parseUnitCost(unitCostText),
+    quantityError,
+    setQuantityError,
   }
+}
+
+/** AUT-3133: one request key per opened dialog, and the delivery note number that needs a confirmation. */
+function useRepeatGuard(open: boolean, label: string) {
+  const { t } = useTranslation('common')
+  const idempotencyKey = useDialogKey(open)
+  const [referenceText, setReferenceText] = React.useState('')
+  if (!open && referenceText) setReferenceText('')
+  const duplicate = useBookedDeliveryNote(open, referenceText)
+  const submitLabel = duplicate.booked ? t('bookedDeliveryNote.confirm') : label
+  return { idempotencyKey, duplicate, setReferenceText, submitLabel }
 }
 
 export function ReceiveInventoryStockDialog({
@@ -348,11 +388,8 @@ export function ReceiveInventoryStockDialog({
   }, [])
 
   const form = useReceiveFormState(itemId, open, defaultQuantity)
-  const [quantityError, setQuantityError] = React.useState<string | null>(null)
-  React.useEffect(() => {
-    if (!open) setQuantityError(null)
-  }, [open])
-  const { locationId, parsedUnitCost, averageCost, valuation } = form
+  const { locationId, parsedUnitCost, averageCost, valuation, quantityError, setQuantityError } = form
+  const guard = useRepeatGuard(open, t('dialogs.receiveStock.submit'))
   const enteredCost = typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined
   const retail = useReceiveRetailAdjust(itemId, open, enteredCost ?? null)
 
@@ -370,13 +407,15 @@ export function ReceiveInventoryStockDialog({
     onDone: () => onOpenChange(false),
     onQuantityError: setQuantityError,
     afterReceive: retail.afterReceive,
+    idempotencyKey: guard.idempotencyKey,
+    duplicate: guard.duplicate,
+    open,
   })
-  const submitOnce = useSingleSubmit(open, handleSubmit.submit)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
-        <form onSubmit={submitOnce} noValidate>
+        <form onSubmit={handleSubmit.submitOnce} noValidate>
           <DialogHeader>
             <DialogTitle>{t(creditNoteId ? 'dialogs.receiveStock.returnTitle' : 'dialogs.receiveStock.title')}</DialogTitle>
           </DialogHeader>
@@ -399,9 +438,12 @@ export function ReceiveInventoryStockDialog({
             <ReceiveCostFields
               unitCostText={form.unitCostText}
               onUnitCostChange={form.setUnitCostText}
+              enteredCost={enteredCost}
               averageCost={averageCost}
               creditNumber={customerReturn.creditNumber}
+              onReferenceChange={guard.setReferenceText}
             />
+            <BookedDeliveryNoteWarning booked={guard.duplicate.booked} />
             {retail.offer ? (
               <ReceiveRetailHint offer={retail.offer} checked={retail.adjust} onCheckedChange={retail.setAdjust} />
             ) : null}
@@ -427,7 +469,7 @@ export function ReceiveInventoryStockDialog({
               id="receive-submit-reason"
               pending={handleSubmit.isPending}
               reason={submitReason}
-              label={t('dialogs.receiveStock.submit')}
+              label={guard.submitLabel}
               className="max-sm:min-h-11"
             />
           </DialogFooter>

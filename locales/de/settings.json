@@ -282,6 +282,7 @@
       "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen",
       "brand": "Marke",
+      "invoicePerClaim": "Eine Rechnung je Garantiefall",
       "dealerNumber": "Händlernummer",
       "fields": "Felder in Portal-Reihenfolge",
       "addField": "Feld hinzufügen",
@@ -2377,6 +2378,9 @@
           "labor": "Arbeitswerte / Werkstattleistungen",
           "manual_line": "Freie Rechnungspositionen",
           "vehicle_margin": "Differenzbesteuerung Fahrzeuge",
+          "core_charge": "Altteilpfand",
+          "core_refund": "Altteilpfand Rückzahlung",
+          "altteil_vat": "Umsatzsteuer auf Altteile",
           "taxCaseIcSupply": "Innergemeinschaftliche Lieferung",
           "taxCaseReverseCharge": "Reverse Charge",
           "taxCaseExport": "Ausfuhr Drittland",
@@ -2409,7 +2413,8 @@
         "infoAria": "Hinweis zum Rundungskonto",
         "info": "Konto ohne automatische Umsatzsteuer für Rundungsdifferenzen. Ohne Konto ist der Export solcher Belege gesperrt. RZL und BMD brauchen zusätzlich den Steuercode ohne Umsatzsteuer.",
         "accountLabel": "Rundungskonto",
-        "steuercodeLabel": "Steuercode ohne USt"
+        "steuercodeLabel": "Steuercode ohne USt",
+        "passThroughLabel": "Konto für durchlaufende Posten"
       },
       "vehicleAccounts": {
         "title": "Fahrzeugkonten",
@@ -2573,6 +2578,13 @@
         "price": "Preis fehlt oder ist ungültig",
         "sitePrice": "Standortpreis ist ungültig"
       }
+    },
+    "coreValue": {
+      "enabled": "Wert des Altteils besteuern",
+      "infoLabel": "Hinweis zum Wert des Altteils",
+      "info": "Ermöglicht in Werkstattaufträgen die manuelle steuerpflichtige Zeile „Wert Altteil (Tausch)“. Der Wert wird immer selbst eingegeben. Ob diese Besteuerung für Ihren Betrieb richtig ist, klärt Ihre Steuerberatung.",
+      "saved": "Einstellung gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
     }
   },
   "accountingExport": {
@@ -2610,7 +2622,8 @@
       "legalEntities": "Einstellungen für Rechtsträger öffnen",
       "sites": "Standorteinstellungen öffnen",
       "default": "Einstellungen öffnen",
-      "roundingAccount": "Rundungskonto eintragen"
+      "roundingAccount": "Rundungskonto eintragen",
+      "passThroughAccount": "Konto für durchlaufende Posten eintragen"
     },
     "forbidden": "Der Exportumfang ist für Ihr Konto unvollständig. Es werden keine Belegsummen angezeigt. Prüfen Sie die Standortzuordnungen und den Rechtsträgerzugriff mit einer Administratorin oder einem Administrator.",
     "preview": {

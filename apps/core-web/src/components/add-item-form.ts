@@ -1,6 +1,6 @@
 import type { CreateInventoryItemInput } from '@/api/inventory'
 import { getBadRequestFields } from '@/api/api-error'
-import { getErrorStatus } from '@/lib/error-utils'
+import { getErrorCode, getErrorStatus } from '@/lib/error-utils'
 
 export type AddItemField = 'sku' | 'name' | 'cost_price' | 'retail_price'
 /** Error kinds shown at a field; the dialog maps them to its copy. */
@@ -36,6 +36,8 @@ export function validateAddItem(raw: { sku: string; name: string; cost_price: st
 
 /** Maps a refused create onto fields: a 400 names its fields, a 409 means the SKU exists. */
 export function describeAddItemFieldErrors(error: unknown): AddItemFieldErrors {
+  // A similar number is no field error: the reopened dialog looks it up and asks for the confirmation (AUT-3130).
+  if (getErrorCode(error) === 'INVENTORY_ITEM_SKU_SIMILAR') return {}
   if (getErrorStatus(error) === 409) return { sku: 'skuTaken' }
   const errors: AddItemFieldErrors = {}
   for (const field of getBadRequestFields(error)) {

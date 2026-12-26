@@ -211,6 +211,22 @@ describe('CustomFieldsSection', () => {
     expect(await screen.findByRole('textbox', { name: 'Länge' })).toHaveValue('1200,5')
   })
 
+  it('AUT-4643: offers no input for a field with a reserved key, so nothing is reported as saved', () => {
+    mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
+    mockUseCustomFieldDefinitions.mockReturnValue({
+      data: [
+        { ...dateDef, id: 'def-stop', key: 'mail_stop', label: 'Werbestopp', type: 'BOOLEAN', reserved_key: true },
+        { ...dateDef, reserved_key: false },
+      ],
+    })
+
+    renderSection({ values: { mail_stop: true } })
+
+    expect(screen.queryByRole('checkbox', { name: 'Werbestopp' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Werbestopp')).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Leasing-Ende' })).toBeInTheDocument()
+  })
+
   it('AUT-3531: keeps a value whose option was removed visible and marks it', () => {
     mockUseAuthSession.mockReturnValue({ data: { customFieldsEnabled: true } })
     mockUseCustomFieldDefinitions.mockReturnValue({

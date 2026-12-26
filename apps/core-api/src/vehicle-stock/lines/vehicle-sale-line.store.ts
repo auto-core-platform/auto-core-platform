@@ -1,4 +1,8 @@
-import { Prisma, VehicleSaleLineType } from '@prisma/client';
+import {
+  Prisma,
+  VehicleSaleLineTaxRule,
+  VehicleSaleLineType,
+} from '@prisma/client';
 import { loadSiteVatRate } from '../vehicle-sale-vat.js';
 import { INTERNAL_ORDER_LINK_INCLUDE } from './vehicle-sale-internal-order.js';
 
@@ -56,11 +60,14 @@ export async function moveSaleLines(
   tx: Prisma.TransactionClient,
   ref: LineSaleRef,
 ): Promise<void> {
+  const where = { tenant_id: ref.tenantId, vehicle_sale_id: ref.saleId };
   await tx.vehicleSaleLine.updateMany({
-    where: { tenant_id: ref.tenantId, vehicle_sale_id: ref.saleId },
-    data: {
-      site_id: ref.siteId,
-      tax_rate: await loadSiteVatRate(tx, ref.tenantId, ref.siteId),
-    },
+    where,
+    data: { site_id: ref.siteId },
+  });
+  // Money paid for the customer keeps its rate of 0.
+  await tx.vehicleSaleLine.updateMany({
+    where: { ...where, tax_rule: VehicleSaleLineTaxRule.STANDARD },
+    data: { tax_rate: await loadSiteVatRate(tx, ref.tenantId, ref.siteId) },
   });
 }

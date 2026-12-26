@@ -79,9 +79,11 @@
     "retryLoadMore": "Retry",
     "noLedgerActivity": "No ledger activity yet.",
     "reverseAction": "Counter-booking",
+    "reverseInOrder": "Reverse in order",
     "reversedBadge": "Reversed",
     "reversalOfBadge": "Counter-booking",
     "reverseConfirmTitle": "Reverse stock adjustment?",
+    "reverseReceiptTitle": "Reverse goods receipt?",
     "reverseConfirmDescription": "This creates an immutable counter-booking with opposite quantity and opposite value.",
     "reverseSuccess": "Counter-booking posted",
     "reverseFailed": "Failed to post counter-booking",
@@ -262,6 +264,10 @@
     "submit": "Create",
     "skuExists": "{{sku}} already exists.",
     "skuExistsOpen": "Open item",
+    "skuSimilar": "Similar item exists: {{sku}} · {{quantity}}",
+    "skuSimilarSameBrand": "Same brand, similar item: {{sku}} · {{quantity}}",
+    "skuSimilarConfirm": "Create anyway",
+    "skuSimilarConfirmMissing": "Please confirm",
     "createFailed": "Failed to create item",
     "createUnconfirmed": "Item not confirmed. Check the parts list before creating it again.",
     "created": "Inventory item created",
@@ -328,6 +334,8 @@
       "purchaseOrderHint": "For a purchase order, book the goods receipt there: quantity, price and document come from the order. Here you only book goods without an order.",
       "purchaseOrderLink": "Go to purchase orders",
       "invalidCost": "Unit cost must be 0 or greater.",
+      "costMuchHigher": "Unit cost is {{factor}} times the current value ({{price}}).",
+      "costMuchLower": "Unit cost is far below the current value ({{price}}).",
       "purchaseOrderHintLabel": "Note on purchase orders",
       "returnTitle": "Book customer return",
       "returnLoading": "Loading credit note",
@@ -1463,5 +1471,15 @@
     "notWhole": "Whole pieces only",
     "aboveRequested": "At most {{max}}",
     "tooManyDecimals": "At most 3 decimal places"
+  },
+  "coreParts": {
+    "title": "Core / deposit",
+    "exchange": "Exchange part",
+    "charge": "Net core charge (EUR)",
+    "battery": "Starter battery",
+    "yes": "Yes",
+    "no": "No",
+    "infoLabel": "About core and deposit",
+    "info": "Work orders propose a core charge line for exchange parts, and in Germany a EUR 7.50 gross deposit for starter batteries."
   }
 }

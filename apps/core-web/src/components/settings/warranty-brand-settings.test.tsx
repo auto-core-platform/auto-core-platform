@@ -68,6 +68,21 @@ describe('warranty settings per brand (AUT-4583)', () => {
     ])
   })
 
+  it('saves "one invoice per claim" for a brand (AUT-4656)', async () => {
+    renderSettings([setting])
+    fireEvent.click(await screen.findByRole('button', { name: W.edit.replace('{{name}}', 'Alpha') }))
+    const dialog = await screen.findByRole('dialog', { name: 'Alpha' })
+    const box = within(dialog).getByRole('checkbox', { name: W.invoicePerClaim })
+    expect(box).not.toBeChecked()
+
+    fireEvent.click(box)
+    fireEvent.click(within(dialog).getByRole('button', { name: W.save }))
+
+    await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.some((call) => call[1]?.method === 'PUT')).toBe(true))
+    const put = vi.mocked(fetchWithAuth).mock.calls.find((call) => call[1]?.method === 'PUT')
+    expect(JSON.parse(String(put?.[1]?.body)).invoicePerClaim).toBe(true)
+  })
+
   it('says why saving is not possible', async () => {
     renderSettings([])
     fireEvent.click(await screen.findByRole('button', { name: W.add }))

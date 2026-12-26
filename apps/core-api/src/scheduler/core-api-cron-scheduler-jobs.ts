@@ -13,6 +13,7 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'autosign-evidence-purge': '41 3 * * *',
   'autosign-signature-reconcile': '7 * * * *',
   'autosign-signature-sync': '*/2 * * * *',
+  'cash-movement-recovery': '* * * * *',
   'cash-register-duties': '17 * * * *',
   'customer-consent-proof-purge': '23 3 * * *',
   'customer-note-retention-purge': '29 3 * * *',
@@ -55,6 +56,7 @@ export const CORE_API_CRON_SCHEDULER_PENDING_ON_QA = [
   'autosign-signature-sync',
   'autosign-evidence-purge',
   'e-invoice-publication',
+  'cash-movement-recovery',
   'cash-register-duties',
 ] as const satisfies readonly CoreApiCronJobName[];
 

@@ -452,7 +452,7 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
     'DETAILER',
     'OTHER',
   ])(
-    'lists only active MECHANIC rows of the tenant, never %s staff',
+    'asks only for active plannable rows of the tenant, never %s staff by default',
     async () => {
       const findMany = jest.fn().mockResolvedValue([
         {
@@ -471,6 +471,7 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
         },
         bay: { findMany: jest.fn().mockResolvedValue([]) },
         attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
+        employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
         leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
       };
       const service = new WorkshopBoardService(
@@ -489,8 +490,8 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
 
       expect(findMany.mock.calls[0][0].where).toEqual({
         tenant_id: 'tenant-1',
-        role: 'MECHANIC',
         is_active: true,
+        OR: [{ plannable: true }, { plannable: null, role: 'MECHANIC' }],
       });
       expect(result.mechanics.map((m) => m.id)).toEqual(['m1']);
     },
@@ -524,6 +525,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
       },
       bay: { findMany: jest.fn().mockResolvedValue([]) },
       attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
       leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const service = new WorkshopBoardService(
@@ -578,6 +580,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
               { employee_id: 'm1', type: 'CLOCK_IN', occurred_at: new Date() },
             ]),
         },
+        employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
         leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
       };
       const service = new WorkshopBoardService(
@@ -717,6 +720,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
       },
       bay: { findMany: jest.fn().mockResolvedValue([]) },
       attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
       leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
@@ -972,6 +976,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
       },
       bay: { findMany: jest.fn().mockResolvedValue([]) },
       attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
       leaveRequest: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const service = new WorkshopBoardService(
@@ -1023,6 +1028,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
       },
       bay: { findMany: jest.fn().mockResolvedValue([]) },
       attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
+      employeeProductivity: { findMany: jest.fn().mockResolvedValue([]) },
       leaveRequest: {
         findMany: jest
           .fn()

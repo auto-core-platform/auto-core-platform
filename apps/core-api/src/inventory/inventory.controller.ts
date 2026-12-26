@@ -56,6 +56,7 @@ import {
   MoveInventoryStockDto,
   MoveInventoryStockResponseDto,
 } from './dto/move-inventory-stock.dto.js';
+import { IDEMPOTENCY_KEY_HEADER } from '../customer/customer-create-idempotency.service.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { StockMoveService } from './stock-move.service.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
@@ -111,12 +112,16 @@ export class InventoryController {
   @Get('sku-lookup/:sku')
   @ApiOperation({
     summary:
-      'Find the item that already holds a part number (trimmed, case-insensitive)',
+      'Find the item that already holds a part number (trimmed, case-insensitive) and items whose number differs only in separators',
   })
   @ApiOkResponse({ type: SkuLookupResultDto })
   async lookupSku(@Param('sku') sku: string): Promise<SkuLookupResultDto> {
     const existing = await this.inventoryService.findBySku(sku);
-    return { exists: existing !== null, itemId: existing?.id ?? null };
+    return {
+      exists: existing !== null,
+      itemId: existing?.id ?? null,
+      similar: await this.inventoryService.findSimilarBySku(sku),
+    };
   }
 
   @Get('stock-at-site')
@@ -249,11 +254,18 @@ export class InventoryController {
 
   @Post(':id/receive')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiHeader({
+    name: IDEMPOTENCY_KEY_HEADER,
+    required: false,
+    description:
+      'Optional. The same key (per tenant) with the same body books once.',
+  })
   async receiveStock(
     @Param('id', ResourceIdPipe) id: string,
     @Body() dto: ReceiveInventoryStockDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
   ) {
-    await this.inventoryItemMutations.receiveStock(id, dto);
+    await this.inventoryItemMutations.receiveStock(id, dto, idempotencyKey);
   }
 
   @Get(':id/adjustment-valuation')

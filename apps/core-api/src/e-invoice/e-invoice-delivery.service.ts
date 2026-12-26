@@ -7,6 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { AuditLogAction, type EInvoiceDispatch, Prisma } from '@prisma/client';
+import { mailFailureSignal } from '../common/logging/operational-signals.js';
 import { AuditService } from '../audit/audit.service.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -255,7 +256,7 @@ export class EInvoiceDeliveryService {
 
   /** A claim that ran out may have sent the message already; it is never sent again by itself. */
   private async reviewAbandoned(tenantId: string, now: Date): Promise<void> {
-    await this.prisma.eInvoiceDispatch.updateMany({
+    const abandoned = await this.prisma.eInvoiceDispatch.updateManyAndReturn({
       where: {
         tenant_id: tenantId,
         operation: E_INVOICE_EMAIL_CHANNEL,
@@ -267,7 +268,30 @@ export class EInvoiceDeliveryService {
         error_code: OUTCOME_UNKNOWN,
         lease_until: null,
       },
+      select: { id: true, tenant_id: true },
     });
+    for (const row of abandoned) {
+      this.signalUnsent(row, { state: 'REVIEW', error_code: OUTCOME_UNKNOWN });
+    }
+  }
+
+  /**
+   * AUT-4264: a dispatch that is not tried again by itself (failed, or a person must check whether it
+   * left) raises the mail failure alert. HELD is excluded: nothing failed, a rule refused the send.
+   */
+  private signalUnsent(
+    row: Pick<EInvoiceDispatch, 'id' | 'tenant_id'>,
+    outcome: Outcome,
+  ): void {
+    if (outcome.state !== 'FAILED' && outcome.state !== 'REVIEW') return;
+    this.logger.error(
+      mailFailureSignal({
+        source: 'e_invoice',
+        id: row.id,
+        tenantId: row.tenant_id,
+        code: outcome.error_code ?? 'UNKNOWN',
+      }),
+    );
   }
 
   private async deliver(row: EInvoiceDispatch, now: Date): Promise<void> {
@@ -281,6 +305,7 @@ export class EInvoiceDeliveryService {
         error_code: ARCHIVE_UNAVAILABLE,
       };
     }
+    this.signalUnsent(row, outcome);
     const backoff = Math.min(2 ** row.attempt, MAX_BACKOFF_MINUTES) * 60_000;
     await this.prisma.eInvoiceDispatch.updateMany({
       where: {

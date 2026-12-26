@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsString,
   IsNumber,
   IsOptional,
@@ -9,6 +10,7 @@ import {
   IsInt,
   IsUUID,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
 import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../stock-quantity-limit.js';
 import { INVENTORY_UNITS } from '../inventory-unit.js';
@@ -51,6 +53,30 @@ export class CreateInventoryItemDto {
   retail_price!: number;
 
   @ApiPropertyOptional({
+    description:
+      'Exchange part (Austauschteil): a core charge line is proposed.',
+  })
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  is_exchange_part?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Net core charge (Pfand) per unit; null clears it.',
+  })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99_999_999)
+  core_charge_net?: number | null;
+
+  @ApiPropertyOptional()
+  @ValidateIf((_, value) => value !== undefined)
+  @IsBoolean()
+  is_starter_battery?: boolean;
+
+  @ApiPropertyOptional({
     enum: INVENTORY_UNITS,
     default: 'pcs',
     description: 'Unit of measure; defaults to pcs.',
@@ -67,6 +93,14 @@ export class CreateInventoryItemDto {
   @Min(1)
   @IsOptional()
   revenue_group_id?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Create although an item of the same brand has a number that differs only in separators.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  confirm_similar_sku?: boolean;
 
   /** Optional opening stock, booked in the same transaction as the create (same ledger path as "receive"). */
   @IsOptional()

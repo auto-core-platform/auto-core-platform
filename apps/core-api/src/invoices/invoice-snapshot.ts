@@ -100,9 +100,14 @@ export type InvoiceSnapshot = {
   };
   currency?: 'EUR';
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
+  /** AUT-4550: money paid for the customer, shown apart from the VAT table. */
+  pass_through_total?: string;
   document_kind?: 'INVOICE' | 'CREDIT_NOTE';
   credit_title?:
-    'Stornorechnung' | 'Rechnungskorrektur' | 'Storno der Gutschrift';
+    | 'Stornorechnung'
+    | 'Rechnungskorrektur'
+    | 'Rechnungskorrektur – Altteilrückgabe'
+    | 'Storno der Gutschrift';
   /** AUT-2954: set on the "Storno der Gutschrift" only. */
   reversed_credit_note?: { number: string; date: string };
   original_document?: {

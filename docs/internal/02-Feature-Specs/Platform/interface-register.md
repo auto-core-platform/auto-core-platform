@@ -43,7 +43,7 @@ Owner, contract, test access and support contact differ per dealership. They are
 | Labor times and repair data | Import of own operations | Commercial data only | Contract per dealer |
 | Damage estimate | Decided in [ADR-0029](../../01-ADR/2026-10-15-audatex-bms-damage-estimate-import.md) | File format of the vendor | Follow the ADR |
 | Parts data and order with wholesalers | Test provider only | TecCom and TecDoc need a contract; [@ediflow/core](https://github.com/ediflow-lib/core) (MIT, young) for EDIFACT | Ask the pilot dealer for its wholesalers |
-| Manufacturer: parts, warranty, campaigns, vehicle order | Missing | No public specification found; not searched per brand | **Largest open point.** List brands and contracts first |
+| Manufacturer: parts, warranty, campaigns, vehicle order | Missing | No public specification found; not searched per brand | **Largest open point.** List brands and contracts first. Partners build the connector of a brand ([contract for parts orders](connector-parts-orders.md)) |
 | Calendar (appointments) | Missing | [ical-generator](https://github.com/sebbo2002/ical-generator) (MIT), [tsdav](https://github.com/natelindev/tsdav) (MIT) for sync | Use when staff ask for a calendar feed |
 | Common vocabulary | – | [STAR domain model](https://www.starstandard.org/) | Reference for names; licence not verified |
 

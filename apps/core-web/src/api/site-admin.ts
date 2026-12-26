@@ -38,6 +38,8 @@ export type LegalEntityRecord = {
   shop_supplies_base: ShopSuppliesBase
   shop_supplies_cap_net: string | null
   shop_supplies_revenue_group: string | null
+  /** AUT-644: AT only, off by default. */
+  at_core_value_taxation: boolean
   seller_readiness: LegalEntitySellerReadiness
   rksv_mode: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV' | 'REQUIRED_ACP_TSE'
   vat_taxation?: 'AGREED' | 'RECEIVED' | null
@@ -64,6 +66,8 @@ export type UpdateLegalEntityPayload = {
   paymentTermsDays?: number
   paymentTermsText?: string | null
   shopSuppliesEnabled?: boolean
+  /** AUT-644: AT only. */
+  atCoreValueTaxation?: boolean
   shopSuppliesPercent?: number | null
   shopSuppliesBase?: ShopSuppliesBase
   shopSuppliesCapNet?: number | null
@@ -186,6 +190,8 @@ export type AccountingSerializerParams = {
   roundingAccount?: string | null
   /** Non-VAT Steuercode of the rounding posting (RZL, BMD), 1 to 4 digits. */
   roundingSteuercode?: string | null
+  /** Account of money paid in the buyer's name, 1 to 9 digits (AUT-4550). */
+  passThroughAccount?: string | null
   /** 'ACP' or 'BANK_STATEMENT': where customer bank payments are booked from (AUT-4531). */
   customerPaymentSource?: string | null
   /** Bank or transit account of customer payments and refunds, 1 to 9 digits. */

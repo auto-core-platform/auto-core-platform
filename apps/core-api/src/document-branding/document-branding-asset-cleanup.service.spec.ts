@@ -54,6 +54,7 @@ describe('DocumentBrandingAssetCleanupService', () => {
       invoiceBrandAssetReference: {
         findFirst: jest.fn().mockResolvedValue(null),
       },
+      dunningNotice: { findFirst: jest.fn().mockResolvedValue(null) },
       documentBrandExtraction: {
         findFirst: jest.fn().mockResolvedValue(null),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),

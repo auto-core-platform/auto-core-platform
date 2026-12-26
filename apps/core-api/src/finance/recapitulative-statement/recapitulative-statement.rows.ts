@@ -6,6 +6,7 @@ export type StatementDocument = { snapshot: unknown; sign: 1 | -1 };
 
 type StatementSnapshot = {
   total_net: string;
+  items: ReadonlyArray<{ net: string; non_revenue?: unknown }>;
   tax_case?: {
     code: string;
     seller_vat_id: string | null;
@@ -22,6 +23,13 @@ const KIND_BY_TAX_CASE: Record<string, 'SUPPLY' | 'SERVICE'> = {
   IC_SUPPLY: 'SUPPLY',
   REVERSE_CHARGE: 'SERVICE',
 };
+
+/** AUT-4550: money paid for the customer is in the total but is no part of the supply. */
+function suppliedNet({ total_net, items }: StatementSnapshot): Prisma.Decimal {
+  return items
+    .filter((item) => item.non_revenue)
+    .reduce((net, item) => net.sub(item.net), new Prisma.Decimal(total_net));
+}
 
 /** Zusammenfassende Meldung: one row per seller UID, customer UID and kind. */
 export function recapitulativeRows(
@@ -46,9 +54,7 @@ export function recapitulativeRows(
       kind,
       net: new Prisma.Decimal(0),
     };
-    row.net = row.net.add(
-      new Prisma.Decimal(snapshot.total_net).mul(document.sign),
-    );
+    row.net = row.net.add(suppliedNet(snapshot).mul(document.sign));
     rows.set(key, row);
   }
   return [...rows.values()]

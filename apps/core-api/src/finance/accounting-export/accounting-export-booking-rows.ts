@@ -3,8 +3,12 @@ import { InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../../invoices/invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
+import { isPassThroughAllocation } from '../accounting-profile/pass-through-allocation.js';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
-import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
+import type {
+  AccountingExportAllocationRules,
+  AccountingExportRuleIssue,
+} from './accounting-export-allocation-rules.js';
 import {
   isCreditedDownPaymentLine,
   buildMarginBookingRows,
@@ -43,6 +47,35 @@ export function parseAllocation(
   return allocation;
 }
 
+/**
+ * AUT-4550: money paid for the customer books to its own account with an empty tax code, never as 0 % revenue.
+ * A candidate without that account is blocked, so the placeholder never reaches a file.
+ */
+function contraAccount(
+  allocation: ResolvedAccountingAllocation,
+  rules: AccountingExportAllocationRules,
+): Pick<AccountingExportBookingRow, 'revenueAccount' | 'roundingSteuercode'> {
+  return isPassThroughAllocation(allocation)
+    ? {
+        revenueAccount: rules.passThroughAccount ?? allocation.revenueAccount,
+        roundingSteuercode: '',
+      }
+    : { revenueAccount: allocation.revenueAccount };
+}
+
+/** The blocker of a line of money paid for the customer; its rate needs no tax code. */
+export function passThroughIssue(
+  rules: AccountingExportAllocationRules,
+): AccountingExportRuleIssue | null {
+  return rules.passThroughAccount
+    ? null
+    : {
+        code: 'PASS_THROUGH_ACCOUNT_MISSING',
+        message:
+          'The export profile is missing the account for money paid for customers (pass-through account).',
+      };
+}
+
 function rowTaxCase(allocation: ResolvedAccountingAllocation) {
   const taxCase = taxCaseOfSourceCategoryKey(allocation.sourceCategoryKey);
   return taxCase ? { taxCase } : {};
@@ -62,6 +95,9 @@ function buildBookingText(input: {
   return base.slice(0, 60);
 }
 
+const isTaxOnlyRow = (row: AccountingExportBookingRow) =>
+  Number(row.net) === 0 && Number(row.tax) !== 0;
+
 function reconcileRowsWithTaxBreakdown(
   rows: AccountingExportBookingRow[],
   taxBreakdown: readonly InvoiceSnapshotV2TaxBucket[] | undefined,
@@ -71,22 +107,24 @@ function reconcileRowsWithTaxBreakdown(
   }
 
   const adjusted = rows.map((row) => ({ ...row }));
+  // AUT-644: an Altteil VAT row (tax without net) is exact and takes no part in the rounding.
   const bucketTaxByRate = new Map<string, Prisma.Decimal>(
     taxBreakdown.map((bucket) => [
       new Prisma.Decimal(bucket.rate).toFixed(2),
-      new Prisma.Decimal(bucket.tax),
+      new Prisma.Decimal(bucket.tax).sub(bucket.core_tax ?? 0),
     ]),
   );
 
   const indicesByRate = new Map<string, number[]>();
   adjusted.forEach((row, index) => {
+    if (isTaxOnlyRow(row)) return;
     const rateKey = new Prisma.Decimal(row.taxRate).toFixed(2);
     indicesByRate.set(rateKey, [...(indicesByRate.get(rateKey) ?? []), index]);
   });
 
   for (const [rateKey, indices] of indicesByRate.entries()) {
     const targetTax = bucketTaxByRate.get(rateKey);
-    if (!targetTax) continue;
+    if (targetTax === undefined) continue;
 
     const currentTax = indices.reduce(
       (sum, idx) => sum.add(new Prisma.Decimal(adjusted[idx].tax)),
@@ -260,7 +298,7 @@ export function buildInvoiceRows(
       taxRate: allocation.taxRate,
       gross,
       debtorAccount: allocation.debtorAccount,
-      revenueAccount: allocation.revenueAccount,
+      ...contraAccount(allocation, rules),
       buKey: allocation.taxTreatment === 'manual_bu' ? allocation.buKey : null,
       ...rowTaxCase(allocation),
       bookingText: buildBookingText({
@@ -337,7 +375,7 @@ function creditLineRows(
       taxRate: margin ? '0.00' : allocation.taxRate,
       gross: item.gross,
       debtorAccount: allocation.debtorAccount,
-      revenueAccount: allocation.revenueAccount,
+      ...contraAccount(allocation, rules),
       buKey: manualBu ? allocation.buKey : null,
       ...(margin ? {} : rowTaxCase(allocation)),
     },

@@ -18,6 +18,7 @@ const definition = (key: string, show: boolean): CustomFieldDefinition => ({
   archived: false,
   searchable: false,
   show_as_column: show,
+  reserved_key: false,
   sort_order: 0,
   createdAt: '2026-11-24T00:00:00.000Z',
   updatedAt: '2026-11-24T00:00:00.000Z',

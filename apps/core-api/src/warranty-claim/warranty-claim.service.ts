@@ -431,7 +431,11 @@ export class WarrantyClaimService {
       select: { id: true },
     });
     const invoice = await tx.invoice.findFirst({ where, select: { id: true } });
-    if (task || invoice) {
+    const invoiceLine = await tx.invoiceItem.findFirst({
+      where,
+      select: { id: true },
+    });
+    if (task || invoice || invoiceLine) {
       throw new ConflictException({
         code: WARRANTY_CLAIM_ERROR_CODES.IN_USE,
         message:

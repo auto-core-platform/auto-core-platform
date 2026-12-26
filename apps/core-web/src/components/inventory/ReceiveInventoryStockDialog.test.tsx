@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import { createHttpError } from '@/lib/error-utils'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReceiveInventoryStockDialog } from './ReceiveInventoryStockDialog'
 
@@ -60,14 +62,14 @@ describe('ReceiveInventoryStockDialog (AUT-1473)', () => {
     expect(screen.getByTestId('receive-value-summary')).toHaveTextContent(/50,00/)
     fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
     await waitFor(() =>
-      expect(mutateAsync).toHaveBeenCalledWith({ locationId: 'bin-1', quantity: 4, unitCost: 12.5, reference: 'LS-17' }),
+      expect(mutateAsync).toHaveBeenCalledWith({ idempotencyKey: expect.any(String), locationId: 'bin-1', quantity: 4, unitCost: 12.5, reference: 'LS-17' }),
     )
   })
 
   it('omits optional fields when left empty', async () => {
     await openAndPickBin()
     fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ locationId: 'bin-1', quantity: 4 }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ idempotencyKey: expect.any(String), locationId: 'bin-1', quantity: 4 }))
   })
 
   it.each(['-3', '1000001', '1,23456'])('rejects the invalid unit cost %s', async (value) => {
@@ -75,6 +77,33 @@ describe('ReceiveInventoryStockDialog (AUT-1473)', () => {
     fireEvent.change(screen.getByLabelText(/Einstandspreis/), { target: { value } })
     fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
     expect(mutateAsync).not.toHaveBeenCalled()
+  })
+})
+
+describe('ReceiveInventoryStockDialog unit cost warning (AUT-3127)', () => {
+  beforeEach(() => mutateAsync.mockReset().mockResolvedValue(undefined))
+
+  const typeCost = async (value: string) => {
+    await openAndPickBin()
+    fireEvent.change(screen.getByLabelText(/Einstandspreis/), { target: { value } })
+  }
+
+  it('warns about a price far above the average and still books it', async () => {
+    await typeCost('170')
+    expect(screen.getByRole('status')).toHaveTextContent(/Einstandspreis ist 10-mal so hoch wie bisher \(.*17,00.*\)/)
+    expect(screen.getByLabelText(/Einstandspreis/)).toHaveAccessibleDescription(/10-mal/)
+    fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ idempotencyKey: expect.any(String), locationId: 'bin-1', quantity: 4, unitCost: 170 }))
+  })
+
+  it('warns about a price far below the average', async () => {
+    await typeCost('1,7')
+    expect(screen.getByRole('status')).toHaveTextContent('viel niedriger als bisher')
+  })
+
+  it.each(['', '17', '30', '9'])('shows no warning for the price "%s"', async (value) => {
+    await typeCost(value)
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })
 
@@ -96,7 +125,7 @@ describe('ReceiveInventoryStockDialog customer return (AUT-2949)', () => {
     expect(reference).toHaveValue('CN-2026-0026')
     expect(reference).toHaveAttribute('readonly')
     fireEvent.click(submit())
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ locationId: 'bin-1', quantity: 4, creditNoteId: 'cn-1' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ idempotencyKey: expect.any(String), locationId: 'bin-1', quantity: 4, creditNoteId: 'cn-1' }))
   })
 
   it('sends a double click only once', async () => {
@@ -124,5 +153,48 @@ describe('ReceiveInventoryStockDialog customer return (AUT-2949)', () => {
     await openAndPickBin('cn-1')
     expect(submit()).toBeDisabled()
     expect(screen.getByText(reason)).toBeInTheDocument()
+  })
+})
+
+describe('ReceiveInventoryStockDialog, delivery note booked before (AUT-3133)', () => {
+  const alreadyBooked = createHttpError('Conflict', 409, {
+    code: 'DELIVERY_NOTE_ALREADY_BOOKED',
+    params: { reference: 'LS 4711', quantity: '10', bookedAt: '2026-01-15T09:12:00.000Z', bookedBy: 'Anna Huber' },
+  })
+  const typeReference = (value: string) => fireEvent.change(screen.getByLabelText(/Referenz/), { target: { value } })
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+  beforeEach(() => {
+    mutateAsync.mockReset().mockRejectedValueOnce(alreadyBooked).mockResolvedValue(undefined)
+    vi.mocked(toast.error).mockClear()
+  })
+
+  it('WHEN the number is already booked THEN date, quantity and person are shown and a confirmation books', async () => {
+    await openAndPickBin()
+    typeReference('LS 4711')
+    click('Einbuchen')
+    const warning = await screen.findByRole('alert')
+    expect(warning).toHaveTextContent(/LS 4711 wurde schon gebucht: 15\.01\.2026.*Menge 10, von Anna Huber\. Trotzdem buchen\?/)
+    expect(toast.error).not.toHaveBeenCalled()
+
+    click('Trotzdem buchen')
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+    const [[first], [second]] = mutateAsync.mock.calls
+    expect(first).not.toHaveProperty('confirmDuplicateDeliveryNote')
+    expect(second).toMatchObject({ reference: 'LS 4711', confirmDuplicateDeliveryNote: true })
+    // Same dialog, same key: the server books the request once.
+    expect(second.idempotencyKey).toBe(first.idempotencyKey)
+  })
+
+  it('WHEN the number is changed after the refusal THEN the warning goes and nothing is confirmed', async () => {
+    await openAndPickBin()
+    typeReference('LS 4711')
+    click('Einbuchen')
+    await screen.findByRole('alert')
+    typeReference('LS 4712')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    click('Einbuchen')
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+    expect(mutateAsync.mock.calls[1][0]).not.toHaveProperty('confirmDuplicateDeliveryNote')
   })
 })

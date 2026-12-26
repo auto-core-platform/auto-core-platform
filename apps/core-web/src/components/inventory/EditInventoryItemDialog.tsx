@@ -5,6 +5,7 @@ import { useRevenueGroups } from '@/api/useFinance'
 import { EditItemConflictNotice } from './EditItemConflictNotice'
 import { useEditItemForm } from './useEditItemForm'
 import { useSaveItemEdit } from './useSaveItemEdit'
+import { CorePartFields, readCoreCharge } from './CorePartFields'
 import { RetailSuggestion } from '@/components/inventory/RetailSuggestion'
 import { PriceMarginHint } from '@/components/inventory/PriceMarginHint'
 import { BrandCombobox } from '@/components/BrandCombobox'
@@ -106,7 +107,8 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
   const revenueGroups = useRevenueGroups({ enabled: true })
 
   const prices = checkPrices(values.cost, values.retail)
-  const priceReason = prices.cost === null || prices.retail === null ? t('dialogs.editItem.priceInvalid') : null
+  const coreCharge = readCoreCharge(values.coreCharge)
+  const priceReason = prices.cost === null || prices.retail === null || coreCharge === undefined ? t('dialogs.editItem.priceInvalid') : null
   const { errors, pending, handleSubmit } = useSaveItemEdit(item.id, form, prices, onSaved)
 
   return (
@@ -148,6 +150,7 @@ function EditItemForm({ item, onSaved }: { item: InventoryItemDetail; onSaved: (
             />
           </div>
         </div>
+        <CorePartFields values={values} onChange={(field, next) => set(field, next)} />
         <PriceMarginHint costText={values.cost} retailText={values.retail} />
         <RetailSuggestion
           costText={values.cost === base.cost ? '' : values.cost}

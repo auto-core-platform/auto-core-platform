@@ -11,6 +11,7 @@ describe('WorkshopPartRequestsService', () => {
   const tx = {
     invoiceItem: { findFirst: jest.fn() },
     workshopTaskLineItem: {
+      findMany: jest.fn(),
       findFirst: jest.fn(),
       findFirstOrThrow: jest.fn(),
       updateMany: jest.fn(),
@@ -214,6 +215,53 @@ describe('WorkshopPartRequestsService', () => {
     expect(result.partExecutionStatus).toBe(
       WorkshopPartLineExecutionStatus.PENDING_PICK,
     );
+  });
+
+  it('gives an exchange part linked through a request its core charge (AUT-644)', async () => {
+    tx.workshopTaskLineItem.findFirst.mockResolvedValue(requestedLine);
+    tx.catalogItem.findFirst.mockResolvedValue({
+      id: 'c-1',
+      sku: 'ALT-1',
+      name: 'Lichtmaschine',
+    });
+    tx.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
+    tx.workshopTaskLineItem.findFirstOrThrow.mockResolvedValue({
+      id: 'li-1',
+      type: 'PART',
+      catalog_item_id: 'c-1',
+      quantity: new Prisma.Decimal(1),
+      part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+    });
+    const create = jest.fn(async () => ({}));
+    Object.assign(tx.workshopTaskLineItem, {
+      create,
+      findMany: jest.fn(async () => [
+        {
+          id: 'li-1',
+          workshop_task_id: 'task-1',
+          item_no: 'ALT-1',
+          quantity: new Prisma.Decimal(1),
+          tax_rate: null,
+          tax_reason: null,
+          cost_bearer: null,
+          catalog_item: {
+            is_exchange_part: true,
+            core_charge_net: new Prisma.Decimal(50),
+          },
+          workshop_task: { workshop_order: { site_id: 'site-1' } },
+        },
+      ]),
+    });
+    Object.assign(tx, { site: { findFirst: jest.fn(async () => null) } });
+
+    await service.assign('li-1', { catalogItemId: 'c-1' });
+
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        line_kind: 'CORE_CHARGE',
+        linked_line_id: 'li-1',
+      }),
+    });
   });
 
   it.each([

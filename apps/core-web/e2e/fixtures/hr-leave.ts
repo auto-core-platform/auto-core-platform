@@ -109,6 +109,9 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
     return route.fulfill(json({ year: Number(ownStart.slice(0, 4)), allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: remaining(), bookings }))
   })
   await mockLeaveApprovalDefaults(page)
+  await mockPlannedOrders(page)
+  // AUT-3104: the edit form previews like the booking dialog; specs may register their own preview afterwards.
+  await mockBookablePreview(page)
   await page.route(new RegExp(`/api/hr/employees/${ME_ID}/work-schedule`), (route) =>
     route.fulfill(json({ current: null, history: [] })),
   )
@@ -160,8 +163,21 @@ export async function mockHrLeave(page: Page, state: HrLeaveMockState, kind: HrL
   )
 }
 
-/** Planner response without bookings: the leave sheet checks the employee's planned orders (AUT-1423). */
+/** AUT-3105: the leave sheet asks the server for the employee's planned orders in the range (none by default). */
+export async function mockPlannedOrders(page: Page, orders: Array<{ scheduledStartAt: string; scheduledEndAt: string }> = []): Promise<void> {
+  await page.route(/\/api\/hr\/leave\/planned-orders/, (route) => {
+    // Like the server: only orders that overlap the asked range.
+    const query = new URL(route.request().url()).searchParams
+    const inRange = orders.filter(
+      (order) => order.scheduledStartAt.slice(0, 10) <= query.get('endOn')! && order.scheduledEndAt.slice(0, 10) >= query.get('startOn')!,
+    )
+    return route.fulfill(json({ orders: inRange }))
+  })
+}
+
+/** Planner response without bookings: the open-requests rows read the planner (AUT-3087). */
 export async function mockEmptyPlanner(page: Page, bookings: unknown[] = []): Promise<void> {
+  await mockPlannedOrders(page)
   await page.route(/\/api\/workshop\/planner\?/, (route) =>
     route.fulfill(
       json({ timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings }),

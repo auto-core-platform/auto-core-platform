@@ -151,6 +151,139 @@ describe('InvoiceSnapshotCommitService', () => {
     }
   });
 
+  describe('AUT-644: a German invoice with an exchange part under a tax case', () => {
+    const rule = (sourceCategoryKey: string, taxRate: string) => ({
+      sourceCategoryKey,
+      sourceCategoryLabel: sourceCategoryKey,
+      taxMode: 'STANDARD',
+      taxRate,
+      revenueAccount: '8000',
+      taxTreatment: 'automatic',
+    });
+    const item = (
+      id: string,
+      lineKind: string,
+      unitPrice: number,
+      extra: Record<string, unknown> = {},
+    ) => ({
+      id,
+      description: id,
+      quantity: new Prisma.Decimal(1),
+      unit_price: new Prisma.Decimal(unitPrice),
+      line_total: new Prisma.Decimal(unitPrice),
+      tax_rate: new Prisma.Decimal(19),
+      tax_reason: null,
+      gross_unit_price: null,
+      line_discount_type: null,
+      line_discount_value: null,
+      line_discount_gross: null,
+      revenue_group_name: null,
+      line_kind: lineKind,
+      linked_line_id: null,
+      core_value_net: null,
+      ...extra,
+    });
+    const altteilText =
+      'zzgl. Umsatzsteuer 19 % auf den Wert des Altteils von EUR 50,00';
+    const writes = {
+      invoice: { updateMany: jest.fn() },
+      invoiceItem: { updateMany: jest.fn(), deleteMany: jest.fn() },
+      workshopTaskLineItem: {
+        count: jest.fn().mockResolvedValue(1),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+    };
+
+    const prepare = (taxCase: 'DOMESTIC' | 'REVERSE_CHARGE') => {
+      tx.legalEntity.findFirst.mockResolvedValue({
+        ...seller,
+        country_iso: 'DE',
+        vat_id: 'DE123456789',
+      });
+      tx.legalEntityAccountingProfile.findFirst.mockResolvedValue({
+        profile_code: 'ACP-DATEV-DE-EUR-1',
+        default_debtor_account: '10000',
+        mapping_rules: [
+          rule(FIXED_SOURCE_CATEGORY_KEYS.LABOR, '19.00'),
+          rule(FIXED_SOURCE_CATEGORY_KEYS.CORE_CHARGE, '19.00'),
+          rule(FIXED_SOURCE_CATEGORY_KEYS.CORE_REFUND, '19.00'),
+          rule(FIXED_SOURCE_CATEGORY_KEYS.ALTTEIL_VAT, '19.00'),
+          rule('tax_case:REVERSE_CHARGE', '0.00'),
+        ],
+      });
+      return service.prepareV2Snapshot({
+        tx: { ...tx, ...writes } as never,
+        tenantId: 'tenant-1',
+        invoice: draftInvoice({
+          tax_case: taxCase,
+          tax_case_evidence: {
+            viesVatId: 'ATU87654321',
+            viesMissingConfirmed: true,
+            proofPresent: true,
+          },
+          customer: {
+            ...customer,
+            type: CustomerType.COMPANY,
+            company_name: 'ACME GmbH',
+            vat_id: 'ATU87654321',
+          },
+          items: [
+            item('part', 'PART_EXCHANGE', 400),
+            item('deposit', 'CORE_CHARGE', 50, { linked_line_id: 'part' }),
+            item('altteil', 'ALTTEIL_VAT', 0, {
+              description: altteilText,
+              linked_line_id: 'part',
+              core_value_net: new Prisma.Decimal(50),
+            }),
+          ] as never,
+        }),
+        invoiceNumber: 'RE-1',
+      });
+    };
+
+    it('WHEN it is tax-free THEN no Altteil line or text is previewed or issued', async () => {
+      const prepared = await prepare('REVERSE_CHARGE');
+
+      expect(prepared.snapshot.items.map((line) => line.id)).toEqual([
+        'part',
+        'deposit',
+      ]);
+      expect(JSON.stringify(prepared.snapshot)).not.toContain('Altteils');
+      expect(prepared.snapshot.total_tax).toBe('0.00');
+      expect(prepared.snapshot.total_gross).toBe('450.00');
+      // The deposit needs no core_refund row: its refund follows the charge.
+      expect(prepared.snapshot.items[1]).not.toHaveProperty(
+        'refund_allocation',
+      );
+      expect(writes.invoiceItem.deleteMany).not.toHaveBeenCalled();
+
+      await service.persistV2Snapshot(
+        { ...tx, ...writes } as never,
+        'tenant-1',
+        'inv-1',
+        prepared,
+      );
+      expect(writes.invoiceItem.deleteMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          invoice_id: 'inv-1',
+          line_kind: 'ALTTEIL_VAT',
+        },
+      });
+    });
+
+    it('WHEN it is switched back to domestic THEN the Altteil line is billed again', async () => {
+      await prepare('REVERSE_CHARGE');
+      const prepared = await prepare('DOMESTIC');
+
+      expect(prepared.snapshot.items.map((line) => line.description)).toContain(
+        altteilText,
+      );
+      // 19 % of 400 + 50, plus 19 % of the old part.
+      expect(prepared.snapshot.total_tax).toBe('95.00');
+    });
+  });
+
   it('writer gate disabled blocks commitment without fallback', async () => {
     process.env.INVOICE_BRANDING_WRITER_ENABLED = 'false';
 
@@ -231,6 +364,7 @@ describe('InvoiceSnapshotCommitService', () => {
         tax_mode: InvoiceTaxMode.STANDARD,
         cost_bearer: 'CUSTOMER' as const,
         warranty_claim_id: null,
+        claim_group: null,
         invoice_number: null,
         draft_number: 'RE-D-1',
         draft_number_seq: 1,
@@ -240,6 +374,7 @@ describe('InvoiceSnapshotCommitService', () => {
         due_date_manual: false,
         billing_round: 0,
         show_parts_discount: null,
+        non_revenue_total: new Prisma.Decimal(0),
         fully_credited_at: null,
         tax_case: 'DOMESTIC',
         tax_case_evidence: null,
@@ -273,11 +408,13 @@ describe('InvoiceSnapshotCommitService', () => {
             catalog_item_id: null,
             workshop_task_line_item_id: null,
             is_shop_supplies: false,
+            non_revenue: null,
             price_source: null,
             price_group_code: null,
             price_rule_id: null,
             price_rule_name: null,
             discount_overridden: false,
+            warranty_claim_id: null,
             is_fixed_price: false,
             order_discount_type: null,
             order_discount_value: null,
@@ -296,6 +433,9 @@ describe('InvoiceSnapshotCommitService', () => {
             revenue_group_name: 'Labor / workshop services',
             revenue_group_id: null,
             accounting_snapshot: null,
+            line_kind: null,
+            linked_line_id: null,
+            core_value_net: null,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -306,11 +446,13 @@ describe('InvoiceSnapshotCommitService', () => {
             catalog_item_id: 'part-1',
             workshop_task_line_item_id: null,
             is_shop_supplies: false,
+            non_revenue: null,
             price_source: null,
             price_group_code: null,
             price_rule_id: null,
             price_rule_name: null,
             discount_overridden: false,
+            warranty_claim_id: null,
             is_fixed_price: false,
             order_discount_type: null,
             order_discount_value: null,
@@ -329,6 +471,9 @@ describe('InvoiceSnapshotCommitService', () => {
             revenue_group_name: 'Parts 20%',
             revenue_group_id: null,
             accounting_snapshot: null,
+            line_kind: null,
+            linked_line_id: null,
+            core_value_net: null,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -534,11 +679,13 @@ describe('InvoiceSnapshotCommitService', () => {
             catalog_item_id: null,
             workshop_task_line_item_id: null,
             is_shop_supplies: false,
+            non_revenue: null,
             price_source: null,
             price_group_code: null,
             price_rule_id: null,
             price_rule_name: null,
             discount_overridden: false,
+            warranty_claim_id: null,
             is_fixed_price: false,
             order_discount_type: null,
             order_discount_value: null,
@@ -557,6 +704,9 @@ describe('InvoiceSnapshotCommitService', () => {
             revenue_group_name: 'Labor / workshop services',
             revenue_group_id: null,
             accounting_snapshot: null,
+            line_kind: null,
+            linked_line_id: null,
+            core_value_net: null,
             createdAt: new Date(),
             updatedAt: new Date(),
           },
@@ -605,6 +755,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           cost_bearer: 'CUSTOMER' as const,
           warranty_claim_id: null,
+          claim_group: null,
           invoice_number: null,
           draft_number: 'RE-D-1',
           draft_number_seq: 1,
@@ -614,6 +765,7 @@ describe('InvoiceSnapshotCommitService', () => {
           due_date_manual: false,
           billing_round: 0,
           show_parts_discount: null,
+          non_revenue_total: new Prisma.Decimal(0),
           fully_credited_at: null,
           tax_case: 'DOMESTIC',
           tax_case_evidence: null,
@@ -671,6 +823,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           cost_bearer: 'CUSTOMER' as const,
           warranty_claim_id: null,
+          claim_group: null,
           invoice_number: null,
           draft_number: 'RE-D-1',
           draft_number_seq: 1,
@@ -680,6 +833,7 @@ describe('InvoiceSnapshotCommitService', () => {
           due_date_manual: false,
           billing_round: 0,
           show_parts_discount: null,
+          non_revenue_total: new Prisma.Decimal(0),
           fully_credited_at: null,
           tax_case: 'DOMESTIC',
           tax_case_evidence: null,
@@ -737,6 +891,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           cost_bearer: 'CUSTOMER' as const,
           warranty_claim_id: null,
+          claim_group: null,
           invoice_number: null,
           draft_number: 'RE-D-1',
           draft_number_seq: 1,
@@ -746,6 +901,7 @@ describe('InvoiceSnapshotCommitService', () => {
           due_date_manual: false,
           billing_round: 0,
           show_parts_discount: null,
+          non_revenue_total: new Prisma.Decimal(0),
           fully_credited_at: null,
           tax_case: 'DOMESTIC',
           tax_case_evidence: null,
@@ -812,6 +968,7 @@ describe('InvoiceSnapshotCommitService', () => {
       tax_mode: InvoiceTaxMode.STANDARD,
       cost_bearer: 'CUSTOMER' as const,
       warranty_claim_id: null,
+      claim_group: null,
       invoice_number: null,
       draft_number: 'RE-D-1',
       draft_number_seq: 1,
@@ -821,6 +978,7 @@ describe('InvoiceSnapshotCommitService', () => {
       due_date_manual: false,
       billing_round: 0,
       show_parts_discount: null,
+      non_revenue_total: new Prisma.Decimal(0),
       fully_credited_at: null,
       tax_case: 'DOMESTIC',
       tax_case_evidence: null,
@@ -926,6 +1084,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           cost_bearer: 'CUSTOMER' as const,
           warranty_claim_id: null,
+          claim_group: null,
           invoice_number: null,
           draft_number: 'RE-D-1',
           draft_number_seq: 1,
@@ -935,6 +1094,7 @@ describe('InvoiceSnapshotCommitService', () => {
           due_date_manual: false,
           billing_round: 0,
           show_parts_discount: null,
+          non_revenue_total: new Prisma.Decimal(0),
           fully_credited_at: null,
           tax_case: 'DOMESTIC',
           tax_case_evidence: null,
@@ -1108,11 +1268,13 @@ describe('InvoiceSnapshotCommitService', () => {
       catalog_item_id: 'part-1',
       workshop_task_line_item_id: null,
       is_shop_supplies: false,
+      non_revenue: null,
       price_source: null,
       price_group_code: null,
       price_rule_id: null,
       price_rule_name: null,
       discount_overridden: false,
+      warranty_claim_id: null,
       is_fixed_price: false,
       order_discount_type: null,
       order_discount_value: null,
@@ -1131,6 +1293,9 @@ describe('InvoiceSnapshotCommitService', () => {
       revenue_group_name: 'Parts 20%',
       revenue_group_id: null,
       accounting_snapshot: null,
+      line_kind: null,
+      linked_line_id: null,
+      core_value_net: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };
@@ -1153,6 +1318,7 @@ describe('InvoiceSnapshotCommitService', () => {
         tax_mode: InvoiceTaxMode.STANDARD,
         cost_bearer: 'CUSTOMER' as const,
         warranty_claim_id: null,
+        claim_group: null,
         invoice_number: null,
         draft_number: 'RE-D-1',
         draft_number_seq: 1,
@@ -1162,6 +1328,7 @@ describe('InvoiceSnapshotCommitService', () => {
         due_date_manual: false,
         billing_round: 0,
         show_parts_discount: null,
+        non_revenue_total: new Prisma.Decimal(0),
         fully_credited_at: null,
         tax_case: 'DOMESTIC',
         tax_case_evidence: null,

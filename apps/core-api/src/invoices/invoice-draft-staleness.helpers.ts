@@ -14,7 +14,7 @@ import {
 } from '@prisma/client';
 import {
   assertOrderInvoiceable,
-  buildDraftInvoiceLineItem,
+  buildDraftInvoiceItems,
   calculateInvoiceTotals,
   loadAndLockWorkshopOrderForInvoice,
   type DraftInvoiceLineItemInput,
@@ -25,6 +25,7 @@ import {
   findUninvoicedBearers,
   isSplitInvoicingEnabled,
 } from './invoice-split-creation.helpers.js';
+import { claimsOfInvoiceLines, withClaimLinks } from './invoice-claim-links.js';
 import { assertRecallBillingConfirmed } from './recall-billing.helpers.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import { loadLineTaxContext } from './line-tax-rate.js';
@@ -33,6 +34,7 @@ import { lockInvoiceRowForUpdate } from './invoice-snapshot-commit.service.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
+import { assertWorkshopInvoiceNotBelowZero } from '../workshop/workshop-deduction-line.js';
 
 const INVOICE_DRAFT_STALE_CODE = 'INVOICE_DRAFT_STALE';
 const INVOICE_DRAFT_COST_BEARER_MISSING_CODE =
@@ -48,6 +50,7 @@ type DraftItemRow = {
   tax_rate: Prisma.Decimal | number | string;
   tax_reason?: string | null;
   is_shop_supplies: boolean;
+  core_value_net?: Prisma.Decimal | number | string | null;
   line_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   line_discount_value?: Prisma.Decimal | number | string | null;
   discount_overridden?: boolean;
@@ -69,6 +72,7 @@ type DraftForCheck = {
   site_id: string | null;
   cost_bearer: CostBearer | null;
   customer_id?: string;
+  claim_group?: string | null;
   global_discount_type?: DraftItemRow['line_discount_type'];
   global_discount_value?: Prisma.Decimal | null;
   items: DraftItemRow[];
@@ -89,6 +93,7 @@ function fingerprint(
     tax_rate?: Prisma.Decimal | number | string;
     tax_reason?: string | null;
     line_discount_value?: Prisma.Decimal | number | string | null;
+    core_value_net?: Prisma.Decimal | number | string | null;
   },
   withDiscount: boolean,
 ): string {
@@ -104,6 +109,7 @@ function fingerprint(
     withDiscount
       ? new Prisma.Decimal(row.line_discount_value ?? 0).toFixed(2)
       : '',
+    new Prisma.Decimal(row.core_value_net ?? 0).toFixed(2),
   ].join('|');
 }
 
@@ -190,6 +196,7 @@ async function loadCurrentLines(
     tax,
     costBearer: invoice.cost_bearer,
     payerCustomerId: invoice.customer_id,
+    claimGroup: invoice.claim_group,
     splitInvoicing,
     draftId: invoice.id,
   });
@@ -378,7 +385,8 @@ export async function executeRegenerateDraftInvoice(
     );
   }
   await assertNoUnbilledBearer(tx, tenantId, draft, order);
-  if (!(await isSplitInvoicingEnabled(tx, tenantId))) {
+  const splitInvoicing = await isSplitInvoicingEnabled(tx, tenantId);
+  if (!splitInvoicing) {
     await assertRecallBillingConfirmed(tx, {
       tenantId,
       order,
@@ -399,7 +407,18 @@ export async function executeRegenerateDraftInvoice(
     draft.global_discount_type,
     draft.global_discount_value,
   );
+  assertWorkshopInvoiceNotBelowZero(totals.totalGross);
   const defaults = await loadDefaultRevenueGroups(tx, tenantId);
+  const { items, warrantyClaimId } = withClaimLinks(
+    buildDraftInvoiceItems(withDiscounts, tenantId, defaults),
+    await claimsOfInvoiceLines(tx, {
+      tenantId,
+      costBearer: draft.cost_bearer,
+      splitInvoicing,
+      order,
+      lineIds: withDiscounts.map((line) => line.id),
+    }),
+  );
   await tx.invoiceItem.deleteMany({
     where: { tenant_id: tenantId, invoice_id: invoiceId },
   });
@@ -409,11 +428,8 @@ export async function executeRegenerateDraftInvoice(
       total_net: totals.totalNet,
       total_tax: totals.totalTax,
       total_gross: totals.totalGross,
-      items: {
-        create: withDiscounts.map((line, index) =>
-          buildDraftInvoiceLineItem(line, index, tenantId, defaults),
-        ),
-      },
+      warranty_claim_id: warrantyClaimId,
+      items: { create: items },
     },
   });
   const updated = await tx.invoice.findFirst({

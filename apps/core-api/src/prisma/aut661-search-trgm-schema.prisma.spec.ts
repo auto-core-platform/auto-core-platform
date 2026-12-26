@@ -21,7 +21,7 @@ const TRGM_INDEX_COLUMNS: Record<string, readonly string[]> = {
   PurchaseInvoice: ['invoice_number', 'vendor_invoice_number'],
   PurchaseOrder: ['order_number'],
   SalesOrder: ['order_number'],
-  CatalogItem: ['name', 'sku', 'sku_search'],
+  CatalogItem: ['name', 'sku', 'sku_search', 'search_key'],
   Vendor: ['name'],
   Employee: ['name'],
   LegalEntity: ['name'],
