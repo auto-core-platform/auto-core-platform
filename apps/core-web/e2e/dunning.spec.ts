@@ -1,6 +1,7 @@
 import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { A11Y_SMOKE_ROUTES } from './utils/a11y-smoke-routes'
 import { expectNoCriticalA11yViolations, settleA11yPage } from './utils/a11y'
@@ -72,6 +73,26 @@ test('flag off: the Mahnwesen route does not exist', async ({ page }, testInfo) 
   await expect(page.getByRole('heading', { name: t.title })).toHaveCount(0)
   await screenshot(page, testInfo, 'dunning-flag-off-de-375')
 })
+
+for (const enabled of [false, true]) {
+  test(`flag ${enabled ? 'on' : 'off'}: Cmd+K ${enabled ? 'offers' : 'does not offer'} Mahnwesen`, async ({ page }, testInfo) => {
+    await smokeRoute('dunning').mock(page)
+    if (!enabled) await page.addInitScript(() => window.localStorage.removeItem('e2e-dunning-enabled'))
+    await json(page, '/api/search', { results: [] })
+    await json(page, '/api/workshop/resources', [])
+    await new AutoCorePage(page, 'dunning palette').navigate('/finance/dunning')
+    await expect(page.getByText(enabled ? t.proposal.create : deCommon.notFound.title)).toBeVisible()
+
+    await page.keyboard.press('Control+k')
+    const palette = page.getByRole('dialog')
+    // Positive control: the palette is filled before the absence of an entry counts.
+    await palette.getByRole('combobox').fill(deNav.modules.receivables)
+    await expect(palette.getByRole('option', { name: deNav.modules.receivables }).first()).toBeVisible()
+    await palette.getByRole('combobox').fill(deNav.modules.dunning)
+    await expect(palette.getByRole('option', { name: deNav.modules.dunning })).toHaveCount(enabled ? 1 : 0)
+    await screenshot(page, testInfo, `dunning-palette-${enabled ? 'on' : 'off'}-de-375`)
+  })
+}
 
 test('flag on: nothing is approved by loading or scrolling; approval shows count and total first', async ({ page }, testInfo) => {
   const approvals: unknown[] = []
