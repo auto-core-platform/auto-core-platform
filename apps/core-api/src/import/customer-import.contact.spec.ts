@@ -118,12 +118,28 @@ describe('customer import: country, e-mail, phone and type (AUT-3489)', () => {
   });
 
   it.each([
-    'IMPORT_CUSTOMER_COUNTRY_UNKNOWN',
-    'IMPORT_CUSTOMER_EMAIL_INVALID',
-    'IMPORT_CUSTOMER_PHONE_INVALID',
-    'IMPORT_CUSTOMER_TYPE_UNKNOWN_COMPANY',
-  ] as const)('has a German and an English text for %s', (code) => {
-    expect(errorsDe.codes[code]).toBeTruthy();
-    expect(errorsEn.codes[code]).toBeTruthy();
+    [
+      'IMPORT_CUSTOMER_COUNTRY_UNKNOWN',
+      'Unbekanntes Land – nicht übernommen.',
+      'Unknown country – value not imported.',
+    ],
+    [
+      'IMPORT_CUSTOMER_EMAIL_INVALID',
+      'E-Mail ungültig – nicht übernommen.',
+      'Invalid email – value not imported.',
+    ],
+    [
+      'IMPORT_CUSTOMER_PHONE_INVALID',
+      'Telefonnummer ohne Ziffer – nicht übernommen.',
+      'Phone number has no digit – not imported.',
+    ],
+    [
+      'IMPORT_CUSTOMER_TYPE_UNKNOWN_COMPANY',
+      'Kundentyp unbekannt – als Firma importiert.',
+      'Unknown customer type – imported as company.',
+    ],
+  ] as const)('shows %s in German and English', (code, de, en) => {
+    expect(errorsDe.codes[code]).toBe(de);
+    expect(errorsEn.codes[code]).toBe(en);
   });
 });
