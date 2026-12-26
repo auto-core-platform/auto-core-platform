@@ -80,7 +80,7 @@ export function buildSalePreview(input: {
   /** AUT-4545: net and VAT of a standard sale with lines, from the invoice's own calculation. */
   lineTotals?: NetAndVat | null;
   /** AUT-4240: AT swap, the part of the price the trade-in is not worth. */
-  tradeInExcess?: Prisma.Decimal;
+  tradeInExcess: Prisma.Decimal;
 }) {
   const { sale, entries, purchase, vatRate, lineTotals } = input;
   if (sale.status !== VehicleSaleStatus.DRAFT && sale.cost_basis_snapshot) {
@@ -95,7 +95,7 @@ export function buildSalePreview(input: {
   const marginVat =
     !standard && purchasePrice !== null && vatRate
       ? marginVatGross(
-          sale.sale_price.sub(input.tradeInExcess ?? 0),
+          sale.sale_price.sub(input.tradeInExcess),
           purchasePrice,
           vatRate,
         )

@@ -276,6 +276,10 @@ describe('Vehicle sale trade-in (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(201);
     const tradeInVehicleId = received.body.vehicle_id as string;
+    const tradeInCar = await prisma.vehicle.findFirstOrThrow({
+      where: { id: tradeInVehicleId },
+      select: { stock_cost_basis: true },
+    });
     const resaleId = await createDraftSale(tradeInVehicleId, 6000);
     const resaleDraft = await request(app.getHttpServer())
       .get(`/api/vehicle-sales/${resaleId}`)
@@ -291,6 +295,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     });
     return {
       set: set.body,
+      stockCost: tradeInCar.stock_cost_basis?.toFixed(2),
       invoice: sale.body.invoice,
       offset: offset.amount.toFixed(2),
       resaleDraft: resaleDraft.body,
@@ -308,6 +313,7 @@ describe('Vehicle sale trade-in (e2e)', () => {
     expect(Number(result.invoice.total_gross)).toBe(20000);
     expect(Number(result.invoice.total_tax)).toBeCloseTo(666.67, 2);
     expect(result.offset).toBe('5000.00');
+    expect(result.stockCost).toBe('5000.00');
     // The trade-in costs 5000, of which 4000 is the purchase price for the margin VAT.
     expect(Number(result.resaleDraft.purchase_price_preview)).toBe(4000);
     expect(Number(result.resaleDraft.cost_basis_preview)).toBe(5000);

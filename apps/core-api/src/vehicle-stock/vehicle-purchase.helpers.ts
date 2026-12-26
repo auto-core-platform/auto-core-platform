@@ -935,6 +935,8 @@ export interface ExecuteReceivePurchaseParams {
     entryType: VehicleLedgerEntryType;
     amount: Prisma.Decimal;
     vehiclePurchaseId: string;
+    keepStockCost?: boolean;
+    notes?: string;
   }) => Promise<unknown>;
 }
 
@@ -1016,6 +1018,9 @@ export async function executeReceivePurchaseTx(
       entryType: VehicleLedgerEntryType.ADJUSTMENT,
       amount: value.excess,
       vehiclePurchaseId: purchase.id,
+      // The stock cost already holds the agreed amount.
+      keepStockCost: true,
+      notes: 'Trade-in value above the actual value (AUT-4240)',
     });
   }
   return linkPurchaseToVehicleHelper({

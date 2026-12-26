@@ -412,13 +412,63 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
     expect(vehicle.stock_cost_basis?.toFixed(2)).toBe('6800.00');
   });
 
+  it('refuses a higher value', async () => {
+    const draft = await draftWithTradeIn();
+    const response = await propose(draft.saleId, 8000).expect(422);
+    expect(response.body.code).toBe('VEHICLE_TRADE_IN_VALUE_NOT_LOWER');
+  });
+
+  it('refuses the change once the traded-in car is sold', async () => {
+    const sold = await invoiceWithTradeIn({ receive: true });
+    const { vehicle_id: vehicleId } =
+      await prisma.vehiclePurchase.findFirstOrThrow({
+        where: { id: sold.purchaseId },
+      });
+    await prisma.vehicle.update({
+      where: { id: vehicleId! },
+      data: { stock_status: 'SOLD' },
+    });
+
+    const state = await get(valuePath(sold.saleId)).expect(200);
+    expect(state.body.blocked_code).toBe('VEHICLE_TRADE_IN_CAR_SOLD');
+    const refused = await propose(sold.saleId, 6800).expect(409);
+    expect(refused.body.code).toBe('VEHICLE_TRADE_IN_CAR_SOLD');
+  });
+
+  it('takes the trade-in out without agreement: the full amount is owed', async () => {
+    const sold = await invoiceWithTradeIn({ receive: false });
+
+    const response = await post(`${valuePath(sold.saleId)}/take-out`, {
+      reason: 'No agreement',
+    }).expect(201);
+
+    expect(response.body.open_amount).toBe('20000.00');
+    expect(response.body.trade_in).toBeNull();
+    expect(response.body.revaluations).toEqual([
+      expect.objectContaining({ kind: 'TAKEN_OUT', difference: '8000.00' }),
+    ]);
+    const purchase = await prisma.vehiclePurchase.findFirstOrThrow({
+      where: { id: sold.purchaseId },
+    });
+    expect(purchase.status).toBe('CANCELLED');
+    const correction = await exportRun();
+    expect(
+      correction.filter((line) => line.startsWith('8000,00')),
+    ).toContainEqual(expect.stringMatching(/^8000,00 "S" \d+ 3980$/));
+  });
+
+  // Last: its invoice carries an Austrian seller, which the DE exports above cannot take.
   it('AUT-4240: AT lowers the purchase price for the margin VAT only below the actual value', async () => {
-    const setCountry = (country_iso: 'AT' | 'DE') =>
+    const { vat_id } = await prisma.legalEntity.findFirstOrThrow({
+      where: { id: entityId },
+    });
+    // An Austrian seller invoices only with a VAT ID.
+    const setCountry = (country_iso: 'AT' | 'DE', vatId: string | null) =>
       prisma.legalEntity.update({
         where: { id: entityId },
-        data: { country_iso },
+        data: { country_iso, vat_id: vatId },
       });
-    await setCountry('AT');
+    await setCountry('AT', 'ATU12345678');
     try {
       const draft = await draftWithTradeIn(6000);
       await post(`/vehicle-sales/${draft.saleId}/finalize`).expect(201);
@@ -463,52 +513,7 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
         stockCost: 5000,
       });
     } finally {
-      await setCountry('DE');
+      await setCountry('DE', vat_id);
     }
-  });
-
-  it('refuses a higher value', async () => {
-    const draft = await draftWithTradeIn();
-    const response = await propose(draft.saleId, 8000).expect(422);
-    expect(response.body.code).toBe('VEHICLE_TRADE_IN_VALUE_NOT_LOWER');
-  });
-
-  it('refuses the change once the traded-in car is sold', async () => {
-    const sold = await invoiceWithTradeIn({ receive: true });
-    const { vehicle_id: vehicleId } =
-      await prisma.vehiclePurchase.findFirstOrThrow({
-        where: { id: sold.purchaseId },
-      });
-    await prisma.vehicle.update({
-      where: { id: vehicleId! },
-      data: { stock_status: 'SOLD' },
-    });
-
-    const state = await get(valuePath(sold.saleId)).expect(200);
-    expect(state.body.blocked_code).toBe('VEHICLE_TRADE_IN_CAR_SOLD');
-    const refused = await propose(sold.saleId, 6800).expect(409);
-    expect(refused.body.code).toBe('VEHICLE_TRADE_IN_CAR_SOLD');
-  });
-
-  it('takes the trade-in out without agreement: the full amount is owed', async () => {
-    const sold = await invoiceWithTradeIn({ receive: false });
-
-    const response = await post(`${valuePath(sold.saleId)}/take-out`, {
-      reason: 'No agreement',
-    }).expect(201);
-
-    expect(response.body.open_amount).toBe('20000.00');
-    expect(response.body.trade_in).toBeNull();
-    expect(response.body.revaluations).toEqual([
-      expect.objectContaining({ kind: 'TAKEN_OUT', difference: '8000.00' }),
-    ]);
-    const purchase = await prisma.vehiclePurchase.findFirstOrThrow({
-      where: { id: sold.purchaseId },
-    });
-    expect(purchase.status).toBe('CANCELLED');
-    const correction = await exportRun();
-    expect(
-      correction.filter((line) => line.startsWith('8000,00')),
-    ).toContainEqual(expect.stringMatching(/^8000,00 "S" \d+ 3980$/));
   });
 });

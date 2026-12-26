@@ -231,7 +231,7 @@ export class VehicleSaleService {
       sale,
       tenantId,
       entries,
-      actualValueApplies ? tradeInExcess(tradeIn) : undefined,
+      tradeInExcess(actualValueApplies ? tradeIn : null),
     );
     const tradeInLoan = await loadTradeInLoanSplit(
       this.prisma,
@@ -323,7 +323,7 @@ export class VehicleSaleService {
     sale: PreviewSale & { lines: SaleLine[] },
     tenantId: string,
     entries: Awaited<ReturnType<VehicleLedgerService['listForVehicle']>>,
-    excess: Prisma.Decimal | undefined,
+    excess: Prisma.Decimal,
   ) {
     const draft = sale.status === VehicleSaleStatus.DRAFT;
     const purchase =
