@@ -138,7 +138,7 @@ describe('VehicleSaleCancellation', () => {
     typeReason('Kunde springt ab')
     await submit()
 
-    expect(downPayments.refetch).toHaveBeenCalled()
+    expect(downPayments.refetch).toHaveBeenCalledTimes(1)
   })
 
   it('names the deposit and blocks the button until the money and the reason are decided', () => {
