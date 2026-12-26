@@ -47,7 +47,7 @@ export function shortInvoiceNumbers(reference: string | null): number[] {
   return [...new Set(numbers)].filter((number) => number > 0);
 }
 
-/** "RE-2026-0076" has the running number 76; numbers with one digit group have none. */
+/** "2026-0076" has the running number 76; numbers with one digit group have none. */
 export function runningNumber(invoiceNumber: string): number | null {
   const groups = invoiceNumber.match(/\d+/gu) ?? [];
   return groups.length < 2 ? null : Number(groups.at(-1));
@@ -65,7 +65,7 @@ export function namesPlate(reference: string, plate: string): boolean {
 
 /**
  * The order's own prefix (or "Auftrag") is required: without it "2026-0010" is as likely
- * the invoice RE-2026-0010.
+ * the invoice number.
  */
 export function namesOrderNumber(reference: string, number: string): boolean {
   const prefix = number.match(/^\p{L}+/u)?.[0] ?? '';

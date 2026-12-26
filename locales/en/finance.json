@@ -1798,7 +1798,7 @@
       "AMOUNT_EXACT": "Amount {{value}}",
       "CONTRACT_NO_IN_REFERENCE": "Contract {{value}}",
       "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
-      "INVOICE_NO_AMBIGUOUS": "{{value}} ambiguous",
+      "INVOICE_NO_AMBIGUOUS": "Unclear {{value}}",
       "PLATE_IN_REFERENCE": "Plate {{value}}",
       "ORDER_NO_IN_REFERENCE": "Order {{value}}",
       "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
