@@ -25,6 +25,8 @@ export type FinalizeBlockers = {
   taxBlock: 'unconfirmed' | null
   /** Number of the car's internal order that is not finished yet (AUT-4551). */
   openInternalOrder?: string
+  /** The draft has no contract date (AUT-3582). */
+  contractDateMissing?: boolean
 }
 
 const SAVE_STATUS_CLASS: Record<Exclude<SaveStatus, 'idle'>, string> = {
@@ -109,14 +111,15 @@ export function VehicleSaleTitle({
 function finalizeBlockReason(
   t: TFunction<'vehicleStock'>,
   { isDraft, isCancelled }: { isDraft: boolean; isCancelled: boolean },
-  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock, openInternalOrder }: FinalizeBlockers,
+  { vehicleOnLoan, buyerBlocked, purchasePriceMissing, taxBlock, openInternalOrder, contractDateMissing }: FinalizeBlockers,
 ) {
   if (isCancelled) return t('sale.cancel.finalizeBlocked')
   if (isDraft && vehicleOnLoan) return t('sale.loan.finalizeBlocked')
   if (buyerBlocked) return t('sale.buyerBlockedFinalize')
   if (purchasePriceMissing) return t('sale.purchasePriceMissing')
   if (isDraft && openInternalOrder) return t('sale.lines.internalOrder.finalizeBlocked', { number: openInternalOrder })
-  return taxBlock === 'unconfirmed' ? t('sale.blockedTaxUnconfirmed') : null
+  if (taxBlock === 'unconfirmed') return t('sale.blockedTaxUnconfirmed')
+  return isDraft && contractDateMissing ? t('sale.contractDateMissing') : null
 }
 
 function SaveStatusLabel({ status }: { status: SaveStatus }) {
@@ -134,7 +137,7 @@ function useSaleActionRecord({
   isFinalizing,
   isDownloading,
   confirmSummary,
-  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan, openInternalOrder },
+  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan, openInternalOrder, contractDateMissing },
 }: {
   saleId: string
   saveStatus: SaveStatus
@@ -162,8 +165,9 @@ function useSaleActionRecord({
       taxBlocked,
       vehicleOnLoan,
       internalOrderOpen,
+      contractDateMissing,
     }),
-    [buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+    [contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
 }
 

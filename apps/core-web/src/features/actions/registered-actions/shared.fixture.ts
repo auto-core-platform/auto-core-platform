@@ -24,7 +24,7 @@ export const registeredSharedActions = () => [
   ...Object.values(createStaffTaskPageActions(tTasks)),
   ...Object.values(createStaffTaskRowActions(tTasks)),
   createAddCurrentListToDashboardAction(tCommon),
-  ...(['customer', 'vehicle', 'invoice', 'workshop_order'] as const).map((record) => createAuditHistoryAction(record, 'History')),
+  ...(['customer', 'vehicle', 'invoice', 'workshop_order', 'vehicle_sale'] as const).map((record) => createAuditHistoryAction(record, 'History')),
   createDashboardAddWidgetAction(tWorkshop),
   createDashboardResetWidgetsAction(tWorkshop),
   createDashboardToggleCardsAction(tWorkshop, true),

@@ -106,7 +106,9 @@ function useVehicleSaleRegistryActions({
   onDownload,
   onFinalize,
   onCancel,
+  contractDateMissing,
 }: {
+  contractDateMissing: boolean
   internalOrderOpen: boolean
   onCancel: () => void
   purchasePriceMissing: boolean | undefined
@@ -148,8 +150,9 @@ function useVehicleSaleRegistryActions({
       taxBlocked,
       vehicleOnLoan,
       internalOrderOpen,
+      contractDateMissing,
     }),
-    [buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
+    [contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, canOpenStock, invoiceId, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus, vehicleId],
   )
   const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize, onCancel }), [navigate, onDownload, onFinalize, onCancel])
   const publishedActions = useMemo(() => {
@@ -290,6 +293,7 @@ function VehicleSaleView({
     taxBlocked: taxBlock !== null,
     vehicleOnLoan: loan.onLoan !== null,
     internalOrderOpen: Boolean(openInternalOrder),
+    contractDateMissing: !form.contractDate,
     onDownload,
     onFinalize,
     onCancel: cancelDialog.openDialog,
@@ -318,6 +322,7 @@ function VehicleSaleView({
             taxBlock,
             vehicleOnLoan: loan.onLoan !== null,
             openInternalOrder,
+            contractDateMissing: !form.contractDate,
           }}
           onDownload={onDownload}
           onFinalize={onFinalize}
@@ -402,6 +407,7 @@ function VehicleSaleView({
             sale={existing}
             vehicle={vehicle}
             locked={locked}
+            onCorrected={onRefresh}
             shorteningSaveError={draft.shorteningSaveError}
             clearShorteningSaveError={() => draft.setShorteningSaveError(null)}
             onFirstRegistrationSaved={() => {

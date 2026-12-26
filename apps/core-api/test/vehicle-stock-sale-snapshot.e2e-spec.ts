@@ -233,4 +233,55 @@ describe('Vehicle stock trading (e2e)', () => {
       }),
     });
   });
+
+  it('AUT-3582: a handover recorded after the invoice starts the periods on the sale, the vehicle and the due list', async () => {
+    const { received } = await createAndReceive({
+      vin: vin('HANDOVER-LATER'),
+      sellerType: 'VENDOR',
+    });
+    // Two years ago plus ten days, so the Basisfrist ends within the next 30 days.
+    const handover = new Date();
+    handover.setUTCFullYear(handover.getUTCFullYear() - 2);
+    handover.setUTCDate(handover.getUTCDate() + 10);
+    const handoverDay = handover.toISOString().slice(0, 10);
+    const created = await request(app.getHttpServer())
+      .post('/api/vehicle-sales')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        vehicle_id: received.vehicle_id,
+        customer_id: buyerId,
+        sale_price: 12000,
+        contract_concluded_at: handoverDay,
+      })
+      .expect(201);
+    const finalized = await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${created.body.id}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    expect(finalized.body.gewaehrleistung_ends_on).toBeNull();
+
+    const corrected = await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${created.body.id}/gewaehrleistung-correction`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        reason: 'Übergabe nach Rechnung erfasst',
+        handed_over_at: handoverDay,
+        buyer_is_consumer: true,
+        gewaehrleistung_shortened_negotiated: false,
+      })
+      .expect(201);
+    const endsOn: string = corrected.body.gewaehrleistung_ends_on;
+    expect(endsOn).not.toBeNull();
+
+    const stock = await request(app.getHttpServer())
+      .get(`/api/vehicle-stock/${received.vehicle_id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(stock.body.sales[0].gewaehrleistung_ends_on).toBe(endsOn);
+    const due = await request(app.getHttpServer())
+      .get('/api/vehicle-stock/gewaehrleistung-due?endsWithinDays=30')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(JSON.stringify(due.body)).toContain(created.body.id);
+  });
 });

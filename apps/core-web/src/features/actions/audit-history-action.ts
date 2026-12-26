@@ -5,13 +5,14 @@ import { auditHistoryHref } from '@/components/settings/audit-entity-target'
 import { canReadAuditHistory } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
-export type AuditHistoryRecord = 'customer' | 'vehicle' | 'invoice' | 'workshop_order'
+export type AuditHistoryRecord = 'customer' | 'vehicle' | 'invoice' | 'workshop_order' | 'vehicle_sale'
 
 const AUDIT_ENTITY_TYPE: Record<AuditHistoryRecord, string> = {
   customer: 'Customer',
   vehicle: 'Vehicle',
   invoice: 'Invoice',
   workshop_order: 'WorkshopOrder',
+  vehicle_sale: 'VehicleSale',
 }
 
 const ACTION_ID: Record<AuditHistoryRecord, string> = {
@@ -19,6 +20,7 @@ const ACTION_ID: Record<AuditHistoryRecord, string> = {
   vehicle: ids.vehicleAuditHistory,
   invoice: ids.invoiceAuditHistory,
   workshop_order: ids.workOrderAuditHistory,
+  vehicle_sale: ids.vehicleSaleAuditHistory,
 }
 
 export function auditHistoryTarget(record: AuditHistoryRecord, id: string): string {

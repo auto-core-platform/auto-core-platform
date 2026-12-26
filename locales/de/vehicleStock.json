@@ -305,6 +305,20 @@
     "totalsLine_other": "{{count}} Verkäufe · Rohertrag {{margin}} · Netto {{net}}"
   },
   "sale": {
+    "contractDateMissing": "Vertragsdatum fehlt",
+    "correction": {
+      "recordHandover": "Übergabe erfassen",
+      "correct": "Gewährleistung korrigieren",
+      "reason": "Grund",
+      "reasonRequired": "Grund angeben",
+      "handoverRequired": "Übergabedatum angeben",
+      "contractRequired": "Vertragsdatum angeben",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "saved": "Gespeichert",
+      "failed": "Speichern fehlgeschlagen",
+      "handoverReason": "Übergabe nach Rechnung erfasst"
+    },
     "cancel": {
       "action": "Verkauf stornieren",
       "title": "Verkauf {{saleNumber}} stornieren",

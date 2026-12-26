@@ -1175,6 +1175,32 @@ export function useFinalizeVehicleSale() {
   })
 }
 
+export type CorrectVehicleSaleWarranty = components['schemas']['CorrectGewaehrleistungSnapshotDto']
+
+/** Records the handover or corrects the warranty facts of an invoiced sale; the server audits the reason. */
+export function useCorrectVehicleSaleWarranty() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'sale', 'gewaehrleistung-correction'],
+    mutationFn: async ({ id, data }: { id: string; data: CorrectVehicleSaleWarranty }) => {
+      const response = await fetchWithAuth(`/api/vehicle-sales/${id}/gewaehrleistung-correction`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!response.ok) await parseError(response, 'Failed to correct warranty data')
+      return response.json() as Promise<VehicleSale>
+    },
+    // Awaited, so the page that remounts afterwards reads the refetched sale.
+    onSuccess: () =>
+      Promise.all(
+        [vehicleStockKeys.all, vehicleKeys.all, vehicleGewaehrleistungKeys.all].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      ),
+  })
+}
+
 export function useUpsertVehicleSaleTradeIn() {
   const queryClient = useQueryClient()
   return useMutation({

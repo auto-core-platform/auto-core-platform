@@ -84,6 +84,7 @@ const existingSale = {
   vehicle_id: 'vehicle-1',
   customer_id: 'buyer-1',
   sale_price: 12000,
+  contract_concluded_at: '2026-10-01',
   customer: {
     id: 'buyer-1',
     type: 'PRIVATE',

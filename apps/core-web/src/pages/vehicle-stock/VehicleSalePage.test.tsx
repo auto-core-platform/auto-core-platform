@@ -96,6 +96,7 @@ const existingSale = {
   vehicle_id: 'vehicle-1',
   customer_id: 'buyer-1',
   sale_price: 12000,
+  contract_concluded_at: '2026-10-01',
   customer: {
     id: 'buyer-1',
     type: 'PRIVATE',
@@ -1587,5 +1588,36 @@ describe('VehicleSalePage open internal order (AUT-4551)', () => {
     const button = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
     expect(button).toBeDisabled()
     expect(button).toHaveAccessibleDescription('Interner Auftrag WO-1 ist noch offen')
+  })
+})
+
+describe('VehicleSalePage contract date before the invoice (AUT-3582)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    listingState.value = null
+    asMock(vehicleStockApi.useVehicleStockDetail).mockReturnValue({ data: stockVehicle })
+    asMock(vehicleStockApi.useCreateVehicleSale).mockReturnValue({ mutateAsync: createSale })
+    asMock(vehicleStockApi.useUpdateVehicleSale).mockReturnValue({ mutateAsync: updateSale })
+    asMock(vehicleStockApi.useFinalizeVehicleSale).mockReturnValue({ mutateAsync: finalizeSale })
+    asMock(vehicleStockApi.useUpsertVehicleSaleTradeIn).mockReturnValue({ mutateAsync: upsertTradeIn })
+    asMock(vehicleStockApi.useRemoveVehicleSaleTradeIn).mockReturnValue({ mutateAsync: removeTradeIn })
+  })
+  afterEach(cleanup)
+
+  it.each([
+    [null, true],
+    ['2026-10-01T00:00:00.000Z', false],
+  ])('a draft with contract date %s disables the invoice button: %s', (contractDate, blocked) => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, contract_concluded_at: contractDate } })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    const button = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
+    expect(button.hasAttribute('disabled')).toBe(blocked)
+    expect(screen.queryByText(deVehicleStock.sale.contractDateMissing) !== null).toBe(blocked)
+    expect(screen.getByRole('textbox', { name: deVehicleStock.sale.contractDate })).toBeRequired()
   })
 })

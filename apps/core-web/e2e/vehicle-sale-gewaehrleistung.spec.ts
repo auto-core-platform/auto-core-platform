@@ -329,3 +329,63 @@ for (const viewport of [{ name: 'desktop', width: 1280 }, { name: '375', width: 
     });
   });
 }
+
+test.describe('Vehicle sale handover after the invoice (AUT-3582)', () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test('WHEN an invoiced sale without a handover date gets one THEN the periods appear', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockNoEmployees(page);
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => fulfillJson(route, []));
+    }
+    let sale = createSale({ status: 'INVOICED', handed_over_at: null });
+    const corrections: Array<Record<string, unknown>> = [];
+    await mockSalePage(page, sale, (route) => fulfillJson(route, sale));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/trade-in-value`), (route) =>
+      fulfillJson(route, { sale_status: 'INVOICED', blocked_code: null, invoice_number: null, open_amount: null, trade_in: null, revaluations: [] }),
+    );
+    // Registered after mockSalePage, so these answer first and the page reads the sale as it is after the correction.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}`), (route) => fulfillJson(route, sale));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/gewaehrleistung-correction`), (route) => {
+      corrections.push(route.request().postDataJSON());
+      sale = createSale({
+        status: 'INVOICED',
+        handed_over_at: corrections[0].handed_over_at,
+        gewaehrleistung_ends_on: '2028-10-08T00:00:00.000Z',
+        presumption_ends_on: '2027-10-08T00:00:00.000Z',
+        gewaehrleistung_status: 'ACTIVE',
+      });
+      return fulfillJson(route, sale, 201);
+    });
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate(`/vehicle-stock/sales/${SALE_ID}`);
+
+    const texts = deVehicleStock.sale.correction;
+    const record = page.getByRole('button', { name: texts.recordHandover });
+    expect((await record.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    await page.getByRole('button', { name: texts.correct }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('textbox', { name: texts.reason })).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('sale-warranty-correction-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await dialog.getByRole('button', { name: texts.cancel }).click();
+
+    await record.click();
+    await expect(dialog.getByRole('textbox', { name: deVehicleStock.sale.handoverDate })).not.toHaveValue('');
+    await testInfo.attach('sale-record-handover-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await dialog.getByRole('button', { name: texts.save }).click();
+
+    const fristen = page.getByText('Basisfrist bis 08.10.2028');
+    await expect(fristen).toBeVisible();
+    await expect(record).toHaveCount(0);
+    expect(corrections).toHaveLength(1);
+    expect(corrections[0]).toMatchObject({ reason: texts.handoverReason, buyer_is_consumer: true });
+    await fristen.scrollIntoViewIfNeeded();
+    // The confirmation toast slides in from the right; measure the page once it has gone.
+    await expect(page.getByText(texts.saved)).toHaveCount(0, { timeout: 10_000 });
+    await expectNoPageScroll(page);
+    await testInfo.attach('sale-handover-recorded-periods-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
+  });
+});
