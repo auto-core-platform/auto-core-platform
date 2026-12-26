@@ -1794,7 +1794,8 @@
       "splitMessage": "Undo all allocations of {{remitter}} (together {{amount}}) or pick one.",
       "confirmAll": "Undo all",
       "allocationUndoLabel": "Undo {{invoiceNumber}}",
-      "linkedMessage": "The link for {{remitter}} ({{amount}}) is removed. The recorded transfer and the invoice stay unchanged."
+      "linkedMessage": "The link for {{remitter}} ({{amount}}) is removed. The recorded transfer and the invoice stay unchanged.",
+      "collectiveMessage": "The debit of {{remitter}} ({{amount}}) is undone with all its bills and credits."
     },
     "cmdk": {
       "heading": "Bank reconciliation"
@@ -2016,6 +2017,40 @@
       "NONE": "No match",
       "hintLabel": "About match quality",
       "rule": "Unambiguous: invoice number and amount match, and no other hit is equally good."
+    },
+    "collective": {
+      "open": "Several bills",
+      "title": "Collective debit",
+      "vendor": "Supplier",
+      "chooseVendor": "Choose a supplier.",
+      "noOpenBills": "No open bills.",
+      "loadFailed": "Bills could not be loaded.",
+      "preselection": {
+        "REFERENCE": "Preselected: named in the reference",
+        "DUE_DAY": "Preselected: due on the booking day",
+        "NONE": "Tick the bills"
+      },
+      "due": "Due {{date}}",
+      "discount": "Discount",
+      "partAmount": "Part amount",
+      "credits": "Credits",
+      "billSum": "Bills",
+      "sum": "Total",
+      "debit": "Debit",
+      "difference": "Difference",
+      "restReason": "Reason for the rest",
+      "skontoNote": "Reason for the discount",
+      "book": "Book all",
+      "booked": "Collective debit booked.",
+      "problem": {
+        "noBills": "Tick at least one bill.",
+        "invalid": "Check the amounts.",
+        "onePartial": "Only one part amount per debit.",
+        "notAllowed": "Discount beyond terms: not permitted.",
+        "mismatch": "Difference {{difference}}.",
+        "reason": "Enter the reason for the rest.",
+        "note": "Enter the reason for the discount."
+      }
     }
   },
   "legacyOpenItems": {

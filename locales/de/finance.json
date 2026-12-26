@@ -1794,7 +1794,8 @@
       "splitMessage": "Alle Zuordnungen von {{remitter}} (zusammen {{amount}}) zurücknehmen oder eine einzeln wählen.",
       "confirmAll": "Alle rückgängig machen",
       "allocationUndoLabel": "{{invoiceNumber}} rückgängig machen",
-      "linkedMessage": "Die Verbindung für {{remitter}} ({{amount}}) wird gelöst. Die erfasste Überweisung und die Rechnung bleiben unverändert."
+      "linkedMessage": "Die Verbindung für {{remitter}} ({{amount}}) wird gelöst. Die erfasste Überweisung und die Rechnung bleiben unverändert.",
+      "collectiveMessage": "Die Abbuchung für {{remitter}} ({{amount}}) wird mit allen Rechnungen und Gutschriften zurückgenommen."
     },
     "cmdk": {
       "heading": "Bankabgleich"
@@ -2016,6 +2017,40 @@
       "NONE": "Ohne Treffer",
       "hintLabel": "Hinweis zur Treffergüte",
       "rule": "Eindeutig: Rechnungsnummer und Betrag stimmen, kein zweiter gleich guter Treffer."
+    },
+    "collective": {
+      "open": "Mehrere Rechnungen",
+      "title": "Sammelabbuchung",
+      "vendor": "Lieferant",
+      "chooseVendor": "Lieferant wählen.",
+      "noOpenBills": "Keine offenen Rechnungen.",
+      "loadFailed": "Rechnungen konnten nicht geladen werden.",
+      "preselection": {
+        "REFERENCE": "Vorgewählt: im Verwendungszweck genannt",
+        "DUE_DAY": "Vorgewählt: am Buchungstag fällig",
+        "NONE": "Bitte Rechnungen auswählen"
+      },
+      "due": "Fällig {{date}}",
+      "discount": "Skonto",
+      "partAmount": "Teilbetrag",
+      "credits": "Gutschriften",
+      "billSum": "Rechnungen",
+      "sum": "Summe",
+      "debit": "Abbuchung",
+      "difference": "Differenz",
+      "restReason": "Grund für den Rest",
+      "skontoNote": "Grund für das Skonto",
+      "book": "Alle buchen",
+      "booked": "Sammelabbuchung gebucht.",
+      "problem": {
+        "noBills": "Bitte Rechnungen auswählen.",
+        "invalid": "Bitte Beträge prüfen.",
+        "onePartial": "Nur ein Teilbetrag je Abbuchung.",
+        "notAllowed": "Skonto über den Bedingungen: keine Berechtigung.",
+        "mismatch": "Differenz {{difference}}.",
+        "reason": "Bitte den Grund für den Rest angeben.",
+        "note": "Bitte den Grund für das Skonto angeben."
+      }
     }
   },
   "legacyOpenItems": {

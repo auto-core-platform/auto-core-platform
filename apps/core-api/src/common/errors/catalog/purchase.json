@@ -396,6 +396,11 @@
     "de": "Die Zahlung wurde bereits storniert.",
     "public": true
   },
+  "PURCHASE_PAYMENT_PART_OF_COLLECTIVE_DEBIT": {
+    "en": "This payment is part of a bank debit for several bills or credits. Undo the whole debit in the bank reconciliation.",
+    "de": "Diese Zahlung gehört zu einer Abbuchung über mehrere Rechnungen oder Gutschriften. Bitte im Bankabgleich die ganze Abbuchung rückgängig machen.",
+    "public": true
+  },
   "PURCHASE_PAYMENT_AMOUNT_INVALID": {
     "en": "The payment amount must be greater than zero.",
     "de": "Der Zahlungsbetrag muss größer als null sein.",

@@ -1389,6 +1389,13 @@
       "serverConfirmedReason": "Confirming a bank transaction checks the optimistic version lock, creates a settlement allocation, updates invoice status, and returns the allocationId and new version needed for undo."
     },
     {
+      "operationId": "bankReconciliation.confirmCollective",
+      "owningHook": "useConfirmBankCollective",
+      "sourceFile": "api/useBankCollective.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A collective debit locks several incoming bills and supplier credits, books all payments in one transaction or refuses, and returns nothing the client could predict."
+    },
+    {
       "operationId": "bankReconciliation.confirmReturn",
       "owningHook": "useConfirmBankReturn",
       "sourceFile": "api/useBankReconciliation.ts",
@@ -1982,6 +1989,34 @@
       "sourceFile": "api/vehicle-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server creates a new order with a new number."
+    },
+    {
+      "operationId": "vehicleOrder.setCustomer",
+      "owningHook": "useSetVehicleOrderCustomer",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the customer exists and is not erased and that the order is not signed."
+    },
+    {
+      "operationId": "vehicleOrder.withdraw",
+      "owningHook": "useWithdrawVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Ends the customer part and writes the history; it counts only once the server has stored it."
+    },
+    {
+      "operationId": "vehicleOrder.reopen",
+      "owningHook": "useReopenVehicleOrder",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Lifts the signature lock with a reason; the fields open only once the server has recorded it."
+    },
+    {
+      "operationId": "vehicleOrder.uploadDocument",
+      "owningHook": "useUploadVehicleOrderDocument",
+      "sourceFile": "api/vehicle-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The signed PDF is stored and validated by the server; the order is locked only after that."
     },
     {
       "operationId": "parts-pricing.group.save",
