@@ -347,6 +347,26 @@
         "TRANSFER": "Transfer",
         "OTHER": "Other",
         "DISCOUNT": "Discount"
+      },
+      "accessory": {
+        "search": "Search parts store articles",
+        "none": "No article found",
+        "failed": "Could not load the articles",
+        "detail": "{{sku}} · free: {{stock}} · {{price}}"
+      },
+      "internalOrder": {
+        "create": "Create internal order",
+        "addTo": "Add to internal order",
+        "taskTitle": "Accessories and fitting {{saleNumber}}",
+        "created": "Internal order {{number}}",
+        "failed": "Could not create the internal order",
+        "onOrder": "Order {{number}} open",
+        "done": "Order {{number}}",
+        "question": "What happens in order {{number}}?",
+        "remove": "Remove from the order",
+        "keep": "Keep on the car",
+        "choose": "Choose what happens to the internal order",
+        "finalizeBlocked": "Internal order {{number}} is still open"
       }
     },
     "title": "Vehicle sale",

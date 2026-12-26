@@ -679,6 +679,12 @@
       "serverConfirmedReason": "A sale position changes the price, VAT and discounts, which the server recalculates and checks."
     },
     {
+      "operationId": "vehicle-stock.sale.internal-order",
+      "owningHook": "useCreateVehicleSaleInternalOrder",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating the internal order reserves stock (contested resource), assigns the order number and blocks the car."
+    },
+    {
       "operationId": "vehicle-stock.sale.margin-waiver",
       "owningHook": "useSetVehicleSaleMarginWaiver",
       "classification": "server-confirmed",

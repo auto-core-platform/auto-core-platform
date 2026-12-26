@@ -1,12 +1,23 @@
 import { Prisma, VehicleSaleLineType } from '@prisma/client';
 import type { SaleLine } from './vehicle-sale-line.rules.js';
+import {
+  internalOrderOf,
+  type InternalOrderLink,
+} from './vehicle-sale-internal-order.js';
 
-export type SaleLineResponse = Omit<SaleLine, 'id'> & { id: string | null };
+export type SaleLineResponse = Omit<SaleLine, 'id'> & {
+  id: string | null;
+  catalog_item_id: string | null;
+  internal_order: ReturnType<typeof internalOrderOf>;
+};
 
 /** The lines of the sale page. A sale without lines is read as one vehicle line with `sale_price`. */
 export function toSaleLineResponses(sale: {
   sale_price: Prisma.Decimal;
-  lines: readonly SaleLine[];
+  lines: readonly (SaleLine & {
+    catalog_item_id?: string | null;
+    workshop_task_line_item?: InternalOrderLink;
+  })[];
 }): SaleLineResponse[] {
   if (sale.lines.length === 0) {
     return [
@@ -19,6 +30,8 @@ export function toSaleLineResponses(sale: {
         unit_price_gross: sale.sale_price,
         total_gross: sale.sale_price,
         discount_target_line_id: null,
+        catalog_item_id: null,
+        internal_order: null,
       },
     ];
   }
@@ -31,5 +44,7 @@ export function toSaleLineResponses(sale: {
     unit_price_gross: line.unit_price_gross,
     total_gross: line.total_gross,
     discount_target_line_id: line.discount_target_line_id,
+    catalog_item_id: line.catalog_item_id ?? null,
+    internal_order: internalOrderOf(line.workshop_task_line_item),
   }));
 }

@@ -53,7 +53,7 @@ describe('VehicleSaleService', () => {
     loanerBooking: { findFirst: jest.Mock };
     customer: { findFirst: jest.Mock };
     employee: { findFirst: jest.Mock; count: jest.Mock };
-    workshopOrder: { count: jest.Mock };
+    workshopOrder: { count: jest.Mock; findFirst: jest.Mock };
     vehicleLedgerEntry: { findMany: jest.Mock };
     invoiceSequence: { upsert: jest.Mock };
     invoice: { create: jest.Mock; updateMany: jest.Mock; count: jest.Mock };
@@ -130,7 +130,7 @@ describe('VehicleSaleService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
         count: jest.fn().mockResolvedValue(1),
       },
-      workshopOrder: { count: jest.fn() },
+      workshopOrder: { count: jest.fn(), findFirst: jest.fn() },
       vehicleLedgerEntry: { findMany: jest.fn() },
       invoiceSequence: { upsert: jest.fn() },
       invoice: {
