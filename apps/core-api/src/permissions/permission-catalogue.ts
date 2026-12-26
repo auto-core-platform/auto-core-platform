@@ -776,6 +776,9 @@ const DEFINITIONS = [
   ['stock.transfer.reject', 'Umlagerung ablehnen', 'Reject stock transfer'],
   ['stock.transfer.return', 'Umlagerung zurückgeben', 'Return stock transfer'],
   ['stock.transfer.ship', 'Umlagerung versenden', 'Ship stock transfer'],
+  ['task.create', 'Aufgabe anlegen', 'Create task'],
+  ['task.read', 'Aufgaben ansehen', 'View tasks'],
+  ['task.update', 'Aufgabe bearbeiten', 'Work on tasks'],
   ['tenant.locale.read', 'Sprache ansehen', 'View locale'],
   ['tenant.locale.update', 'Sprache ändern', 'Edit locale'],
   [
@@ -857,6 +860,18 @@ const DEFINITIONS = [
   ['vehicle.valuation.create', 'Bewertung anlegen', 'Create valuation'],
   ['vehicle.valuation.read', 'Bewertungen ansehen', 'View valuations'],
   ['vehicle_notice.create', 'Fahrzeughinweis anlegen', 'Create vehicle notice'],
+  [
+    'vehicle_order.cancel',
+    'Fahrzeugbestellung stornieren',
+    'Cancel vehicle order',
+  ],
+  [
+    'vehicle_order.create',
+    'Fahrzeugbestellung anlegen',
+    'Create vehicle order',
+  ],
+  ['vehicle_order.read', 'Fahrzeugbestellungen ansehen', 'View vehicle orders'],
+  ['vehicle_order.update', 'Fahrzeugbestellung ändern', 'Edit vehicle order'],
   [
     'vehicle_purchase.cancel',
     'Fahrzeugankauf stornieren',

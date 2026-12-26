@@ -6284,6 +6284,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleOrderController_findAll"];
+        put?: never;
+        post: operations["VehicleOrderController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleOrderController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["VehicleOrderController_update"];
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_markOrdered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_changeDate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-orders/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleOrderController_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchase-contract-text": {
         parameters: {
             query?: never;
@@ -6572,6 +6668,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["VehicleSaleController_updateLine"];
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/accessories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleSaleController_searchAccessories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-sales/{id}/internal-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleSaleController_createInternalOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/vehicle-sales/{id}/margin-waiver": {
@@ -9169,6 +9297,134 @@ export interface paths {
         head?: never;
         /** Set or release the legal hold (audited) */
         patch: operations["LegacyDocumentController_setLegalHold"];
+        trace?: never;
+    };
+    "/api/tasks/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StaffTaskController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StaffTaskController_assignees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StaffTaskController_notices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/notices/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StaffTaskController_markNoticesRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StaffTaskController_listForRecord"];
+        put?: never;
+        post: operations["StaffTaskController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StaffTaskController_take"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StaffTaskController_recordResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tasks/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StaffTaskController_assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/vehicle-equipment-options": {
@@ -17188,12 +17444,16 @@ export interface components {
             groups: components["schemas"]["OrderCostBearerGroupDto"][];
             /** @description Net value of internal work: no invoice. */
             internal_net: string | null;
+            /** @description AUT-4590: recall tasks whose cost bearer has no payer set up. */
+            recall_tasks_without_payer: string[];
         };
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
             /** @description AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
+            /** @description AUT-4590: bill recall work to the customer although the manufacturer normally pays. */
+            recallBillingConfirmed?: boolean;
         };
         InternalSettlementSummaryDto: {
             lineCount: number;
@@ -17318,6 +17578,10 @@ export interface components {
             globalDiscountType?: components["schemas"]["DiscountType"] | null;
             globalDiscountValue?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
+        };
+        ConfirmRecallBillingDto: {
+            /** @description Bill recall work to the customer although the manufacturer normally pays. */
+            recallBillingConfirmed?: boolean;
         };
         CustomerBlockOverrideDto: {
             overrideCustomerBlock?: boolean;
@@ -17530,7 +17794,7 @@ export interface components {
             /** @description Stable item identifier within its source */
             id: string;
             /** @enum {string} */
-            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "audit";
+            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "task" | "audit";
             /** Format: date-time */
             occurred_at: string;
             title: string;
@@ -18182,6 +18446,8 @@ export interface components {
             vehicle_purchase_prefix: string;
             next_vehicle_sale_number: number;
             vehicle_sale_prefix: string;
+            next_vehicle_order_number: number;
+            vehicle_order_prefix: string;
             bank_reconciliation_enabled: boolean;
             split_invoicing_enabled: boolean;
             /** @description AUT-3871: overrun threshold in gross percent, as a decimal string. */
@@ -21215,6 +21481,8 @@ export interface components {
             /** @enum {string} */
             cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
             warranty_claim_id?: string | null;
+            /** @description AUT-4590: created from a recall or service campaign, so the manufacturer normally pays. */
+            from_recall?: boolean;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
@@ -23285,6 +23553,143 @@ export interface components {
             /** @description Why the purchase is cancelled. */
             reason: string;
         };
+        VehicleOrderRowDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ORDERED" | "VIN_ASSIGNED" | "RECEIVED" | "CANCELLED";
+            make: string;
+            model: string;
+            variant: string | null;
+            color: string | null;
+            vendor_name: string | null;
+            supplier_order_number: string | null;
+            /** Format: date */
+            promised_date: string | null;
+            /** Format: date */
+            expected_date: string | null;
+            /** @description The dates that lie before today in the time zone of the site. */
+            overdue: ("PROMISED" | "EXPECTED")[];
+            /** @description The expected date is after the promised one. */
+            at_risk: boolean;
+        };
+        VehicleOrderListMetaDto: {
+            total: number;
+            page: number;
+            limit: number;
+        };
+        VehicleOrderListDto: {
+            data: components["schemas"]["VehicleOrderRowDto"][];
+            meta: components["schemas"]["VehicleOrderListMetaDto"];
+        };
+        VehicleOrderOptionResponseDto: {
+            id: string;
+            code: string | null;
+            text: string;
+            list_price_net: string | null;
+        };
+        VehicleOrderDateChangeDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "PROMISED" | "EXPECTED";
+            /** Format: date */
+            old_date: string | null;
+            /** Format: date */
+            new_date: string;
+            reason: string | null;
+            /** @enum {string} */
+            source: "MANUAL" | "IMPORT";
+            user_name: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        VehicleOrderDetailDto: {
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "DRAFT" | "ORDERED" | "VIN_ASSIGNED" | "RECEIVED" | "CANCELLED";
+            make: string;
+            model: string;
+            variant: string | null;
+            color: string | null;
+            vendor_name: string | null;
+            supplier_order_number: string | null;
+            /** Format: date */
+            promised_date: string | null;
+            /** Format: date */
+            expected_date: string | null;
+            /** @description The dates that lie before today in the time zone of the site. */
+            overdue: ("PROMISED" | "EXPECTED")[];
+            /** @description The expected date is after the promised one. */
+            at_risk: boolean;
+            interior: string | null;
+            model_year: number | null;
+            /** @enum {string} */
+            inventory_role: "NEW" | "DEMO";
+            list_price_net: string | null;
+            /** @description Only for users who record purchases or read vehicle costs. */
+            expected_purchase_price_net?: string | null;
+            /** @enum {string} */
+            expected_tax_basis: "VAT_SHOWN" | "EU_TAX_FREE";
+            vendor_id: string | null;
+            cancel_reason: string | null;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            options: components["schemas"]["VehicleOrderOptionResponseDto"][];
+            date_changes: components["schemas"]["VehicleOrderDateChangeDto"][];
+        };
+        VehicleOrderOptionDto: {
+            code?: string | null;
+            text: string;
+            list_price_net?: number | null;
+        };
+        CreateVehicleOrderDto: {
+            variant?: string | null;
+            color?: string | null;
+            interior?: string | null;
+            model_year?: number | null;
+            /** @enum {string} */
+            inventory_role?: "NEW" | "DEMO";
+            list_price_net?: number | null;
+            expected_purchase_price_net?: number | null;
+            /** @enum {string} */
+            expected_tax_basis?: "VAT_SHOWN" | "EU_TAX_FREE";
+            vendor_id?: string | null;
+            supplier_order_number?: string | null;
+            /** @description Replaces all options of the order. */
+            options?: components["schemas"]["VehicleOrderOptionDto"][];
+            make: string;
+            model: string;
+        };
+        UpdateVehicleOrderDto: {
+            variant?: string | null;
+            color?: string | null;
+            interior?: string | null;
+            model_year?: number | null;
+            /** @enum {string} */
+            inventory_role?: "NEW" | "DEMO";
+            list_price_net?: number | null;
+            expected_purchase_price_net?: number | null;
+            /** @enum {string} */
+            expected_tax_basis?: "VAT_SHOWN" | "EU_TAX_FREE";
+            vendor_id?: string | null;
+            supplier_order_number?: string | null;
+            /** @description Replaces all options of the order. */
+            options?: components["schemas"]["VehicleOrderOptionDto"][];
+            make?: string;
+            model?: string;
+        };
+        ChangeVehicleOrderDateDto: {
+            /** @enum {string} */
+            kind: "PROMISED" | "EXPECTED";
+            /** Format: date */
+            date: string;
+            /** @description Required to change a promised date that is already set. */
+            reason?: string;
+        };
+        CancelVehicleOrderDto: {
+            reason: string;
+        };
         PurchaseContractTextDto: {
             version: string;
             lawyer_confirmed: boolean;
@@ -23530,6 +23935,11 @@ export interface components {
             unit_price_gross: number;
             /**
              * Format: uuid
+             * @description Accessory only: the article of the parts store.
+             */
+            catalog_item_id?: string;
+            /**
+             * Format: uuid
              * @description Discount only. Omitted: the vehicle line.
              */
             discount_target_line_id?: string;
@@ -23538,6 +23948,26 @@ export interface components {
             description?: string;
             quantity?: number;
             unit_price_gross?: number;
+        };
+        VehicleSaleAccessoryDto: {
+            /** Format: uuid */
+            catalog_item_id: string;
+            sku: string;
+            name: string;
+            /**
+             * @description Free (unreserved) stock of the sale’s site.
+             * @example 2
+             */
+            free_stock: string;
+            /**
+             * @description Gross sales price for the buyer of this sale.
+             * @example 595.00
+             */
+            unit_price_gross: string;
+        };
+        CreateVehicleSaleInternalOrderDto: {
+            /** @description Title of the task on the internal order, in the language of the user. */
+            task_title: string;
         };
         SetVehicleSaleMarginWaiverDto: {
             waived: boolean;
@@ -23571,6 +24001,8 @@ export interface components {
             reason: string;
             /** @enum {string} */
             reservation_deposit_resolution?: "PAID_BACK" | "CUSTOMER_CREDIT";
+            /** @enum {string} */
+            internal_order_resolution?: "remove" | "keep";
         };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
@@ -26542,6 +26974,120 @@ export interface components {
         SetLegacyDocumentHoldDto: {
             legal_hold: boolean;
             reason?: string;
+        };
+        StaffTaskLinkDto: {
+            /** @enum {string} */
+            type: "customer" | "vehicle" | "workshop_order" | "invoice" | "sales_order" | "vehicle_sale";
+            id: string;
+            label: string;
+        };
+        StaffTaskResponseDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "TASK" | "CALLBACK";
+            /** @enum {string} */
+            priority: "NORMAL" | "URGENT";
+            /** @enum {string} */
+            status: "OPEN" | "DONE";
+            text: string;
+            /** @example 2026-05-04 */
+            due_on: string;
+            due_time: string | null;
+            /** @enum {string} */
+            bucket: "OVERDUE" | "TODAY" | "LATER";
+            assignee_member_id: string | null;
+            assignee_name: string | null;
+            /** @enum {string|null} */
+            assignee_role: "OWNER" | "ADMIN" | "TECH" | "SALES" | "DEMO" | "ACCOUNTING" | null;
+            /** @description The caller can take this untaken task of their role. */
+            can_take: boolean;
+            /** @description The caller can record a result. */
+            can_work: boolean;
+            /** @description The caller can give the task to someone else. */
+            can_reassign: boolean;
+            /** @description Name of the site of the task, if it is not the active one. */
+            other_site_name: string | null;
+            links: components["schemas"]["StaffTaskLinkDto"][];
+            /** @description Linked records the caller may not see. */
+            hidden_links: number;
+            phone: string | null;
+            call_attempts: number;
+            /** @enum {string|null} */
+            result: "REACHED" | "NOT_REACHED" | "DONE" | null;
+            /** @description The assignment notice has not been seen by the caller. */
+            is_new: boolean;
+            /** @enum {string|null} */
+            away_reason: "LEFT" | "ABSENT" | null;
+        };
+        StaffTaskFollowUpDto: {
+            id: string;
+            /** @enum {string} */
+            subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION";
+            follow_up_on: string;
+            note: string | null;
+            /** @enum {string} */
+            bucket: "OVERDUE" | "TODAY" | "LATER";
+            link: components["schemas"]["StaffTaskLinkDto"] | null;
+        };
+        MyStaffTasksResponseDto: {
+            tasks: components["schemas"]["StaffTaskResponseDto"][];
+            follow_ups: components["schemas"]["StaffTaskFollowUpDto"][];
+            /** @description Managers only: open tasks of people who left or are absent. */
+            for_reassignment: components["schemas"]["StaffTaskResponseDto"][];
+        };
+        StaffTaskAssigneeDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "OWNER" | "ADMIN" | "TECH" | "SALES" | "DEMO" | "ACCOUNTING";
+        };
+        StaffTaskAssigneesResponseDto: {
+            members: components["schemas"]["StaffTaskAssigneeDto"][];
+            roles: ("OWNER" | "ADMIN" | "TECH" | "SALES" | "DEMO" | "ACCOUNTING")[];
+            /** @description The member id of the caller. */
+            me: string | null;
+        };
+        StaffTaskNoticeResponseDto: {
+            unread: number;
+        };
+        StaffTaskListResponseDto: {
+            data: components["schemas"]["StaffTaskResponseDto"][];
+        };
+        CreateStaffTaskDto: {
+            customer_id?: string;
+            vehicle_id?: string;
+            workshop_order_id?: string;
+            invoice_id?: string;
+            sales_order_id?: string;
+            vehicle_sale_id?: string;
+            /** @enum {string} */
+            kind?: "TASK" | "CALLBACK";
+            /** @enum {string} */
+            priority?: "NORMAL" | "URGENT";
+            text: string;
+            /** @example 2026-05-04 */
+            due_on: string;
+            /** @example 15:00 */
+            due_time?: string;
+            assignee_member_id?: string;
+            /** @enum {string} */
+            assignee_role?: "OWNER" | "ADMIN" | "SALES" | "ACCOUNTING";
+        };
+        StaffTaskResultDto: {
+            /** @enum {string} */
+            result: "REACHED" | "NOT_REACHED" | "DONE";
+            /** @description New day, required for NOT_REACHED. */
+            due_on?: string;
+            due_time?: string;
+        };
+        AssignStaffTaskDto: {
+            /** @description Give the task to this member. */
+            assignee_member_id?: string;
+            /**
+             * @description Give the task to a role at the site.
+             * @enum {string}
+             */
+            assignee_role?: "OWNER" | "ADMIN" | "SALES" | "ACCOUNTING";
         };
         VehicleEquipmentOptionDto: {
             /** Format: uuid */
@@ -36417,7 +36963,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRecallBillingDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -41100,7 +41650,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRecallBillingDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -43886,6 +44440,191 @@ export interface operations {
             };
         };
     };
+    VehicleOrderController_findAll: {
+        parameters: {
+            query?: {
+                limit?: number;
+                page?: number;
+                search?: string;
+                view?: "open" | "overdue" | "arrives_this_month" | "cancelled" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderListDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVehicleOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_markOrdered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_changeDate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeVehicleOrderDateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelVehicleOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
+    VehicleOrderController_copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOrderDetailDto"];
+                };
+            };
+        };
+    };
     AnkaufvertragController_getText: {
         parameters: {
             query?: never;
@@ -44363,7 +45102,9 @@ export interface operations {
     };
     VehicleSaleController_removeLine: {
         parameters: {
-            query?: never;
+            query?: {
+                internal_order?: "remove" | "keep";
+            };
             header?: never;
             path: {
                 id: string;
@@ -44398,6 +45139,52 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleSaleController_searchAccessories: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSaleAccessoryDto"][];
+                };
+            };
+        };
+    };
+    VehicleSaleController_createInternalOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleSaleInternalOrderDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -49388,6 +50175,205 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    StaffTaskController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStaffTasksResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_assignees: {
+        parameters: {
+            query?: {
+                /** @description List the people of the site of this task. */
+                task_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskAssigneesResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_notices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskNoticeResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_markNoticesRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskNoticeResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_listForRecord: {
+        parameters: {
+            query?: {
+                customer_id?: string;
+                invoice_id?: string;
+                sales_order_id?: string;
+                vehicle_id?: string;
+                vehicle_sale_id?: string;
+                workshop_order_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskListResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStaffTaskDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_take: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_recordResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffTaskResultDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskResponseDto"];
+                };
+            };
+        };
+    };
+    StaffTaskController_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignStaffTaskDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffTaskResponseDto"];
+                };
             };
         };
     };

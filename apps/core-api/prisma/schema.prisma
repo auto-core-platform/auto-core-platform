@@ -332,6 +332,10 @@ model Tenant {
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
   eInvoiceArtifacts EInvoiceArtifact[]
+  vehicleOrders                    VehicleOrder[]
+  vehicleOrderOptions              VehicleOrderOption[]
+  vehicleOrderDateChanges          VehicleOrderDateChange[]
+  staffTasks StaffTask[]
   fiscal_provider_accounts FiscalProviderAccount[]
   register_receipts RegisterReceipt[]
   register_exports RegisterExport[]
@@ -569,6 +573,7 @@ model TenantMember {
   siteMemberships       SiteMembership[]
   pickerlContactLogs    PickerlContactLog[]
   followUpEntries       FollowUpEntry[]
+  staffTasksAssigned    StaffTask[]            @relation("StaffTaskAssignee")
   pickerlHiddenVehicles PickerlHiddenVehicle[]
   customerNotes         CustomerNote[]
 
@@ -1940,6 +1945,8 @@ model Site {
   invoice_write_offs             InvoiceWriteOff[]
   cash_registers CashRegister[]
   eInvoiceDocuments EInvoiceDocument[]
+  vehicleOrders                  VehicleOrder[]
+  staffTasks StaffTask[]
   vehicle_sale_lines             VehicleSaleLine[]
   vehicle_deposits VehicleDeposit[]
 
@@ -2019,6 +2026,8 @@ model FinanceSettings {
   vehicle_purchase_prefix        String    @default("VP-{YYYY}-")
   next_vehicle_sale_number       Int       @default(1)
   vehicle_sale_prefix            String    @default("VS-{YYYY}-")
+  next_vehicle_order_number      Int       @default(1)
+  vehicle_order_prefix           String    @default("VO-{YYYY}-")
   next_stock_transfer_number     Int       @default(1)
   stock_transfer_prefix          String    @default("TR-{YYYY}-")
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
@@ -2237,6 +2246,7 @@ model Brand {
   laborOperationsMakeBrand LaborOperation[]        @relation("LaborOperationMakeBrand")
   laborPackages            LaborPackage[]
   costBearerPayers         CostBearerPayer[]
+  vehicleOrders            VehicleOrder[]
 
   parts_price_rules PartsPriceRule[]
 
@@ -2400,6 +2410,7 @@ model CatalogItem {
   catalogPriceHistories    CatalogPriceHistory[]
   inventoryValuations      InventoryValuation[]
   revision                 BigInt                       @default(0)
+  vehicle_sale_lines  VehicleSaleLine[]
   createdAt                DateTime                     @default(now())
   updatedAt                DateTime                     @updatedAt
 
@@ -3281,6 +3292,7 @@ model Vendor {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
   vendorCreditNotes VendorCreditNote[]
+  vehicle_orders    VehicleOrder[]
   orderSettings     VendorOrderSetting[]
 
   @@unique([tenant_id, id])
@@ -3720,6 +3732,7 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   eInvoiceRequirements EInvoiceRecipientRequirement[]
+  staffTasks StaffTask[]
   dunningNotices DunningNotice[]
   vehicle_deposits VehicleDeposit[]
 
@@ -4645,6 +4658,12 @@ model VehicleSaleLine {
   discount_target_line_id String?
   discount_target_line    VehicleSaleLine?       @relation("VehicleSaleLineDiscount", fields: [tenant_id, discount_target_line_id], references: [tenant_id, id], onDelete: Cascade)
   discounts               VehicleSaleLine[]      @relation("VehicleSaleLineDiscount")
+  /// AUT-4551 accessory only: the article from the parts store.
+  catalog_item_id         String?
+  catalog_item            CatalogItem?           @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4551 accessory and fitting: the line of the internal order that fits it.
+  workshop_task_line_item_id String?
+  workshop_task_line_item    WorkshopTaskLineItem? @relation(fields: [tenant_id, workshop_task_line_item_id], references: [tenant_id, id], onDelete: SetNull)
   createdAt               DateTime               @default(now())
   updatedAt               DateTime               @updatedAt
 
@@ -4653,6 +4672,8 @@ model VehicleSaleLine {
   @@index([tenant_id, site_id])
   @@index([tenant_id, vehicle_sale_id])
   @@index([tenant_id, discount_target_line_id])
+  @@index([tenant_id, catalog_item_id])
+  @@index([tenant_id, workshop_task_line_item_id])
   @@map("vehicle_sale_lines")
 }
 
@@ -6793,6 +6814,8 @@ model WorkshopOrder {
   purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
   /// AUT-4049: raised when a full credit note or a supplementary billing reopens the order.
   billing_round Int                 @default(0)
+  /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
+  recall_billing_confirmed_at DateTime?
 
   customer_id               String?
   customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
@@ -8025,6 +8048,8 @@ model WorkshopTask {
   cost_bearer       CostBearer     @default(CUSTOMER)
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4590: created from a recall or service campaign notice, so the manufacturer normally pays.
+  from_recall       Boolean        @default(false)
 
   // Task-level assignments override order-level assignments independently when set.
   // Mechanic precedence: task.mechanic_id > order.mechanic_id.
@@ -8121,6 +8146,7 @@ model WorkshopTaskLineItem {
   invoice_items             InvoiceItem[]
   storage_fee_tyre_sets     TyreSet[]
 
+  vehicle_sale_lines  VehicleSaleLine[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   loaner_fee_bookings LoanerBooking[] @relation("LoanerFeeLineItem")
@@ -10632,4 +10658,168 @@ model EInvoiceArtifact {
   @@unique([tenant_id, document_id, kind])
   @@unique([tenant_id, bucket, object_key, object_generation])
   @@map("e_invoice_artifacts")
+}
+
+/// AUT-4544: a car ordered from a supplier before a VIN exists. One order is one car and never counts as stock.
+enum VehicleOrderStatus {
+  DRAFT
+  ORDERED
+  VIN_ASSIGNED
+  RECEIVED
+  CANCELLED
+}
+
+enum VehicleOrderDateKind {
+  PROMISED
+  EXPECTED
+}
+
+enum VehicleOrderDateSource {
+  MANUAL
+  IMPORT
+}
+
+model VehicleOrder {
+  id                          String                   @id @default(uuid())
+  tenant_id                   String
+  tenant                      Tenant                   @relation(fields: [tenant_id], references: [id])
+  site_id                     String
+  site                        Site                     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  order_number                String
+  status                      VehicleOrderStatus       @default(DRAFT)
+  make                        String
+  make_brand_id               Int?
+  makeBrand                   Brand?                   @relation(fields: [tenant_id, make_brand_id], references: [tenant_id, id], onDelete: SetNull)
+  /// Normalized brand name (else the typed make), so a brand merge cannot collide in the unique below.
+  make_key                    String
+  model                       String
+  variant                     String?
+  color                       String?
+  interior                    String?
+  model_year                  Int?
+  inventory_role              VehicleInventoryRole     @default(NEW)
+  list_price_net              Decimal?                 @db.Decimal(12, 2)
+  expected_purchase_price_net Decimal?                 @db.Decimal(12, 2)
+  expected_tax_basis          VehiclePurchaseTaxBasis  @default(VAT_SHOWN)
+  vendor_id                   String?
+  vendor                      Vendor?                  @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id])
+  supplier_order_number       String?
+  /// ADR-0045: calendar days without a time.
+  promised_date               DateTime?                @db.Date
+  expected_date               DateTime?                @db.Date
+  cancelled_at                DateTime?
+  cancel_reason               String?
+  options                     VehicleOrderOption[]
+  date_changes                VehicleOrderDateChange[]
+  createdAt                   DateTime                 @default(now())
+  updatedAt                   DateTime                 @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, order_number])
+  @@unique([tenant_id, vendor_id, make_key, supplier_order_number], map: "vehicle_orders_tenant_vendor_make_supplier_number_key")
+  @@index([tenant_id])
+  @@index([tenant_id, site_id, status])
+  @@map("vehicle_orders")
+}
+
+model VehicleOrderOption {
+  id               String       @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant       @relation(fields: [tenant_id], references: [id])
+  vehicle_order_id String
+  order            VehicleOrder @relation(fields: [tenant_id, vehicle_order_id], references: [tenant_id, id], onDelete: Cascade)
+  position         Int
+  code             String?
+  text             String
+  list_price_net   Decimal?     @db.Decimal(12, 2)
+
+  @@index([tenant_id, vehicle_order_id])
+  @@map("vehicle_order_options")
+}
+
+/// Append only: rows are never changed or deleted by the application.
+model VehicleOrderDateChange {
+  id               String                 @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant                 @relation(fields: [tenant_id], references: [id])
+  vehicle_order_id String
+  order            VehicleOrder           @relation(fields: [tenant_id, vehicle_order_id], references: [tenant_id, id], onDelete: Restrict)
+  kind             VehicleOrderDateKind
+  old_date         DateTime?              @db.Date
+  new_date         DateTime               @db.Date
+  reason           String?
+  source           VehicleOrderDateSource @default(MANUAL)
+  actor_user_id    String?
+  createdAt        DateTime               @default(now())
+
+  @@index([tenant_id, vehicle_order_id])
+  @@map("vehicle_order_date_changes")
+}
+
+// ---------------------------------------------------------------------------
+// AUT-4521 tasks and callbacks for colleagues. Expand-only: new enums and one new table.
+// ---------------------------------------------------------------------------
+
+enum StaffTaskKind {
+  TASK
+  CALLBACK
+}
+
+enum StaffTaskPriority {
+  NORMAL
+  URGENT
+}
+
+enum StaffTaskStatus {
+  OPEN
+  DONE
+}
+
+enum StaffTaskResult {
+  REACHED
+  NOT_REACHED
+  DONE
+}
+
+model StaffTask {
+  id                     String            @id @default(uuid())
+  tenant_id              String
+  tenant                 Tenant            @relation(fields: [tenant_id], references: [id])
+  site_id                String
+  site                   Site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  kind                   StaffTaskKind     @default(TASK)
+  priority               StaffTaskPriority @default(NORMAL)
+  status                 StaffTaskStatus   @default(OPEN)
+  text                   String            @db.VarChar(500)
+  due_on                 DateTime          @db.Date
+  /// Optional wall-clock time `HH:MM` in the time zone of the site.
+  due_time               String?           @db.VarChar(5)
+  /// A task is for a person or for a role at the site; a taken role task has both.
+  assignee_member_id     String?
+  assignee_member        TenantMember?     @relation("StaffTaskAssignee", fields: [tenant_id, assignee_member_id], references: [tenant_id, id])
+  assignee_role          TenantMemberRole?
+  /// Members who have not yet seen the in-app notice of this assignment.
+  unread_member_ids      String[]          @default([])
+  /// Derived from the linked record when the record belongs to a customer; drives the customer page and erasure.
+  customer_id            String?
+  customer               Customer?         @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  vehicle_id             String?
+  workshop_order_id      String?
+  invoice_id             String?
+  sales_order_id         String?
+  vehicle_sale_id        String?
+  result                 StaffTaskResult?
+  call_attempts          Int               @default(0)
+  last_attempt_at        DateTime?
+  created_by_member_id   String?
+  completed_by_member_id String?
+  completed_at           DateTime?
+  created_at             DateTime          @default(now())
+  updated_at             DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, status, assignee_member_id])
+  @@index([tenant_id, status, assignee_role, site_id])
+  @@index([tenant_id, customer_id, status])
+  @@map("staff_tasks")
 }

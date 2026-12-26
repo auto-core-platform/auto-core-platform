@@ -29,6 +29,7 @@ export const LAZY_NAMESPACES = [
   'email',
   'customers',
   'vehicleStock',
+  'tasks',
 ] as const
 
 export type LazyNamespace = (typeof LAZY_NAMESPACES)[number]

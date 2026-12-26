@@ -33,7 +33,9 @@
     "agentSupervisionOpenExpiring_one": "{{count}} offener Agenten-Eintrag, läuft heute ab",
     "agentSupervisionOpenExpiring_other": "{{count}} offene Agenten-Einträge, heute laufen welche ab",
     "leavePendingRequests_one": "{{count}} offener Urlaubsantrag",
-    "leavePendingRequests_other": "{{count}} offene Urlaubsanträge"
+    "leavePendingRequests_other": "{{count}} offene Urlaubsanträge",
+    "newTasks_one": "{{count}} neue Aufgabe",
+    "newTasks_other": "{{count}} neue Aufgaben"
   },
   "phoneNav": {
     "aria": "Schnellzugriff",
@@ -114,7 +116,8 @@
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen",
     "accountingExportSettings": "Buchhaltungsexport",
-    "revenueGroups": "Erlösgruppen"
+    "revenueGroups": "Erlösgruppen",
+    "vehicleOrders": "Fahrzeugbestellungen"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",
@@ -330,6 +333,16 @@
       "tyreSearch": {
         "label": "Reifensatz suchen",
         "description": "Kennzeichen, Fach oder TS-Nummer"
+      },
+      "createTask": {
+        "label": "Neue Aufgabe",
+        "description": "Aufgabe für sich oder Kollegen anlegen.",
+        "keywords": "aufgabe todo erinnerung"
+      },
+      "createCallback": {
+        "label": "Rückruf notieren",
+        "description": "Rückruf mit Termin und Person festhalten.",
+        "keywords": "rückruf anruf zurückrufen callback"
       }
     }
   },
@@ -362,7 +375,9 @@
     "tyrePrepare": "Reifen vorbereiten",
     "mechanicLeave": "Mein Urlaub",
     "mechanicTimes": "Meine Zeiten",
-    "workshopLoanerWhoHad": "Wer hatte den Wagen?"
+    "workshopLoanerWhoHad": "Wer hatte den Wagen?",
+    "vehicleOrderNew": "Neue Fahrzeugbestellung",
+    "vehicleOrderDetail": "Fahrzeugbestellung"
   },
   "tenantContextMismatch": {
     "title": "Anderes Autohaus aktiv",

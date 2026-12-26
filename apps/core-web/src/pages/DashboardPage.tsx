@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { DashboardWidgetsGrid } from '@/features/dashboard-widgets/DashboardWidgetsGrid'
@@ -9,6 +9,8 @@ import { DashboardNewOrderAction } from '@/components/dashboard/DashboardNewOrde
 import { DashboardCardsMenu } from '@/components/dashboard/DashboardCardsMenu'
 import { useFixedDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
 import { BookingRequestsDashboardWidget } from '@/components/workshop/BookingRequestsDashboardWidget'
+
+const MyTasksCard = lazy(() => import('@/components/tasks/MyTasksCard').then((m) => ({ default: m.MyTasksCard })))
 
 export default function DashboardPage() {
   const { t } = useTranslation('common')
@@ -33,6 +35,10 @@ export default function DashboardPage() {
         sourcesByKey={dashboardWidgetSourcesByKey}
         dayCard={shown.has('bookingRequests') ? <BookingRequestsDashboardWidget key="bookingRequests" /> : null}
       />
+
+      <Suspense fallback={null}>
+        <MyTasksCard />
+      </Suspense>
 
       <OnboardingChecklist />
 

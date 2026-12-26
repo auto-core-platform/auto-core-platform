@@ -159,6 +159,17 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'customer_share_pct',
     ...TIMESTAMPS,
   ],
+  /** AUT-4521: structured values of a task; its free text is never part of an audit payload. */
+  StaffTask: [
+    'status',
+    'kind',
+    'priority',
+    'due_on',
+    'due_time',
+    'assignee_role',
+    'result',
+    'call_attempts',
+  ],
   /** AUT-2656: times and pause reason; the pause note is free text. */
   LaborEntry: ['started_at', 'ended_at', 'pause_reason', ...TIMESTAMPS],
   /** Reservation journal of a stock vehicle: IDs and structured values; the note is only a marker. */
@@ -230,6 +241,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'PartsPriceRule',
   'LaborRate',
   'VehiclePurchase',
+  'VehicleOrder',
   'VehicleSale',
   'VehicleSaleLine',
   'VehicleLedgerEntry',

@@ -152,6 +152,7 @@ export const AUDITED_MODELS = new Set([
   'LaborRate',
   'TenantMember',
   'VehiclePurchase',
+  'VehicleOrder',
   'VehicleSale',
   'VehicleSaleLine',
   'VehicleLedgerEntry',

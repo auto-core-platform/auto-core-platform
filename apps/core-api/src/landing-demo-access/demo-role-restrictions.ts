@@ -44,6 +44,7 @@ export const DEMO_MUTATION_BLOCKED_PREFIXES = [
   '/api/purchase-orders',
   '/api/purchase-invoices',
   '/api/purchase',
+  '/api/vehicle-orders',
   '/api/finance',
   '/api/import',
   '/api/mcp',

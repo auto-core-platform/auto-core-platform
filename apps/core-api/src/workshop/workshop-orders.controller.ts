@@ -58,6 +58,7 @@ import {
   ApiWorkshopOrderOkResponse,
   ApiWorkshopOrderPaginatedResponse,
 } from './workshop-orders.openapi-decorators.js';
+import { ConfirmRecallBillingDto } from '../invoices/dto/confirm-recall-billing.dto.js';
 
 @ApiTags('Workshop')
 @UseGuards(PermissionGuard)
@@ -246,8 +247,14 @@ export class WorkshopOrdersController {
   @Post('orders/:id/create-invoice')
   @ApiOperation({ operationId: 'WorkshopController_createInvoiceFromOrder' })
   @ApiCreatedResponse({ type: CreateDraftInvoiceResponseDto })
-  createInvoiceFromOrder(@Param('id') id: string) {
-    return this.invoiceService.createInvoiceFromOrder(id);
+  createInvoiceFromOrder(
+    @Param('id') id: string,
+    @Body() dto?: ConfirmRecallBillingDto,
+  ) {
+    return this.invoiceService.createInvoiceFromOrder(
+      id,
+      dto?.recallBillingConfirmed,
+    );
   }
 
   @Post('orders/:id/supplementary-billing')

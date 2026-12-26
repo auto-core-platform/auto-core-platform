@@ -29,6 +29,7 @@ const siteOwnedDelegates: ReadonlySet<string> = new Set([
   'stockTransferLine',
   'purchaseOrder',
   'vehiclePurchase',
+  'vehicleOrder',
   'vehicleSale',
   'salesOrder',
   'bay',

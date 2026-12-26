@@ -14,6 +14,7 @@ describe('SiteDeactivationGuardService', () => {
       salesOrder: none(),
       purchaseOrder: none(),
       vehiclePurchase: none(),
+      vehicleOrder: none(),
       vehicleSale: none(),
       vehicle: none(),
       vehicleStock: none(),

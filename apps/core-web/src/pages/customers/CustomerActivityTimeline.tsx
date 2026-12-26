@@ -6,6 +6,7 @@ import {
   Car,
   FileText,
   History,
+  ListTodo,
   Mail,
   Receipt,
   ShieldCheck,
@@ -52,6 +53,7 @@ const ACTIVITY_TYPE_KEYS = {
   vehicle_notice: 'activity.types.vehicle_notice',
   loaner_booking: 'activity.types.loaner_booking',
   customer_note: 'activity.types.customer_note',
+  task: 'activity.types.task',
   audit: 'activity.types.audit',
 } as const satisfies Record<CustomerActivityType, string>
 
@@ -63,6 +65,7 @@ const ACTIVITY_FILTER_KEYS = {
   vehicleNotices: 'activity.filters.vehicleNotices',
   loanerBookings: 'activity.filters.loanerBookings',
   notes: 'activity.filters.notes',
+  tasks: 'activity.filters.tasks',
   audit: 'activity.filters.audit',
 } as const
 
@@ -76,6 +79,7 @@ const TYPE_ICONS: Record<CustomerActivityType, typeof Wrench> = {
   vehicle_notice: AlertTriangle,
   loaner_booking: Car,
   customer_note: StickyNote,
+  task: ListTodo,
   audit: History,
 }
 

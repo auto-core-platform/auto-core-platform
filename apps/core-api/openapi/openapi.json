@@ -6861,6 +6861,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRecallBillingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -15585,6 +15595,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRecallBillingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -20117,6 +20137,308 @@
         ]
       }
     },
+    "/api/vehicle-orders": {
+      "get": {
+        "operationId": "VehicleOrderController_findAll",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "overdue",
+                "arrives_this_month",
+                "cancelled",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleOrderController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}": {
+      "get": {
+        "operationId": "VehicleOrderController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      },
+      "patch": {
+        "operationId": "VehicleOrderController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/order": {
+      "post": {
+        "operationId": "VehicleOrderController_markOrdered",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/dates": {
+      "post": {
+        "operationId": "VehicleOrderController_changeDate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeVehicleOrderDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/cancel": {
+      "post": {
+        "operationId": "VehicleOrderController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelVehicleOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
+    "/api/vehicle-orders/{id}/copy": {
+      "post": {
+        "operationId": "VehicleOrderController_copy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOrderDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-orders"
+        ]
+      }
+    },
     "/api/vehicle-purchase-contract-text": {
       "get": {
         "operationId": "AnkaufvertragController_getText",
@@ -20921,6 +21243,18 @@
             }
           },
           {
+            "name": "internal_order",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "remove",
+                "keep"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "name": "lineId",
             "required": true,
             "in": "path",
@@ -20931,6 +21265,80 @@
         ],
         "responses": {
           "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/accessories": {
+      "get": {
+        "operationId": "VehicleSaleController_searchAccessories",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleSaleAccessoryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "vehicle-sales"
+        ]
+      }
+    },
+    "/api/vehicle-sales/{id}/internal-order": {
+      "post": {
+        "operationId": "VehicleSaleController_createInternalOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleSaleInternalOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
             "description": ""
           }
         },
@@ -29519,6 +29927,309 @@
         "summary": "Set or release the legal hold (audited)",
         "tags": [
           "LegacyDocument"
+        ]
+      }
+    },
+    "/api/tasks/mine": {
+      "get": {
+        "operationId": "StaffTaskController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStaffTasksResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/assignees": {
+      "get": {
+        "operationId": "StaffTaskController_assignees",
+        "parameters": [
+          {
+            "name": "task_id",
+            "required": false,
+            "in": "query",
+            "description": "List the people of the site of this task.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskAssigneesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/notices": {
+      "get": {
+        "operationId": "StaffTaskController_notices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskNoticeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/notices/read": {
+      "post": {
+        "operationId": "StaffTaskController_markNoticesRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskNoticeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "operationId": "StaffTaskController_listForRecord",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invoice_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sales_order_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicle_sale_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshop_order_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      },
+      "post": {
+        "operationId": "StaffTaskController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/take": {
+      "post": {
+        "operationId": "StaffTaskController_take",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/result": {
+      "post": {
+        "operationId": "StaffTaskController_recordResult",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffTaskResultDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
+        ]
+      }
+    },
+    "/api/tasks/{id}/assign": {
+      "post": {
+        "operationId": "StaffTaskController_assign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignStaffTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffTaskResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Tasks"
         ]
       }
     },
@@ -53837,12 +54548,20 @@
             "type": "string",
             "nullable": true,
             "description": "Net value of internal work: no invoice."
+          },
+          "recall_tasks_without_payer": {
+            "description": "AUT-4590: recall tasks whose cost bearer has no payer set up.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "split_invoicing",
           "groups",
-          "internal_net"
+          "internal_net",
+          "recall_tasks_without_payer"
         ]
       },
       "CreateDraftInvoiceDto": {
@@ -53856,6 +54575,10 @@
             "type": "string",
             "maxLength": 500,
             "description": "AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer."
+          },
+          "recallBillingConfirmed": {
+            "type": "boolean",
+            "description": "AUT-4590: bill recall work to the customer although the manufacturer normally pays."
           }
         },
         "required": [
@@ -54205,6 +54928,15 @@
             "items": {
               "$ref": "#/components/schemas/UpdateInvoiceDiscountLineDto"
             }
+          }
+        }
+      },
+      "ConfirmRecallBillingDto": {
+        "type": "object",
+        "properties": {
+          "recallBillingConfirmed": {
+            "type": "boolean",
+            "description": "Bill recall work to the customer although the manufacturer normally pays."
           }
         }
       },
@@ -54992,6 +55724,7 @@
               "vehicle_notice",
               "loaner_booking",
               "customer_note",
+              "task",
               "audit"
             ]
           },
@@ -57365,6 +58098,12 @@
           "vehicle_sale_prefix": {
             "type": "string"
           },
+          "next_vehicle_order_number": {
+            "type": "number"
+          },
+          "vehicle_order_prefix": {
+            "type": "string"
+          },
           "bank_reconciliation_enabled": {
             "type": "boolean"
           },
@@ -57440,6 +58179,8 @@
           "vehicle_purchase_prefix",
           "next_vehicle_sale_number",
           "vehicle_sale_prefix",
+          "next_vehicle_order_number",
+          "vehicle_order_prefix",
           "bank_reconciliation_enabled",
           "split_invoicing_enabled",
           "estimate_overrun_threshold_pct",
@@ -67466,6 +68207,10 @@
             "type": "string",
             "nullable": true
           },
+          "from_recall": {
+            "type": "boolean",
+            "description": "AUT-4590: created from a recall or service campaign, so the manufacturer normally pays."
+          },
           "line_items": {
             "type": "array",
             "items": {
@@ -74502,6 +75247,557 @@
           "reason"
         ]
       },
+      "VehicleOrderRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ORDERED",
+              "VIN_ASSIGNED",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "promised_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "expected_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "array",
+            "description": "The dates that lie before today in the time zone of the site.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PROMISED",
+                "EXPECTED"
+              ]
+            }
+          },
+          "at_risk": {
+            "type": "boolean",
+            "description": "The expected date is after the promised one."
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "make",
+          "model",
+          "variant",
+          "color",
+          "vendor_name",
+          "supplier_order_number",
+          "promised_date",
+          "expected_date",
+          "overdue",
+          "at_risk"
+        ]
+      },
+      "VehicleOrderListMetaDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "VehicleOrderListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VehicleOrderListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "VehicleOrderOptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string"
+          },
+          "list_price_net": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "text",
+          "list_price_net"
+        ]
+      },
+      "VehicleOrderDateChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROMISED",
+              "EXPECTED"
+            ]
+          },
+          "old_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "new_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "IMPORT"
+            ]
+          },
+          "user_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "old_date",
+          "new_date",
+          "reason",
+          "source",
+          "user_name",
+          "createdAt"
+        ]
+      },
+      "VehicleOrderDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ORDERED",
+              "VIN_ASSIGNED",
+              "RECEIVED",
+              "CANCELLED"
+            ]
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendor_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "promised_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "expected_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "array",
+            "description": "The dates that lie before today in the time zone of the site.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PROMISED",
+                "EXPECTED"
+              ]
+            }
+          },
+          "at_risk": {
+            "type": "boolean",
+            "description": "The expected date is after the promised one."
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for users who record purchases or read vehicle costs."
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancel_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelled_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionResponseDto"
+            }
+          },
+          "date_changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderDateChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "make",
+          "model",
+          "variant",
+          "color",
+          "vendor_name",
+          "supplier_order_number",
+          "promised_date",
+          "expected_date",
+          "overdue",
+          "at_risk",
+          "interior",
+          "model_year",
+          "inventory_role",
+          "list_price_net",
+          "expected_tax_basis",
+          "vendor_id",
+          "cancel_reason",
+          "cancelled_at",
+          "options",
+          "date_changes"
+        ]
+      },
+      "VehicleOrderOptionDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "text"
+        ]
+      },
+      "CreateVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "options": {
+            "maxItems": 200,
+            "description": "Replaces all options of the order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionDto"
+            }
+          },
+          "make": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "make",
+          "model"
+        ]
+      },
+      "UpdateVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "variant": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "interior": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "model_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "DEMO"
+            ]
+          },
+          "list_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_purchase_price_net": {
+            "type": "number",
+            "nullable": true
+          },
+          "expected_tax_basis": {
+            "type": "string",
+            "enum": [
+              "VAT_SHOWN",
+              "EU_TAX_FREE"
+            ]
+          },
+          "vendor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "supplier_order_number": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          },
+          "options": {
+            "maxItems": 200,
+            "description": "Replaces all options of the order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOrderOptionDto"
+            }
+          },
+          "make": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "ChangeVehicleOrderDateDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PROMISED",
+              "EXPECTED"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required to change a promised date that is already set."
+          }
+        },
+        "required": [
+          "kind",
+          "date"
+        ]
+      },
+      "CancelVehicleOrderDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "PurchaseContractTextDto": {
         "type": "object",
         "properties": {
@@ -75342,6 +76638,11 @@
             "type": "number",
             "description": "Gross unit price. A discount is entered as a positive amount."
           },
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Accessory only: the article of the parts store."
+          },
           "discount_target_line_id": {
             "type": "string",
             "format": "uuid",
@@ -75368,6 +76669,51 @@
             "type": "number"
           }
         }
+      },
+      "VehicleSaleAccessoryDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "free_stock": {
+            "type": "string",
+            "description": "Free (unreserved) stock of the sale’s site.",
+            "example": "2"
+          },
+          "unit_price_gross": {
+            "type": "string",
+            "description": "Gross sales price for the buyer of this sale.",
+            "example": "595.00"
+          }
+        },
+        "required": [
+          "catalog_item_id",
+          "sku",
+          "name",
+          "free_stock",
+          "unit_price_gross"
+        ]
+      },
+      "CreateVehicleSaleInternalOrderDto": {
+        "type": "object",
+        "properties": {
+          "task_title": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Title of the task on the internal order, in the language of the user."
+          }
+        },
+        "required": [
+          "task_title"
+        ]
       },
       "SetVehicleSaleMarginWaiverDto": {
         "type": "object",
@@ -75479,6 +76825,13 @@
             "enum": [
               "PAID_BACK",
               "CUSTOMER_CREDIT"
+            ]
+          },
+          "internal_order_resolution": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "keep"
             ]
           }
         },
@@ -85801,6 +87154,450 @@
         "required": [
           "legal_hold"
         ]
+      },
+      "StaffTaskLinkDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "vehicle",
+              "workshop_order",
+              "invoice",
+              "sales_order",
+              "vehicle_sale"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ]
+      },
+      "StaffTaskResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TASK",
+              "CALLBACK"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "DONE"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "due_on": {
+            "type": "string",
+            "example": "2026-05-04"
+          },
+          "due_time": {
+            "type": "string",
+            "nullable": true
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "OVERDUE",
+              "TODAY",
+              "LATER"
+            ]
+          },
+          "assignee_member_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "TECH",
+              "SALES",
+              "DEMO",
+              "ACCOUNTING"
+            ],
+            "nullable": true
+          },
+          "can_take": {
+            "type": "boolean",
+            "description": "The caller can take this untaken task of their role."
+          },
+          "can_work": {
+            "type": "boolean",
+            "description": "The caller can record a result."
+          },
+          "can_reassign": {
+            "type": "boolean",
+            "description": "The caller can give the task to someone else."
+          },
+          "other_site_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the site of the task, if it is not the active one."
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskLinkDto"
+            }
+          },
+          "hidden_links": {
+            "type": "number",
+            "description": "Linked records the caller may not see."
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "call_attempts": {
+            "type": "number"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NOT_REACHED",
+              "DONE"
+            ],
+            "nullable": true
+          },
+          "is_new": {
+            "type": "boolean",
+            "description": "The assignment notice has not been seen by the caller."
+          },
+          "away_reason": {
+            "type": "string",
+            "enum": [
+              "LEFT",
+              "ABSENT"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "priority",
+          "status",
+          "text",
+          "due_on",
+          "due_time",
+          "bucket",
+          "assignee_member_id",
+          "assignee_name",
+          "assignee_role",
+          "can_take",
+          "can_work",
+          "can_reassign",
+          "other_site_name",
+          "links",
+          "hidden_links",
+          "phone",
+          "call_attempts",
+          "result",
+          "is_new",
+          "away_reason"
+        ]
+      },
+      "StaffTaskFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "subject_type": {
+            "type": "string",
+            "enum": [
+              "GEWAEHRLEISTUNG_SALE",
+              "ESTIMATE_VERSION"
+            ]
+          },
+          "follow_up_on": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "bucket": {
+            "type": "string",
+            "enum": [
+              "OVERDUE",
+              "TODAY",
+              "LATER"
+            ]
+          },
+          "link": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StaffTaskLinkDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "subject_type",
+          "follow_up_on",
+          "note",
+          "bucket",
+          "link"
+        ]
+      },
+      "MyStaffTasksResponseDto": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          },
+          "follow_ups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskFollowUpDto"
+            }
+          },
+          "for_reassignment": {
+            "description": "Managers only: open tasks of people who left or are absent.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          }
+        },
+        "required": [
+          "tasks",
+          "follow_ups",
+          "for_reassignment"
+        ]
+      },
+      "StaffTaskAssigneeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "TECH",
+              "SALES",
+              "DEMO",
+              "ACCOUNTING"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ]
+      },
+      "StaffTaskAssigneesResponseDto": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskAssigneeDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OWNER",
+                "ADMIN",
+                "TECH",
+                "SALES",
+                "DEMO",
+                "ACCOUNTING"
+              ]
+            }
+          },
+          "me": {
+            "type": "string",
+            "nullable": true,
+            "description": "The member id of the caller."
+          }
+        },
+        "required": [
+          "members",
+          "roles",
+          "me"
+        ]
+      },
+      "StaffTaskNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "unread": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "unread"
+        ]
+      },
+      "StaffTaskListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffTaskResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateStaffTaskDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "invoice_id": {
+            "type": "string"
+          },
+          "sales_order_id": {
+            "type": "string"
+          },
+          "vehicle_sale_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TASK",
+              "CALLBACK"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "due_on": {
+            "type": "string",
+            "example": "2026-05-04"
+          },
+          "due_time": {
+            "type": "string",
+            "example": "15:00"
+          },
+          "assignee_member_id": {
+            "type": "string"
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "SALES",
+              "ACCOUNTING"
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "due_on"
+        ]
+      },
+      "StaffTaskResultDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NOT_REACHED",
+              "DONE"
+            ]
+          },
+          "due_on": {
+            "type": "string",
+            "description": "New day, required for NOT_REACHED."
+          },
+          "due_time": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "AssignStaffTaskDto": {
+        "type": "object",
+        "properties": {
+          "assignee_member_id": {
+            "type": "string",
+            "description": "Give the task to this member."
+          },
+          "assignee_role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "SALES",
+              "ACCOUNTING"
+            ],
+            "description": "Give the task to a role at the site."
+          }
+        }
       },
       "VehicleEquipmentOptionDto": {
         "type": "object",
