@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { TyreSet, TyreSetEventType, TyreSetStatus } from '@prisma/client';
+import { siteDayDate } from '../common/i18n/vienna-date-time.js';
 
 export type TyreSetEventPatch = {
   status: TyreSetStatus;
@@ -99,7 +100,7 @@ export function applyTyreSetEvent(
       return {
         status: 'IN_STORAGE',
         location_id: toLocationId,
-        stored_since: occurredAt,
+        stored_since: siteDayDate(occurredAt),
       };
     case 'CHECK_OUT':
       return {
