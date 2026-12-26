@@ -209,6 +209,8 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
     });
   }
 
+  const nothingToArrange = async () => undefined;
+
   /** The seller's classification approval, valid up to and including `validUntil`. */
   async function approveSeller(validUntil: string) {
     await suite.prisma.legalEntityEInvoiceApproval.create({
@@ -454,6 +456,7 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
       'the channel approval is missing',
       'CHANNEL_APPROVAL_MISSING',
       () => suite.prisma.eInvoiceChannelApproval.deleteMany(),
+      nothingToArrange,
     ],
     [
       'a release gate is missing',
@@ -462,6 +465,7 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
         suite.prisma.eInvoiceReleaseEvidence.deleteMany({
           where: { gate: 'G3_ACCEPTANCE' },
         }),
+      nothingToArrange,
     ],
     [
       'the evidence belongs to another release',
@@ -470,6 +474,7 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
         suite.prisma.eInvoiceReleaseEvidence.updateMany({
           data: { release_id: 'older' },
         }),
+      nothingToArrange,
     ],
     [
       'the seller approval ran out after the request',
@@ -488,6 +493,7 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
         suite.prisma.legalEntityEInvoiceSetting.updateMany({
           data: { enabled: false },
         }),
+      nothingToArrange,
     ],
     [
       'the recipient now requires another profile',
@@ -496,12 +502,13 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
         suite.prisma.eInvoiceRecipientRequirement.updateMany({
           data: { required_profile: 'XRECHNUNG_CII_3_0' },
         }),
+      nothingToArrange,
     ],
   ])(
     'blocks the delivery and holds a queued one when %s',
-    async (_name, blocker, remove, arrange?: () => Promise<unknown>) => {
+    async (_name, blocker, remove, arrange: () => Promise<unknown>) => {
       const doc = await published();
-      await arrange?.();
+      await arrange();
       await send(doc).expect(202);
       await remove();
 
