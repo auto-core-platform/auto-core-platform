@@ -85,6 +85,21 @@ export class UpdateFinanceSettingsDto {
 
   @ApiPropertyOptional({
     type: Number,
+    minimum: 1,
+    maximum: 365,
+    description:
+      'AUT-2925: days after which customer credit without a purpose is due.',
+  })
+  @ValidateIf(
+    (o: Record<string, unknown>) => o.customer_advance_due_days !== undefined,
+  )
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  customer_advance_due_days?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
     minimum: 0,
     maximum: 100,
     description:

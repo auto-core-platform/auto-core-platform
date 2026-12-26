@@ -14,8 +14,12 @@ import {
 import { FinanceService } from '../finance/finance.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { partCostMissing, resolveLaborCostRates } from './stock-prep-cost.js';
-import { laborLineHours } from '../common/labor/labor-line-hours.js';
+import {
+  partCostMissing,
+  resolveLaborCostRates,
+  stockPrepLaborCost,
+  stockPrepPartsCost,
+} from './stock-prep-cost.js';
 
 const DEALER_INVENTORY_ROLES = new Set<VehicleInventoryRole>([
   VehicleInventoryRole.USED,
@@ -213,20 +217,9 @@ export class VehicleLedgerService {
     );
     const ratedLines = await resolveLaborCostRates(tx, tenantId, laborLines);
 
-    const amount = consumption
-      .reduce(
-        (sum, entry) =>
-          sum.add(
-            new Prisma.Decimal(entry.quantity).abs().mul(entry.cost_basis!),
-          ),
-        new Prisma.Decimal(0),
-      )
-      .add(
-        ratedLines.reduce((sum, line) => {
-          const hours = line.actual_hours ?? laborLineHours(line);
-          return sum.add(hours.mul(line.internal_cost_rate));
-        }, new Prisma.Decimal(0)),
-      );
+    const amount = stockPrepPartsCost(consumption).add(
+      stockPrepLaborCost(ratedLines),
+    );
 
     if (amount.gt(0)) {
       await this.append(

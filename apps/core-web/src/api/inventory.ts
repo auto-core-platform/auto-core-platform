@@ -29,6 +29,8 @@ export type InventoryItemDetail = InventoryItem & {
     cost_price: number
     /** True once stock, reservations, open orders or movements exist (AUT-2554). */
     unit_locked?: boolean
+    ean?: string | null
+    oem_numbers?: string[]
 }
 
 type InventoryCursorFilters = { search?: string; location?: string; brand?: string }
@@ -484,6 +486,10 @@ export function useUpdateInventoryItem(itemId: string) {
             brandId?: number
             /** Omitted keeps the group, null clears it. */
             revenue_group_id?: number | null
+            /** Omitted keeps the value, null or an empty list clears it. */
+            ean?: string | null
+            oem_numbers?: string[]
+            superseded_by_id?: string | null
             /** AUT-644: null clears the core charge. */
             is_exchange_part?: boolean
             core_charge_net?: number | null
@@ -525,6 +531,9 @@ export type CreateInventoryItemInput = {
     unit?: string
     brandId?: number
     revenue_group_id?: number
+    ean?: string
+    oem_numbers?: string[]
+    superseded_by_id?: string
     /** Optional opening stock, booked with the create in one transaction (needs `stock.receive`). */
     initial_stock?: { locationId: string; quantity: number }
 }

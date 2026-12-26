@@ -51,6 +51,8 @@ export function isManuallyIgnored(
 /** A payment taken back by a return debit has no typed reason: the label is localized here (AUT-2912). */
 function ignoredReason(t: TFunction<'finance'>, tx: BankTransactionItem): string {
   if (tx.ignored_return_debit_id) return t('bankReconciliation.returnDebit.takenBack')
+  if (tx.ignored_filed_as === 'CUSTOMER_CREDIT') return t('bankReconciliation.money.filed')
+  if (tx.ignored_filed_as === 'SUPPLIER_BONUS') return t('bankReconciliation.bonus.filed')
   if (tx.ignored_legacy_doc_no) return t('bankReconciliation.legacy.reason', { number: tx.ignored_legacy_doc_no })
   return tx.ignored_reason ?? t('bankReconciliation.ignored.noReason')
 }

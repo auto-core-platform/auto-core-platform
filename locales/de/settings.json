@@ -325,6 +325,11 @@
       "title": "Zahlung neuer Kunden",
       "label": "Neue Kunden zahlen",
       "info": "Bestehende Kunden bleiben unverändert."
+    },
+    "customerAdvanceDays": {
+      "title": "Guthaben ohne Rechnung",
+      "label": "Aufgabe nach Tagen",
+      "info": "Ist Kundengeld ohne Rechnung älter, steht es in den offenen Posten als „Zuordnen oder zurückzahlen“."
     }
   },
   "revenueGroups": {

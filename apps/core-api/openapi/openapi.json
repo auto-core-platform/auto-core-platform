@@ -11244,6 +11244,60 @@
         ]
       }
     },
+    "/api/finance/receivables/advances": {
+      "get": {
+        "operationId": "ReceivablesController_advances",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerAdvancesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/advances/{id}/pay-back": {
+      "post": {
+        "operationId": "ReceivablesController_payBackAdvance",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayBackCustomerAdvanceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/receivables/deposits": {
       "get": {
         "operationId": "ReceivablesController_deposits",
@@ -13332,6 +13386,271 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/customer-credit": {
+      "post": {
+        "operationId": "BankReconciliationController_fileCustomerCredit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileBankCustomerCreditDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/down-payment": {
+      "post": {
+        "operationId": "BankReconciliationController_bookDownPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankDownPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/customers/{customerId}/orders": {
+      "get": {
+        "operationId": "BankReconciliationController_listCustomerOrders",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankCustomerOrdersDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/supplier-bonus": {
+      "post": {
+        "operationId": "BankReconciliationController_fileSupplierBonus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileBankSupplierBonusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/supplier-bonus-document": {
+      "post": {
+        "operationId": "BankReconciliationController_fileSupplierBonusDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FileBankSupplierBonusDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankTransactionActionDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/ignore-rules": {
+      "get": {
+        "operationId": "BankReconciliationController_listIgnoreRules",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankIgnoreRulesDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/ignore-rules/{id}": {
+      "patch": {
+        "operationId": "BankReconciliationController_updateIgnoreRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBankIgnoreRuleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      },
+      "delete": {
+        "operationId": "BankReconciliationController_deleteIgnoreRule",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -42717,6 +43036,86 @@
         ]
       }
     },
+    "/api/invoices/{id}/customer-advances": {
+      "get": {
+        "operationId": "SettlementController_advanceCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceCandidatesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Customer credit without an invoice that can pay this one (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
+    "/api/invoices/{id}/customer-advances/{advanceId}/offset": {
+      "post": {
+        "operationId": "SettlementController_recordAdvanceOffset",
+        "parameters": [
+          {
+            "name": "advanceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAdvanceOffsetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Offset customer credit without an invoice (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "Settlement"
+        ]
+      }
+    },
     "/api/invoices/{id}/credit-movements/{paymentId}/reverse": {
       "post": {
         "operationId": "SettlementController_reverseCreditMovement",
@@ -49055,6 +49454,24 @@
             "nullable": true,
             "description": "Revenue group of the tenant; omitted keeps the current group, null clears it."
           },
+          "ean": {
+            "type": "string",
+            "nullable": true,
+            "description": "Barcode (EAN/GTIN), unique within the tenant. Omitted keeps the value, null clears it."
+          },
+          "oem_numbers": {
+            "description": "OEM numbers. Omitted keeps the list, an empty one clears it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "superseded_by_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Successor article that replaces this one. Omitted keeps the value, null clears it."
+          },
           "revision": {
             "type": "integer",
             "description": "Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values."
@@ -49722,6 +50139,16 @@
               }
             ]
           },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
+          "oem_numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "unit_locked": {
             "type": "boolean",
             "description": "True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554)."
@@ -49738,6 +50165,8 @@
           "unit",
           "warehouse_location",
           "revision",
+          "ean",
+          "oem_numbers",
           "unit_locked"
         ]
       },
@@ -50142,6 +50571,24 @@
             ],
             "default": "pcs",
             "description": "Unit of measure; defaults to pcs."
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true,
+            "description": "Barcode (EAN/GTIN), unique within the tenant."
+          },
+          "oem_numbers": {
+            "description": "OEM numbers.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "superseded_by_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Successor article that replaces this one."
           },
           "confirm_similar_sku": {
             "type": "boolean",
@@ -63616,6 +64063,10 @@
             "type": "string",
             "description": "AUT-2915: Kleinbetrag write-off limit in EUR."
           },
+          "customer_advance_due_days": {
+            "type": "number",
+            "description": "AUT-2925: days before open customer credit is due."
+          },
           "write_off_skonto_percent_limit": {
             "type": "string",
             "description": "AUT-2915: Skonto write-off limit in percent of the invoice."
@@ -63683,6 +64134,7 @@
           "split_invoicing_enabled",
           "estimate_overrun_threshold_pct",
           "write_off_small_amount_limit",
+          "customer_advance_due_days",
           "write_off_skonto_percent_limit",
           "dunning_enabled",
           "inventory_count_four_eyes",
@@ -63728,6 +64180,12 @@
             "minimum": 0,
             "maximum": 10,
             "description": "AUT-3871: surplus over the approved estimate, gross percent, from which the customer has to be told or asked."
+          },
+          "customer_advance_due_days": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "AUT-2925: days after which customer credit without a purpose is due."
           },
           "write_off_small_amount_limit": {
             "type": "number",
@@ -65200,6 +65658,77 @@
           "totalCustomerCredit",
           "creditInvoiceCount",
           "buckets"
+        ]
+      },
+      "CustomerAdvanceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "remainingAmount": {
+            "type": "string",
+            "description": "Not yet offset or paid back."
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "referenceText": {
+            "type": "string",
+            "nullable": true
+          },
+          "ageDays": {
+            "type": "number",
+            "description": "Days since the money came in."
+          },
+          "due": {
+            "type": "boolean",
+            "description": "Older than the configured days: assign or pay back."
+          }
+        },
+        "required": [
+          "id",
+          "customerId",
+          "customerName",
+          "remainingAmount",
+          "receivedOn",
+          "referenceText",
+          "ageDays",
+          "due"
+        ]
+      },
+      "CustomerAdvancesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerAdvanceDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "PayBackCustomerAdvanceDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Short bank reference."
+          }
+        },
+        "required": [
+          "reference"
         ]
       },
       "OpenVehicleDepositDto": {
@@ -68345,10 +68874,241 @@
           "reason": {
             "type": "string",
             "maxLength": 240
+          },
+          "remember": {
+            "type": "boolean",
+            "description": "AUT-2925: treat later transfers from the same IBAN and direction the same way."
           }
         },
         "required": [
           "expectedVersion",
+          "reason"
+        ]
+      },
+      "FileBankCustomerCreditDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "customerId"
+        ]
+      },
+      "BankDownPaymentDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "salesOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleSaleId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ]
+      },
+      "BankCustomerOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SALES_ORDER",
+              "WORKSHOP_ORDER",
+              "VEHICLE_SALE"
+            ]
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ]
+      },
+      "BankCustomerOrdersDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCustomerOrderDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "FileBankSupplierBonusDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "creditNoteIds": {
+            "description": "Untouched supplier credit notes that add up to the transfer.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "creditNoteIds"
+        ]
+      },
+      "FileBankSupplierBonusDocumentDto": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "description": "Version of the transaction the client saw."
+          },
+          "transactionVersion": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2147483646,
+            "deprecated": true,
+            "description": "Deprecated alias of expectedVersion. With both set, expectedVersion wins and the values must match."
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "creditNumber": {
+            "type": "string",
+            "description": "Number printed by the supplier."
+          },
+          "creditDate": {
+            "type": "string",
+            "example": "2026-12-19"
+          },
+          "lines": {
+            "type": "string",
+            "description": "JSON array of {amount, taxRate}, one entry per tax rate."
+          },
+          "creditNoteIds": {
+            "type": "string",
+            "description": "JSON array of ids of credit notes recorded before."
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "vendorId",
+          "creditNumber",
+          "creditDate",
+          "lines"
+        ]
+      },
+      "BankIgnoreRuleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "counterpartyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "ibanLast4": {
+            "type": "string",
+            "nullable": true
+          },
+          "isCredit": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "counterpartyName",
+          "ibanLast4",
+          "isCredit",
+          "reason"
+        ]
+      },
+      "BankIgnoreRulesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankIgnoreRuleDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "UpdateBankIgnoreRuleDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 240
+          }
+        },
+        "required": [
           "reason"
         ]
       },
@@ -68940,6 +69700,15 @@
             "format": "uuid",
             "nullable": true,
             "description": "The return debit that took this payment back (AUT-2912); then the credit is settled, not restorable."
+          },
+          "ignored_filed_as": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_CREDIT",
+              "SUPPLIER_BONUS"
+            ],
+            "nullable": true,
+            "description": "AUT-2925: the credit was kept as customer credit or as a supplier bonus."
           }
         },
         "required": [
@@ -68972,7 +69741,8 @@
           "ignored_by",
           "ignored_at",
           "ignored_legacy_doc_no",
-          "ignored_return_debit_id"
+          "ignored_return_debit_id",
+          "ignored_filed_as"
         ]
       },
       "ListBankTransactionsResponseDto": {
@@ -108690,6 +109460,74 @@
           "idempotencyKey",
           "bookingDate",
           "targetInvoiceId",
+          "amount"
+        ]
+      },
+      "AdvanceCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "receivedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "referenceText": {
+            "type": "string",
+            "nullable": true
+          },
+          "remainingAmount": {
+            "type": "string"
+          },
+          "suggestedAmount": {
+            "type": "string",
+            "description": "Credit, but not more than the open amount."
+          }
+        },
+        "required": [
+          "id",
+          "receivedOn",
+          "referenceText",
+          "remainingAmount",
+          "suggestedAmount"
+        ]
+      },
+      "AdvanceCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdvanceCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "RecordAdvanceOffsetDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to credit and open amount."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
           "amount"
         ]
       },

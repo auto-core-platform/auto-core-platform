@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { inventoryHistoryPage } from './helpers/inventory-history-page';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
-import { createMockInventoryItem } from './utils/mock-factories';
+import { createMockInventoryItem, createMockListResponse } from './utils/mock-factories';
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock';
 import { pageOverflow } from './utils/phone-layout';
 import { trackErrors } from './utils/track-errors';
@@ -82,3 +82,45 @@ for (const viewport of [
     });
   });
 }
+
+test.describe('Weitere Nummern at 375px (AUT-3132)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN an EAN is scanned and a successor picked in the edit dialog THEN Enter does not save and the dialog fits', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    await mockDetail(page);
+    let patched: unknown;
+    // Read by the edit dialog's brand and revenue group fields.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), (route) => route.fulfill({ json: [] }));
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${NEXT_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') patched = route.request().postDataJSON();
+      return route.fulfill({ json: { ...next, cost_price: 4.5, superseded_by: null, ean: null, oem_numbers: [] } });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: { data: [old], meta: { total: 1, page: 1, pageSize: 8, pageCount: 1 } } }),
+    );
+    await page.goto(`/inventory/${NEXT_ID}/ledger`);
+    await page.getByRole('button', { name: 'Bearbeiten' }).click();
+    const dialog = page.getByRole('dialog');
+
+    const ean = dialog.getByLabel('EAN');
+    await ean.fill('4006381333931');
+    await ean.press('Enter');
+    await expect(dialog).toBeVisible();
+    expect(patched).toBeUndefined();
+
+    await dialog.getByLabel('OE-Nummern').fill('04E 115 561 H');
+    await dialog.getByLabel('OE-Nummern').press('Enter');
+    await dialog.getByLabel('Ersetzt durch').fill('06J');
+    await dialog.getByRole('button', { name: /06J-115-403-C/ }).click();
+    await expect(dialog.getByRole('button', { name: 'Nachfolger entfernen' })).toBeVisible();
+    expect(await pageOverflow(page)).toBe(0);
+    await dialog.getByRole('button', { name: 'Nachfolger entfernen' }).scrollIntoViewIfNeeded();
+    await testInfo.attach('inventory-edit-further-numbers-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await dialog.getByRole('button', { name: 'Änderungen speichern' }).click();
+    await expect.poll(() => patched).toMatchObject({ ean: '4006381333931', oem_numbers: ['04E 115 561 H'], superseded_by_id: OLD_ID });
+    expect(errors).toEqual([]);
+  });
+});

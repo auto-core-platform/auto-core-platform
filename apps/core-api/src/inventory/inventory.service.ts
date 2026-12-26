@@ -49,6 +49,13 @@ import { findStockAtOtherMemberSites } from './inventory-other-sites.js';
 import { findStockAtSite } from './inventory-site-stock.js';
 import { toCatalogItemResponseDto } from './catalog-item-response.mapper.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import {
+  assertItemNumbersAllowed,
+  itemNumbersData,
+  needsItemNumberChecks,
+  normalizeItemNumbers,
+  type ItemNumbersInput,
+} from './catalog-item-numbers.js';
 
 function buildCatalogItemInclude(
   tenantId: string,
@@ -728,7 +735,7 @@ export class InventoryService {
   }
 
   async createItem(
-    data: {
+    data: ItemNumbersInput & {
       sku: string;
       name: string;
       cost_price: number;
@@ -742,10 +749,65 @@ export class InventoryService {
       is_starter_battery?: boolean;
     },
     tx?: Prisma.TransactionClient,
-  ) {
+  ): Promise<ReturnType<typeof toCatalogItemResponseDto>> {
+    const numbers = normalizeItemNumbers(data);
+    // The EAN and successor checks hold a lock until the row is written.
+    if (!tx && needsItemNumberChecks(numbers)) {
+      return await this.prisma.$transaction((client) =>
+        this.createItem(data, client),
+      );
+    }
     const unit = assertInventoryUnit(data.unit ?? 'pcs');
     const db = tx ?? this.prisma;
     const tenantId = await this.tenantContext.getTenantId();
+    await this.assertCreateReferences(db, tenantId, data);
+
+    const revenueGroupId = await resolveRevenueGroupId(
+      db,
+      tenantId,
+      data.revenue_group_id,
+    );
+    const sku = data.sku.trim();
+    await this.assertSkuFree(db, tenantId, sku);
+    await this.assertNoSimilarSku(db, tenantId, sku, data);
+    if (tx) await assertItemNumbersAllowed(tx, tenantId, null, numbers);
+
+    try {
+      const catalogItem = await db.catalogItem.create({
+        data: {
+          tenant_id: tenantId,
+          sku,
+          name: data.name,
+          cost_price: data.cost_price,
+          retail_price: data.retail_price,
+          unit,
+          brand_id: data.brandId,
+          revenue_group_id: revenueGroupId,
+          is_exchange_part: data.is_exchange_part,
+          core_charge_net: data.core_charge_net,
+          is_starter_battery: data.is_starter_battery,
+          ...itemNumbersData(numbers),
+        },
+      });
+      return toCatalogItemResponseDto(catalogItem);
+    } catch (error: unknown) {
+      // A concurrent create can slip past the pre-check; report it the same way.
+      if (isUniqueViolation(error)) {
+        throw this.skuExistsError(
+          sku,
+          (await findSkuConflict(this.prisma, tenantId, sku))?.id ?? null,
+        );
+      }
+      throw error;
+    }
+  }
+
+  /** Brand and revenue group of a new item must belong to the tenant; the group must be active. */
+  private async assertCreateReferences(
+    db: Pick<Prisma.TransactionClient, 'brand' | 'revenueGroup'>,
+    tenantId: string,
+    data: { brandId?: number; revenue_group_id?: number },
+  ): Promise<void> {
     if (data.brandId) {
       const brand = await db.brand.findFirst({
         where: { id: data.brandId, tenant_id: tenantId },
@@ -770,43 +832,6 @@ export class InventoryService {
           `Revenue group with ID ${data.revenue_group_id} not found or belongs to another tenant`,
         );
       }
-    }
-
-    const revenueGroupId = await resolveRevenueGroupId(
-      db,
-      tenantId,
-      data.revenue_group_id,
-    );
-    const sku = data.sku.trim();
-    await this.assertSkuFree(db, tenantId, sku);
-    await this.assertNoSimilarSku(db, tenantId, sku, data);
-
-    try {
-      const catalogItem = await db.catalogItem.create({
-        data: {
-          tenant_id: tenantId,
-          sku,
-          name: data.name,
-          cost_price: data.cost_price,
-          retail_price: data.retail_price,
-          unit,
-          brand_id: data.brandId,
-          revenue_group_id: revenueGroupId,
-          is_exchange_part: data.is_exchange_part,
-          core_charge_net: data.core_charge_net,
-          is_starter_battery: data.is_starter_battery,
-        },
-      });
-      return toCatalogItemResponseDto(catalogItem);
-    } catch (error: unknown) {
-      // A concurrent create can slip past the pre-check; report it the same way.
-      if (isUniqueViolation(error)) {
-        throw this.skuExistsError(
-          sku,
-          (await findSkuConflict(this.prisma, tenantId, sku))?.id ?? null,
-        );
-      }
-      throw error;
     }
   }
 
