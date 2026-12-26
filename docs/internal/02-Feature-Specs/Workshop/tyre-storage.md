@@ -23,7 +23,7 @@ Customer-owned wheel/tyre sets tracked per site with storage location, season, c
 
 - `GET/POST/PATCH/DELETE /api/tyre-sets`
 - `POST /api/tyre-sets/:id/check-in|check-out|move`
-- `POST /api/tyre-sets/:id/storage-fee` bills the current season's fee for a stored set onto an open order. At most one valid fee per set and season; removing its line or cancelling its order reopens it.
+- `POST /api/tyre-sets/:id/storage-fee` bills the current season's fee for a stored set onto an open order. At most one valid fee per set and season; removing its line or cancelling its order reopens it. The line is always paid by the customer (changeable on the line) and goes to the wheel-change task (recognised by task title or labor text), else the first customer-paid task, else an own task "Reifeneinlagerung" (AUT-4629).
 - `POST /api/tyre-sets/swap` (Räderwechsel on a work order: check-out of the stored set and check-in or create of the removed one in one transaction, both or nothing; `Idempotency-Key` makes a repeat safe)
 - `POST /api/tyre-sets/:id/inspect` (condition record without changing status/location)
 - Disposal (AUT-4168, see below): `POST :id/dispose`, `GET :id/disposal`, `POST :id/disposal/complete|objection|revert`, `POST :id/documents`.
