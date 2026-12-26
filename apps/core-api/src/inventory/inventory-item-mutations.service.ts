@@ -14,6 +14,11 @@ import {
   toRevisionError,
 } from './catalog-item-revision-guard.js';
 import { assertStockQuantityWithinLimit } from './stock-quantity-limit.js';
+import { claimReceiptKey } from '../purchase/purchase-receipt-idempotency.helpers.js';
+import {
+  assertItemDeliveryNoteNotBooked,
+  lockDeliveryNote,
+} from './delivery-note-duplicate.js';
 import { lockCreditNoteStockReturn } from '../credit-notes/credit-note-stock-return.js';
 import {
   findSkuConflict,
@@ -71,6 +76,8 @@ import type {
 import Decimal = Prisma.Decimal;
 
 const MANUAL_RECEIPT_REFERENCE = 'manual-receipt';
+
+const INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE = 'inventory.receive';
 
 @Injectable()
 export class InventoryItemMutationsService {
@@ -140,7 +147,15 @@ export class InventoryItemMutationsService {
     });
   }
 
-  async receiveStock(itemId: string, dto: ReceiveInventoryStockDto) {
+  /**
+   * With an `idempotencyKey` the same request books once. A delivery note number that is already booked for the
+   * part is refused until the caller confirms it (AUT-3133).
+   */
+  async receiveStock(
+    itemId: string,
+    dto: ReceiveInventoryStockDto,
+    idempotencyKey?: string,
+  ) {
     assertCanMutateInventoryStock(
       this.tenantContext.getAuthenticatedUser()?.role,
     );
@@ -151,6 +166,28 @@ export class InventoryItemMutationsService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      const { confirmDuplicateDeliveryNote, ...content } = dto;
+      if (idempotencyKey !== undefined) {
+        const fresh = await claimReceiptKey(
+          tx,
+          tenantId,
+          itemId,
+          { key: idempotencyKey, content },
+          INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE,
+        );
+        if (!fresh) return;
+      }
+      if (dto.reference && !dto.creditNoteId) {
+        await lockDeliveryNote(tx, tenantId, dto.reference);
+        if (!confirmDuplicateDeliveryNote) {
+          await assertItemDeliveryNoteNotBooked(tx, {
+            tenantId,
+            siteIds: authorizedSiteIds,
+            itemId,
+            reference: dto.reference,
+          });
+        }
+      }
       const referenceId = dto.creditNoteId
         ? await lockCreditNoteStockReturn(tx, {
             tenantId,

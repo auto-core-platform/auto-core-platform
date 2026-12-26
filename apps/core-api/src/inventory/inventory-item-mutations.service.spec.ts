@@ -48,7 +48,12 @@ describe('InventoryItemMutationsService', () => {
       findFirst: jest.fn(),
     },
     partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
-    inventoryTransaction: { findFirst: jest.fn().mockResolvedValue(null) },
+    inventoryTransaction: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    purchaseReceipt: { findMany: jest.fn().mockResolvedValue([]) },
+    $executeRaw: jest.fn(),
     stockTransferLine: { findFirst: jest.fn().mockResolvedValue(null) },
     purchaseOrderItem: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopTaskLineItem: { findFirst: jest.fn().mockResolvedValue(null) },

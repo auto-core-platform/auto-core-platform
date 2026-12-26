@@ -70,8 +70,10 @@ describe('PurchaseReceiptService', () => {
       create: jest.fn(),
       createMany: jest.fn(),
     },
+    $executeRaw: jest.fn(),
     purchaseReceipt: {
       create: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     httpIdempotencyKey: {
       deleteMany: jest.fn(),

@@ -1060,6 +1060,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Optional. The same key (per tenant) with the same body books once.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -50673,6 +50682,10 @@
             "type": "string",
             "maxLength": 100,
             "description": "Delivery note number of the paper delivery."
+          },
+          "confirmDuplicateDeliveryNote": {
+            "type": "boolean",
+            "description": "Book although this delivery note number is already booked for the supplier (DELIVERY_NOTE_ALREADY_BOOKED)."
           },
           "receivedOn": {
             "type": "string",

@@ -17,6 +17,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { parseQuantityText, QuantitySubmit, quantityInputProps, useQuantityReason } from './quantity-field'
+import { BookedDeliveryNoteWarning } from './BookedDeliveryNoteWarning'
+import { useBookedDeliveryNote } from '@/lib/booked-delivery-note'
+import { useDialogKey } from '@/lib/use-dialog-key'
 import { ReceiveRetailHint, useReceiveRetailAdjust } from './ReceiveRetailHint'
 import { useReturnBooking } from './use-return-booking'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -104,7 +107,9 @@ function ReceiveCostFields({
   onUnitCostChange,
   averageCost,
   creditNumber,
+  onReferenceChange,
 }: {
+  onReferenceChange: (value: string) => void
   unitCostText: string
   onUnitCostChange: (value: string) => void
   averageCost: number | null
@@ -137,6 +142,7 @@ function ReceiveCostFields({
           id="receive-reference"
           name="reference"
           defaultValue={creditNumber}
+          onChange={(event) => onReferenceChange(event.target.value)}
           readOnly={creditNumber !== undefined}
           maxLength={100}
           placeholder={t('dialogs.receiveStock.referencePlaceholder')}
@@ -170,7 +176,11 @@ function useReceiveSubmit({
   afterReceive,
   creditNoteId,
   onBookingSettled,
+  idempotencyKey,
+  duplicate,
 }: {
+  idempotencyKey: string
+  duplicate: ReturnType<typeof useBookedDeliveryNote>
   itemId: string
   creditNoteId: string | undefined
   /** Runs after every booking attempt, booked or refused. */
@@ -201,7 +211,11 @@ function useReceiveSubmit({
     const reference = String(formData.get('reference') ?? '').trim()
     onQuantityError(null)
     try {
-      await receiveMutation.mutateAsync(buildReceiveRequest(locationId, quantity, parsedUnitCost, reference, creditNoteId))
+      await receiveMutation.mutateAsync({
+        ...buildReceiveRequest(locationId, quantity, parsedUnitCost, reference, creditNoteId),
+        ...duplicate.confirmation,
+        idempotencyKey,
+      })
       toast.success(t('dialogs.receiveStock.success'))
       await runAfterReceive(afterReceive, {
         applied: t('retailSuggestion.receiveApplied'),
@@ -209,6 +223,7 @@ function useReceiveSubmit({
       })
       onDone()
     } catch (error: unknown) {
+      if (duplicate.capture(error, reference)) return
       const message = getErrorMessage(error, t('dialogs.receiveStock.failed'))
       if (getErrorCode(error) === 'STOCK_QUANTITY_NOT_WHOLE') onQuantityError(message)
       else toast.error(message)
@@ -353,6 +368,10 @@ export function ReceiveInventoryStockDialog({
     if (!open) setQuantityError(null)
   }, [open])
   const { locationId, parsedUnitCost, averageCost, valuation } = form
+  const idempotencyKey = useDialogKey(open)
+  const [referenceText, setReferenceText] = React.useState('')
+  if (!open && referenceText) setReferenceText('')
+  const duplicate = useBookedDeliveryNote(open, referenceText)
   const enteredCost = typeof parsedUnitCost === 'number' ? parsedUnitCost : undefined
   const retail = useReceiveRetailAdjust(itemId, open, enteredCost ?? null)
 
@@ -370,6 +389,8 @@ export function ReceiveInventoryStockDialog({
     onDone: () => onOpenChange(false),
     onQuantityError: setQuantityError,
     afterReceive: retail.afterReceive,
+    idempotencyKey,
+    duplicate,
   })
   const submitOnce = useSingleSubmit(open, handleSubmit.submit)
 
@@ -401,7 +422,9 @@ export function ReceiveInventoryStockDialog({
               onUnitCostChange={form.setUnitCostText}
               averageCost={averageCost}
               creditNumber={customerReturn.creditNumber}
+              onReferenceChange={setReferenceText}
             />
+            <BookedDeliveryNoteWarning booked={duplicate.booked} />
             {retail.offer ? (
               <ReceiveRetailHint offer={retail.offer} checked={retail.adjust} onCheckedChange={retail.setAdjust} />
             ) : null}
@@ -427,7 +450,7 @@ export function ReceiveInventoryStockDialog({
               id="receive-submit-reason"
               pending={handleSubmit.isPending}
               reason={submitReason}
-              label={t('dialogs.receiveStock.submit')}
+              label={duplicate.booked ? t('bookedDeliveryNote.confirm', { ns: 'common' }) : t('dialogs.receiveStock.submit')}
               className="max-sm:min-h-11"
             />
           </DialogFooter>

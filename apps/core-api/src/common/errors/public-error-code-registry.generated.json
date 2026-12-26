@@ -1405,6 +1405,18 @@
       "public": true,
       "params": []
     },
+    "DELIVERY_NOTE_ALREADY_BOOKED": {
+      "public": true,
+      "params": [
+        "reference",
+        "quantity",
+        "bookedAt",
+        "bookedBy"
+      ],
+      "nullableParams": [
+        "bookedBy"
+      ]
+    },
     "DEMO_ACTION_FORBIDDEN": {
       "public": true,
       "params": []

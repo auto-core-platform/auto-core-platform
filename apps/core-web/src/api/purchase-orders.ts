@@ -289,6 +289,7 @@ export function useReceiveGoods() {
       deliveryNoteNumber,
       receivedOn,
       note,
+      confirmDuplicateDeliveryNote,
       idempotencyKey,
     }: {
       orderId: string;
@@ -304,6 +305,7 @@ export function useReceiveGoods() {
       deliveryNoteNumber?: string;
       receivedOn?: string;
       note?: string;
+      confirmDuplicateDeliveryNote?: boolean;
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
         method: "POST",
@@ -311,7 +313,14 @@ export function useReceiveGoods() {
           "Content-Type": "application/json",
           ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
         },
-        body: JSON.stringify({ items, warehouseRootId, deliveryNoteNumber, receivedOn, note }),
+        body: JSON.stringify({
+          items,
+          warehouseRootId,
+          deliveryNoteNumber,
+          receivedOn,
+          note,
+          confirmDuplicateDeliveryNote,
+        }),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.receiveFailed"));

@@ -336,6 +336,7 @@
     "DATE_RANGE_REVERSED": "Das Enddatum liegt vor dem Startdatum.",
     "DEFAULT_LOCATION_HOLDS_STOCK": "Der Standardplatz enthält noch Bestand dieses Artikels.",
     "DEFAULT_REVENUE_GROUP_INVALID": "Die Standardgruppe muss eine aktive Erlösgruppe sein.",
+    "DELIVERY_NOTE_ALREADY_BOOKED": "Lieferschein {{reference}} ist schon gebucht.",
     "DEMO_ACTION_FORBIDDEN": "Diese Aktion ist im Demo-Zugang nicht verfügbar.",
     "DEVICE_BINDING_MISMATCH": "Gerätebindung stimmt nicht überein.",
     "DIRECT_RECEIPT_JOB_CLOSED": "Der Werkstattauftrag ist an diesem Standort nicht offen.",

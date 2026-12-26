@@ -16422,6 +16422,8 @@ export interface components {
             warehouseRootId?: string;
             /** @description Delivery note number of the paper delivery. */
             deliveryNoteNumber?: string;
+            /** @description Book although this delivery note number is already booked for the supplier (DELIVERY_NOTE_ALREADY_BOOKED). */
+            confirmDuplicateDeliveryNote?: boolean;
             /**
              * @description Delivery date (YYYY-MM-DD); defaults to today.
              * @example 2026-12-09
@@ -36435,7 +36437,10 @@ export interface operations {
     InventoryController_receiveStock: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Optional. The same key (per tenant) with the same body books once. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
