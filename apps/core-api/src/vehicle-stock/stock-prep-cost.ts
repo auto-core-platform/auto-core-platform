@@ -1,10 +1,17 @@
 import { ConflictException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import {
+  InvoiceLineKind,
+  Prisma,
+  WorkshopLineItemType,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
 
 export const WORKSHOP_STOCK_PREP_PART_COST_MISSING =
   'WORKSHOP_STOCK_PREP_PART_COST_MISSING';
 export const WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING =
   'WORKSHOP_STOCK_PREP_LABOR_RATE_MISSING';
+export const WORKSHOP_STOCK_PREP_FEE_COST_MISSING =
+  'WORKSHOP_STOCK_PREP_FEE_COST_MISSING';
 
 const MAX_NAMED_LINES = 5;
 
@@ -31,6 +38,67 @@ export function laborRateMissing(names: readonly string[]): ConflictException {
     message:
       'Cannot complete STOCK_PREP while labor has no internal cost rate.',
     lines: namedLines(names),
+  });
+}
+
+export type StockPrepFeeLine = {
+  id: string;
+  type: WorkshopLineItemType;
+  description: string;
+  quantity: Prisma.Decimal;
+  part_execution_status: WorkshopPartLineExecutionStatus | null;
+  deduction_reason: string | null;
+  line_kind: InvoiceLineKind | null;
+  stock_prep_cost: Prisma.Decimal | null;
+  cost_price_est: Prisma.Decimal | null;
+  catalog_item?: { cost_price: Prisma.Decimal | null } | null;
+};
+
+/** A fee line that costs the car something: not a deduction, a core charge or a deposit. */
+function isFeeCostLine(line: StockPrepFeeLine): boolean {
+  return (
+    line.type === WorkshopLineItemType.FEE &&
+    line.part_execution_status !== WorkshopPartLineExecutionStatus.CANCELLED &&
+    !line.deduction_reason &&
+    (!line.line_kind || line.line_kind === InvoiceLineKind.STANDARD)
+  );
+}
+
+/**
+ * The cost of the whole line: the one entered for it, else its purchase price times the quantity. Null while
+ * unknown: a purchase price of 0 is not a confirmed cost.
+ */
+function feeLineCost(line: StockPrepFeeLine): Prisma.Decimal | null {
+  if (line.stock_prep_cost) return line.stock_prep_cost;
+  const unitCost = line.catalog_item?.cost_price ?? line.cost_price_est;
+  return unitCost?.gt(0)
+    ? unitCost.mul(line.quantity).toDecimalPlaces(2)
+    : null;
+}
+
+export function feeLinesWithoutCost<T extends StockPrepFeeLine>(
+  lines: readonly T[],
+): T[] {
+  return lines.filter(
+    (line) => isFeeCostLine(line) && feeLineCost(line) === null,
+  );
+}
+
+/** What each fee line adds to the car (AUT-4682). Throws while a fee line has no cost. */
+export function resolveFeeCosts(
+  lines: readonly StockPrepFeeLine[],
+): Array<{ description: string; cost: Prisma.Decimal }> {
+  const missing = feeLinesWithoutCost(lines);
+  if (missing.length > 0) {
+    throw new ConflictException({
+      code: WORKSHOP_STOCK_PREP_FEE_COST_MISSING,
+      message: 'Cannot complete STOCK_PREP while a fee line has no cost.',
+      lines: namedLines(missing.map((line) => line.description)),
+    });
+  }
+  return lines.filter(isFeeCostLine).flatMap((line) => {
+    const cost = feeLineCost(line)!;
+    return cost.gt(0) ? [{ description: line.description, cost }] : [];
   });
 }
 

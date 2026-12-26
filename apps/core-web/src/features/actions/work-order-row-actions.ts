@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { estimateNotApprovedNumber } from '@/features/workshop/estimate-not-approved'
 import { extraWorkConflictOf, requestExtraWork } from '@/features/workshop/extra-work'
 import { askEndRunningLabor, runningLaborMechanic } from '@/features/workshop/labor-running'
+import { askStockPrepFeeCosts, isFeeCostMissing } from '@/features/workshop/stock-prep-fee-costs'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { askBoardHandover } from './board-handover-prompt'
@@ -292,6 +293,12 @@ export async function runUpdateWorkshopOrderTaskStatus(
     const estimateNumber = estimateNotApprovedNumber(error)
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)
+      return false
+    }
+    if (isFeeCostMissing(error)) {
+      askStockPrepFeeCosts(orderId, () =>
+        void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor),
+      )
       return false
     }
     const runningMechanic = runningLaborMechanic(error)

@@ -14,7 +14,11 @@ import {
 import { FinanceService } from '../finance/finance.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { partCostMissing, resolveLaborCostRates } from './stock-prep-cost.js';
+import {
+  partCostMissing,
+  resolveFeeCosts,
+  resolveLaborCostRates,
+} from './stock-prep-cost.js';
 import { laborLineHours } from '../common/labor/labor-line-hours.js';
 
 const DEALER_INVENTORY_ROLES = new Set<VehicleInventoryRole>([
@@ -155,7 +159,13 @@ export class VehicleLedgerService {
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
       include: {
         vehicle: true,
-        tasks: { include: { line_items: true } },
+        tasks: {
+          include: {
+            line_items: {
+              include: { catalog_item: { select: { cost_price: true } } },
+            },
+          },
+        },
       },
     });
     if (!order || order.purpose !== WorkshopOrderPurpose.STOCK_PREP) {
@@ -166,7 +176,12 @@ export class VehicleLedgerService {
       where: {
         tenant_id: tenantId,
         workshop_order_id: orderId,
-        entry_type: VehicleLedgerEntryType.WORKSHOP_COST,
+        entry_type: {
+          in: [
+            VehicleLedgerEntryType.WORKSHOP_COST,
+            VehicleLedgerEntryType.ADJUSTMENT,
+          ],
+        },
       },
     });
     if (alreadyPosted) {
@@ -212,6 +227,7 @@ export class VehicleLedgerService {
           WorkshopPartLineExecutionStatus.CANCELLED,
     );
     const ratedLines = await resolveLaborCostRates(tx, tenantId, laborLines);
+    const feeCosts = resolveFeeCosts(lines);
 
     const amount = consumption
       .reduce(
@@ -234,6 +250,20 @@ export class VehicleLedgerService {
           vehicleId: order.vehicle_id,
           entryType: VehicleLedgerEntryType.WORKSHOP_COST,
           amount,
+          workshopOrderId: order.id,
+        },
+        tx,
+      );
+    }
+    // External cost of the car, one row per fee line so it carries the line's text (AUT-4682).
+    for (const fee of feeCosts) {
+      await this.append(
+        {
+          vehicleId: order.vehicle_id,
+          entryType: VehicleLedgerEntryType.ADJUSTMENT,
+          costCategory: VehicleCostCategory.OTHER,
+          amount: fee.cost,
+          notes: fee.description,
           workshopOrderId: order.id,
         },
         tx,

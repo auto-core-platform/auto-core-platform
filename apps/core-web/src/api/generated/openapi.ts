@@ -8123,6 +8123,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/fee-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fee lines of a preparation order without a cost */
+        get: operations["StockPrepFeeCostController_list"];
+        /** Enter the cost of preparation fee lines */
+        put: operations["StockPrepFeeCostController_save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
         parameters: {
             query?: never;
@@ -26909,6 +26927,22 @@ export interface components {
             amount: number;
             /** Format: date */
             received_on: string;
+        };
+        StockPrepFeeCostLineDto: {
+            lineId: string;
+            description: string;
+        };
+        StockPrepFeeCostListDto: {
+            /** @description Fee lines that still need a cost. */
+            lines: components["schemas"]["StockPrepFeeCostLineDto"][];
+        };
+        StockPrepFeeCostEntryDto: {
+            lineId: string;
+            /** @description Cost of the whole line. */
+            cost: number;
+        };
+        SaveStockPrepFeeCostsDto: {
+            lines: components["schemas"]["StockPrepFeeCostEntryDto"][];
         };
         /** @enum {string} */
         Autoscout24DmsPushActionDto: "UPSERT" | "DEACTIVATE";
@@ -50494,6 +50528,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    StockPrepFeeCostController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPrepFeeCostListDto"];
+                };
+            };
+        };
+    };
+    StockPrepFeeCostController_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStockPrepFeeCostsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockPrepFeeCostListDto"];
+                };
             };
         };
     };

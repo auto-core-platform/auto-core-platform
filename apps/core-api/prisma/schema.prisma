@@ -8679,6 +8679,8 @@ model WorkshopTaskLineItem {
   standard_time_source      LaborStandardTimeSource?
   actual_hours              Decimal?                         @db.Decimal(10, 2)
   internal_cost_rate        Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4682: confirmed cost of a whole fee line on a stock preparation order; 0 = no cost, null = not entered.
+  stock_prep_cost           Decimal?                         @db.Decimal(10, 2)
   deferred_part_reservation Boolean                          @default(false)
   package_version_id        String?                          @db.Uuid
   package_version           LaborPackageVersion?             @relation(fields: [tenant_id, package_version_id], references: [tenant_id, id], onDelete: Restrict)
