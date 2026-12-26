@@ -907,5 +907,52 @@
       "reason": "Enter a reason",
       "values": "Check your entries"
     }
+  },
+  "purchaseContract": {
+    "title": "Purchase contract",
+    "paymentWay": "Way of payment",
+    "choose": "Please choose",
+    "BANK_TRANSFER": "Bank transfer",
+    "CASH": "Cash",
+    "loan": "Open loan",
+    "loanNo": "No",
+    "loanYes": "Yes",
+    "loanBank": "Lender",
+    "loanAmount": "Open amount",
+    "accidents": "Known accidents",
+    "defects": "Known defects",
+    "emptyMeansNone": "Empty = none known",
+    "keyCount": "Number of keys",
+    "documents": "Papers handed over",
+    "create": "Create contract",
+    "created": "Contract created",
+    "saveFailed": "Answers not saved",
+    "createFailed": "Contract not created",
+    "loadFailed": "Contract cannot be loaded",
+    "retry": "Reload",
+    "empty": "No contract created yet.",
+    "version": "Version {{version}} · {{date}}",
+    "download": "PDF",
+    "downloadFailed": "Download failed",
+    "signed": {
+      "title": "Signed copy",
+      "none": "No copy stored yet.",
+      "stored": "{{name}} · {{date}}",
+      "upload": "Upload copy",
+      "download": "Download copy",
+      "file": "Signed contract",
+      "saved": "Copy stored",
+      "uploadFailed": "Copy not stored",
+      "missingWarning": "Signed purchase contract is missing.",
+      "receivedWithout": "Received without a signed purchase contract"
+    },
+    "outdated": "Changed since version {{version}}.",
+    "missing": {
+      "paymentWay": "Way of payment is missing",
+      "loan": "Loan answer is missing",
+      "loanDetails": "Lender and amount are missing",
+      "keyCount": "Number of keys is missing",
+      "mileage": "Mileage is missing"
+    }
   }
 }

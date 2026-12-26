@@ -31,6 +31,8 @@ function source(
     tax_rate: null,
     part_execution_status: null,
     package_version_id: null,
+    line_discount_type: null,
+    line_discount_value: null,
   };
 }
 

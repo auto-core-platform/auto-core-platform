@@ -39,4 +39,8 @@ export async function mockCommonSettingsApi(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), async (route) => {
     await route.fulfill(json([]))
   })
+  // Parts price groups sit below the margin rules (AUT-4354).
+  await page.route(/\/api\/parts-(price-groups|groups|price-lists)(\?.*)?$/, async (route) => {
+    await route.fulfill(json([]))
+  })
 }

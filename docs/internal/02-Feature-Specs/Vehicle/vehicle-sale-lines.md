@@ -13,7 +13,7 @@ tags: [feature-spec, vehicle, sales, finance, tax]
 
 ## Summary
 
-A vehicle sale has one price today. In practice a customer buys a car, a towbar with fitting, the transfer and the registration, and gets a discount. This spec adds lines to the sale. On a sale with normal VAT each line has its own VAT rule. On a margin sale all extras are part of the car price. Accessories use the parts store and the workshop, so their cost counts in the profit of the car.
+A vehicle sale has one price today. In practice a customer buys a car, a towbar with fitting, the transfer and the registration, and gets a discount. This spec adds lines to the sale. On a sale with normal VAT each line has its own VAT rule. On a margin sale the car and its transfer are taxed under the margin scheme; the other extras go with normal VAT on a second invoice that is issued in the same step. Accessories use the parts store and the workshop, so their cost counts in the profit of the car.
 
 Related: [stock trading](vehicle-stock-trading.md), [vehicle order](vehicle-order.md), [NoVA calculator](nova-calculator.md), [manufacturer support](manufacturer-sales-support.md).
 
@@ -26,41 +26,51 @@ Related: [stock trading](vehicle-stock-trading.md), [vehicle order](vehicle-orde
 
 ## Decisions
 
-Decided by Claude for the Product Owner, 2026-12-25.
+Decided by Claude for the Product Owner, 2026-12-25. Decision 2 changed on 2026-12-26.
 
 1. Line types: vehicle (exactly one), accessory, fitting labour, transfer, registration fee, NoVA (Austria), discount, other.
-2. Each line has its own VAT rule. On a margin-scheme car every extra is part of the car price. An extra with its own VAT is sold with a separate order and invoice, as today.
+2. Each line has its own VAT rule. On a margin sale the car and its transfer belong to the margin. Every other extra keeps its own VAT rule and goes to the [extras invoice](#extras-invoice-of-a-margin-sale).
 3. An accessory reserves stock; fitting creates an internal order. Both costs count in the profit of the car.
 4. The same lines are used in offer, order, contract, invoice, credit note, accounting export and e-invoice.
 5. Existing sales stay valid. A sale with one price is one vehicle line.
 6. The NoVA line takes the result of the calculator or a typed amount. It is never computed silently.
 
-**Why a margin sale has no line with its own VAT.** `Invoice.tax_mode` is set per document. A margin invoice shows no VAT, freezes one margin VAT, and the export accepts one vehicle line plus a trade-in (`accounting-export-margin.ts`). So extras are printed as text below the vehicle, without their own amount. At the VAT rule ACP says in one sentence: "An extra with its own VAT, or money paid for the customer, needs a separate order."
+**Why two invoices.** `Invoice.tax_mode` is set per document. A margin invoice shows no VAT, freezes one margin VAT, and the export accepts one vehicle line plus a trade-in (`accounting-export-margin.ts`). A second invoice leaves all of this unchanged.
+
+**Why the extras are not in the car price (changed 2026-12-26).** The first version put them there.
+
+- The margin scheme taxes the difference between sales and purchase price of the item that was bought without VAT: [§ 25a (1) and (3) UStG](https://www.gesetze-im-internet.de/ustg_1980/__25a.html) (DE), [§ 24 (4) UStG 1994](https://www.jusline.at/gesetz/ustg/paragraf/24) (AT). A towbar from the parts store is not that item.
+- **Transfer stays with the car.** The sales price includes incidental expenses such as commission, packaging, transport and insurance that the dealer charges to the customer: [Directive 2006/112/EC, Article 312 (1)](https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02006L0112-20250101).
+- Existing dealer systems allow the margin scheme only for the car itself and invoice accessories with normal VAT. This is practice, not proof.
+- With a profit on the car both ways give the same VAT (case 5). With a car sold below its purchase price the first version could show too little VAT (case 27). The new way avoids this; the tax adviser confirms it.
+
+What the car already had when the dealer bought it is part of the car. Work that the dealer does without charging it is cost, not a line.
 
 ## VAT Rules of a Line
 
 | Rule | Meaning | Allowed for |
 |---|---|---|
-| `STANDARD` | VAT rate of the country: AT 20 %, DE 19 % | Standard sale, all types except NoVA |
+| `STANDARD` | VAT rate of the country: AT 20 %, DE 19 % | Standard sale: all types except NoVA. Margin sale: extras except transfer |
+| `IN_VEHICLE_PRICE` | Part of the price of a margin car; no own VAT, printed as text without an amount | Margin sale: transfer only |
 | `MARGIN_SCHEME` | Margin scheme; the VAT is frozen for the whole invoice as today, `tax_rate` stays empty | Margin sale, vehicle line only |
-| `IN_VEHICLE_PRICE` | Part of the price of a margin car; no own VAT | Margin sale, all extras |
-| `PASS_THROUGH` | Money paid in the customer's name; no VAT | Standard sale: registration fee, other |
+| `PASS_THROUGH` | Money paid in the customer's name; no VAT | Registration fee, other |
 | `NOVA` | Tax line without VAT | Standard sale, NoVA only |
 
-| Type | Default on a standard sale | Margin sale (fixed) |
+| Type | Default on a standard sale | Default on a margin sale |
 |---|---|---|
-| Vehicle | `STANDARD` | `MARGIN_SCHEME` |
-| Accessory, fitting, transfer, other | `STANDARD` | `IN_VEHICLE_PRICE` |
-| Registration fee | `STANDARD` | `IN_VEHICLE_PRICE` |
+| Vehicle | `STANDARD` | `MARGIN_SCHEME` (fixed) |
+| Accessory, fitting, other | `STANDARD` | `STANDARD`, on the extras invoice |
+| Transfer | `STANDARD` | `IN_VEHICLE_PRICE` (fixed) |
+| Registration fee | `STANDARD` | `STANDARD`, on the extras invoice |
 | NoVA | `NOVA` | Not offered |
 | Discount | Rule of its target line | Rule of its target line |
 
 - Every `PASS_THROUGH` needs a confirmation. It is in the audit log.
 - **Registration fee.** `PASS_THROUGH` is right only if the dealer collects and pays the amount in the name and for the account of the customer: [§ 10 (1) sentence 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html) (DE), [§ 4 (3) UStG 1994](https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10004873) (AT, seen only as a search excerpt of an older version). The user confirms this and enters the receipt number of the authority. The dealer's own service or a flat price is `STANDARD`. A mixed amount needs two lines.
-- **Seller waives the margin scheme:** the vehicle line and all `IN_VEHICLE_PRICE` lines become `STANDARD`. The page shows the new VAT before saving.
-- **Waiver taken back:** the vehicle line becomes `MARGIN_SCHEME` and `STANDARD` extras become `IN_VEHICLE_PRICE` after the same preview. Pass-through and NoVA lines must be removed first. Until slice B2 it is refused while the sale has more than the vehicle line.
+- **Seller waives the margin scheme:** the vehicle line and the transfer become `STANDARD`. Everything is then on one invoice. The page shows the new VAT before saving.
+- **Waiver taken back:** the vehicle line becomes `MARGIN_SCHEME` and the transfer `IN_VEHICLE_PRICE` after the same preview, and the other extras go to the extras invoice again. A NoVA line must be removed first. Until slice B2 it is refused while the sale has more than the vehicle line.
 
-**Assumption (AUT-4493):** an extra delivered together with a margin car shares the car's tax treatment. [§ 25a (3) UStG](https://www.gesetze-im-internet.de/ustg_1980/__25a.html) taxes the difference between sales and purchase price of the item. It says nothing about accessories, and no source that decides this case was found. That later costs never reduce the margin is already decided ([UStAE 25a.1 (8)](https://www.steuerschroeder.de/steuergesetze/ustae/25a.1), AUT-3568): the price of the extra raises the margin VAT, its cost does not lower it.
+**Assumption (AUT-4493):** an accessory, fitting or registration service sold together with a margin car is its own supply with normal VAT. The law texts read do not decide this case. That later costs never reduce the margin is already decided ([UStAE 25a.1 (8)](https://www.steuerschroeder.de/steuergesetze/ustae/25a.1), AUT-3568).
 
 ## Data Model
 
@@ -81,12 +91,12 @@ New table `vehicle_sale_lines` with tenant and site:
 
 **`sale_price` stays and keeps its meaning:** the full price of the supply that is taxed with the car. The server calculates it:
 
-- Margin sale: vehicle + `IN_VEHICLE_PRICE` lines − discounts.
+- Margin sale: vehicle and transfer − their discounts. The other extras are not in it.
 - Standard sale: all `STANDARD` lines − discounts. A discount line itself is not one of these lines.
 
 Pass-through money and NoVA cannot be the target of a discount, because the discount would then lower the taxed price of the car. The server refuses it. A line that has a discount cannot become `PASS_THROUGH` until the discount is removed. Deleting a line also deletes its discounts; the page says so before.
 
-Margin VAT, trade-in limit and ledger therefore work as before. A new field `total_gross` holds the sum of all lines and is what offer and contract show.
+Margin VAT, trade-in limit and ledger therefore work as before. On a margin sale the trade-in value is at most the car price, also when there are extras. A new field `total_gross` holds the sum of all lines and is what offer and contract show.
 
 **Writing the price.** Today the web app sends `sale_price` with every automatic save. New rules:
 
@@ -101,14 +111,14 @@ Margin VAT, trade-in limit and ledger therefore work as before. A new field `tot
 
 ## Totals and Invoice
 
-- On a standard invoice every line is an invoice item. A discount uses the existing line discount of its target and is printed below it. There is no negative line, so partial credits keep working.
+- On a standard invoice, also on the extras invoice, every line is an invoice item. A discount uses the existing line discount of its target and is printed below it. There is no negative line, so partial credits keep working.
 - `line_discount_value` is **net**. A gross discount is converted per target line, rounded half up: 500.00 at 19 % is 420.17.
 - **The agreed gross total always wins.** The existing rounding amount is calculated from the net discount. That is not enough: 340.00 at 19 % becomes 285.71 net, which is 339.99 gross, and the invoice would be 0.01 too high. The rounding must therefore use the agreed gross discount. Slice B1 changes this for lines that have one; other invoices stay as they are. For this, `invoice_items` gets the optional field `line_discount_gross`. It is written only for a gross discount from a vehicle sale and is passed to both places that calculate the rounding: the invoice totals and the snapshot. A test proves that both give the same total.
 - VAT is calculated per rate on the document, as on other invoices. `PASS_THROUGH` and `NOVA` are in the total but in no VAT base.
 - The amount due is `total_gross` less trade-in and deposit. Today it is calculated from `sale_price`. A trade-in is accepted on standard and margin sales and only lowers the open amount. It is refused only where the buyer needs a structured e-invoice; see [stock trading](vehicle-stock-trading.md#trade-in-on-the-sale-invoice-phase-b-aut-443).
 - A discount cannot be higher than its target line. The limit per role comes with AUT-4504.
 
-**Profit** = net `STANDARD` lines, or the margin sale price less margin VAT, minus the cost of the car. `PASS_THROUGH` and `NOVA` are never proceeds.
+**Profit** = net `STANDARD` lines, plus on a margin sale the car price less margin VAT, minus the cost of the car. `PASS_THROUGH` and `NOVA` are never proceeds.
 
 **Reports.** `Invoice.total_net` contains NoVA and pass-through money. All of these must leave it out, for invoices, credit notes and reversed credit notes:
 
@@ -116,7 +126,12 @@ Margin VAT, trade-in limit and ledger therefore work as before. A new field `tot
 - dashboard (`dashboard-revenue.service.ts`) and weekly report, which use the same calculation;
 - margin report: rows, totals, average, sellers and CSV.
 
-Slice B3 does this for pass-through money, slice B4 for NoVA.
+Slice B2 does two things for margin sales:
+
+- **Revenue report and dashboard:** the extras invoice counts as revenue of vehicle sales, not as "other".
+- **Margin report:** the cost of the car already contains the accessories. So the row of the sale adds the net extras, less their credit notes and without money that is not revenue. The margin VAT comes from the car invoice only.
+
+Slice B3 leaves out pass-through money, slice B4 NoVA.
 
 ## NoVA Line
 
@@ -155,22 +170,22 @@ Parts reservations need a line of a workshop order (`PartsReservation.workshop_t
 |---|---|
 | Offer (AUT-4432) | All lines and the total. NoVA in state "check" is marked "not final" |
 | Vehicle order | The same lines. On receipt they are copied to the sale with a link |
-| Contract (AUT-3587, AUT-4364) | From slice B6: all lines, total, trade-in, deposit, rest. Extras inside a margin price without an own amount. Until then see below |
-| Invoice | Standard: all lines. Margin: one amount, extras as text |
+| Contract (AUT-3587, AUT-4364) | From slice B6: all lines, total, trade-in, deposit, rest. On a margin sale the car without VAT and with the legal note, the extras with their VAT. Until then see below |
+| Invoice | Standard: all lines. Margin: car invoice and extras invoice |
 | Credit note | Existing rules, per line |
 | Accounting export | See below |
 | E-invoice | See below |
 
-**Contract before slice B6.** The contract prints only `sale_price`. ACP refuses to create it when `total_gross` differs from `sale_price`, that is with a NoVA or pass-through line, and says why. With other extras the price is right, but the extras are not listed; the page says so.
+**Contract before slice B6.** The contract prints only `sale_price`. ACP refuses to create it when `total_gross` differs from `sale_price`, that is with a NoVA or pass-through line or with an extras invoice on a margin sale, and says why. With extras on a standard sale, or a transfer on a margin sale, the price is right, but these lines are not listed; the page says so.
 
-**Accounting export.** Each line type gets an account through the revenue groups. New settings without a default: group for standard vehicle sales, accessories, transfer; account for pass-through money; account for NoVA. The last two are not revenue. Today the Austrian formats refuse a line with 0 % VAT (`UNSUPPORTED_EXPORT_TAX_MODE`). NoVA and pass-through need their own posting without a tax code, not a "0 % sale". A missing account is reported by the readiness check with its name. The margin invoice is exported as today.
+**Accounting export.** Each line type gets an account through the revenue groups. New settings without a default: group for standard vehicle sales, accessories, transfer; account for pass-through money; account for NoVA. The last two are not revenue. Today the Austrian formats refuse a line with 0 % VAT (`UNSUPPORTED_EXPORT_TAX_MODE`). NoVA and pass-through need their own posting without a tax code, not a "0 % sale". A missing account is reported by the readiness check with its name. The margin invoice is exported as today; the extras invoice like every standard invoice.
 
-**E-invoice.** EN 16931 does not allow the VAT category "not subject to VAT" together with other categories in one invoice ([BR-O-11](https://docs.peppol.eu/tdd/sk/tdd-sk/trn-tdd/businessrule/BR-O-11/)). A standard sale with a pass-through line would break this rule. Until slice B8, a sale that must be a structured invoice refuses pass-through and NoVA lines with a clear message. A margin invoice stays blocked there, as today.
+**E-invoice.** EN 16931 does not allow the VAT category "not subject to VAT" together with other categories in one invoice ([BR-O-11](https://docs.peppol.eu/tdd/sk/tdd-sk/trn-tdd/businessrule/BR-O-11/)). A standard sale with a pass-through line would break this rule. Until slice B8, a sale that must be a structured invoice refuses pass-through and NoVA lines with a clear message. A margin invoice stays blocked there, as today. The whole margin sale is then refused, also its extras.
 
 ## Screens
 
 - The sale page gets a table "Positionen" below the car. The price field stays as the first row. A simple sale needs no extra click.
-- "+ Position" offers the types. The VAT rule is shown as text, for example "im Fahrzeugpreis enthalten".
+- "+ Position" offers the types. The VAT rule is shown as text, for example "20 % USt., eigene Rechnung".
 - At the bottom: total, VAT, trade-in, deposit, rest. Users with cost rights also see cost and profit.
 
 ## Roles
@@ -186,7 +201,7 @@ Parts reservations need a line of a workshop order (`PartsReservation.workshop_t
 
 - **Second vehicle line, or none:** refused.
 - **Two users edit:** the confirm step compares the lines as it compares the price today. A difference stops the invoice.
-- **Car sold below purchase price:** margin VAT 0.00. The extras are part of the price that is compared.
+- **Car sold below purchase price:** margin VAT 0.00. The extras keep their own VAT.
 - **VAT rate differs from the site's rate:** not supported.
 - **Reversed sale, car sold again:** the new sale starts with the vehicle line only. Fitted parts are already in the cost.
 - **Discount on several lines:** one discount line per target.
@@ -196,19 +211,42 @@ Parts reservations need a line of a workshop order (`PartsReservation.workshop_t
 | Slice | Content | Needs |
 |---|---|---|
 | B1 | Table, editor, price rules, standard sale with vehicle, accessory (free text), labour, transfer, discount, other; invoice, credit note, export; contract check | – |
-| B2 | Margin sale: extras in the car price, printed as text; waiver in both directions | B1 |
-| B3 | Pass-through and registration fee with own account; left out of all revenue reports | B1 |
+| B2 | Margin sale: extras invoice in the same step; take-back and credit; waiver in both directions | B1 |
+| B3 | Pass-through and registration fee with own account; left out of all revenue reports | B1; on margin sales also B2 |
 | B4 | NoVA line with calculator, "check" state, own account; left out of all revenue reports | B3 |
 | B5 | Accessory from the parts store, reservation, internal order also for new and demo cars, cost | B1, A0 of the [vehicle order](vehicle-order.md) |
-| B6 | Lines in offer and contract | B1, AUT-4432, AUT-3587, AUT-4364 |
+| B6 | Lines in offer and contract | B1, B2, AUT-4432, AUT-3587, AUT-4364 |
 | B7 | Lines on the vehicle order, copy on receipt | B1, A5 of the vehicle order |
 | B8 | E-invoice mapping | B4, AUT-4293 |
 
-Until its slice is done, a line type is not offered. A sale with one price works at every point. The registration fee comes with B3 on standard sales and with B2 on margin sales.
+Until its slice is done, a line type is not offered. A sale with one price works at every point. The registration fee comes with B3 on both kinds of sale.
 
-## Later: Extras Invoice
+## Extras Invoice of a Margin Sale
 
-Not in version 1. An extra with its own VAT, pass-through money or NoVA on a margin car could go to a second invoice that is issued in the same step. Such an invoice needs its own link to the sale, because `Invoice.vehicle_sale_id` is unique. Every reader of `vehicle_sale_id` must then be extended: ownership resolver, commit of the invoice snapshot, reports, take-back, margin report and MCP. Whether such a second invoice is accepted for tax is open.
+Slice B2. The salesperson issues once; ACP creates two invoices in **one** transaction. If one fails, none is issued.
+
+| | Car invoice | Extras invoice |
+|---|---|---|
+| Content | Vehicle, transfer (as text), their discounts | All other lines and their discounts |
+| Tax mode | Margin scheme, legal note, no VAT shown | Standard, VAT per line |
+| Link | `vehicle_sale_id` as today | New optional field `extras_vehicle_sale_id`, unique per sale among invoices with an empty `fully_credited_at` |
+| Vehicle | As today | `vehicle_id` is set too, so it appears in the history of the car |
+| Trade-in, reservation deposit | Yes | No |
+
+- Both have their own number from the same series, the same customer and date of supply. Each names the number of the other one. For this, both numbers are assigned first, car then extras, in the same transaction; then both snapshots are built.
+- `fully_credited_at` is written only for workshop orders today. Slice B2 sets it on an extras invoice that is credited in full, and clears it when that credit note is reversed. The reversal is refused if a new extras invoice exists.
+- A sale with only the car, or the car and its transfer, creates only the car invoice. If all extras together are 0.00, there is no extras invoice either; they are printed as text on the car invoice. An extras invoice with only pass-through lines is allowed.
+- Limits that depend on the amount of an invoice, such as the UID of a business customer in Austria, are checked per invoice.
+- A free-text extra uses the revenue group of its line type.
+- **Buyer who needs a structured e-invoice:** the margin invoice is refused, as today, and so is the whole step. No extras invoice is created.
+- **Preview** shows both documents, the total, and one amount to pay.
+- **Payment** is recorded per invoice, as today. The page offers both together. A deposit that is higher than the car invoice leaves a customer credit; ACP offers it for the extras invoice.
+- **Take-back of the sale:** as today it needs the full credit note of the car invoice, and depends only on that one. When the car invoice is credited in full, the same dialog offers a credit note for the extras. The user can untick lines the customer keeps. The credit note of the extras can be reversed later, independent of the car.
+- **Only an extra comes back:** normal partial credit note of the extras invoice. The car invoice does not change.
+- **Correct and issue again:** the extras invoice can be credited in full and issued again with slice B2. For the car invoice this needs AUT-4484, which must also change the unique key on `vehicle_sale_id`.
+- `vehicle_sale_id` keeps its meaning: the invoice of the car. These places know only this field and must also accept `extras_vehicle_sale_id`: source check when the snapshot is stored, ownership and row lock, comparison of the stored context, revenue source in report and dashboard, profit in the preview and on the sale page, invoice links on the sale and on credit notes. Customer erasure and MCP read invoices by customer; a test proves that they see both.
+- The delivery list and the handover of a sold car (AUT-4510) show the open amount of both invoices.
+- Not on a margin sale: a NoVA line. It stays refused with a message until the tax point is answered.
 
 ## Acceptance Cases
 
@@ -218,12 +256,12 @@ Not in version 1. An extra with its own VAT, pass-through money or NoVA on a mar
 | 2 | DE new car 30,000.00, accessory 595.00, fitting 119.00, discount 500.00 | Discount 420.17 net. Total 30,214.00; net 25,389.91; VAT 4,824.08; rounding 0.01; one invoice |
 | 3 | Case 2, accessory credited | Credit note 595.00 with 95.00 VAT; rest unchanged |
 | 4 | DE car 30,000.00, discount 340.00 | Total 29,660.00, not 29,660.01; net 24,924.37; VAT 4,735.63; rounding 0.00 |
-| 5 | AT margin car, purchase 10,000.00, car 14,400.00, towbar 600.00 | One invoice 15,000.00 without VAT; margin VAT 833.33; towbar as text |
-| 6 | Case 5, cost of part 300.00 and labour 100.00 | Margin VAT still 833.33; profit 3,766.67 |
-| 7 | Case 5 with discount 500.00 on the car | Invoice 14,500.00; margin VAT 750.00 |
-| 8 | Case 5, line with rule `STANDARD`, `PASS_THROUGH` or `NOVA` | Not offered; the API refuses it; the page points to a separate order |
-| 9 | Case 5, margin scheme waived | Towbar `STANDARD`; 15,000.00 with 2,500.00 VAT |
-| 10 | Case 9, waiver taken back | Preview, then as case 5 again. With a pass-through line: refused until it is removed |
+| 5 | AT margin car, purchase 10,000.00, car 14,400.00, towbar 600.00 | Two invoices in one step: car 14,400.00 without VAT, margin VAT 733.33; extras 600.00 with 100.00 VAT. Total 15,000.00 |
+| 6 | Case 5, cost of part 300.00 and labour 100.00 | Margin VAT still 733.33; profit 3,766.67 |
+| 7 | Case 5 with discount 500.00 on the car | Car invoice 13,900.00, margin VAT 650.00; extras invoice unchanged |
+| 8 | Case 5 with a NoVA line | Not offered; the API refuses it with a message |
+| 9 | Case 5, margin scheme waived | One invoice 15,000.00 with 2,500.00 VAT |
+| 10 | Case 9, waiver taken back | Preview, then as case 5 again. With a NoVA line: refused until it is removed |
 | 11 | Sale with two lines, an old tab saves with `sale_price` | 409, nothing changed |
 | 12 | Sale with one line, patch with `sale_price` 14,000.00 | Vehicle line and `sale_price` 14,000.00 |
 | 13 | Trade-in 5,000.00 and a line change that brings `sale_price` to 4,900.00 | Refused |
@@ -240,6 +278,19 @@ Not in version 1. An extra with its own VAT, pass-through money or NoVA on a mar
 | 24 | NoVA account missing | Readiness check names the setting; nothing is exported as 0 % revenue |
 | 25 | Discount with a NoVA or pass-through line as target | Refused |
 | 26 | Line with a discount is changed to `PASS_THROUGH` | Refused until the discount is removed |
+| 27 | AT margin car bought for 10,000.00, sold for 9,500.00, towbar 600.00 | Margin VAT 0.00; extras invoice with 100.00 VAT |
+| 28 | Case 5, the extras invoice cannot be issued | No invoice at all, no number used |
+| 29 | Case 5, two users issue at the same time | One pair of invoices |
+| 30 | Case 5, only the towbar is credited | Credit note 600.00 with 100.00 VAT; car invoice and margin VAT unchanged |
+| 31 | Case 5, sale taken back, customer keeps the towbar | Credit note for the car; extras invoice stays |
+| 32 | Case 5, car paid, extras open | Sale shows 600.00 open |
+| 33 | Case 5 with registration fee 30.00 as pass-through, after slice B3 | Extras invoice 630.00 with 100.00 VAT; not revenue: 30.00 |
+| 34 | Case 5 in the revenue report and dashboard | Car as today, extras 500.00 net, both under vehicle sales; nothing counted twice |
+| 35 | Case 5 with transfer 120.00 | Car invoice 14,520.00, transfer as text, margin VAT 753.33; extras invoice 600.00 |
+| 36 | Case 6 in the margin report | Profit 3,766.67, the same as on the sale; after credit of the towbar 3,266.67 |
+| 37 | Case 5, deposit 14,900.00 received before | Car invoice paid, 500.00 customer credit offered for the extras invoice, 100.00 open |
+| 38 | Case 5, towbar given away for 0.00 | One invoice, towbar as text |
+| 39 | Extras invoice credited in full, new one issued, then the first credit note reversed | New invoice allowed; reversal refused |
 
 ## Open Source Check
 
@@ -258,17 +309,17 @@ Read on 2026-12-25: repository pages, file lists and licences. Nothing was insta
 
 These belong in AUT-4493 and block nothing.
 
-1. Extra delivered with a margin car: part of the car price, or its own supply? Does it matter whether it is fitted?
+1. Extra delivered with a margin car: ACP treats it as its own supply with normal VAT on a second invoice. Is this right, also when it is fitted? The transfer stays in the car price (Article 312 of the VAT directive). Does the dealer's own registration service belong there too?
 2. Registration fee: when is it pass-through money, and which proof is needed?
 3. NoVA on the invoice: is a line outside the VAT base right, as C-433/09 says? Do accessories, fitting and transfer belong to the base of the NoVA? ACP proposes accessories as part of it, but not fitting and transfer. The calculator spec cites § 5 (3) NoVAG for "not in the VAT base", but the paragraph does not say this.
 4. A margin car on which NoVA is due: how is it shown? Version 1 has no NoVA line there.
 5. NoVA when a sale is taken back.
 6. VAT category for NoVA and pass-through money in an e-invoice.
-7. For later: is a second invoice for extras of a margin car accepted?
+7. May car and extras of a margin sale also be on one invoice?
 
 ## Out of Scope
 
-Extras invoice (see above), several cars on one sale, financing and insurance products, warranty products of third parties, packages with their own price logic, sales to other EU countries, NoVA filing, automatic prices for fitting.
+Car and extras of a margin sale on one invoice, several cars on one sale, financing and insurance products, warranty products of third parties, packages with their own price logic, sales to other EU countries, NoVA filing, automatic prices for fitting.
 
 ## Linear Tracking
 

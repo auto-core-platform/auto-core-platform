@@ -49,6 +49,8 @@ import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAct
 import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseOpeningSection } from './PurchaseOpeningSection'
 import { PurchaseTaxSection } from './PurchaseTaxSection'
+import { PurchaseContractSection } from './PurchaseContractSection'
+import { SignedCopyWarning } from './PurchaseContractSignedCopy'
 import { usePurchaseTaxState } from './use-purchase-tax-state'
 import {
   clearedSellerTaxAnswer,
@@ -196,7 +198,7 @@ export default function VehiclePurchasePage() {
   const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
-  const { receive, stockWarning, dismissStockWarning } = useReceiveWithStockDiff(purchaseId, learnFromError)
+  const { receive, stockWarning, dismissStockWarning, signedCopyMissing } = useReceiveWithStockDiff(purchaseId, learnFromError, existing)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [priceError, setPriceError] = useState<string | null>(null)
   const lastSavedSerialized = useRef<string | null>(null)
@@ -257,8 +259,9 @@ export default function VehiclePurchasePage() {
     isDraft,
     !payload || Boolean(vinInStockId),
   )
-  const { leaveGuard, receiveSaved } = usePurchaseLeaveAndReceive({
+  const { leaveGuard, receiveSaved, flush, failureReason, declarations } = usePurchaseLeaveAndReceive({
     autosave,
+    purchase: existing,
     receive,
     complete: Boolean(payload),
     form,
@@ -332,6 +335,7 @@ export default function VehiclePurchasePage() {
       />
 
       <PurchaseMissingHint hint={missingHint} />
+      <SignedCopyWarning show={signedCopyMissing} />
 
       <PurchaseOpeningSection purchase={existing} />
 
@@ -471,9 +475,10 @@ export default function VehiclePurchasePage() {
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
         />
       </div>
+      <PurchaseContractSection purchase={existing} settle={flush} declarations={declarations} />
       <PurchaseLeaveDialog
         open={leaveGuard.dialogOpen}
-        reason={autosave.failureReason}
+        reason={failureReason}
         onCancel={leaveGuard.cancel}
         onDiscard={leaveGuard.discard}
       />

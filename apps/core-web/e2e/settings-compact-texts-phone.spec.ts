@@ -44,6 +44,7 @@ const documentBranding = {
 async function mockEmptyLaborLists(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/labor/operations'), (route) => route.fulfill(json(createMockListResponse([]))))
   await page.route(AutoCorePage.apiRouteMatcher('/api/labor/price-groups'), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/parts-price-groups'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/labor/packages'), (route) => route.fulfill(json({ items: [], nextCursor: null })))
 }
 

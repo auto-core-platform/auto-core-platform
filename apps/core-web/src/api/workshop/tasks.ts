@@ -5,6 +5,7 @@ import { i18n } from '@/lib/i18n'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { fetchWithAuth } from '../client'
 import type { CostBearer, WorkshopLineItemType, WorkshopOrder, WorkshopTaskStatus } from '../types'
+import type { components } from '../generated/openapi'
 import { VEHICLE_NOTICES_QUERY_ROOT } from '../vehicle-notice-query-root'
 import { workshopKeys } from './keys'
 import { normalizeOrder } from './normalize-order'
@@ -161,6 +162,8 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   standardFeeId?: string
   taxRate?: number
   taxReason?: string | null
+  lineDiscountPercent?: number
+  priceSource?: components['schemas']['PriceSource']
 }
 
 export const useReplaceWorkshopTaskLineItems = () => {

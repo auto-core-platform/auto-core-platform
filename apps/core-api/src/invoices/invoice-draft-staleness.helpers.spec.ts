@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import {
   diffDraftLines,
   executeRegenerateDraftInvoice,
+  withDraftDiscount,
 } from './invoice-draft-staleness.helpers.js';
 
 const item = (id: string | null, description: string, unit = 100) => ({
@@ -40,6 +41,122 @@ describe('diffDraftLines', () => {
       removed: ['Old part'],
       changed: ['Labor'],
     });
+  });
+});
+
+describe('diffDraftLines line discount (AUT-4354)', () => {
+  const discount = (value: number) => ({
+    line_discount_type: 'PERCENTAGE' as const,
+    line_discount_value: value,
+  });
+  const changed = (draft: object, order: object) =>
+    diffDraftLines(
+      [{ ...item('a', 'Part'), ...draft }],
+      [{ ...line('a', 'Part'), ...order }],
+    ).changed;
+
+  it('keeps a discount set on the draft when the order line has none (AUT-4046)', () => {
+    expect(changed(discount(10), {})).toEqual([]);
+  });
+
+  it('is stale when the order line has another discount', () => {
+    expect(changed({}, discount(10))).toEqual(['Part']);
+    expect(changed(discount(5), discount(10))).toEqual(['Part']);
+  });
+
+  const overridden = (value: number | null, order: number) => ({
+    line_discount_type: value === null ? null : ('PERCENTAGE' as const),
+    line_discount_value: value,
+    discount_overridden: true,
+    order_discount_type: 'PERCENTAGE' as const,
+    order_discount_value: order,
+  });
+
+  it.each([15, null])(
+    'can be issued after the discount was changed to %s at checkout',
+    (value) => {
+      expect(changed(overridden(value, 10), discount(10))).toEqual([]);
+    },
+  );
+
+  it('is stale when the order discount changes after the draft was edited', () => {
+    expect(changed(overridden(15, 10), discount(20))).toEqual(['Part']);
+  });
+
+  it('is stale when the discount was removed on the order line', () => {
+    expect(changed(discount(10), discount(0))).toEqual(['Part']);
+    expect(changed({}, discount(0))).toEqual([]);
+  });
+});
+
+describe('withDraftDiscount (AUT-4354)', () => {
+  const orderLine = {
+    ...line('a', 'Part'),
+    line_discount_type: 'PERCENTAGE' as const,
+    line_discount_value: 10,
+    price_source: 'GROUP_RULE' as const,
+  };
+  const previous = (value: number | null) => ({
+    ...item('a', 'Part'),
+    line_discount_type: value === null ? null : ('PERCENTAGE' as const),
+    line_discount_value: value,
+    discount_overridden: true,
+    order_discount_type: 'PERCENTAGE' as const,
+    order_discount_value: 10,
+  });
+
+  it.each([15, null])('keeps the checkout entry %s on regenerate', (value) => {
+    expect(withDraftDiscount(orderLine, previous(value))).toMatchObject({
+      line_discount_value: value,
+      discount_overridden: true,
+      order_discount_value: 10,
+      price_source: 'MANUAL',
+    });
+  });
+
+  // A removed discount is 0 % on the workshop line and none on the draft.
+  it.each([
+    ['was removed before the draft was made', null],
+    ['was removed after the draft was edited', 10],
+  ])(
+    'keeps the checkout entry when the order discount %s',
+    (_case, recorded) => {
+      const removed = { ...orderLine, line_discount_value: 0 };
+      const draft = {
+        ...previous(5),
+        order_discount_type: recorded ? ('PERCENTAGE' as const) : null,
+        order_discount_value: recorded,
+      };
+
+      const regenerated = withDraftDiscount(removed, draft);
+
+      expect(regenerated).toMatchObject({
+        line_discount_value: 5,
+        discount_overridden: true,
+        order_discount_type: null,
+      });
+      // The regenerated draft can be issued: it no longer counts as changed.
+      const stored = {
+        ...item('a', 'Part'),
+        line_discount_type: 'PERCENTAGE' as const,
+        line_discount_value: 5,
+        discount_overridden: true,
+        order_discount_type: regenerated.order_discount_type,
+        order_discount_value: regenerated.order_discount_value,
+      };
+      expect(diffDraftLines([stored], [removed]).changed).toEqual([]);
+    },
+  );
+
+  it('takes the removal over a discount nobody changed on the draft', () => {
+    const removed = { ...orderLine, line_discount_value: 0 };
+    const untouched = { ...previous(10), discount_overridden: false };
+    expect(withDraftDiscount(removed, untouched)).toBe(removed);
+  });
+
+  it('takes the order discount once it changed on the order', () => {
+    const changed = { ...orderLine, line_discount_value: 20 };
+    expect(withDraftDiscount(changed, previous(15))).toBe(changed);
   });
 });
 

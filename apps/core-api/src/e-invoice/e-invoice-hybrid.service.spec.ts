@@ -38,14 +38,17 @@ describe('EInvoiceHybridService', () => {
     else process.env.SECRET_ENCRYPTION_KEY = previousKey;
   });
 
-  /** A credit note whose render ends in `failure`. The prisma fake offers no brand profile. */
+  /** A document whose render ends in `failure`: a credit note, or an invoice. The fake offers no brand profile. */
   function setUp(options: {
     branding?: object;
     storedLogo?: () => Promise<Buffer>;
     failure?: Error;
     xmlSha256?: string;
+    invoiceSnapshot?: object;
   }) {
-    const snapshot = creditSnapshot(options.branding);
+    const invoiceId = options.invoiceSnapshot ? 'invoice-1' : null;
+    const snapshot =
+      options.invoiceSnapshot ?? creditSnapshot(options.branding);
     const updateMany = jest.fn<(args: unknown) => Promise<unknown>>();
     const render = jest
       .fn<InvoicePdfRenderer['render']>()
@@ -53,8 +56,8 @@ describe('EInvoiceHybridService', () => {
     const document = {
       id: 'document-1',
       profile_code: 'ZUGFERD_EN16931',
-      invoice_id: null,
-      credit_note_id: 'note-1',
+      invoice_id: invoiceId,
+      credit_note_id: invoiceId ? null : 'note-1',
       snapshot_sha256: hashInvoiceSnapshot(snapshot),
       xml_sha256: options.xmlSha256 ?? sha(XML),
       artifacts: [],
@@ -75,6 +78,14 @@ describe('EInvoiceHybridService', () => {
       eInvoiceDocument: { findFirst: async () => document },
       eInvoiceDispatch: { updateMany },
       client: {
+        invoice: {
+          findFirstOrThrow: async () => ({ id: invoiceId, snapshot }),
+          findFirst: async () => ({
+            id: invoiceId,
+            invoice_number: 'RE-1',
+            snapshot,
+          }),
+        },
         creditNote: {
           findFirstOrThrow: async () => ({
             id: 'note-1',
@@ -148,6 +159,51 @@ describe('EInvoiceHybridService', () => {
     await expect(build()).rejects.toThrow();
 
     expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('prints the parts discount in the PDF even if the invoice hides it, as the XML does (AUT-4354)', async () => {
+    const snapshot = {
+      schema_version: 2,
+      document_kind: 'INVOICE',
+      site_id: 'site-1',
+      legal_entity_id: 'le-1',
+      currency: 'EUR',
+      seller: { name: 'E2E GmbH' },
+      customer: {},
+      date: '2026-09-20',
+      due_date: '2026-10-04',
+      items: [
+        {
+          description: 'Brake pad',
+          quantity: '100.000',
+          unit_price: '10.33',
+          tax_rate: '19.00',
+          line_discount_type: 'PERCENTAGE',
+          line_discount_value: '15.00',
+          net: '878.05',
+          tax: '166.83',
+          gross: '1044.88',
+        },
+      ],
+      tax_breakdown: [],
+      total_net: '878.05',
+      total_tax: '166.83',
+      total_gross: '1044.88',
+      notes: null,
+      tax_mode: 'STANDARD',
+      snapshot_created_at: '2026-09-20T12:00:00.000Z',
+      hide_parts_discount: true,
+    };
+    const { build, render } = setUp({ invoiceSnapshot: snapshot });
+
+    await expect(build()).rejects.toThrow('stop after render');
+
+    const [, rendered] = render.mock.calls[0];
+    expect(rendered.items[0]).toMatchObject({
+      unit_price: '10.33',
+      line_discount_type: 'PERCENTAGE',
+      line_discount_value: '15.00',
+    });
   });
 
   it('renders a credit note without a frozen letterhead neutrally', async () => {

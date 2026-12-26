@@ -13,6 +13,9 @@ import { KaufvertragPdfRenderer } from './kaufvertrag/kaufvertrag-pdf.renderer.j
 import { KaufvertragPdfArchiveService } from './kaufvertrag/kaufvertrag-pdf.archive.service.js';
 import { KaufvertragPdfSnapshotService } from './kaufvertrag/kaufvertrag-pdf.snapshot.service.js';
 import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.service.js';
+import { AnkaufvertragArchiveService } from './ankaufvertrag/ankaufvertrag-archive.service.js';
+import { AnkaufvertragController } from './ankaufvertrag/ankaufvertrag.controller.js';
+import { AnkaufvertragService } from './ankaufvertrag/ankaufvertrag.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
@@ -68,6 +71,7 @@ import {
   ],
   controllers: [
     VehiclePurchaseController,
+    AnkaufvertragController,
     VehiclePayableController,
     VehicleSaleController,
     VehicleStockController,
@@ -97,6 +101,8 @@ import {
     KaufvertragPdfSnapshotService,
     KaufvertragPdfArchiveService,
     VehicleSaleKaufvertragPdfService,
+    AnkaufvertragArchiveService,
+    AnkaufvertragService,
     VehicleStockQueryService,
     GewaehrleistungDueCursorListService,
     GewaehrleistungDueListReadService,

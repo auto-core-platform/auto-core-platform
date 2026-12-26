@@ -762,6 +762,9 @@ export function useCreateVehiclePurchase() {
   })
 }
 
+/** The contract card compares its newest version with the purchase, so every purchase change reloads it (AUT-4509). */
+export const purchaseContractKey = (purchaseId: string) => ['vehicle-purchase-contract', purchaseId] as const
+
 export function useUpdateVehiclePurchase() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -777,6 +780,7 @@ export function useUpdateVehiclePurchase() {
     },
     onSuccess: (purchase) => {
       queryClient.setQueryData(vehicleStockKeys.purchase(purchase.id), purchase)
+      void queryClient.invalidateQueries({ queryKey: purchaseContractKey(purchase.id) })
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })
@@ -839,7 +843,8 @@ export function useConfirmVehiclePurchaseTax() {
       if (!response.ok) await parseError(response, 'Failed to save the tax case')
       return response.json() as Promise<VehiclePurchase>
     },
-    onSuccess: () => {
+    onSuccess: (_purchase, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: purchaseContractKey(id) })
       void queryClient.invalidateQueries({ queryKey: vehicleStockKeys.all })
     },
   })

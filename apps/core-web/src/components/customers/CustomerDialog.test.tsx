@@ -23,6 +23,7 @@ vi.mock('react-router-dom', async () => {
 })
 
 vi.mock('@/api/customers')
+vi.mock('@/api/parts-pricing', () => ({ usePartsPriceGroups: () => ({ data: [] }) }))
 vi.mock('@/api/labor', () => ({
   useLaborPriceGroups: () => ({ data: [] }),
 }))
