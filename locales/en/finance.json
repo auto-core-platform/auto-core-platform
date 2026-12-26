@@ -1403,6 +1403,16 @@
       "complaintTitle": "Billed goods not delivered",
       "openComplaint": "Open complaint",
       "chooseComplaint": "Choose the complaint"
+    },
+    "costType": {
+      "label": "Cost type",
+      "none": "No cost type",
+      "PARTS": "Spare parts",
+      "FREIGHT": "Freight",
+      "RENT": "Rent",
+      "ENERGY": "Energy",
+      "EXTERNAL_SERVICE": "External service",
+      "OTHER": "Other"
     }
   },
   "vendors": {
@@ -1610,6 +1620,12 @@
         "loadFailed": "New values not loaded. Reload the page.",
         "mergedHint": "Merged. Check and save again.",
         "noChanges": "No changes"
+      },
+      "costType": {
+        "title": "Default cost type",
+        "save": "Save",
+        "saved": "Cost type saved",
+        "saveFailed": "Cost type not saved"
       }
     },
     "dialog": {

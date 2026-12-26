@@ -27,6 +27,11 @@
     "de": "Diese Kostenbuchung ist bereits storniert.",
     "public": true
   },
+  "VEHICLE_COST_EARLIER_PURCHASE": {
+    "en": "This cost belongs to an earlier purchase and cannot be cancelled.",
+    "de": "Diese Kosten gehören zu einem früheren Ankauf und sind nicht stornierbar.",
+    "public": true
+  },
   "VEHICLE_COST_ENTRY_NOT_FOUND": {
     "en": "Vehicle cost entry not found.",
     "de": "Die Kostenbuchung wurde nicht gefunden.",
@@ -713,6 +718,36 @@
   "VEHICLE_SALE_FINANCING_TRADE_IN_SELLER": {
     "en": "Remove the trade-in first.",
     "de": "Zuerst die Inzahlungnahme entfernen.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_CARRIER_NOT_FOUND": {
+    "en": "Carrier not found.",
+    "de": "Frachtführer nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_CHECK_NOT_FOUND": {
+    "en": "Arrival check not found.",
+    "de": "Ankunftsprüfung nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_REPAIR_ORDER_INVALID": {
+    "en": "This is not a preparation order of this car.",
+    "de": "Das ist kein Aufbereitungsauftrag dieses Fahrzeugs.",
+    "public": true
+  },
+  "VEHICLE_ARRIVAL_VEHICLE_NOT_FOUND": {
+    "en": "This car is not in stock at this site.",
+    "de": "Dieses Fahrzeug ist nicht im Bestand dieses Standorts.",
+    "public": true
+  },
+  "VEHICLE_TRANSPORT_CLAIM_NOT_FOUND": {
+    "en": "Claim not found.",
+    "de": "Reklamation nicht gefunden.",
+    "public": true
+  },
+  "VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS": {
+    "en": "The refund of this claim is already recorded.",
+    "de": "Die Erstattung dieser Reklamation ist schon erfasst.",
     "public": true
   },
   "VEHICLE_TRADE_IN_ACTUAL_VALUE_INVALID": {

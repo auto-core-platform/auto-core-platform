@@ -35,6 +35,10 @@ export interface AdminPushEvent {
   payload?: Prisma.InputJsonObject;
 }
 
+export interface UserPushEvent extends AdminPushEvent {
+  userId: string;
+}
+
 /** Writes the PUSH rows of an order event and wakes the worker for them after the commit (ADR-0033 §2). */
 @Injectable()
 export class PushNotifierService {
@@ -105,6 +109,33 @@ export class PushNotifierService {
         sourceEntityId: event.sourceEntityId,
         payload: event.payload,
       })),
+      now,
+    );
+    return written.filter((row) => row.created).map((row) => row.id);
+  }
+
+  /** One PUSH row for one staff user (AUT-4603), in the caller's transaction. Returns the new rows. */
+  async enqueueUserInTx(
+    tx: Prisma.TransactionClient,
+    event: UserPushEvent,
+    now: Date = new Date(),
+  ): Promise<string[]> {
+    const written = await this.outbox.enqueueInternalManyInTx(
+      tx,
+      [
+        {
+          tenantId: event.tenantId,
+          eventType: event.eventType,
+          occurrenceId: event.occurrenceId,
+          channel: NotificationChannel.PUSH,
+          recipientKind: NotificationRecipientKind.INTERNAL_TEAM,
+          recipientKey: `user:${event.userId}`,
+          recipientUserId: event.userId,
+          sourceEntityType: event.sourceEntityType,
+          sourceEntityId: event.sourceEntityId,
+          payload: event.payload,
+        },
+      ],
       now,
     );
     return written.filter((row) => row.created).map((row) => row.id);

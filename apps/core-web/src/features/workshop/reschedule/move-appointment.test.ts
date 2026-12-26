@@ -42,7 +42,7 @@ const check = (data: PlannerGridResponse, fields = moved) =>
 
 describe('move appointment', () => {
   it('prefills the booked values on the site clock and keeps the duration', () => {
-    expect(booked).toEqual({ date: '2027-01-12', time: '08:00', durationMinutes: 90, bayId: 'bay-1', mechanicId: 'm-1' })
+    expect(booked).toEqual({ date: '2027-01-12', time: '08:00', durationMinutes: 90, bayId: 'bay-1', mechanicId: 'm-1', bring: { bringAt: '', customerWaits: false, keyDrop: false } })
     expect(moveWindow(moved, TZ)).toEqual({ startAt: '2027-02-02T07:00:00.000Z', endAt: '2027-02-02T08:30:00.000Z' })
     expect(moveDurationOptions(75)).toEqual([30, 60, 75, 90, 120, 180, 240, 360, 480])
   })

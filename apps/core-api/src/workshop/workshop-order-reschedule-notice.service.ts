@@ -33,12 +33,14 @@ import {
   RESCHEDULE_NOTICE_EMAIL_AUDIT_SOURCE,
   type RescheduleNoticeDecision,
 } from './workshop-reschedule-notice.helpers.js';
+import { effectiveBringAt } from './workshop-bring-time.js';
 
 const ORDER_SELECT = {
   id: true,
   order_number: true,
   status: true,
   scheduled_start_at: true,
+  bring_at: true,
   reschedule_notice_from_start_at: true,
   customer: {
     select: {
@@ -120,13 +122,17 @@ export class WorkshopOrderRescheduleNoticeService {
           message: 'The customer was already informed about this appointment.',
         });
       }
+      const newStart = effectiveBringAt({
+        bring_at: order.bring_at,
+        scheduled_start_at: order.scheduled_start_at,
+      });
       const queuedId =
         decision === 'EMAIL'
           ? await this.queueEmail(tx, {
               scope,
               order,
               previousStart,
-              newStart: order.scheduled_start_at,
+              newStart,
               actorUserId,
             })
           : null;
@@ -157,7 +163,7 @@ export class WorkshopOrderRescheduleNoticeService {
               workshop_order_id: orderId,
               decision,
               previous_start_at: previousStart.toISOString(),
-              new_start_at: order.scheduled_start_at.toISOString(),
+              new_start_at: newStart.toISOString(),
             },
           },
           tx,

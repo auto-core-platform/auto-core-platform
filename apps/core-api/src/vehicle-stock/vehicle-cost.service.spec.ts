@@ -14,7 +14,7 @@ describe('VehicleCostService (AUT-1706)', () => {
   const tenantId = 'tenant-1';
   let tx: {
     vehicle: { findFirst: jest.Mock };
-    vehicleLedgerEntry: { findFirst: jest.Mock };
+    vehicleLedgerEntry: { findFirst: jest.Mock; findMany: jest.Mock };
   };
   let ledger: { append: jest.Mock };
   let service: VehicleCostService;
@@ -24,7 +24,10 @@ describe('VehicleCostService (AUT-1706)', () => {
       vehicle: {
         findFirst: jest.fn().mockResolvedValue({ stock_status: 'IN_STOCK' }),
       },
-      vehicleLedgerEntry: { findFirst: jest.fn() },
+      vehicleLedgerEntry: {
+        findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
     };
     ledger = { append: jest.fn().mockResolvedValue({ id: 'new-entry' }) };
     const prisma = {
@@ -99,6 +102,24 @@ describe('VehicleCostService (AUT-1706)', () => {
     const input = ledger.append.mock.calls[0][0];
     expect(input.reversalOfId).toBe('e1');
     expect(input.amount.toString()).toBe('-350');
+  });
+
+  it('refuses to cancel a cost booked before the current purchase (AUT-3580)', async () => {
+    tx.vehicleLedgerEntry.findFirst.mockResolvedValueOnce({
+      id: 'e1',
+      vehicle_id: 'veh-1',
+      createdAt: new Date(1000),
+      amount: new Prisma.Decimal(2400),
+    });
+    tx.vehicleLedgerEntry.findMany.mockResolvedValue([
+      { vehicle_purchase_id: 'pu1', createdAt: new Date(0) },
+      { vehicle_purchase_id: 'pu2', createdAt: new Date(2000) },
+    ]);
+
+    await expect(service.reverse('veh-1', 'e1')).rejects.toMatchObject({
+      response: { code: 'VEHICLE_COST_EARLIER_PURCHASE' },
+    });
+    expect(ledger.append).not.toHaveBeenCalled();
   });
 
   it('answers 404 for an entry that is not a booked external cost', async () => {

@@ -217,6 +217,20 @@ export class BookingRequestHistoryResponseDto {
 
 export class AcceptBookingRequestDto {
   @ApiPropertyOptional({
+    description: 'AUT-4622: books a quarter hour that is already full.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allowBringOverLimit?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'AUT-4622: when the car is brought, if the slot was full.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  bringAt?: string;
+
+  @ApiPropertyOptional({
     description:
       'Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created.',
   })

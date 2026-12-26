@@ -29,3 +29,9 @@ export function apiKeyRevocationNote(key: TenantApiKey, t: TFunction<'settings'>
   const date = formatDateTime(key.revokedAt)
   return key.revokedByEmail ? t('apiKeys.revokedByAt', { date, user: key.revokedByEmail }) : t('apiKeys.revokedAt', { date })
 }
+
+/** "Created by <user> (locked)" for a deactivated creator (AUT-3522), else the creator's e-mail. */
+export function apiKeyCreatorLabel(key: TenantApiKey, t: TFunction<'settings'>): string {
+  if (!key.createdByEmail) return t('apiKeys.unknownCreator')
+  return key.createdByDeactivated ? t('apiKeys.createdByLocked', { user: key.createdByEmail }) : key.createdByEmail
+}

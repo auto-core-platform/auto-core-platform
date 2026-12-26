@@ -299,12 +299,21 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
     expect(screen.getByText('Revenue groups table (1)')).toBeVisible()
   })
 
-  it.each(['ACCOUNTING', 'SALES'] as const)('WHEN the role is %s THEN the add button is shown (AUT-2174)', (role) => {
-    setRole(role)
+  it('WHEN the role is ACCOUNTING THEN the add button is shown (AUT-2174)', () => {
+    setRole('ACCOUNTING')
     revenueGroupsResult.data = [{ id: 'g1' }] as never
     renderSettings('/revenue-groups')
 
     expect(screen.getByRole('button', { name: '+ Group' })).toBeVisible()
+  })
+
+  it('WHEN the role is SALES THEN the groups are read-only: no add button (AUT-3473)', () => {
+    setRole('SALES')
+    revenueGroupsResult.data = [{ id: 'g1' }] as never
+    renderSettings('/revenue-groups')
+
+    expect(screen.queryByRole('button', { name: '+ Group' })).not.toBeInTheDocument()
+    expect(screen.getByText('Revenue groups table (1)')).toBeVisible()
   })
 
   it('WHEN the revenue groups load THEN a Skeleton is shown instead of the table and a spinner', () => {

@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { withBringQuestions } from '@/features/workshop/bring-time/bring-questions'
 import type { components } from './generated/openapi'
 import { fetchJsonWithAuth } from './api-error'
 import { authSessionKeys } from './auth-session'
@@ -202,10 +203,16 @@ export function useAcceptBookingRequest() {
   return useMutation({
     mutationKey: ['online-booking', 'request', 'accept'],
     mutationFn: ({ id, data }: { id: string; data?: AcceptBookingRequestPayload }) =>
-      fetchJsonWithAuth<BookingRequestDecision>(
-        `/api/online-booking/requests/${id}/accept`,
-        i18n.t('workshop:bookingRequests.acceptFailed'),
-        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(data ?? {}) },
+      withBringQuestions((answer) =>
+        fetchJsonWithAuth<BookingRequestDecision>(
+          `/api/online-booking/requests/${id}/accept`,
+          i18n.t('workshop:bookingRequests.acceptFailed'),
+          {
+            method: 'POST',
+            headers: JSON_HEADERS,
+            body: JSON.stringify({ ...data, ...answer }),
+          },
+        ),
       ),
     onSettled: () => {
       // The accepted request creates an order and a planner slot: refresh the lists, order list, planner and board.

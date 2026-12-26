@@ -260,6 +260,8 @@ export type VehicleStockRow = {
   created_at?: string | null
   /** Open campaigns and recalls; the list flags the vehicle. */
   open_notice_count?: number
+  /** AUT-4603: the arrival check found damage or missing parts that are not dealt with yet. */
+  not_deliverable?: boolean
   /** The cover photo, shown as a thumbnail in the list. */
   cover_photo_id?: string | null
   location?: { id: string; name: string } | null

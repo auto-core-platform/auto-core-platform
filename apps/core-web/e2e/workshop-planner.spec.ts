@@ -841,6 +841,11 @@ test.describe('Blueprint: Workshop Planner', () => {
       expectedBayId: BAY_ID,
       expectedScheduledStartAt: `${monday}T05:30:00.000Z`,
       expectedScheduledEndAt: `${monday}T07:00:00.000Z`,
+      // AUT-4622: undo also puts the bring time back; this booking had none of its own.
+      restoreBringAt: null,
+      restoreBringManual: false,
+      customerWaits: false,
+      keyDrop: false,
     })
     await expect(page.getByText(P.page.rescheduleUndone)).toBeVisible()
     expect(consoleErrors).toEqual([])

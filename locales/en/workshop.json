@@ -4523,6 +4523,27 @@
       "action": "Inform the customer now"
     }
   },
+  "bringTime": {
+    "label": "Bring the car at",
+    "date": "Bring date",
+    "time": "Bring time",
+    "emptyHint": "Empty = workshop default",
+    "waits": "Customer waits",
+    "keyDrop": "Key drop",
+    "card": "Bring {{time}}",
+    "cardDrop": "Key {{time}}",
+    "public": "Bring the car at {{time}}",
+    "question": {
+      "fullTitle": "Reception is full",
+      "fullBody": "There is no place left at {{time}}.",
+      "overbook": "Book anyway",
+      "decisionTitle": "Move bring time",
+      "decisionBody": "The bring time was set by hand ({{time}}).",
+      "useTime": "Use {{time}}",
+      "keepTime": "Keep {{time}}",
+      "cancel": "Cancel"
+    }
+  },
   "carAway": {
     "choose": "Select",
     "yes": "Yes",
