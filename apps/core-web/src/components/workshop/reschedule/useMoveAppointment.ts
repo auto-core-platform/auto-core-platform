@@ -1,7 +1,9 @@
 import * as React from 'react'
+import type { SavedTimes } from '@/components/workshop/planner/planner-reschedule-notice'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useUpdateWorkshopOrder, useWorkshopPlanner } from '@/api/workshop'
+import { changedBringPayload } from '@/features/workshop/bring-time/bring-fields'
 import {
   checkMoveDay,
   isMoveStartPast,
@@ -57,7 +59,7 @@ function blockedReason({ target, fields, window, invalidInput, check, loadFailed
 export function useMoveAppointment(input: {
   target: MoveAppointmentTarget
   timezone: string
-  onMoved: (window: MoveWindow) => void
+  onMoved: (window: MoveWindow, saved?: SavedTimes) => void
   /** Someone else changed the appointment: what the dialog shows is outdated. */
   onConflict: () => void
 }) {
@@ -66,6 +68,7 @@ export function useMoveAppointment(input: {
   const [fields, setFields] = React.useState(() => moveFieldsFrom(target, timezone))
   const [dateInvalid, setDateInvalid] = React.useState(false)
   const [timeInvalid, setTimeInvalid] = React.useState(false)
+  const [bringInvalid, setBringInvalid] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const update = useUpdateWorkshopOrder()
   // What the user saw when the dialog opened: a background reload must not become the expected appointment.
@@ -82,7 +85,7 @@ export function useMoveAppointment(input: {
     target,
     fields,
     window,
-    invalidInput: dateInvalid || timeInvalid,
+    invalidInput: dateInvalid || timeInvalid || bringInvalid,
     check,
     loadFailed: planner.isError,
   })
@@ -96,13 +99,15 @@ export function useMoveAppointment(input: {
     event.preventDefault()
     if (reason || !window) return
     setError(null)
+    let saved
     try {
-      await update.mutateAsync({
+      saved = await update.mutateAsync({
         id: target.orderId,
         bayId: fields.bayId,
         ...(fields.mechanicId !== target.mechanicId && { mechanicId: fields.mechanicId }),
         scheduledStartAt: window.startAt,
         scheduledEndAt: window.endAt,
+        ...changedBringPayload(moveFieldsFrom(target, timezone).bring, fields.bring),
         ...expectedSlotPayload(seen),
       })
     } catch (failure: unknown) {
@@ -123,7 +128,7 @@ export function useMoveAppointment(input: {
     }
     const when = `${formatDateLabel(fields.date, timezone)} ${formatTimeInZone(window.startAt, timezone)}`
     toast.success(t('planner.page.rescheduled', { orderNumber: target.orderNumber, target: when }))
-    onMoved(window)
+    onMoved(window, saved)
   }
 
   return {
@@ -131,6 +136,7 @@ export function useMoveAppointment(input: {
     change,
     setDateInvalid,
     setTimeInvalid,
+    setBringInvalid,
     planner,
     bookedBay,
     check,

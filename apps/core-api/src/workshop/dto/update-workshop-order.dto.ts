@@ -1,4 +1,5 @@
 import { AllowPastStartField } from './allow-past-start.decorator.js';
+import { BringTimeFieldsDto } from './bring-time.fields.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
@@ -18,7 +19,7 @@ import { WorkshopApproverKind, WorkshopOrderPriority } from '@prisma/client';
 /** The stored texts have no own limit; this is about what the JSON body limit lets through. */
 const EXPECTED_TEXT_MAX_LENGTH = 100_000;
 
-export class UpdateWorkshopOrderDto {
+export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
@@ -207,6 +208,30 @@ export class UpdateWorkshopOrderDto {
 
   @AllowPastStartField()
   allowPastStart?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Keeps a hand-typed bring time when the appointment moves.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  keepBringAt?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      'Undo of a move: the bring time from before (null = none), stored without rule, question or limit.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  restoreBringAt?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'With restoreBringAt: the time had been typed by hand.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  restoreBringManual?: boolean;
 
   // AUT-4018: last known value per field; a different stored value answers 409 WORKSHOP_ORDER_FIELD_STALE.
   @ApiPropertyOptional({ nullable: true, type: String })

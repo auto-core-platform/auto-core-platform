@@ -71,6 +71,21 @@ describe('MoveAppointmentDialog', () => {
     expect(screen.getByTestId('move-bay')).toHaveTextContent('Bay 01 (deaktiviert)')
   })
 
+  it.each([
+    ['time', 'Bringzeit', '800'],
+    ['date', 'Bringdatum', '31.02.2027'],
+  ])('AUT-4622: blocks the move while the bring %s cannot be read, until the customer waits', (_field, label, text) => {
+    mockPlanner(true)
+    renderDialog()
+    const input = screen.getByLabelText(label)
+    fireEvent.change(input, { target: { value: text } })
+    fireEvent.blur(input)
+    expect(screen.getByTestId('move-save')).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Datum und Uhrzeit eingeben')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Kunde wartet' }))
+    expect(screen.getByTestId('move-save')).toBeEnabled()
+  })
+
   it('shows the localized reason of a coded refusal', async () => {
     mockPlanner(true)
     mutateAsync.mockRejectedValue(

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsISO8601, IsUUID } from 'class-validator';
 import { BookingRetentionPeriodsDto } from './online-booking-retention.dto.js';
 
@@ -24,6 +24,11 @@ export class PublicSlotDto {
 
   @ApiProperty()
   endAt!: string;
+
+  @ApiPropertyOptional({
+    description: 'When to bring the car, if before the start (AUT-4622).',
+  })
+  bringAt?: string;
 }
 
 export class PublicAppointmentTypeDto {

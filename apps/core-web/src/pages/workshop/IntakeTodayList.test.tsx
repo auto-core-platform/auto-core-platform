@@ -66,7 +66,7 @@ describe('IntakeTodayList (AUT-1956)', () => {
     vi.setSystemTime(new Date('2026-12-10T23:30:00Z')) // already 11 Dec in Vienna
     renderList()
     vi.useRealTimers()
-    expect(mocks.ranges).toContainEqual(['2026-12-10T23:00:00.000Z', '2026-12-11T23:00:00.000Z'])
+    expect(mocks.ranges).toContainEqual(['2026-12-10T23:00:00.000Z', '2026-12-17T23:00:00.000Z'])
     expect(mocks.ranges).toContainEqual(['2026-12-03T23:00:00.000Z', '2026-12-10T23:00:00.000Z'])
   })
 
@@ -91,7 +91,7 @@ describe('IntakeTodayList (AUT-1956)', () => {
     mocks.ranges = []
     fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '12.12.2026' } })
     vi.useRealTimers()
-    expect(mocks.ranges).toEqual([['2026-12-11T23:00:00.000Z', '2026-12-12T23:00:00.000Z'], ['', '']])
+    expect(mocks.ranges).toEqual([['2026-12-11T23:00:00.000Z', '2026-12-18T23:00:00.000Z'], ['', '']])
     expect(screen.getByRole('heading', { name: /^Erwartet \(0\)/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Überfällig/ })).not.toBeInTheDocument()
   })

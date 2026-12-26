@@ -1,5 +1,6 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { WorkshopBookingRequestStatus, type Prisma } from '@prisma/client';
+import { effectiveBringAt } from './workshop-bring-time.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import type {
   OnlineBookingEmailResult,
@@ -32,7 +33,11 @@ export async function findCancelNoticeRecipient(
 ): Promise<CancelNoticeRecipient | null> {
   const order = await db.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    select: { scheduled_start_at: true, online_booking_request_id: true },
+    select: {
+      scheduled_start_at: true,
+      bring_at: true,
+      online_booking_request_id: true,
+    },
   });
   const startAt = order?.scheduled_start_at;
   if (!order || !startAt || startAt <= now) return null;
@@ -58,7 +63,12 @@ export async function findCancelNoticeRecipient(
     }));
   const email = request?.email.trim() ?? '';
   if (!request || !isPlainEmailAddress(email)) return null;
-  return { requestId: request.id, email, startAt };
+  return {
+    requestId: request.id,
+    email,
+    // AUT-4622: the mail names the time the customer was told.
+    startAt: effectiveBringAt({ ...order, scheduled_start_at: startAt }),
+  };
 }
 
 /**

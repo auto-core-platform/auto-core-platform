@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { buttonVariants } from '@/components/ui/button'
-import { addLocalDays, formatLocalDateInZone } from '@/lib/format'
+import { addLocalDays, formatLocalDateInZone, formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { SlotsState } from './use-booking-slots'
 import {
@@ -308,6 +308,17 @@ function SlotPickerStatus({ status, onRetry }: { status: 'idle' | 'loading' | 'e
   )
 }
 
+/** AUT-4622: the chosen start is when the work begins; the car may be due earlier. */
+function BringHint({ slot, timezone }: { slot: { bringAt?: string } | undefined; timezone: string }) {
+  const { t } = useTranslation('workshop')
+  if (!slot?.bringAt) return null
+  return (
+    <p className='text-sm font-medium' role='status'>
+      {t('bringTime.public', { time: formatTimeInZone(slot.bringAt, timezone) })}
+    </p>
+  )
+}
+
 /**
  * Day calendar for the whole bookable window, then the free times of the chosen day. Only start times: no capacity
  * or customer data.
@@ -351,6 +362,7 @@ export function BookingSlotPicker({
       ) : (
         <p className='text-sm text-muted-foreground'>{t('publicBooking.noSlots')}</p>
       )}
+      <BringHint slot={state.slots.find((slot) => slot.startAt === selected)} timezone={timezone} />
     </div>
   )
 }

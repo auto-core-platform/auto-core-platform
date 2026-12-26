@@ -7,6 +7,7 @@ import type {
   PlannerVehicleDto,
 } from './dto/workshop-planner.dto.js';
 import { floorOccupancy } from './workshop-floor-occupancy.js';
+import { effectiveBringAt } from './workshop-bring-time.js';
 import {
   laborByMechanic,
   laborHoursOf,
@@ -39,6 +40,10 @@ export type PlannerBookableOrder = {
   } | null;
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
+  bring_at?: Date | null;
+  bring_at_manual?: boolean;
+  customer_waits?: boolean;
+  key_drop?: boolean;
   /** AUT-2078: set while the customer is not told that the appointment moved. */
   reschedule_notice_from_start_at?: Date | null;
   /** AUT-4621: set while the customer has the car. */
@@ -85,6 +90,7 @@ export function buildUnassignedOrders(
       mechanicName: order.mechanic?.name ?? null,
       scheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
       scheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
+      ...bringOf(order),
       customer: toPlannerCustomer(order.customer),
       vehicle: order.vehicle ? toPlannerVehicle(order.vehicle) : null,
       ...(order.car_with_customer_since ? { carWithCustomer: true } : {}),
@@ -161,6 +167,7 @@ function toPlannerBooking(
     customer: toPlannerCustomer(order.customer),
     vehicle: toPlannerVehicle(order.vehicle),
     ...extra,
+    ...bringOf(order),
     ...(order.reschedule_notice_from_start_at &&
     order.status === WorkshopOrderStatus.SCHEDULED
       ? { customerNotInformed: true }
@@ -169,6 +176,30 @@ function toPlannerBooking(
     ...(order.reported_issue?.trim()
       ? { reportedIssue: order.reported_issue.trim() }
       : {}),
+  };
+}
+
+/** AUT-4622: only what differs from "bring the car when the work starts". */
+function bringOf(
+  order: PlannerBookableOrder,
+): Pick<
+  PlannerBookingDto,
+  'bringAt' | 'bringAtManual' | 'customerWaits' | 'keyDrop'
+> {
+  const start = order.scheduled_start_at;
+  const bringAt =
+    start &&
+    effectiveBringAt({
+      bring_at: order.bring_at,
+      scheduled_start_at: start,
+    });
+  return {
+    ...(bringAt && (bringAt < start || order.key_drop)
+      ? { bringAt: bringAt.toISOString() }
+      : {}),
+    ...(order.bring_at_manual ? { bringAtManual: true } : {}),
+    ...(order.customer_waits ? { customerWaits: true } : {}),
+    ...(order.key_drop ? { keyDrop: true } : {}),
   };
 }
 

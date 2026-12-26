@@ -66,6 +66,22 @@ export class WorkshopSettingsResponseDto {
 
   @ApiProperty({ type: [WorkshopOpeningHourDto] })
   openingHours!: WorkshopOpeningHourDto[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '07:30',
+    description:
+      'Bring time for work that starts later that day; null = same as the work (AUT-4622).',
+  })
+  bringTimeDefault?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Cars received per quarter hour; null = no limit (AUT-4622).',
+  })
+  bringLimitPerQuarter?: number | null;
 }
 
 export class SaveWorkshopSettingsResponseDto extends WorkshopSettingsResponseDto {
@@ -95,6 +111,28 @@ export class UpdateWorkshopSettingsDto {
   @IsOptional()
   @IsString()
   holidaySubdivisionCode?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '07:30',
+    description: 'Null = same as the work; omitted = unchanged.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(HH_MM)
+  bringTimeDefault?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Null = no limit; omitted = unchanged.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  bringLimitPerQuarter?: number | null;
 
   @ApiProperty({ type: [WorkshopOpeningHourDto] })
   @IsArray()

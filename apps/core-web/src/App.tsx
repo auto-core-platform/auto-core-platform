@@ -96,6 +96,11 @@ const CreditLimitDialog = React.lazy(() =>
     default: m.CreditLimitDialog,
   })),
 )
+const BringQuestionDialog = React.lazy(() =>
+  import('@/components/workshop/bring-time/BringQuestionDialog').then((m) => ({
+    default: m.BringQuestionDialog,
+  })),
+)
 const ShellPurgePrompt = React.lazy(() =>
   import('@/components/shell/ShellPurgePrompt').then((m) => ({
     default: m.ShellPurgePrompt,
@@ -125,6 +130,7 @@ function AppMain() {
       <React.Suspense fallback={null}>
         <BoardHandoverHost />
         <CreditLimitDialog />
+        <BringQuestionDialog />
       </React.Suspense>
     </SidebarInset>
   )

@@ -1,4 +1,5 @@
 import type { PlannerGridResponse } from '@/api/workshop'
+import { changedBringPayload, EMPTY_BRING_FIELDS, type BringFields } from '@/features/workshop/bring-time/bring-fields'
 import { formatTimeInZone, parseHhMm } from '@/lib/format'
 import { findMechanicAway, findMechanicOverlap } from '@/features/workshop/planner/planner-mechanic-check'
 import { getEffectiveHours, outsideOpeningHours } from '@/features/workshop/planner/planner-hours'
@@ -22,6 +23,8 @@ export type MoveAppointmentTarget = {
   startIso: string
   endIso: string
   customerName: string | null
+  /** AUT-4622: the booked bring time; absent while the car comes at the start. */
+  bring?: BringFields
 }
 
 export type MoveAppointmentFields = {
@@ -30,6 +33,7 @@ export type MoveAppointmentFields = {
   durationMinutes: number
   bayId: string
   mechanicId: string | null
+  bring: BringFields
 }
 
 export type MoveWindow = { startAt: string; endAt: string }
@@ -45,6 +49,7 @@ export function moveFieldsFrom(target: MoveAppointmentTarget, timezone: string):
     durationMinutes: Math.round((Date.parse(target.endIso) - Date.parse(target.startIso)) / 60_000),
     bayId: target.bayId,
     mechanicId: target.mechanicId,
+    bring: target.bring ?? EMPTY_BRING_FIELDS,
   }
 }
 
@@ -82,7 +87,8 @@ export function isMoveUnchanged(target: MoveAppointmentTarget, fields: MoveAppoi
     Date.parse(window.startAt) === Date.parse(target.startIso) &&
     Date.parse(window.endAt) === Date.parse(target.endIso) &&
     fields.bayId === target.bayId &&
-    fields.mechanicId === target.mechanicId
+    fields.mechanicId === target.mechanicId &&
+    Object.keys(changedBringPayload(target.bring ?? EMPTY_BRING_FIELDS, fields.bring)).length === 0
   )
 }
 
