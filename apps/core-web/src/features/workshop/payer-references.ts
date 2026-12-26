@@ -1,4 +1,5 @@
 import type { WorkshopOrder } from '@/api/types'
+import { customerBlockOf } from '@/components/customers/CustomerBlockOverrideControl'
 
 /** AUT-4588: who pays the order, approves the estimate and which numbers the payer asks for. */
 export type PayerOrder = Pick<
@@ -32,7 +33,8 @@ export function estimateRecipientOf(order: PayerOrder) {
 export function estimateCardCustomerOf(order: PayerOrder) {
   const recipient = estimateRecipientOf(order)
   if (!recipient) return null
-  return { ...recipient, block_level: order.customer?.block_level, block_reason: order.customer?.block_reason }
+  const { blockLevel, blockReason } = customerBlockOf(order.customer)
+  return { ...recipient, block_level: blockLevel, block_reason: blockReason }
 }
 
 export function missingPayerReferences(order: PayerOrder) {
