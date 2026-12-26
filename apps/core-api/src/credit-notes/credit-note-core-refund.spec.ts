@@ -121,6 +121,31 @@ describe('AUT-644 core charge refund', () => {
     expect(snapshot.total_gross).toBe('60.00');
   });
 
+  it('books the refund of a tax-free deposit to the account of its tax case', () => {
+    const charged = line('core', '50.00', '0.00', {
+      line_kind: 'CORE_CHARGE',
+      tax_rate: '0.00',
+      accounting_allocation: {
+        ...account('4200'),
+        sourceCategoryKey: 'tax_case:IC_SUPPLY',
+      },
+    }) as unknown as InvoiceSnapshotV2['items'][number];
+
+    const refunded = buildCreditNoteLineSnapshot({
+      originalItemId: 'core',
+      originalSnapshotItem: charged,
+      quantity: new Prisma.Decimal(1),
+      net: new Prisma.Decimal(-50),
+      tax: new Prisma.Decimal(0),
+      gross: new Prisma.Decimal(-50),
+    });
+
+    expect(refunded.line_kind).toBe('CORE_REFUND');
+    expect(refunded.accounting_allocation).toEqual(
+      charged.accounting_allocation,
+    );
+  });
+
   it('cannot refund more than the open charged amount', () => {
     expect(() => creditCore('1.000')).toThrow();
   });

@@ -815,6 +815,12 @@ function coreLineCategory(kind: InvoiceLineKind | null | undefined) {
   return kind ? CORE_LINE_CATEGORIES[kind] : undefined;
 }
 
+function taxFreeCaseOf({ invoice }: LineCategoryParams) {
+  return invoice.tax_case && invoice.tax_case !== InvoiceTaxCase.DOMESTIC
+    ? invoice.tax_case
+    : undefined;
+}
+
 /** The account a later refund of a deposit line is booked to, frozen with the invoice. */
 export function resolveRefundAllocation(
   params: LineCategoryParams & {
@@ -824,6 +830,8 @@ export function resolveRefundAllocation(
 ): ResolvedAccountingAllocation | null | undefined {
   const { line_kind: kind } = params.item;
   if (!kind || !DEPOSIT_LINE_KINDS.has(kind)) return undefined;
+  // A tax-free refund goes back to the account and tax code of the charge (AUT-3330).
+  if (taxFreeCaseOf(params)) return undefined;
   return resolveAccountingAllocation(
     params.profile,
     params.seller.country_iso,
@@ -846,13 +854,11 @@ export function resolveLineCategory(
   const taxRate = params.item.tax_rate.toFixed(2);
 
   // AUT-3330: one revenue account per tax case, whatever the revenue group of the line.
-  if (
-    params.invoice.tax_case &&
-    params.invoice.tax_case !== InvoiceTaxCase.DOMESTIC
-  ) {
+  const taxFreeCase = taxFreeCaseOf(params);
+  if (taxFreeCase) {
     return {
-      sourceCategoryKey: taxCaseSourceCategoryKey(params.invoice.tax_case),
-      sourceCategoryLabel: TAX_CASE_CATEGORY_LABELS[params.invoice.tax_case],
+      sourceCategoryKey: taxCaseSourceCategoryKey(taxFreeCase),
+      sourceCategoryLabel: TAX_CASE_CATEGORY_LABELS[taxFreeCase],
       taxMode,
       taxRate: '0.00',
     };

@@ -75,3 +75,11 @@ the country, because a core charge can be put on any part line. Invoices without
 
 The `ALTTEIL_VAT` line is written as two lines: the value of the old part at 19 % and the same amount negative
 without tax (category `Z`). The net total stays and only the VAT remains. Tax adviser confirmation is open.
+
+## Tax-free cases (AUT-3330)
+
+- Intra-community supply, reverse charge, export and third-country service bill every line at 0 %. The draft keeps
+  its `ALTTEIL_VAT` line, but preview, snapshot and issued invoice leave it out, because its text states 19 % German
+  VAT on the old part. Switching back to the domestic case bills it again.
+- A deposit is booked to the account of the tax case. No separate refund account is frozen, so the Altteil return
+  correction uses the same account and tax code as the charge, and no `core_refund` mapping at 0 % is needed.

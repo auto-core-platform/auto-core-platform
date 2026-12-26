@@ -34,6 +34,24 @@ describe('AUT-644 accounting categories', () => {
     }
   });
 
+  it('a tax-free deposit keeps the account of its tax case and needs no refund row', () => {
+    const base = params('CORE_CHARGE');
+    const taxFree = {
+      ...base,
+      invoice: { ...base.invoice, tax_case: 'IC_SUPPLY' },
+      item: { ...base.item, tax_rate: new Prisma.Decimal(0) },
+      seller: { country_iso: 'AT' },
+      profile: { mapping_rules: [] },
+    } as unknown as Parameters<typeof resolveRefundAllocation>[0];
+
+    expect(resolveLineCategory(taxFree)).toMatchObject({
+      sourceCategoryKey: 'tax_case:IC_SUPPLY',
+      taxRate: '0.00',
+    });
+    // No separate account: undefined, not the null that blocks issuing.
+    expect(resolveRefundAllocation(taxFree)).toBeUndefined();
+  });
+
   it('freezes a refund account for deposit lines only', () => {
     const withProfile = (kind: string | null) =>
       ({
