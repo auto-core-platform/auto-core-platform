@@ -1,3 +1,5 @@
+import { loadTaxRateResolver } from '../margin-rule/margin-tax-rate.js';
+import { grossFromNet } from '../margin-rule/vat-price.js';
 import { assertUnitChangeAllowed } from '../inventory/catalog-item-unit-lock.js';
 import {
   AuditLogAction,
@@ -68,6 +70,7 @@ async function upsertOptionalVendorArticle(
   tenantId: string,
   catalogItemId: string,
   payload: Record<string, unknown>,
+  revenueGroupId: number | null,
 ): Promise<void> {
   const vendorId =
     typeof payload.vendor_id === 'string' && payload.vendor_id
@@ -83,8 +86,14 @@ async function upsertOptionalVendorArticle(
 
   const lastCost =
     typeof payload.cost_price === 'number' ? payload.cost_price : null;
+  // The offer's UVP includes VAT; the part price of the file is net.
   const lastRrp =
-    typeof payload.retail_price === 'number' ? payload.retail_price : null;
+    typeof payload.retail_price === 'number'
+      ? grossFromNet(
+          payload.retail_price,
+          (await loadTaxRateResolver(tx, tenantId))(revenueGroupId),
+        )
+      : null;
 
   await tx.vendorArticle.upsert({
     where: {
@@ -172,7 +181,13 @@ async function createPart(
     created.id,
     ctx.job.id,
   );
-  await upsertOptionalVendorArticle(tx, ctx.tenantId, created.id, payload);
+  await upsertOptionalVendorArticle(
+    tx,
+    ctx.tenantId,
+    created.id,
+    payload,
+    revenueGroupId,
+  );
   await recordImportRowEntityId(
     tx,
     ctx.tenantId,
@@ -284,7 +299,13 @@ async function updatePart(
     updated.id,
     ctx.job.id,
   );
-  await upsertOptionalVendorArticle(tx, ctx.tenantId, updated.id, payload);
+  await upsertOptionalVendorArticle(
+    tx,
+    ctx.tenantId,
+    updated.id,
+    payload,
+    updated.revenue_group_id,
+  );
   await ctx.audit.writeEntityAudit(
     tx,
     ctx.tenantId,

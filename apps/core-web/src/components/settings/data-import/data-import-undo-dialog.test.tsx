@@ -276,8 +276,8 @@ describe('DataImportUndoDialog', () => {
     renderDialog({})
 
     const section = screen.getByTestId('undo-price-section')
-    expect(section).toHaveTextContent(/EK €\s11,00 → €\s10,00/)
-    expect(section).toHaveTextContent(/VK €\s16,50 → €\s15,00/)
+    expect(section).toHaveTextContent(/EK netto €\s11,00 → €\s10,00/)
+    expect(section).toHaveTextContent(/VK netto €\s16,50 → €\s15,00/)
     expect(section).toHaveTextContent(di.prices.removed)
   })
 

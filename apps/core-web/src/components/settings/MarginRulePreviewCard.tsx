@@ -1,4 +1,5 @@
 import * as React from "react";
+import type { TFunction } from "i18next";
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -33,41 +34,72 @@ interface MarginRulePreviewCardProps {
 
 const ANY = "__none__";
 
+type Translate = TFunction<"settings">;
+
+type PricedPreview = MarginRulePreview & {
+  raw_price: number;
+  raw_price_gross: number;
+  retail_price: number;
+  retail_price_gross: number;
+};
+
+function isPriced(result: MarginRulePreview): result is PricedPreview {
+  return result.retail_price != null;
+}
+
+function calculationLine(t: Translate, result: PricedPreview): string {
+  const shared = {
+    name: result.rule_name ?? "",
+    raw: formatCurrency(result.raw_price),
+    rawGross: formatCurrency(result.raw_price_gross),
+    rate: formatNumber(result.tax_rate),
+  };
+  if (result.basis === "RRP") {
+    return t("marginRules.preview.resultRrp", shared);
+  }
+  return t("marginRules.preview.resultMarkup", {
+    ...shared,
+    cost: formatCurrency(result.cost),
+    factor: formatNumber(1 + (result.markup_percent ?? 0) / 100, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    }),
+  });
+}
+
+/** The customer price the rounding produced, with its net amount. */
+function finalLine(t: Translate, result: PricedPreview): string {
+  const rounding = result.rounding ?? "NONE";
+  return t("marginRules.preview.resultFinal", {
+    rounding: t(`marginRules.roundingShort.${rounding}`).toLowerCase(),
+    gross: formatCurrency(result.retail_price_gross),
+    retail: formatCurrency(result.retail_price),
+  });
+}
+
+function previewLines(t: Translate, result: MarginRulePreview): string[] {
+  if (!result.matched) return [t("marginRules.preview.resultNoRule")];
+  if (!isPriced(result)) {
+    const name = result.rule_name ?? "";
+    return [t("marginRules.preview.resultNoPrice", { name })];
+  }
+  return [calculationLine(t, result), finalLine(t, result)];
+}
+
 function PreviewResult({ result }: { result: MarginRulePreview }) {
   const { t } = useTranslation("settings");
-  const name = result.rule_name ?? "";
-  let text: string;
-  if (!result.matched) {
-    text = t("marginRules.preview.resultNoRule");
-  } else if (result.retail_price == null || result.raw_price == null) {
-    text = t("marginRules.preview.resultNoPrice", { name });
-  } else {
-    const rounding = result.rounding ?? "NONE";
-    const shared = {
-      name,
-      raw: formatCurrency(result.raw_price),
-      rounding: t(`marginRules.roundingShort.${rounding}`).toLowerCase(),
-      retail: formatCurrency(result.retail_price),
-    };
-    text =
-      result.basis === "RRP"
-        ? t("marginRules.preview.resultRrp", shared)
-        : t("marginRules.preview.resultMarkup", {
-            ...shared,
-            cost: formatCurrency(result.cost),
-            factor: formatNumber(1 + (result.markup_percent ?? 0) / 100, {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 4,
-            }),
-          });
-  }
+  const lines = previewLines(t, result);
   return (
     <p
       role="status"
       aria-label={t("marginRules.preview.resultLabel")}
       className="text-sm font-medium"
     >
-      {text}
+      {lines.map((line) => (
+        <span key={line} className="block">
+          {line}
+        </span>
+      ))}
     </p>
   );
 }

@@ -32609,12 +32609,18 @@ export interface components {
              */
             basis?: "COST" | "RRP" | null;
             markup_percent?: number | null;
-            /** @description Price before rounding */
+            /** @description Net price before rounding */
             raw_price?: number | null;
+            /** @description Price including VAT before rounding */
+            raw_price_gross?: number | null;
+            /** @description VAT rate of the sample revenue group (or the default group) in percent */
+            tax_rate: number;
             /** @enum {string|null} */
             rounding?: "NONE" | "ROUND_90" | "ROUND_99" | "WHOLE_EURO" | null;
-            /** @description Final retail price after rounding */
+            /** @description Final net retail price */
             retail_price?: number | null;
+            /** @description Final price including VAT; rounding applies to this price */
+            retail_price_gross?: number | null;
         };
         /**
          * @description Price rounding strategy

@@ -371,3 +371,68 @@ describe('calculateRetail', () => {
     });
   });
 });
+
+describe('rounding on the gross price (AUT-3495)', () => {
+  const rule = (extra: Partial<MarginRuleItem> = {}): MarginRuleItem[] => [
+    { priority: 1, markup_percent: 50, rounding: 'ROUND_90', ...extra },
+  ];
+
+  it.each([
+    [20, 19.08, 22.9],
+    [10, 19.0, 20.9],
+    [13, 19.38, 21.9],
+  ])(
+    'EK 12.35 + 50 %% at %i %% VAT: %d net, customer pays %d',
+    (taxRatePercent, net, gross) => {
+      const calc = calculateRetail(12.35, null, rule(), { taxRatePercent });
+      expect(calc.rawPrice).toBeCloseTo(18.525, 3);
+      expect(calc.retail).toBe(net);
+      expect(calc.retailGross).toBe(gross);
+    },
+  );
+
+  it('takes the next ending when no net price in cents gives the target', () => {
+    // 3.90 gross at 10 % has no net price: 3.54 gives 3.89, 3.55 gives 3.91.
+    const calc = calculateRetail(2, null, rule(), { taxRatePercent: 10 });
+    expect(calc.retailGross).toBe(4.9);
+    expect(calc.retail).toBe(4.45);
+  });
+
+  it.each([10, 13, 20])(
+    'every ROUND_90 and ROUND_99 customer price keeps its ending at %i %%',
+    (taxRatePercent) => {
+      for (const [rounding, ending] of [
+        ['ROUND_90', 90],
+        ['ROUND_99', 99],
+      ] as const) {
+        for (let cents = 100; cents <= 5000; cents += 7) {
+          const calc = calculateRetail(cents / 100, null, rule({ rounding }), {
+            taxRatePercent,
+          });
+          const net = Math.round(calc.retail! * 100);
+          const gross = Math.round((net * (100 + taxRatePercent)) / 100);
+          expect(gross % 100).toBe(ending);
+          expect(calc.retailGross).toBe(gross / 100);
+        }
+      }
+    },
+  );
+
+  it('keeps the unrounded net price without a rounding strategy', () => {
+    const calc = calculateRetail(12.36, null, rule({ rounding: 'NONE' }), {
+      taxRatePercent: 20,
+    });
+    expect(calc.retail).toBe(18.54);
+    expect(calc.retailGross).toBe(22.25);
+  });
+
+  it('reads the UVP as a gross price by default and as net on request', () => {
+    const uvp = rule({ use_supplier_rrp: true, rounding: 'NONE' });
+    expect(
+      calculateRetail(10, 24.9, uvp, { taxRatePercent: 20 }),
+    ).toMatchObject({ retail: 20.75, retailGross: 24.9, rawGross: 24.9 });
+    expect(
+      calculateRetail(10, 24.9, uvp, { taxRatePercent: 20, rrpIsNet: true }),
+    ).toMatchObject({ retail: 24.9, retailGross: 29.88 });
+  });
+});

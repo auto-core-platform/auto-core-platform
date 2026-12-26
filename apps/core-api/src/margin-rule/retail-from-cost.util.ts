@@ -1,3 +1,5 @@
+import { grossFromNet, netFromGross } from './vat-price.js';
+
 export type MarginRounding = 'NONE' | 'ROUND_90' | 'ROUND_99' | 'WHOLE_EURO';
 
 export interface MarginRuleItem {
@@ -120,16 +122,89 @@ function roundCents(
     : value;
 }
 
+export interface RetailContext {
+  brandId?: number | null;
+  revenueGroupId?: number | null;
+  /** VAT rate of the part's revenue group; prices are rounded on the gross price. */
+  taxRatePercent?: number;
+  /** The supplier UVP excludes VAT; by default it is the consumer price including VAT. */
+  rrpIsNet?: boolean;
+}
+
 export interface RetailCalculation {
   /** Cost used for matching and pricing, rounded to whole cents. */
   cost: number | null;
   rule: MarginRuleItem | null;
   /** RRP: price taken from the supplier UVP; COST: cost plus markup; null: no price. */
   basis: 'RRP' | 'COST' | null;
-  /** Price before rounding (UVP or cost x (1 + markup)). */
+  /** Net price before rounding (UVP or cost x (1 + markup)). */
   rawPrice: number | null;
-  /** Final price after rounding, null if no price can be derived. */
+  /** Price including VAT before rounding. */
+  rawGross: number | null;
+  /** Final net price, null if no price can be derived. */
   retail: number | null;
+  /** Price including VAT the customer pays for one unit of `retail`. */
+  retailGross: number | null;
+}
+
+/**
+ * Rounds the gross price and returns the net price behind it. Some gross amounts
+ * have no net price in whole cents (3.90 at 10 %); the next ending up is taken,
+ * so that the customer price keeps the ending of the rule.
+ */
+function roundOnGross(
+  rawNet: number,
+  rawGross: number,
+  strategy: MarginRounding,
+  taxRate: number,
+): { retail: number; retailGross: number } {
+  if (strategy === 'NONE') {
+    const retail = roundPrice(rawNet);
+    return { retail, retailGross: grossFromNet(retail, taxRate) };
+  }
+  let target = roundPrice(rawGross, strategy);
+  while (grossFromNet(netFromGross(target, taxRate), taxRate) !== target) {
+    target = Math.round((target + 1) * 100) / 100;
+  }
+  return { retail: netFromGross(target, taxRate), retailGross: target };
+}
+
+type RawPrices = Pick<RetailCalculation, 'basis' | 'rawPrice' | 'rawGross'> & {
+  rawPrice: number;
+  rawGross: number;
+};
+
+/** Unrounded net and gross price of the matched rule, null if it has none. */
+function rawPrices(
+  cost: number | null | undefined,
+  rrp: number | null | undefined,
+  rule: MarginRuleItem,
+  taxRate: number,
+  rrpIsNet: boolean,
+): RawPrices | null {
+  // RRP Mode: if use_supplier_rrp is true
+  if (rule.use_supplier_rrp) {
+    if (rrp != null && !Number.isNaN(rrp) && rrp > 0) {
+      return rrpIsNet
+        ? { basis: 'RRP', rawPrice: rrp, rawGross: grossFromNet(rrp, taxRate) }
+        : { basis: 'RRP', rawPrice: netFromGross(rrp, taxRate), rawGross: rrp };
+    }
+    // If no usable UVP provided, fallback to markup_percent ONLY if explicitly defined
+    if (rule.markup_percent == null) {
+      return null;
+    }
+  }
+
+  // Markup Mode (or fallback from missing RRP with defined markup_percent)
+  if (cost == null || Number.isNaN(cost) || cost <= 0) {
+    return null;
+  }
+  const rawPrice = cost * (1 + (rule.markup_percent ?? 0) / 100);
+  return {
+    basis: 'COST',
+    rawPrice,
+    rawGross: rawPrice * (1 + taxRate / 100),
+  };
 }
 
 /**
@@ -144,62 +219,45 @@ export function calculateRetail(
   rawCost: number | null | undefined,
   rrp: number | null | undefined,
   rules: MarginRuleItem[],
-  context?: { brandId?: number | null; revenueGroupId?: number | null },
+  context?: RetailContext,
 ): RetailCalculation {
   // Costs are matched and priced at whole cents, like the price list import stores them.
   const cost = roundCents(rawCost);
   const rule = findMatchingMarginRule(cost, rules, context);
-  const none: RetailCalculation = {
+  const { taxRatePercent = 0, rrpIsNet = false } = context ?? {};
+  const raw = rule
+    ? rawPrices(cost, rrp, rule, taxRatePercent, rrpIsNet)
+    : null;
+  if (!rule || !raw) {
+    return {
+      cost: cost ?? null,
+      rule,
+      basis: null,
+      rawPrice: null,
+      rawGross: null,
+      retail: null,
+      retailGross: null,
+    };
+  }
+  return {
     cost: cost ?? null,
     rule,
-    basis: null,
-    rawPrice: null,
-    retail: null,
-  };
-  if (!rule) {
-    return none;
-  }
-
-  const rounding = rule.rounding ?? 'NONE';
-
-  // RRP Mode: if use_supplier_rrp is true
-  if (rule.use_supplier_rrp) {
-    if (rrp != null && !Number.isNaN(rrp) && rrp > 0) {
-      return {
-        cost: cost ?? null,
-        rule,
-        basis: 'RRP',
-        rawPrice: rrp,
-        retail: roundPrice(rrp, rounding),
-      };
-    }
-    // If no usable UVP provided, fallback to markup_percent ONLY if explicitly defined
-    if (rule.markup_percent == null) {
-      return none;
-    }
-  }
-
-  // Markup Mode (or fallback from missing RRP with defined markup_percent)
-  if (cost == null || Number.isNaN(cost) || cost <= 0) {
-    return none;
-  }
-
-  const rawPrice = cost * (1 + (rule.markup_percent ?? 0) / 100);
-  return {
-    cost,
-    rule,
-    basis: 'COST',
-    rawPrice,
-    retail: roundPrice(rawPrice, rounding),
+    ...raw,
+    ...roundOnGross(
+      raw.rawPrice,
+      raw.rawGross,
+      rule.rounding ?? 'NONE',
+      taxRatePercent,
+    ),
   };
 }
 
-/** Retail price from cost and optional supplier RRP; null if no price can be derived. */
+/** Net retail price from cost and optional supplier RRP; null if no price can be derived. */
 export function retailFromCost(
   cost: number | null | undefined,
   rrp: number | null | undefined,
   rules: MarginRuleItem[],
-  context?: { brandId?: number | null; revenueGroupId?: number | null },
+  context?: RetailContext,
 ): number | null {
   return calculateRetail(cost, rrp, rules, context).retail;
 }

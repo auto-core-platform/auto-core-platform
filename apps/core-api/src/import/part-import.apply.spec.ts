@@ -16,6 +16,9 @@ function createTxMock() {
     },
     revenueGroup: {
       findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest
+        .fn()
+        .mockResolvedValue([{ id: 9, tax_rate: 20, is_default: true }]),
     },
     externalIdMapping: {
       create: jest.fn(),

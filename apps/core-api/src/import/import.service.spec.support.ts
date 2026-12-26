@@ -51,7 +51,7 @@ const PRISMA_DELEGATES: Record<string, string[]> = {
   vendor: ['findFirst', 'findMany'],
   marginRule: ['findMany'],
   brand: ['findMany', 'findFirst'],
-  revenueGroup: ['findFirst'],
+  revenueGroup: ['findFirst', 'findMany'],
   financeSettings: ['findFirst'],
   catalogItem: [
     'findMany',
@@ -152,6 +152,10 @@ function applyDefaults(harness: ImportHarness): void {
   harness.decisionHooks.scheduleCustomerImportDryRunShadows.mockResolvedValue(
     undefined,
   );
+  // VAT-free default group: these specs cover import rules, not VAT (see the VAT cases).
+  harness.prisma.revenueGroup.findMany.mockResolvedValue([
+    { id: 1, tax_rate: 0, is_default: true },
+  ]);
   harness.prisma.user.findUnique.mockResolvedValue({ id: ACTOR_DB_ID });
   harness.fileStorage.storeUpload.mockResolvedValue({
     object_key: 'tenant-1/job-1/source.csv',

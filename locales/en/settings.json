@@ -561,7 +561,7 @@
       "title": "Rules",
       "description": "Rules are evaluated top to bottom (lowest priority first). The first matching rule applies.",
       "infoAria": "Show evaluation rule",
-      "appliesTo": "Applies to: price list import, creating/editing items, stock receipt."
+      "appliesTo": "Applies to: price list import, creating/editing items, stock receipt. The gross price is rounded; the net sales price is stored."
     },
     "columns": {
       "sortPriorityAria": "Sort by priority",
@@ -569,9 +569,9 @@
       "name": "Name",
       "brand": "Brand",
       "revenueGroup": "Revenue group",
-      "costRange": "Cost range",
+      "costRange": "Net cost range",
       "markup": "Markup",
-      "useRrp": "Use RRP",
+      "useRrp": "Use RRP (gross/net)",
       "rounding": "Rounding",
       "status": "Status",
       "actions": "Actions"
@@ -608,10 +608,10 @@
       "allBrands": "All brands",
       "revenueGroup": "Revenue group (optional)",
       "allRevenueGroups": "All revenue groups",
-      "costMin": "From (€)",
-      "costMax": "Below (€)",
-      "rounding": "Rounding strategy",
-      "useSupplierRrp": "Prefer supplier RRP when available",
+      "costMin": "Net cost from (€)",
+      "costMax": "Net cost below (€)",
+      "rounding": "Rounding (gross price)",
+      "useSupplierRrp": "Prefer the supplier RRP (gross/net as set at import)",
       "active": "Margin rule active",
       "saveChanges": "Save changes",
       "create": "Create rule",
@@ -630,7 +630,7 @@
       "WHOLE_EURO": "Whole euro"
     },
     "zeroMarkup": {
-      "title": "0% markup: retail price = cost price",
+      "title": "0% markup: net sales price = net cost",
       "confirm": "Save with 0%"
     },
     "toast": {
@@ -654,8 +654,8 @@
     },
     "preview": {
       "title": "Sample calculation",
-      "cost": "Cost price (€)",
-      "rrp": "RRP (optional)",
+      "cost": "Net cost price (€)",
+      "rrp": "Gross RRP (optional)",
       "brand": "Brand (optional)",
       "revenueGroup": "Revenue group (optional)",
       "submit": "Calculate",
@@ -666,8 +666,9 @@
       "resultLabel": "Sample result",
       "resultNoRule": "No rule applies.",
       "resultNoPrice": "Rule “{{name}}” applies – no RRP, no price.",
-      "resultMarkup": "Rule “{{name}}” applies: {{cost}} × {{factor}} = {{raw}} → rounded ({{rounding}}) {{retail}}",
-      "resultRrp": "Rule “{{name}}” applies: RRP {{raw}} → rounded ({{rounding}}) {{retail}}"
+      "resultMarkup": "Rule “{{name}}” applies: {{cost}} × {{factor}} = {{raw}} net, {{rawGross}} gross ({{rate}}% VAT)",
+      "resultRrp": "Rule “{{name}}” applies: RRP {{rawGross}} gross ({{rate}}% VAT)",
+      "resultFinal": "Rounded ({{rounding}}): {{gross}} gross · sales price {{retail}} net"
     }
   },
   "apiKeys": {
@@ -2834,7 +2835,10 @@
         "useAsPartPrice": "Also use as the part's price",
         "useAsPartPriceHintLabel": "About the part price",
         "useAsPartPriceHint": "Otherwise only the list of the make's supplier changes a part's price.",
-        "includeReturnedHistory": "Returned sets (last 12 months)"
+        "includeReturnedHistory": "Returned sets (last 12 months)",
+        "rrpBasis": "RRP in the file",
+        "rrpGross": "RRP is gross",
+        "rrpNet": "RRP is net"
       },
       "previewTitle": "Preview (first 20 rows)",
       "uploadProgress": "Uploading CSV… {{percent}}%",
@@ -2924,7 +2928,7 @@
         "create": "Create",
         "update": "Update",
         "skip": "Skip",
-        "belowCost": "Below cost",
+        "belowCost": "Net sales price below net cost",
         "noMarkup": "No markup"
       },
       "errorRowsCsv": "Error rows CSV",
@@ -3156,8 +3160,8 @@
       },
       "prices": {
         "title": "Prices",
-        "cost": "Cost",
-        "retail": "Retail",
+        "cost": "Net cost",
+        "retail": "Net sales price",
         "removed": "New article will be removed"
       }
     }
@@ -3935,8 +3939,8 @@
       "any": "Any",
       "choose": "Please choose",
       "basis": "Basis",
-      "basisSales": "Sales price",
-      "basisCost": "Cost",
+      "basisSales": "Net sales price",
+      "basisCost": "Net cost price",
       "basisList": "Price list",
       "priceList": "Price list",
       "markup": "Markup %",
@@ -3953,7 +3957,7 @@
       "run": "Test",
       "failed": "Part not found.",
       "result": "{{price}}, discount {{discount}}% · {{rule}}",
-      "commonPrice": "Normal sales price",
+      "commonPrice": "Normal net sales price",
       "belowCost": "Below cost",
       "noPrice": "The part has no price.",
       "skipped": {

@@ -1474,8 +1474,8 @@ test.describe('AUT-3478: undo of a supplier price list', () => {
 
     const section = page.getByTestId('undo-price-section')
     await expect(section).toContainText('BR-100 - Bremsbelag')
-    await expect(section).toContainText(/EK €\s11,00 → €\s10,00/)
-    await expect(section).toContainText(/VK €\s16,50 → €\s15,00/)
+    await expect(section).toContainText(/EK netto €\s11,00 → €\s10,00/)
+    await expect(section).toContainText(/VK netto €\s16,50 → €\s15,00/)
     await expect(section).toContainText(DE_SETTINGS.dataImport.undo.prices.removed)
     expect(await page.getByRole('dialog').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false)
     await testInfo.attach('price-list-undo-preview-de-375', {

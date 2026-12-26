@@ -29,6 +29,10 @@ describe('MarginRuleService', () => {
     },
     revenueGroup: {
       findFirst: jest.fn(),
+      // Default group of the tenant with 20 % VAT.
+      findMany: jest
+        .fn()
+        .mockResolvedValue([{ id: 1, tax_rate: 20, is_default: true }]),
     },
     financeSettings: {
       findFirst: jest.fn(),
@@ -97,9 +101,12 @@ describe('MarginRuleService', () => {
         basis: 'COST',
         markup_percent: 60,
         rounding: 'ROUND_90',
-        retail_price: 19.9,
+        tax_rate: 20,
+        retail_price: 19.92,
+        retail_price_gross: 23.9,
       });
       expect(result.raw_price).toBeCloseTo(19.76, 2);
+      expect(result.raw_price_gross).toBeCloseTo(23.71, 2);
     });
 
     it('reports no match when no rule applies', async () => {
@@ -131,7 +138,8 @@ describe('MarginRuleService', () => {
     it('suggests the retail price of the matching rule within the tenant', async () => {
       mockPrisma.marginRule.findMany.mockResolvedValue([rule]);
       const result = await service.suggestRetail({ cost_price: 8.4 });
-      expect(result).toEqual({ retail_price: 12.9, rule_name: 'Kleinteile' });
+      // 8.40 x 1.5 = 12.60 net = 15.12 gross -> 15.90 gross -> 13.25 net
+      expect(result).toEqual({ retail_price: 13.25, rule_name: 'Kleinteile' });
       expect(mockPrisma.marginRule.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { tenant_id: 'tenant-1', is_active: true },
@@ -379,17 +387,24 @@ describe('MarginRuleService', () => {
     it.each([
       [100, 50],
       [10, 10],
-    ])('rejects creation with cost_min %p and cost_max %p (empty or inverted range)', async (cost_min, cost_max) => {
-      await expect(
-        service.create({ name: 'Invalid Range Rule', cost_min, cost_max }),
-      ).rejects.toThrow(BadRequestException);
-      expect(mockPrisma.marginRule.create).not.toHaveBeenCalled();
-    });
+    ])(
+      'rejects creation with cost_min %p and cost_max %p (empty or inverted range)',
+      async (cost_min, cost_max) => {
+        await expect(
+          service.create({ name: 'Invalid Range Rule', cost_min, cost_max }),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.marginRule.create).not.toHaveBeenCalled();
+      },
+    );
 
     it('rejects a second rule with an already used priority', async () => {
       mockPrisma.marginRule.findFirst.mockResolvedValue({ id: 'other' });
       await expect(
-        service.create({ name: 'Gleiche Prio', priority: 10, markup_percent: 20 }),
+        service.create({
+          name: 'Gleiche Prio',
+          priority: 10,
+          markup_percent: 20,
+        }),
       ).rejects.toMatchObject({
         response: { code: 'MARGIN_RULE_PRIORITY_DUPLICATE' },
       });
@@ -501,21 +516,24 @@ describe('MarginRuleService', () => {
     it.each([
       [100, 50],
       [10, 10],
-    ])('rejects update to cost_min %p and cost_max %p (empty or inverted range)', async (cost_min, cost_max) => {
-      mockPrisma.marginRule.findFirst.mockResolvedValueOnce({
-        id: 'rule-1',
-        tenant_id: 'tenant-1',
-        priority: 1,
-        cost_min: null,
-        cost_max: null,
-        markup_percent: new Prisma.Decimal('35.00'),
-        use_supplier_rrp: false,
-      });
-      await expect(
-        service.update('rule-1', { cost_min, cost_max }),
-      ).rejects.toThrow(BadRequestException);
-      expect(mockPrisma.marginRule.update).not.toHaveBeenCalled();
-    });
+    ])(
+      'rejects update to cost_min %p and cost_max %p (empty or inverted range)',
+      async (cost_min, cost_max) => {
+        mockPrisma.marginRule.findFirst.mockResolvedValueOnce({
+          id: 'rule-1',
+          tenant_id: 'tenant-1',
+          priority: 1,
+          cost_min: null,
+          cost_max: null,
+          markup_percent: new Prisma.Decimal('35.00'),
+          use_supplier_rrp: false,
+        });
+        await expect(
+          service.update('rule-1', { cost_min, cost_max }),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockPrisma.marginRule.update).not.toHaveBeenCalled();
+      },
+    );
 
     it('rejects moving a rule onto a priority another rule uses', async () => {
       mockPrisma.marginRule.findFirst
@@ -568,7 +586,10 @@ describe('MarginRuleService', () => {
           use_supplier_rrp: false,
         })
         .mockResolvedValueOnce(null);
-      mockPrisma.brand.findFirst.mockResolvedValue({ id: 11, name: 'Continental' });
+      mockPrisma.brand.findFirst.mockResolvedValue({
+        id: 11,
+        name: 'Continental',
+      });
 
       const updatedRow = {
         id: 'rule-1',

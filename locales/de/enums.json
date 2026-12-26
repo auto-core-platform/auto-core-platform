@@ -303,8 +303,8 @@
       "description": "Artikelbezeichnung",
       "brand": "Markenname",
       "cost_price": "Einkaufspreis (netto)",
-      "retail_price": "Verkaufspreis",
-      "rrp": "UVP / RRP (brutto/netto)",
+      "retail_price": "Verkaufspreis (netto)",
+      "rrp": "UVP / RRP",
       "unit": "Einheit"
     },
     "laborOperation": {
@@ -366,8 +366,8 @@
       "sku": "Artikelnummer",
       "name": "Bezeichnung",
       "unit": "Einheit",
-      "cost_price": "Einkaufspreis",
-      "retail_price": "Verkaufspreis",
+      "cost_price": "Einkaufspreis (netto)",
+      "retail_price": "Verkaufspreis (netto)",
       "ean": "EAN",
       "make": "Marke",
       "revenue_group_code": "Erlösgruppe",

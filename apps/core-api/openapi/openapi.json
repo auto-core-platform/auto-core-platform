@@ -104564,7 +104564,16 @@
           "raw_price": {
             "type": "number",
             "nullable": true,
-            "description": "Price before rounding"
+            "description": "Net price before rounding"
+          },
+          "raw_price_gross": {
+            "type": "number",
+            "nullable": true,
+            "description": "Price including VAT before rounding"
+          },
+          "tax_rate": {
+            "type": "number",
+            "description": "VAT rate of the sample revenue group (or the default group) in percent"
           },
           "rounding": {
             "type": "string",
@@ -104579,12 +104588,18 @@
           "retail_price": {
             "type": "number",
             "nullable": true,
-            "description": "Final retail price after rounding"
+            "description": "Final net retail price"
+          },
+          "retail_price_gross": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final price including VAT; rounding applies to this price"
           }
         },
         "required": [
           "matched",
-          "cost"
+          "cost",
+          "tax_rate"
         ]
       },
       "MarginRoundingStrategy": {

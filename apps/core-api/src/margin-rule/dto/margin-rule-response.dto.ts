@@ -140,9 +140,22 @@ export class MarginRulePreviewResponseDto {
   @ApiPropertyOptional({
     type: Number,
     nullable: true,
-    description: 'Price before rounding',
+    description: 'Net price before rounding',
   })
   raw_price!: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Price including VAT before rounding',
+  })
+  raw_price_gross!: number | null;
+
+  @ApiProperty({
+    description:
+      'VAT rate of the sample revenue group (or the default group) in percent',
+  })
+  tax_rate!: number;
 
   @ApiPropertyOptional({ enum: MarginRoundingStrategy, nullable: true })
   rounding!: MarginRoundingStrategy | null;
@@ -150,7 +163,14 @@ export class MarginRulePreviewResponseDto {
   @ApiPropertyOptional({
     type: Number,
     nullable: true,
-    description: 'Final retail price after rounding',
+    description: 'Final net retail price',
   })
   retail_price!: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Final price including VAT; rounding applies to this price',
+  })
+  retail_price_gross!: number | null;
 }

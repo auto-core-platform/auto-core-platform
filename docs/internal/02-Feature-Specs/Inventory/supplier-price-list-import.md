@@ -167,14 +167,19 @@ Rules are evaluated in ascending order of `priority` (lowest integer first, e.g.
 
 The first rule satisfying all criteria is applied. If no rule matches:
 - Existing items retain their current `retail_price`.
-- Newly created items default to supplier `rrp` (if provided > 0), otherwise `cost_price`.
+- Newly created items default to the net price of the supplier `rrp` (if provided > 0), otherwise `cost_price`.
+
+### Net and Gross Prices (decision 2026-12-20, AUT-3495)
+`cost_price` and `retail_price` are net. Rounding applies to the **gross** price at the VAT rate of the part's revenue group (else the tenant's default group, else the country's standard rate); the net price is calculated back from it. Where no net price in whole cents gives the wanted gross ending (e.g. 3.90 at 10 %), the next ending up is used. The import option `rrp_is_net` says whether the file's UVP excludes VAT; the default is gross. `VendorArticle.last_rrp` stores the UVP including VAT.
 
 ### Calculation Modes
 - **Markup Mode**: Multiplies net cost by the markup percentage:
   $$\text{Retail}_{\text{raw}} = \text{Cost} \times \left(1 + \frac{\text{markup\_percent}}{100}\right)$$
-- **Supplier RRP Mode (`use_supplier_rrp = true`)**: Uses the supplier's recommended retail price (`rrp`) directly as the retail base. If `rrp` is null or zero in the CSV row, the engine falls back to `markup_percent` calculation.
+- **Supplier RRP Mode (`use_supplier_rrp = true`)**: Uses the supplier's recommended retail price (`rrp`, gross unless `rrp_is_net`) as the retail base. If `rrp` is null or zero in the CSV row, the engine falls back to `markup_percent` calculation.
 
 ### Rounding Strategies (`MarginRoundingStrategy`)
+
+The examples are gross prices.
 
 | Strategy | Description | Example Inputs & Outputs |
 |----------|-------------|--------------------------|
