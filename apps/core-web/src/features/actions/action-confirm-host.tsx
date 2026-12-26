@@ -25,6 +25,8 @@ export type EntityActionConfirmRequest = {
   /** Free-text field shown in the dialog (optional); its trimmed, non-empty value is passed to `onConfirm`. */
   reason?: { label: string; placeholder?: string; maxLength: number; required?: boolean }
   onConfirm: (reason?: string) => void
+  /** Runs when the dialog is closed; also after a confirm, so a caller that already settled ignores it. */
+  onCancel?: () => void
   /** A ready-made element (the estimate question of AUT-2023) shown as it is, in place of the confirm dialog. */
   element?: ReactElement
 }
@@ -75,6 +77,7 @@ export function EntityActionConfirmHost() {
       open={Boolean(pending)}
       onOpenChange={(open) => {
         if (!open) {
+          pending?.onCancel?.()
           setActiveConfirmRequest(null)
         }
       }}
@@ -113,7 +116,10 @@ export function EntityActionConfirmHost() {
           <AlertDialogFooter>
             <AlertDialogCancel
               className="max-sm:min-h-11"
-              onClick={() => setActiveConfirmRequest(null)}
+              onClick={() => {
+                pending.onCancel?.()
+                setActiveConfirmRequest(null)
+              }}
             >
               {pending.cancelLabel ?? t('actions.cancel')}
             </AlertDialogCancel>

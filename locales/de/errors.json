@@ -1120,6 +1120,7 @@
     "READY_EMAIL_NOT_APPLICABLE": "Dieser Auftrag nutzt keine Kunden-Abholbenachrichtigungen.",
     "READY_EMAIL_NOT_CONFIRMED": "Die Kunden-E-Mail muss für die Auftragskommunikation bestätigt sein, bevor die Abholbenachrichtigung gesendet wird.",
     "READY_EMAIL_NO_CUSTOMER": "Dem Werkstattauftrag fehlt ein Kunde für die Abholbenachrichtigung.",
+    "RECALL_BILLING_CONFIRMATION_REQUIRED": "Rückrufarbeiten zahlt normalerweise der Hersteller. Bitte bestätigen, um sie dem Kunden zu verrechnen.",
     "RECEIPT_GENERAL_BIN_CONFLICT": "Der Platz-Code des allgemeinen Fachs ist bereits für einen anderen Lagerort vergeben. Bitte den Code des anderen Lagerorts ändern oder ein Ziellager wählen.",
     "RECEIPT_WAREHOUSE_REQUIRED": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
     "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",

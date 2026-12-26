@@ -6861,6 +6861,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRecallBillingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -15585,6 +15595,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmRecallBillingDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -54003,12 +54023,20 @@
             "type": "string",
             "nullable": true,
             "description": "Net value of internal work: no invoice."
+          },
+          "recall_tasks_without_payer": {
+            "description": "AUT-4590: recall tasks whose cost bearer has no payer set up.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "split_invoicing",
           "groups",
-          "internal_net"
+          "internal_net",
+          "recall_tasks_without_payer"
         ]
       },
       "CreateDraftInvoiceDto": {
@@ -54022,6 +54050,10 @@
             "type": "string",
             "maxLength": 500,
             "description": "AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer."
+          },
+          "recallBillingConfirmed": {
+            "type": "boolean",
+            "description": "AUT-4590: bill recall work to the customer although the manufacturer normally pays."
           }
         },
         "required": [
@@ -54371,6 +54403,15 @@
             "items": {
               "$ref": "#/components/schemas/UpdateInvoiceDiscountLineDto"
             }
+          }
+        }
+      },
+      "ConfirmRecallBillingDto": {
+        "type": "object",
+        "properties": {
+          "recallBillingConfirmed": {
+            "type": "boolean",
+            "description": "Bill recall work to the customer although the manufacturer normally pays."
           }
         }
       },
@@ -67632,6 +67673,10 @@
           "warranty_claim_id": {
             "type": "string",
             "nullable": true
+          },
+          "from_recall": {
+            "type": "boolean",
+            "description": "AUT-4590: created from a recall or service campaign, so the manufacturer normally pays."
           },
           "line_items": {
             "type": "array",

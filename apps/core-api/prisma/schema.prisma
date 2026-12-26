@@ -6751,6 +6751,8 @@ model WorkshopOrder {
   purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
   /// AUT-4049: raised when a full credit note or a supplementary billing reopens the order.
   billing_round Int                 @default(0)
+  /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
+  recall_billing_confirmed_at DateTime?
 
   customer_id               String?
   customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
@@ -7983,6 +7985,8 @@ model WorkshopTask {
   cost_bearer       CostBearer     @default(CUSTOMER)
   warranty_claim_id String?
   warranty_claim    WarrantyClaim? @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4590: created from a recall or service campaign notice, so the manufacturer normally pays.
+  from_recall       Boolean        @default(false)
 
   // Task-level assignments override order-level assignments independently when set.
   // Mechanic precedence: task.mechanic_id > order.mechanic_id.

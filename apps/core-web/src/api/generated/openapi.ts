@@ -17267,12 +17267,16 @@ export interface components {
             groups: components["schemas"]["OrderCostBearerGroupDto"][];
             /** @description Net value of internal work: no invoice. */
             internal_net: string | null;
+            /** @description AUT-4590: recall tasks whose cost bearer has no payer set up. */
+            recall_tasks_without_payer: string[];
         };
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
             /** @description AUT-2023: reason to invoice although the estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
+            /** @description AUT-4590: bill recall work to the customer although the manufacturer normally pays. */
+            recallBillingConfirmed?: boolean;
         };
         InternalSettlementSummaryDto: {
             lineCount: number;
@@ -17397,6 +17401,10 @@ export interface components {
             globalDiscountType?: components["schemas"]["DiscountType"] | null;
             globalDiscountValue?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
+        };
+        ConfirmRecallBillingDto: {
+            /** @description Bill recall work to the customer although the manufacturer normally pays. */
+            recallBillingConfirmed?: boolean;
         };
         CustomerBlockOverrideDto: {
             overrideCustomerBlock?: boolean;
@@ -21294,6 +21302,8 @@ export interface components {
             /** @enum {string} */
             cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
             warranty_claim_id?: string | null;
+            /** @description AUT-4590: created from a recall or service campaign, so the manufacturer normally pays. */
+            from_recall?: boolean;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
@@ -36571,7 +36581,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRecallBillingDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -41254,7 +41268,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRecallBillingDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
