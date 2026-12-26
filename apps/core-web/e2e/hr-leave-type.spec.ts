@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { json, leaveBooking, mockBookablePreview, mockPlannedOrders, mockHrLeave, openTeamLeave, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { json, leaveBooking, mockBookablePreview, mockEmptyPlanner, mockHrLeave, openTeamLeave, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /** AUT-1433: a booking has a type; only Urlaub reduces leave, the calendar shows the type, others see sick leave only as "Abwesend". */
 const bookedCell = (page: Page, state: HrLeaveMockState) => page.getByTestId(`leave-cell-${OTHER_ID}-${state.from}`)
@@ -26,7 +26,7 @@ async function setup(page: Page, width: number, leaveType: string): Promise<{ st
   const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '', leaveType }
   const posted: Array<Record<string, unknown>> = []
   await mockHrLeave(page, state, 'team')
-  await mockPlannedOrders(page)
+  await mockEmptyPlanner(page)
   await mockBookablePreview(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => {
     if (route.request().method() !== 'POST') return route.fallback()

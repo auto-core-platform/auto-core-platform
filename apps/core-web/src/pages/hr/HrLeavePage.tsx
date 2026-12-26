@@ -28,6 +28,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { LeaveYearSwitcher } from './LeaveYearSwitcher'
 import { useLeaveCreateSheet } from './useLeaveCreateSheet'
 import { useLeaveMonth } from './leave-month-url-state'
+import { useShowLeavePeriod } from './useShowLeavePeriod'
 import { TeamLeaveMonthSwitcher } from './TeamLeaveMonthSwitcher'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 import { useLeaveBookingDetail } from './useLeaveBookingDetail'
@@ -79,6 +80,7 @@ export default function HrLeavePage() {
   const showsTeamLeave = canViewTeamLeave(access)
   const tenantToday = getTenantDate(timezone)
   const { month, shiftMonthBy, goToCurrentMonth, goToMonth, editMonthParams } = useLeaveMonth(getTenantMonth(timezone))
+  const { focus: calendarFocus, showPeriod } = useShowLeavePeriod(goToMonth)
   const [leaveYear, setLeaveYear] = useState<number | null>(null)
 
   const isMissingEmployee = !isManager && getErrorStatus(hrMeQuery.error) === 403
@@ -172,7 +174,7 @@ export default function HrLeavePage() {
         </div>
       </div>
 
-      <LeavePendingSection employees={leaveEmployees} />
+      <LeavePendingSection employees={leaveEmployees} timezone={timezone} employeesLoading={employeesQuery.isLoading} onShowPeriod={showPeriod} />
 
       <section className='space-y-4' aria-labelledby='my-leave-heading'>
         <div className='flex items-center justify-between max-sm:flex-wrap max-sm:gap-3'>
@@ -228,6 +230,7 @@ export default function HrLeavePage() {
             canBook={isManager}
             holidays={holidays}
             today={tenantToday}
+            focus={calendarFocus}
             onEmptyCellClick={(employeeId, date) => openCreateSheet(employeeId, date, date)}
             onBookedCellClick={openBookingDetail}
           />

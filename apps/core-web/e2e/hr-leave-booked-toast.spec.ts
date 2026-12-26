@@ -1,6 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { json, leaveBooking, mockBookablePreview, mockPlannedOrders, mockHrLeave, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
+import { json, leaveBooking, mockBookablePreview, mockEmptyPlanner, mockHrLeave, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /** AUT-1429: after booking leave a toast confirms employee, range and days, with Anzeigen (jump to month) and Rückgängig (cancel). */
 const TOAST = 'Urlaub gebucht: Florian Brandl, 11.01.2027–15.01.2027 (5 Tage)'
@@ -18,7 +18,7 @@ async function setup(page: Page, width: number): Promise<HrLeaveMockState> {
   const state: HrLeaveMockState = { cancelled: false, cancelStatus: 200, from: '' }
   await mockHrLeave(page, state, 'team')
   await mockLeavePost(page, { startOn: '2027-01-11', endOn: '2027-01-15', minutesCharged: 2400 })
-  await mockPlannedOrders(page)
+  await mockEmptyPlanner(page)
   await mockBookablePreview(page)
   await page.setViewportSize({ width, height: 812 })
   return state

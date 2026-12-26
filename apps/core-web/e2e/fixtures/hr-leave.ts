@@ -173,6 +173,16 @@ export async function mockPlannedOrders(page: Page, orders: Array<{ scheduledSta
   })
 }
 
+/** Planner response without bookings: the open-requests rows read the planner (AUT-3087). */
+export async function mockEmptyPlanner(page: Page, bookings: unknown[] = []): Promise<void> {
+  await mockPlannedOrders(page)
+  await page.route(/\/api\/workshop\/planner\?/, (route) =>
+    route.fulfill(
+      json({ timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], employeesAway: [], bookings }),
+    ),
+  )
+}
+
 /** AUT-1421: the booking sheet previews the range first; a plausible bookable preview (Mon-Fri, 9 h per day, one part per year) keeps other flows unchanged. */
 /** `everyDay` counts weekends too, for specs that need the server refusal of a range the preview would block. */
 export async function mockBookablePreview(page: Page, options: { everyDay?: boolean } = {}): Promise<void> {

@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockPlannedOrders, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
+import { mockEmptyPlanner, mockLeaveApprovalDefaults } from './fixtures/hr-leave'
 
 /**
  * AUT-1436: WHEN a single day is booked as "Vormittag" THEN the preview shows a half day (rest drops by 0,5 days),
@@ -49,7 +49,7 @@ function respondBooked(route: Route, posted: unknown[]) {
 }
 
 async function mockLeave(page: Page, preview: PreviewMock, posted: unknown[]) {
-  await mockPlannedOrders(page)
+  await mockEmptyPlanner(page)
   const holidays = [{ id: 'h-1', name: 'Neujahr', observedOn: '2026-01-01', repeatsAnnually: true, isClosed: true, openTime: null, closeTime: null, source: 'IMPORTED' }]
   const site = { id: 'site-1', code: 'WIE', name: 'Wien', legalEntityId: 'entity-1', legalEntityName: 'Demo GmbH' }
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([site])))
