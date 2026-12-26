@@ -197,7 +197,7 @@ export function VehicleSaleFinancingDialog(props: Props) {
         <DialogHeader>
           <div className="flex items-center gap-2">
             <DialogTitle>{t('sale.financing.title')}</DialogTitle>
-            <InfoHint label={t('sale.financing.hintLabel')}>{t('sale.financing.hint')}</InfoHint>
+            <InfoHint label={t('sale.financing.hintLabel')}>{t('sale.financing.invoiceRule')}</InfoHint>
           </div>
         </DialogHeader>
         <FinancingForm {...props} />

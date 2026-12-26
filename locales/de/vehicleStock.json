@@ -516,7 +516,7 @@
       "change": "Finanzierung ändern",
       "title": "Kredit oder Leasing",
       "hintLabel": "Hinweis zur Finanzierung",
-      "hint": "Kredit: Die Rechnung geht an den Käufer, die Bank zahlt einen Teil. Leasing: Die Rechnung geht an die Leasinggesellschaft, der Fahrer bleibt Kontakt des Fahrzeugs. Das geht nur vor der Rechnung.",
+      "invoiceRule": "Kredit: Die Rechnung geht an den Käufer, die Bank zahlt einen Teil. Leasing: Die Rechnung geht an die Leasinggesellschaft, der Fahrer bleibt Kontakt des Fahrzeugs. Das geht nur vor der Rechnung.",
       "kindLabel": "Art",
       "kind": {
         "LOAN": "Kredit",

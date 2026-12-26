@@ -709,6 +709,13 @@
       "serverConfirmedReason": "Cancelling is final: the server releases the reservation and deletes the draft trade-in in one transaction, and refuses an invoiced sale."
     },
     {
+      "operationId": "vehicle-stock.sale.financing",
+      "owningHook": "useSaveVehicleSaleFinancing",
+      "sourceFile": "api/vehicle-sale-financing.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Financing changes the invoice recipient and the open amounts of customer and bank; checked and calculated by the server."
+    },
+    {
       "operationId": "vehicle-stock.sale.trade-in.upsert",
       "owningHook": "useUpsertVehicleSaleTradeIn",
       "classification": "server-confirmed",

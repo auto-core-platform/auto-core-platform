@@ -516,7 +516,7 @@
       "change": "Change financing",
       "title": "Loan or leasing",
       "hintLabel": "About financing",
-      "hint": "Loan: the invoice goes to the buyer and the bank pays a part. Leasing: the invoice goes to the leasing company and the driver stays the contact of the vehicle. Leasing can only be set before the invoice.",
+      "invoiceRule": "Loan: the invoice goes to the buyer and the bank pays a part. Leasing: the invoice goes to the leasing company and the driver stays the contact of the vehicle. Leasing can only be set before the invoice.",
       "kindLabel": "Kind",
       "kind": {
         "LOAN": "Loan",

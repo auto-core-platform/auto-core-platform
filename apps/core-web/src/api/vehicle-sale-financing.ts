@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from '@/api/client'
 import type { components } from '@/api/generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import type { VehicleSale } from '@/api/vehicle-stock'
 import { vehicleStockKeys } from '@/api/vehicle-stock'
 import { vehicleKeys } from '@/api/vehicles'
@@ -38,7 +39,7 @@ export function useSaveVehicleSaleFinancing(saleId: string) {
         method: input ? 'PUT' : 'DELETE',
         ...(input ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) } : {}),
       })
-      if (!response.ok) await throwHttpError(response, 'Failed to save the financing')
+      if (!response.ok) await throwHttpError(response, i18n.t('vehicleStock:sale.financing.failed'))
       return response.json() as Promise<VehicleSale>
     },
     onSuccess: (sale) => {
