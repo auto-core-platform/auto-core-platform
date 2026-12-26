@@ -39,6 +39,28 @@ type Blocker =
   | 'APPROVAL_EXPIRED'
   | 'RECIPIENT_PROFILE_CHANGED'
 
+/** Delivery codes with their own text; any other code comes from the e-mail provider. */
+const DELIVERY_REASONS = {
+  RELEASE_EVIDENCE_MISSING: 'eInvoice.document.blockers.RELEASE_EVIDENCE_MISSING',
+  CHANNEL_APPROVAL_MISSING: 'eInvoice.document.blockers.CHANNEL_APPROVAL_MISSING',
+  PROFILE_INACTIVE: 'eInvoice.document.blockers.PROFILE_INACTIVE',
+  APPROVAL_EXPIRED: 'eInvoice.document.blockers.APPROVAL_EXPIRED',
+  RECIPIENT_PROFILE_CHANGED: 'eInvoice.document.blockers.RECIPIENT_PROFILE_CHANGED',
+  PUBLICATION_NOT_READY: 'eInvoice.document.blockers.NOT_READY',
+  REQUESTER_NOT_AUTHORIZED: 'eInvoice.document.reasons.REQUESTER_NOT_AUTHORIZED',
+  RECIPIENT_MISSING: 'eInvoice.document.reasons.RECIPIENT_MISSING',
+  EMAIL_DISABLED: 'eInvoice.document.reasons.EMAIL_DISABLED',
+  ARCHIVE_UNAVAILABLE: 'eInvoice.document.reasons.ARCHIVE_UNAVAILABLE',
+} as const
+
+/** The other states say it themselves: sent, waiting, or an unknown outcome to check. */
+const STATES_WITH_REASON: readonly string[] = ['HELD', 'RETRYABLE', 'FAILED']
+
+function deliveryReasonKey(state: string, code: string | null) {
+  if (!code || !STATES_WITH_REASON.includes(state)) return null
+  return DELIVERY_REASONS[code as keyof typeof DELIVERY_REASONS] ?? 'eInvoice.document.reasons.PROVIDER'
+}
+
 const REASON_ID = 'e-invoice-send-reason'
 const ENTITY = { invoices: 'invoice', 'credit-notes': 'credit_note' } as const
 
@@ -92,15 +114,16 @@ function DeliveryHistory({ deliveries }: { deliveries: NonNullable<EInvoiceStatu
     <div className="space-y-1">
       <h3 className="text-sm font-medium">{t('eInvoice.document.history')}</h3>
       <ul className="space-y-1 text-sm">
-        {deliveries.map((delivery) => (
-          <li key={delivery.id} className="flex flex-wrap gap-x-2">
-            <span className="text-muted-foreground">{formatDateTime(delivery.created_at)}</span>
-            <span>{t(`eInvoice.document.delivery.${delivery.state as DeliveryState}`)}</span>
-            {delivery.rule_id ? (
-              <span className="text-muted-foreground">{t('eInvoice.document.ruleId', { rule: delivery.rule_id })}</span>
-            ) : null}
-          </li>
-        ))}
+        {deliveries.map((delivery) => {
+          const reasonKey = deliveryReasonKey(delivery.state, delivery.rule_id)
+          return (
+            <li key={delivery.id} className="flex flex-wrap gap-x-2">
+              <span className="text-muted-foreground">{formatDateTime(delivery.created_at)}</span>
+              <span>{t(`eInvoice.document.delivery.${delivery.state as DeliveryState}`)}</span>
+              {reasonKey ? <span className="text-muted-foreground">{t(reasonKey)}</span> : null}
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
@@ -131,7 +154,8 @@ function DocumentPanel({ parent, id, number, status }: { parent: EInvoiceParentP
         <Badge variant={status.publication === 'QUARANTINED' ? 'destructive' : 'secondary'}>
           {t(`eInvoice.document.publication.${status.publication as Publication}`)}
         </Badge>
-        {status.rule_id ? (
+        {/* Only a quarantine has a rule worth quoting to support; other codes are internal. */}
+        {status.publication === 'QUARANTINED' && status.rule_id ? (
           <span className="text-sm text-muted-foreground">{t('eInvoice.document.ruleId', { rule: status.rule_id })}</span>
         ) : null}
       </div>

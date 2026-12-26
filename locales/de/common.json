@@ -865,6 +865,13 @@
         "REVIEW": "Ergebnis unklar, bitte prüfen",
         "FAILED": "Fehlgeschlagen"
       },
+      "reasons": {
+        "REQUESTER_NOT_AUTHORIZED": "Berechtigung des Absenders fehlt",
+        "RECIPIENT_MISSING": "Empfänger nicht mehr gültig",
+        "EMAIL_DISABLED": "E-Mail-Versand ist nicht aktiv",
+        "ARCHIVE_UNAVAILABLE": "Archivdatei nicht erreichbar",
+        "PROVIDER": "Fehler beim E-Mail-Dienst"
+      },
       "blockers": {
         "NOT_READY": "Noch nicht geprüft",
         "NO_EMAIL": "Kunde hat keine E-Mail-Adresse",

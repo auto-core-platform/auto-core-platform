@@ -44,6 +44,13 @@ const status = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
+const delivery = (state: string, ruleId: string | null) => ({
+  id: `${state}-${ruleId}`,
+  state,
+  rule_id: ruleId,
+  created_at: new Date().toISOString(),
+})
+
 function renderCard(parent: 'invoices' | 'credit-notes' = 'invoices') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -131,7 +138,7 @@ describe('EInvoiceDocumentCard (AUT-4300)', () => {
         publication: 'QUARANTINED',
         rule_id: 'BR-DE-15',
         kinds: [],
-        deliveries: [{ id: 'x', state: 'REVIEW', rule_id: null, created_at: new Date().toISOString() }],
+        deliveries: [delivery('REVIEW', 'OUTCOME_UNKNOWN')],
       }),
     )
     renderCard()
@@ -139,8 +146,30 @@ describe('EInvoiceDocumentCard (AUT-4300)', () => {
     expect(card).toHaveTextContent(copy.publication.QUARANTINED)
     expect(card).toHaveTextContent('BR-DE-15')
     expect(card).toHaveTextContent(copy.delivery.REVIEW)
+    expect(card).not.toHaveTextContent('OUTCOME_UNKNOWN')
     expect(screen.getByRole('button', { name: copy.previewLabel })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: copy.downloadXml })).not.toBeInTheDocument()
+  })
+
+  it('says why a delivery did not leave, without internal codes', async () => {
+    fetchJsonWithAuth.mockResolvedValue(
+      status({
+        publication: 'PENDING',
+        rule_id: 'HYBRID_PENDING',
+        kinds: [],
+        deliveries: [
+          delivery('HELD', 'CHANNEL_APPROVAL_MISSING'),
+          delivery('HELD', 'REQUESTER_NOT_AUTHORIZED'),
+          delivery('FAILED', 'RECIPIENT_REJECTED'),
+        ],
+      }),
+    )
+    renderCard()
+    const card = await screen.findByTestId('e-invoice-document')
+    expect(card).toHaveTextContent(copy.blockers.CHANNEL_APPROVAL_MISSING)
+    expect(card).toHaveTextContent(copy.reasons.REQUESTER_NOT_AUTHORIZED)
+    expect(card).toHaveTextContent(copy.reasons.PROVIDER)
+    expect(card).not.toHaveTextContent(/[A-Z]+_[A-Z]+/)
   })
 
   it('offers no sending without the send right', async () => {

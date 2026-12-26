@@ -143,6 +143,13 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
     await removeDocuments();
     await suite.prisma.eInvoiceReleaseEvidence.deleteMany();
     await suite.prisma.eInvoiceChannelApproval.deleteMany();
+    await suite.prisma.legalEntityEInvoiceApproval.deleteMany();
+    await suite.prisma.legalEntityEInvoiceSetting.updateMany({
+      data: { enabled: true },
+    });
+    await suite.prisma.eInvoiceRecipientRequirement.updateMany({
+      data: { required_profile: PROFILE },
+    });
     await approveRelease();
     gcs.objects.clear();
     gcs.fail = undefined;
@@ -199,6 +206,22 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
     });
     await suite.prisma.eInvoiceChannelApproval.create({
       data: { ...owned, profile_code: PROFILE, channel: 'EMAIL' },
+    });
+  }
+
+  /** The seller's classification approval, valid up to and including `validUntil`. */
+  async function approveSeller(validUntil: string) {
+    await suite.prisma.legalEntityEInvoiceApproval.create({
+      data: {
+        tenant_id: suite.tenantId,
+        legal_entity_id: suite.legalEntityId,
+        version: 1,
+        classification: 'MANDATORY_EN16931',
+        valid_from: new Date('2027-01-01'),
+        valid_until: new Date(validUntil),
+        evidence_reference: 'test',
+        approved_by: 'test',
+      },
     });
   }
 
@@ -448,10 +471,37 @@ describe('E-invoice download and delivery (AUT-4300)', () => {
           data: { release_id: 'older' },
         }),
     ],
+    [
+      'the seller approval ran out after the request',
+      'APPROVAL_EXPIRED',
+      // The day before ISSUE_INSTANT, on which this file's clock stands.
+      () =>
+        suite.prisma.legalEntityEInvoiceApproval.updateMany({
+          data: { valid_until: new Date('2027-01-10') },
+        }),
+      () => approveSeller('2027-01-11'),
+    ],
+    [
+      'the profile was deactivated',
+      'PROFILE_INACTIVE',
+      () =>
+        suite.prisma.legalEntityEInvoiceSetting.updateMany({
+          data: { enabled: false },
+        }),
+    ],
+    [
+      'the recipient now requires another profile',
+      'RECIPIENT_PROFILE_CHANGED',
+      () =>
+        suite.prisma.eInvoiceRecipientRequirement.updateMany({
+          data: { required_profile: 'XRECHNUNG_CII_3_0' },
+        }),
+    ],
   ])(
     'blocks the delivery and holds a queued one when %s',
-    async (_name, blocker, remove) => {
+    async (_name, blocker, remove, arrange?: () => Promise<unknown>) => {
       const doc = await published();
+      await arrange?.();
       await send(doc).expect(202);
       await remove();
 

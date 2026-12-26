@@ -865,6 +865,13 @@
         "REVIEW": "Outcome unknown, please check",
         "FAILED": "Failed"
       },
+      "reasons": {
+        "REQUESTER_NOT_AUTHORIZED": "Sender lacks permission",
+        "RECIPIENT_MISSING": "Recipient is no longer valid",
+        "EMAIL_DISABLED": "E-mail delivery is switched off",
+        "ARCHIVE_UNAVAILABLE": "Archived file not available",
+        "PROVIDER": "E-mail service error"
+      },
       "blockers": {
         "NOT_READY": "Not verified yet",
         "NO_EMAIL": "Customer has no e-mail address",
