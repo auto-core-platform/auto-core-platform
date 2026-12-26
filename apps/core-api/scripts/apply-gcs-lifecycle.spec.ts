@@ -10,8 +10,11 @@ jest.unstable_mockModule('@google-cloud/storage', () => ({
   Storage: mockStorage,
 }));
 
-const { applyGcsLifecycle, LIFECYCLE_RULES, EPHEMERAL_WEEKLY_REPORT_LIFECYCLE_RULE } =
-  await import('./apply-gcs-lifecycle.js');
+const {
+  applyGcsLifecycle,
+  LIFECYCLE_RULES,
+  EPHEMERAL_WEEKLY_REPORT_LIFECYCLE_RULE,
+} = await import('./apply-gcs-lifecycle.js');
 
 describe('applyGcsLifecycle', () => {
   const originalEnv = process.env;
@@ -57,7 +60,7 @@ describe('applyGcsLifecycle', () => {
     });
   });
 
-  it('passes the correct lifecycle rules (COLDLINE at 90 days, Delete at 2555 days)', async () => {
+  it('AUT-4346: never deletes archived documents by age, only the weekly reports', async () => {
     process.env.INVOICE_PDF_BUCKET = 'test-invoice-bucket';
     delete process.env.GCP_CREDENTIALS;
 
@@ -68,20 +71,14 @@ describe('applyGcsLifecycle', () => {
     ];
     const { rule } = calledMetadata.lifecycle;
 
-    expect(rule).toHaveLength(3);
-
-    expect(rule[0]).toMatchObject({
-      action: { type: 'SetStorageClass', storageClass: 'COLDLINE' },
-      condition: { age: 90 },
-    });
-
-    expect(rule[1]).toMatchObject({
-      action: { type: 'Delete' },
-      condition: { age: 2555 },
-    });
-
-    expect(rule[2]).toEqual(EPHEMERAL_WEEKLY_REPORT_LIFECYCLE_RULE);
-    expect(rule[2]).toMatchObject({
+    expect(rule).toEqual([
+      {
+        action: { type: 'SetStorageClass', storageClass: 'COLDLINE' },
+        condition: { age: 90 },
+      },
+      EPHEMERAL_WEEKLY_REPORT_LIFECYCLE_RULE,
+    ]);
+    expect(EPHEMERAL_WEEKLY_REPORT_LIFECYCLE_RULE).toMatchObject({
       condition: { matchesPrefix: ['ephemeral/weekly-reports/'] },
     });
   });

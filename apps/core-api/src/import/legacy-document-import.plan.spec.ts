@@ -44,7 +44,6 @@ describe('planLegacyDocumentRow', () => {
       vehicle_id: 'veh-1',
       site_id: 'site-1',
       legal_entity_id: 'le-1',
-      retain_until: '2033-12-31',
     });
   });
 

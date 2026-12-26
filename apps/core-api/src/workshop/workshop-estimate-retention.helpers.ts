@@ -1,10 +1,9 @@
 import { WorkshopEstimateStatus, type Prisma } from '@prisma/client';
+import { statutoryRetentionYears } from '../common/retention/statutory-retention.js';
 import { calendarYearInVienna } from './workshop-estimate-number.helpers.js';
 
 /** Never converted: keep to 31 Dec of document year + 3 (ADR-0025 §10; lawyer to confirm). */
 export const WORKSHOP_ESTIMATE_NEVER_CONVERTED_RETENTION_YEARS = 3;
-/** Converted to an invoice: keep to 31 Dec of document year + 7 (UGB § 212 Abs 2, BAO § 132 Abs 1). */
-export const WORKSHOP_ESTIMATE_INVOICED_RETENTION_YEARS = 7;
 
 /** End of 31 December in Vienna (CET, UTC+1 in winter), so the cut-off is the local day's end. */
 export function endOfDecemberRetention(
@@ -33,7 +32,10 @@ export async function extendEstimateRetentionForInvoicedOrder(
 ): Promise<number> {
   const estimate = await tx.workshopEstimate.findFirst({
     where: { tenant_id: tenantId, workshop_order_id: workshopOrderId },
-    select: { id: true },
+    select: {
+      id: true,
+      site: { select: { legal_entity: { select: { country_iso: true } } } },
+    },
   });
   if (!estimate) {
     return 0;
@@ -49,15 +51,17 @@ export async function extendEstimateRetentionForInvoicedOrder(
     select: { sent_at: true },
   });
 
+  // Converted to an invoice: the estimate is kept like a booking voucher of the seller's country.
+  const years = statutoryRetentionYears(
+    'BOOKING_VOUCHER',
+    estimate.site.legal_entity.country_iso,
+  );
   const documentYears = new Set(
     sentVersions.map((version) => calendarYearInVienna(version.sent_at!)),
   );
   const results = await Promise.all(
     [...documentYears].map((documentYear) => {
-      const target = endOfDecemberRetention(
-        documentYear,
-        WORKSHOP_ESTIMATE_INVOICED_RETENTION_YEARS,
-      );
+      const target = endOfDecemberRetention(documentYear, years);
       return tx.workshopEstimateVersion.updateMany({
         where: {
           tenant_id: tenantId,

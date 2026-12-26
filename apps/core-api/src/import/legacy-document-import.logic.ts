@@ -76,7 +76,6 @@ export type NormalizedLegacyDocument = {
   summary_text: string | null;
   pdf_asset_name: string | null;
   legal_hold: boolean;
-  retain_until: string;
   payload_sha256: string;
   source_row: Record<string, string>;
 };
@@ -119,11 +118,6 @@ export function hashSourceRow(source: Record<string, string>): string {
     a < b ? -1 : a > b ? 1 : 0,
   );
   return createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
-}
-
-/** 31 December of the document year plus seven years. */
-export function legacyRetainUntil(docDate: string): string {
-  return `${Number(docDate.slice(0, 4)) + 7}-12-31`;
 }
 
 function cellReader(
@@ -422,15 +416,10 @@ export function normalizeLegacyDocumentRow(
     summary_text: summaryText,
     pdf_asset_name: optional(record, mapping, 'pdf_asset_name'),
     legal_hold: hold === true,
-    retain_until: '',
     payload_sha256: hashSourceRow(source),
     source_row: source,
   };
-  if (issues.length > 0) {
-    return { row: null, issues };
-  }
-  row.retain_until = legacyRetainUntil(row.doc_date);
-  return { row, issues };
+  return { row: issues.length > 0 ? null : row, issues };
 }
 
 function isZeroMoney(raw: string): boolean {

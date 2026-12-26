@@ -1,6 +1,5 @@
 import {
   hashSourceRow,
-  legacyRetainUntil,
   normalizeLegacyDocumentRow,
   normalizeLegacyLineRow,
 } from './legacy-document-import.logic.js';
@@ -21,12 +20,6 @@ const fields = (r: { issues: { field?: string }[] }) =>
   r.issues.map((i) => i.field);
 
 describe('legacy document normalization', () => {
-  it('computes retain_until as 31 December of the document year plus 7', () => {
-    expect(legacyRetainUntil('2026-09-30')).toBe('2033-12-31');
-    expect(legacyRetainUntil('2019-01-01')).toBe('2026-12-31');
-    expect(doc().row?.retain_until).toBe('2033-12-31');
-  });
-
   it('hashes the source row deterministically and verifiably', () => {
     const row = doc().row!;
     expect(row.payload_sha256).toBe(hashSourceRow(row.source_row));
