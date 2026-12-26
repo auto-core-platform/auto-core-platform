@@ -154,8 +154,12 @@ describe('Legacy document import and read API (e2e)', () => {
   });
 
   it('keeps the due date of the file and calculates none (AUT-4370)', async () => {
+    // Two weeks after the fixture's own document date.
+    const due = new Date(legacyDocRecord().doc_date);
+    due.setUTCDate(due.getUTCDate() + 14);
+    const dueDay = due.toISOString().slice(0, 10);
     const job = await dueDateDocs.dryRun([
-      legacyDocRecord({ external_id: 'H-DUE', due_date: '2026-10-14' }),
+      legacyDocRecord({ external_id: 'H-DUE', due_date: dueDay }),
       legacyDocRecord({ external_id: 'H-EMPTY', due_date: '' }),
       legacyDocRecord({ external_id: 'H-BAD', due_date: '14.10.2026' }),
     ]);
@@ -176,7 +180,7 @@ describe('Legacy document import and read API (e2e)', () => {
       }),
     );
     expect(served).toEqual([
-      ['H-DUE', '2026-10-14'],
+      ['H-DUE', dueDay],
       ['H-EMPTY', null],
       ['H-NOCOL', null],
     ]);
