@@ -1,10 +1,6 @@
-import request from 'supertest';
 import { GlobalExceptionFilter } from '../src/common/index.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
-import {
-  closeFinancePeriod,
-  downloadAccountingExport,
-} from './accounting-export-test-utils.js';
+import { closeFinancePeriod } from './accounting-export-test-utils.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import {
   createVehicleStockSuite,
@@ -13,6 +9,11 @@ import {
   vin,
   type VehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
+import {
+  exportBookingFields,
+  ownerApi,
+  sellStockVehicle,
+} from './helpers/vehicle-sale-export.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
 const STOCK = '3200';
@@ -45,9 +46,7 @@ describe('Accounting export of vehicle preparation cost and cost of sale (e2e)',
   const today = viennaIsoDay(new Date());
 
   const api = (method: 'get' | 'post' | 'patch' | 'put', url: string) =>
-    request(suite.app.getHttpServer())
-      [method](`/api${url}`)
-      .set('Authorization', `Bearer ${suite.authToken}`);
+    ownerApi(suite, method, url);
 
   const bookPaint = (vehicleId: string) =>
     api('post', `/vehicle-stock/${vehicleId}/costs`)
@@ -98,23 +97,7 @@ describe('Accounting export of vehicle preparation cost and cost of sale (e2e)',
     return { vehicleId, number: purchase.purchase_number };
   }
 
-  async function sell(vehicleId: string) {
-    const sale = await api('post', '/vehicle-sales')
-      .send({
-        vehicle_id: vehicleId,
-        customer_id: suite.buyerId,
-        sale_price: 15000,
-      })
-      .expect(201);
-    const finalized = await api(
-      'post',
-      `/vehicle-sales/${sale.body.id}/finalize`,
-    ).expect(201);
-    return {
-      saleId: sale.body.id as string,
-      invoiceId: finalized.body.invoice.id as string,
-    };
-  }
+  const sell = (vehicleId: string) => sellStockVehicle(suite, vehicleId, 15000);
 
   const setAccounts = (params: object) =>
     suite.prisma.legalEntityAccountingProfile.updateMany({
@@ -132,37 +115,14 @@ describe('Accounting export of vehicle preparation cost and cost of sale (e2e)',
   });
 
   async function exportLines(key: string): Promise<Line[]> {
-    const preview = await api('post', '/finance/accounting-exports/preview')
-      .send(period())
-      .expect(200);
-    expect(preview.body.blockers).toEqual([]);
-    const run = await api('post', '/finance/accounting-exports')
-      .send({
-        ...period(),
-        previewHash: preview.body.previewHash,
-        profileVersion: preview.body.profileVersion,
-        idempotencyKey: `${key}-${suite.tenantId}`,
-        acknowledgeOverlap: true,
-      })
-      .expect(201);
-    const file = await downloadAccountingExport(
-      suite.app,
-      run.body.id,
-      suite.authToken,
-    );
-    return file
-      .toString('latin1')
-      .trimEnd()
-      .split('\r\n')
-      .slice(2)
-      .map((line) => line.split(';').map((field) => field.replaceAll('"', '')))
-      .map((fields) => ({
-        amount: Number(fields[0].replace(',', '.')),
-        debit: fields[1] === 'S',
-        account: fields[6],
-        contra: fields[7],
-        number: fields[10],
-      }));
+    const lines = await exportBookingFields(suite, period(), key);
+    return lines.map((fields) => ({
+      amount: Number(fields[0].replace(',', '.')),
+      debit: fields[1] === 'S',
+      account: fields[6],
+      contra: fields[7],
+      number: fields[10],
+    }));
   }
 
   /** Debit minus credit of `account` over the lines of one car. */

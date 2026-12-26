@@ -2,9 +2,11 @@ import { BadRequestException } from '@nestjs/common';
 import {
   Prisma,
   type VehicleAcquisitionKind,
+  type VehiclePurchaseBillDecision,
   VehiclePurchasePaymentMethod,
 } from '@prisma/client';
 import { normalizeVendorInvoiceNumber } from '../../purchase/purchase-invoice.helpers.js';
+import { payableAmount } from '../bills/vehicle-purchase-bill.helpers.js';
 import { viennaIsoDay } from '../gewaehrleistung/gewaehrleistung-status.js';
 
 import Decimal = Prisma.Decimal;
@@ -66,6 +68,11 @@ export type PayableFacts = {
     amount: Prisma.Decimal;
     cancelled_at: Date | null;
   }[];
+  /** AUT-4605: an accepted supplier bill replaces the received price. */
+  supplier_bill?: {
+    decision: VehiclePurchaseBillDecision;
+    difference: Prisma.Decimal;
+  } | null;
 };
 
 export function paidAmount(payments: PayableFacts['payments']): Decimal {
@@ -77,6 +84,7 @@ export function paidAmount(payments: PayableFacts['payments']): Decimal {
 function payableStatus(
   purchase: PayableFacts,
   paid: Decimal,
+  owed: Decimal,
   bookedAsBill: boolean,
 ): VehiclePayableStatus {
   if (purchase.payable_cancelled_at) {
@@ -86,7 +94,9 @@ function payableStatus(
   if (purchase.acquisition_kind === 'TRADE_IN') return 'SETTLED_BY_SALE';
   // The seller's invoice is already a supplier bill: it is owed (and exported) there.
   if (bookedAsBill) return 'BOOKED_AS_BILL';
-  return paid.gte(purchase.purchase_price) ? 'PAID' : 'OPEN';
+  // A lower bill after the payment: the seller owes the rest back.
+  if (paid.gt(owed)) return 'REFUND_DUE';
+  return paid.gte(owed) ? 'PAID' : 'OPEN';
 }
 
 /** Status and open, paid and refund amounts of one payable. */
@@ -96,14 +106,19 @@ export function summarizePayable(
   now: Date,
 ) {
   const paid = paidAmount(purchase.payments);
-  const status = payableStatus(purchase, paid, bookedAsBill);
-  const open =
-    status === 'OPEN' ? purchase.purchase_price.minus(paid) : new Decimal(0);
+  const owed = payableAmount(purchase.purchase_price, purchase.supplier_bill);
+  const status = payableStatus(purchase, paid, owed, bookedAsBill);
+  const open = status === 'OPEN' ? owed.minus(paid) : new Decimal(0);
+  let refundDue = new Decimal(0);
+  if (status === 'REFUND_DUE') {
+    refundDue = purchase.payable_cancelled_at ? paid : paid.minus(owed);
+  }
   return {
     status,
+    owed,
     paid,
     open,
-    refundDue: status === 'REFUND_DUE' ? paid : new Decimal(0),
+    refundDue,
     isOverdue:
       open.gt(0) &&
       purchase.payable_due_date.toISOString().slice(0, 10) < viennaIsoDay(now),

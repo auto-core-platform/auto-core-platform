@@ -26,7 +26,7 @@ export function toPayableRow(
     purchase_number: purchase.purchase_number,
     seller_name: sellerName(purchase),
     seller_type: purchase.seller_type,
-    amount: purchase.purchase_price.toFixed(2),
+    amount: summary.owed.toFixed(2),
     paid_amount: summary.paid.toFixed(2),
     open_amount: summary.open.toFixed(2),
     refund_amount: summary.refundDue.toFixed(2),
@@ -77,4 +77,20 @@ export function toPayableContract(
   return filename && contentType && sizeBytes != null && uploadedAt
     ? { filename, contentType, sizeBytes, uploadedAt }
     : null;
+}
+
+/** AUT-4605: the entered supplier bill with what accounting still has to look at. */
+export function toPayableBill(purchase: PayablePurchase) {
+  const bill = purchase.supplier_bill;
+  if (!bill) return null;
+  const day = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null;
+  return {
+    invoice_number: bill.invoice_number,
+    invoice_date: day(bill.invoice_date)!,
+    gross: bill.net.plus(bill.vat).toFixed(2),
+    difference: bill.difference.toFixed(2),
+    decision: bill.decision,
+    booking_date: day(bill.booking_date),
+    tax_check_required: bill.tax_check_required,
+  };
 }

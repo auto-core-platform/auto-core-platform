@@ -37,7 +37,18 @@ export type VehicleLedgerAppendInput = {
   reversalOfId?: string;
   /** Sets the stock cycle of the row; opening-balance purchases share one (AUT-4384). */
   createdAt?: Date;
+  /** Whose lock date applies; default is the active site's company. */
+  legalEntityId?: string;
+  /** The row belongs to an earlier stock cycle: the car's current cost stays (AUT-4605). */
+  keepStockCost?: boolean;
 };
+
+/** Entry types whose amount is part of a stock car's running cost. */
+const RUNNING_COST_TYPES = new Set<VehicleLedgerEntryType>([
+  VehicleLedgerEntryType.WORKSHOP_COST,
+  VehicleLedgerEntryType.ADJUSTMENT,
+  VehicleLedgerEntryType.PURCHASE_CORRECTION,
+]);
 
 @Injectable()
 export class VehicleLedgerService {
@@ -58,7 +69,11 @@ export class VehicleLedgerService {
     }
     const tenantId = await this.tenantContext.getTenantId();
     const postingDate = input.postingDate ?? new Date();
-    await this.financeService.validateTransactionDate(postingDate, tx);
+    await this.financeService.validateTransactionDate(
+      postingDate,
+      tx,
+      input.legalEntityId,
+    );
 
     const db = tx;
     const vehicle = await db.vehicle.findFirst({
@@ -94,8 +109,8 @@ export class VehicleLedgerService {
       },
     });
     if (
-      (input.entryType === VehicleLedgerEntryType.WORKSHOP_COST ||
-        input.entryType === VehicleLedgerEntryType.ADJUSTMENT) &&
+      !input.keepStockCost &&
+      RUNNING_COST_TYPES.has(input.entryType) &&
       DEALER_INVENTORY_ROLES.has(vehicle.inventory_role) &&
       vehicle.stock_status !== null &&
       vehicle.site_id

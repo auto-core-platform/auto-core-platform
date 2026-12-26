@@ -1284,7 +1284,9 @@
         "amountForSkonto": "Skonto needs an amount above 0.",
         "skontoNotAllowed": "Skonto above rate or after deadline not allowed.",
         "noteRequired": "A deviating Skonto needs a note.",
-        "reasonRequired": "Enter a reason."
+        "reasonRequired": "Enter a reason.",
+        "periodLocked": "{{month}} is locked (up to {{date}}). Pick an open day; note the real payment day.",
+        "cancelPeriodLocked": "{{month}} is locked (up to {{date}}). Pick an open day."
       },
       "skonto": {
         "offer": "Discount {{percent}} until {{deadline}}: {{discount}} off",
@@ -1293,7 +1295,8 @@
         "partial": "Partial payment: no discount.",
         "without": "Pay without discount",
         "with": "Pay with discount"
-      }
+      },
+      "cancelDate": "Cancellation date"
     },
     "taxCode": {
       "DOMESTIC": "Domestic",
@@ -2509,7 +2512,9 @@
       "recordPayment": "Record payment",
       "cancelPayment": "Cancel payment",
       "uploadContract": "Upload contract",
-      "openContract": "Open contract"
+      "openContract": "Open contract",
+      "enterBill": "Match supplier bill",
+      "openBill": "Open bill"
     },
     "form": {
       "method": "Payment type",
@@ -2533,6 +2538,39 @@
         "receipt": "Enter the receipt number",
         "cancelReason": "Enter a reason"
       }
+    },
+    "bill": {
+      "missing": "Without bill",
+      "noneMissing": "Every purchase has its bill",
+      "listFailed": "The list could not be loaded",
+      "age_one": "for {{count}} day",
+      "age_other": "for {{count}} days",
+      "number": "Bill number",
+      "date": "Bill date",
+      "net": "Net (€)",
+      "vat": "VAT (€)",
+      "file": "Bill (PDF)",
+      "same": "Same amount as the purchase",
+      "difference": "Difference to the purchase: {{amount}}",
+      "confirm": "Confirm amount",
+      "saved": "Bill matched",
+      "choose": {
+        "ACCEPTED": "Accept the difference",
+        "COMPLAINT": "Complain"
+      },
+      "reason": {
+        "number": "Enter the bill number",
+        "date": "Enter the bill date",
+        "amount": "Enter net and VAT",
+        "file": "Choose the PDF of the bill"
+      },
+      "summary": "Bill {{number}} of {{date}}: {{amount}}",
+      "result": {
+        "ACCEPTED": "Difference accepted: {{amount}}",
+        "COMPLAINT": "Complaint, open with the supplier: {{amount}}"
+      },
+      "locked": "Month locked: booked on {{date}}",
+      "taxCheck": "Check the tax: the car is already sold under the margin scheme. The tax of the sale stays unchanged."
     }
   },
   "orderFiles": {
@@ -2711,5 +2749,74 @@
     "shortNumberTo": "Short no. to",
     "typeFormat": "Format for order type {{number}}",
     "sameFormat": "Same as above"
+  },
+  "partCancellation": {
+    "onOrder": "Parts on order",
+    "expected": "expected {{date}}",
+    "orderState": {
+      "DRAFT": "not sent yet",
+      "ORDERED": "ordered",
+      "PARTIAL": "partly delivered"
+    },
+    "wish": {
+      "CANCEL": "Please cancel the part",
+      "ANY": "Don't mind"
+    },
+    "removeLineTitle": "This part is on order",
+    "removeLine": "Remove line",
+    "back": "Back",
+    "listTitle": "No longer needed",
+    "orderTitle": "Cancellations",
+    "request": "Request cancellation",
+    "dropDraft": "Remove from draft",
+    "keep": "Keep for stock",
+    "returnLater": "Return after arrival",
+    "reassign": "Use for another job",
+    "confirmed": "Cancellation confirmed",
+    "refused": "Refused",
+    "done": "Done",
+    "requestTitle": "Request cancellation",
+    "reassignTitle": "Waiting jobs",
+    "confirmedTitle": "Cancellation confirmed",
+    "refusedTitle": "Cancellation refused",
+    "noWaitingJob": "No job is waiting for this part.",
+    "channelLabel": "How to ask",
+    "channel": {
+      "EMAIL": "E-mail",
+      "PORTAL": "Portal",
+      "PHONE": "By phone"
+    },
+    "email": "Supplier e-mail",
+    "pdfAttached": "The request is attached as PDF.",
+    "contact": "Spoke with",
+    "portalText": "Text for the portal",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "send": "Send request",
+    "markRequested": "Mark as requested",
+    "requested": "Cancellation requested",
+    "emailMissing": "Enter the e-mail address",
+    "contactMissing": "Enter who you spoke with",
+    "cost": "Costs in EUR (note only)",
+    "costNote": "Note",
+    "costInvalid": "Enter a valid amount",
+    "costs": "Costs",
+    "becomesStock": "The part becomes stock.",
+    "save": "Save",
+    "state": {
+      "REQUESTED": "Cancellation requested",
+      "ARRIVED": "Arrived",
+      "CONFIRMED": "Cancelled",
+      "REFUSED": "Refused",
+      "KEEP_STOCK": "Kept for stock",
+      "RETURN_AFTER_ARRIVAL": "Return after arrival",
+      "REASSIGNED": "Other job"
+    },
+    "hint": {
+      "ARRIVED": "Cancellation too late: the goods are here.",
+      "REFUSED": "Supplier refused: becomes stock."
+    },
+    "loadFailed": "Cancellations could not be loaded.",
+    "saveFailed": "Could not be saved."
   }
 }
