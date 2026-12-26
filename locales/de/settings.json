@@ -3841,5 +3841,9 @@
       "TEST": "Testumgebung",
       "LIVE": "Echtbetrieb"
     }
+    },
+  "purchaseContractText": {
+    "title": "Ankaufvertrag: Text nicht anwaltlich bestätigt",
+    "body": "Textversion {{version}} ist noch nicht von einem Anwalt bestätigt. Vor der Verwendung prüfen lassen."
   }
 }

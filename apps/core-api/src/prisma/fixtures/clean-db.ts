@@ -690,6 +690,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'vehicle_media', clean: (p) => p.vehicleMedia.deleteMany() },
   {
+    table: 'vehicle_purchase_contract_versions',
+    clean: (p) => p.vehiclePurchaseContractVersion.deleteMany(),
+  },
+  {
     table: 'vehicle_purchases',
     clean: async (p) => {
       await p.vehiclePurchase.deleteMany({

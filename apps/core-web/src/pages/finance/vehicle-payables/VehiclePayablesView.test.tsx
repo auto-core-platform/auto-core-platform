@@ -73,6 +73,19 @@ afterEach(() => {
 })
 
 describe('vehicle purchase payables (AUT-4417)', () => {
+    it('tells accounting about an open loan before it pays (AUT-4509)', async () => {
+        serve(page([row]), { ...detail, open_loan: { bank: 'Testbank', amount: '2500.50' } })
+        open()
+        expect(await screen.findByRole('note')).toHaveTextContent(/Testbank.*2\.500,50/)
+    })
+
+    it('shows no loan note for a car without an open loan (AUT-4509)', async () => {
+        serve(page([row]), { ...detail, open_loan: null })
+        open()
+        await screen.findByRole('button', { name: 'Zahlung erfassen' })
+        expect(screen.queryByRole('note')).toBeNull()
+    })
+
     it('lists seller, number, amount, state and the open total', async () => {
         renderView()
         expect(await screen.findByRole('link', { name: /Erika Muster.*VP-1.*1\.000,00.*Offen/ })).toBeInTheDocument()

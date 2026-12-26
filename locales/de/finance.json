@@ -2303,6 +2303,8 @@
     }
   },
   "vehiclePayables": {
+    "loanUnknown": "unbekannt",
+    "openLoan": "Offener Kredit: {{bank}}, {{amount}}. Vor der Auszahlung mit der Bank klären.",
     "type": "Fahrzeugankauf",
     "typeLabel": "Art der Verbindlichkeit",
     "billsType": "Lieferantenrechnungen",

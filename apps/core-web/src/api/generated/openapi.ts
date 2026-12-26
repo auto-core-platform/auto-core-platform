@@ -6105,6 +6105,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-purchase-contract-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_getText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_getState"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AnkaufvertragController_saveDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AnkaufvertragController_createVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract/versions/{version}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_getVersionPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-purchases/{id}/purchase-contract/signed-copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AnkaufvertragController_downloadSignedCopy"];
+        put?: never;
+        post: operations["AnkaufvertragController_uploadSignedCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchase-payables": {
         parameters: {
             query?: never;
@@ -21988,6 +22084,53 @@ export interface components {
             /** @description Why the purchase is cancelled. */
             reason: string;
         };
+        PurchaseContractTextDto: {
+            version: string;
+            lawyer_confirmed: boolean;
+        };
+        PurchaseContractDetailsDto: {
+            /** @enum {string|null} */
+            payment_way: "BANK_TRANSFER" | "CASH" | null;
+            loan_open: boolean | null;
+            loan_bank: string | null;
+            loan_amount: string | null;
+            known_accidents: string | null;
+            known_defects: string | null;
+            key_count: number | null;
+            handed_over_documents: string | null;
+        };
+        PurchaseContractVersionDto: {
+            version: number;
+            text_version: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VehiclePayableContractDto: {
+            filename: string;
+            contentType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+        };
+        PurchaseContractStateDto: {
+            details: components["schemas"]["PurchaseContractDetailsDto"];
+            /** @description Newest first. */
+            versions: components["schemas"]["PurchaseContractVersionDto"][];
+            /** @description The newest version shows the purchase as it is now. */
+            up_to_date: boolean;
+            signed_copy: components["schemas"]["VehiclePayableContractDto"] | null;
+        };
+        SavePurchaseContractDetailsDto: {
+            /** @enum {string|null} */
+            payment_way?: "BANK_TRANSFER" | "CASH" | null;
+            loan_open?: boolean | null;
+            loan_bank?: string | null;
+            loan_amount?: number | null;
+            known_accidents?: string | null;
+            known_defects?: string | null;
+            key_count?: number | null;
+            handed_over_documents?: string | null;
+        };
         VehiclePayableRowDto: {
             id: string;
             purchase_number: string;
@@ -22043,12 +22186,10 @@ export interface components {
             /** @description Decimal string */
             outstanding: string;
         };
-        VehiclePayableContractDto: {
-            filename: string;
-            contentType: string;
-            sizeBytes: number;
-            /** Format: date-time */
-            uploadedAt: string;
+        VehiclePayableLoanDto: {
+            bank: string | null;
+            /** @description Decimal string */
+            amount: string | null;
         };
         VehiclePayableDetailDto: {
             id: string;
@@ -22076,6 +22217,8 @@ export interface components {
             offset_invoices: components["schemas"]["VehiclePayableOffsetInvoiceDto"][];
             methods: ("BANK_TRANSFER" | "CASH" | "OFFSET")[];
             contract: components["schemas"]["VehiclePayableContractDto"] | null;
+            /** @description Loan on the car that the seller declared as open */
+            open_loan: components["schemas"]["VehiclePayableLoanDto"] | null;
         };
         RecordVehiclePayablePaymentDto: {
             /** @enum {string} */
@@ -41712,6 +41855,168 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AnkaufvertragController_getText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractTextDto"];
+                };
+            };
+        };
+    };
+    AnkaufvertragController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
+                };
+            };
+        };
+    };
+    AnkaufvertragController_saveDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePurchaseContractDetailsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
+                };
+            };
+        };
+    };
+    AnkaufvertragController_createVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
+                };
+            };
+        };
+    };
+    AnkaufvertragController_getVersionPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    AnkaufvertragController_downloadSignedCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    AnkaufvertragController_uploadSignedCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description PDF, JPG or PNG, at most 10 MB
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseContractStateDto"];
+                };
             };
         };
     };

@@ -4251,6 +4251,38 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_CONTRACT_ACCOUNT_NUMBER": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_COUNTRY_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_DETAILS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_LOAN_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_MILEAGE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_SELLER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_CONTRACT_VIN_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_LOCKED": {
       "public": true,
       "params": []
