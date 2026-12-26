@@ -249,6 +249,33 @@ describe('audit field policy (AUT-2667)', () => {
     });
   });
 
+  it.each(['Vehicle', 'VEHICLE'])(
+    '%s keeps no custom field value in snapshots or diff (AUT-4647)',
+    (model) => {
+      const before = applyAuditFieldPolicy(model, {
+        plate: 'W-1',
+        custom_fields: { fleet_no: 'Alt-77' },
+      });
+      const diff = applyAuditFieldPolicyToDiff(model, {
+        custom_fields: {
+          before: { fleet_no: 'Alt-77' },
+          after: { fleet_no: 'Neu-88' },
+        },
+      });
+      expect(before).toEqual({
+        plate: 'W-1',
+        custom_fields: AUDIT_OMITTED_MARKER,
+      });
+      expect(diff).toEqual({
+        custom_fields: {
+          before: AUDIT_OMITTED_MARKER,
+          after: AUDIT_OMITTED_MARKER,
+        },
+      });
+      expect(isAuditLabelSuppressed(model)).toBe(false);
+    },
+  );
+
   it('models with an explicit full-row entry are unchanged', () => {
     const row = { id: 'x', name: 'Keep' };
     expect(applyAuditFieldPolicy('Invoice', row)).toBe(row);

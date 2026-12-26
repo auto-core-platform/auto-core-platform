@@ -257,6 +257,115 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
     expect(corrected.body.state).toBe('CLOCKED_OUT');
   });
 
+  describe('role change away from MECHANIC (AUT-3050)', () => {
+    let seq = 0;
+
+    async function seedMechanicWithOrder() {
+      seq += 1;
+      return runWithTenantContext(tenantId, async () => {
+        const mechanic = await seedTestEmployee(basePrisma, {
+          tenantId,
+          name: `Role change ${seq}`,
+          role: 'MECHANIC',
+        });
+        const customer = await basePrisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            type: 'PRIVATE',
+            first_name: 'Role',
+            last_name: 'Change',
+          },
+        });
+        const vehicle = await basePrisma.vehicle.create({
+          data: { tenant_id: tenantId, make: 'VW', model: 'Golf', year: 2020 },
+        });
+        const order = await basePrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            order_number: `WO-ROLE-${Date.now()}-${seq}`,
+            customer_id: customer.id,
+            vehicle_id: vehicle.id,
+            mechanic_id: mechanic.id,
+            status: 'IN_PROGRESS',
+          },
+        });
+        const task = await basePrisma.workshopTask.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: order.id,
+            title: 'Service',
+          },
+        });
+        return { id: mechanic.id, orderId: order.id, taskId: task.id };
+      });
+    }
+
+    function changeRole(id: string, body: object = {}, token = ownerToken) {
+      return request(app.getHttpServer())
+        .patch(`/api/employees/${id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ role: 'SALES', ...body });
+    }
+
+    function orderMechanic(orderId: string) {
+      return runWithTenantContext(tenantId, async () => {
+        const order = await basePrisma.workshopOrder.findFirstOrThrow({
+          where: { id: orderId, tenant_id: tenantId },
+          select: { mechanic_id: true },
+        });
+        return order.mechanic_id;
+      });
+    }
+
+    it('rejects with 409 while labor time is running', async () => {
+      const mechanic = await seedMechanicWithOrder();
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.laborEntry.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_task_id: mechanic.taskId,
+            employee_id: mechanic.id,
+            started_at: new Date(),
+          },
+        }),
+      );
+
+      const res = await changeRole(mechanic.id, {
+        reassignOpenOrdersTo: null,
+      }).expect(409);
+
+      expect(res.body.code).toBe('EMPLOYEE_LABOR_RUNNING');
+      expect(await orderMechanic(mechanic.orderId)).toBe(mechanic.id);
+    });
+
+    it('asks for a decision on open orders, then hands them over', async () => {
+      const mechanic = await seedMechanicWithOrder();
+      const successor = await seedMechanicWithOrder();
+
+      const res = await changeRole(mechanic.id).expect(409);
+      expect(res.body.code).toBe('EMPLOYEE_OPEN_ORDERS_DECISION_REQUIRED');
+
+      const changed = await changeRole(mechanic.id, {
+        reassignOpenOrdersTo: successor.id,
+      }).expect(200);
+      expect(changed.body.role).toBe('SALES');
+      expect(changed.body.reassignedOrderIds).toEqual([mechanic.orderId]);
+      expect(await orderMechanic(mechanic.orderId)).toBe(successor.id);
+    });
+
+    it('forbids TECH from changing the role (403)', async () => {
+      const mechanic = await seedMechanicWithOrder();
+
+      await changeRole(
+        mechanic.id,
+        { reassignOpenOrdersTo: null },
+        techToken,
+      ).expect(403);
+
+      expect(await orderMechanic(mechanic.orderId)).toBe(mechanic.id);
+    });
+  });
+
   describe('Employee login lock/unlock on PATCH /employees/:id (AUT-3043, e2e)', () => {
     let seq = 0;
 
@@ -349,10 +458,7 @@ describe('Employee deactivation vs. attendance (AUT-2590, e2e)', () => {
           callerRole,
           `Caller ${callerRole}`,
         );
-        const target = await seedLinkedMember(
-          'SALES',
-          `Target ${callerRole}`,
-        );
+        const target = await seedLinkedMember('SALES', `Target ${callerRole}`);
 
         await request(app.getHttpServer())
           .patch(`/api/employees/${target.employeeId}`)

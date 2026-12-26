@@ -183,8 +183,9 @@ export class UpdateEmployeeDto {
     format: 'uuid',
     nullable: true,
     description:
-      'Only with isActive=false: hand open workshop orders (SCHEDULED, INTAKE, IN_PROGRESS) ' +
-      'to this active mechanic, or null to clear the mechanic assignment.',
+      'Only with isActive=false or a role change away from MECHANIC: hand open workshop orders ' +
+      '(SCHEDULED, INTAKE, IN_PROGRESS) to this active mechanic, or null to clear the mechanic ' +
+      'assignment. Required for such a role change while open orders exist.',
   })
   @IsOptional()
   @IsUUID()
@@ -193,8 +194,8 @@ export class UpdateEmployeeDto {
   @ApiPropertyOptional({
     type: [EmployeeSiteHandoverDto],
     description:
-      'Only with isActive=false and instead of reassignOpenOrdersTo: one mechanic per site of ' +
-      'the open orders.',
+      'Only with isActive=false or a role change away from MECHANIC, instead of ' +
+      'reassignOpenOrdersTo: one mechanic per site of the open orders.',
   })
   @IsOptional()
   @IsArray()

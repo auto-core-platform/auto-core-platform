@@ -36,13 +36,14 @@ function hoursMinutes(minutes: number): { hours: number; minutes: string } {
 
 export function useLeaveBookingPreview(
   form: { employeeId: string; startOn: string; endOn: string; leaveType?: LeaveTypeValue; dayPart?: LeaveDayPart },
-  options: { isManager: boolean; active: boolean; averageWorkdayMinutes?: number },
+  /** `excludeLeaveId`: the booking being edited does not count against itself. */
+  options: { isManager: boolean; active: boolean; averageWorkdayMinutes?: number; excludeLeaveId?: string },
 ): LeaveBookingPreviewState {
   const { startOn, endOn } = form
   // Only vacation is charged against the balance, so only it has something to preview.
   const enabled = options.active && deductsLeave(form.leaveType ?? 'VACATION') && isPreviewableRange(startOn, endOn)
   const dayPart = effectiveDayPart(form.dayPart ?? 'FULL', startOn, endOn)
-  const query = useLeavePreview({ employeeId: options.isManager ? form.employeeId : undefined, startOn, endOn, ...dayPartPayload(dayPart) }, enabled)
+  const query = useLeavePreview({ employeeId: options.isManager ? form.employeeId : undefined, startOn, endOn, ...dayPartPayload(dayPart), excludeLeaveId: options.excludeLeaveId }, enabled)
   const preview = enabled ? query.data : undefined
   return { preview, isError: enabled && query.isError, blocked: preview ? !preview.bookable : false,
     halfDay: dayPart !== 'FULL',

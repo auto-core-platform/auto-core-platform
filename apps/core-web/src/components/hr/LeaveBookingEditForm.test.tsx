@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TFunction } from 'i18next'
 
 import deHr from '../../../../../locales/de/hr.json'
+import type { LeaveRequest } from '@/api/hr'
 import { accessForRole } from '@/access/test-access'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { i18n } from '@/lib/i18n'
@@ -17,10 +18,15 @@ const mocks = vi.hoisted(() => ({
   cancel: vi.fn(),
   planned: vi.fn(),
   holidays: vi.fn(),
+  preview: vi.fn(),
+  success: vi.fn(),
 }))
+
+vi.mock('sonner', () => ({ toast: { success: mocks.success, error: vi.fn(), warning: vi.fn() } }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/hr', () => ({
+  useLeavePreview: (params: unknown, enabled: boolean) => mocks.preview(params, enabled),
   useUpdateLeave: () => ({ mutateAsync: mocks.update, isPending: false }),
   useCreateEmployeeLeave: () => ({ mutateAsync: mocks.create, isPending: false }),
   useCancelLeave: () => ({ mutateAsync: mocks.cancel, isPending: false }),
@@ -54,10 +60,12 @@ const order = {
   scheduledEndAt: '2026-12-10T09:00:00.000Z',
 }
 
-function renderForm(onSaved = vi.fn()) {
+const halfDay = { ...booking, endOn: '2026-12-23', dayPart: 'MORNING' as const, minutesCharged: 255 }
+
+function renderForm(onSaved = vi.fn(), edited: LeaveRequest = booking) {
   render(
     <MemoryRouter>
-      <LeaveBookingEditForm booking={booking} timezone='Europe/Vienna' t={t} onCancel={vi.fn()} onSaved={onSaved} />
+      <LeaveBookingEditForm booking={edited} employeeName='Lukas Hofer' averageWorkdayMinutes={510} timezone='Europe/Vienna' t={t} onCancel={vi.fn()} onSaved={onSaved} />
     </MemoryRouter>,
   )
   return onSaved
@@ -70,6 +78,7 @@ beforeEach(() => {
   mocks.create.mockResolvedValue({ ...booking, id: 'leave-10' })
   mocks.cancel.mockResolvedValue({})
   mocks.planned.mockReturnValue({ data: undefined, isError: false })
+  mocks.preview.mockReturnValue({ data: undefined, isError: false })
   mocks.holidays.mockReturnValue({ isSuccess: true, data: { data: [{ id: 'h-1' }] } })
 })
 
@@ -107,7 +116,7 @@ describe('LeaveBookingEditForm', () => {
     fireEvent.click(screen.getByRole('button', { name: sheet.save }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(mocks.update).toHaveBeenCalledWith({ id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-31', note: 'Reise' } })
+    expect(mocks.update).toHaveBeenCalledWith({ id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-31', note: 'Reise', leaveType: 'VACATION', dayPart: 'FULL' } })
     expect(mocks.create).not.toHaveBeenCalled()
   })
 
@@ -120,7 +129,7 @@ describe('LeaveBookingEditForm', () => {
     fireEvent.click(screen.getByRole('button', { name: sheet.saveAndSplit }))
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(mocks.update).toHaveBeenCalledWith({ id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-31', note: 'Reise' } })
+    expect(mocks.update).toHaveBeenCalledWith({ id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-31', note: 'Reise', leaveType: 'VACATION', dayPart: 'FULL' } })
     expect(mocks.create).toHaveBeenCalledWith({
       employeeId: 'employee-2',
       leaveType: 'VACATION',
@@ -140,8 +149,8 @@ describe('LeaveBookingEditForm', () => {
     fireEvent.click(screen.getByRole('button', { name: sheet.saveAndSplit }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Zu wenig Resturlaub: 9,5 Std. nötig, 0 Std. frei. Nichts wurde geändert.')
-    expect(mocks.update).toHaveBeenNthCalledWith(1, { id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-31', note: 'Neue Notiz' } })
-    expect(mocks.update).toHaveBeenLastCalledWith({ id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-28', note: 'Reise' } })
+    expect(mocks.update).toHaveBeenNthCalledWith(1, { id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-31', note: 'Neue Notiz', leaveType: 'VACATION', dayPart: 'FULL' } })
+    expect(mocks.update).toHaveBeenLastCalledWith({ id: 'leave-9', data: { startOn: '2026-12-23', endOn: '2026-12-28', note: 'Reise', leaveType: 'VACATION', dayPart: 'FULL' } })
     expect(onSaved).not.toHaveBeenCalled()
   })
 
@@ -165,5 +174,68 @@ describe('LeaveBookingEditForm', () => {
     const noteField = screen.getByLabelText(sheet.note)
     expect(noteField).toHaveAccessibleDescription(sheet.noteVisibilityHint)
     expect(screen.getByText(sheet.noteVisibilityHint)).toBeInTheDocument()
+  })
+
+  it('AUT-3104: changes vacation to sick leave and confirms person and new range', async () => {
+    const onSaved = renderForm()
+    setField(sheet.type, 'SICK')
+    setField(sheet.end, '2026-12-30')
+    expect(screen.getByText(sheet.typeNoDeduction)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: sheet.save }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(mocks.update).toHaveBeenCalledWith({ id: 'leave-9', data: expect.objectContaining({ leaveType: 'SICK', endOn: '2026-12-30' }) })
+    expect(mocks.success).toHaveBeenCalledWith('Gespeichert: Lukas Hofer, 23.12.2026–30.12.2026')
+  })
+
+  it('AUT-3104: changes the part of the day of a single-day booking', async () => {
+    const onSaved = renderForm(vi.fn(), halfDay)
+    const dayPart = screen.getByLabelText(deHr.leave.dayPart.label) as HTMLSelectElement
+    expect(dayPart.value).toBe('MORNING')
+    setField(deHr.leave.dayPart.label, 'AFTERNOON')
+    fireEvent.click(screen.getByRole('button', { name: sheet.save }))
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(mocks.update).toHaveBeenCalledWith({ id: 'leave-9', data: expect.objectContaining({ dayPart: 'AFTERNOON' }) })
+  })
+
+  it('AUT-3104: says before saving that extending a half day loses it, and restores it on shrinking', () => {
+    renderForm(vi.fn(), halfDay)
+    expect(screen.queryByTestId('leave-half-day-lost')).not.toBeInTheDocument()
+
+    setField(sheet.end, '2026-12-24')
+    expect(screen.getByTestId('leave-half-day-lost')).toHaveTextContent(sheet.halfDayLost)
+
+    setField(sheet.end, '2026-12-23')
+    expect(screen.queryByTestId('leave-half-day-lost')).not.toBeInTheDocument()
+    expect((screen.getByLabelText(deHr.leave.dayPart.label) as HTMLSelectElement).value).toBe('MORNING')
+  })
+
+  it('AUT-3104: previews days and rest without the edited booking', () => {
+    mocks.preview.mockReturnValue({
+      isError: false,
+      data: {
+        workdays: 4,
+        minutesCharged: 2040,
+        bookable: true,
+        parts: [{ year: 2026, workdays: 4, minutesCharged: 2040, remainingBeforeMinutes: 5100, remainingAfterMinutes: 3060, bookable: true, accruedMinutes: null }],
+      },
+    })
+    renderForm()
+
+    expect(screen.getByTestId('leave-preview')).toHaveTextContent('4 Arbeitstage')
+    expect(screen.getByTestId('leave-preview')).toHaveTextContent('Rest 2026: 10 → 6 Tage')
+    expect(mocks.preview).toHaveBeenLastCalledWith(
+      expect.objectContaining({ employeeId: 'employee-2', excludeLeaveId: 'leave-9' }),
+      true,
+    )
+  })
+
+  it('AUT-3104: blocks saving with a reason when the preview says the range is not bookable', () => {
+    mocks.preview.mockReturnValue({ isError: false, data: { workdays: 0, minutesCharged: 0, bookable: false, parts: [] } })
+    renderForm()
+
+    expect(screen.getByRole('button', { name: sheet.save })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(sheet.blocked.range)
   })
 })

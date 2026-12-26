@@ -302,7 +302,6 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'TyreSet',
   'Tenant',
   'TenantApiKey',
-  'VEHICLE',
   'VehicleNotice',
   'WarrantyApprovalRequest',
   'WarrantyClaim',
@@ -336,18 +335,20 @@ const POLICY_ALIASES: Readonly<Record<string, string>> = {
   CUSTOMER: 'Customer',
   VENDOR: 'Vendor',
   VEHICLE_PARTY: 'VehicleParty',
+  VEHICLE: 'Vehicle',
 };
 
 /**
  * Full-row entity types minus these columns:
- * - Vehicle: the reference columns are IDs, the free-text reservation note is not.
+ * - Vehicle: the reference columns are IDs, the free-text reservation note is not. Custom fields can be marked as
+ *   personal data, so no value of them is logged (AUT-4647).
  * - WorkshopCheckIn: the signed snapshot holds the customer's contact data and request (AUT-3907), and the signer
  *   name is usually the customer's; `content_sha256` still proves the content.
  * - VehicleOrder: the deposit note and the cancel reason are free text about the customer, which an erasure removes.
  */
 export const AUDIT_DENIED_FIELDS: Readonly<Record<string, readonly string[]>> =
   {
-    Vehicle: ['reservation_note'],
+    Vehicle: ['reservation_note', 'custom_fields'],
     VehicleOrder: ['deposit_note', 'cancel_reason'],
     WorkshopCheckIn: ['snapshot_json', 'signed_by_name'],
   };

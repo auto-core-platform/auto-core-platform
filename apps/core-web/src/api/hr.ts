@@ -38,7 +38,7 @@ export type CreateEmployeeLeavePayload = components['schemas']['CreateEmployeeLe
 export type LeavePreview = components['schemas']['LeavePreviewResponseDto']
 export type LeavePlannedOrder = components['schemas']['LeavePlannedOrderDto']
 export type LeavePlannedOrdersParams = { employeeId?: string; startOn: string; endOn: string }
-export type LeavePreviewParams = { employeeId?: string; startOn: string; endOn: string; dayPart?: LeaveRequest['dayPart'] }
+export type LeavePreviewParams = { employeeId?: string; startOn: string; endOn: string; dayPart?: LeaveRequest['dayPart']; excludeLeaveId?: string }
 export type LeaveRequest = components['schemas']['LeaveRequestResponseDto']
 export type LeaveNotice = components['schemas']['LeaveNoticeResponseDto']
 export type UpdateLeavePayload = components['schemas']['UpdateLeaveRequestDto']
@@ -83,8 +83,8 @@ export const hrKeys = {
   leaveSettings: () => [...hrKeys.all, 'leave-settings'] as const,
   attendanceHints: (params: object) => [...hrKeys.all, 'attendance-hints', params] as const,
   attendanceRules: () => [...hrKeys.all, 'attendance-rules'] as const,
-  leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL') =>
-    [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart] as const,
+  leavePreview: (employeeId: string | undefined, startOn: string, endOn: string, dayPart: string = 'FULL', excludeLeaveId: string | null = null) =>
+    [...hrKeys.all, 'leave-preview', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn, dayPart, excludeLeaveId] as const,
   workSchedule: (employeeId: string) => [...hrKeys.all, 'work-schedule', employeeId] as const,
   leavePlannedOrders: (employeeId: string | undefined, startOn: string, endOn: string) =>
     [...hrKeys.all, 'leave-planned-orders', normalizeOptionalEmployeeId(employeeId) ?? 'me', startOn, endOn] as const,
@@ -408,13 +408,14 @@ export function useDecideLeave() {
 
 export function useLeavePreview(params: LeavePreviewParams, enabled: boolean) {
   return useQuery<LeavePreview, HrApiError>({
-    queryKey: hrKeys.leavePreview(params.employeeId, params.startOn, params.endOn, params.dayPart),
+    queryKey: hrKeys.leavePreview(params.employeeId, params.startOn, params.endOn, params.dayPart, params.excludeLeaveId),
     enabled,
     retry: false,
     queryFn: async () => {
       const search = new URLSearchParams({ startOn: params.startOn, endOn: params.endOn })
       addQueryParameter(search, 'employeeId', normalizeOptionalEmployeeId(params.employeeId))
       if (params.dayPart && params.dayPart !== 'FULL') search.set('dayPart', params.dayPart)
+      addQueryParameter(search, 'excludeLeaveId', params.excludeLeaveId)
       const response = await fetchWithAuth(withQuery(`${HR_API}/leave/preview`, search))
       return parseHrResponse<LeavePreview>(response)
     },

@@ -26,7 +26,11 @@ import {
   openOrdersWhere,
   restoreHandedOverOrders,
 } from './employee-handover.js';
-import { assertCanDeactivate } from './employee-deactivation.guard.js';
+import {
+  assertCanDeactivate,
+  assertCanLeaveMechanicRole,
+  leavesMechanicRole,
+} from './employee-deactivation.guard.js';
 import { EmployeeLifecycleService } from './employee-lifecycle.service.js';
 import { assertUserLinkable } from './employee-user-link.js';
 import { recordRoleChange } from './employee-productivity.js';
@@ -233,7 +237,15 @@ export class EmployeeService {
     if (dto.isActive === false && existing.is_active) {
       await assertCanDeactivate(this.prisma, tenantId, existing);
     }
-    await this.assertReassignTarget(tenantId, id, dto);
+    await this.assertReassignTarget(tenantId, existing, dto);
+    if (leavesMechanicRole(existing.role, dto.role)) {
+      await assertCanLeaveMechanicRole(
+        this.prisma,
+        tenantId,
+        existing,
+        isHandover(dto),
+      );
+    }
 
     const targetUserId =
       dto.userId !== undefined ? dto.userId : existing.user_id;
@@ -480,15 +492,18 @@ export class EmployeeService {
 
   private async assertReassignTarget(
     tenantId: string,
-    id: string,
+    existing: Employee,
     dto: UpdateEmployeeDto,
   ): Promise<void> {
     if (!isHandover(dto)) {
       return;
     }
-    if (dto.isActive !== false) {
+    if (
+      dto.isActive !== false &&
+      !leavesMechanicRole(existing.role, dto.role)
+    ) {
       throw new BadRequestException(
-        'reassignOpenOrdersTo requires isActive=false.',
+        'reassignOpenOrdersTo requires isActive=false or a role change away from MECHANIC.',
       );
     }
     if (
@@ -504,7 +519,7 @@ export class EmployeeService {
       ...(dto.reassignOpenOrdersBySite ?? []).map((entry) => entry.mechanicId),
     ].filter((targetId): targetId is string => !!targetId);
     for (const targetId of new Set(targetIds)) {
-      await this.assertActiveMechanic(tenantId, id, targetId);
+      await this.assertActiveMechanic(tenantId, existing.id, targetId);
     }
   }
 

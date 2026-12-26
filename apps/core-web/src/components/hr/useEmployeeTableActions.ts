@@ -135,6 +135,11 @@ type MasterSavePlan =
       failure: string
     }
 
+/** AUT-3050: a role change away from mechanic goes through the open-orders dialog. */
+function leavesMechanicRole(employee: Employee | null, patch: ReturnType<typeof buildMasterPatch> | null): boolean {
+  return employee?.role === 'MECHANIC' && patch?.role !== undefined
+}
+
 /** Decides what a master data save sends and which messages it shows. A login-only change keeps its own texts. */
 function prepareMasterSave(draft: MasterDraft, employee: Employee): MasterSavePlan {
   if (!draft.name.trim()) return { kind: 'invalid', message: hrT('employees.validation.nameRequired') }
@@ -293,12 +298,20 @@ export function useEmployeeTableActions({
   )
 
   const handleDeactivate = React.useCallback(
-    async (id: string, handover?: Handover, reassignToName?: string, lockLogin?: boolean) => {
+    async (
+      id: string,
+      handover?: Handover,
+      reassignToName?: string,
+      lockLogin?: boolean,
+      /** Other master data that must be saved in the same request (role change away from mechanic). */
+      withPatch?: ReturnType<typeof buildMasterPatch>,
+    ) => {
       let handedOver: string[] = []
       try {
         const updated = await updateMutation.mutateAsync({
           id,
           data: {
+            ...withPatch,
             isActive: false,
             ...handoverFields(handover),
             ...(lockLogin !== undefined && { lockLogin }),
@@ -309,14 +322,14 @@ export function useEmployeeTableActions({
         toast.error(getErrorMessage(error, hrT('employees.toast.updateStatusFailed')))
         return false
       }
-      toast.success(hrT('employees.toast.deactivated'), {
-        action: {
-          label: hrT('employees.toast.undo'),
-          onClick: () => {
-            void undoDeactivation(id, handedOver, handover, reassignToName, lockLogin)
-          },
+      // No undo after a combined role change: the orders cannot go back to a non-mechanic.
+      const undo = {
+        label: hrT('employees.toast.undo'),
+        onClick: () => {
+          void undoDeactivation(id, handedOver, handover, reassignToName, lockLogin)
         },
-      })
+      }
+      toast.success(hrT('employees.toast.deactivated'), withPatch ? undefined : { action: undo })
       return true
     },
     [undoDeactivation, updateMutation],
@@ -448,7 +461,8 @@ export function useEmployeeTableActions({
     async (id: string, handover?: Handover, reassignToName?: string, lockLogin?: boolean) => {
       const rest = pendingMasterPatch
       setPendingMasterPatch(null)
-      if (rest && Object.keys(rest).length > 0) {
+      const combined = leavesMechanicRole(selectedEmployee, rest) ? rest : null
+      if (!combined && rest && Object.keys(rest).length > 0) {
         try {
           await runUpdate(id, rest, hrT('employees.toast.updated'), hrT('employees.toast.updateFailed'))
         } catch {
@@ -456,16 +470,36 @@ export function useEmployeeTableActions({
         }
         setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...rest } as Employee) : current))
       }
-      const done = await handleDeactivate(id, handover, reassignToName, lockLogin)
+      const done = await handleDeactivate(id, handover, reassignToName, lockLogin, combined ?? undefined)
       if (done) {
         setSelectedEmployee((current) =>
           current?.id === id
-            ? { ...current, isActive: false, ...(lockLogin && { loginActive: false }) }
+            ? ({ ...current, ...combined, isActive: false, ...(lockLogin && { loginActive: false }) } as Employee)
             : current,
         )
       }
     },
-    [handleDeactivate, pendingMasterPatch, runUpdate, setSelectedEmployee],
+    [handleDeactivate, pendingMasterPatch, runUpdate, selectedEmployee, setSelectedEmployee],
+  )
+
+  const confirmRoleChange = React.useCallback(
+    async (id: string, handover?: Handover) => {
+      const patch = pendingMasterPatch
+      setPendingMasterPatch(null)
+      if (!patch) return
+      try {
+        await runUpdate(
+          id,
+          { ...patch, ...handoverFields(handover) },
+          hrT('employees.toast.updated'),
+          hrT('employees.toast.updateFailed'),
+        )
+      } catch {
+        return // runUpdate already toasted
+      }
+      setSelectedEmployee((current) => (current?.id === id ? ({ ...current, ...patch } as Employee) : current))
+    },
+    [pendingMasterPatch, runUpdate, setSelectedEmployee],
   )
 
   const confirmActivate = React.useCallback(
@@ -513,6 +547,7 @@ export function useEmployeeTableActions({
       draft: MasterDraft,
       requestDeactivate?: (employee: Employee) => void,
       requestActivate?: (employee: Employee) => void,
+      requestRoleChange?: (employee: Employee) => void,
     ): Promise<boolean> => {
       if (!selectedEmployee) return false
       setAccountError(null)
@@ -535,6 +570,11 @@ export function useEmployeeTableActions({
         delete rest.isActive
         setPendingMasterPatch(rest)
         requestActivate(selectedEmployee)
+        return false
+      }
+      if (requestRoleChange && leavesMechanicRole(selectedEmployee, plan.patch)) {
+        setPendingMasterPatch(plan.patch)
+        requestRoleChange(selectedEmployee)
         return false
       }
       try {
@@ -571,6 +611,7 @@ export function useEmployeeTableActions({
     handleSaveCarryover,
     confirmDeactivate,
     confirmActivate,
+    confirmRoleChange,
     cancelDeactivate,
   }
 }

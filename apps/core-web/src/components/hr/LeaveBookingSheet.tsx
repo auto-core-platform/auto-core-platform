@@ -47,13 +47,13 @@ import { formatIsoDateOnly, formatLocalDateInZone } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { leaveErrorInterpolation } from './leave-booking-error'
 import {
-  BOOKABLE_LEAVE_TYPES,
   DEFAULT_LEAVE_TYPE,
   type BookableLeaveType,
   deductsLeave,
   leaveTypeClass,
   leaveTypeLabelKey,
 } from './leave-type'
+import { LeaveTypeField } from './LeaveTypeField'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
@@ -187,10 +187,10 @@ function getBookingAverageWorkday(booking: LeaveRequest, employee: LeaveEmployee
   return owner?.averageWorkdayMinutes ?? 0
 }
 
-function LeaveSheetTitles({ scope, t }: { scope: 'view' | 'book' | 'bookOwn' | 'edit'; t: TFunction<'hr'> }) {
+function LeaveSheetTitles({ scope, name, t }: { scope: 'view' | 'book' | 'bookOwn' | 'edit'; name?: string; t: TFunction<'hr'> }) {
   return (
     <div className='space-y-2'>
-      <SheetTitle>{t(`leave.bookingSheet.${scope === 'edit' ? 'view' : scope}Title`)}</SheetTitle>
+      <SheetTitle>{t(`leave.bookingSheet.${scope}Title`, { name })}</SheetTitle>
       <SheetDescription>{t(`leave.bookingSheet.${scope}Description`)}</SheetDescription>
     </div>
   )
@@ -336,10 +336,10 @@ function LeaveBookingView({
   return (
     <>
       <SheetHeader className='mb-6 flex-row items-start justify-between text-left'>
-        <LeaveSheetTitles scope={editing ? 'edit' : 'view'} t={t} />
+        <LeaveSheetTitles scope={editing ? 'edit' : 'view'} name={employeeName} t={t} />
       </SheetHeader>
       {editing ? (
-        <LeaveBookingEditForm key={booking.id} booking={booking} timezone={timezone} t={t} onCancel={() => edit?.onEditingChange(false)} onSaved={onClose} />
+        <LeaveBookingEditForm key={booking.id} booking={booking} employeeName={employeeName} averageWorkdayMinutes={avgMinutesPerWorkday} timezone={timezone} t={t} onCancel={() => edit?.onEditingChange(false)} onSaved={onClose} />
       ) : (
         <>
           <div className='mb-6'>
@@ -349,40 +349,6 @@ function LeaveBookingView({
         </>
       )}
     </>
-  )
-}
-
-function LeaveTypeField({
-  value,
-  onChange,
-  t,
-}: {
-  value: BookableLeaveType
-  onChange: (value: BookableLeaveType) => void
-  t: TFunction<'hr'>
-}) {
-  return (
-    <div className='space-y-2'>
-      <Label htmlFor='leave-type'>{t('leave.bookingSheet.type')}</Label>
-      <select
-        id='leave-type'
-        className='flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:h-10 md:text-sm'
-        value={value}
-        aria-describedby={deductsLeave(value) ? undefined : 'leave-type-hint'}
-        onChange={(event) => onChange(event.target.value as BookableLeaveType)}
-      >
-        {BOOKABLE_LEAVE_TYPES.map((type) => (
-          <option key={type} value={type}>
-            {t(leaveTypeLabelKey(type))}
-          </option>
-        ))}
-      </select>
-      {deductsLeave(value) ? null : (
-        <p id='leave-type-hint' className='text-sm text-muted-foreground'>
-          {t('leave.bookingSheet.typeNoDeduction')}
-        </p>
-      )}
-    </div>
   )
 }
 
