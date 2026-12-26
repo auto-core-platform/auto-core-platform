@@ -103,6 +103,30 @@ describe('AUT-2929 debit without bank reference', () => {
     expect(dedupeBankEntries(parse([fee]), [old]).entries).toEqual([]);
   });
 
+  it.each([
+    ['umlauts read as U+FFFD', 'Kontof\uFFFDhrung', 'Kontoführung'],
+    ['reordered collective purposes', 'Rg 1 / Rg 2', 'Rg 2 / Rg 1'],
+  ])('recognises an old row with %s', (_case, storedText, text) => {
+    const [entry] = parse([{ text }]);
+    const old = positionRow(entry, 0, { reference_text: storedText });
+    expect(dedupeBankEntries(parse([{ text }]), [old]).entries).toEqual([]);
+  });
+
+  it.each([
+    ['one old row', [0], [[fee], [fee]], 0],
+    ['two old rows and a third fee', [0, 1], [[fee], [fee, fee]], 0],
+    ['one old row and a second fee', [0], [[fee], [fee, fee]], 1],
+  ])(
+    'counts overlapping statements of one file against %s',
+    (_case, positions, statements, added) => {
+      const [entry] = parse([fee]);
+      const old = positions.map((position) => positionRow(entry, position));
+      expect(dedupeBankEntries(parse(...statements), old).entries).toHaveLength(
+        added,
+      );
+    },
+  );
+
   it('keeps a booking that differs from the old row in its purpose', () => {
     const [entry] = parse([fee]);
     const result = dedupeBankEntries(parse([{ text: 'Porto' }]), [
@@ -119,9 +143,10 @@ describe('AUT-2929 debit without bank reference', () => {
   });
 
   describe('collective booking', () => {
-    const tx = (amount: string, payee: string) =>
-      `<TxDtls><AmtDtls><TxAmt><Amt Ccy="EUR">${amount}</Amt></TxAmt></AmtDtls>
-       <RltdPties><Cdtr><Nm>${payee}</Nm></Cdtr></RltdPties></TxDtls>`;
+    const tx = (amount: string | null, payee: string, text?: string) =>
+      `<TxDtls>${amount ? `<AmtDtls><TxAmt><Amt Ccy="EUR">${amount}</Amt></TxAmt></AmtDtls>` : ''}
+       <RltdPties><Cdtr><Nm>${payee}</Nm></Cdtr></RltdPties>
+       ${text ? `<RmtInf><Ustrd>${text}</Ustrd></RmtInf>` : ''}</TxDtls>`;
     const collective = (...parts: string[]) =>
       parseCamt053(`<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>
         <Stmt><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
@@ -140,13 +165,35 @@ describe('AUT-2929 debit without bank reference', () => {
       ).toEqual([]);
     });
 
-    it('skips the payments when an old import stored the whole booking', () => {
-      const parts = collective(tx('10.00', 'A'), tx('20.00', 'B'));
-      const whole = positionRow(parts[0], 0, {
-        amount: new Prisma.Decimal('30.00'),
-        bank_ref: 'DBIT-2026-12-01-30.00-EUR-0',
+    it.each([
+      ['the payee of a payment', 'A'],
+      ['no payee', null],
+      ['the own company as payee', 'Eigene Firma GmbH'],
+    ])(
+      'skips the payments when an old row of the whole booking has %s',
+      (_case, payee) => {
+        const parts = collective(
+          tx('10.00', 'A', 'Rg 1'),
+          tx('20.00', 'B', 'Rg 2'),
+        );
+        const whole = positionRow(parts[0], 0, {
+          amount: new Prisma.Decimal('30.00'),
+          bank_ref: 'DBIT-2026-12-01-30.00-EUR-0',
+          remitter_name: payee,
+        });
+        expect(dedupeBankEntries(parts, [whole]).entries).toEqual([]);
+      },
+    );
+
+    it('recognises an old row with the first purpose of an unsplit booking', () => {
+      // No single amounts: the booking stays one entry with both purposes.
+      const entries = collective(tx(null, 'A', 'Rg 1'), tx(null, 'B', 'Rg 2'));
+      expect(entries[0].referenceText).toBe('Rg 1 / Rg 2');
+      const old = positionRow(entries[0], 0, {
+        reference_text: 'Rg 1',
+        remitter_name: null,
       });
-      expect(dedupeBankEntries(parts, [whole]).entries).toEqual([]);
+      expect(dedupeBankEntries(entries, [old]).entries).toEqual([]);
     });
   });
 });

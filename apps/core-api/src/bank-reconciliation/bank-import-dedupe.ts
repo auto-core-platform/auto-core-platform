@@ -129,8 +129,12 @@ export function dedupeBankEntries(
   const storedByContent = storedUnderPositionKey(entries, existing);
   const accepted: ParsedCamt053Entry[] = [];
   for (const entry of entries) {
-    if (storedByContent.has(entry)) continue;
     const content = contentKey(entry);
+    if (storedByContent.has(entry)) {
+      // The same booking later in this file is a duplicate too.
+      remember(entry.bankRef, content);
+      continue;
+    }
     const scopedRef = contentScopedBankRef(entry.bankRef, entry);
     if (contentsByRef.get(entry.bankRef)?.has(content)) continue;
     if (storedAsCollective(entry, contentsByRef)) continue;
