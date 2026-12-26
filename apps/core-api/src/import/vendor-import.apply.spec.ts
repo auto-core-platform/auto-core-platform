@@ -326,4 +326,44 @@ describe('vendor-import.apply', () => {
     });
     expect(tx.vendor.update).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [null, { iban: 'DE89370400440532013000', bank_confirmation_id: null }],
+    ['AT611904300234573201', {}],
+  ])(
+    'resets a left-over phone confirmation only with a first IBAN (stored %p)',
+    async (storedIban, written) => {
+      const tx = createTxMock();
+      const existing = {
+        id: 'vendor-1',
+        name: 'Alt KG',
+        iban: storedIban,
+        bank_confirmation_id: 'confirmation-of-cleared-iban',
+        skonto_percent: null,
+        supportedBrands: [],
+      };
+      tx.vendor.findFirst.mockResolvedValue(existing);
+      tx.vendor.update.mockResolvedValue(existing);
+
+      await applyVendorImportRow(
+        tx as unknown as Prisma.TransactionClient,
+        ctx,
+        {
+          row_no: 1,
+          action: ImportRowAction.UPDATE,
+          entity_id: 'vendor-1',
+          external_id: 'V-1',
+          normalized_json: { name: 'Alt KG', iban: 'DE89370400440532013000' },
+        },
+      );
+
+      const { data } = tx.vendor.update.mock.calls[0][0];
+      expect({
+        ...(data.iban === undefined ? {} : { iban: data.iban }),
+        ...('bank_confirmation_id' in data
+          ? { bank_confirmation_id: data.bank_confirmation_id }
+          : {}),
+      }).toEqual(written);
+    },
+  );
 });

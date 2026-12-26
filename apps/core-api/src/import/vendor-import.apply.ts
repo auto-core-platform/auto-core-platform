@@ -9,6 +9,7 @@ import {
   ApplyRowStaleError,
   resolveImportExternalId,
 } from './import-apply.errors.js';
+import { ibanChangeColumns } from '../vendor/vendor-bank-change.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import {
   createExternalMapping,
@@ -261,7 +262,7 @@ async function updateVendor(
 
   const incoming = checkedMasterUpdate(existing, payload, options);
 
-  const data: Prisma.VendorUpdateInput = assignImportUpdateFields(
+  const data: Prisma.VendorUncheckedUpdateInput = assignImportUpdateFields(
     {
       name: existing.name,
       account_number: existing.account_number,
@@ -280,6 +281,18 @@ async function updateVendor(
       ...Object.entries(incoming),
     ],
     options,
+  );
+
+  // A first IBAN has no phone confirmation: drop the one left from a cleared IBAN (AUT-3702).
+  // A stored IBAN is never replaced here, so no confirmation is ever required.
+  Object.assign(
+    data,
+    ibanChangeColumns(
+      existing.iban,
+      data.iban as string | undefined,
+      undefined,
+      ctx.actorUserId,
+    ),
   );
 
   const brandIds = readBrandIds(payload);
