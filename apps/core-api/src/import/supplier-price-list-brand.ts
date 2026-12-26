@@ -62,12 +62,14 @@ export function claimFileNumber(
   seen: Map<string, number>,
   rowNo: number,
 ): number | undefined {
-  const anyKey = JSON.stringify([articleNo]);
-  const unbrandedKey = JSON.stringify(['', articleNo]);
+  // The catalog holds part numbers without regard to case, so another spelling is the same number.
+  const number = articleNo.toUpperCase();
+  const anyKey = JSON.stringify([number]);
+  const unbrandedKey = JSON.stringify(['', number]);
   const ownKey =
     brand.name === null
       ? unbrandedKey
-      : JSON.stringify([brand.id ?? brand.name.toLowerCase(), articleNo]);
+      : JSON.stringify([brand.id ?? brand.name.toLowerCase(), number]);
   const priorRow =
     brand.name === null
       ? seen.get(anyKey)

@@ -279,6 +279,23 @@ describe('AUT-4668 unknown brand and duplicates', () => {
     },
   );
 
+  it.each([
+    ['same brand', 'BMW'],
+    ['empty brand first', null],
+  ])(
+    'WHEN a new number comes twice in another spelling (%s) THEN no second part is planned',
+    (_label, first) => {
+      const ctx = context([]);
+      plan(ctx, first, create, 1, 'ab1');
+
+      const row = plan(ctx, 'BMW', create, 2, 'AB1');
+
+      expect(row.errors[0]?.code).toBe(
+        IMPORT_ERROR_CODES.DUPLICATE_ARTICLE_NO_IN_FILE,
+      );
+    },
+  );
+
   it('WHEN two spellings of a number hit one part THEN the second is a duplicate', () => {
     const ctx = context([part('a', 'AB1', AUDI)]);
     plan(ctx, 'Audi', create, 1, 'AB1');
