@@ -138,19 +138,6 @@ export function useWorkshopTaskActions({
     await changeTaskStatus(taskId, checked ? 'DONE' : 'IN_PROGRESS')
   }
 
-  const changeMechanicNotes = async (taskId: string, notes: string) => {
-    if (isLocked) return
-    try {
-      await updateTask.mutateAsync({
-        orderId: order.id,
-        taskId,
-        mechanicNotes: notes,
-      })
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('orderDetail.toast.mechanicNotesUpdateFailed')))
-    }
-  }
-
   const requestDeleteTask = (taskId: string) => {
     const task = tasks.find((existingTask) => existingTask.id === taskId)
     if (task) {
@@ -188,7 +175,6 @@ export function useWorkshopTaskActions({
     addTask,
     toggleTask,
     changeTaskStatus,
-    changeMechanicNotes,
     requestDeleteTask,
     confirmDeleteTask,
   }

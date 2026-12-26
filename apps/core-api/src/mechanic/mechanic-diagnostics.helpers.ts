@@ -1,5 +1,9 @@
 import { NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import {
+  assertTaskNotesNotStale,
+  expectedTaskNotesWhere,
+} from '../workshop/workshop-task-notes-conflict.helpers.js';
 import type { SaveDiagnosticsDto } from './dto/save-diagnostics.dto.js';
 
 /**
@@ -55,22 +59,44 @@ export async function processVoiceNoteDraft(
 }
 
 /**
- * Updates task mechanic notes within a transaction.
+ * Updates task mechanic notes within a transaction. With `expected`, notes changed in the meantime are refused.
  */
 export async function updateTaskNotes(
   tx: Prisma.TransactionClient,
   tenantId: string,
   taskId: string,
   notes: string | null,
+  expected?: string | null,
 ): Promise<void> {
+  const scope = { id: taskId, tenant_id: tenantId };
+  const change = { next: notes, expected };
   const taskUpdate = await tx.workshopTask.updateMany({
-    where: { id: taskId, tenant_id: tenantId },
+    where: { ...scope, ...expectedTaskNotesWhere(change) },
     data: { mechanic_notes: notes },
   });
 
   if (taskUpdate.count === 0) {
+    await assertTaskNotesNotStale(tx, scope, change);
     throw new NotFoundException(`Task ${taskId} not found.`);
   }
+}
+
+/**
+ * Adds an accepted voice note below the notes stored now, so it replaces nothing written in the meantime (AUT-4382).
+ */
+export async function appendTaskNotes(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  taskId: string,
+  text: string,
+): Promise<void> {
+  const task = await tx.workshopTask.findFirst({
+    where: { id: taskId, tenant_id: tenantId },
+    select: { mechanic_notes: true },
+  });
+  const current = task?.mechanic_notes ?? '';
+  const merged = current.trim() ? `${current}\n\n${text}` : text;
+  await updateTaskNotes(tx, tenantId, taskId, merged, current);
 }
 
 /**
