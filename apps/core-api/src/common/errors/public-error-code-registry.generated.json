@@ -6778,7 +6778,15 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_ANSWER_FILE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_DATA_INVALID": {
       "public": true,
       "params": []
     },

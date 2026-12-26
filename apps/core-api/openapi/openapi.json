@@ -23586,6 +23586,239 @@
         ]
       }
     },
+    "/api/workshop/warranty-settings": {
+      "get": {
+        "operationId": "WarrantyFieldsController_listSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyBrandSettingListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/warranty-settings/{brandId}": {
+      "put": {
+        "operationId": "WarrantyFieldsController_saveSetting",
+        "parameters": [
+          {
+            "name": "brandId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarrantyBrandConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyBrandSettingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "delete": {
+        "operationId": "WarrantyFieldsController_removeSetting",
+        "parameters": [
+          {
+            "name": "brandId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-readiness": {
+      "get": {
+        "operationId": "WarrantyFieldsController_readiness",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyReadinessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/fields": {
+      "get": {
+        "operationId": "WarrantyFieldsController_fields",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimFieldsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/transfer-file": {
+      "get": {
+        "operationId": "WarrantyFieldsController_transferFile",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/warranty-answers": {
+      "post": {
+        "operationId": "WarrantyFieldsController_importAnswers",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "brandId",
+                  "file"
+                ],
+                "properties": {
+                  "brandId": {
+                    "type": "integer"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyAnswerImportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/mechanic/queue": {
       "get": {
         "operationId": "MechanicController_getQueue",
@@ -78873,6 +79106,25 @@
             "example": "1250.00",
             "description": "EUR, net"
           },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "causingPartLineItemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mainLabourLineItemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedAmountNet": {
+            "type": "string",
+            "nullable": true,
+            "description": "EUR, net"
+          },
           "linesNetAmount": {
             "type": "string",
             "example": "1250.00",
@@ -78938,6 +79190,10 @@
           "complaint",
           "causeCorrection",
           "claimedAmountNet",
+          "data",
+          "causingPartLineItemId",
+          "mainLabourLineItemId",
+          "approvedAmountNet",
           "linesNetAmount",
           "externalReference",
           "decisionDate",
@@ -79049,6 +79305,28 @@
               "type": "string"
             }
           },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the brand's claim fields. Replaces the stored values."
+          },
+          "causingPartLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The part line of this claim that caused the damage. One only."
+          },
+          "mainLabourLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main labour line of this damage case."
+          },
+          "approvedAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Amount the manufacturer approved, EUR net."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -79077,6 +79355,476 @@
             "maxLength": 2000
           }
         }
+      },
+      "WarrantyFieldSettingDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "vin",
+              "firstRegistration",
+              "orderNumber",
+              "dealerNumber",
+              "parts",
+              "labourHours",
+              "complaint",
+              "causeCorrection",
+              "claimedAmount",
+              "mileage",
+              "technician",
+              "advisor",
+              "repairStart",
+              "repairEnd",
+              "claimType",
+              "faultCode",
+              "causeCode",
+              "conditionCode",
+              "damageCode",
+              "labourCode",
+              "causingPart",
+              "mainLabour",
+              "failureDate",
+              "photo",
+              "approvalNumber",
+              "approvalMethod",
+              "approvalComment",
+              "resubmissionComment",
+              "externalWorkAmount",
+              "externalBillNumber",
+              "partFittedDate",
+              "partFittedMileage",
+              "originalInvoiceNumber"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "maxLength": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2000
+          },
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "key",
+          "required"
+        ]
+      },
+      "WarrantySharesDto": {
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "labour": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "external": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "WarrantyMaxAmountsDto": {
+        "type": "object",
+        "properties": {
+          "parts": {
+            "type": "number",
+            "minimum": 0
+          },
+          "labour": {
+            "type": "number",
+            "minimum": 0
+          },
+          "external": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "WarrantyAnswerColumnsDto": {
+        "type": "object",
+        "properties": {
+          "numberColumn": {
+            "type": "string"
+          },
+          "statusColumn": {
+            "type": "string"
+          },
+          "amountColumn": {
+            "type": "string"
+          },
+          "reasonColumn": {
+            "type": "string"
+          },
+          "approvedValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rejectedValues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "numberColumn",
+          "statusColumn",
+          "approvedValues",
+          "rejectedValues"
+        ]
+      },
+      "WarrantyBrandConfigDto": {
+        "type": "object",
+        "properties": {
+          "dealerNumber": {
+            "type": "string"
+          },
+          "fields": {
+            "description": "In the order of the manufacturer portal.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyFieldSettingDto"
+            }
+          },
+          "shares": {
+            "$ref": "#/components/schemas/WarrantySharesDto"
+          },
+          "maxAmounts": {
+            "$ref": "#/components/schemas/WarrantyMaxAmountsDto"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/WarrantyAnswerColumnsDto"
+          }
+        },
+        "required": [
+          "fields",
+          "shares",
+          "maxAmounts"
+        ]
+      },
+      "WarrantyBrandSettingResponseDto": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "number"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/WarrantyBrandConfigDto"
+          }
+        },
+        "required": [
+          "brandId",
+          "brandName",
+          "config"
+        ]
+      },
+      "WarrantyBrandSettingListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyBrandSettingResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WarrantyReadinessEntryDto": {
+        "type": "object",
+        "properties": {
+          "claimId": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "vin",
+                "firstRegistration",
+                "orderNumber",
+                "dealerNumber",
+                "parts",
+                "labourHours",
+                "complaint",
+                "causeCorrection",
+                "claimedAmount",
+                "mileage",
+                "technician",
+                "advisor",
+                "repairStart",
+                "repairEnd",
+                "claimType",
+                "faultCode",
+                "causeCode",
+                "conditionCode",
+                "damageCode",
+                "labourCode",
+                "causingPart",
+                "mainLabour",
+                "failureDate",
+                "photo",
+                "approvalNumber",
+                "approvalMethod",
+                "approvalComment",
+                "resubmissionComment",
+                "externalWorkAmount",
+                "externalBillNumber",
+                "partFittedDate",
+                "partFittedMileage",
+                "originalInvoiceNumber"
+              ]
+            }
+          }
+        },
+        "required": [
+          "claimId",
+          "missing"
+        ]
+      },
+      "WarrantyReadinessResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyReadinessEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WarrantyFieldValueDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "vin",
+              "firstRegistration",
+              "orderNumber",
+              "dealerNumber",
+              "parts",
+              "labourHours",
+              "complaint",
+              "causeCorrection",
+              "claimedAmount",
+              "mileage",
+              "technician",
+              "advisor",
+              "repairStart",
+              "repairEnd",
+              "claimType",
+              "faultCode",
+              "causeCode",
+              "conditionCode",
+              "damageCode",
+              "labourCode",
+              "causingPart",
+              "mainLabour",
+              "failureDate",
+              "photo",
+              "approvalNumber",
+              "approvalMethod",
+              "approvalComment",
+              "resubmissionComment",
+              "externalWorkAmount",
+              "externalBillNumber",
+              "partFittedDate",
+              "partFittedMileage",
+              "originalInvoiceNumber"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ]
+      },
+      "WarrantyShareWarningDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "parts",
+              "labour",
+              "external",
+              "total"
+            ]
+          },
+          "limit": {
+            "type": "string",
+            "description": "EUR, net"
+          },
+          "amount": {
+            "type": "string",
+            "description": "EUR, net"
+          }
+        },
+        "required": [
+          "category",
+          "limit",
+          "amount"
+        ]
+      },
+      "WarrantyClaimFieldsResponseDto": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "description": "Empty when the brand has no setting.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyFieldSettingDto"
+            }
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyFieldValueDto"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "vin",
+                "firstRegistration",
+                "orderNumber",
+                "dealerNumber",
+                "parts",
+                "labourHours",
+                "complaint",
+                "causeCorrection",
+                "claimedAmount",
+                "mileage",
+                "technician",
+                "advisor",
+                "repairStart",
+                "repairEnd",
+                "claimType",
+                "faultCode",
+                "causeCode",
+                "conditionCode",
+                "damageCode",
+                "labourCode",
+                "causingPart",
+                "mainLabour",
+                "failureDate",
+                "photo",
+                "approvalNumber",
+                "approvalMethod",
+                "approvalComment",
+                "resubmissionComment",
+                "externalWorkAmount",
+                "externalBillNumber",
+                "partFittedDate",
+                "partFittedMileage",
+                "originalInvoiceNumber"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyShareWarningDto"
+            }
+          },
+          "brandId": {
+            "type": "number",
+            "nullable": true
+          },
+          "answerFile": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fields",
+          "values",
+          "missing",
+          "warnings",
+          "brandId",
+          "answerFile"
+        ]
+      },
+      "WarrantyAnswerSkippedDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN_STATUS",
+              "AMBIGUOUS",
+              "NOT_OPEN",
+              "BAD_AMOUNT",
+              "CONFLICTING_ROWS"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "reason"
+        ]
+      },
+      "WarrantyAnswerImportResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number"
+          },
+          "unchanged": {
+            "type": "number"
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyAnswerSkippedDto"
+            }
+          }
+        },
+        "required": [
+          "updated",
+          "unchanged",
+          "unknown",
+          "skipped"
+        ]
       },
       "MechanicVehicleDto": {
         "type": "object",

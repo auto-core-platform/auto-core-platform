@@ -7360,6 +7360,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/warranty-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyFieldsController_listSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/warranty-settings/{brandId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["WarrantyFieldsController_saveSetting"];
+        post?: never;
+        delete: operations["WarrantyFieldsController_removeSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyFieldsController_readiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyFieldsController_fields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/transfer-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyFieldsController_transferFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/warranty-answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyFieldsController_importAnswers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/queue": {
         parameters: {
             query?: never;
@@ -24574,6 +24670,13 @@ export interface components {
              * @example 1250.00
              */
             claimedAmountNet: string | null;
+            data: {
+                [key: string]: string;
+            };
+            causingPartLineItemId: string | null;
+            mainLabourLineItemId: string | null;
+            /** @description EUR, net */
+            approvedAmountNet: string | null;
             /**
              * @description EUR, net; sum of the affected lines
              * @example 1250.00
@@ -24625,6 +24728,16 @@ export interface components {
             claimedAmountNet?: number | null;
             /** @description Labor and part lines of this workshop order that the claim covers. Replaces the current set. */
             lineItemIds?: string[];
+            /** @description Values of the brand's claim fields. Replaces the stored values. */
+            data?: {
+                [key: string]: string;
+            };
+            /** @description The part line of this claim that caused the damage. One only. */
+            causingPartLineItemId?: string | null;
+            /** @description The main labour line of this damage case. */
+            mainLabourLineItemId?: string | null;
+            /** @description Amount the manufacturer approved, EUR net. */
+            approvedAmountNet?: number | null;
             /** @enum {string} */
             status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description Claim reference at the OEM, typed in by the advisor. */
@@ -24635,6 +24748,87 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+        };
+        WarrantyFieldSettingDto: {
+            /** @enum {string} */
+            key: "vin" | "firstRegistration" | "orderNumber" | "dealerNumber" | "parts" | "labourHours" | "complaint" | "causeCorrection" | "claimedAmount" | "mileage" | "technician" | "advisor" | "repairStart" | "repairEnd" | "claimType" | "faultCode" | "causeCode" | "conditionCode" | "damageCode" | "labourCode" | "causingPart" | "mainLabour" | "failureDate" | "photo" | "approvalNumber" | "approvalMethod" | "approvalComment" | "resubmissionComment" | "externalWorkAmount" | "externalBillNumber" | "partFittedDate" | "partFittedMileage" | "originalInvoiceNumber";
+            required: boolean;
+            maxLength?: number;
+            codes?: string[];
+        };
+        WarrantySharesDto: {
+            parts?: number;
+            labour?: number;
+            external?: number;
+        };
+        WarrantyMaxAmountsDto: {
+            parts?: number;
+            labour?: number;
+            external?: number;
+        };
+        WarrantyAnswerColumnsDto: {
+            numberColumn: string;
+            statusColumn: string;
+            amountColumn?: string;
+            reasonColumn?: string;
+            approvedValues: string[];
+            rejectedValues: string[];
+        };
+        WarrantyBrandConfigDto: {
+            dealerNumber?: string;
+            /** @description In the order of the manufacturer portal. */
+            fields: components["schemas"]["WarrantyFieldSettingDto"][];
+            shares: components["schemas"]["WarrantySharesDto"];
+            maxAmounts: components["schemas"]["WarrantyMaxAmountsDto"];
+            answer?: components["schemas"]["WarrantyAnswerColumnsDto"];
+        };
+        WarrantyBrandSettingResponseDto: {
+            brandId: number;
+            brandName: string;
+            config: components["schemas"]["WarrantyBrandConfigDto"];
+        };
+        WarrantyBrandSettingListResponseDto: {
+            data: components["schemas"]["WarrantyBrandSettingResponseDto"][];
+        };
+        WarrantyReadinessEntryDto: {
+            claimId: string;
+            missing: ("vin" | "firstRegistration" | "orderNumber" | "dealerNumber" | "parts" | "labourHours" | "complaint" | "causeCorrection" | "claimedAmount" | "mileage" | "technician" | "advisor" | "repairStart" | "repairEnd" | "claimType" | "faultCode" | "causeCode" | "conditionCode" | "damageCode" | "labourCode" | "causingPart" | "mainLabour" | "failureDate" | "photo" | "approvalNumber" | "approvalMethod" | "approvalComment" | "resubmissionComment" | "externalWorkAmount" | "externalBillNumber" | "partFittedDate" | "partFittedMileage" | "originalInvoiceNumber")[];
+        };
+        WarrantyReadinessResponseDto: {
+            data: components["schemas"]["WarrantyReadinessEntryDto"][];
+        };
+        WarrantyFieldValueDto: {
+            /** @enum {string} */
+            key: "vin" | "firstRegistration" | "orderNumber" | "dealerNumber" | "parts" | "labourHours" | "complaint" | "causeCorrection" | "claimedAmount" | "mileage" | "technician" | "advisor" | "repairStart" | "repairEnd" | "claimType" | "faultCode" | "causeCode" | "conditionCode" | "damageCode" | "labourCode" | "causingPart" | "mainLabour" | "failureDate" | "photo" | "approvalNumber" | "approvalMethod" | "approvalComment" | "resubmissionComment" | "externalWorkAmount" | "externalBillNumber" | "partFittedDate" | "partFittedMileage" | "originalInvoiceNumber";
+            value: string;
+        };
+        WarrantyShareWarningDto: {
+            /** @enum {string} */
+            category: "parts" | "labour" | "external" | "total";
+            /** @description EUR, net */
+            limit: string;
+            /** @description EUR, net */
+            amount: string;
+        };
+        WarrantyClaimFieldsResponseDto: {
+            /** @description Empty when the brand has no setting. */
+            fields: components["schemas"]["WarrantyFieldSettingDto"][];
+            values: components["schemas"]["WarrantyFieldValueDto"][];
+            missing: ("vin" | "firstRegistration" | "orderNumber" | "dealerNumber" | "parts" | "labourHours" | "complaint" | "causeCorrection" | "claimedAmount" | "mileage" | "technician" | "advisor" | "repairStart" | "repairEnd" | "claimType" | "faultCode" | "causeCode" | "conditionCode" | "damageCode" | "labourCode" | "causingPart" | "mainLabour" | "failureDate" | "photo" | "approvalNumber" | "approvalMethod" | "approvalComment" | "resubmissionComment" | "externalWorkAmount" | "externalBillNumber" | "partFittedDate" | "partFittedMileage" | "originalInvoiceNumber")[];
+            warnings: components["schemas"]["WarrantyShareWarningDto"][];
+            brandId: number | null;
+            answerFile: boolean;
+        };
+        WarrantyAnswerSkippedDto: {
+            number: string;
+            /** @enum {string} */
+            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "CONFLICTING_ROWS";
+        };
+        WarrantyAnswerImportResponseDto: {
+            updated: number;
+            unchanged: number;
+            unknown: string[];
+            skipped: components["schemas"]["WarrantyAnswerSkippedDto"][];
         };
         MechanicVehicleDto: {
             id: string;
@@ -46433,6 +46627,161 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPdfGenerationResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_listSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyBrandSettingListResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_saveSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brandId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WarrantyBrandConfigDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyBrandSettingResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_removeSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                brandId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WarrantyFieldsController_readiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyReadinessResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_fields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimFieldsResponseDto"];
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_transferFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    WarrantyFieldsController_importAnswers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    brandId: number;
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyAnswerImportResponseDto"];
                 };
             };
         };

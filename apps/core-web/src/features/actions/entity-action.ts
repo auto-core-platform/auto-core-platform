@@ -147,6 +147,8 @@ export const ENTITY_ACTION_IDS = {
   warrantyClaimPayWarranty: 'warrantyClaim.payWarranty',
   warrantyClaimPayGoodwill: 'warrantyClaim.payGoodwill',
   warrantyClaimPayInternal: 'warrantyClaim.payInternal',
+  warrantyClaimTransferFile: 'warrantyClaim.transferFile',
+  warrantyClaimImportAnswer: 'warrantyClaim.importAnswer',
   loanerVehicleAdd: 'loanerVehicle.add',
   loanerVehicleBook: 'loanerVehicle.book',
   loanerVehicleEdit: 'loanerVehicle.edit',

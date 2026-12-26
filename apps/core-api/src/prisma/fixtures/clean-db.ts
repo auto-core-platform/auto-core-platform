@@ -565,6 +565,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.partsPriceList.deleteMany(),
   },
   {
+    table: 'warranty_brand_settings',
+    clean: (p) => p.warrantyBrandSetting.deleteMany(),
+  },
+  {
     table: 'cost_bearer_payers',
     clean: (p) => p.costBearerPayer.deleteMany(),
   },

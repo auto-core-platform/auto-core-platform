@@ -232,6 +232,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'Brand',
   'FinanceSettings',
   'CostBearerPayer',
+  'WarrantyBrandSetting',
   'DunningLevel',
   'LaborCategory',
   'LaborPriceGroup',
