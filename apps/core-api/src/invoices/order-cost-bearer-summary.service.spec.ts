@@ -145,6 +145,7 @@ describe('order with two warranty payers (AUT-4587)', () => {
       legalEntity: { findFirst: jest.fn(async () => null) },
       revenueGroup: { findMany: jest.fn(async () => []) },
       vehicleParty: { findMany: jest.fn(async () => []) },
+      warrantyApprovalRequest: { findMany: jest.fn(async () => []) },
       customer: { findMany: jest.fn(async () => []) },
       costBearerPayer: {
         findMany: jest.fn(async () =>

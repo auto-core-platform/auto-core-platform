@@ -3,8 +3,9 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import type { WarrantyPayerOptions } from './types'
+import { workshopKeys } from './workshop/keys'
 
-export const warrantyPayerOptionsKey = (orderId: string) => ['warranty-payer-options', orderId] as const
+export const warrantyPayerOptionsKey = (orderId: string) => workshopKeys.payerOptions(orderId)
 
 /** AUT-4587: who warranty and goodwill work of an order would be billed to. */
 export function useWarrantyPayerOptions(orderId: string, enabled: boolean) {

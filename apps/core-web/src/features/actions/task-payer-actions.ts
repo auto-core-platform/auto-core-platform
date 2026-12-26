@@ -3,6 +3,7 @@ import { HandCoins } from 'lucide-react'
 import type { WarrantyPayerOptions, WorkshopTask } from '@/api/types'
 import { canManageWorkshopTasks } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { hasThirdPartyWork } from './third-party-work'
 import { sanitizeActionIdSegment } from './work-order-row-actions'
 
 export type TaskPayerRunContext = {
@@ -15,7 +16,7 @@ export type TaskPayerLabels = {
   reset: string
 }
 
-type PayerTask = Pick<WorkshopTask, 'id' | 'title' | 'cost_bearer'>
+type PayerTask = Pick<WorkshopTask, 'id' | 'title' | 'cost_bearer' | 'lineItems'>
 
 /**
  * AUT-4587: "change the payer" of a warranty or goodwill task in Cmd+K: pick the task, then a marked
@@ -28,7 +29,7 @@ export function createTaskPayerAction(
   labels: TaskPayerLabels,
 ): EntityActionDefinition<{ id: string }, TaskPayerRunContext> {
   const baseId = ENTITY_ACTION_IDS.workOrderTaskPayer
-  const paid = tasks.filter((task) => task.cost_bearer === 'WARRANTY' || task.cost_bearer === 'GOODWILL')
+  const paid = tasks.filter(hasThirdPartyWork)
 
   const childrenOf = (task: PayerTask, taskId: string) => {
     const chosen = options?.task_payers.find((entry) => entry.task_id === task.id)

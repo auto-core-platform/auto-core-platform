@@ -30,6 +30,8 @@ export const workshopKeys = {
   order: (id: string) => workshopKeys.detail(id),
   /** AUT-4587: the prefix of `invoiceKeys.orderCostBearers`; importing `../sales` would pull it into the startup bundle. */
   orderCostBearers: (orderId: string) => ['invoices', 'order-cost-bearers', orderId] as const,
+  /** AUT-4587: under the detail, so whatever changes the order's lines reloads who pays them. */
+  payerOptions: (id: string) => [...workshopKeys.detail(id), 'payer-options'] as const,
   cancelPreview: (id: string) => [...workshopKeys.order(id), 'cancel-preview'] as const,
   billingPreview: (id: string, signature: string) =>
     [...workshopKeys.detail(id), 'billing-preview', signature] as const,

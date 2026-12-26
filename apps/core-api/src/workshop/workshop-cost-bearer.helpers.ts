@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
+import { PAID_BY_THIRD_PARTY } from '../invoices/warranty-payer.helpers.js';
 
 export const SPLIT_INVOICING_DISABLED_CODE = 'SPLIT_INVOICING_DISABLED';
 
@@ -65,8 +66,25 @@ export function taskPayerFields(dto: {
   return dto.costBearer === undefined ? {} : { payer_customer_id: null };
 }
 
+/** A line can be warranty or goodwill work on a task that is not, as after an approval (AUT-4582). */
+async function hasPaidLine(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  taskId: string,
+): Promise<boolean> {
+  const line = await tx.workshopTaskLineItem.findFirst({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      cost_bearer: { in: PAID_BY_THIRD_PARTY },
+    },
+    select: { id: true },
+  });
+  return line !== null;
+}
+
 /**
- * AUT-4587: the chosen payer is a customer of the tenant, only warranty and goodwill have one, and it
+ * AUT-4587: the chosen payer is a customer of the tenant, only warranty and goodwill work has one, and it
  * is fixed once a line of the task is on an issued invoice of this round.
  */
 export async function assertTaskPayerChange(
@@ -84,9 +102,12 @@ export async function assertTaskPayerChange(
   const next = taskPayerFields(dto).payer_customer_id;
   if (next) {
     const bearer = costBearer ?? task?.cost_bearer;
-    if (bearer !== CostBearer.WARRANTY && bearer !== CostBearer.GOODWILL) {
+    if (
+      !(bearer && PAID_BY_THIRD_PARTY.includes(bearer)) &&
+      !(await hasPaidLine(tx, tenantId, taskId))
+    ) {
       throw new BadRequestException(
-        'Only warranty and goodwill tasks have a payer of their own',
+        'Only warranty and goodwill work has a payer of its own',
       );
     }
     const customer = await tx.customer.findFirst({

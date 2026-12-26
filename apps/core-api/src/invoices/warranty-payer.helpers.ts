@@ -1,5 +1,10 @@
 import { ConflictException } from '@nestjs/common';
-import { CostBearer, Prisma, VehiclePartyRole } from '@prisma/client';
+import {
+  CostBearer,
+  Prisma,
+  VehiclePartyRole,
+  WarrantyApprovalStatus,
+} from '@prisma/client';
 import {
   toIsoDate,
   validRateSelect,
@@ -12,12 +17,63 @@ import {
   type LinePayerChoice,
   type PayerRow,
 } from './invoice-split.helpers.js';
+import { plannedLinesOf } from '../warranty-claim/warranty-approval.mapper.js';
 
 /** AUT-4587: the cost bearers that have a payer of their own. */
 export const PAID_BY_THIRD_PARTY: CostBearer[] = [
   CostBearer.WARRANTY,
   CostBearer.GOODWILL,
 ];
+
+/**
+ * The order lines whose shares a manufacturer approval decides: those of the requested tasks that were not
+ * left out of an approved request (AUT-4582). Applying the shares writes the cost bearer on such a line.
+ */
+export async function approvedLineIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  tasks: Array<{ id: string; line_items?: Array<{ id: string }> }>,
+): Promise<Set<string>> {
+  const requests = await tx.warrantyApprovalRequest.findMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      status: {
+        in: [
+          WarrantyApprovalStatus.APPROVED,
+          WarrantyApprovalStatus.APPROVED_IN_PART,
+        ],
+      },
+    },
+    select: { planned_lines: true, excluded_line_ids: true },
+  });
+  return new Set(
+    requests.flatMap((request) => {
+      const taskIds = new Set(plannedLinesOf(request).map((l) => l.taskId));
+      const excluded = new Set(request.excluded_line_ids);
+      return tasks
+        .filter((task) => taskIds.has(task.id))
+        .flatMap((task) => (task.line_items ?? []).map((line) => line.id))
+        .filter((id) => !excluded.has(id));
+    }),
+  );
+}
+
+/**
+ * Work the manufacturer pays whatever warranty runs on the vehicle: recall work (AUT-4590) and lines that
+ * carry an approved share. The payer is proposed from the settings for it.
+ */
+export function paidFromSettings(
+  task: { from_recall?: boolean },
+  line: { id?: string; cost_bearer?: CostBearer | null },
+  approved: Set<string>,
+): boolean {
+  return (
+    task.from_recall === true ||
+    (!!line.cost_bearer && !!line.id && approved.has(line.id))
+  );
+}
 
 export interface PayerScope {
   tenantId: string;
@@ -150,9 +206,9 @@ export function proposePayer(
 
 /**
  * AUT-4587: who pays warranty and goodwill work of one order. Proposal: the running warranty of the
- * vehicle, else the setting (company and brand, brand, company, general). Recall work skips the vehicle
- * warranty: the manufacturer pays it (AUT-4590). A payer chosen on the task wins over the proposal; the
- * labor price group follows whoever pays.
+ * vehicle, else the setting (company and brand, brand, company, general). Work `paidFromSettings` skips
+ * the vehicle warranty. A payer chosen on the task wins over the proposal; the labor price group follows
+ * whoever pays.
  */
 export async function loadPayerBook(
   tx: Prisma.TransactionClient,
@@ -184,18 +240,18 @@ export async function loadPayerBook(
     legalEntityId,
     ownRates,
   });
-  const propose = (bearer: CostBearer, fromRecall = false) => {
+  const propose = (bearer: CostBearer, fromSettings = false) => {
     const rules = rulesOf(bearer);
     return proposePayer(
       bearer,
-      fromRecall ? { ...rules, providers: [] } : rules,
+      fromSettings ? { ...rules, providers: [] } : rules,
     );
   };
 
   const resolve = (
     bearer: CostBearer,
     chosenPayerId: string | null,
-    fromRecall = false,
+    fromSettings = false,
   ): LinePayerChoice => {
     if (chosenPayerId) {
       return {
@@ -205,7 +261,10 @@ export async function loadPayerBook(
       };
     }
     try {
-      const { payerCustomerId, laborHourlyRate } = propose(bearer, fromRecall);
+      const { payerCustomerId, laborHourlyRate } = propose(
+        bearer,
+        fromSettings,
+      );
       return { payerCustomerId, laborHourlyRate, chosen: false };
     } catch (error) {
       if (!(error instanceof ConflictException)) throw error;

@@ -248,8 +248,9 @@ describe('AUT-4590 recall work and the manufacturer as payer (e2e)', () => {
     const options = await asAdmin(
       api().get(`/api/invoices/workshop-orders/${orderId}/payer-options`),
     ).expect(200);
-    expect(options.body.recall_proposals).toContainEqual(
+    expect(options.body.task_proposals).toContainEqual(
       expect.objectContaining({
+        task_id: task.id,
         cost_bearer: 'WARRANTY',
         payer_customer_id: importerId,
         source: 'SETTING',

@@ -112,6 +112,7 @@ function setup(opts: {
       ),
     },
     vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+    warrantyApprovalRequest: { findMany: jest.fn().mockResolvedValue([]) },
     customer: { findMany: jest.fn().mockResolvedValue([]) },
     invoice: {
       create: jest.fn(async ({ data }: { data: CreateData }) => ({
@@ -653,6 +654,52 @@ describe('two payers of one cost bearer (AUT-4587)', () => {
       ['insurer-1', ['w2']],
     ]);
   });
+
+  it.each([
+    ['without a chosen payer', CostBearer.CUSTOMER, undefined, 'maker-1'],
+    ['with a chosen payer', CostBearer.WARRANTY, 'chosen-1', 'chosen-1'],
+  ])(
+    'WHEN approved shares are applied while an insurer warranty runs, %s THEN the manufacturer share is not billed to the insurer',
+    async (_name, taskBearer, chosen, expected) => {
+      // "Apply shares" (AUT-4582) writes cost bearer and customer share on the line, not on the task.
+      const task = warrantyTask('t1', 'w1', chosen);
+      const wo = order({
+        tasks: [
+          {
+            ...task,
+            cost_bearer: taskBearer,
+            line_items: task.line_items.map((line) => ({
+              ...line,
+              cost_bearer: CostBearer.GOODWILL,
+              customer_share_pct: new Prisma.Decimal(30),
+            })),
+          },
+        ],
+      });
+      const { tx, run } = setup({
+        splitEnabled: true,
+        order: wo,
+        payers: [manufacturer],
+      });
+      tx.vehicleParty.findMany.mockResolvedValue([
+        { customer_id: 'insurer-1' },
+      ] as never);
+      tx.warrantyApprovalRequest.findMany.mockResolvedValue([
+        { planned_lines: [{ taskId: 't1' }], excluded_line_ids: [] },
+      ] as never);
+      await run();
+      expect(
+        tx.invoice.create.mock.calls.map(([arg]) => [
+          arg.data.cost_bearer,
+          arg.data.customer_id,
+          arg.data.total_net.toFixed(2),
+        ]),
+      ).toEqual([
+        [CostBearer.CUSTOMER, 'cust-1', '30.00'],
+        [CostBearer.GOODWILL, expected, '70.00'],
+      ]);
+    },
+  );
 
   it('WHEN the task no longer names the payer of the draft THEN the draft is refused', async () => {
     const wo = order({

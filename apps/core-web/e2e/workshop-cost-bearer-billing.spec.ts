@@ -73,13 +73,14 @@ const SUMMARY = {
   groups: [group("CUSTOMER", 100), group("WARRANTY", 200), group("GOODWILL", 300)],
 };
 
-const PROPOSALS = ["WARRANTY", "GOODWILL"].map((cost_bearer) => ({
+const PROPOSALS = ["WARRANTY", "GOODWILL"].map((cost_bearer, index) => ({
+  task_id: `TASK-${index + 2}`,
   cost_bearer,
   payer_customer_id: "cust-maker",
   payer_name: "Hersteller GmbH",
   source: "SETTING",
 }));
-const PAYER_OPTIONS = { proposals: PROPOSALS, recall_proposals: PROPOSALS, task_payers: [], possible_payers: [] };
+const PAYER_OPTIONS = { task_proposals: PROPOSALS, task_payers: [], possible_payers: [] };
 
 async function mockJson(page: Page, path: string | RegExp, body: unknown, status = 200) {
   await page.route(AutoCorePage.apiRouteMatcher(path), (route) => {

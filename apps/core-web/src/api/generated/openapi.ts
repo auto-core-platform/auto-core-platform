@@ -18079,6 +18079,7 @@ export interface components {
             recall_tasks_without_payer: string[];
         };
         PayerProposalDto: {
+            task_id: string;
             cost_bearer: components["schemas"]["CostBearer"];
             /** @description Null when no payer is found. */
             payer_customer_id: string | null;
@@ -18096,9 +18097,8 @@ export interface components {
             name: string;
         };
         WarrantyPayerOptionsDto: {
-            proposals: components["schemas"]["PayerProposalDto"][];
-            /** @description Proposals for recall tasks: the settings, not the vehicle warranty. */
-            recall_proposals: components["schemas"]["PayerProposalDto"][];
+            /** @description Per task, who its warranty and goodwill lines are proposed to be billed to. */
+            task_proposals: components["schemas"]["PayerProposalDto"][];
             task_payers: components["schemas"]["TaskPayerDto"][];
             /** @description Customers marked as possible payers, offered first. */
             possible_payers: components["schemas"]["PossiblePayerDto"][];

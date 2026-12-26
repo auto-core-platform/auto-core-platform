@@ -41,19 +41,21 @@ registerGermanUiForTests()
 
 const texts = deWorkshop.taskPayer
 const task = { id: 'task-1', cost_bearer: 'WARRANTY' } as WorkshopTask
+const proposal = (payer: string | null, name: string | null, source: 'VEHICLE_WARRANTY' | 'SETTING' | null) => ({
+  task_id: 'task-1',
+  cost_bearer: 'WARRANTY' as const,
+  payer_customer_id: payer,
+  payer_name: name,
+  source,
+})
 const proposed: WarrantyPayerOptions = {
-  proposals: [
-    { cost_bearer: 'WARRANTY', payer_customer_id: 'ins', payer_name: 'Versicherer AG', source: 'VEHICLE_WARRANTY' },
-  ],
-  recall_proposals: [
-    { cost_bearer: 'WARRANTY', payer_customer_id: 'maker', payer_name: 'Hersteller GmbH', source: 'SETTING' },
-  ],
+  task_proposals: [proposal('ins', 'Versicherer AG', 'VEHICLE_WARRANTY')],
   task_payers: [],
   possible_payers: [{ id: 'maker', name: 'Hersteller GmbH' }],
 }
 
 const show = (readOnly = false) =>
-  render(<TaskPayerControl workshopOrderId="wo-1" task={task} bearer="WARRANTY" readOnly={readOnly} />)
+  render(<TaskPayerControl workshopOrderId="wo-1" task={task} readOnly={readOnly} />)
 
 describe('TaskPayerControl (AUT-4587)', () => {
   beforeEach(() => {
@@ -71,12 +73,15 @@ describe('TaskPayerControl (AUT-4587)', () => {
     expect(screen.queryByRole('button', { name: 'reset' })).toBeNull()
   })
 
-  it('WHEN the task comes from a recall THEN the payer from the settings is proposed despite the warranty', () => {
-    render(
-      <TaskPayerControl workshopOrderId="wo-1" task={{ ...task, from_recall: true }} bearer="WARRANTY" readOnly={false} />,
-    )
-    expect(screen.getByTestId('value').textContent).toBe('Hersteller GmbH')
-    expect(screen.getByText(texts.source.SETTING)).toBeTruthy()
+  it('WHEN the lines of the task go to two payers THEN both are named and no single source', () => {
+    state.options = {
+      ...proposed,
+      task_proposals: [...proposed.task_proposals, proposal('maker', 'Hersteller GmbH', 'SETTING')],
+    }
+    show()
+    expect(screen.getByTestId('value').textContent).toBe('Versicherer AG, Hersteller GmbH')
+    expect(screen.queryByText(texts.source.VEHICLE_WARRANTY)).toBeNull()
+    expect(screen.queryByText(texts.missing)).toBeNull()
   })
 
   it('WHEN another marked payer is picked THEN it is saved on the task', async () => {
@@ -104,7 +109,7 @@ describe('TaskPayerControl (AUT-4587)', () => {
   it('WHEN no payer is found THEN the selection says so', () => {
     state.options = {
       ...proposed,
-      proposals: [{ cost_bearer: 'WARRANTY', payer_customer_id: null, payer_name: null, source: null }],
+      task_proposals: [proposal(null, null, null)],
     }
     show()
     expect(screen.getByRole('alert').textContent).toBe(texts.missing)

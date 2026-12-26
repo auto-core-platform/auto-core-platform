@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { CostBearer } from '@prisma/client';
 import { formatCustomerName } from '../agent-proposal/agent-proposal-order-summary.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -12,8 +13,11 @@ import type {
   PayerProposalDto,
   WarrantyPayerOptionsDto,
 } from './dto/warranty-payer-options.dto.js';
+import { effectiveLineCostBearer } from './invoice-split.helpers.js';
 import {
+  approvedLineIds,
   loadPayerBook,
+  paidFromSettings,
   PAID_BY_THIRD_PARTY,
 } from './warranty-payer.helpers.js';
 
@@ -31,17 +35,53 @@ type NamedRow = { id: string } & Parameters<typeof formatCustomerName>[0];
 
 const nameOf = (row: NamedRow) => formatCustomerName(row) ?? row.id;
 
+type OptionsTask = {
+  id: string;
+  cost_bearer: CostBearer;
+  from_recall: boolean;
+  line_items: Array<{ id: string; cost_bearer: CostBearer | null }>;
+};
+
+/** The warranty and goodwill work of a task: by its lines, without any by the task itself. */
+function paidWorkOf(task: OptionsTask, approved: Set<string>) {
+  const lines = task.line_items.length > 0 ? task.line_items : [null];
+  return lines
+    .map((line) => ({
+      bearer: effectiveLineCostBearer(task, line ?? {}),
+      fromSettings: paidFromSettings(task, line ?? {}, approved),
+    }))
+    .filter((work) => PAID_BY_THIRD_PARTY.includes(work.bearer));
+}
+
 function proposalOf(
   book: Awaited<ReturnType<typeof loadPayerBook>>,
-  bearer: (typeof PAID_BY_THIRD_PARTY)[number],
-  fromRecall: boolean,
+  bearer: CostBearer,
+  fromSettings: boolean,
 ) {
   try {
-    return book.propose(bearer, fromRecall);
+    return book.propose(bearer, fromSettings);
   } catch (error) {
     if (error instanceof ConflictException) return null;
     throw error;
   }
+}
+
+/** One entry per task and distinct proposal. */
+function taskProposals(
+  book: Awaited<ReturnType<typeof loadPayerBook>>,
+  tasks: OptionsTask[],
+  approved: Set<string>,
+) {
+  return tasks.flatMap((task) => {
+    const distinct = new Map(
+      paidWorkOf(task, approved).map(({ bearer, fromSettings }) => {
+        const proposal = proposalOf(book, bearer, fromSettings);
+        const entry = { taskId: task.id, bearer, proposal };
+        return [`${bearer}|${proposal?.payerCustomerId ?? ''}`, entry];
+      }),
+    );
+    return [...distinct.values()];
+  });
 }
 
 /** AUT-4587: who warranty and goodwill work of an order would be billed to, shown at the selection. */
@@ -69,7 +109,15 @@ export class WarrantyPayerOptionsService {
           site_id: true,
           vehicle_id: true,
           vehicle: { select: { make_brand_id: true } },
-          tasks: { select: { id: true, payer_customer_id: true } },
+          tasks: {
+            select: {
+              id: true,
+              payer_customer_id: true,
+              cost_bearer: true,
+              from_recall: true,
+              line_items: { select: { id: true, cost_bearer: true } },
+            },
+          },
         },
       });
       if (!order?.site_id) {
@@ -81,17 +129,15 @@ export class WarrantyPayerOptionsService {
         vehicleId: order.vehicle_id,
         brandId: order.vehicle?.make_brand_id ?? null,
       });
-      const proposalsFor = (fromRecall: boolean) =>
-        PAID_BY_THIRD_PARTY.map((bearer) => ({
-          bearer,
-          proposal: proposalOf(book, bearer, fromRecall),
-        }));
-      const proposed = proposalsFor(false);
-      const recallProposed = proposalsFor(true);
+      const approved = await approvedLineIds(
+        tx,
+        tenantId,
+        orderId,
+        order.tasks,
+      );
+      const proposed = taskProposals(book, order.tasks, approved);
       const wanted = [
-        ...[...proposed, ...recallProposed].flatMap(
-          (p) => p.proposal?.payerCustomerId ?? [],
-        ),
+        ...proposed.flatMap((p) => p.proposal?.payerCustomerId ?? []),
         ...order.tasks.flatMap((task) => task.payer_customer_id ?? []),
       ];
       const [named, marked] = await Promise.all([
@@ -107,20 +153,18 @@ export class WarrantyPayerOptionsService {
         }),
       ]);
       const names = new Map(named.map((row) => [row.id, nameOf(row)]));
-      const toDto = ({
-        bearer,
-        proposal,
-      }: (typeof proposed)[number]): PayerProposalDto => ({
-        cost_bearer: bearer,
-        payer_customer_id: proposal?.payerCustomerId ?? null,
-        payer_name: proposal
-          ? (names.get(proposal.payerCustomerId) ?? null)
-          : null,
-        source: proposal?.source ?? null,
-      });
       return {
-        proposals: proposed.map(toDto),
-        recall_proposals: recallProposed.map(toDto),
+        task_proposals: proposed.map(
+          ({ taskId, bearer, proposal }): PayerProposalDto => ({
+            task_id: taskId,
+            cost_bearer: bearer,
+            payer_customer_id: proposal?.payerCustomerId ?? null,
+            payer_name: proposal
+              ? (names.get(proposal.payerCustomerId) ?? null)
+              : null,
+            source: proposal?.source ?? null,
+          }),
+        ),
         task_payers: order.tasks.flatMap((task) =>
           task.payer_customer_id
             ? {

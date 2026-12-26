@@ -593,7 +593,8 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
       await runningInsurerWarranty(orderId);
 
       const options = await payerOptions(orderId).expect(200);
-      expect(options.body.proposals[0]).toEqual({
+      expect(options.body.task_proposals[0]).toEqual({
+        task_id: expect.any(String),
         cost_bearer: 'WARRANTY',
         payer_customer_id: insurerId,
         payer_name: 'Synthetic Warranty Insurer AG',
@@ -793,7 +794,7 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
       });
 
       const byBrand = await payerOptions(orderId).expect(200);
-      expect(byBrand.body.proposals[0].payer_customer_id).toBe(importerId);
+      expect(byBrand.body.task_proposals[0].payer_customer_id).toBe(importerId);
 
       await putPayer({
         brand_id: brand.id,
@@ -801,7 +802,7 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
         payer_customer_id: insurerId,
       });
       const byCompany = await payerOptions(orderId).expect(200);
-      expect(byCompany.body.proposals[0]).toMatchObject({
+      expect(byCompany.body.task_proposals[0]).toMatchObject({
         payer_customer_id: insurerId,
         source: 'SETTING',
       });
@@ -812,14 +813,15 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
         { costBearer: 'WARRANTY', unitPrice: 100 },
       ]);
       const res = await payerOptions(orderId).expect(200);
-      expect(res.body.proposals).toEqual(
-        ['WARRANTY', 'GOODWILL'].map((cost_bearer) => ({
-          cost_bearer,
+      expect(res.body.task_proposals).toEqual([
+        {
+          task_id: expect.any(String),
+          cost_bearer: 'WARRANTY',
           payer_customer_id: null,
           payer_name: null,
           source: null,
-        })),
-      );
+        },
+      ]);
       await payerOptions(randomUUID()).expect(404);
     });
   });

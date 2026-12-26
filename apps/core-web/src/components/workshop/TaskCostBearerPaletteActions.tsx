@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import type { CostBearer, WorkshopTask } from "@/api/types";
 import { useWarrantyPayerOptions } from "@/api/warranty-payer-options";
+import { hasThirdPartyWork } from "@/features/actions/third-party-work";
 import { useUpdateWorkshopTask } from "@/api/workshop";
 import { useFinanceSettings } from "@/api/useFinance";
 import { createTaskCostBearerAction } from "@/features/actions/task-cost-bearer-actions";
@@ -65,10 +66,7 @@ export function TaskCostBearerPaletteActions({
     },
     [t, updateTask, workshopOrderId],
   );
-  const hasPaidTask = tasks.some(
-    (task) =>
-      task.cost_bearer === "WARRANTY" || task.cost_bearer === "GOODWILL",
-  );
+  const hasPaidTask = tasks.some(hasThirdPartyWork);
   const { data: payerOptions } = useWarrantyPayerOptions(
     workshopOrderId,
     enabled && hasPaidTask,

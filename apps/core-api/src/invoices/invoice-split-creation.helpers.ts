@@ -28,7 +28,9 @@ import {
 } from './invoice-split.helpers.js';
 import { assertRecallBillingConfirmed } from './recall-billing.helpers.js';
 import {
+  approvedLineIds,
   loadPayerBook,
+  paidFromSettings,
   PAID_BY_THIRD_PARTY,
 } from './warranty-payer.helpers.js';
 import {
@@ -71,7 +73,7 @@ type SplitParams = {
 
 /**
  * The billable lines of the order, each tagged with its cost bearer, warranty claim and, for warranty
- * and goodwill, its payer. A payer chosen on the task counts for lines of the task's own cost bearer.
+ * and goodwill, its payer. A payer chosen on the task counts for all such lines of the task.
  */
 async function taggedBillableLines(
   tx: Prisma.TransactionClient,
@@ -79,42 +81,43 @@ async function taggedBillableLines(
 ) {
   const { order, tenantId, orderSiteId } = params;
   const lines = sortTasksForInvoice(order.tasks ?? []).flatMap((task) =>
-    sortedBillableLinesOfTask(task).map((line) => {
-      const bearer = effectiveLineCostBearer(task, line);
-      return {
-        ...line,
-        cost_bearer: bearer,
-        _warrantyClaimId: task.warranty_claim_id ?? null,
-        _fromRecall: task.from_recall === true,
-        _chosenPayerId:
-          bearer === task.cost_bearer ? (task.payer_customer_id ?? null) : null,
-      };
-    }),
+    sortedBillableLinesOfTask(task).map((line) => ({
+      line,
+      task,
+      bearer: effectiveLineCostBearer(task, line),
+    })),
   );
-  const paid = lines.filter((line) =>
-    PAID_BY_THIRD_PARTY.includes(line.cost_bearer),
-  );
-  const book =
+  const paid = lines.filter((l) => PAID_BY_THIRD_PARTY.includes(l.bearer));
+  const [book, approved] =
     paid.length > 0
-      ? await loadPayerBook(
-          tx,
-          {
-            tenantId,
-            siteId: orderSiteId,
-            vehicleId: order.vehicle_id,
-            brandId: order.vehicle?.make_brand_id ?? null,
-          },
-          paid.flatMap((line) => line._chosenPayerId ?? []),
-        )
-      : null;
-  return lines.map(({ _chosenPayerId, _fromRecall, ...line }) =>
-    book && PAID_BY_THIRD_PARTY.includes(line.cost_bearer)
-      ? {
-          ...line,
-          _payer: book.resolve(line.cost_bearer, _chosenPayerId, _fromRecall),
-        }
-      : line,
-  );
+      ? await Promise.all([
+          loadPayerBook(
+            tx,
+            {
+              tenantId,
+              siteId: orderSiteId,
+              vehicleId: order.vehicle_id,
+              brandId: order.vehicle?.make_brand_id ?? null,
+            },
+            paid.flatMap((l) => l.task.payer_customer_id ?? []),
+          ),
+          approvedLineIds(tx, tenantId, order.id, order.tasks ?? []),
+        ])
+      : [null, new Set<string>()];
+  return lines.map(({ line, task, bearer }) => {
+    const tagged = {
+      ...line,
+      cost_bearer: bearer,
+      _warrantyClaimId: task.warranty_claim_id ?? null,
+    };
+    if (!book || !PAID_BY_THIRD_PARTY.includes(bearer)) return tagged;
+    const _payer = book.resolve(
+      bearer,
+      task.payer_customer_id ?? null,
+      paidFromSettings(task, line, approved),
+    );
+    return { ...tagged, _payer };
+  });
 }
 
 async function planSplit(

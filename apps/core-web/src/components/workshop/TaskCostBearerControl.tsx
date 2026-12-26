@@ -8,6 +8,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { TaskPayerControl } from '@/components/workshop/TaskPayerControl'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TASK_COST_BEARERS as COST_BEARERS } from '@/features/actions/task-cost-bearer-actions'
+import { hasThirdPartyWork } from '@/features/actions/third-party-work'
 import { getErrorMessage } from '@/lib/error-utils'
 
 type TaskCostBearerControlProps = {
@@ -60,8 +61,8 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
           ))}
         </SelectContent>
       </Select>
-      {bearer === 'WARRANTY' || bearer === 'GOODWILL' ? (
-        <TaskPayerControl workshopOrderId={workshopOrderId} task={task} bearer={bearer} readOnly={readOnly} />
+      {hasThirdPartyWork(task) ? (
+        <TaskPayerControl workshopOrderId={workshopOrderId} task={task} readOnly={readOnly} />
       ) : null}
     </div>
   )

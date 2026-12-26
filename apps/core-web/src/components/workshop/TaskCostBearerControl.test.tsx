@@ -12,7 +12,7 @@ vi.mock('@/api/useFinance', () => ({
   useFinanceSettings: () => ({ data: { split_invoicing_enabled: state.enabled } }),
 }))
 vi.mock('@/components/workshop/TaskPayerControl', () => ({
-  TaskPayerControl: () => <div data-testid="task-payer" />,
+  TaskPayerControl: ({ task }: { task: { id: string } }) => <div data-testid="task-payer">{task.id}</div>,
 }))
 vi.mock('@/api/workshop', () => ({
   useUpdateWorkshopTask: () => ({ mutateAsync, isPending: false }),
@@ -48,6 +48,13 @@ describe('TaskCostBearerControl (AUT-640)', () => {
       <TaskCostBearerControl workshopOrderId="wo-1" task={{ ...task, cost_bearer: 'CUSTOMER' }} readOnly={false} />,
     )
     expect(screen.queryByTestId('task-payer')).toBeNull()
+  })
+
+  it('offers a payer on a customer task with a goodwill line, as after an approval (AUT-4587)', () => {
+    const approved = { ...task, cost_bearer: 'CUSTOMER', lineItems: [{ id: 'line-1', costBearer: 'GOODWILL' }] }
+    render(<TaskCostBearerControl workshopOrderId="wo-1" task={approved as unknown as WorkshopTask} readOnly={false} />)
+    expect(screen.getByRole('combobox')).toHaveTextContent('Kunde')
+    expect(screen.getByTestId('task-payer').textContent).toBe('task-1')
   })
 
   it('locks the select on an invoiced order', () => {

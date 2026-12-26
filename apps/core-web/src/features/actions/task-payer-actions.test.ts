@@ -14,8 +14,7 @@ const options = {
     { id: 'ins', name: 'Insurer' },
     { id: 'maker', name: 'Maker' },
   ],
-  recall_proposals: [],
-  task_payers: [{ task_id: 'task-1', payer_customer_id: 'ins', payer_name: 'Insurer' }],
+    task_payers: [{ task_id: 'task-1', payer_customer_id: 'ins', payer_name: 'Insurer' }],
 }
 const record = { id: 'wo-1' }
 

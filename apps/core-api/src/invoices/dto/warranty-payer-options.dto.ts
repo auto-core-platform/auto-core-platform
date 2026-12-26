@@ -2,6 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 import { CostBearer } from '@prisma/client';
 
 export class PayerProposalDto {
+  @ApiProperty()
+  task_id!: string;
+
   @ApiProperty({ enum: CostBearer, enumName: 'CostBearer' })
   cost_bearer!: CostBearer;
 
@@ -43,15 +46,12 @@ export class PossiblePayerDto {
 }
 
 export class WarrantyPayerOptionsDto {
-  @ApiProperty({ type: () => [PayerProposalDto] })
-  proposals!: PayerProposalDto[];
-
   @ApiProperty({
     type: () => [PayerProposalDto],
     description:
-      'Proposals for recall tasks: the settings, not the vehicle warranty.',
+      'Per task, who its warranty and goodwill lines are proposed to be billed to.',
   })
-  recall_proposals!: PayerProposalDto[];
+  task_proposals!: PayerProposalDto[];
 
   @ApiProperty({ type: () => [TaskPayerDto] })
   task_payers!: TaskPayerDto[];

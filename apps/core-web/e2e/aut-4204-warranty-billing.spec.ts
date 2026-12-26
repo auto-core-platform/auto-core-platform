@@ -153,12 +153,13 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
   })
   await page.route(route(`/api/invoices/workshop-orders/${ORDER_ID}/payer-options`), (r) => {
     const proposals = ['WARRANTY', 'GOODWILL'].map((cost_bearer) => ({
+      task_id: 'task-pump',
       cost_bearer,
       payer_customer_id: 'cust-maker',
       payer_name: 'Hersteller GmbH',
       source: 'SETTING',
     }))
-    return r.fulfill(json({ proposals, recall_proposals: proposals, task_payers: [], possible_payers: [] }))
+    return r.fulfill(json({ task_proposals: proposals, task_payers: [], possible_payers: [] }))
   })
   await page.route(route('/api/invoices/drafts'), async (r) => {
     state.drafts.push(r.request().postDataJSON())

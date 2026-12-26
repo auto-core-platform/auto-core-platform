@@ -56360,6 +56360,9 @@
       "PayerProposalDto": {
         "type": "object",
         "properties": {
+          "task_id": {
+            "type": "string"
+          },
           "cost_bearer": {
             "allOf": [
               {
@@ -56386,6 +56389,7 @@
           }
         },
         "required": [
+          "task_id",
           "cost_bearer",
           "payer_customer_id",
           "payer_name",
@@ -56429,14 +56433,8 @@
       "WarrantyPayerOptionsDto": {
         "type": "object",
         "properties": {
-          "proposals": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PayerProposalDto"
-            }
-          },
-          "recall_proposals": {
-            "description": "Proposals for recall tasks: the settings, not the vehicle warranty.",
+          "task_proposals": {
+            "description": "Per task, who its warranty and goodwill lines are proposed to be billed to.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PayerProposalDto"
@@ -56457,8 +56455,7 @@
           }
         },
         "required": [
-          "proposals",
-          "recall_proposals",
+          "task_proposals",
           "task_payers",
           "possible_payers"
         ]
