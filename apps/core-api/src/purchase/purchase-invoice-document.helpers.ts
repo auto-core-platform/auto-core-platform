@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
-import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
+import {
+  BadRequestException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
+} from '@nestjs/common';
 
 /** Original supplier document: 10 MB covers a scanned page at 300 dpi. */
 export const PURCHASE_DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
@@ -54,6 +58,19 @@ export function assertPurchaseDocument(
 
 export function purchaseDocumentSha256(body: Buffer): string {
   return createHash('sha256').update(body).digest('hex');
+}
+
+/** Validates an upload and returns what storing it needs: bytes, detected type and hash. */
+export function readPurchaseDocument(upload: Buffer | undefined) {
+  assertPurchaseDocument(upload);
+  const type = detectPurchaseDocumentType(upload);
+  if (!type) {
+    throw new UnsupportedMediaTypeException({
+      code: 'PURCHASE_DOCUMENT_TYPE_UNSUPPORTED',
+      message: 'Only PDF, JPG and PNG files are allowed',
+    });
+  }
+  return { body: upload, type, sha256: purchaseDocumentSha256(upload) };
 }
 
 /** Tenant-scoped key; the hash makes the object content-addressed and create-only. */

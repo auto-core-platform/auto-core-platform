@@ -89,6 +89,7 @@ export async function runWorkshopTaskCreate(
   deps: WorkshopTaskServiceDeps,
   orderId: string,
   dto: CreateWorkshopTaskDto,
+  options: { fromRecall?: boolean } = {},
 ) {
   assertWorkshopTaskWriteRole(deps.tenantContext, 'Creating workshop tasks');
   const { tenantId, siteId } = await resolveScopedContext(deps);
@@ -100,6 +101,7 @@ export async function runWorkshopTaskCreate(
         siteId,
         orderId,
         dto,
+        fromRecall: options.fromRecall,
       });
 
       let queuedOutboxId: string | null = null;
@@ -332,8 +334,12 @@ export class WorkshopTaskService {
     };
   }
 
-  createTask(orderId: string, dto: CreateWorkshopTaskDto) {
-    return runWorkshopTaskCreate(this.deps(), orderId, dto);
+  createTask(
+    orderId: string,
+    dto: CreateWorkshopTaskDto,
+    options?: { fromRecall?: boolean },
+  ) {
+    return runWorkshopTaskCreate(this.deps(), orderId, dto, options);
   }
 
   updateTask(orderId: string, taskId: string, dto: UpdateWorkshopTaskDto) {

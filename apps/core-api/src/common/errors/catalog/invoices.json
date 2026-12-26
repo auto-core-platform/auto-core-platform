@@ -284,6 +284,11 @@
     "de": "Margenregelung: Verkäuferland wird nicht unterstützt.",
     "public": false
   },
+  "RECALL_BILLING_CONFIRMATION_REQUIRED": {
+    "en": "Recall work is normally paid by the manufacturer. Confirm to bill the customer.",
+    "de": "Rückrufarbeiten zahlt normalerweise der Hersteller. Bitte bestätigen, um sie dem Kunden zu verrechnen.",
+    "public": true
+  },
   "SELLER_IDENTITY_INCOMPLETE": {
     "en": "Business details are incomplete for send. Complete them.",
     "de": "Die Angaben zum Betrieb sind für den Versand unvollständig. Bitte ergänzen Sie sie.",

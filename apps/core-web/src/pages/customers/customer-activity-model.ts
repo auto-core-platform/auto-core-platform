@@ -1,7 +1,7 @@
 import type { CustomerActivityType } from '@/api/customers'
 
 export type ActivityFilterChip = {
-  key: 'orders' | 'invoices' | 'emails' | 'consents' | 'vehicleNotices' | 'loanerBookings' | 'notes' | 'audit'
+  key: 'orders' | 'invoices' | 'emails' | 'consents' | 'vehicleNotices' | 'loanerBookings' | 'notes' | 'tasks' | 'audit'
   types: readonly CustomerActivityType[]
 }
 
@@ -13,6 +13,7 @@ export const ACTIVITY_FILTER_CHIPS: readonly ActivityFilterChip[] = [
   { key: 'vehicleNotices', types: ['vehicle_notice'] },
   { key: 'loanerBookings', types: ['loaner_booking'] },
   { key: 'notes', types: ['customer_note'] },
+  { key: 'tasks', types: ['task'] },
   { key: 'audit', types: ['audit'] },
 ] as const
 

@@ -18,6 +18,7 @@ import {
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopTaskStatus,
+  CostBearer,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { LockRowsFn } from './workshop-pick-allocation.helpers.js';
@@ -53,6 +54,7 @@ import {
   assertWarrantyClaimBelongsToOrder,
   taskPayerFields,
 } from './workshop-cost-bearer.helpers.js';
+import { isSplitInvoicingEnabled } from '../invoices/invoice-split-creation.helpers.js';
 import type { UpdateWorkshopTaskDto } from './dto/update-workshop-task.dto.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
 import {
@@ -322,6 +324,20 @@ export interface ExecuteTaskCreationParams {
   siteId: string;
   orderId: string;
   dto: CreateWorkshopTaskDto;
+  /** AUT-4590: the task comes from a recall or service campaign notice. */
+  fromRecall?: boolean;
+}
+
+/** AUT-4590: the manufacturer normally pays; without split invoicing only the mark says so. */
+async function recallTaskFields(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+) {
+  const split = await isSplitInvoicingEnabled(tx, tenantId);
+  return {
+    from_recall: true,
+    ...(split ? { cost_bearer: CostBearer.WARRANTY } : {}),
+  };
 }
 
 export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
@@ -355,6 +371,7 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
       sequence:
         order.tasks.reduce((max, t) => Math.max(max, t.sequence), 0) + 1,
       scheduled_date: scheduledDate,
+      ...(params.fromRecall ? await recallTaskFields(tx, tenantId) : {}),
     },
     include: {
       line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },

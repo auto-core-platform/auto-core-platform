@@ -26,6 +26,7 @@ import {
   type CostBearerLineGroup,
   type InternalSettlementSummary,
 } from './invoice-split.helpers.js';
+import { assertRecallBillingConfirmed } from './recall-billing.helpers.js';
 import {
   loadPayerBook,
   PAID_BY_THIRD_PARTY,
@@ -359,12 +360,19 @@ export async function executeCreateDraftInvoice(
         tax,
       });
     }
-    const { itemsData, totals } = buildDraftInvoiceLinesFromOrder(
+    const { lineItems, itemsData, totals } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
       shopSupplies,
       tax,
     );
+    await assertRecallBillingConfirmed(tx, {
+      tenantId,
+      order,
+      lines: lineItems,
+      confirmed:
+        'recallBillingConfirmed' in dto && dto.recallBillingConfirmed === true,
+    });
     return persistDraftInvoice(tx, {
       order,
       itemsData,

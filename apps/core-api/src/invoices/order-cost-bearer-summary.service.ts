@@ -9,6 +9,7 @@ import {
   isSplitInvoicingEnabled,
   previewCostBearerTotals,
 } from './invoice-split-creation.helpers.js';
+import { findRecallTasksWithoutPayer } from './recall-billing.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
 import type {
   OrderCostBearerGroupDto,
@@ -163,6 +164,9 @@ export class OrderCostBearerSummaryService {
           order.billing_round,
         ),
         internal_net: preview.internal?.totalNet ?? null,
+        recall_tasks_without_payer: splitInvoicing
+          ? await findRecallTasksWithoutPayer(tx, tenantId, order)
+          : [],
       };
     });
   }

@@ -117,6 +117,7 @@ describe('SettlementService', () => {
           ),
           findMany: jest.fn().mockResolvedValue([]),
         },
+        cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
         legalEntity: {
           findFirst: jest.fn().mockResolvedValue({
             country_iso: 'AT',
@@ -195,6 +196,7 @@ describe('SettlementService', () => {
         findFirst: jest.fn().mockResolvedValue(payment),
         findFirstOrThrow: jest.fn().mockResolvedValue(payment),
       },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirst: jest.fn().mockResolvedValue({
           country_iso: 'AT',
@@ -245,6 +247,7 @@ describe('SettlementService', () => {
   it('returns 404 for reconcile when the invoice is not on the active site', async () => {
     const prisma = {
       payment: { findFirst: jest.fn() },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: { findFirst: jest.fn() },
     } as unknown as PrismaService;
     const { service } = createService(prisma);
@@ -310,6 +313,7 @@ describe('SettlementService', () => {
           fiscal_receipts: [],
         }),
       },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
           country_iso: 'AT',
@@ -362,6 +366,7 @@ describe('SettlementService', () => {
     };
     const prisma = {
       payment: { findFirst: jest.fn().mockResolvedValue(null) },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
           country_iso: 'AT',
@@ -446,6 +451,7 @@ describe('SettlementService', () => {
         findFirst: jest.fn().mockResolvedValue(existingPayment),
         findFirstOrThrow: jest.fn().mockResolvedValue(existingPayment),
       },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
           country_iso: 'AT',
@@ -505,6 +511,7 @@ describe('SettlementService', () => {
     const allocatedPayments: string[] = [];
     const storedPayment = { id: 'pay-1' };
     const prisma = {
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       fiscalRegister: {
         findFirst: jest.fn().mockResolvedValue(register),
       },
@@ -707,6 +714,7 @@ describe('SettlementService', () => {
         findFirst: jest.fn().mockResolvedValue(stored),
         findFirstOrThrow: jest.fn().mockResolvedValue(stored),
       },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirstOrThrow: jest
           .fn()
@@ -743,6 +751,7 @@ describe('SettlementService', () => {
       .fn()
       .mockRejectedValue(new Error('stop-after-create'));
     const prisma = {
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       fiscalRegister: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'reg-1',
@@ -883,6 +892,7 @@ describe('SettlementService', () => {
       site: { findFirst: jest.fn().mockResolvedValue({ id: siteId }) },
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
       creditNote: { count: jest.fn().mockResolvedValue(0) },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
           id: 'le-1',
@@ -1091,6 +1101,7 @@ describe('SettlementService', () => {
           snapshot,
         }),
       },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
           id: 'le-1',
@@ -1192,6 +1203,7 @@ describe('SettlementService', () => {
           date: new Date('2026-09-01T10:00:00.000Z'),
         }),
       },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'le-1',
@@ -1249,6 +1261,7 @@ describe('SettlementService', () => {
           date: new Date('2026-09-01T10:00:00.000Z'),
         }),
       },
+      cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
       legalEntity: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'le-1',

@@ -10,6 +10,7 @@ export const CUSTOMER_ACTIVITY_TYPES = [
   'vehicle_notice',
   'loaner_booking',
   'customer_note',
+  'task',
   'audit',
 ] as const;
 
