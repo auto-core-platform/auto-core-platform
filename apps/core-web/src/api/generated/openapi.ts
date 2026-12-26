@@ -3939,6 +3939,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/accounting-export-not-exported/control-sums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountingExportNotExportedController_controlSums"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-export-not-exported/mark": {
         parameters: {
             query?: never;
@@ -21049,7 +21065,7 @@ export interface components {
             /** @example 2026-01 */
             month: string;
             /** @enum {string} */
-            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
             count: number;
             total: string | null;
             withoutCostCount: number;
@@ -21064,14 +21080,27 @@ export interface components {
             quantity: string | null;
             amount: string | null;
             discount: string | null;
+            reason?: string | null;
             href: string;
+        };
+        NotExportedControlSumDto: {
+            /** @example 2026-01 */
+            month: string;
+            /** @description IBAN of the own bank account. */
+            iban: string;
+            /** @description Money received according to the bank. */
+            received: string;
+            exported: string;
+            notExported: string;
+            /** @description received - exported - notExported */
+            difference: string;
         };
         NotExportedTargetDto: {
             legalEntityId: string;
             /** @example 2026-01 */
             month: string;
             /** @enum {string} */
-            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+            kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
         };
         MissingAllocationLineDto: {
             itemId: string;
@@ -42698,7 +42727,7 @@ export interface operations {
     AccountingExportNotExportedController_items: {
         parameters: {
             query: {
-                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
                 legalEntityId: string;
                 month: string;
             };
@@ -42714,6 +42743,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotExportedItemDto"][];
+                };
+            };
+        };
+    };
+    AccountingExportNotExportedController_controlSums: {
+        parameters: {
+            query: {
+                dateFrom: string;
+                dateTo: string;
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotExportedControlSumDto"][];
                 };
             };
         };
@@ -42742,7 +42794,7 @@ export interface operations {
     AccountingExportNotExportedController_unmark: {
         parameters: {
             query: {
-                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
+                kind: "STOCK_CORRECTION_NO_COST" | "PARTS_ISSUE" | "GOODS_RECEIPT" | "CUSTOMER_BANK_PAYMENT" | "CUSTOMER_CREDIT" | "LEGACY_OPEN_ITEM_PAYMENT" | "IGNORED_CREDIT" | "OVERPAYMENT_REST" | "SUPPLIER_PAYMENT" | "INTERNAL_WORK" | "SALES_DOCUMENT_UNSUPPORTED" | "SUPPLIER_DOCUMENT_UNSUPPORTED";
                 legalEntityId: string;
                 month: string;
             };

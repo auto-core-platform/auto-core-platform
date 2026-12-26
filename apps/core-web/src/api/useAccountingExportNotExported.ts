@@ -10,6 +10,7 @@ const API = '/api/finance/accounting-export-not-exported'
 export type NotExportedRow = components['schemas']['NotExportedRowDto']
 export type NotExportedItem = components['schemas']['NotExportedItemDto']
 export type NotExportedKind = NotExportedRow['kind']
+export type NotExportedControlSum = components['schemas']['NotExportedControlSumDto']
 
 export type NotExportedPeriod = { legalEntityId: string; dateFrom: string; dateTo: string }
 export type NotExportedTarget = { legalEntityId: string; month: string; kind: NotExportedKind }
@@ -17,6 +18,7 @@ export type NotExportedTarget = { legalEntityId: string; month: string; kind: No
 const keys = {
   all: [...accountingExportKeys.all, 'not-exported'] as const,
   summary: (period: NotExportedPeriod) => [...keys.all, 'summary', period] as const,
+  controlSums: (period: NotExportedPeriod) => [...keys.all, 'control-sums', period] as const,
   items: (target: NotExportedTarget) => [...keys.all, 'items', target] as const,
 }
 
@@ -31,6 +33,19 @@ export function useNotExportedSummary({ legalEntityId, dateFrom, dateTo }: NotEx
   return useQuery<NotExportedRow[]>({
     queryKey: keys.summary(period),
     queryFn: async () => (await request(`${API}?${new URLSearchParams(period)}`)).json(),
+    enabled: Boolean(legalEntityId && dateFrom && dateTo),
+  })
+}
+
+export async function fetchNotExportedControlSums({ legalEntityId, dateFrom, dateTo }: NotExportedPeriod): Promise<NotExportedControlSum[]> {
+  return (await request(`${API}/control-sums?${new URLSearchParams({ legalEntityId, dateFrom, dateTo })}`)).json()
+}
+
+export function useNotExportedControlSums({ legalEntityId, dateFrom, dateTo }: NotExportedPeriod) {
+  const period = { legalEntityId, dateFrom, dateTo }
+  return useQuery<NotExportedControlSum[]>({
+    queryKey: keys.controlSums(period),
+    queryFn: () => fetchNotExportedControlSums(period),
     enabled: Boolean(legalEntityId && dateFrom && dateTo),
   })
 }

@@ -18,6 +18,12 @@ import {
 import { assertCompleteAccountingExportScope } from '../accounting-export-scope.js';
 import type { NotExportedItem, NotExportedKind } from './not-exported-kinds.js';
 import type { NotExportedScope } from './not-exported-scope.js';
+import { loadBankCreditItems } from './not-exported-bank.loader.js';
+import { loadBankCredits } from './not-exported-bank-credits.js';
+import {
+  buildControlSums,
+  type ControlSum,
+} from './not-exported-control-sums.js';
 import {
   buildNotExportedRows,
   withoutExported,
@@ -34,6 +40,7 @@ const LOADERS = [
   loadSupplierPaymentItems,
   loadInternalWorkItems,
   loadUnsupportedDocumentItems,
+  loadBankCreditItems,
 ];
 
 const ENTITY_TYPE = 'AccountingManualBooking';
@@ -59,15 +66,38 @@ export class AccountingExportNotExportedService {
     dateTo: string;
   }): Promise<NotExportedRow[]> {
     const { legalEntityId } = query;
-    const { tenantId, userId } = await this.authorize(legalEntityId);
-    await this.assertRange(tenantId, query);
-    const dateFrom = startOfMonth(parseIsoDateOnly(query.dateFrom));
-    const dateTo = endOfMonth(parseIsoDateOnly(query.dateTo));
+    const { tenantId, userId, dateFrom, dateTo } =
+      await this.wholeMonths(query);
     const [items, marks] = await Promise.all([
       this.loadItems(tenantId, userId, legalEntityId, dateFrom, dateTo),
       this.loadMarks(tenantId, legalEntityId, dateFrom, dateTo),
     ]);
     return buildNotExportedRows(items, marks);
+  }
+
+  /** Per bank account and month: what the bank received against what is booked or listed. */
+  async getControlSums(query: {
+    legalEntityId: string;
+    dateFrom: string;
+    dateTo: string;
+  }): Promise<ControlSum[]> {
+    const { tenantId, userId, dateFrom, dateTo } =
+      await this.wholeMonths(query);
+    const scope = await this.scopeOf(
+      tenantId,
+      query.legalEntityId,
+      dateFrom,
+      dateTo,
+    );
+    const credits = await loadBankCredits(scope.scope);
+    // The totals include every site's payments, so they need every one of those sites.
+    await this.assertSites(
+      tenantId,
+      userId,
+      scope.sites,
+      credits.flatMap((credit) => credit.siteIds),
+    );
+    return buildControlSums(credits);
   }
 
   async getItems(target: MarkTarget): Promise<NotExportedItem[]> {
@@ -191,16 +221,26 @@ export class AccountingExportNotExportedService {
     );
   }
 
-  /**
-   * Same site rule as the export: a list that silently left out a site would claim "nothing missing".
-   */
-  private async loadItems(
+  private async wholeMonths(query: {
+    legalEntityId: string;
+    dateFrom: string;
+    dateTo: string;
+  }) {
+    const user = await this.authorize(query.legalEntityId);
+    await this.assertRange(user.tenantId, query);
+    return {
+      ...user,
+      dateFrom: startOfMonth(parseIsoDateOnly(query.dateFrom)),
+      dateTo: endOfMonth(parseIsoDateOnly(query.dateTo)),
+    };
+  }
+
+  private async scopeOf(
     tenantId: string,
-    userId: string,
     legalEntityId: string,
     dateFrom: Date,
     dateTo: Date,
-  ): Promise<NotExportedItem[]> {
+  ) {
     const sites = await this.prisma.site.findMany({
       where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
       select: { id: true, code: true, name: true, is_active: true },
@@ -213,6 +253,25 @@ export class AccountingExportNotExportedService {
       dateFrom,
       dateTo,
     };
+    return { scope, sites };
+  }
+
+  /**
+   * Same site rule as the export: a list that silently left out a site would claim "nothing missing".
+   */
+  private async loadItems(
+    tenantId: string,
+    userId: string,
+    legalEntityId: string,
+    dateFrom: Date,
+    dateTo: Date,
+  ): Promise<NotExportedItem[]> {
+    const { scope, sites } = await this.scopeOf(
+      tenantId,
+      legalEntityId,
+      dateFrom,
+      dateTo,
+    );
     const [loaded, exported] = await Promise.all([
       Promise.all(LOADERS.map((load) => load(scope))),
       loadExportedDocuments(
@@ -230,7 +289,22 @@ export class AccountingExportNotExportedService {
       ),
     );
     const items = withoutExported(loaded.flat(), exportedIds);
-    const used = new Set(items.map((item) => item.siteId));
+    await this.assertSites(
+      tenantId,
+      userId,
+      sites,
+      items.map((item) => item.siteId),
+    );
+    return items;
+  }
+
+  private async assertSites(
+    tenantId: string,
+    userId: string,
+    sites: { id: string; code: string; name: string; is_active: boolean }[],
+    usedSiteIds: (string | null)[],
+  ): Promise<void> {
+    const used = new Set(usedSiteIds);
     const contributing = sites.filter((site) => used.has(site.id));
     if (contributing.length !== [...used].filter(Boolean).length) {
       throw new ForbiddenException({
@@ -249,7 +323,6 @@ export class AccountingExportNotExportedService {
         isActive: site.is_active,
       })),
     );
-    return items;
   }
 
   private async loadMarks(

@@ -298,6 +298,15 @@ describe('Accounting export: events that are not exported (e2e)', () => {
   ])('refuses %s', async (_role, token) => {
     await summary(token()).expect(403);
     await request(app.getHttpServer())
+      .get(`${PATH}/control-sums`)
+      .set('Authorization', token())
+      .query({
+        legalEntityId: entityId,
+        dateFrom: `${MONTH}-01`,
+        dateTo: `${MONTH}-31`,
+      })
+      .expect(403);
+    await request(app.getHttpServer())
       .get(`${PATH}/items`)
       .set('Authorization', token())
       .query(target())

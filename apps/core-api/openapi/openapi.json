@@ -12191,6 +12191,9 @@
                 "GOODS_RECEIPT",
                 "CUSTOMER_BANK_PAYMENT",
                 "CUSTOMER_CREDIT",
+                "LEGACY_OPEN_ITEM_PAYMENT",
+                "IGNORED_CREDIT",
+                "OVERPAYMENT_REST",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
                 "SALES_DOCUMENT_UNSUPPORTED",
@@ -12225,6 +12228,57 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/NotExportedItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExportNotExported"
+        ]
+      }
+    },
+    "/api/finance/accounting-export-not-exported/control-sums": {
+      "get": {
+        "operationId": "AccountingExportNotExportedController_controlSums",
+        "parameters": [
+          {
+            "name": "dateFrom",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dateTo",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "2026-01-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotExportedControlSumDto"
                   }
                 }
               }
@@ -12274,6 +12328,9 @@
                 "GOODS_RECEIPT",
                 "CUSTOMER_BANK_PAYMENT",
                 "CUSTOMER_CREDIT",
+                "LEGACY_OPEN_ITEM_PAYMENT",
+                "IGNORED_CREDIT",
+                "OVERPAYMENT_REST",
                 "SUPPLIER_PAYMENT",
                 "INTERNAL_WORK",
                 "SALES_DOCUMENT_UNSUPPORTED",
@@ -66285,6 +66342,9 @@
               "GOODS_RECEIPT",
               "CUSTOMER_BANK_PAYMENT",
               "CUSTOMER_CREDIT",
+              "LEGACY_OPEN_ITEM_PAYMENT",
+              "IGNORED_CREDIT",
+              "OVERPAYMENT_REST",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
               "SALES_DOCUMENT_UNSUPPORTED",
@@ -66349,6 +66409,10 @@
             "type": "string",
             "nullable": true
           },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
           "href": {
             "type": "string"
           }
@@ -66362,6 +66426,41 @@
           "amount",
           "discount",
           "href"
+        ]
+      },
+      "NotExportedControlSumDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-01"
+          },
+          "iban": {
+            "type": "string",
+            "description": "IBAN of the own bank account."
+          },
+          "received": {
+            "type": "string",
+            "description": "Money received according to the bank."
+          },
+          "exported": {
+            "type": "string"
+          },
+          "notExported": {
+            "type": "string"
+          },
+          "difference": {
+            "type": "string",
+            "description": "received - exported - notExported"
+          }
+        },
+        "required": [
+          "month",
+          "iban",
+          "received",
+          "exported",
+          "notExported",
+          "difference"
         ]
       },
       "NotExportedTargetDto": {
@@ -66382,6 +66481,9 @@
               "GOODS_RECEIPT",
               "CUSTOMER_BANK_PAYMENT",
               "CUSTOMER_CREDIT",
+              "LEGACY_OPEN_ITEM_PAYMENT",
+              "IGNORED_CREDIT",
+              "OVERPAYMENT_REST",
               "SUPPLIER_PAYMENT",
               "INTERNAL_WORK",
               "SALES_DOCUMENT_UNSUPPORTED",

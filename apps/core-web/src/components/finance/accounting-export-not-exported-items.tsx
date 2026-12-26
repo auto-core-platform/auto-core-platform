@@ -53,6 +53,7 @@ function ItemRow({ item }: { item: NotExportedItem }) {
   const details = [
     formatIsoDateOnlyLocalized(item.date, i18n.language),
     item.party,
+    item.reason,
     item.quantity === null
       ? null
       : t('accountingExportReadiness.notExported.quantity', {

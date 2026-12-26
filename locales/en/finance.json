@@ -133,7 +133,10 @@
         "party": "Partner",
         "quantity": "Quantity",
         "amount": "Amount",
-        "discount": "Discount"
+        "discount": "Discount",
+        "reason": "Reason",
+        "kind": "Type",
+        "month": "Month"
       },
       "quantity": "Qty {{value}}",
       "discount": "Discount {{value}}",
@@ -146,7 +149,23 @@
         "SUPPLIER_PAYMENT": "Supplier payment",
         "INTERNAL_WORK": "Internal work",
         "SALES_DOCUMENT_UNSUPPORTED": "Sales document not in format",
-        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Supplier document not in format"
+        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Supplier document not in format",
+        "LEGACY_OPEN_ITEM_PAYMENT": "Payment of an old open item",
+        "IGNORED_CREDIT": "Ignored credit",
+        "OVERPAYMENT_REST": "Rest of an overpayment"
+      },
+      "allCsv": "Whole list (CSV)",
+      "controlSum": {
+        "title": "Bank control total",
+        "hintLabel": "About the control total",
+        "info": "A difference is money received that is neither in the booking file nor in the list: open lines in bank reconciliation, or allocations before the next export.",
+        "received": "Received per bank",
+        "exported": "Exported",
+        "notExported": "Not exported",
+        "difference": "Difference",
+        "mismatch": "Totals do not match",
+        "loadError": "Could not load the control total",
+        "iban": "Bank account"
       }
     },
     "creditorAccount": {

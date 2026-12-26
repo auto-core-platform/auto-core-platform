@@ -1,0 +1,137 @@
+import { Prisma } from '@prisma/client';
+import type { PrismaService } from '../../../prisma/prisma.service.js';
+import { loadBankCredits } from './not-exported-bank-credits.js';
+import { loadBankCreditItems } from './not-exported-bank.loader.js';
+import { buildControlSums } from './not-exported-control-sums.js';
+import type { NotExportedScope } from './not-exported-scope.js';
+
+const money = (value: string) => new Prisma.Decimal(value);
+const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
+
+const credit = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  receiving_iban: 'AT1',
+  booking_date: day('2026-03-10'),
+  amount: money('100'),
+  status: 'MATCHED',
+  bank_ref: `ref-${id}`,
+  reference_text: null,
+  remitter_name: 'Max Muster',
+  payments: [],
+  legacy_filings: [],
+  ...extra,
+});
+
+const paid = (amount: string, exported: boolean) => ({
+  site_id: 's1',
+  amount: money(amount),
+  export_booked_at: exported ? day('2026-04-01') : null,
+});
+
+function scope(
+  rows: unknown[],
+  options: { source?: string; events?: unknown[] } = {},
+): NotExportedScope {
+  const findMany = (result: unknown[]) => ({
+    findMany: jest.fn().mockResolvedValue(result),
+  });
+  const prisma = {
+    bankTransaction: findMany(rows),
+    legacyDocument: findMany([]),
+    auditLog: findMany(options.events ?? []),
+    user: findMany([]),
+    legalEntityAccountingProfile: {
+      findFirst: jest.fn().mockResolvedValue({
+        serializer_params: { customerPaymentSource: options.source },
+      }),
+    },
+  };
+  return {
+    prisma: prisma as unknown as PrismaService,
+    tenantId: 't1',
+    legalEntityId: 'e1',
+    siteIds: ['s1'],
+    dateFrom: day('2026-03-01'),
+    dateTo: day('2026-03-31'),
+  };
+}
+
+describe('bank credits that are not exported', () => {
+  it('lists the rest of a partly booked credit, not the booked part', async () => {
+    const items = await loadBankCreditItems(
+      scope([credit('a', { payments: [paid('60', true)] })]),
+    );
+
+    expect(items).toEqual([
+      expect.objectContaining({
+        id: 'a',
+        kind: 'OVERPAYMENT_REST',
+        amount: '40.00',
+        reference: 'ref-a',
+        siteId: 's1',
+        href: '/finance/bank-reconciliation?status=MATCHED&q=ref-a',
+      }),
+    ]);
+  });
+
+  it('lists nothing for an open credit, which stays as difference', async () => {
+    const open = scope([credit('a', { status: 'UNMATCHED' })]);
+
+    expect(await loadBankCreditItems(open)).toEqual([]);
+    expect(buildControlSums(await loadBankCredits(open))).toEqual([
+      expect.objectContaining({ received: '100.00', difference: '100.00' }),
+    ]);
+  });
+
+  it('leaves out a credit that a return debit took back', async () => {
+    const returned = scope([credit('a', { status: 'IGNORED' })], {
+      events: [
+        {
+          entity_id: 'a',
+          actor_user_id: null,
+          actor_email: null,
+          occurred_at: day('2026-03-20'),
+          after: { returnDebitId: 'debit' },
+        },
+      ],
+    });
+
+    expect(await loadBankCredits(returned)).toEqual([]);
+  });
+
+  it('counts a booked payment as exported when the program reads the bank statement', async () => {
+    const rows = [credit('a', { payments: [paid('100', false)] })];
+    const sums = async (source: string) =>
+      buildControlSums(await loadBankCredits(scope(rows, { source })));
+
+    expect(await sums('BANK_STATEMENT')).toEqual([
+      expect.objectContaining({ exported: '100.00', difference: '0.00' }),
+    ]);
+    expect(await sums('ACP')).toEqual([
+      expect.objectContaining({ exported: '0.00', difference: '100.00' }),
+    ]);
+  });
+
+  it('adds up per month and bank account', async () => {
+    const credits = await loadBankCredits(
+      scope([
+        credit('a', { booking_date: day('2026-04-02') }),
+        credit('b', { receiving_iban: 'AT2' }),
+        credit('c'),
+        credit('d'),
+      ]),
+    );
+
+    expect(
+      buildControlSums(credits).map((row) => [
+        row.month,
+        row.iban,
+        row.received,
+      ]),
+    ).toEqual([
+      ['2026-03', 'AT1', '200.00'],
+      ['2026-03', 'AT2', '100.00'],
+      ['2026-04', 'AT1', '100.00'],
+    ]);
+  });
+});

@@ -133,7 +133,10 @@
         "party": "Partner",
         "quantity": "Menge",
         "amount": "Betrag",
-        "discount": "Skonto"
+        "discount": "Skonto",
+        "reason": "Grund",
+        "kind": "Art",
+        "month": "Monat"
       },
       "quantity": "Menge {{value}}",
       "discount": "Skonto {{value}}",
@@ -146,7 +149,23 @@
         "SUPPLIER_PAYMENT": "Zahlung an Lieferant",
         "INTERNAL_WORK": "Interne Arbeit",
         "SALES_DOCUMENT_UNSUPPORTED": "Verkaufsbeleg nicht im Format",
-        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format"
+        "SUPPLIER_DOCUMENT_UNSUPPORTED": "Eingangsbeleg nicht im Format",
+        "LEGACY_OPEN_ITEM_PAYMENT": "Zahlung auf Altposten",
+        "IGNORED_CREDIT": "Ignorierter Zahlungseingang",
+        "OVERPAYMENT_REST": "Rest einer Überzahlung"
+      },
+      "allCsv": "Gesamte Liste (CSV)",
+      "controlSum": {
+        "title": "Kontrollsumme Bank",
+        "hintLabel": "Hinweis zur Kontrollsumme",
+        "info": "Eine Differenz sind Zahlungseingänge, die weder in der Buchungsdatei noch in der Liste stehen: offene Umsätze im Bankabgleich oder Zuordnungen vor dem nächsten Export.",
+        "received": "Eingang laut Bank",
+        "exported": "Exportiert",
+        "notExported": "Nicht exportiert",
+        "difference": "Differenz",
+        "mismatch": "Summe passt nicht",
+        "loadError": "Kontrollsumme konnte nicht geladen werden",
+        "iban": "Bankkonto"
       }
     },
     "creditorAccount": {

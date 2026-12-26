@@ -11,6 +11,7 @@ import {
 import { ApiNoContentResponse, ApiOkResponse } from '@nestjs/swagger';
 import { PermissionGuard } from '../../../permissions/permission.guard.js';
 import {
+  NotExportedControlSumDto,
   NotExportedItemDto,
   NotExportedRowDto,
   NotExportedSummaryQueryDto,
@@ -33,6 +34,12 @@ export class AccountingExportNotExportedController {
   @ApiOkResponse({ type: [NotExportedItemDto] })
   items(@Query() query: NotExportedTargetDto) {
     return this.service.getItems(query);
+  }
+
+  @Get('control-sums')
+  @ApiOkResponse({ type: [NotExportedControlSumDto] })
+  controlSums(@Query() query: NotExportedSummaryQueryDto) {
+    return this.service.getControlSums(query);
   }
 
   @Put('mark')
