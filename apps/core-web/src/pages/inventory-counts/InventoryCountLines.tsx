@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
@@ -251,12 +252,18 @@ function LedgerLink({ line, status }: { line: InventoryCountLine; status: Invent
   )
 }
 
-function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
+/** Static class names, so Tailwind sees them. */
+function statColumns(count: number): string {
+  if (count === 3) return 'sm:grid-cols-3'
+  return count === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-5'
+}
+
+function LineStats({ line, valued, showValues }: { line: InventoryCountLine; valued: boolean; showValues: boolean }) {
   const { t } = useTranslation('inventory')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
   return (
-    <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
+    <dl className={`grid grid-cols-2 gap-3 ${statColumns(3 + (line.onHandAtCount == null ? 0 : 1) + (showValues ? 1 : 0))}`}>
         <Stat
           label={t('inventoryCounts.detail.expected')}
           value={line.expectedQtySnapshot == null ? t('inventoryCounts.detail.hidden') : formatNumber(line.expectedQtySnapshot)}
@@ -271,7 +278,7 @@ function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean
           value={difference == null ? dash : formatNumber(difference, { signDisplay: 'exceptZero' })}
           testId="inventory-count-difference"
         />
-        <ValueStat line={line} valued={valued} />
+        {showValues ? <ValueStat line={line} valued={valued} /> : null}
     </dl>
   )
 }
@@ -314,7 +321,7 @@ function StagingOrderMark({ line }: { line: Pick<InventoryCountLine, 'stagingOrd
 const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
 const activeAttr = (active: boolean) => (active ? 'true' : undefined)
 
-function LineCard({ line, actions, valued, active, onEntered, selection }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void; selection: RecountSelection }) {
+function LineCard({ line, actions, valued, showValues, active, onEntered, selection }: { line: InventoryCountLine; actions: LineActions; valued: boolean; showValues: boolean; active: boolean; onEntered: (lineId: string) => void; selection: RecountSelection }) {
   const { t } = useTranslation('inventory')
   const moved = movedSinceOpen(line)
   return (
@@ -334,7 +341,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
       <AddedMark line={line} />
       <AlreadyBookedMark line={line} />
       <AssumedZeroMark line={line} />
-      <LineStats line={line} valued={valued} />
+      <LineStats line={line} valued={valued} showValues={showValues} />
       <LedgerLink line={line} status={actions.count.status} />
       {moved == null ? null : (
         <p className="text-sm text-muted-foreground" data-testid="inventory-count-moved">
@@ -458,7 +465,7 @@ function LinesToolbar({
   onFilterChange,
   sort,
   onSortChange,
-  valued,
+  sortable,
 }: {
   search: string
   searchRef: RefObject<HTMLInputElement | null>
@@ -468,7 +475,7 @@ function LinesToolbar({
   onFilterChange: (filter: LineFilter) => void
   sort: LineSort
   onSortChange: (sort: LineSort) => void
-  valued: boolean
+  sortable: boolean
 }) {
   const { t } = useTranslation('inventory')
   return (
@@ -494,7 +501,7 @@ function LinesToolbar({
           ))}
         </SelectContent>
       </Select>
-      {valued ? (
+      {sortable ? (
         <Select value={sort} onValueChange={(next) => onSortChange(next as LineSort)}>
           <SelectTrigger className="min-h-11 w-full sm:w-52" aria-label={t('inventoryCounts.detail.sort')} data-testid="inventory-count-sort">
             <SelectValue />
@@ -518,6 +525,7 @@ function LinesList({
   listRef,
   actions,
   valued,
+  showValues,
   activeId,
   onEntered,
   selection,
@@ -527,6 +535,7 @@ function LinesList({
   listRef: RefObject<HTMLUListElement | null>
   actions: LineActions
   valued: boolean
+  showValues: boolean
   activeId: string | null
   onEntered: (lineId: string) => void
   selection: RecountSelection
@@ -544,7 +553,7 @@ function LinesList({
   return (
     <ul ref={listRef} className="space-y-3">
       {rows.map((line) => (
-        <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === activeId} onEntered={onEntered} selection={selection} />
+        <LineCard key={line.id} line={line} actions={actions} valued={valued} showValues={showValues} active={line.id === activeId} onEntered={onEntered} selection={selection} />
       ))}
     </ul>
   )
@@ -581,6 +590,8 @@ export function InventoryCountLines({
   const [countedAtInput, setCountedAtInput] = useState('')
   const sessionActions = useSessionLineActions(actions, countedAtInput)
   const valued = valuationApplies(status)
+  // AUT-3137: unit cost, difference value and value sorting give the purchase price away.
+  const showValues = can(useAccess(), 'stock.cost.read')
   const matching = useMemo(() => sortLines(filterLines(lines, search, filter), sort), [lines, search, filter, sort])
   const view = useMemo(() => pageOfLines(matching, page), [matching, page])
   usePublishRecountPaletteActions(view.rows, sessionActions)
@@ -597,7 +608,7 @@ export function InventoryCountLines({
   }
   return (
     <div className="space-y-3">
-      {valued && <InventoryCountDifferenceSummary lines={lines} />}
+      {valued && <InventoryCountDifferenceSummary lines={lines} showValues={showValues} />}
       {actions.canEnter && <InventoryCountSessionTime value={countedAtInput} onChange={setCountedAtInput} openedAt={actions.count.openedAt} />}
       <RecountSelectionBar lines={lines} count={actions.count} selection={selection} visible={actions.canRequestRecount} onRequestRecount={actions.onRequestRecount} disabled={actions.isWriting} />
       <LinesToolbar
@@ -619,13 +630,14 @@ export function InventoryCountLines({
           setSort(next)
           setPage(0)
         }}
-        valued={valued}
+        sortable={valued && showValues}
       />
       <LinesList
         rows={view.rows}
         listRef={listRef}
         actions={sessionActions}
         valued={valued}
+        showValues={showValues}
         activeId={scan.activeId}
         onEntered={backToSearch}
         selection={selection}

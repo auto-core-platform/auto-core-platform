@@ -39,6 +39,7 @@ describe('CatalogService Search (Mocked)', () => {
 
   const mockTenantContext = {
     getTenantId: jest.fn().mockResolvedValue('test-tenant-id'),
+    getAuthenticatedUser: jest.fn(() => ({ role: 'OWNER' })),
   };
 
   const mockSiteContext = {
@@ -390,6 +391,39 @@ describe('CatalogService Search (Mocked)', () => {
     expect(result.parts).toEqual([
       expect.objectContaining({ id: 'cat-1', catalogItemId: 'cat-1' }),
       expect.objectContaining({ id: 'mp-1', catalogItemId: null }),
+    ]);
+  });
+
+  it('blanks the purchase price of stock hits for a sales member (AUT-3137)', async () => {
+    mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+      role: 'SALES',
+    });
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf VII',
+        year: 2018,
+        engine_code: null,
+      },
+    });
+    mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([
+      {
+        id: 'cat-1',
+        sku: 'BP-1',
+        name: 'Pads',
+        cost_price: 35,
+        retail_price: 74,
+        brand: null,
+        stocks: [],
+      },
+    ]);
+
+    const result = await service.search('BP', 'mock-order-id');
+
+    expect(result.parts).toEqual([
+      expect.objectContaining({ costPrice: null, retailPrice: 74 }),
     ]);
   });
 

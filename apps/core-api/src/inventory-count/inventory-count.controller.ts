@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -39,10 +40,12 @@ import {
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { InventoryCountCursorListService } from './inventory-count-cursor-list.service.js';
 import { InventoryCountService } from './inventory-count.service.js';
+import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 
 @ApiTags('inventory-counts')
 @Controller('inventory-counts')
 @UseGuards(PermissionGuard)
+@UseInterceptors(PurchasePriceInterceptor)
 export class InventoryCountController {
   constructor(
     private readonly service: InventoryCountService,

@@ -9,6 +9,7 @@ import { LedgerService } from './ledger.service.js';
 import { InventoryItemMutationsService } from './inventory-item-mutations.service.js';
 import { GuardedPriceService } from './guarded-price/guarded-price.service.js';
 import { InventoryPatchBodyPipe } from './inventory-patch-body.pipe.js';
+import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 
 describe('InventoryController', () => {
   let controller: InventoryController;
@@ -54,7 +55,10 @@ describe('InventoryController', () => {
         },
         InventoryPatchBodyPipe,
       ],
-    }).compile();
+    })
+      .overrideInterceptor(PurchasePriceInterceptor)
+      .useValue({})
+      .compile();
 
     controller = module.get<InventoryController>(InventoryController);
     service = module.get<InventoryService>(InventoryService);

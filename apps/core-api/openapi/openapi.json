@@ -78305,7 +78305,12 @@
             "$ref": "#/components/schemas/WorkshopKpiReportRowDto"
           },
           "parts_turnover": {
-            "$ref": "#/components/schemas/WorkshopKpiPartsTurnoverDto"
+            "description": "Omitted without stock.cost.read",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopKpiPartsTurnoverDto"
+              }
+            ]
           },
           "throughput": {
             "$ref": "#/components/schemas/WorkshopKpiThroughputDto"
@@ -78330,7 +78335,6 @@
           "data",
           "meta",
           "totals",
-          "parts_turnover",
           "throughput",
           "open_labor_entries",
           "unbilled_work"

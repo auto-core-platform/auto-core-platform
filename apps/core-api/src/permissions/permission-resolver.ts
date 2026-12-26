@@ -56,6 +56,12 @@ for (const entry of [
   }
 }
 
+// AUT-3137: parts purchase prices and stock values. Sales members with the Teiledienst function get it in
+// `memberAccess`; accounting reads them without any write.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('stock.cost.read');
+}
+
 // Tenant-wide invoice view (AUT-2547); every other role reads only the invoices of its sites.
 for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
   PERMISSIONS_BY_ROLE[role].add('invoice.read.all_sites');
@@ -193,22 +199,27 @@ const COLLECT_PAYMENT_PERMISSIONS: readonly PermissionId[] = [
   'invoice.settlement.record',
 ];
 
-/** The member's effective access: the role, plus the payment grant of a sales member. */
+/** The member's effective access: the role, plus the payment grant and the Teiledienst grant of a sales member. */
 export function memberAccess(member: {
   role: LegacyRole;
   can_collect_payment: boolean;
+  /** AUT-3137: an active employee of the tenant with the function Teiledienst. */
+  is_parts_clerk?: boolean;
 }): EffectiveAccess {
   const access = legacyAccess(member.role);
-  if (member.role !== 'SALES' || !member.can_collect_payment) {
+  if (member.role !== 'SALES') {
     return access;
   }
-  return {
-    role: access.role,
-    permissions: new Set([
-      ...access.permissions,
-      ...COLLECT_PAYMENT_PERMISSIONS,
-    ]),
-  };
+  const grants: PermissionId[] = [
+    ...(member.can_collect_payment ? COLLECT_PAYMENT_PERMISSIONS : []),
+    ...(member.is_parts_clerk ? (['stock.cost.read'] as const) : []),
+  ];
+  return grants.length === 0
+    ? access
+    : {
+        role: access.role,
+        permissions: new Set([...access.permissions, ...grants]),
+      };
 }
 
 export type MemberPrincipal = { userId: string; tenantId: string };
@@ -310,10 +321,25 @@ export class PermissionResolver {
         role: true,
         can_collect_payment: true,
         demo_access_expires_at: true,
+        user: {
+          select: {
+            employees: {
+              where: {
+                tenant_id: principal.tenantId,
+                is_active: true,
+                role: 'PARTS_CLERK',
+              },
+              select: { id: true },
+            },
+          },
+        },
       },
     });
     return member && isMembershipCurrentlyValid(member)
-      ? memberAccess(member)
+      ? memberAccess({
+          ...member,
+          is_parts_clerk: (member.user?.employees.length ?? 0) > 0,
+        })
       : null;
   }
 }

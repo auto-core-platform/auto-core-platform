@@ -41,6 +41,7 @@ import { WorkshopInspectionService } from './workshop-inspection.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
+import { LaborCostRateWriteGuard } from '../labor/labor-cost-rate-write.guard.js';
 
 describe('WorkshopOrdersController', () => {
   let controller: WorkshopOrdersController;
@@ -203,6 +204,8 @@ describe('WorkshopOrderTasksController', () => {
       ],
     })
       .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(LaborCostRateWriteGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

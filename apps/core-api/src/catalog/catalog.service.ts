@@ -1,9 +1,12 @@
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { canReadPurchasePrices } from '../permissions/purchase-price-visibility.js';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { LocationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -92,6 +95,9 @@ export class CatalogService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    @Optional()
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   async search(query: string, workshopOrderId: string, makeBrandId?: number) {
@@ -154,9 +160,17 @@ export class CatalogService {
           Number(a.timeSource !== 'OPERATION'),
       );
 
+    // AUT-3137: the search also feeds the MCP read, so the price is blanked here.
+    const mayReadCost = await canReadPurchasePrices(
+      this.tenantContext,
+      this.permissionResolver,
+    );
+
     return {
       labor,
-      parts: partResults,
+      parts: mayReadCost
+        ? partResults
+        : partResults.map((part) => ({ ...part, costPrice: null })),
       meta: {
         laborCount: labor.length,
         partCount: partResults.length,

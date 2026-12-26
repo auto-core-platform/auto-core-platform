@@ -180,6 +180,7 @@ type DialogSetters = ReturnType<typeof useDetailDialogs>
 function useDetailContext(count: InventoryCount | undefined, runAction: ReturnType<typeof useInventoryCountAction>['mutate'], dialogs: DialogSetters): InventoryCountDetailContext {
   const { t } = useTranslation('inventory')
   const { setPostOpen, setCompleteOpen, setCancelOpen } = dialogs
+  const showValues = can(useAccess(), 'stock.cost.read')
   return useMemo<InventoryCountDetailContext>(
     () => ({
       run: (action) =>
@@ -191,10 +192,10 @@ function useDetailContext(count: InventoryCount | undefined, runAction: ReturnTy
       openCancel: () => setCancelOpen(true),
       print: () => window.print(),
       exportProtocol: () => {
-        if (count) exportInventoryProtocol(count, t)
+        if (count) exportInventoryProtocol(count, t, showValues)
       },
     }),
-    [count, runAction, t, setPostOpen, setCompleteOpen, setCancelOpen],
+    [count, runAction, t, showValues, setPostOpen, setCompleteOpen, setCancelOpen],
   )
 }
 

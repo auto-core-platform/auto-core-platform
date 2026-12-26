@@ -52,6 +52,16 @@ describe('buildInventoryProtocolRows quantities and empty counts', () => {
   })
 })
 
+describe('buildInventoryProtocolRows without purchase prices', () => {
+  it('leaves out unit value, difference value, source and the totals', () => {
+    const rows = buildInventoryProtocolRows({ lines: [line({})] }, labels, false)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toEqual(labels.header.filter((_, index) => ![6, 7, 8].includes(index)))
+    expect(rows[1].join('|')).not.toContain('5,50')
+    expect(rows[1]).toHaveLength(8)
+  })
+})
+
 describe('inventoryProtocolFileName', () => {
   it('names number and effective date', () => {
     expect(inventoryProtocolFileName({ countNumber: 'IV-2026-0002', effectiveDate: '2026-12-06' })).toBe('inventur-IV-2026-0002-2026-12-06.csv')

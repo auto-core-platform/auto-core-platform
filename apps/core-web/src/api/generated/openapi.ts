@@ -24920,7 +24920,8 @@ export interface components {
             data: components["schemas"]["WorkshopKpiReportRowDto"][];
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
-            parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            /** @description Omitted without stock.cost.read */
+            parts_turnover?: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
             throughput: components["schemas"]["WorkshopKpiThroughputDto"];
             /** @description Labor entries without end that started before the range end, including entries started before `from`. */
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
