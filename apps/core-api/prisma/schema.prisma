@@ -197,6 +197,9 @@ model Tenant {
   workshopOpeningHours             WorkshopOpeningHour[]
   workshopHolidays                 WorkshopHoliday[]
   employeeLeaveBalances            EmployeeLeaveBalance[]
+  employeeLeaveCarryovers          EmployeeLeaveCarryover[]
+  employeeLeaveForfeitures         EmployeeLeaveForfeiture[]
+  employeeLeaveReminders           EmployeeLeaveReminder[]
   leaveRequests                    LeaveRequest[]
   supervisionTriageAcks            SupervisionTriageAck[]
   leaveNotices                     LeaveNotice[]
@@ -324,6 +327,7 @@ model Tenant {
   eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   invoiceEInvoiceOverrides         InvoiceEInvoiceOverride[]
   cash_registers                   CashRegister[]
+  german_tse_units GermanTseUnit[]
   cash_register_users              CashRegisterUser[]
   cash_approvals                   CashApproval[]
   cash_limits                      CashLimits[]
@@ -1142,6 +1146,8 @@ model VehicleDeposit {
   received_by_user_id String?
   received_by         User?                @relation("VehicleDepositReceivedBy", fields: [received_by_user_id], references: [id], onDelete: SetNull)
   status              VehicleDepositStatus @default(HELD)
+  /// AUT-4688: how a PAID_BACK deposit left, BANK_TRANSFER or CASH; NULL for those paid back before.
+  paid_back_method    PaymentMethod?
   resolved_at         DateTime?
   resolved_by_user_id String?
   resolved_by         User?                @relation("VehicleDepositResolvedBy", fields: [resolved_by_user_id], references: [id], onDelete: SetNull)
@@ -1416,6 +1422,8 @@ model CashRegister {
   /// AUT-4500: the same for the monthly archive of the data log.
   export_failure       String?
   export_failed_at     DateTime?
+  /// AUT-4687, Germany: when the register was ended at the TSE after it was taken out of use.
+  tse_released_at      DateTime?
   /// AUT-4575: who may use the register. No row means: every user of the site with the right role.
   users                CashRegisterUser[]
   approvals            CashApproval[]
@@ -1704,6 +1712,36 @@ model FiscalProviderAccount {
   @@map("fiscal_provider_accounts")
 }
 
+/// AUT-4687: the German TSE (TSS) of a site. One per site and environment while it is not retiring
+/// (partial unique index in the migration). Every id is stored before the provider call.
+model GermanTseUnit {
+  id               String            @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant            @relation(fields: [tenant_id], references: [id])
+  site_id          String
+  site             Site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  env              FiscalRegisterEnv
+  provider_tss_id  String
+  /// Envelope-encrypted admin PIN and PUK (common/crypto/secret-envelope).
+  secrets_envelope String?
+  serial_number    String?
+  certification_id String?
+  initialized_at   DateTime?
+  /// Set with the last register of the unit; a new register then gets a new unit.
+  retiring_at      DateTime?
+  export_id        String?
+  export_content   Bytes?
+  export_sha256    String?
+  disabled_at      DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, provider_tss_id])
+  @@index([tenant_id, site_id])
+  @@map("german_tse_units")
+}
+
 /// AUT-4498: a receipt the provider created itself, with the result of the FinanzOnline check.
 model RegisterReceipt {
   id                  String               @id @default(uuid())
@@ -1983,6 +2021,10 @@ model AccountingExport {
   // AUT-2596: readable file name and per-legal-entity running number; null on runs created before.
   file_name          String?
   file_sequence      Int?
+  // AUT-4672: a run taken back (not imported, or deleted at the tax adviser); its content counts as not delivered.
+  withdrawn_at         DateTime?
+  withdrawn_by_user_id String?
+  withdrawn_reason     String?
   createdAt          DateTime    @default(now())
 
   @@unique([tenant_id, idempotency_key])
@@ -2092,6 +2134,7 @@ model Site {
   creditNoteRequests             CreditNoteRequest[]
   invoice_write_offs             InvoiceWriteOff[]
   cash_registers CashRegister[]
+  german_tse_units GermanTseUnit[]
   eInvoiceDocuments EInvoiceDocument[]
   vehicleOrders                  VehicleOrder[]
   staffTasks StaffTask[]
@@ -7006,6 +7049,9 @@ model Employee {
   workSchedules              EmployeeWorkSchedule[]
   productivity               EmployeeProductivity[]
   leaveBalances              EmployeeLeaveBalance[]
+  leaveCarryovers            EmployeeLeaveCarryover[]
+  leaveForfeitures           EmployeeLeaveForfeiture[]
+  leaveReminders             EmployeeLeaveReminder[]
   leaveRequests              LeaveRequest[]
   leaveNotices               LeaveNotice[]
   attendanceEvents           AttendanceEvent[]
@@ -7100,6 +7146,8 @@ model EmployeeLeaveBalance {
   year              Int
   allowance_minutes Int
   carryover_minutes Int      @default(0)
+  /// AUT-3093: converts this year's minutes into the next year's working week (schedule changes made later).
+  next_year_factor  Float    @default(1)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -7107,6 +7155,69 @@ model EmployeeLeaveBalance {
   @@unique([tenant_id, employee_id, year])
   @@index([tenant_id])
   @@map("employee_leave_balances")
+}
+
+/// AUT-3093: confirmed year-end carry-over into `year`; `lots` keeps the origin year of each rest.
+model EmployeeLeaveCarryover {
+  id                   String   @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant   @relation(fields: [tenant_id], references: [id])
+  employee_id          String
+  employee             Employee @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  year                 Int
+  /// Confirmed carry-over, net of strikes.
+  minutes              Int
+  /// Rest of year - 1 at confirmation; a different rest today marks the carry-over as outdated.
+  source_minutes       Int
+  /// [{ originYear, minutes }]
+  lots                 Json
+  confirmed_by_user_id String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, employee_id, year])
+  @@index([tenant_id])
+  @@map("employee_leave_carryovers")
+}
+
+/// AUT-3093: leave struck by a person, with reason; reverting it gives the minutes back.
+model EmployeeLeaveForfeiture {
+  id                  String    @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant    @relation(fields: [tenant_id], references: [id])
+  employee_id         String
+  employee            Employee  @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  year                Int
+  origin_year         Int
+  minutes             Int
+  reason              String
+  created_by_user_id  String?
+  createdAt           DateTime  @default(now())
+  reverted_at         DateTime?
+  reverted_by_user_id String?
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, employee_id, year])
+  @@map("employee_leave_forfeitures")
+}
+
+/// AUT-3093: request to use up leave, shown to the employee; the date is the proof.
+model EmployeeLeaveReminder {
+  id              String    @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant    @relation(fields: [tenant_id], references: [id])
+  employee_id     String
+  employee        Employee  @relation(fields: [tenant_id, employee_id], references: [tenant_id, id], onDelete: Cascade)
+  year            Int
+  minutes         Int
+  expires_on      DateTime? @db.Date
+  sent_by_user_id String?
+  sent_at         DateTime  @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, employee_id, year])
+  @@map("employee_leave_reminders")
 }
 
 enum LeaveType {
@@ -8821,6 +8932,8 @@ model WorkshopTaskLineItem {
   standard_time_source      LaborStandardTimeSource?
   actual_hours              Decimal?                         @db.Decimal(10, 2)
   internal_cost_rate        Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4682: confirmed cost of a whole fee line on a stock preparation order; 0 = no cost, null = not entered.
+  stock_prep_cost           Decimal?                         @db.Decimal(10, 2)
   deferred_part_reservation Boolean                          @default(false)
   package_version_id        String?                          @db.Uuid
   package_version           LaborPackageVersion?             @relation(fields: [tenant_id, package_version_id], references: [tenant_id, id], onDelete: Restrict)
@@ -9828,7 +9941,8 @@ model VendorArticle {
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
-  @@unique([tenant_id, vendor_id, vendor_article_no])
+  /// AUT-4668: one number per part, so two brands may share a supplier number.
+  @@unique([tenant_id, vendor_id, vendor_article_no, catalog_item_id])
   @@index([tenant_id, catalog_item_id])
   @@map("vendor_articles")
 }

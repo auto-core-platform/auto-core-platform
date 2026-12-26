@@ -78,6 +78,27 @@
     "public": true,
     "note": "ADR-0037 guarded parts price (AUT-929)."
   },
+  "INVENTORY_ITEM_EAN_EXISTS": {
+    "en": "EAN already used by {{sku}}.",
+    "de": "EAN bereits bei {{sku}}.",
+    "public": true,
+    "params": [
+      "ean",
+      "sku",
+      "itemId"
+    ],
+    "note": "Names the article that already holds the EAN, so the client can link to it (AUT-3132)."
+  },
+  "INVENTORY_ITEM_SUCCESSOR_CYCLE": {
+    "en": "The successor leads back to this article.",
+    "de": "Der Nachfolger führt zurück zu diesem Artikel.",
+    "public": true
+  },
+  "INVENTORY_ITEM_SUCCESSOR_NOT_FOUND": {
+    "en": "Successor article not found.",
+    "de": "Nachfolgeartikel nicht gefunden.",
+    "public": true
+  },
   "INVENTORY_ITEM_SKU_EXISTS": {
     "en": "{{sku}} already exists.",
     "de": "{{sku}} existiert bereits.",
@@ -275,6 +296,12 @@
     "en": "Stock can only be booked to a storage bin.",
     "de": "Bestand kann nur auf einen Lagerplatz gebucht werden.",
     "public": true
+  },
+  "STOCK_LOCATION_PICKING_MANAGED": {
+    "en": "Totes and transit locations are booked through picking only.",
+    "de": "Kisten und Transitplätze bucht nur die Kommissionierung.",
+    "public": true,
+    "note": "AUT-3136: manual move, receipt and correction are refused for staging totes and transit locations."
   },
   "STOCK_MOVE_CROSS_SITE": {
     "en": "Both bins must belong to the same site.",

@@ -55,12 +55,23 @@ export class CashRegisterService {
       where: { tenant_id: tenantId, legal_entity_id: site.legal_entity_id },
       select: { finanzonline_verified_at: true },
     });
+    const units = await this.prisma.germanTseUnit.findMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+      select: { provider_tss_id: true, serial_number: true },
+    });
     return {
       blocker: registerBlocker(site.legal_entity),
       country: site.legal_entity.country_iso,
       finanzOnlineVerifiedAt:
         account?.finanzonline_verified_at?.toISOString() ?? null,
-      registers: registers.map(toCashRegisterDto),
+      registers: registers.map((register) =>
+        toCashRegisterDto(
+          register,
+          units.find(
+            (unit) => unit.provider_tss_id === register.provider_unit_id,
+          ),
+        ),
+      ),
       limits: {
         ...(await loadCashLimits(this.prisma, tenantId, site.legal_entity_id)),
         privateOwner: site.legal_entity.private_owner,

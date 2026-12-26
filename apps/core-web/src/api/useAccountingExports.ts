@@ -85,6 +85,30 @@ export function useGenerateAccountingExport() {
   })
 }
 
+export type WithdrawAccountingExportDto = components['schemas']['WithdrawAccountingExportDto']
+
+/** AUT-4672: takes a run back; its file stays, its content is exported again. */
+export function useWithdrawAccountingExport(exportId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['finance', 'accounting-export', 'withdraw'],
+    mutationFn: async (payload: WithdrawAccountingExportDto) => {
+      const response = await fetchWithAuth(`${ACCOUNTING_EXPORTS_API}/${exportId}/withdraw`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) {
+        await parseApiError(response, 'Failed to take back accounting export')
+      }
+      return response.json() as Promise<AccountingExportDetailDto>
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: accountingExportKeys.all })
+    },
+  })
+}
+
 export function useAccountingExports(params: AccountingExportsListParams = {}) {
   return useQuery<AccountingExportsListResponse>({
     queryKey: accountingExportKeys.list(params),

@@ -143,11 +143,12 @@ export function pickStorageFeeTask(
   );
 }
 
-/** The task that takes the fee; an own task when no task of the order fits. */
-async function findOrCreateStorageFeeTask(
+/** The task that takes a fee; an own task when no task of the order fits. Also used by the courtesy car fee. */
+export async function findOrCreateStorageFeeTask(
   tx: Prisma.TransactionClient,
   tenantId: string,
   orderId: string,
+  ownTaskTitle: string = STORAGE_FEE_DEFAULT_DESCRIPTION,
 ): Promise<{ id: string }> {
   const tasks = await tx.workshopTask.findMany({
     where: { tenant_id: tenantId, workshop_order_id: orderId },
@@ -169,7 +170,7 @@ async function findOrCreateStorageFeeTask(
       data: {
         tenant_id: tenantId,
         workshop_order_id: orderId,
-        title: STORAGE_FEE_DEFAULT_DESCRIPTION,
+        title: ownTaskTitle,
         sequence: Math.max(0, ...tasks.map((task) => task.sequence)) + 1,
       },
       select: { id: true },

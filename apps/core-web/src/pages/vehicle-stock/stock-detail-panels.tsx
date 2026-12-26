@@ -160,7 +160,9 @@ function LedgerEntryLabel({ entry }: { entry: VehicleLedgerEntry }) {
     }
     return <>{labels[entry.entry_type] ?? entry.entry_type}</>
   }
-  const detail = [entry.supplier, entry.document_reference].filter(Boolean).join(' · ')
+  // A cost booked by a preparation order carries the text of its fee line (AUT-4682).
+  const lineText = entry.workshop_order_id ? entry.notes : null
+  const detail = [entry.supplier, entry.document_reference, lineText].filter(Boolean).join(' · ')
   return (
     <>
       <div>

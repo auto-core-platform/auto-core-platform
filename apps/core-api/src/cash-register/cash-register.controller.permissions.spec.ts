@@ -35,6 +35,7 @@ const {
   decommissionCashRegister,
   listRegisterReceipts,
   markRegisterReceiptPrinted,
+  getTseTaxReport,
 } = CashRegisterController.prototype;
 
 describe('CashRegisterController role matrix (AUT-4488)', () => {
@@ -100,4 +101,31 @@ describe('CashRegisterController role matrix, Austria (AUT-4498)', () => {
       ForbiddenException,
     );
   });
+});
+
+describe('CashRegisterController role matrix, Germany (AUT-4687)', () => {
+  const manage = [
+    setUpCashRegister,
+    decommissionCashRegister,
+    getTseTaxReport,
+  ] as Handler[];
+
+  it.each(['OWNER', 'ADMIN'])('%s may set up, end and report', async (role) => {
+    for (const handler of manage) {
+      const { guard, context } = guardFor(role, handler);
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    }
+  });
+
+  it.each(['ACCOUNTING', 'SALES', 'TECH'])(
+    '%s is denied (403)',
+    async (role) => {
+      for (const handler of manage) {
+        const { guard, context } = guardFor(role, handler);
+        await expect(guard.canActivate(context)).rejects.toThrow(
+          ForbiddenException,
+        );
+      }
+    },
+  );
 });

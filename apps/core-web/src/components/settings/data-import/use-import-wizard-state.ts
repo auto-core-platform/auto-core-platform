@@ -144,7 +144,7 @@ export function useImportWizardState(params: {
 
   const clearVendorSelection = React.useCallback(() => {
     setSelectedVendorId('')
-    setOptions((prev) => ({ ...prev, vendor_id: undefined }))
+    setOptions((prev) => ({ ...prev, vendor_id: undefined, brand_id: undefined }))
   }, [])
 
   const updateOptions = React.useCallback(
@@ -229,6 +229,8 @@ export function useImportWizardState(params: {
         create_new_catalog_items: Boolean(jobOptions.create_new_catalog_items),
         use_as_part_price: Boolean(jobOptions.use_as_part_price),
         rrp_is_net: Boolean(jobOptions.rrp_is_net),
+        confirm_unbranded_brand: Boolean(jobOptions.confirm_unbranded_brand),
+        ...(jobOptions.brand_id != null ? { brand_id: jobOptions.brand_id } : {}),
         include_returned_history: Boolean(jobOptions.include_returned_history),
         ...(jobOptions.price_jump_threshold_percent != null
           ? { price_jump_threshold_percent: jobOptions.price_jump_threshold_percent }

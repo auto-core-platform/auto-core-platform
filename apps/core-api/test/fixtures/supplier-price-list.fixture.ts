@@ -264,6 +264,39 @@ export function generateSupplierPriceListCsvBuffer(
 }
 
 /**
+ * The brand the CSV rows name for each seeded group. A part without a brand would not take a row
+ * of an unknown one, and a known one would first need to be confirmed.
+ */
+const SEED_BRAND_BY_SKU_PREFIX: Record<string, string> = {
+  'ADV-UPD-': 'Bosch',
+  'ADV-UNCH-': 'Mann',
+  'ADV-JUMP-': 'Gates',
+};
+
+async function seedCatalogItems(
+  tenantPrisma: PrismaService,
+  tenantId: string,
+  counts: FixtureBreakdownCounts,
+): Promise<void> {
+  const items = generateCatalogSeedItems(tenantId, counts);
+  for (const [prefix, name] of Object.entries(SEED_BRAND_BY_SKU_PREFIX)) {
+    const ofBrand = items.filter((item) => item.sku.startsWith(prefix));
+    if (ofBrand.length === 0) continue;
+    const brand = await tenantPrisma.brand.create({
+      data: {
+        tenant_id: tenantId,
+        name,
+        normalized_name: name.toLowerCase(),
+        isPartManufacturer: true,
+      },
+    });
+    await tenantPrisma.catalogItem.createMany({
+      data: ofBrand.map((item) => ({ ...item, brand_id: brand.id })),
+    });
+  }
+}
+
+/**
  * Seeds the supplier import source, the fictitious vendor and the catalog
  * items a dry-run of the given breakdown matches against.
  */
@@ -285,9 +318,7 @@ export async function seedSupplierImportTenant(
       },
       select: { id: true, name: true },
     });
-    await tenantPrisma.catalogItem.createMany({
-      data: generateCatalogSeedItems(tenantId, counts),
-    });
+    await seedCatalogItems(tenantPrisma, tenantId, counts);
     return vendor;
   });
 }

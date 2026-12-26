@@ -1607,7 +1607,9 @@ describe('Loaner vehicles (e2e)', () => {
     });
 
     /** A 3-day loan whose cost sits as a line on a finished workshop order of the customer. */
-    async function returnOntoOrder() {
+    async function returnOntoOrder(
+      beforeReturn: (orderId: string) => Promise<void> = async () => {},
+    ) {
       await setRate();
       await seedReadySellerAndAccountingProfile(basePrisma, tenant.tenantId);
       const payer = await seedInvoiceReadyCustomer(basePrisma, tenant.tenantId);
@@ -1640,6 +1642,7 @@ describe('Loaner vehicles (e2e)', () => {
         workshopOrderId: orderId,
       });
       setLoanerNowForTests(MONDAY);
+      await beforeReturn(orderId);
       await post(`${booking.id}/return`, back).expect(201);
       const line = () =>
         prisma.workshopTaskLineItem.findFirstOrThrow({
@@ -1695,6 +1698,62 @@ describe('Loaner vehicles (e2e)', () => {
         newCents: 3900,
       });
       expect(Number((await line()).quantity)).toBe(3);
+    });
+
+    /** What an order screen holds from the moment it was opened; saving it sends the list it knows. */
+    async function openOrderScreen(orderId: string) {
+      const task = await prisma.workshopTask.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, workshop_order_id: orderId },
+        include: { line_items: true },
+      });
+      const save = () =>
+        request(app.getHttpServer())
+          .patch(`/api/workshop/orders/${orderId}/tasks/${task.id}/line-items`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            expectedLineItemsVersion: task.line_items_version,
+            items: task.line_items.map((item) => ({
+              id: item.id,
+              type: item.type,
+              itemNo: item.item_no,
+              description: item.description,
+              qty: Number(item.quantity),
+              unitPrice: Number(item.unit_price),
+            })),
+          });
+      return { task, save };
+    }
+
+    it('answers an order screen opened before the return with a conflict and keeps the fee (AUT-4693)', async () => {
+      let screen: Awaited<ReturnType<typeof openOrderScreen>> | undefined;
+      const { line } = await returnOntoOrder(async (orderId) => {
+        await prisma.workshopTask.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            workshop_order_id: orderId,
+            title: 'Service',
+          },
+        });
+        screen = await openOrderScreen(orderId);
+      });
+      // The fee went to the task the screen shows.
+      expect((await line()).workshop_task_id).toBe(screen!.task.id);
+
+      const response = await screen!.save().expect(409);
+
+      expect(response.body.code).toBe('WORKSHOP_LINE_ITEMS_VERSION_CONFLICT');
+      expect(Number((await line()).quantity)).toBe(3);
+    });
+
+    it('answers an order screen opened before the time correction with a conflict (AUT-4693)', async () => {
+      const { orderId, line, correctToFriday } = await returnOntoOrder();
+      const screen = await openOrderScreen(orderId);
+      await correctToFriday();
+
+      const response = await screen.save().expect(409);
+
+      expect(response.body.code).toBe('WORKSHOP_LINE_ITEMS_VERSION_CONFLICT');
+      expect(Number((await line()).quantity)).toBe(1);
     });
 
     it('answers 403 to the mechanic for a backdated return and a time correction', async () => {

@@ -4707,5 +4707,19 @@
     "farmerHint": "For flat-rate farmers (§ 24 UStG) no VAT on the old part is calculated automatically.",
     "returnedAtOnce": "Old part handed over at once? Delete this line.",
     "failed": "Could not save"
+  },
+  "stockPrepFeeCost": {
+    "title": "Cost of fee lines",
+    "body": "The cost is booked on the car.",
+    "submit": "Save and finish",
+    "cancel": "Cancel",
+    "confirmZero": "Confirm 0.00",
+    "loading": "Loading …",
+    "loadFailed": "Could not load the lines",
+    "saveFailed": "Could not save the cost",
+    "missing": {
+      "cost": "Enter a cost for each line",
+      "zero": "Confirm the 0.00"
+    }
   }
 }

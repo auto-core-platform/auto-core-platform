@@ -16,6 +16,9 @@ import { CashRegisterSettingsService } from './cash-register-settings.service.js
 import { CashRegisterSiteService } from './cash-register-site.service.js';
 import { CashRegisterController } from './cash-register.controller.js';
 import { CashRegisterService } from './cash-register.service.js';
+import { GermanRegisterService } from './germany/german-register.service.js';
+import { GermanTaxReportService } from './germany/german-tax-report.service.js';
+import { GermanTseUnitService } from './germany/german-tse-unit.service.js';
 import { FiskalySignDeAdapter } from './germany/fiskaly-sign-de.adapter.js';
 import { GERMAN_TSE_PROVIDER } from './germany/german-tse.types.js';
 import { CashBookService } from './movements/cash-book.service.js';
@@ -49,6 +52,9 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     CashAuthorizationService,
     AustrianRegisterService,
     FiscalProviderAccountService,
+    GermanRegisterService,
+    GermanTaxReportService,
+    GermanTseUnitService,
     RegisterContextService,
     RegisterPaymentOptionsService,
     RegisterPaymentService,

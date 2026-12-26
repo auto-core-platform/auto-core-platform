@@ -3,7 +3,7 @@ title: "German Cash Register in ACP With a Cloud TSE"
 date: "2026-12-24"
 module: Finance
 status: accepted
-status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489), slice 4 cash movements and refunds implemented (AUT-4490); the check for an unclosed earlier day comes with slice 5"
+status-note: "accepted by the Product Owner, 2026-12-25; tax adviser review open (AUT-4493); slice 1 implemented (AUT-4488), slice 2 adapter implemented with recorded answers (AUT-4492), slice 3 payments implemented (AUT-4489), slice 4 cash movements and refunds implemented (AUT-4490); setup and end of use from ACP implemented (AUT-4687); the check for an unclosed earlier day comes with slice 5"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, cash-register, germany]
@@ -121,6 +121,13 @@ Implemented (AUT-4492), server only and without a screen: the port `GermanTsePro
 | Bank deposit, change money, private movement, other money in, count difference | `RECEIPT` | `NULL` | 5 | `CASH` |
 | Small expense | `RECEIPT` | rate of the voucher, negative | rate of the voucher | `CASH` |
 | Abandoned before the end | state `CANCELLED` | – | – | – |
+
+Setup and end of use (AUT-4687), `germany/german-register.service.ts`:
+
+- "Einrichten" creates one TSS per site (`german_tse_units`) and one client per register. Every id, the admin PIN and the PUK (encrypted) are stored before the call that needs them; a repeat goes on at the same step.
+- The keys are read from `FISKALY_CREDENTIALS_JSON` under `sign-de:<TEST|LIVE>:<legal entity id>`; the entry names the tenant.
+- A register leaves use only without `DRAFT`, `PENDING` or unclosed movements. An unsigned movement that is part of a closing does not block, because it is never signed later.
+- With the last register of the unit, ACP stores the TSE export (with checksum) in the unit and then disables the TSS.
 
 ## Slice 3: Take a Payment
 

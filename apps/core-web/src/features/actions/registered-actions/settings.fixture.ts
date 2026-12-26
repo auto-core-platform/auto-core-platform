@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 
+import { createAccountingExportWithdrawAction } from '../accounting-export-actions'
 import {
   createAutosignConnectionActions,
   createAutosignFailedRequestActions,
@@ -28,6 +29,7 @@ export const registeredSettingsActions = () => [
   ...Object.values(createEInvoiceDocumentActions(((key: string) => key) as TFunction<'common'>, 'invoices')),
   ...Object.values(createEInvoiceDocumentActions(((key: string) => key) as TFunction<'common'>, 'credit-notes')),
   createFinancePeriodUnlockAction(tSettings),
+  createAccountingExportWithdrawAction(tSettings),
   ...createImportJobRowActions(tSettings),
   ...Object.values(createPlatformTenantMemberActions(tPlatform)),
   ...createWorkshopHolidayRowActions(tSettings),

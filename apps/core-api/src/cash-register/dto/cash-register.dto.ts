@@ -62,6 +62,21 @@ export class RegisterDutiesDto {
   exportFailedAt!: string | null;
 }
 
+export class RegisterTseDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Serial number of the TSE, null until it is initialized.',
+  })
+  serialNumber!: string | null;
+
+  @ApiProperty({
+    description:
+      'The register is out of use, but the TSE still has to be ended or its export stored.',
+  })
+  endPending!: boolean;
+}
+
 export class CashRegisterDto {
   @ApiProperty()
   id!: string;
@@ -96,6 +111,12 @@ export class CashRegisterDto {
     description: 'Austria: period receipts and archive of a register in use.',
   })
   duties?: RegisterDutiesDto;
+
+  @ApiPropertyOptional({
+    type: RegisterTseDto,
+    description: 'Germany: present once the setup at the TSE has started.',
+  })
+  tse?: RegisterTseDto;
 }
 
 /** Limits of the company (AUT-4575), in EUR; above them a second person confirms. */

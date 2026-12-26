@@ -2,7 +2,7 @@
   "files": {
     "apps/core-api/test/accounting-export-readiness.e2e-spec.ts": 16,
     "apps/core-api/test/accounting-export-rzl.e2e-spec.ts": 22,
-    "apps/core-api/test/accounting-export.e2e-spec.ts": 137,
+    "apps/core-api/test/accounting-export.e2e-spec.ts": 134,
     "apps/core-api/test/bank-reconciliation-import.e2e-spec.ts": 11,
     "apps/core-api/test/canonical-migration-import.e2e-spec.ts": 2,
     "apps/core-api/test/canonical-migration-reconcile.e2e-spec.ts": 3,

@@ -28,6 +28,9 @@ vi.mock('@/api/sites', () => ({
 vi.mock('@/api/cash-registers', () => ({
   useSiteCashRegisters: () => state.query,
   useCreateCashRegister: () => ({ mutateAsync: state.create, isPending: false }),
+  useSetUpCashRegister: () => ({ mutate: vi.fn(), isPending: false }),
+  useDecommissionCashRegister: () => ({ mutate: vi.fn(), isPending: false }),
+  useTseTaxReport: () => ({}),
   useCashRegisterUsers: () => state.users,
   useSetCashRegisterUsers: () => ({ mutateAsync: state.setUsers, isPending: false }),
   useSetCashLimits: () => ({ mutateAsync: state.setLimits, isPending: false }),
@@ -76,7 +79,7 @@ describe('CashRegistersSettingsTab (AUT-4488)', () => {
     show()
 
     expect(screen.getByRole('listitem').textContent).toBe(
-      `Werkstatt${t.state.PENDING_SETUP}${t.env.TEST}${t.serial} ACP-1${t.users.button}`,
+      `Werkstatt${t.state.PENDING_SETUP}${t.env.TEST}${t.serial} ACP-1${t.users.button}${t.setUp}${t.decommission}`,
     )
   })
 

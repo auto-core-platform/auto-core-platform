@@ -23,6 +23,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 
+import { DataImportFileBrand } from './data-import-file-brand'
 import { DataImportCustomFieldsSection } from './data-import-custom-fields-section'
 import { DataImportMappingActions } from './data-import-mapping-actions'
 import { DataImportMappingTable } from './data-import-mapping-table'
@@ -34,7 +35,7 @@ import {
   type ImportEntityTypeUi,
   type ImportFieldDefinition,
 } from './import-field-labels'
-import type { ImportWizardOptions } from './import-wizard-logic'
+import { fileBrandState, type ImportWizardOptions } from './import-wizard-logic'
 
 type ImportOptionCheckboxProps = {
   id: string
@@ -64,6 +65,8 @@ export type DataImportMappingStepProps = {
   previewRows: string[][]
   skippedColumns: string[]
   options: ImportWizardOptions
+  /** Brands of the price list's supplier. */
+  supplierBrands?: { id: number; name: string }[]
   missingRequired: string[]
   profiles: { id: string; name: string }[]
   profileName: string
@@ -99,6 +102,8 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
     }
     props.onMappingChange(fieldKey, csvColumn)
   }
+
+  const fileBrand = fileBrandState(props)
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-mapping">
@@ -243,6 +248,12 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
         ) : null}
       </div>
 
+      <DataImportFileBrand
+        {...fileBrand}
+        value={props.options.brand_id}
+        onChange={(brand_id) => props.onOptionsChange({ brand_id })}
+      />
+
       {props.previewRows.length > 0 ? (
         <div className="space-y-2">
           <h3 className="text-sm font-medium">{t('dataImport.mapping.previewTitle')}</h3>
@@ -289,7 +300,7 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
 
       <DataImportSkippedColumns columns={props.skippedColumns} />
 
-      <DataImportMappingActions {...props} />
+      <DataImportMappingActions {...props} brandMissing={fileBrand.missing} />
     </section>
   )
 }

@@ -250,6 +250,8 @@ export async function runUpdateWorkshopOrderTaskStatus(
     reason?: string
     /** Called instead of the error toast while the estimate was not approved (AUT-2023). */
     onNotApproved: (estimateNumber: string) => void
+    /** A fee line of a preparation order has no cost yet (AUT-4682); `resume` repeats the change. */
+    onFeeCostMissing?: (resume: () => void) => void
   },
   /** True only when the advisor explicitly chose the ready email of the completion (AUT-2624). */
   notifyCustomer?: true,
@@ -292,6 +294,12 @@ export async function runUpdateWorkshopOrderTaskStatus(
     const estimateNumber = estimateNotApprovedNumber(error)
     if (estimateGate && estimateNumber !== null) {
       estimateGate.onNotApproved(estimateNumber)
+      return false
+    }
+    if (estimateGate?.onFeeCostMissing && getErrorCode(error) === 'WORKSHOP_STOCK_PREP_FEE_COST_MISSING') {
+      estimateGate.onFeeCostMissing(() =>
+        void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor),
+      )
       return false
     }
     const runningMechanic = runningLaborMechanic(error)
