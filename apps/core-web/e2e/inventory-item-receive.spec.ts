@@ -11,6 +11,7 @@ import { trackErrors } from './utils/track-errors'
 
 const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58'
 const BIN_ID = 'bin-demo-1'
+const DE_LABEL_PRINT = DE_INVENTORY.labels.print
 const DE_ENUMS_SHRINKAGE = 'Schwund/Diebstahl'
 
 test.describe('Inventory item detail — receive flow (mocked)', () => {
@@ -115,6 +116,52 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
 
     await expect(page.getByRole('cell', { name: DE_INVENTORY_TRANSACTION.PURCHASE_RECEIPT })).toBeVisible()
     await expect(page.getByRole('cell', { name: '+2' })).toBeVisible()
+  })
+
+  test.describe('at 375px', () => {
+    test.use({ viewport: { width: 375, height: 800 } })
+
+    test('AUT-3144: WHEN stock is received THEN the success message opens a label dialog with the booked quantity', async ({ page }, testInfo) => {
+      const item = createMockInventoryItem({ id: ITEM_ID, sku: 'FILTER-DEMO-01', name: 'Demo oil filter' })
+      const errors = trackErrors(page)
+      await mockLedgerSideRequests(page, item)
+      const answers: Array<[string, object]> = [
+        ['/api/auth/session', { user: { id: 'admin-user' }, tenant: { id: 'tenant-demo', name: 'Demo tenant' }, activeRole: 'ADMIN' }],
+        [`/api/inventory/${ITEM_ID}`, item],
+        [`/api/inventory/${ITEM_ID}/history`, inventoryHistoryPage([])],
+        [`/api/inventory/${ITEM_ID}/adjustment-valuation`, { unitCost: null, valueSource: 'AVG', canOverrideValue: false }],
+        ['/api/inventory/locations', [{ id: BIN_ID, name: 'Demo bin A1', code: 'BIN-A1', type: 'bin' }]],
+      ]
+      for (const [path, json] of answers) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json }))
+      }
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/receive`), (route) =>
+        route.fulfill({ status: 204, body: '' }),
+      )
+      await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
+
+      await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
+      await page.getByRole('combobox').click()
+      await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
+      await page.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('3')
+      await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click()
+      await page.locator('[data-sonner-toast]').getByRole('button', { name: DE_LABEL_PRINT }).click()
+
+      const dialog = page.getByRole('dialog', { name: DE_LABEL_PRINT })
+      await expect(dialog.getByRole('textbox')).toHaveValue('3')
+      await expect(dialog.getByRole('combobox')).toContainText('BIN-A1')
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await testInfo.attach('inventory-part-label-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+      // On paper only the labels remain: one A6 page per label, with a barcode.
+      await page.emulateMedia({ media: 'print' })
+      await expect(dialog).toBeHidden()
+      await expect(page.locator('.stock-label')).toHaveCount(3)
+      const barcode = page.locator('.stock-label svg').first()
+      await expect(barcode).toBeVisible()
+      await expect.poll(async () => Math.round((await barcode.boundingBox())?.width ?? 0)).toBeGreaterThan(300)
+      expect(errors).toEqual([])
+    })
   })
 })
 

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
-import { filterBinGroups, groupBinsByWarehouse } from './bin-groups'
+import { filterBinGroups, findBinByCode, groupBinsByWarehouse } from './bin-groups'
 import { formatLocationLabel } from '@/lib/location-label'
 
 type BinPickerProps = {
@@ -47,6 +47,19 @@ export function BinPicker({ id, ariaLabel, placeholder, value, onChange, locatio
     return detail ? `${base} – ${detail}` : base
   }
 
+  const pick = (binId: string) => {
+    onChange(binId)
+    setOpen(false)
+    setQuery('')
+  }
+  // A scanned bin label ends with Enter: take that exact code, not the highlighted partial match.
+  const pickScanned = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    const scanned = event.key === 'Enter' ? findBinByCode(visible, query) : undefined
+    if (!scanned) return
+    event.preventDefault()
+    pick(scanned.id)
+  }
+
   return (
     <Popover
       open={open}
@@ -73,7 +86,12 @@ export function BinPicker({ id, ariaLabel, placeholder, value, onChange, locatio
       </PopoverTrigger>
       <PopoverContent className="w-[min(24rem,calc(100vw-2rem))] p-0" align="start">
         <Command shouldFilter={false}>
-          <CommandInput value={query} onValueChange={setQuery} placeholder={t('shared.binPicker.search')} />
+          <CommandInput
+            value={query}
+            onValueChange={setQuery}
+            onKeyDown={pickScanned}
+            placeholder={t('shared.binPicker.search')}
+          />
           <CommandList>
             <CommandEmpty>{t('shared.binPicker.empty')}</CommandEmpty>
             {visible.map((group) => (
@@ -83,10 +101,7 @@ export function BinPicker({ id, ariaLabel, placeholder, value, onChange, locatio
                     key={bin.id}
                     value={bin.id}
                     className="min-h-11 sm:min-h-0"
-                    onSelect={() => {
-                      onChange(bin.id)
-                      setOpen(false)
-                    }}
+                    onSelect={() => pick(bin.id)}
                   >
                     <Check className={cn('mr-2 h-4 w-4 shrink-0', bin.id === value ? 'opacity-100' : 'opacity-0')} />
                     <span className="truncate">{labelOf(bin)}</span>
