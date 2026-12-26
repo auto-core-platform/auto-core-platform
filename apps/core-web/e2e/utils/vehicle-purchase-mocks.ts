@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { AutoCorePage } from '../pom/AutoCorePage';
 import { createMockListResponse } from './mock-factories';
+import { EMPTY_PURCHASE_CONTRACT } from './purchase-contract-mock';
 import { deVehicleStock } from '../../src/test/de-vehicleStock';
 
 /** Shared setup of the vehicle purchase page specs (AUT-1689, AUT-1691). */
@@ -65,6 +66,14 @@ export async function mockPurchaseBase(page: Page, vinInStockVehicleId: string |
       }),
     );
   }
+  // AUT-4509: every saved direct purchase reads its contract card.
+  await page.route(/\/api\/vehicle-purchases\/[^/]+\/purchase-contract$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(EMPTY_PURCHASE_CONTRACT),
+    }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-purchases/vin-check'), (route) =>
     route.fulfill({
       status: 200,

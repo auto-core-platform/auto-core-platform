@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
-import { InternalServerErrorException } from '@nestjs/common';
+import { Readable } from 'node:stream';
+import {
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PDF_READ_LINK_MAX_TTL_SECONDS } from '../../src/common/pdf/pdf-storage.js';
 
 export type StoredPdfObject = {
@@ -85,6 +89,13 @@ export function createInMemoryPdfArchive(bucket = 'e2e-pdf-archive') {
         sha256,
         customMetadata: stored.customMetadata,
       };
+    },
+    async getPdfStream(params: { key: string }) {
+      const stored = objectsByKey.get(params.key)?.[0];
+      if (!stored) {
+        throw new NotFoundException('PDF not found in storage');
+      }
+      return { stream: Readable.from([stored.body]) };
     },
     async readImmutableObjectByKey(params: {
       key: string;

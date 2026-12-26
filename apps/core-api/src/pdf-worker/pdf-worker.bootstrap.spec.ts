@@ -27,16 +27,14 @@ function collectModuleGraph(rootModule: Type<unknown>): {
 
     const moduleControllers =
       (Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, current) as
-        | Type<unknown>[]
-        | undefined) ?? [];
+        Type<unknown>[] | undefined) ?? [];
     for (const controller of moduleControllers) {
       controllers.add(controller);
     }
 
     const imports =
       (Reflect.getMetadata(MODULE_METADATA.IMPORTS, current) as
-        | Array<Type<unknown> | { module?: Type<unknown> }>
-        | undefined) ?? [];
+        Array<Type<unknown> | { module?: Type<unknown> }> | undefined) ?? [];
     for (const imported of imports) {
       const target =
         typeof imported === 'function' ? imported : imported?.module;
@@ -65,8 +63,7 @@ function collectControllerRoutes(controller: Type<unknown>): string[] {
     if (!descriptor || typeof descriptor.value !== 'function') continue;
 
     const methodPath = Reflect.getMetadata(PATH_METADATA, descriptor.value) as
-      | string
-      | undefined;
+      string | undefined;
     if (methodPath === undefined) continue;
 
     const cleanMethodPath = methodPath.replace(/^\/+|\/+$/g, '');
@@ -124,6 +121,7 @@ describe('PDF worker bootstrap module graph and lazy Sentry (AUT-1038)', () => {
       '/workshop/orders/:orderId/warranty-claims/:id/pdf/worker',
     );
     expect(routes).toContain('/vehicle-sales/:id/kaufvertrag/pdf/worker');
+    expect(routes).toContain('/e-invoices/:id/hybrid/worker');
 
     for (const route of routes) {
       const isHealth = route === '/health';

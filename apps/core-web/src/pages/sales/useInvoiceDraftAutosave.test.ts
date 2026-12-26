@@ -93,6 +93,24 @@ describe('useInvoiceDraftAutosave', () => {
     )
   })
 
+  it('names the group and rule of a stored priced line, nothing for a manual one (AUT-4354)', () => {
+    const editor = editorWith()
+    const priced = { ...invoice.items[0], price_group_code: 'WERK', price_rule_name: 'Bremsen' }
+    const loaded = {
+      ...invoice,
+      items: [
+        { ...priced, price_source: 'GROUP_RULE' },
+        { ...priced, id: 'line-2', price_source: 'MANUAL' },
+      ],
+    } as unknown as Invoice
+
+    renderAutosave({ editor, loaded })
+
+    const [group, manual] = vi.mocked(editor.hydrateFromSnapshot).mock.calls[0]![0].items
+    expect(group.price_note).toEqual({ groupCode: 'WERK', ruleName: 'Bremsen' })
+    expect(manual.price_note).toBeUndefined()
+  })
+
   it('keeps the saved notes in the ref the page builds the payload from', () => {
     const { draftNotesRef } = renderAutosave()
 

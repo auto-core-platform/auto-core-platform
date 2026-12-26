@@ -659,19 +659,14 @@ export class VehicleStockReportsService {
     };
   }
 
-  async margin(params: VehicleStockMarginReportParams) {
-    const tenantId = await this.tenantContext.getTenantId();
-    const siteIds = await this.resolveReportSiteIds(params.siteId);
-    const siteId = siteFilter(siteIds);
-    const { start, end } = validatePeriod(params.from, params.to);
-    const { page, limit, skip } = pageWindow(
-      params.page,
-      params.limit,
-      params.offset,
-    );
-    const sellerWhere: Prisma.VehicleSaleWhereInput = params.sellerEmployeeId
-      ? { seller_employee_id: params.sellerEmployeeId }
-      : {};
+  /** Sales and credit entries of a margin period; shared by the margin and gross profit reports. */
+  private async marginScope(
+    tenantId: string,
+    siteId: SiteFilter,
+    start: Date,
+    end: Date,
+    sellerWhere: Prisma.VehicleSaleWhereInput,
+  ) {
     const periodInvoiceWhere: Prisma.InvoiceWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
@@ -721,6 +716,72 @@ export class VehicleStockReportsService {
       ...creditNotes.map(toCreditEntry),
       ...reversals.map(toReversalEntry),
     ];
+    return { periodInvoiceWhere, saleRelationWhere, credits };
+  }
+
+  /**
+   * AUT-4519: cost and gross margin of the margin report for authorized sites, plus the cost behind
+   * each document (invoice id, or `kind:credit note id`); null = no cost basis on the sale.
+   */
+  async marginFigures(siteIds: string[], from: string, to: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = siteFilter(siteIds);
+    const { start, end } = validatePeriod(from, to);
+    const { periodInvoiceWhere, saleRelationWhere, credits } =
+      await this.marginScope(tenantId, siteId, start, end, {});
+    const [summary, sales] = await Promise.all([
+      this.marginSummary(
+        tenantId,
+        siteId,
+        periodInvoiceWhere,
+        undefined,
+        credits,
+        {},
+      ),
+      this.prisma.vehicleSale.findMany({
+        where: {
+          ...saleRelationWhere,
+          site_id: siteId,
+          invoice: { is: periodInvoiceWhere },
+        },
+        select: {
+          cost_basis_snapshot: true,
+          invoice: { select: { id: true } },
+        },
+      }),
+    ]);
+    const costByDocument = new Map<string, Prisma.Decimal | null>([
+      ...sales.map((sale): [string, Prisma.Decimal | null] => [
+        `invoice:${sale.invoice?.id}`,
+        sale.cost_basis_snapshot,
+      ]),
+      ...credits.map((entry): [string, Prisma.Decimal | null] => [
+        `${entry.reversal ? 'credit_note_reversal' : 'credit_note'}:${entry.note.id}`,
+        entry.cost,
+      ]),
+    ]);
+    return {
+      grossMargin: new Prisma.Decimal(summary.gross_margin_total),
+      cost: new Prisma.Decimal(summary.cost_basis_total),
+      costByDocument,
+    };
+  }
+
+  async margin(params: VehicleStockMarginReportParams) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteIds = await this.resolveReportSiteIds(params.siteId);
+    const siteId = siteFilter(siteIds);
+    const { start, end } = validatePeriod(params.from, params.to);
+    const { page, limit, skip } = pageWindow(
+      params.page,
+      params.limit,
+      params.offset,
+    );
+    const sellerWhere: Prisma.VehicleSaleWhereInput = params.sellerEmployeeId
+      ? { seller_employee_id: params.sellerEmployeeId }
+      : {};
+    const { periodInvoiceWhere, saleRelationWhere, credits } =
+      await this.marginScope(tenantId, siteId, start, end, sellerWhere);
     const saleWhere: Prisma.VehicleSaleWhereInput = {
       ...saleRelationWhere,
       site_id: siteId,

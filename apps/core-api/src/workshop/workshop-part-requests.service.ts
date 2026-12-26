@@ -4,7 +4,6 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
-  Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -20,6 +19,7 @@ import type {
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
+import { orderPartPriceColumns } from './workshop-line-pricing.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
@@ -190,7 +190,7 @@ export class WorkshopPartRequestsService {
       }
       const catalogItem = await tx.catalogItem.findFirst({
         where: { id: dto.catalogItemId, tenant_id: tenantId },
-        select: { id: true, sku: true, name: true, retail_price: true },
+        select: { id: true, sku: true, name: true },
       });
       if (!catalogItem) {
         throw new NotFoundException(
@@ -217,7 +217,16 @@ export class WorkshopPartRequestsService {
           description: catalogItem.name,
           // The mechanic's words stay on the line (AUT-2309).
           requested_text: line.requested_text ?? line.description,
-          unit_price: catalogItem.retail_price ?? new Prisma.Decimal(0),
+          ...(await orderPartPriceColumns(
+            tx,
+            {
+              tenantId,
+              siteId,
+              orderId: line.workshop_task.workshop_order_id,
+              taskId: line.workshop_task_id,
+            },
+            catalogItem.id,
+          )),
           part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
         },
       });

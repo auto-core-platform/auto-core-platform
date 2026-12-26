@@ -2743,7 +2743,10 @@
       "GENERAL": "Time: general",
       "CHOSEN": "Time: chosen"
     },
-    "addNeedsTime": "Choose a time first"
+    "addNeedsTime": "Choose a time first",
+    "discount": "Discount %",
+    "discountAria": "Discount percent for {{name}}",
+    "discountValue": "Discount {{percent}}%"
   },
   "estimateCard": {
     "title": "Estimate",

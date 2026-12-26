@@ -77,6 +77,12 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
   })
   afterEach(cleanup)
 
+  it('names the group and rule of a stored line (AUT-4354)', async () => {
+    const line = { ...order.items[0], price_source: 'GROUP_RULE', price_group_code: 'WERK', price_rule_name: 'Bremsen' }
+    renderDetail({ ...order, items: [line] } as SalesOrder)
+    expect(await screen.findByTestId('parts-price-note')).toHaveTextContent(/WERK · Bremsen/)
+  })
+
   it('is editable only while no invoice exists', () => {
     expect(isSalesOrderEditable({ status: 'DRAFT', invoice: null })).toBe(true)
     expect(isSalesOrderEditable({ status: 'CONFIRMED', invoice: { id: 'i', invoice_number: 'R1', status: 'ISSUED' } })).toBe(false)

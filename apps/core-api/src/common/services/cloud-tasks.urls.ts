@@ -11,6 +11,7 @@ const PDF_WORKER_PATH: Record<PdfTaskKind, (resourceId: string) => string> = {
     `vehicle-sales/${resourceId}/kaufvertrag/pdf/worker`,
   'tyre-receipt': (resourceId) =>
     `tyre-sets/events/${resourceId}/receipt/worker`,
+  'e-invoice-hybrid': (resourceId) => `e-invoices/${resourceId}/hybrid/worker`,
   'warranty-claim': () => {
     throw new InternalServerErrorException(
       'Warranty claim PDF tasks require workerRelativePath (workshop order id)',

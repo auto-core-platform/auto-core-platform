@@ -103,6 +103,8 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
     quantity: new Prisma.Decimal(qty),
     unit_price: new Prisma.Decimal(price),
     gross_unit_price: gross ? new Prisma.Decimal(gross) : null,
+    line_discount_type: null as 'PERCENTAGE' | null,
+    line_discount_value: null as Prisma.Decimal | null,
     tax_rate: rate === undefined ? null : new Prisma.Decimal(rate),
     part_execution_status: null,
     fitment_notes: null,
@@ -219,5 +221,26 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
       return (enriched as Record<string, unknown>).pinned_lines_digest;
     };
     expect(await digestOf('9.99')).not.toBe(await digestOf('10.00'));
+  });
+
+  it('changes the lines digest when only the line discount changes (AUT-4354)', async () => {
+    const digestOf = async (percent?: number): Promise<unknown> => {
+      const stored = line('part', 'PART', 1, '100');
+      const enriched = await build([
+        percent === undefined
+          ? stored
+          : {
+              ...stored,
+              line_discount_type: 'PERCENTAGE' as const,
+              line_discount_value: new Prisma.Decimal(percent),
+            },
+      ]).enrichInput({ workshop_order_id: ORDER_ID, channel: 'email' });
+      return (enriched as Record<string, unknown>).pinned_lines_digest;
+    };
+    const tenPercent = await digestOf(10);
+    expect(await digestOf(50)).not.toBe(tenPercent);
+    expect(await digestOf(0)).not.toBe(tenPercent);
+    // No discount and 0 % are the same amount: proposals from before stay valid.
+    expect(await digestOf(0)).toBe(await digestOf());
   });
 });

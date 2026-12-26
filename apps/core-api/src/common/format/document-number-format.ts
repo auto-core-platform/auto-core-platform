@@ -2,6 +2,7 @@ import { DEFAULT_FORMAT_LOCALE } from '../i18n/display-language.js';
 
 const MONEY_FRACTION_DIGITS = 2;
 const QUANTITY_MAX_FRACTION_DIGITS = 3;
+const UNIT_PRICE_MAX_FRACTION_DIGITS = 4;
 const RATE_MAX_FRACTION_DIGITS = 2;
 const DEFAULT_DOCUMENT_CURRENCY = 'EUR';
 
@@ -13,6 +14,8 @@ export type DocumentNumberValue = string | number | null | undefined;
 export type DocumentNumberFormatter = {
   formatAmount(value: DocumentNumberValue): string;
   formatQuantity(value: DocumentNumberValue): string;
+  /** Two decimals, up to four for a unit price that carries a hidden discount. */
+  formatUnitPrice(value: DocumentNumberValue): string;
   formatRate(value: DocumentNumberValue): string;
 };
 
@@ -32,6 +35,12 @@ export function createDocumentNumberFormatter(
     minimumFractionDigits: MONEY_FRACTION_DIGITS,
     maximumFractionDigits: MONEY_FRACTION_DIGITS,
   });
+  const unitPrice = new Intl.NumberFormat(formatLocale, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: MONEY_FRACTION_DIGITS,
+    maximumFractionDigits: UNIT_PRICE_MAX_FRACTION_DIGITS,
+  });
   const quantity = new Intl.NumberFormat(formatLocale, {
     maximumFractionDigits: QUANTITY_MAX_FRACTION_DIGITS,
   });
@@ -41,6 +50,8 @@ export function createDocumentNumberFormatter(
 
   return {
     formatAmount: (value) => formatStoredValue(amount, value, groupSeparator),
+    formatUnitPrice: (value) =>
+      formatStoredValue(unitPrice, value, groupSeparator),
     formatQuantity: (value) =>
       formatStoredValue(quantity, value, groupSeparator),
     formatRate: (value) => formatStoredValue(rate, value, groupSeparator),

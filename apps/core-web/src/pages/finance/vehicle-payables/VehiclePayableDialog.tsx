@@ -10,7 +10,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePayableActions } from '@/features/actions/vehicle-payable-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-import { VehiclePayableFacts } from './VehiclePayableFacts'
+import { VehiclePayableFacts, VehiclePayableLoanNote } from './VehiclePayableFacts'
 import { VehiclePayablePaymentForm } from './VehiclePayablePaymentForm'
 import { VehiclePayablePayments } from './VehiclePayablePayments'
 
@@ -56,6 +56,7 @@ function VehiclePayableContent({ payable }: { payable: VehiclePayableDetail }) {
     return (
         <div className="space-y-4">
             <VehiclePayableFacts payable={payable} />
+            <VehiclePayableLoanNote loan={payable.open_loan} />
             <div className="flex flex-wrap gap-2">
                 {!paying && (
                     <RegistryActionButton action={actions.record} record={record} runContext={runContext} access={access} variant="default" className="min-h-11" />

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
+import { discountedLineNet } from './line-net.js';
 import { CostBearer, Prisma } from '@prisma/client';
 import type { DraftInvoiceLineItemInput } from './invoice-creation.helpers.js';
 import {
@@ -85,8 +86,7 @@ export function splitGoodwillLine<T extends SplitSourceLine>(
 ): { customer: T | null; goodwill: T | null } {
   const fraction = shareFraction(line);
   const quantity = new Prisma.Decimal(line.quantity);
-  const unitPrice = new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0);
-  const net = quantity.mul(unitPrice).toDecimalPlaces(CENTS, ROUND);
+  const net = discountedLineNet(line).toDecimalPlaces(CENTS, ROUND);
   const customerNet = net.mul(fraction).toDecimalPlaces(CENTS, ROUND);
   const rate = options.goodwillLaborRate;
   const goodwillNet =
@@ -112,6 +112,9 @@ export function splitGoodwillLine<T extends SplitSourceLine>(
       unitPrice: undefined,
       // The gross price belonged to the whole line; the part is priced from its net amount.
       gross_unit_price: null,
+      // The net after discount is split, so the parts carry no discount of their own.
+      line_discount_type: null,
+      line_discount_value: null,
       cost_bearer: bearer,
       customer_share_pct: null,
     };
@@ -284,12 +287,7 @@ export function buildInternalSettlementSummary(
 ): InternalSettlementSummary | null {
   if (lines.length === 0) return null;
   const totalNet = lines.reduce(
-    (sum, line) =>
-      sum.add(
-        new Prisma.Decimal(line.quantity).mul(
-          new Prisma.Decimal(line.unit_price ?? line.unitPrice ?? 0),
-        ),
-      ),
+    (sum, line) => sum.add(discountedLineNet(line)),
     new Prisma.Decimal(0),
   );
   return {

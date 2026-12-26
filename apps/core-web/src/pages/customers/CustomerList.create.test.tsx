@@ -95,6 +95,7 @@ beforeEach(() => {
         meta: { total: server.customers.length, page: 1, pageSize: 10, pageCount: 1 },
       })
     }
+    if (target.startsWith('/api/parts-price-groups')) return httpResponse(200, [])
     return httpResponse(200, { data: [] })
   })
 })

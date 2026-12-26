@@ -7,6 +7,7 @@ import {
   summarizePayable,
   type PayableFacts,
 } from './vehicle-payable.helpers.js';
+import { toPayableLoan } from './vehicle-payable.mapper.js';
 
 const money = (value: number) => new Prisma.Decimal(value);
 const day = (date: Date) => date.toISOString().slice(0, 10);
@@ -132,5 +133,32 @@ describe('payment rules', () => {
         context,
       ).receiptNumber,
     ).toBe('B-1');
+  });
+});
+
+describe('toPayableLoan (AUT-4509)', () => {
+  const loan = (open: boolean | null) =>
+    toPayableLoan({
+      loan_open: open,
+      loan_bank: 'Testbank',
+      loan_amount: new Prisma.Decimal('2500.5'),
+    } as never);
+
+  it('shows bank and amount of an open loan to accounting', () => {
+    expect(loan(true)).toEqual({ bank: 'Testbank', amount: '2500.50' });
+  });
+
+  it('shows a declared loan while bank and amount are still missing', () => {
+    expect(
+      toPayableLoan({
+        loan_open: true,
+        loan_bank: null,
+        loan_amount: null,
+      } as never),
+    ).toEqual({ bank: null, amount: null });
+  });
+
+  it.each([false, null])('shows nothing when loan_open is %s', (open) => {
+    expect(loan(open)).toBeNull();
   });
 });
