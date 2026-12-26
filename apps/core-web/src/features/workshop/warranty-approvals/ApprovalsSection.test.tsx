@@ -1,8 +1,11 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
+import { workshopKeys } from '@/api/workshop'
 import type { WarrantyApproval, WorkshopOrder } from '@/api/types'
 import { deWorkshop } from '@/test/de-workshop'
 import { approvalFixture, jsonResponse, orderFixture, renderWithApp } from './approval.testUtils'
@@ -146,6 +149,49 @@ describe('ApprovalsSection (AUT-4582)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: text.ask.save }))
 
     await waitFor(() => expect(writes()[0]?.[2]).toMatchObject({ lineItemIds: ['line-1', 'line-3'] }))
+  })
+
+  it('reads the requests again after a line was saved, and only then asks for more', async () => {
+    const [task] = orderFixture.tasks ?? []
+    const added = { id: 'line-3', type: 'PART', itemNo: 'P3', description: 'P3', qty: 1, unitPrice: 400 }
+    const saved = {
+      ...orderFixture,
+      tasks: [{ ...task, lineItemsVersion: 2, lineItems: [...(task.lineItems ?? []), added] }],
+    } as WorkshopOrder
+    mockApi([approvalFixture()])
+    let release = () => {}
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(workshopKeys.order('order-1'), orderFixture)
+    function OrderPage() {
+      const order = useQuery({ queryKey: workshopKeys.order('order-1'), queryFn: () => saved, staleTime: Infinity })
+      return <ApprovalsSection order={order.data!} access={accessForRole('SALES')} onClaimCreated={onClaimCreated} />
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <OrderPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByTestId('approval-card')
+
+    // The server now knows the new line; its answer is held back.
+    const held = new Promise<void>((resolve) => (release = resolve))
+    fetchMock.mockImplementation(async (input) => {
+      if (String(input).includes('/api/finance/settings')) return jsonResponse({ split_invoicing_enabled: true })
+      await held
+      return jsonResponse({ data: [approvalFixture({ hints: ['OVER_MAXIMUM'], coveredLineIds: ['line-1', 'line-3'] })] })
+    })
+    // As the line save does it: the returned order goes into the cache.
+    act(() => void queryClient.setQueryData(workshopKeys.order('order-1'), saved))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: text.action.askMore })).toBeDisabled())
+    release()
+    expect(await screen.findByText(/über dem Höchstbetrag/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: text.action.askMore })).toBeEnabled())
+    fireEvent.click(screen.getByRole('button', { name: text.action.askMore }))
+    const dialog = await screen.findByRole('dialog', { name: text.ask.moreTitle })
+    expect(within(dialog).getByRole('checkbox', { name: /P3/ })).toBeChecked()
   })
 
   it('saves the answer and names what is missing', async () => {

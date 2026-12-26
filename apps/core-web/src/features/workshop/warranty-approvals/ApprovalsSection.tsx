@@ -35,7 +35,7 @@ type ApprovalsSectionProps = {
 export function ApprovalsSection({ order, access, onClaimCreated }: ApprovalsSectionProps) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
-  const query = useWarrantyApprovals(order.id)
+  const query = useWarrantyApprovals(order.id, order)
   const settings = useFinanceSettings(undefined, { enabled: can(access, 'warranty_claim.read') })
   const commands = useApprovalCommands(order.id, onClaimCreated)
   const [dialog, setDialog] = useState<ApprovalDialogState>(null)
@@ -66,7 +66,8 @@ export function ApprovalsSection({ order, access, onClaimCreated }: ApprovalsSec
   }
   useRegistryActionParam([askAction], order, askContext, access)
   // From Cmd+K: `?action=warrantyApproval.<what>.<request>` runs the same handler as the card button.
-  const loaded = query.data !== undefined
+  // Not on old data: the dialog for more takes over the covered lines only once, when it opens.
+  const loaded = query.data !== undefined && !query.isFetching
   const dispatch = (actionId: string) => {
     if (!loaded) return false
     const context = { navigate, page }
@@ -98,7 +99,7 @@ export function ApprovalsSection({ order, access, onClaimCreated }: ApprovalsSec
         access={access}
         page={page}
         navigate={navigate}
-        busy={commands.busy}
+        busy={commands.busy || query.isFetching}
         splitEnabled={settings.data?.split_invoicing_enabled === true}
       />
       <ApprovalDialogs

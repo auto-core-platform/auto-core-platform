@@ -9,12 +9,38 @@ import type {
   WarrantyApproval,
   WarrantyApprovalListResponse,
   WarrantyClaim,
+  WorkshopOrder,
 } from './types'
 import { warrantyClaimKeys } from './warranty-claims'
 import { workshopKeys } from './workshop'
 
 export const warrantyApprovalKeys = {
-  list: (orderId: string) => ['warranty-approvals', orderId] as const,
+  /** Under the order detail, so whatever refreshes the order refreshes its requests too. */
+  list: (orderId: string) => [...workshopKeys.order(orderId), 'warranty-approvals'] as const,
+}
+
+/**
+ * What the server calculates hints, shares and covered lines from. A line save only writes the new order into the
+ * cache, so the requests are read again whenever this changes.
+ */
+function orderRevision(order: WorkshopOrder): string {
+  return JSON.stringify([
+    order.status,
+    order.updatedAt,
+    (order.tasks ?? []).map((task) => [
+      task.id,
+      task.status,
+      task.lineItemsVersion,
+      (task.lineItems ?? []).map((line) => [
+        line.id,
+        line.type,
+        line.qty,
+        line.unitPrice,
+        line.lineDiscountPercent,
+        line.partExecutionStatus,
+      ]),
+    ]),
+  ])
 }
 
 const approvalsUrl = (orderId: string) => `/api/workshop/orders/${orderId}/warranty-approvals`
@@ -30,15 +56,19 @@ async function send<T>(url: string, fallback: string, method: string, body?: unk
   return (await response.json()) as T
 }
 
-export function useWarrantyApprovals(orderId: string) {
+export function useWarrantyApprovals(orderId: string, order?: WorkshopOrder) {
   return useQuery({
-    queryKey: warrantyApprovalKeys.list(orderId),
+    queryKey: [...warrantyApprovalKeys.list(orderId), order ? orderRevision(order) : ''],
     queryFn: async () => {
       const response = await fetchWithAuth(approvalsUrl(orderId))
       if (!response.ok) throw await parseHttpError(response, 'Failed to load approval requests')
       return (await response.json()) as WarrantyApprovalListResponse
     },
     enabled: Boolean(orderId),
+    staleTime: 0,
+    // Keep showing the requests of the same order while its new state is read.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery && previousQuery.queryKey[2] === orderId ? previous : undefined,
   })
 }
 

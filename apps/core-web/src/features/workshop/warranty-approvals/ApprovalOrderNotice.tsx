@@ -12,7 +12,7 @@ import { ApprovalSummary } from './ApprovalSummary'
 export function ApprovalOrderNotice({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
   const allowed = can(useActionAccess(), 'warranty_claim.read')
-  const approvals = useWarrantyApprovals(allowed ? order.id : '')
+  const approvals = useWarrantyApprovals(allowed ? order.id : '', order)
 
   if (approvals.isError) {
     return (
