@@ -79,7 +79,11 @@ function FeeCostForm({ orderId, lines, onClose, onSaved }: StockPrepFeeCostDialo
             aria-required="true"
             className="min-h-11"
             value={texts[line.lineId] ?? ''}
-            onValueChange={(text) => setTexts((current) => ({ ...current, [line.lineId]: text }))}
+            onValueChange={(text, edited) => {
+              setTexts((current) => ({ ...current, [line.lineId]: text }))
+              // A changed amount is confirmed anew; leaving a field only reformats it.
+              if (edited) setZeroConfirmed(false)
+            }}
           />
         </div>
       ))}
@@ -94,7 +98,7 @@ function FeeCostForm({ orderId, lines, onClose, onSaved }: StockPrepFeeCostDialo
           {getPermissionAwareErrorMessage(save.error, t('stockPrepFeeCost.saveFailed'))}
         </p>
       )}
-      <DialogFooter>
+      <DialogFooter className="gap-2">
         <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={onClose}>
           {t('stockPrepFeeCost.cancel')}
         </Button>

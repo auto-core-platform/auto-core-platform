@@ -211,16 +211,29 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
     const prep = await startPrep('HIDE4413');
     const saved = await saveLines(
       prep,
-      [laborLine('Sales line', operationId)],
+      [
+        laborLine('Sales line', operationId),
+        {
+          type: 'FEE',
+          itemNo: 'PAINT',
+          description: 'Paint job',
+          qty: 1,
+          unitPrice: 700,
+        },
+      ],
       sales,
     ).expect(200);
     expect(saved.body.tasks[0].lineItems[0]).not.toHaveProperty(
       'internalCostRate',
     );
     const stored = await prisma.workshopTaskLineItem.findFirstOrThrow({
-      where: { workshop_task_id: prep.taskId },
+      where: { workshop_task_id: prep.taskId, type: 'LABOR' },
     });
     expect(Number(stored.internal_cost_rate)).toBe(45);
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: prep.taskId, type: 'FEE' },
+      data: { stock_prep_cost: 600 },
+    });
 
     // Cost or margin would give the rate away: cost divided by the hours of the line.
     const url = `/api/workshop/orders/${prep.orderId}`;
@@ -247,11 +260,13 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
       expect(body).toContain('Sales line');
       expect(body).not.toContain('internal_cost_rate');
       expect(body).not.toContain('internalCostRate');
+      expect(body).not.toContain('stock_prep_cost');
     }
     const ownerVehicle = await api('get', vehicleUrl).expect(200);
     for (const response of [ownerOrder, ownerVehicle]) {
       expect(JSON.stringify(response.body)).toContain('"internal_cost_rate"');
     }
+    expect(JSON.stringify(ownerVehicle.body)).toContain('"stock_prep_cost"');
   });
 
   it('AUT-4682: WHEN a fee line has no cost THEN finishing is refused, and the entered 600.00 raise the car cost by 600.00', async () => {

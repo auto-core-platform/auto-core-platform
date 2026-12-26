@@ -88,11 +88,14 @@ describe('preparation fee cost routes permissions (AUT-4682)', () => {
     } as unknown as ExecutionContext);
   }
 
-  it.each(['ACCOUNTING', 'TECH'])('denies %s with 403', async (role) => {
-    for (const route of routes) {
-      await expect(canUse(role, route)).rejects.toThrow(ForbiddenException);
-    }
-  });
+  it.each(['ACCOUNTING', 'TECH', 'DEMO'])(
+    'denies %s with 403',
+    async (role) => {
+      for (const route of routes) {
+        await expect(canUse(role, route)).rejects.toThrow(ForbiddenException);
+      }
+    },
+  );
 
   it.each(['OWNER', 'ADMIN', 'SALES'])('allows %s', async (role) => {
     for (const route of routes) {
