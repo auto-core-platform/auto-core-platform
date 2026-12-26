@@ -1,25 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import type { PurchaseInvoice, PurchaseInvoicePayment } from '@/api/types'
-import { useCancelPurchaseInvoicePayment } from '@/api/usePurchaseInvoices'
-import { Button } from '@/components/ui/button'
-import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase-invoice-payment-actions'
-import { getErrorMessage } from '@/lib/error-utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { CancelPaymentDialog } from './CancelPurchasePaymentDialog'
 
 type PaymentUser = PurchaseInvoicePayment['recorded_by_user']
 
@@ -27,82 +15,6 @@ function userName(user: PaymentUser | undefined): string {
     if (!user) return ''
     const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
     return name || user.email
-}
-
-function CancelPaymentDialog({
-    invoiceId,
-    payment,
-    onClose,
-}: {
-    invoiceId: string
-    payment: PurchaseInvoicePayment | null
-    onClose: () => void
-}) {
-    const { t } = useTranslation('finance')
-    const cancelMutation = useCancelPurchaseInvoicePayment()
-    const [reason, setReason] = useState('')
-    const [error, setError] = useState<string | null>(null)
-
-    const handleSubmit = async (event: React.FormEvent) => {
-        event.preventDefault()
-        if (!payment || cancelMutation.isPending) return
-        if (!reason.trim()) {
-            setError(t('purchaseBills.payment.errors.reasonRequired'))
-            return
-        }
-        try {
-            await cancelMutation.mutateAsync({ id: invoiceId, paymentId: payment.id, reason: reason.trim() })
-            toast.success(t('purchaseBills.payment.cancelled'))
-            setReason('')
-            setError(null)
-            onClose()
-        } catch (err) {
-            setError(getErrorMessage(err, t('purchaseBills.payment.cancelFailed')))
-        }
-    }
-
-    return (
-        <Dialog open={payment !== null} onOpenChange={(next) => !next && onClose()}>
-            <DialogContent className="sm:max-w-[425px]" aria-describedby={undefined}>
-                <DialogHeader>
-                    <DialogTitle>{t('purchaseBills.payment.cancelTitle')}</DialogTitle>
-                </DialogHeader>
-                {payment && (
-                    <p className="text-sm text-muted-foreground" data-testid="purchase-payment-cancel-target">
-                        {(() => {
-                            const date = parseLocalDate(payment.paid_at)
-                            return `${date ? formatDate(date) : ''} · ${formatCurrency(parseFloat(payment.amount))}`
-                        })()}
-                    </p>
-                )}
-                <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                    <div className="space-y-2">
-                        <Label htmlFor="payment-cancel-reason">{t('purchaseBills.payment.cancelReason')}</Label>
-                        <Input
-                            id="payment-cancel-reason"
-                            maxLength={500}
-                            className="max-sm:min-h-11"
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                        />
-                    </div>
-                    {error && (
-                        <p role="alert" className="text-sm text-destructive">
-                            {error}
-                        </p>
-                    )}
-                    <DialogFooter>
-                        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={onClose}>
-                            {t('actions.cancel')}
-                        </Button>
-                        <Button type="submit" variant="destructive" className="max-sm:min-h-11" disabled={cancelMutation.isPending}>
-                            {t('purchaseBills.payment.cancelConfirm')}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
-    )
 }
 
 /** Payment history of a bill: date, amount, Skonto, user; active payments can be cancelled with a reason. */

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { StorageLocation } from '@/api/locations'
 import type { CancelWorkshopOrderPreviewItem } from '@/api/workshop'
@@ -15,6 +15,7 @@ import {
 import { buttonVariants } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { OnOrderParts } from '@/features/part-cancellations/OnOrderParts'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { CancelOrderCustomerNotice, type CancelCustomerNotice } from './CancelOrderCustomerNotice'
 
@@ -29,6 +30,7 @@ interface CancelOrderDialogProps {
   isLoadingPreview?: boolean
   previewError?: boolean
   customerNotice?: CancelCustomerNotice | null
+  onOrder?: ComponentProps<typeof OnOrderParts>
   onClose: () => void
   onConfirm: () => void
 }
@@ -196,6 +198,17 @@ function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boole
   return null
 }
 
+const NOTHING_ON_ORDER: ComponentProps<typeof OnOrderParts> = { parts: [], wish: 'CANCEL', onWishChange: () => {} }
+
+/** A staged part whose return bin is still to be chosen, once the preview is there. */
+function hasUnchosenBin(
+  previewShown: boolean,
+  stagedParts: CancelWorkshopOrderPreviewItem[],
+  selectedLocations: Record<string, string>,
+) {
+  return previewShown && stagedParts.some((part) => !selectedLocations[part.reservationId])
+}
+
 /** Confirmation before an order is cancelled (AUT-2499, AUT-3124); the server re-checks every rule. */
 export function CancelOrderDialog({
   open,
@@ -208,6 +221,7 @@ export function CancelOrderDialog({
   isLoadingPreview = false,
   previewError = false,
   customerNotice = null,
+  onOrder = NOTHING_ON_ORDER,
   onClose,
   onConfirm,
 }: CancelOrderDialogProps) {
@@ -215,8 +229,8 @@ export function CancelOrderDialog({
   const reasonId = useId()
 
   const previewReady = hasStagedParts && !isLoadingPreview && !previewError
-  const hasMissingBin = stagedParts.some((part) => !selectedLocations[part.reservationId])
-  const disabledReasonKey = resolveDisabledReasonKey(isLoadingPreview, previewError, previewReady && hasMissingBin)
+  const missingBin = hasUnchosenBin(previewReady, stagedParts, selectedLocations)
+  const disabledReasonKey = resolveDisabledReasonKey(isLoadingPreview, previewError, missingBin)
   const disabledReason = disabledReasonKey ? t(disabledReasonKey) : null
   const confirmDisabled = isCancelling || Boolean(disabledReason)
   const confirmLabel = isCancelling
@@ -245,6 +259,8 @@ export function CancelOrderDialog({
           isCancelling={isCancelling}
           onReturnLocationChange={onReturnLocationChange}
         />
+
+        <OnOrderParts {...onOrder} />
 
         <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} />
 

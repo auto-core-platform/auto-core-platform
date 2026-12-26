@@ -4,6 +4,8 @@ import { CommonModule } from '../common/index.js';
 import { CustomerCreateIdempotencyService } from '../customer/customer-create-idempotency.service.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { WarrantyApprovalController } from './warranty-approval.controller.js';
+import { WarrantyApprovalService } from './warranty-approval.service.js';
 import { WarrantyAnswerService } from './warranty-answer.service.js';
 import { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
 import { WarrantyFieldsController } from './warranty-fields.controller.js';
@@ -16,9 +18,14 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
 
 @Module({
   imports: [PrismaModule, AuditModule, CommonModule, DocumentBrandingModule],
-  controllers: [WarrantyClaimController, WarrantyFieldsController],
+  controllers: [
+    WarrantyClaimController,
+    WarrantyApprovalController,
+    WarrantyFieldsController,
+  ],
   providers: [
     CustomerCreateIdempotencyService,
+    WarrantyApprovalService,
     WarrantyClaimService,
     WarrantyClaimSiteListService,
     WarrantyClaimPdfService,

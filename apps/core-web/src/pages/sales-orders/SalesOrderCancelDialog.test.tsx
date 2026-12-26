@@ -7,6 +7,16 @@ import { registerOrderFlush } from './sales-order-edit-flush'
 
 const mutateAsync = vi.fn()
 const toastError = vi.fn()
+const sendWish = vi.fn()
+const onOrderParts = vi.hoisted(() => ({ value: [] as unknown[] }))
+vi.mock('@/api/part-cancellations', () => ({
+  useOnOrderParts: () => ({ data: onOrderParts.value }),
+  useSendCancellationWish: () => ({ mutateAsync: sendWish }),
+}))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/api/sales-orders', () => ({ useCancelSalesOrder: () => ({ mutateAsync }) }))
 vi.mock('sonner', () => ({ toast: { error: (message: string) => toastError(message), success: vi.fn() } }))
 vi.mock('react-i18next', () => ({
@@ -30,6 +40,7 @@ describe('SalesOrderCancelDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mutateAsync.mockResolvedValue(undefined)
+    onOrderParts.value = []
   })
   afterEach(() => unregister())
 
@@ -56,6 +67,19 @@ describe('SalesOrderCancelDialog', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(mutateAsync).toHaveBeenCalledTimes(1)
     expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'so-1', reason: 'Abgesagt' })
+  })
+
+  it('lists a part on order and passes the wish on before cancelling (AUT-4593)', async () => {
+    onOrderParts.value = [
+      { purchaseOrderItemId: 'item-1', partName: 'Bremsbeläge', vendorName: 'Stahlgruber', state: 'ORDERED', expectedDate: null, quantity: '1', unit: 'pcs' },
+    ]
+
+    submitWithReason()
+
+    expect(screen.getByTestId('on-order-parts')).toHaveTextContent('Stahlgruber')
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+    expect(sendWish).toHaveBeenCalledWith({ purchaseOrderItemIds: ['item-1'], wish: 'CANCEL' })
+    expect(sendWish.mock.invocationCallOrder[0]).toBeLessThan(mutateAsync.mock.invocationCallOrder[0])
   })
 
   it('names the invoice and closes when the order was invoiced meanwhile', async () => {

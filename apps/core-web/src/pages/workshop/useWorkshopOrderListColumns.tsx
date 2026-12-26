@@ -133,6 +133,9 @@ export function useWorkshopOrderListColumns(
               {(row.original.waitingStates ?? []).map((state) => (
                 <StatusBadge key={state} status={state} />
               ))}
+              {row.original.warrantyApprovalExpired ? (
+                <Badge variant="destructive">{t('orders.list.approvalExpired')}</Badge>
+              ) : null}
             </div>
           ),
       },

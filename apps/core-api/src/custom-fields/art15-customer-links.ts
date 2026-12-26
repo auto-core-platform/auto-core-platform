@@ -92,4 +92,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'WorkshopOrder.bill_to_customer_id': {
     section: 'workshop_orders_billed_to',
   },
+  'WorkshopOrder.approver_customer_id': {
+    section: 'workshop_orders_approved_by',
+  },
 };

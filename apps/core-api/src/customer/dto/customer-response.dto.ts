@@ -56,6 +56,12 @@ export class CustomerResponseDto extends DryRunMetaDto {
   @ApiProperty({ required: false })
   show_parts_discount?: boolean;
 
+  @ApiProperty({ required: false })
+  requires_order_number?: boolean;
+
+  @ApiProperty({ required: false })
+  requires_approval?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   address_street?: string | null;
 

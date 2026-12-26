@@ -26,6 +26,10 @@ import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 import {
+  payerReferenceOf,
+  type PayerReferenceOrder,
+} from './invoice-payer-reference.helpers.js';
+import {
   buildInvoiceSnapshotV2,
   type InvoiceSnapshotV2,
   type InvoiceSnapshotV2Margin,
@@ -63,7 +67,8 @@ export type InvoiceWithRelations = Invoice & {
   items: InvoiceItem[];
   customer: Customer;
   vehicle: Vehicle | null;
-  workshop_order?: { customer_id: string | null } | null;
+  workshop_order?:
+    ({ customer_id: string | null } & PayerReferenceOrder) | null;
 };
 
 export type CommitInvoiceSnapshotInput = {
@@ -293,6 +298,7 @@ export class InvoiceSnapshotCommitService {
     const orderingCustomer = await loadOrderingCustomer(tx, tenantId, invoice);
     const snapshot = buildInvoiceSnapshotV2({
       orderingCustomer,
+      payerReference: payerReferenceOf(invoice),
       invoice: {
         ...invoice,
         invoice_number: invoiceNumber,

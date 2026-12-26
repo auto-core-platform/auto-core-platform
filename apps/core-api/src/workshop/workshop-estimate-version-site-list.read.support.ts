@@ -92,6 +92,23 @@ export function effectiveStatusWhere(
   return { status };
 }
 
+/**
+ * AUT-4588: the orders of a customer for the list's filter and search: whoever got the estimate (the payer or contact
+ * that approves, which the row names) and still the order's customer (the driver). Matches the fallback of
+ * `resolveEstimateRecipient`: without the chosen record the order's customer matches anyway.
+ */
+export function estimateCustomerWhere(
+  match: Prisma.CustomerWhereInput,
+): Prisma.WorkshopOrderWhereInput {
+  return {
+    OR: [
+      { customer: { is: match } },
+      { approver_kind: 'PAYER', bill_to_customer: { is: match } },
+      { approver_kind: 'CONTACT', approver_customer: { is: match } },
+    ],
+  };
+}
+
 export function buildSiteEstimateVersionsPageWhere(
   scope: EstimateScope,
   request: ListSiteEstimateVersionsPageRequest,
@@ -109,7 +126,10 @@ export function buildSiteEstimateVersionsPageWhere(
       site_id: scope.siteId,
       ...(request.orderId ? { workshop_order_id: request.orderId } : {}),
       workshop_order: request.customerId
-        ? { customer_id: request.customerId }
+        ? estimateCustomerWhere({
+            id: request.customerId,
+            tenant_id: scope.tenantId,
+          })
         : undefined,
     },
     ...(sentRange

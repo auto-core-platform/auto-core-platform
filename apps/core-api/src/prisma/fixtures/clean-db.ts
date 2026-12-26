@@ -115,6 +115,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.vehiclePurchasePayment.deleteMany(),
   },
   {
+    table: 'vehicle_purchase_bills',
+    clean: (p) => p.vehiclePurchaseBill.deleteMany(),
+  },
+  {
     table: 'purchase_invoice_payments',
     clean: (p) => p.purchaseInvoicePayment.deleteMany(),
   },
@@ -155,6 +159,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'purchase_order_uploads',
     clean: (p) => p.purchaseOrderUpload.deleteMany(),
+  },
+  {
+    table: 'part_cancellations',
+    clean: (p) => p.partCancellation.deleteMany(),
   },
   { table: 'purchase_orders', clean: (p) => p.purchaseOrder.deleteMany() },
   {
@@ -913,6 +921,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'workshop_tasks', clean: (p) => p.workshopTask.deleteMany() },
   { table: 'warranty_claims', clean: (p) => p.warrantyClaim.deleteMany() },
+  {
+    table: 'warranty_approval_requests',
+    clean: (p) => p.warrantyApprovalRequest.deleteMany(),
+  },
   { table: 'workshop_orders', clean: (p) => p.workshopOrder.deleteMany() },
   { table: 'vehicles', clean: (p) => p.vehicle.deleteMany() },
   {

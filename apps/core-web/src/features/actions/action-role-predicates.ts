@@ -412,6 +412,11 @@ export function canCreatePurchaseOrder(access: Access | null | undefined): boole
   return can(access, 'purchase.order.create')
 }
 
+/** "Ware ohne Bestellung" orders and receives in one step, so it needs both permissions. */
+export function canReceiveWithoutOrder(access: Access | null | undefined): boolean {
+  return canCreatePurchaseOrder(access) && canReceivePurchaseOrder(access)
+}
+
 export function canReadPurchaseOrder(access: Access | null | undefined): boolean {
   return can(access, 'purchase.order.read')
 }

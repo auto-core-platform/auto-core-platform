@@ -31,6 +31,7 @@ import type { CatalogSearchSession } from '@/features/workshop/catalog-source-co
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
+import { OrderReceiveWithoutOrderLink } from './OrderReceiveWithoutOrderLink'
 import { OrderPickupField } from './OrderPickupField'
 import { OrderIntakeValueField } from './OrderIntakeValueField'
 import { OrderIntakeHistory } from './OrderIntakeHistory'
@@ -40,6 +41,7 @@ import { OrderNextStep } from './OrderNextStep'
 import { OrderLoanerActions } from './OrderLoanerActions'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { OrderBillToField, OrderingCustomerLabel } from './OrderParties'
+import { OrderPayerApproval } from './OrderPayerApproval'
 
 type WorkshopMechanicOption = {
   id: string
@@ -157,6 +159,7 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
       actions={
         <>
           <OrderJobCardPdfButton order={order} />
+          <OrderReceiveWithoutOrderLink order={order} />
           <AuditHistoryLink record='workshop_order' id={order.id} />
         </>
       }
@@ -404,6 +407,7 @@ export function CustomerVehicleInfo({
             <div className='text-muted-foreground'>{order.customer?.email}</div>
           </div>
           <OrderBillToField order={order} />
+          <OrderPayerApproval order={order} />
           <div>
             <div className='text-muted-foreground'>{t('orderHeader.phone')}</div>
             <div className='font-medium'>{customerPhone || na}</div>

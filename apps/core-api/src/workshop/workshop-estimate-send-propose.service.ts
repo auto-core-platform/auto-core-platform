@@ -1,4 +1,5 @@
 import { discountDigestFields } from '../invoices/discount-digest.js';
+import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { createHash } from 'node:crypto';
 import {
@@ -67,12 +68,13 @@ export type EstimateSendProposeResult = EstimateSendProposePreview & {
 const ORDER_FOR_ESTIMATE_SEND_SELECT = {
   id: true,
   site_id: true,
-  customer: {
-    select: {
-      id: true,
-      contact_email_ok: true,
-      email: true,
-    },
+  customer: { select: { id: true, contact_email_ok: true, email: true } },
+  approver_kind: true,
+  bill_to_customer: {
+    select: { id: true, contact_email_ok: true, email: true },
+  },
+  approver_customer: {
+    select: { id: true, contact_email_ok: true, email: true },
   },
   vehicle: {
     select: { make: true, model: true },
@@ -456,17 +458,16 @@ export class WorkshopEstimateSendProposeService {
         `Workshop order ${parsed.workshop_order_id} not found`,
       );
     }
-    if (!order.customer) {
+    const recipient = resolveEstimateRecipient(order);
+    if (!recipient) {
       throw new UnprocessableEntityException({
         code: 'ESTIMATE_CUSTOMER_REQUIRED',
         message: 'The workshop order needs a customer before sending.',
       });
     }
 
-    const recipientEmail = resolveCustomerEstimateRecipientEmail(
-      order.customer,
-    );
-    const customerId = order.customer.id;
+    const recipientEmail = resolveCustomerEstimateRecipientEmail(recipient);
+    const customerId = recipient.id;
     const recipientPin = pinCustomerEstimateRecipientEmail(
       tenantId,
       customerId,

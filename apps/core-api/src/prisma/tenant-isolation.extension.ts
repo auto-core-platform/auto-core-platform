@@ -222,6 +222,8 @@ export const COMPOSITE_KEY_NESTED_RELATIONS = new Set<string>([
   'InspectionTemplate.items',
   'LegacyDocument.lines',
   'WarrantyClaim.lines',
+  'WarrantyApprovalRequest.claims',
+  'WorkshopOrder.warranty_approval_requests',
   'LaborOperation.fitments',
 ]);
 

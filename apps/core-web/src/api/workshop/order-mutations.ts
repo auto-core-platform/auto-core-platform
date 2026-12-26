@@ -105,6 +105,10 @@ export const useUpdateWorkshopOrder = () => {
       scheduledEndAt?: string
       /** The payer; null clears it. Refused once the order is invoiced. */
       billToCustomerId?: string | null
+      /** AUT-4588: who approves, the other contact and the payer's order number. */
+      approverKind?: 'CUSTOMER' | 'PAYER' | 'CONTACT'
+      approverCustomerId?: string
+      payerOrderNumber?: string | null
       /** Values taken at intake (AUT-3909); null removes the phone number or the approval limit. */
       callbackPhone?: string | null
       approvalLimitCents?: number | null
