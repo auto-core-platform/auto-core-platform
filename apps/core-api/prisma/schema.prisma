@@ -1013,6 +1013,10 @@ model Payment {
   transfer_reference      String?          @db.VarChar(140)
   reversal_reason         String?
   reversed_at             DateTime?
+  /// AUT-4612: booking day of the reversal; NULL = reversed before this field existed (day of the reversal instant).
+  reversed_on             DateTime?        @db.Date
+  /// AUT-4612: booking day of a bank allocation re-matched while its statement day is locked; NULL = the usual day.
+  booked_on               DateTime?        @db.Date
   /// AUT-2945: links the two rows of one credit offset (source and target invoice); NULL for everything else.
   credit_offset_group_id  String?
   bank_export_batch       BankExportBatch? @relation("BankExportAllocation", fields: [tenant_id, bank_export_batch_id], references: [tenant_id, id], onDelete: Restrict)

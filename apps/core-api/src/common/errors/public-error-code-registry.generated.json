@@ -4983,6 +4983,10 @@
         "field_issues"
       ]
     },
+    "REVERSAL_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "REVIEW_REQUIRED": {
       "public": true,
       "params": []

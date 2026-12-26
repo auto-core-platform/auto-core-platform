@@ -38424,7 +38424,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReverseTransferPaymentDto"
+                "$ref": "#/components/schemas/ReverseRecordedTransferDto"
               }
             }
           }
@@ -61492,6 +61492,12 @@
             "type": "string",
             "format": "uuid",
             "description": "Reverse this allocation. Without an ID, reverse the latest confirmation or restore an ignored transaction."
+          },
+          "reversalDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14",
+            "description": "AUT-4612: booking day of the reversal of an invoice payment, today if omitted. Not before the payment, not in the future, not in a locked period."
           }
         },
         "required": [
@@ -97296,6 +97302,25 @@
           "bookingDate",
           "amount",
           "reference"
+        ]
+      },
+      "ReverseRecordedTransferDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Trimmed, not empty."
+          },
+          "reversalDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14",
+            "description": "Booking day of the reversal, today if omitted. Not before the transfer, not in the future, not in a locked period."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "ReverseTransferPaymentDto": {

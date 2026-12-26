@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsDateString,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
@@ -45,6 +46,20 @@ export class ReverseTransferPaymentDto {
   @IsNotEmpty()
   @MaxLength(500)
   reason!: string;
+}
+
+/** AUT-4612: a manual transfer is reversed on its own booking day. */
+export class ReverseRecordedTransferDto extends ReverseTransferPaymentDto {
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2026-12-14',
+    description:
+      'Booking day of the reversal, today if omitted. Not before the transfer, not in the future, not in a locked period.',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  reversalDate?: string;
 }
 
 /** AUT-2945: payout of customer credit (the amount defaults client-side to the credit of the invoice). */

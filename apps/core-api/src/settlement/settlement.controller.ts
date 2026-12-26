@@ -12,6 +12,7 @@ import {
   RecordCreditOffsetDto,
   RecordCreditPayoutDto,
   RecordTransferPaymentDto,
+  ReverseRecordedTransferDto,
   ReverseTransferPaymentDto,
 } from './dto/transfer-payment.dto.js';
 import { CustomerCreditMovementService } from './customer-credit-movement.service.js';
@@ -67,7 +68,7 @@ export class SettlementController {
   reverseTransferPayment(
     @Param('id') id: string,
     @Param('paymentId') paymentId: string,
-    @Body() dto: ReverseTransferPaymentDto,
+    @Body() dto: ReverseRecordedTransferDto,
   ) {
     return this.transferPayments.reverse(id, paymentId, dto);
   }

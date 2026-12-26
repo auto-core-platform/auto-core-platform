@@ -19348,6 +19348,12 @@ export interface components {
              * @description Reverse this allocation. Without an ID, reverse the latest confirmation or restore an ignored transaction.
              */
             allocationId?: string;
+            /**
+             * Format: date
+             * @description AUT-4612: booking day of the reversal of an invoice payment, today if omitted. Not before the payment, not in the future, not in a locked period.
+             * @example 2026-12-14
+             */
+            reversalDate?: string;
         };
         IgnoreBankTransactionDto: {
             /** @description Version of the transaction the client saw. */
@@ -30379,6 +30385,16 @@ export interface components {
             amount: string;
             /** @description Short reference. No personal data. */
             reference: string;
+        };
+        ReverseRecordedTransferDto: {
+            /** @description Trimmed, not empty. */
+            reason: string;
+            /**
+             * Format: date
+             * @description Booking day of the reversal, today if omitted. Not before the transfer, not in the future, not in a locked period.
+             * @example 2026-12-14
+             */
+            reversalDate?: string;
         };
         ReverseTransferPaymentDto: {
             /** @description Trimmed, not empty. */
@@ -54680,7 +54696,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReverseTransferPaymentDto"];
+                "application/json": components["schemas"]["ReverseRecordedTransferDto"];
             };
         };
         responses: {

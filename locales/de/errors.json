@@ -1165,6 +1165,7 @@
     "REVENUE_GROUP_NAME_TAKEN": "Name bereits vergeben.",
     "REVENUE_GROUP_TAX_RATE_INVALID": "Steuersatz im Land nicht zulässig.",
     "REVENUE_GROUP_VALIDATION_FAILED": "Einige Felder sind ungültig.",
+    "REVERSAL_DATE_INVALID": "Das Stornodatum darf nicht vor der Zahlung oder in der Zukunft liegen.",
     "REVIEW_REQUIRED": "Die Vorschau ist abgelaufen oder hat sich geändert. Bitte erneut prüfen.",
     "ROUNDING_ACCOUNT_MISSING": "Das Rundungskonto fehlt. Im Exportprofil eintragen, bei RZL und BMD auch den Steuercode.",
     "RRP_MISSING_FOR_MARGIN_RULE": "Für die Preisberechnung fehlt die UVP. Bitte ergänzen Sie sie oder legen Sie einen Aufschlag fest.",
