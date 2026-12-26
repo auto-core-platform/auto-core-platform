@@ -17,6 +17,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SETTLEABLE_INVOICE_STATUSES } from '../../settlement/settlement.constants.js';
 import { assertSettlementInvoiceSlice } from '../../settlement/settlement-snapshot.validation.js';
+import { CashActorService } from '../cash-actor.service.js';
 import { CashRegisterSiteService } from '../cash-register-site.service.js';
 import type { RegisterPaymentOptionsDto } from './dto/register-payment.dto.js';
 import { sumOf } from './payment-allocation.js';
@@ -79,6 +80,7 @@ export class RegisterPaymentOptionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sites: CashRegisterSiteService,
+    private readonly actors: CashActorService,
   ) {}
 
   async options(
@@ -178,7 +180,14 @@ export class RegisterPaymentOptionsService {
         },
       },
     });
-    return registers.filter(hasTse).map((register) => ({
+    // Only registers this person may take money at (the list is empty or names them).
+    const userId = await this.actors.currentUserId(tenantId);
+    const mine = registers.filter(
+      (register) =>
+        register.users.length === 0 ||
+        register.users.some((entry) => entry.user_id === userId),
+    );
+    return mine.filter(hasTse).map((register) => ({
       id: register.id,
       name: register.name,
       testEnvironment: register.env === 'TEST',

@@ -216,4 +216,9 @@ export class RegisterPaymentDto {
 export class RegisterPaymentListDto {
   @ApiProperty({ type: [RegisterPaymentDto] })
   data!: RegisterPaymentDto[];
+  /** What the invoice page needs from someone who may not read the settlement. */
+  @ApiProperty() usesRegister!: boolean;
+  @ApiProperty() outstanding!: string;
+  @ApiProperty() siteTimezone!: string;
+  @ApiProperty({ type: String, nullable: true }) customerEmail!: string | null;
 }

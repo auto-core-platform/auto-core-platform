@@ -16,6 +16,7 @@ import { decideEmailDelivery } from '../../notifications/notification-decision.j
 import { readNotificationDeliveryConfig } from '../../notifications/notification-delivery.config.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { lockSites } from '../../site/document-retarget.helpers.js';
 import { CashActorService } from '../cash-actor.service.js';
 import type {
   OfferRegisterReceiptDto,
@@ -57,17 +58,48 @@ export class RegisterReceiptService {
     format: 'THERMAL' | 'A4',
   ): Promise<{ pdf: Buffer; fileName: string }> {
     const context = await this.load(siteId, movementId);
+    const print = await this.reservePrint(context);
+    try {
+      const pdf = await this.render(context, format, print.copy);
+      return { pdf, fileName: `Kassenbeleg-${context.movement.number}.pdf` };
+    } catch (error) {
+      // Nothing was printed, so the next try is not a copy.
+      await this.prisma.cashReceiptEvent.deleteMany({
+        where: { id: print.eventId, tenant_id: context.tenantId },
+      });
+      throw error;
+    }
+  }
+
+  /** Stored under the site lock before rendering: two quick clicks cannot both be the original. */
+  private async reservePrint(context: {
+    movement: CashMovement;
+    tenantId: string;
+    userId: string;
+  }): Promise<{ eventId: string; copy: boolean }> {
     const { movement, tenantId } = context;
-    const earlier = await this.prisma.cashReceiptEvent.count({
-      where: {
-        tenant_id: tenantId,
-        movement_id: movement.id,
-        kind: CashReceiptEventKind.PRINTED,
-      },
+    const userName = await this.actors.nameOf(tenantId, context.userId);
+    return this.prisma.$transaction(async (tx) => {
+      await lockSites(tx, tenantId, [movement.site_id]);
+      const earlier = await tx.cashReceiptEvent.count({
+        where: {
+          tenant_id: tenantId,
+          movement_id: movement.id,
+          kind: CashReceiptEventKind.PRINTED,
+        },
+      });
+      const event = await tx.cashReceiptEvent.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: movement.site_id,
+          movement_id: movement.id,
+          kind: CashReceiptEventKind.PRINTED,
+          user_id: context.userId,
+          user_name: userName,
+        },
+      });
+      return { eventId: event.id, copy: earlier > 0 };
     });
-    const pdf = await this.render(context, format, earlier > 0);
-    await this.record(context, CashReceiptEventKind.PRINTED);
-    return { pdf, fileName: `Kassenbeleg-${movement.number}.pdf` };
   }
 
   async offer(

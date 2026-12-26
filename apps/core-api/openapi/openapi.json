@@ -107795,10 +107795,27 @@
             "items": {
               "$ref": "#/components/schemas/RegisterPaymentDto"
             }
+          },
+          "usesRegister": {
+            "type": "boolean"
+          },
+          "outstanding": {
+            "type": "string"
+          },
+          "siteTimezone": {
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
-          "data"
+          "data",
+          "usesRegister",
+          "outstanding",
+          "siteTimezone",
+          "customerEmail"
         ]
       },
       "OpenRegisterPaymentDto": {

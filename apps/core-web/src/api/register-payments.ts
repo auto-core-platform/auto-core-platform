@@ -43,8 +43,9 @@ export function useRegisterPaymentOptions(siteId: string, invoiceId: string) {
   })
 }
 
-export function useRegisterPayments(siteId: string, invoiceId: string) {
+export function useRegisterPayments(siteId: string, invoiceId: string, enabled = true) {
   return useQuery<PaymentList>({
+    enabled,
     queryKey: registerPaymentKeys.list(siteId, invoiceId),
     queryFn: async () => (await request(`${path(siteId)}?invoiceId=${encodeURIComponent(invoiceId)}`)).json(),
   })

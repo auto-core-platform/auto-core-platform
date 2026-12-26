@@ -17,6 +17,7 @@ import {
   deleteRegisterData,
   tseRegisterData,
 } from './helpers/register-payment-fixtures.js';
+import { normalizePdfText, readPdfText } from './pdf-text-test-utils.js';
 import { createRoleBearer } from './helpers/role-session.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -375,22 +376,44 @@ describe('German register payments (e2e)', () => {
     expect(await invoiceStatus(invoiceId)).toBe('PAID');
   });
 
-  it('case 19: WHEN a user has no access to the site THEN not found', async () => {
+  it('case 19: WHEN a user is no member of the site THEN not found', async () => {
     const invoiceId = await invoice();
-    const token = await createRoleBearer(
+    const member = await createRoleBearer(
       suite.app,
       suite.prisma,
       suite.tenant,
       suite.siteId,
       'SALES',
     );
-    const elsewhere = `/api/sites/${randomUUID()}/register-payments`;
+    const own = await db().site.findFirstOrThrow({
+      where: { ...tenantWhere(), id: suite.siteId },
+    });
+    const second = await db().site.create({
+      data: {
+        ...tenantWhere(),
+        legal_entity_id: own.legal_entity_id,
+        code: 'ZWEI',
+        name: 'Zweite Filiale',
+      },
+    });
+    const outsider = await createRoleBearer(
+      suite.app,
+      suite.prisma,
+      suite.tenant,
+      second.id,
+      'SALES',
+    );
+    const openBody = () => ({
+      idempotencyKey: randomUUID(),
+      invoiceIds: [invoiceId],
+    });
 
-    await request(suite.app.getHttpServer())
-      .get(`${elsewhere}/options?invoiceId=${invoiceId}`)
-      .set('Authorization', `Bearer ${token}`)
-      .expect(404);
-    await get(`/options?invoiceId=${invoiceId}`, token).expect(200);
+    await get(`/options?invoiceId=${invoiceId}`, outsider).expect(404);
+    await get(`?invoiceId=${invoiceId}`, outsider).expect(404);
+    await post(`/registers/${registerId}`, openBody(), outsider).expect(404);
+
+    await get(`/options?invoiceId=${invoiceId}`, member).expect(200);
+    await post(`/registers/${registerId}`, openBody(), member).expect(200);
   });
 
   it('WHEN a technician tries any register payment route THEN 403', async () => {
@@ -567,12 +590,25 @@ describe('German register payments (e2e)', () => {
     expect(await outages('PRINTER')).toEqual([
       expect.objectContaining({ reason: 'Papierstau' }),
     ]);
-    for (const format of ['THERMAL', 'A4']) {
-      const pdf = await post(`/${paid.id}/receipt/print`, { format }).expect(
-        200,
-      );
-      expect(pdf.headers['content-type']).toContain('application/pdf');
-    }
+    const print = async (format: 'THERMAL' | 'A4') => {
+      const response = await post(`/${paid.id}/receipt/print`, { format })
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(response.headers['content-type']).toContain('application/pdf');
+      const { text } = await readPdfText(response.body as Buffer);
+      return normalizePdfText(text);
+    };
+    const first = await print('THERMAL');
+    const second = await print('THERMAL');
+
+    expect(first).not.toContain('Kopie');
+    expect(second).toContain('Kopie');
+    expect(normalizePdfText(second.replace('Kopie', ''))).toBe(first);
     const prints = await db().cashReceiptEvent.findMany({
       where: { ...tenantWhere(), movement_id: paid.id, kind: 'PRINTED' },
     });

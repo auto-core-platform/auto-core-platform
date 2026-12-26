@@ -2938,7 +2938,6 @@
     "register": "Kasse",
     "noRegister": "Keine Kasse mit TSE eingerichtet.",
     "noInvoices": "Keine offene Rechnung.",
-    "opening": "TSE wird gestartet …",
     "test": "TEST – keine echte Kasse",
     "tseDown": "TSE ausgefallen. Zahlung möglich, Beleg ohne Signatur.",
     "invoices": "Rechnungen",

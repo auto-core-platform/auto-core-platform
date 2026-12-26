@@ -21,6 +21,8 @@ vi.mock('@/api/useInvoiceSettlement', () => ({
   useReconcileSettlement: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
+vi.mock('@/api/register-payments', () => ({ useRegisterPayments: () => ({ data: undefined }) }))
+
 let bankEnabled = true
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { bankReconciliationEnabled: bankEnabled } }),

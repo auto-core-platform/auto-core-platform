@@ -33766,6 +33766,10 @@ export interface components {
         };
         RegisterPaymentListDto: {
             data: components["schemas"]["RegisterPaymentDto"][];
+            usesRegister: boolean;
+            outstanding: string;
+            siteTimezone: string;
+            customerEmail: string | null;
         };
         OpenRegisterPaymentDto: {
             idempotencyKey: string;

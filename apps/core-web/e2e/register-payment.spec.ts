@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/test'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -30,7 +31,8 @@ const invoice = {
   items: [],
 }
 
-test('WHEN cash is entered in the Kassieren dialog on a phone THEN the change shows and Bezahlt is reachable', async ({ page }, testInfo) => {
+/** The invoice page of a German register on a phone, with these register entries. */
+async function openInvoice(page: Page, entries: object[]) {
   const json = (path: string, body: unknown) =>
     page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
   await page.setViewportSize({ width: 375, height: 812 })
@@ -69,7 +71,13 @@ test('WHEN cash is entered in the Kassieren dialog on a phone THEN the change sh
     payment: null,
     bankPayments: [],
   })
-  await json('/api/sites/e2e-site-id/register-payments', { data: [] })
+  await json('/api/sites/e2e-site-id/register-payments', {
+    data: entries,
+    usesRegister: true,
+    outstanding: '119.00',
+    siteTimezone: 'Europe/Berlin',
+    customerEmail: 'erika@example.com',
+  })
   await json('/api/sites/e2e-site-id/register-payments/options', {
     registers: [{ id: 'reg-1', name: 'Theke', testEnvironment: false, tseDown: false }],
     customerName: 'Erika Musterfrau',
@@ -79,6 +87,10 @@ test('WHEN cash is entered in the Kassieren dialog on a phone THEN the change sh
   await json('/api/sites/e2e-site-id/register-payments/registers/reg-1', { id: 'mov-1', number: 1, tseAvailable: true })
 
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
+}
+
+test('WHEN cash is entered in the Kassieren dialog on a phone THEN the change shows and Bezahlt is reachable', async ({ page }, testInfo) => {
+  await openInvoice(page, [])
   await page.getByRole('button', { name: 'Kassieren' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Bar gegeben').fill('150')
@@ -90,6 +102,39 @@ test('WHEN cash is entered in the Kassieren dialog on a phone THEN the change sh
   await expect.poll(async () => Math.round((await pay.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await testInfo.attach('aut-4489-register-payment-dialog-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
+test('WHEN Stornieren is chosen for a receipt on a phone THEN the dialog asks for the reason', async ({ page }, testInfo) => {
+  await openInvoice(page, [
+    {
+      id: 'mov-1',
+      number: 7,
+      registerName: 'Theke',
+      state: 'SIGNED',
+      createdAt: '2026-09-21T10:00:00.000Z',
+      invoices: [{ invoiceId: INVOICE_ID, invoiceNumber: 'RE-2026-0012', amount: '50.00' }],
+      total: '50.00',
+      cash: '50.00',
+      card: '0.00',
+      change: null,
+      qrCodeData: 'QR',
+      testEnvironment: false,
+      isCorrection: false,
+      corrected: false,
+      receiptOffered: true,
+      printed: true,
+    },
+  ])
+
+  await page.getByRole('button', { name: 'Stornieren' }).click()
+  const dialog = page.getByRole('dialog')
+
+  await expect(dialog.getByLabel('Grund')).toBeVisible()
+  await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await testInfo.attach('aut-4489-register-correct-dialog-de-375', {
     body: await page.screenshot(),
     contentType: 'image/png',
   })

@@ -4,15 +4,21 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
+import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
+import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import deFinance from '../../../../../../locales/de/finance.json'
+import { InvoiceRegisterReceipts } from './InvoiceRegisterReceipts'
 import { RegisterPaymentButton } from './RegisterPaymentButton'
+import { useRegisterInvoice } from './use-register-invoice'
 import { RegisterPaymentsCard } from './RegisterPaymentsCard'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/lib/open-document', () => ({
   openDocumentInNewTab: vi.fn(async (load: () => Promise<Blob>) => void (await load())),
 }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
+let role: 'OWNER' | 'SALES' = 'OWNER'
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))
 
 const text = deFinance.register
 
@@ -44,19 +50,30 @@ const payment = {
 
 let server: { options: object; opened: object; entries: object[]; paid: object }
 const calls: { url: string; body: unknown }[] = []
+let settlement: { rksvMode: string; outstanding: string; siteTimezone: string; payment: null }
 
 beforeEach(() => {
   calls.length = 0
+  role = 'OWNER'
+  settlement = { rksvMode: 'REQUIRED_ACP_TSE', outstanding: '119.00', siteTimezone: 'Europe/Berlin', payment: null }
   server = { options, opened: { id: 'mov-1', number: 7, tseAvailable: true }, entries: [], paid: payment }
   vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
     const path = String(url)
     calls.push({ url: path, body: init?.body ? JSON.parse(String(init.body)) : undefined })
+    if (path.endsWith('/settlement')) return new Response(JSON.stringify(settlement), { status: 200 })
+    if (path.endsWith('/pay')) settlement = { ...settlement, outstanding: '0.00' }
     const answer = path.includes('/options')
       ? server.options
       : path.includes('/registers/')
         ? server.opened
         : path.includes('?invoiceId')
-          ? { data: server.entries }
+          ? {
+              data: server.entries,
+              usesRegister: true,
+              outstanding: settlement.outstanding,
+              siteTimezone: 'Europe/Berlin',
+              customerEmail: 'erika@example.com',
+            }
           : server.paid
     return new Response(JSON.stringify(answer), { status: 200 })
   })
@@ -174,7 +191,96 @@ describe('Kassieren dialog (AUT-4489)', () => {
   })
 })
 
+/** The invoice page: the header actions and the receipts card, the status following the open balance. */
+function InvoicePage() {
+  const access = accessForRole(role)
+  const data = useInvoiceSettlement('inv-1').data
+  const open = useRegisterInvoice('site-1', 'inv-1', access, data).outstanding
+  return (
+    <>
+      <InvoiceSettlementActions
+        invoiceId="inv-1"
+        invoiceStatus={open === '0.00' ? 'PAID' : 'ISSUED'}
+        access={access}
+        siteId="site-1"
+      />
+      <InvoiceRegisterReceipts settlement={data} siteId="site-1" invoiceId="inv-1" />
+    </>
+  )
+}
+
+describe('invoice page at the register (AUT-4489)', () => {
+  it.each(['OWNER', 'SALES'] as const)('keeps the receipt step open after a full payment (%s)', async (name) => {
+    role = name
+    server.entries = [payment]
+    renderUi(<InvoicePage />)
+
+    fireEvent.click(await screen.findByRole('button', { name: text.take }))
+    const pay = await screen.findByRole('button', { name: text.pay })
+    await waitFor(() => expect(pay).toBeEnabled())
+    fireEvent.click(pay)
+
+    await screen.findByRole('button', { name: text.receipt.done })
+    await waitFor(() => expect(screen.queryByRole('button', { name: text.take, hidden: true })).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: text.receipt.printThermal })).toBeEnabled()
+    expect(screen.getByRole('button', { name: text.receipt.done })).toBeInTheDocument()
+  })
+
+  it('shows sales the button and the receipts without reading the settlement', async () => {
+    role = 'SALES'
+    server.entries = [payment]
+    renderUi(<InvoicePage />)
+
+    expect(await screen.findByRole('button', { name: text.take })).toBeInTheDocument()
+    expect(await screen.findByText(text.list.title)).toBeInTheDocument()
+    expect(sent('/settlement')).toHaveLength(0)
+  })
+})
+
+/** What Cmd+K offers for the invoice. */
+function Palette() {
+  const items = useCurrentRecordActions({ entity: 'invoice', id: 'inv-1' })
+  return (
+    <ul aria-label="palette">
+      {items.map((item) => (
+        <li key={item.id}>
+          <button type="button" onClick={() => item.onSelect()}>{`cmd:${item.label}`}</button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 describe('register receipts of an invoice (AUT-4489)', () => {
+  it('offers reprint and correction in Cmd+K', async () => {
+    server.entries = [payment]
+    renderUi(
+      <>
+        <RegisterPaymentsCard siteId="site-1" invoiceId="inv-1" />
+        <Palette />
+      </>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: `cmd:${text.receipt.printThermal}` }))
+    await waitFor(() => expect(sent('/mov-1/receipt/print')).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: `cmd:${text.correct}` }))
+
+    expect(await screen.findByRole('button', { name: text.confirmCorrect })).toBeInTheDocument()
+  })
+
+  it('leaves the choice to the rows while two entries could be corrected', async () => {
+    server.entries = [payment, { ...payment, id: 'mov-0', number: 6 }]
+    renderUi(
+      <>
+        <RegisterPaymentsCard siteId="site-1" invoiceId="inv-1" />
+        <Palette />
+      </>,
+    )
+
+    expect(await screen.findByRole('button', { name: `cmd:${text.receipt.printThermal}` })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `cmd:${text.correct}` })).not.toBeInTheDocument()
+  })
+
   it('corrects an entry only with a reason', async () => {
     server.entries = [payment]
     server.paid = { ...payment, id: 'mov-2', number: 8, isCorrection: true }

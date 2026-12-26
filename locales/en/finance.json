@@ -2938,7 +2938,6 @@
     "register": "Register",
     "noRegister": "No register with a TSE is set up.",
     "noInvoices": "No open invoice.",
-    "opening": "Starting the TSE …",
     "test": "TEST – not a real register",
     "tseDown": "TSE not available. Payment possible, receipt unsigned.",
     "invoices": "Invoices",

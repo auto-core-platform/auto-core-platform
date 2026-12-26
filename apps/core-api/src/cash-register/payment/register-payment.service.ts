@@ -13,11 +13,15 @@ import {
   PaymentStatus,
   Prisma,
   RegisterOutageKind,
+  RksvMode,
   type CashMovement,
   type CashRegister,
 } from '@prisma/client';
 import { lockFinanceSettingsAndAssertOpen } from '../../finance/fiscal-lock.helpers.js';
-import { computeInvoiceBalance } from '../../finance/receivables/invoice-balance.js';
+import {
+  computeInvoiceBalance,
+  invoiceBalanceSelect,
+} from '../../finance/receivables/invoice-balance.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { assertSettlementInvoiceSlice } from '../../settlement/settlement-snapshot.validation.js';
 import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
@@ -295,7 +299,16 @@ export class RegisterPaymentService {
     siteId: string,
     invoiceId: string,
   ): Promise<RegisterPaymentListDto> {
-    const { tenantId } = await this.registers.site(siteId);
+    const { tenantId, site } = await this.registers.site(siteId);
+    const invoice = await this.prisma.invoice.findFirst({
+      where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
+      select: {
+        ...invoiceBalanceSelect(tenantId),
+        site: { select: { timezone: true } },
+        customer: { select: { email: true } },
+      },
+    });
+    if (!invoice) throw new NotFoundException('Invoice not found');
     const rows = await this.prisma.cashMovement.findMany({
       where: {
         tenant_id: tenantId,
@@ -313,7 +326,13 @@ export class RegisterPaymentService {
       take: LIST_SIZE,
       include: MOVEMENT_VIEW_INCLUDE,
     });
-    return { data: rows.map(toRegisterPaymentDto) };
+    return {
+      data: rows.map(toRegisterPaymentDto),
+      usesRegister: site.legal_entity.rksv_mode === RksvMode.REQUIRED_ACP_TSE,
+      outstanding: computeInvoiceBalance(invoice).outstanding.toFixed(2),
+      siteTimezone: invoice.site?.timezone ?? 'Europe/Berlin',
+      customerEmail: invoice.customer.email,
+    };
   }
 
   async view(

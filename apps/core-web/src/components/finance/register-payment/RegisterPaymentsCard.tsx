@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
@@ -18,6 +18,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createRegisterPaymentActions } from '@/features/actions/invoice-settlement-actions'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateTimeInZone } from '@/lib/format'
 import { generateId } from '@/lib/id'
@@ -31,11 +32,13 @@ function CorrectDialog({
   siteId,
   invoiceId,
   entry,
+  customerEmail,
   onClose,
 }: {
   siteId: string
   invoiceId: string
   entry: RegisterPayment
+  customerEmail: string | null
   onClose: () => void
 }) {
   const { t } = useTranslation('finance')
@@ -76,7 +79,7 @@ function CorrectDialog({
           <RegisterReceiptStep
             siteId={siteId}
             payment={correction}
-            customerEmail={null}
+            customerEmail={customerEmail}
             onDone={onClose}
             onFinishable={() => setFinishable(true)}
           />
@@ -122,6 +125,28 @@ function statusNotes(entry: RegisterPayment) {
   ].filter((note) => note !== null)
 }
 
+/** Cmd+K: reprint of the latest receipt; correction only while the entry meant is unambiguous. */
+function usePublishEntryActions(
+  invoiceId: string,
+  entries: RegisterPayment[],
+  print: (entry: RegisterPayment) => void,
+  correct: (entry: RegisterPayment) => void,
+) {
+  const { t } = useTranslation('finance')
+  const access = useAccess()
+  const latest = entries.find((entry) => entry.state !== 'PENDING')
+  const open = entries.filter((entry) => entry.state !== 'PENDING' && !entry.isCorrection && !entry.corrected)
+  const only = open.length === 1 ? open[0] : undefined
+  const actions = createRegisterPaymentActions(t)
+  const record = useMemo(() => ({ id: invoiceId }), [invoiceId])
+  usePublishCurrentRecordActions(
+    'invoice', record, latest ? [actions.printRegisterReceipt] : [], { run: () => latest && print(latest) }, access, '',
+  )
+  usePublishCurrentRecordActions(
+    'invoice', record, only ? [actions.correctRegisterPayment] : [], { run: () => only && correct(only) }, access, '',
+  )
+}
+
 function RegisterPaymentsList({ siteId, invoiceId, timeZone = 'Europe/Berlin' }: Props) {
   const { t } = useTranslation('finance')
   const access = useAccess()
@@ -129,16 +154,21 @@ function RegisterPaymentsList({ siteId, invoiceId, timeZone = 'Europe/Berlin' }:
   const [correcting, setCorrecting] = useState<RegisterPayment | null>(null)
   const actions = createRegisterPaymentActions(t)
   const entries = list.data?.data ?? []
-
-  if (entries.length === 0 && !correcting) return null
+  const [printing, setPrinting] = useState(false)
 
   const print = async (entry: RegisterPayment) => {
+    setPrinting(true)
     try {
       await openDocumentInNewTab(() => printRegisterReceipt(siteId, entry.id, 'THERMAL'), `Beleg-${entry.number}.pdf`)
     } catch (error) {
       toast.error(getErrorMessage(error, t('register.receipt.printFailed')))
+    } finally {
+      setPrinting(false)
     }
   }
+  usePublishEntryActions(invoiceId, entries, (entry) => void print(entry), setCorrecting)
+
+  if (entries.length === 0 && !correcting) return null
 
   return (
     <Card>
@@ -179,6 +209,7 @@ function RegisterPaymentsList({ siteId, invoiceId, timeZone = 'Europe/Berlin' }:
                       access={access}
                       size="sm"
                       className="min-h-11"
+                      disabled={printing}
                     />
                     {!entry.isCorrection && !entry.corrected ? (
                       <RegistryActionButton
@@ -198,7 +229,13 @@ function RegisterPaymentsList({ siteId, invoiceId, timeZone = 'Europe/Berlin' }:
         </ul>
       </CardContent>
       {correcting ? (
-        <CorrectDialog siteId={siteId} invoiceId={invoiceId} entry={correcting} onClose={() => setCorrecting(null)} />
+        <CorrectDialog
+          siteId={siteId}
+          invoiceId={invoiceId}
+          entry={correcting}
+          customerEmail={list.data?.customerEmail ?? null}
+          onClose={() => setCorrecting(null)}
+        />
       ) : null}
     </Card>
   )

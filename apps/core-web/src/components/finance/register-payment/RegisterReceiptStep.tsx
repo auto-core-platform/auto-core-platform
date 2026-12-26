@@ -38,17 +38,22 @@ function useReceiptHandover(siteId: string, payment: RegisterPayment, onFinishab
   const [printed, setPrinted] = useState(payment.printed)
   const [offered, setOffered] = useState(payment.receiptOffered)
 
+  const [printing, setPrinting] = useState(false)
+
   const finishable = () => {
     setOffered(true)
     onFinishable()
   }
 
   const print = async (format: ReceiptFormat) => {
+    setPrinting(true)
     try {
       await openDocumentInNewTab(() => printRegisterReceipt(siteId, payment.id, format), `Beleg-${payment.number}.pdf`)
     } catch (error) {
       toast.error(getErrorMessage(error, t('register.receipt.printFailed')))
       return
+    } finally {
+      setPrinting(false)
     }
     setPrinted(true)
     finishable()
@@ -66,7 +71,7 @@ function useReceiptHandover(siteId: string, payment: RegisterPayment, onFinishab
     finishable()
   }
 
-  return { printed, offered, busy: offer.isPending, print, record }
+  return { printed, offered, printing, busy: offer.isPending, print, record }
 }
 
 /** What was taken, the change and what is special about this receipt. */
@@ -132,7 +137,7 @@ function PrinterDefect({ busy, onReport }: { busy: boolean; onReport: (reason: s
 export function RegisterReceiptStep({ siteId, payment, customerEmail, onDone, onFinishable }: Props) {
   const { t } = useTranslation('finance')
   const ids = { consent: useId(), disabled: useId() }
-  const { printed, offered, busy, print, record } = useReceiptHandover(siteId, payment, onFinishable)
+  const { printed, offered, printing, busy, print, record } = useReceiptHandover(siteId, payment, onFinishable)
   const [consent, setConsent] = useState(false)
   const [showQr, setShowQr] = useState(false)
   const reason = offered ? null : t('register.disabled.receipt')
@@ -148,10 +153,10 @@ export function RegisterReceiptStep({ siteId, payment, customerEmail, onDone, on
       <PrinterDefect busy={busy} onReport={(reason, after) => void record({ kind: 'PRINTER_BROKEN', reason }, after)} />
       <DialogFooter className="flex-col gap-2 sm:flex-col sm:space-x-0">
         <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => void print('THERMAL')}>
+          <Button type="button" variant="outline" className="min-h-11" disabled={printing} onClick={() => void print('THERMAL')}>
             {t('register.receipt.printThermal')}
           </Button>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => void print('A4')}>
+          <Button type="button" variant="outline" className="min-h-11" disabled={printing} onClick={() => void print('A4')}>
             {t('register.receipt.printA4')}
           </Button>
           {payment.qrCodeData ? (

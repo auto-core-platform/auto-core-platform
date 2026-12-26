@@ -11,7 +11,7 @@ import { CreditNoteRequestDialog } from '@/components/finance/credit-note-reques
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import { InvoicePaymentsCard } from '@/components/finance/InvoicePaymentsCard'
 import { InvoiceSettlementPanel } from '@/components/finance/InvoiceSettlementPanel'
-import { RegisterPaymentsCard } from '@/components/finance/register-payment/RegisterPaymentsCard'
+import { InvoiceRegisterReceipts } from '@/components/finance/register-payment/InvoiceRegisterReceipts'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import type { SettlementResponse } from '@/api/useInvoiceSettlement'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -190,20 +190,6 @@ function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
 
 function settlementVisible(invoice: Invoice, isOtherSite: boolean) {
   return !isOtherSite && (isSettleableStatus(invoice.status) || invoice.status === 'PAID')
-}
-
-/** AUT-4489: receipts of the German register. */
-function InvoiceRegisterReceipts({
-  settlement,
-  siteId,
-  invoiceId,
-}: {
-  settlement?: SettlementResponse
-  siteId: string | null
-  invoiceId: string
-}) {
-  if (settlement?.rksvMode !== 'REQUIRED_ACP_TSE' || !siteId) return null
-  return <RegisterPaymentsCard siteId={siteId} invoiceId={invoiceId} timeZone={settlement.siteTimezone} />
 }
 
 function InvoiceSettlementSection({
