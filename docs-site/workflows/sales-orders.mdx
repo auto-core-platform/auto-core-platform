@@ -11,6 +11,16 @@ Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). So
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
+## Arbeit ohne Fahrzeug
+
+Ein Werkstattauftrag braucht immer ein Fahrzeug. Für Arbeit an einem losen Teil, etwa Rad, Motor oder Anhängerteil, nutzen Sie einen Kundenauftrag und lassen **Fahrzeug (optional)** leer.
+
+1. **Position hinzufügen** → **Arbeit hinzufügen**. Der Text im Suchfeld wird zur Beschreibung.
+2. Stunden als Menge und Stundensatz als Preis eintragen. Teile als weitere Positionen ergänzen.
+3. Wie gewohnt **Rechnung erstellen**. Arbeitspositionen gehen in die Standard-Erlösgruppe für Arbeit, siehe [Finanzen](/settings/finance).
+
+Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Import offener Werkstattaufträge übernimmt Aufträge ohne Fahrzeug nicht: Erfassen Sie diese als Kundenaufträge.
+
 <Steps>
   <Step title="Neuer Auftrag">
     **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist.

@@ -109,7 +109,7 @@ describe('Customer import with a shared e-mail (e2e)', () => {
 
     expect(await customers()).toEqual([
       expect.objectContaining({ first_name: 'Anna', email }),
-      expect.objectContaining({ first_name: 'Bernd', email: null }),
+      expect.objectContaining({ first_name: 'Bernd', email }),
     ]);
     expect(await customerIdOf('K1')).not.toBe(await customerIdOf('K2'));
   });
@@ -120,10 +120,10 @@ describe('Customer import with a shared e-mail (e2e)', () => {
 
     expect(await customers()).toEqual([
       expect.objectContaining({ first_name: 'Anna', email }),
-      expect.objectContaining({ first_name: 'Bernd', email: null }),
+      expect.objectContaining({ first_name: 'Bernd', email }),
     ]);
 
-    // Re-import of K2 stays on Bernd and never takes the shared e-mail.
+    // Re-import of K2 stays on Bernd and never overwrites Anna.
     await apply((await dryRun([['K2', 'Bernd', 'Mayr', email]])).id);
     expect(await customers()).toHaveLength(2);
   });

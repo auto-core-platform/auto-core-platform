@@ -13,6 +13,7 @@ import {
   Max,
   Min,
   ValidateNested,
+  IsBoolean,
 } from 'class-validator';
 import { MAX_PURCHASE_ORDER_UNIT_COST } from '../../../purchase/purchase-order-limits.js';
 
@@ -42,6 +43,14 @@ export class CreateCounterSupplierOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CounterOrderLineDto)
   lines!: CounterOrderLineDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherBrands?: boolean;
 }
 
 export class DecideCounterCancellationDto {

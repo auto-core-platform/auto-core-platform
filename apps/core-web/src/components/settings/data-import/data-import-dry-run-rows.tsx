@@ -58,9 +58,16 @@ function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue):
 
 const EMAIL_IN_USE_CODES = new Set(['CUSTOMER_EMAIL_IN_USE', 'VENDOR_EMAIL_IN_USE'])
 
+/** A supplier row always explains itself; a customer row only when it names the other holder (AUT-4311). */
+function isExplainedElsewhere(row: ImportJobRow, code: string): boolean {
+  if (!EMAIL_IN_USE_CODES.has(code)) return false
+  if (code !== 'CUSTOMER_EMAIL_IN_USE') return true
+  return Boolean((row.normalized as { email_match?: unknown } | null)?.email_match)
+}
+
 function listedWarnings(row: ImportJobRow): DryRunIssue[] {
   const warnings = (row.warnings ?? []) as DryRunIssue[]
-  return warnings.filter((issue) => !EMAIL_IN_USE_CODES.has(issue.code ?? ''))
+  return warnings.filter((issue) => !isExplainedElsewhere(row, issue.code ?? ''))
 }
 
 /** The issue list, or a dash when the row has nothing to report at all. */

@@ -57,7 +57,7 @@ describe('public appointment executor', () => {
   it('rethrows the bay conflict and passes the linked records and bay to the booking package', async () => {
     const prisma = {
       customer: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'customer-1' }),
+        findMany: jest.fn().mockResolvedValue([{ id: 'customer-1' }]),
       },
       vehicle: {
         findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }),
@@ -88,4 +88,49 @@ describe('public appointment executor', () => {
       false,
     );
   });
+
+  it.each([
+    ['Erika Beispiel', 'customer-erika'],
+    ['Max Beispiel', 'customer-max'],
+  ])(
+    'AUT-4311: on a shared address books %s on the customer of that name',
+    async (name, expected) => {
+      const holder = (id: string, first_name: string) => ({
+        id,
+        first_name,
+        last_name: 'Beispiel',
+        company_name: null,
+      });
+      const prisma = {
+        customer: {
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              holder('customer-max', 'Max'),
+              holder('customer-erika', 'Erika'),
+            ]),
+        },
+        vehicle: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }),
+        },
+      };
+      const applyPackage = jest.fn().mockRejectedValue(new Error('stop'));
+
+      await expect(
+        applyPublicAppointment(
+          {
+            prisma: prisma as never,
+            tenantContext: { getTenantId: () => Promise.resolve('tenant-1') },
+            workshopBookingPackage: { applyPackage },
+          },
+          { ...input, customer: { ...input.customer, name } },
+          { site_id: input.site_id },
+        ),
+      ).rejects.toThrow('stop');
+
+      expect(applyPackage.mock.calls[0][0]).toMatchObject({
+        customer_id: expected,
+      });
+    },
+  );
 });

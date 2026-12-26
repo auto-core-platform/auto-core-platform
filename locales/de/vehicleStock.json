@@ -477,6 +477,10 @@
       "hintSaveFirst": "Speichern Sie den Verkauf zuerst.",
       "hintSaveFirstAria": "Hinweis zur Inzahlungnahme",
       "allowanceLabel": "Anrechnung (EUR)",
+      "actualValueLabel": "Tatsächlicher Wert (EUR)",
+      "actualValueHintAria": "Hinweis zum tatsächlichen Wert",
+      "actualValueHint": "Nur ändern, wenn der Gebrauchte weniger wert ist als die Anrechnung. Der Kunde zahlt gleich viel; die Differenz-USt rechnet mit diesem Wert.",
+      "actualValueInvalid": "Tatsächlicher Wert: mehr als 0, höchstens die Anrechnung.",
       "vin": "FIN",
       "make": "Marke",
       "model": "Modell",
@@ -1461,6 +1465,7 @@
     },
     "blocked": {
       "carSold": "Der Inzahlungnahmewagen ist schon verkauft. Differenz von Hand verrechnen: dem Kunden berechnen und in der Buchhaltung korrigieren.",
+      "inMarginVat": "Die Differenz-USt der Rechnung hängt an diesem Wert. Zum Ändern Rechnung gutschreiben und Verkauf zurücknehmen.",
       "notChangeable": "Der Wert kann hier nicht mehr geändert werden."
     }
   }

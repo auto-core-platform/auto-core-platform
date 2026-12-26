@@ -1,3 +1,4 @@
+import { ImportFileCache } from './import-file-cache.js';
 import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
 
@@ -87,15 +88,13 @@ async function readWholeFile(
   return onlyNamedPayers(collector.result(), collector.namedPayers);
 }
 
-const CACHED_FILES = 4;
-
 /**
  * The bill-to ids of the whole upload. A background dry run plans one batch (or one reconcile
  * unit) at a time, so it reads the file through `input.fileSlices` and remembers the result per
  * file content and mapped columns.
  */
 export class FileBillToIndex {
-  private readonly cache = new Map<string, Promise<FileBillToIds>>();
+  private readonly cache = new ImportFileCache<FileBillToIds>();
 
   load(input: ImportDryRunInput, parsed: ParsedCsv): Promise<FileBillToIds> {
     const { mapping, fileSlices } = input;
@@ -107,14 +106,6 @@ export class FileBillToIndex {
       mapping.external_id,
       mapping.bill_to_external_id,
     ]);
-    const cached = this.cache.get(key);
-    if (cached) return cached;
-    const loading = readWholeFile(fileSlices(), mapping);
-    this.cache.set(key, loading);
-    loading.catch(() => this.cache.delete(key));
-    if (this.cache.size > CACHED_FILES) {
-      this.cache.delete(this.cache.keys().next().value as string);
-    }
-    return loading;
+    return this.cache.load(key, () => readWholeFile(fileSlices(), mapping));
   }
 }

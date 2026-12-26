@@ -63,6 +63,18 @@ describe('sales-order-update.helpers', () => {
   });
 
   describe('formatSalesOrderItem', () => {
+    it.each([
+      ['a free labor line', {}, true],
+      ['a part line, whatever it claims', { catalog_item_id: 'p-1' }, false],
+    ])('AUT-4369: stores is_labor for %s', (_name, extra, expected) => {
+      const item = formatSalesOrderItem(
+        'tenant-1',
+        { description: 'Work', quantity: 1, unit_price: 90, is_labor: true, ...extra },
+        DE_POLICY,
+      );
+      expect(item.is_labor).toBe(expected);
+    });
+
     it('calculates line total and defaults tax rate', () => {
       const item = formatSalesOrderItem(
         'tenant-1',
@@ -354,6 +366,7 @@ describe('sales-order-update.helpers', () => {
       id,
       position: 0,
       catalog_item_id: 'item-1',
+      is_labor: false,
       description: 'Oil Filter',
       quantity: new Prisma.Decimal(quantity),
       unit_price: new Prisma.Decimal(10),

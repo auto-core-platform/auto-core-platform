@@ -296,6 +296,8 @@ export class DirectReceiptService {
       dto.lines,
       new Map(catalogItems.map((item) => [item.id, item])),
       vendor,
+      undefined,
+      dto.confirmOtherBrands,
     );
   }
 

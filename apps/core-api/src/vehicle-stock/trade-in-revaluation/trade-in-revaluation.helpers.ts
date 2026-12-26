@@ -12,6 +12,7 @@ import {
 export const TRADE_IN_REVALUATION_ERRORS = {
   CAR_SOLD: 'VEHICLE_TRADE_IN_CAR_SOLD',
   NOT_CHANGEABLE: 'VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE',
+  IN_MARGIN_VAT: 'VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT',
   NOT_LOWER: 'VEHICLE_TRADE_IN_VALUE_NOT_LOWER',
   STALE: 'VEHICLE_TRADE_IN_PROPOSAL_STALE',
   SIGNATURE_REQUIRED: 'VEHICLE_TRADE_IN_SIGNATURE_REQUIRED',
@@ -20,13 +21,16 @@ export const TRADE_IN_REVALUATION_ERRORS = {
 
 export type TradeInValueBlock =
   | typeof TRADE_IN_REVALUATION_ERRORS.CAR_SOLD
-  | typeof TRADE_IN_REVALUATION_ERRORS.NOT_CHANGEABLE;
+  | typeof TRADE_IN_REVALUATION_ERRORS.NOT_CHANGEABLE
+  | typeof TRADE_IN_REVALUATION_ERRORS.IN_MARGIN_VAT;
 
 const BLOCK_MESSAGES: Record<TradeInValueBlock, string> = {
   VEHICLE_TRADE_IN_CAR_SOLD:
     'The traded-in car is already sold. Book the difference by hand.',
   VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE:
     'The trade-in value of this sale can no longer be changed.',
+  VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT:
+    'The invoiced margin VAT depends on the trade-in value. Credit the invoice and take the sale back.',
 };
 
 export function blockedError(code: TradeInValueBlock): ConflictException {
@@ -48,6 +52,8 @@ export type ValueBlockFacts = {
   taxBasis: VehiclePurchaseTaxBasis | null;
   /** The received car was sold or has left stock. */
   carGone: boolean;
+  /** AUT-4240: the trade-in has an actual value below the agreed amount. */
+  hasActualValue: boolean;
 };
 
 /** Why the value cannot be changed, or null. */
@@ -67,7 +73,11 @@ export function findValueBlock(
     !taxed &&
     facts.purchaseStatus !== null &&
     facts.purchaseStatus !== VehiclePurchaseStatus.CANCELLED;
-  return usable ? null : TRADE_IN_REVALUATION_ERRORS.NOT_CHANGEABLE;
+  if (!usable) return TRADE_IN_REVALUATION_ERRORS.NOT_CHANGEABLE;
+  // AUT-4240: the invoice froze "agreed minus actual" in its margin VAT, which nothing here corrects.
+  return facts.saleStatus === VehicleSaleStatus.INVOICED && facts.hasActualValue
+    ? TRADE_IN_REVALUATION_ERRORS.IN_MARGIN_VAT
+    : null;
 }
 
 export function assertLowerValue(

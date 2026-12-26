@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -12,14 +11,12 @@ import {
   getRemainingCommitment,
   isActiveSlice,
 } from './parts-requisition.helpers.js';
+import { assertOtherBrandsConfirmed } from '../purchase/vendor-brand.js';
 import {
   type RequisitionCatalogItemWithBrand,
   type ReservationRow,
   ZERO,
 } from './parts-requisition-lifecycle.types.js';
-
-/** AUT-2757: the vendor does not carry the article's brand (400, own code; vendorName, brandName, itemNo). */
-export const VENDOR_BRAND_NOT_SUPPORTED = 'VENDOR_BRAND_NOT_SUPPORTED';
 
 export function assertUniqueSelections(ids: readonly string[]): void {
   if (new Set(ids).size !== ids.length) {
@@ -94,11 +91,7 @@ function assertReservationEligibleForPoItem(
   requisitionIds: readonly string[],
   siteId: string,
   catalogItemById: Map<string, RequisitionCatalogItemWithBrand>,
-  vendor: {
-    name: string;
-    supportedBrands: Array<{ id: number; name: string }>;
-  },
-): void {
+): RequisitionCatalogItemWithBrand {
   if (
     reservation.kind !== PartsReservationKind.REQUISITION ||
     !requisitionIds.some(
@@ -142,20 +135,7 @@ function assertReservationEligibleForPoItem(
       'Catalog item for the reservation slice is not available.',
     );
   }
-  if (
-    catalogItem.brand &&
-    !vendor.supportedBrands.some(
-      (brand: { id: number }) => brand.id === catalogItem.brand_id,
-    )
-  ) {
-    throw new BadRequestException({
-      code: VENDOR_BRAND_NOT_SUPPORTED,
-      message: `Vendor ${vendor.name} does not support brand ${catalogItem.brand.name}.`,
-      vendorName: vendor.name,
-      brandName: catalogItem.brand.name,
-      itemNo: catalogItem.sku,
-    });
-  }
+  return catalogItem;
 }
 
 export async function validateRequisitionPoItems(
@@ -183,6 +163,7 @@ export async function validateRequisitionPoItems(
       };
     };
   }>,
+  confirmOtherBrands?: boolean,
 ): Promise<Map<string, RequisitionCatalogItemWithBrand>> {
   const reservationById = new Map(
     reservations.map((reservation) => [reservation.id, reservation]),
@@ -208,6 +189,7 @@ export async function validateRequisitionPoItems(
     catalogItems.map((catalogItem) => [catalogItem.id, catalogItem]),
   );
 
+  const ordered = [];
   for (const item of dtoItems) {
     const reservation = reservationById.get(item.reservationId);
     if (!reservation) {
@@ -215,14 +197,16 @@ export async function validateRequisitionPoItems(
         'Reservation slice was not found.',
       );
     }
-    assertReservationEligibleForPoItem(
-      reservation,
-      requisitionIds,
-      siteId,
-      catalogItemById,
-      vendor,
+    ordered.push(
+      assertReservationEligibleForPoItem(
+        reservation,
+        requisitionIds,
+        siteId,
+        catalogItemById,
+      ),
     );
   }
+  assertOtherBrandsConfirmed(vendor, ordered, confirmOtherBrands);
 
   return catalogItemById;
 }

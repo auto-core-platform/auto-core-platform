@@ -26,6 +26,7 @@ const ctxPlan: LegacyPlanContext = {
   vehicleIds: new Map([['V001', 'veh-1']]),
   sites: new Map([['S1', { id: 'site-1', legal_entity_id: 'le-1' }]]),
   soleLegalEntityId: null,
+  correctedInvoices: new Map(),
   seenExternalIds: new Map(),
   seenLineKeys: new Map(),
 };
@@ -155,5 +156,28 @@ describe('applyLegacyDocumentImportRow', () => {
       }),
     );
     expect(tx.legacyDocument.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('applyLegacyDocumentImportRow due date (AUT-4370)', () => {
+  it.each([
+    ['2026-10-14', new Date('2026-10-14T00:00:00.000Z')],
+    ['', null],
+    [undefined, null],
+  ])('stores the column value %j', async (due_date, stored) => {
+    const tx = fakeTx();
+    const plan = planLegacyDocumentRow(
+      2,
+      legacyDocRecord(due_date === undefined ? {} : { due_date }),
+      {
+        ...LEGACY_DOC_MAPPING,
+        ...(due_date === undefined ? {} : { due_date: 'due_date' }),
+      },
+      { ...ctxPlan, documents: new Map(), seenExternalIds: new Map() },
+    );
+    await apply(tx, toApplyRow(plan));
+    expect(tx.legacyDocument.create.mock.calls[0][0].data.due_date).toEqual(
+      stored,
+    );
   });
 });

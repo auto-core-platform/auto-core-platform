@@ -62,6 +62,36 @@ function withCreditCheck(assertCreditLimit = jest.fn(async () => {})) {
 }
 
 describe('sales order invoice helpers (AUT-3357)', () => {
+  it('AUT-4369: books a labor line to the labor revenue group and a free line to the manual one', async () => {
+    const { tx, client } = fakeTx({
+      id: 'so-1',
+      customer_id: 'c-1',
+      vehicle_id: null,
+      invoice: null,
+      items: [
+        { ...storedLine(90), is_labor: true },
+        { ...storedLine(5), id: 'item-2', is_labor: false },
+      ],
+    });
+    tx.financeSettings.findFirst.mockResolvedValue({
+      default_revenue_group_labor_id: 4,
+      default_revenue_group_manual_id: 9,
+    } as never);
+    tx.revenueGroup.findMany.mockResolvedValue([
+      { id: 4, name: 'Arbeit', is_active: true },
+      { id: 9, name: 'Sonstiges', is_active: true },
+    ] as never);
+
+    await createDraftInvoiceFromOrder(client, withCreditCheck());
+
+    expect(tx.invoice.create.mock.calls[0][0].data.items).toMatchObject({
+      create: [
+        { revenue_group_id: 4, revenue_group_name: 'Arbeit' },
+        { revenue_group_id: 9, revenue_group_name: 'Sonstiges' },
+      ],
+    });
+  });
+
   it('locks the site, then the order row within the tenant, before it reads the lines', async () => {
     const { tx, calls, client } = fakeTx({
       id: 'so-1',

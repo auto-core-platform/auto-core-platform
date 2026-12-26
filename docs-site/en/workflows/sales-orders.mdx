@@ -11,6 +11,16 @@ Scrolling loads further rows (at most **2,000**). Sort by customer, status or am
 
 Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, **INVOICED**. The header action you use every day is **Create Invoice**. It starts a linked invoice draft; it does not issue the tax invoice immediately.
 
+## Work without a vehicle
+
+A workshop order always needs a vehicle. For work on a loose part, such as a wheel, an engine or a trailer part, use a sales order and leave **Vehicle (optional)** empty.
+
+1. **Add line** → **Add labor**. Text typed in the search field becomes the description.
+2. Enter the hours as quantity and the hourly rate as price. Add the parts as further lines.
+3. **Create Invoice** as usual. Labor lines go to the default revenue group for labor, see [Finance](/en/settings/finance).
+
+A sales order has no mechanic planning and no time tracking. The import of open workshop orders does not take over orders without a vehicle: enter them as sales orders.
+
 <Steps>
   <Step title="New order">
     **+ New order** opens `/sales-orders/new`. Search the customer. Add at least one line from inventory (description, qty, unit price, tax). Save fails with **Please add at least one item** if the grid is empty.

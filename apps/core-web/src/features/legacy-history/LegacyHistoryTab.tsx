@@ -67,7 +67,7 @@ export function LegacyHistoryTab({ scope, openItemsHint = false }: { scope: Lega
       {query.hasNextPage ? (
         <LegacyHistoryLoadMore loading={query.isFetchingNextPage} onLoadMore={() => void query.fetchNextPage()} />
       ) : null}
-      <LegacyDocumentDialog id={openId} scope={scope} onClose={() => setOpenId(null)} />
+      <LegacyDocumentDialog id={openId} scope={scope} onClose={() => setOpenId(null)} onOpen={setOpenId} />
     </div>
   )
 }

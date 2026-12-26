@@ -40,7 +40,6 @@ export function withoutPaymentTerms(payload: Partial<Customer>): Partial<Custome
 
 /** Domain codes that belong to one form field: the field shows the code's own text (errors:codes.<CODE>). */
 const CODE_FIELDS: Readonly<Record<string, keyof Customer & string>> = {
-  CUSTOMER_EMAIL_TAKEN: 'email',
   CUSTOMER_VAT_ID_INVALID: 'vat_id',
 }
 

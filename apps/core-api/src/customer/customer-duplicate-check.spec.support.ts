@@ -54,6 +54,10 @@ function matchesDuplicateCheckWhere(
   if (where.tenant_id && row.tenant_id !== where.tenant_id) {
     return false;
   }
+  const ids = (where.id as { in?: string[] } | undefined)?.in;
+  if (ids && !ids.includes(asString(row.id))) {
+    return false;
+  }
   if (where.email && typeof where.email === 'object') {
     const equals = (where.email as { equals?: string }).equals?.toLowerCase();
     const email = asString(row.email).toLowerCase();

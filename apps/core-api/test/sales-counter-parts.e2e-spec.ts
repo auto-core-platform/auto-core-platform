@@ -414,6 +414,54 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
     ).toBe(0);
   });
 
+  it('WHEN the supplier lacks the brand of the part THEN ordering warns and works once confirmed (AUT-4351)', async () => {
+    const db = tenantPrisma();
+    const [assigned, other] = await Promise.all(
+      ['Assigned 4351', 'Other 4351'].map((name) =>
+        db.brand.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            name,
+            normalized_name: name.toLowerCase(),
+            isPartManufacturer: true,
+          },
+        }),
+      ),
+    );
+    const restricted = await db.vendor.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Brand Vendor',
+        email: 'brand@vendor.test',
+        account_number: 'CNT4351',
+        supportedBrands: { connect: { id: assigned.id } },
+      },
+    });
+    const part = await db.catalogItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        sku: 'WB-4351',
+        name: 'Wischerblatt Fremdmarke',
+        cost_price: 5,
+        retail_price: 12,
+        brand_id: other.id,
+      },
+    });
+    const order = await confirmedOrder(mailCustomerId, 1, part.id);
+    const body = {
+      vendorId: restricted.id,
+      lines: [{ salesOrderItemId: order.lineId }],
+    };
+
+    const warned = await call('post', '/counter-parts/supplier-orders')
+      .send(body)
+      .expect(400);
+    expect(warned.body.code).toBe('VENDOR_BRAND_NOT_SUPPORTED');
+    await call('post', '/counter-parts/supplier-orders')
+      .send({ ...body, confirmOtherBrands: true })
+      .expect(201);
+  });
+
   it('WHEN a technician opens the counter routes THEN ordering and e-mail are refused', async () => {
     const tech = await createRoleBearer(
       app,

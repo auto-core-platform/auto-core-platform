@@ -82,6 +82,14 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('WHEN the kept car is already sold THEN the dialog says to correct it by hand (AUT-4240)', async () => {
+    renderHint('OWNER', reversal({ tradeIn: { vehicleLabel: '2016 Skoda Octavia', returnBlockedCode: null, correctByHand: true } }))
+    const dialog = await openDialog()
+    expect(dialog).toHaveTextContent('von Hand korrigieren')
+    fireEvent.click(screen.getByRole('radio', { name: hint.tradeIn.return }))
+    expect(dialog).not.toHaveTextContent('von Hand korrigieren')
+  })
+
   it('WHEN "return" is picked THEN the car goes back with the take-back', async () => {
     renderHint('OWNER', withTradeIn())
     await openDialog()

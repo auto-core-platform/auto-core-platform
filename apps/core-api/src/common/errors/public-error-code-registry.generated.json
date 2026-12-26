@@ -1136,13 +1136,6 @@
       "public": true,
       "params": []
     },
-    "CUSTOMER_EMAIL_TAKEN": {
-      "public": true,
-      "params": [
-        "existingCustomerId",
-        "existingCustomerName"
-      ]
-    },
     "CUSTOMER_ERASE_LOANER_OUT": {
       "public": true,
       "params": [
@@ -2125,6 +2118,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_AMBIGUOUS_CORRECTED_DOCUMENT": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_AMBIGUOUS_NUMBER_FORMAT": {
       "public": true,
       "params": [
@@ -2205,6 +2202,10 @@
       "params": []
     },
     "IMPORT_CUSTOMER_GDPR_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_MATCH_AMBIGUOUS": {
       "public": true,
       "params": []
     },
@@ -2868,6 +2869,10 @@
       "params": []
     },
     "IMPORT_UNKNOWN_BRAND": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_CORRECTED_DOCUMENT": {
       "public": true,
       "params": []
     },
@@ -7030,6 +7035,14 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_TRADE_IN_ACTUAL_VALUE_CAR_SOLD": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_ACTUAL_VALUE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_TRADE_IN_CAR_SOLD": {
       "public": true,
       "params": []
@@ -7043,6 +7056,10 @@
       "params": []
     },
     "VEHICLE_TRADE_IN_SIGNATURE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT": {
       "public": true,
       "params": []
     },

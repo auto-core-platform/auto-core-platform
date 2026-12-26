@@ -11,7 +11,7 @@ async function fillRequiredAddress(page: Page) {
 }
 
 
-/** AUT-1238: a create refused because the email is taken names the existing customer and keeps the entries. */
+/** AUT-4311: a used e-mail address is named at the field and saving stays possible. AUT-2469: refused creates keep the entries. */
 
 const EMAIL = 'petra.pendler@example.at';
 
@@ -44,72 +44,60 @@ async function mockCustomers(page: Page, createResponse: { status: number; body:
   });
 }
 
-const EMAIL_TAKEN = {
-  status: 409,
-  body: {
-    code: 'CUSTOMER_EMAIL_TAKEN',
-    message: 'Another customer already uses this email address.',
-    existingCustomerId: 'cust-existing',
-    existingCustomerName: 'Max Mustermann',
-  },
-};
-
-/** Console, page and network errors of the flow; the expected 409 is not one of them. */
+/** Console, page and network errors of the flow. */
 function watchForErrors(page: Page) {
   const problems: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().includes('409')) problems.push(`console: ${message.text()}`);
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`);
   });
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
   page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`));
   page.on('response', (response) => {
-    if (response.status() >= 400 && response.status() !== 409) problems.push(`${response.status()}: ${response.url()}`);
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`);
   });
   return problems;
-}
-
-async function submitPetra(page: Page) {
-  const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
-  await corePage.navigate('/customers');
-  await corePage.createButton.first().click();
-  await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
-  await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
-  await fillRequiredAddress(page);
-  await page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true }).fill(EMAIL);
-  await page.getByRole('button', { name: DE_CUSTOMERS.dialog.moreDetails }).click();
-  await page.getByLabel(DE_CUSTOMERS.dialog.street, { exact: true }).fill('Hauptstraße 1');
-  await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
 }
 
 for (const viewport of [
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
 ]) {
-  test.describe(`Customer email taken at ${viewport.width}px (AUT-1238)`, () => {
+  test.describe(`Customer create at ${viewport.width}px`, () => {
     test.use({ viewport });
 
-    test('WHEN "Kunde anlegen" hits a taken email THEN the dialog stays with all inputs and the email field links the customer (AUT-2469)', async ({ page }, testInfo) => {
+    test('WHEN the email is already used THEN the field names that customer and saving still works (AUT-4311)', async ({ page }, testInfo) => {
       const problems = watchForErrors(page);
-      await mockCustomers(page, EMAIL_TAKEN);
-      await submitPetra(page);
+      let posted: Record<string, unknown> | undefined;
+      await mockCustomers(page, { status: 201, body: { id: 'cust-new', type: 'PRIVATE', first_name: 'Petra', last_name: 'Pendler' } });
+      await mockJson(page, '/api/customers/duplicate-check', {
+        data: [{ id: 'cust-existing', display_name: 'Max Mustermann', phone: null, vat_id: null, match_reasons: ['email'] }],
+      });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+        if (route.request().method() === 'POST') posted = route.request().postDataJSON() as Record<string, unknown>;
+        await route.fallback();
+      });
+      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+      await corePage.navigate('/customers');
+      await corePage.createButton.first().click();
+      await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
+      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
+      await fillRequiredAddress(page);
+      await page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true }).fill(EMAIL);
 
-      const dialog = page.getByRole('dialog');
-      await expect(dialog.getByText('Diese E-Mail gehört bereits zu Max Mustermann.')).toBeVisible();
-      const link = dialog.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
+      const link = page.getByRole('dialog').getByRole('link', { name: 'Adresse schon bei Max Mustermann' });
       await expect(link).toHaveAttribute('href', '/customers/cust-existing');
       expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.lastName)).toHaveValue('Pendler');
-      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
-      // No placeholder or error row appears in the list behind the dialog.
-      await expect(page.getByRole('alert').filter({ hasText: DE_CUSTOMERS.dialog.saveFailed })).toHaveCount(0);
-      await expect(page.getByText('Petra Pendler')).toHaveCount(0);
       await expectNoPageScroll(page);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-email-taken-create-de-${viewport.width}`, {
+      await link.scrollIntoViewIfNeeded();
+      await testInfo.attach(`customer-shared-email-create-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+
+      await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(posted).toMatchObject({ email: EMAIL });
+      expect(problems).toEqual([]);
     });
 
     test('WHEN the email is invalid or the phone too short THEN both buttons show inline errors, keep the inputs and send nothing (AUT-2469)', async ({ page }, testInfo) => {
@@ -199,33 +187,6 @@ for (const viewport of [
       await page.getByRole('button', { name: DE_CUSTOMERS.dialog.createCustomer }).click();
       await expect(dialog).toHaveCount(0);
       expect(attempt).toBe(2);
-    });
-
-    test('WHEN Enter (Anlegen und öffnen) hits a taken email THEN the email field names the customer and links it (AUT-2369)', async ({ page }, testInfo) => {
-      const problems = watchForErrors(page);
-      await mockCustomers(page, EMAIL_TAKEN);
-      const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
-      await corePage.navigate('/customers');
-      await corePage.createButton.first().click();
-      await page.getByLabel(DE_CUSTOMERS.dialog.firstName).fill('Petra');
-      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).fill('Pendler');
-      await page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true }).fill(EMAIL);
-      await fillRequiredAddress(page);
-      await page.getByLabel(DE_CUSTOMERS.dialog.lastName).press('Enter');
-
-      const dialog = page.getByRole('dialog');
-      await expect(dialog.getByText('Diese E-Mail gehört bereits zu Max Mustermann.')).toBeVisible();
-      const link = dialog.getByRole('link', { name: DE_CUSTOMERS.dialog.openExisting });
-      await expect(link).toHaveAttribute('href', '/customers/cust-existing');
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-      await expect(page.getByText(DE_CUSTOMERS.dialog.saveFailed)).toHaveCount(0);
-      await expect(page.getByLabel(DE_CUSTOMERS.dialog.firstName)).toHaveValue('Petra');
-      await expect(page.getByRole('textbox', { name: DE_CUSTOMERS.dialog.email, exact: true })).toHaveValue(EMAIL);
-      expect(problems).toEqual([]);
-      await testInfo.attach(`customer-email-taken-dialog-de-${viewport.width}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
     });
 
     test('WHEN the UID is invalid THEN the UID field shows the reason, not the generic toast (AUT-2369)', async ({ page }, testInfo) => {

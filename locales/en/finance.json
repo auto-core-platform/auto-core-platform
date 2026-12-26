@@ -414,6 +414,7 @@
           "keep": "Keep",
           "return": "Return",
           "hintLabel": "What the take-back does",
+          "correctByHand": "Already sold: correct the purchase price of the used car in your accounts by hand.",
           "consequences": "The sale is treated as unwound and the warranty ends. Keep: the purchase stays and its value is customer credit. Return: the purchase is cancelled and the car belongs to the customer again.",
           "blocked": {
             "sold": "Already sold or no longer in stock.",
@@ -823,9 +824,9 @@
       "noVendorBrands": "No brands set for {{vendor}} yet.",
       "noVendorBrandsLink": "Assign brands to the vendor",
       "noPartsForBrands": "No parts found.",
-      "otherBrandsGroup": "Not at {{vendor}}",
+      "otherBrandsGroup": "Other brands",
       "otherBrandHint": "Orderable from {{vendors}}",
-      "otherBrandNoVendor": "No vendor for {{brand}}",
+      "otherBrandNoVendor": "Brand {{brand}} not assigned",
       "partsGroup": "Parts",
       "unitCostLabel": "Net cost {{price}}",
       "unitCostMissing": "Cost missing",
@@ -1453,7 +1454,8 @@
       "backToList": "Back to vendor list",
       "backAria": "Back to vendors",
       "header": {
-        "account": "Account no. {{number}}"
+        "account": "Account no. {{number}}",
+        "noBrands": "No brands assigned (all orderable)"
       },
       "importPriceList": "+ Import price list",
       "purchaseOrder": "Create purchase order",
@@ -1505,7 +1507,7 @@
       "noPurchaseInvoices": "No recent purchase invoices",
       "draftShort": "Draft",
       "brandsHintLabel": "Brands hint",
-      "brandsHint": "Changes are saved automatically. Selected brands will be available for parts procurement from this vendor.",
+      "brandsHint": "Changes are saved automatically. Without brands the supplier is not restricted. With brands, another brand gives a warning.",
       "brandsAria": "Manage supported brands for {{name}}",
       "loadingArticles": "Loading vendor articles…",
       "noVendorArticles": "No vendor articles",
@@ -2398,7 +2400,6 @@
     "unitCostLabel": "Unit cost {{item}}",
     "unitCostError": "0 to 99,999.99, max. 2 decimals",
     "reason": {
-      "noFit": "Order parts separately",
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",
       "lines": "Select a line"
@@ -2426,7 +2427,8 @@
     },
     "transferAlreadyOpen": "Transfer already open:",
     "transferRequested": "Transfer {{number}} requested",
-    "transferFailed": "Transfer could not be requested."
+    "transferFailed": "Transfer could not be requested.",
+    "otherBrandVendors": "Other brands"
   },
   "vendorCredit": {
     "title": "Credit notes",
@@ -2921,5 +2923,10 @@
     },
     "loadFailed": "Cancellations could not be loaded.",
     "saveFailed": "Could not be saved."
+  },
+  "otherBrand": {
+    "title": "Brand not assigned",
+    "confirm": "Order anyway",
+    "cancel": "Cancel"
   }
 }

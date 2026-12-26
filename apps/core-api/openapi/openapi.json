@@ -8654,6 +8654,24 @@
         "operationId": "CustomerController_duplicateCheck",
         "parameters": [
           {
+            "name": "email",
+            "required": false,
+            "in": "query",
+            "description": "E-mail, case is ignored",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exclude_id",
+            "required": false,
+            "in": "query",
+            "description": "Customer to leave out (the edited one)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "phone",
             "required": false,
             "in": "query",
@@ -8684,7 +8702,7 @@
             }
           }
         },
-        "summary": "Existing customers with the same phone number (any spelling) or UID",
+        "summary": "Existing customers with the same phone number (any spelling), UID or e-mail",
         "tags": [
           "Customer"
         ]
@@ -49375,6 +49393,10 @@
             "items": {
               "$ref": "#/components/schemas/DirectReceiptLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -49454,6 +49476,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -50422,6 +50448,10 @@
             "items": {
               "$ref": "#/components/schemas/PurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53494,6 +53524,10 @@
             "items": {
               "$ref": "#/components/schemas/OrderRequisitionShortageItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -53532,6 +53566,10 @@
             "items": {
               "$ref": "#/components/schemas/RequisitionPurchaseOrderItemDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -59653,6 +59691,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "email",
                 "phone",
                 "vat_id"
               ]
@@ -67615,6 +67654,10 @@
             "type": "string",
             "format": "uuid"
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
+          },
           "description": {
             "type": "string",
             "description": "Line description; trimmed, must not be blank."
@@ -67713,6 +67756,10 @@
             "type": "string",
             "nullable": true
           },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours."
+          },
           "catalog_item": {
             "nullable": true,
             "type": "object",
@@ -67785,6 +67832,7 @@
         },
         "required": [
           "id",
+          "is_labor",
           "description",
           "quantity",
           "unit_price",
@@ -67968,6 +68016,10 @@
           "catalog_item_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_labor": {
+            "type": "boolean",
+            "description": "Labor line: quantity is hours. Ignored for a line with a catalog_item_id."
           },
           "description": {
             "type": "string",
@@ -68194,6 +68246,10 @@
             "items": {
               "$ref": "#/components/schemas/CounterOrderLineDto"
             }
+          },
+          "confirmOtherBrands": {
+            "type": "boolean",
+            "description": "The user confirmed ordering parts of a brand the supplier is not assigned (VENDOR_BRAND_NOT_SUPPORTED)."
           }
         },
         "required": [
@@ -82409,6 +82465,10 @@
             ],
             "nullable": true
           },
+          "correctByHand": {
+            "type": "boolean",
+            "description": "Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240)"
+          },
           "bankPayment": {
             "description": "Only when the bank was paid: that payment (AUT-4601)",
             "allOf": [
@@ -82420,7 +82480,8 @@
         },
         "required": [
           "vehicleLabel",
-          "returnBlockedCode"
+          "returnBlockedCode",
+          "correctByHand"
         ]
       },
       "VehicleSaleReversalStatusDto": {
@@ -82495,6 +82556,11 @@
           "allowance": {
             "type": "number",
             "description": "Trade-in allowance credited to the buyer for their own vehicle (EUR). Greater than zero and not above the sale price.",
+            "minimum": 0.01
+          },
+          "actual_value": {
+            "type": "number",
+            "description": "AT only: what the vehicle is actually worth, if less than the allowance (EUR). Margin VAT uses it; the customer pays the same. Ignored in DE.",
             "minimum": 0.01
           },
           "vin": {
@@ -82762,7 +82828,8 @@
             "nullable": true,
             "enum": [
               "VEHICLE_TRADE_IN_CAR_SOLD",
-              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE"
+              "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE",
+              "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT"
             ]
           },
           "invoice_number": {
@@ -93646,6 +93713,22 @@
           "next_cursor"
         ]
       },
+      "LegacyDocumentLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_no": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "doc_no"
+        ]
+      },
       "LegacyDocumentVatBucketDto": {
         "type": "object",
         "properties": {
@@ -93878,10 +93961,35 @@
           "legal_hold": {
             "type": "boolean"
           },
+          "corrected_doc_no": {
+            "type": "string",
+            "nullable": true,
+            "description": "Number of the invoice a credit memo corrects, as imported"
+          },
+          "corrected_document": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentLinkDto"
+              }
+            ]
+          },
+          "credited_by": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentLinkDto"
+            }
+          },
           "bill_to_customer_id": {
             "type": "string",
             "nullable": true,
             "format": "uuid"
+          },
+          "due_date": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
           },
           "source_system": {
             "type": "string"
@@ -93929,7 +94037,11 @@
           "summary_text",
           "has_pdf",
           "legal_hold",
+          "corrected_doc_no",
+          "corrected_document",
+          "credited_by",
           "bill_to_customer_id",
+          "due_date",
           "source_system",
           "payload_sha256",
           "file_sha256",
@@ -101627,6 +101739,10 @@
           },
           "flagged_jumps": {
             "type": "number"
+          },
+          "shared_email": {
+            "type": "number",
+            "description": "Customer dry run: rows whose e-mail another customer uses too; they keep it."
           },
           "price_below_cost": {
             "type": "number"
