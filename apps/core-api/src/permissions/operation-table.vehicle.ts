@@ -381,6 +381,61 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'site_membership'],
   ),
+  // AUT-4603: arrival check and transport claims.
+  'VehicleArrivalController.candidates': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.forVehicle': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.listClaims': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.damagePhoto': op(
+    'vehicle_stock.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.create': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.clear': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.linkRepairOrder': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.updateClaim': op(
+    'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleArrivalController.recordRefund': op(
+    'vehicle_stock.cost.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
   // AUT-4509: purchase contract; rights follow the purchase it belongs to.
   'AnkaufvertragController.getText': op(
     'vehicle_purchase.read',

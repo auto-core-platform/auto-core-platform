@@ -117,6 +117,8 @@
     "workshopBookingRequests": "Booking requests",
     "accountingExportSettings": "Accounting export",
     "revenueGroups": "Revenue groups",
+    "vehicleArrival": "Arrival check",
+    "transportDamages": "Transport damages",
     "vehicleOrders": "Vehicle orders"
   },
   "navReportActions": {

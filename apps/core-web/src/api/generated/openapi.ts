@@ -7767,6 +7767,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-arrival-checks/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_listClaims"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/damages/{damageId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_damagePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/vehicle/{vehicleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleArrivalController_forVehicle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleArrivalController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/{id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleArrivalController_clear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/{id}/repair-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleArrivalController_linkRepairOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/claims/{claimId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["VehicleArrivalController_updateClaim"];
+        trace?: never;
+    };
+    "/api/vehicle-arrival-checks/claims/{claimId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleArrivalController_recordRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
         parameters: {
             query?: never;
@@ -15881,6 +16025,8 @@ export interface components {
             phone?: string | null;
             /** @description Our customer number at this supplier (AUT-1831) */
             own_customer_number?: string | null;
+            /** @description Days until an open transport claim is followed up (AUT-4603) */
+            claim_follow_up_days?: number | null;
             contacts?: components["schemas"]["VendorContactResponseDto"][];
             iban?: string | null;
             bic?: string | null;
@@ -26044,6 +26190,50 @@ export interface components {
         ReorderVehicleMediaDto: {
             /** @description Full ordered list of photo ids belonging to this vehicle (tenant-scoped). */
             mediaIds: string[];
+        };
+        ArrivalDamageDto: {
+            place: string;
+            note?: string;
+            photo_data_url?: string;
+        };
+        CreateArrivalCheckDto: {
+            client_request_id: string;
+            /** Format: uuid */
+            vehicle_id: string;
+            /** @enum {string} */
+            origin?: "DELIVERY" | "TRADE_IN" | "TRANSFER";
+            /** Format: uuid */
+            carrier_vendor_id?: string;
+            mileage?: number;
+            key_count?: number;
+            papers_present?: boolean;
+            missing_items?: string[];
+            damages?: components["schemas"]["ArrivalDamageDto"][];
+            driver_name?: string;
+            signature_data_url?: string;
+        };
+        LinkArrivalRepairOrderDto: {
+            /** Format: uuid */
+            workshop_order_id: string;
+        };
+        UpdateTransportClaimDto: {
+            /** Format: uuid */
+            vendor_id?: string | null;
+            /** Format: date */
+            reported_on?: string | null;
+            claim_number?: string | null;
+            expected_amount?: number | null;
+            /** Format: date */
+            follow_up_on?: string | null;
+            /** @description Stored on the carrier for its later claims. */
+            carrier_follow_up_days?: number;
+            /** @enum {string} */
+            status?: "OPEN" | "CLOSED";
+        };
+        RecordClaimRefundDto: {
+            amount: number;
+            /** Format: date */
+            received_on: string;
         };
         /** @enum {string} */
         Autoscout24DmsPushActionDto: "UPSERT" | "DEACTIVATE";
@@ -48881,6 +49071,192 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_candidates: {
+        parameters: {
+            query: {
+                search: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_listClaims: {
+        parameters: {
+            query?: {
+                page?: number;
+                status?: "OPEN" | "CLOSED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_damagePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                damageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_forVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateArrivalCheckDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_linkRepairOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkArrivalRepairOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_updateClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTransportClaimDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleArrivalController_recordRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordClaimRefundDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

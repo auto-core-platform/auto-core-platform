@@ -16,6 +16,10 @@ import { VehicleSaleKaufvertragPdfService } from './kaufvertrag/kaufvertrag-pdf.
 import { AnkaufvertragArchiveService } from './ankaufvertrag/ankaufvertrag-archive.service.js';
 import { AnkaufvertragController } from './ankaufvertrag/ankaufvertrag.controller.js';
 import { AnkaufvertragService } from './ankaufvertrag/ankaufvertrag.service.js';
+import { PushModule } from '../push/push.module.js';
+import { VehicleArrivalController } from './arrival/vehicle-arrival.controller.js';
+import { VehicleArrivalService } from './arrival/vehicle-arrival.service.js';
+import { VehicleTransportClaimService } from './arrival/vehicle-transport-claim.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehicleOrderController } from './orders/vehicle-order.controller.js';
@@ -87,6 +91,7 @@ import {
     DocumentBrandingModule,
     Autoscout24DmsModule,
     CustomerConsentModule,
+    PushModule,
     InventoryModule,
   ],
   controllers: [
@@ -101,6 +106,7 @@ import {
     VehicleStockController,
     VehicleNovaStatusController,
     VehicleMediaController,
+    VehicleArrivalController,
   ],
   providers: [
     VehicleCostVisibility,
@@ -151,6 +157,8 @@ import {
     GcsVehicleMediaStorage,
     { provide: VEHICLE_MEDIA_STORAGE, useExisting: GcsVehicleMediaStorage },
     VehicleMediaService,
+    VehicleArrivalService,
+    VehicleTransportClaimService,
   ],
   exports: [
     VehicleCostVisibility,

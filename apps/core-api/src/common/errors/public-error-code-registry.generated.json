@@ -6239,6 +6239,22 @@
         "ownerCustomerId"
       ]
     },
+    "VEHICLE_ARRIVAL_CARRIER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ARRIVAL_CHECK_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ARRIVAL_REPAIR_ORDER_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ARRIVAL_VEHICLE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_BILL_ALREADY_SUPPLIER_BILL": {
       "public": true,
       "params": []
@@ -6933,6 +6949,14 @@
       "params": []
     },
     "VEHICLE_TRADE_IN_VALUE_NOT_LOWER": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRANSPORT_CLAIM_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRANSPORT_CLAIM_REFUND_EXISTS": {
       "public": true,
       "params": []
     },

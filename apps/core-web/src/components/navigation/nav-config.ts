@@ -33,7 +33,9 @@ import {
   ReceiptEuro,
   ReceiptText,
   Scale,
+  ScanLine,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   ShoppingCart,
   Store,
@@ -304,6 +306,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         isActive: (pathname) =>
           (pathname.startsWith('/vehicle-stock') &&
             !pathname.startsWith('/vehicle-stock/reports') &&
+            !pathname.startsWith(APP_ROUTE_PATHS.vehicleStockArrival) &&
+            !pathname.startsWith(APP_ROUTE_PATHS.vehicleStockTransportDamages) &&
             !pathname.startsWith('/vehicle-stock/orders')) ||
           pathname.startsWith('/vehicles/stock'),
       },
@@ -314,6 +318,22 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: CalendarClock,
         isVisible: (context) => hasPermission(context, 'vehicle_order.read'),
         isActive: prefixMatch('/vehicle-stock/orders'),
+      },
+      {
+        id: 'vehicle-arrival',
+        labelKey: 'modules.vehicleArrival',
+        to: APP_ROUTE_PATHS.vehicleStockArrival,
+        icon: ScanLine,
+        isVisible: (context) => hasPermission(context, 'vehicle_stock.update'),
+        isActive: prefixMatch(APP_ROUTE_PATHS.vehicleStockArrival),
+      },
+      {
+        id: 'transport-damages',
+        labelKey: 'modules.transportDamages',
+        to: APP_ROUTE_PATHS.vehicleStockTransportDamages,
+        icon: ShieldAlert,
+        isVisible: (context) => hasPermission(context, 'vehicle_stock.read'),
+        isActive: prefixMatch(APP_ROUTE_PATHS.vehicleStockTransportDamages),
       },
       {
         id: 'vehicle-stock-reports',

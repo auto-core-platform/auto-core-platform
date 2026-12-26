@@ -83,6 +83,8 @@ export const VehicleStockReportsPage = lazyWithRetry(() => import('@/pages/vehic
 export const loadWorkshopEstimateList = () => import('@/pages/workshop/WorkshopEstimateList')
 export const WorkshopEstimateList = lazyWithRetry(loadWorkshopEstimateList)
 export const WorkshopKpiReportsPage = lazyWithRetry(() => import('@/pages/reports/WorkshopKpiReportsPage'))
+export const ArrivalCheckPage = lazyWithRetry(() => import('@/pages/vehicle-stock/arrival/ArrivalCheckPage'))
+export const TransportDamagesPage = lazyWithRetry(() => import('@/pages/vehicle-stock/arrival/TransportDamagesPage'))
 export const VehicleStockDetail = lazyWithRetry(() => import('@/pages/vehicle-stock/VehicleStockDetail'))
 export const VehicleListingEditorPage = lazyWithRetry(
   () => import('@/pages/vehicle-stock/VehicleListingEditorPage'),

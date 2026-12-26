@@ -1,5 +1,10 @@
 import type { TFunction } from 'i18next'
 
+import {
+  createArrivalSaveActions,
+  createArrivalStatusActions,
+  createTransportClaimActions,
+} from '../vehicle-arrival-actions'
 import { listVehicleListingActions } from '../vehicle-listing-actions'
 import { createVehicleNovaDocumentAction, createVehicleNovaSaveAction } from '../vehicle-nova-actions'
 import { createVehiclePhotoActions } from '../vehicle-photo-actions'
@@ -38,6 +43,9 @@ const tFinance = ((key: string) => key) as TFunction<'finance'>
 
 export const registeredVehicleStockActions = () => [
   ...Object.values(createVehicleCostActions(tVehicleStock)),
+  ...Object.values(createArrivalSaveActions(tVehicleStock)),
+  ...Object.values(createArrivalStatusActions(tVehicleStock)),
+  ...Object.values(createTransportClaimActions(tVehicleStock)),
   createVehicleNovaDocumentAction(tVehicleStock),
   createVehicleNovaSaveAction(tVehicleStock),
   ...Object.values(createVehicleOrderListActions(tVehicleStock)),

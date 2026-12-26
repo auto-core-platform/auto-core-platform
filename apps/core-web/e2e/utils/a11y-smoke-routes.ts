@@ -433,6 +433,22 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: titleReady(),
   },
   {
+    name: 'vehicle arrival check',
+    path: A11Y_SMOKE_PATHS_BY_NAME['vehicle arrival check'],
+    mock: async (page) => {
+      await mockApi(page, '/api/vehicle-arrival-checks/candidates', []);
+    },
+    ready: titleReady(),
+  },
+  {
+    name: 'transport damages',
+    path: A11Y_SMOKE_PATHS_BY_NAME['transport damages'],
+    mock: async (page) => {
+      await mockApi(page, '/api/vehicle-arrival-checks/claims', { data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 0 } });
+    },
+    ready: titleReady(),
+  },
+  {
     name: 'vehicle order list',
     path: A11Y_SMOKE_PATHS_BY_NAME['vehicle order list'],
     mock: mockVehicleOrders,

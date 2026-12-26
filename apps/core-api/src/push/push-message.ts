@@ -60,6 +60,10 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
       title: 'autosign-Verbindung wieder aktiv',
       body: 'Die Signatur-Synchronisation läuft weiter.',
     },
+    arrivalFinding: {
+      title: 'Fahrzeug nicht auslieferbar',
+      body: 'Bei der Ankunftsprüfung gab es einen Befund.',
+    },
     test: {
       title: 'Testbenachrichtigung',
       body: 'Push ist auf diesem Gerät aktiv.',
@@ -80,6 +84,10 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
     autosignResumed: {
       title: 'autosign connection active again',
       body: 'Signature sync is running again.',
+    },
+    arrivalFinding: {
+      title: 'Car not deliverable',
+      body: 'The arrival check found a problem.',
     },
     test: {
       title: 'Test notification',
@@ -111,6 +119,8 @@ function textKey(input: PushMessageInput): string | null {
       return 'autosignPaused';
     case NotificationEventType.AUTOSIGN_CONNECTION_RESUMED:
       return 'autosignResumed';
+    case NotificationEventType.VEHICLE_ARRIVAL_FINDING:
+      return 'arrivalFinding';
     case NotificationEventType.PUSH_TEST:
       return 'test';
     default:
@@ -155,6 +165,9 @@ export function buildPushMessage(input: PushMessageInput): PushData | null {
   };
   if (PUSH_OPERATIONAL_EVENT_TYPES.includes(input.eventType)) {
     data.url = '/settings';
+  }
+  if (input.eventType === NotificationEventType.VEHICLE_ARRIVAL_FINDING) {
+    data.url = '/vehicle-stock/transport-damages';
   }
   if (input.orderId) {
     data.orderId = input.orderId;
