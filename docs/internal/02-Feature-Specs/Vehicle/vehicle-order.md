@@ -66,7 +66,7 @@ New table `vehicle_orders`, owned by tenant and site:
 | `list_price_net` | Optional |
 | `expected_purchase_price_net` | Optional, **net** |
 | `expected_tax_basis` | `VAT_SHOWN` (default) or `EU_TAX_FREE` |
-| `vendor_id`, `supplier_order_number` | Vendor required from `ORDERED`; the number is unique per vendor when set |
+| `vendor_id`, `supplier_order_number` | Vendor required from `ORDERED`; the number is unique per vendor and brand when set |
 | `customer_id`, `agreed_price_gross`, `seller_employee_id` | Customer order only. The price is required as soon as a customer is set, because a sale needs a price |
 | `contract_date` | Day on which the customer signed the binding order. The [NoVA transition rule](nova-calculator.md#which-legal-snapshot-applies) needs it; it is copied to the sale |
 | `promised_date` | Date promised to the customer |
@@ -148,7 +148,7 @@ Useful without vehicle orders, therefore the first slice.
 - "Kopieren" creates further orders with the same configuration, without customer, VIN, number, dates and documents.
 - The draft purchase stays in the stock list and shows its order number.
 
-**CSV import.** Two uses with one file: new orders, and new dates for known orders. The key is vendor plus supplier order number. A known order gets only expected date and VIN; other differences are shown and not written. A dry run comes first. The same file twice changes nothing. Ordered cars of the old system can be taken over with this file.
+**CSV import.** Two uses with one file: new orders, and new dates for known orders. The key is vendor, brand and supplier order number. A known order gets only expected date and VIN; other differences are shown and not written. A dry run comes first. The same file twice changes nothing. Ordered cars of the old system can be taken over with this file.
 
 ## Roles
 

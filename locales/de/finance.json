@@ -1325,6 +1325,8 @@
       "linkPurchaseInvoices_other": "{{count}} Eingangsrechnungen",
       "linkVehiclePurchases_one": "{{count}} Fahrzeugankauf",
       "linkVehiclePurchases_other": "{{count}} Fahrzeugankäufe",
+      "linkVehicleOrders_one": "{{count}} Fahrzeugbestellung",
+      "linkVehicleOrders_other": "{{count}} Fahrzeugbestellungen",
       "linkVendorArticles_one": "{{count}} Artikelzuordnung",
       "linkVendorArticles_other": "{{count}} Artikelzuordnungen",
       "deleteBlockedLinks": "Löschen nicht möglich: {{links}}. Erst Verknüpfungen lösen.",

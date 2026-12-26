@@ -1020,5 +1020,118 @@
       "keyCount": "Number of keys is missing",
       "mileage": "Mileage is missing"
     }
+  },
+  "orders": {
+    "title": "Vehicle orders",
+    "createTitle": "New order",
+    "create": "New order",
+    "back": "Back to orders",
+    "markOrdered": "Ordered",
+    "copy": "Copy",
+    "copied": "Copy {{number}} created",
+    "cancel": "Cancel order",
+    "keep": "Back",
+    "retry": "Retry",
+    "search": "Number, car, supplier",
+    "empty": "No orders",
+    "loadFailed": "Orders could not be loaded",
+    "saveFailed": "Saving failed",
+    "viewLabel": "View",
+    "noDate": "No date",
+    "forStock": "Stock",
+    "atRisk": "At risk",
+    "vendorMissing": "Choose a supplier first",
+    "cancelledBecause": "Cancelled: {{reason}}",
+    "views": {
+      "open": "Open",
+      "overdue": "Overdue",
+      "arrives_this_month": "This month",
+      "cancelled": "Cancelled",
+      "all": "All"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "ORDERED": "Ordered",
+      "VIN_ASSIGNED": "VIN assigned",
+      "RECEIVED": "Received",
+      "CANCELLED": "Cancelled"
+    },
+    "overdue": {
+      "EXPECTED": "Supplier date overdue",
+      "PROMISED": "Promise overdue"
+    },
+    "save": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "error": "Not saved",
+      "incomplete": "Not saved: check the fields"
+    },
+    "columns": {
+      "number": "Number",
+      "car": "Car",
+      "customer": "Customer",
+      "vendor": "Supplier",
+      "supplierNumber": "Supplier no.",
+      "promised": "Promised",
+      "expected": "Expected",
+      "status": "Status"
+    },
+    "sections": {
+      "car": "Car",
+      "supplier": "Supplier",
+      "dates": "Dates"
+    },
+    "fields": {
+      "make": "Make",
+      "model": "Model",
+      "variant": "Variant",
+      "color": "Colour",
+      "interior": "Interior",
+      "modelYear": "Model year",
+      "role": "Kind",
+      "listPrice": "List price net",
+      "vendor": "Supplier",
+      "supplierNumber": "Supplier order number",
+      "expectedPrice": "Expected purchase net",
+      "taxBasis": "Purchase tax"
+    },
+    "roles": {
+      "NEW": "New",
+      "DEMO": "Demo"
+    },
+    "taxBasis": {
+      "VAT_SHOWN": "VAT shown",
+      "EU_TAX_FREE": "EU tax free"
+    },
+    "options": {
+      "title": "Options",
+      "empty": "No options yet",
+      "add": "Add line",
+      "codeShort": "Code",
+      "textShort": "Description",
+      "priceShort": "Net",
+      "code": "Code line {{number}}",
+      "text": "Description line {{number}}",
+      "price": "List price net line {{number}}",
+      "remove": "Remove line {{number}}"
+    },
+    "dates": {
+      "PROMISED": "Promised",
+      "EXPECTED": "Expected",
+      "change": "Change",
+      "date": "Date",
+      "reason": "Reason",
+      "save": "Save date",
+      "dateMissing": "Date is missing",
+      "reasonMissing": "Reason is missing",
+      "noHistory": "No changes yet",
+      "afterSave": "Dates after the first save"
+    },
+    "cancelDialog": {
+      "title": "Cancel order",
+      "reason": "Reason",
+      "submit": "Cancel for good",
+      "description": "Cancelling is final."
+    }
   }
 }
