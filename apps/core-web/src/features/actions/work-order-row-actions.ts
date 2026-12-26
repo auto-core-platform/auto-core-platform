@@ -67,6 +67,8 @@ export type WorkshopOrderListRow = {
   pickupPromisedAt?: string | null
   /** What the order hangs on and since when (AUT-4022). */
   blocker?: WorkshopOrder['blocker']
+  /** AUT-4582: a manufacturer approval of the order is past its last valid day. */
+  warrantyApprovalExpired?: boolean
   /** Task states that block the order: shown next to the order status (AUT-2034). */
   waitingStates?: WorkshopWaitingState[]
   mechanicId?: string | null

@@ -22,6 +22,42 @@ import type { OperationTable } from './operation-types.js';
  * and offers no order action. Giving ACCOUNTING read access (invoice matching) needs a change here first.
  */
 export const PROCUREMENT_OPERATIONS: OperationTable = {
+  // AUT-4593: parts on order that are no longer needed.
+  'PartCancellationController.list': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PartCancellationController.onOrder': op(
+    'parts.requisition.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PartCancellationController.wish': op(
+    'parts.requisition.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PartCancellationController.requestDraft': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PartCancellationController.request': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PartCancellationController.answer': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PartCancellationController.decide': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
   'PurchaseController.createPurchaseOrder': op(
     'purchase.order.create',
     BACK_OFFICE,

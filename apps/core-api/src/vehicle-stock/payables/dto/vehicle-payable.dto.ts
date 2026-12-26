@@ -12,7 +12,10 @@ import {
   MinLength,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { VehiclePurchasePaymentMethod } from '@prisma/client';
+import {
+  VehiclePurchaseBillDecision,
+  VehiclePurchasePaymentMethod,
+} from '@prisma/client';
 import { PaginationMetaDto } from '../../../common/dto/paginated-response.dto.js';
 import { VEHICLE_PAYABLE_STATUSES } from '../vehicle-payable.helpers.js';
 
@@ -152,6 +155,27 @@ export class VehiclePayableLoanDto {
   amount!: string | null;
 }
 
+export class VehiclePayableBillDto {
+  @ApiProperty() invoice_number!: string;
+  @ApiProperty({ type: String, format: 'date' }) invoice_date!: string;
+  @ApiProperty({ description: 'Decimal string' }) gross!: string;
+  @ApiProperty({
+    description: 'Decimal string: bill minus the received price',
+  })
+  difference!: string;
+  @ApiProperty({ enum: VehiclePurchaseBillDecision }) decision!: string;
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'Day the difference was booked; later than the bill in a locked month',
+  })
+  booking_date!: string | null;
+  @ApiProperty({ description: 'Sold under the margin scheme before the bill' })
+  tax_check_required!: boolean;
+}
+
 export class VehiclePayableDetailDto extends VehiclePayableRowDto {
   @ApiProperty({ type: [VehiclePayablePaymentDto] })
   payments!: VehiclePayablePaymentDto[];
@@ -164,6 +188,22 @@ export class VehiclePayableDetailDto extends VehiclePayableRowDto {
 
   @ApiProperty({ type: VehiclePayableContractDto, nullable: true })
   contract!: VehiclePayableContractDto | null;
+
+  @ApiProperty({ type: VehiclePayableBillDto, nullable: true })
+  bill!: VehiclePayableBillDto | null;
+
+  @ApiProperty({
+    description: 'The car takes a supplier bill and has none yet',
+  })
+  can_enter_bill!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'VAT contained in the received price while a bill can be entered (decimal string)',
+  })
+  included_vat!: string | null;
 
   @ApiProperty({
     type: VehiclePayableLoanDto,

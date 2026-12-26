@@ -1,0 +1,124 @@
+import { useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import type { CreateWarrantyApprovalPayload, WarrantyApproval, WarrantyClaimType } from '@/api/types'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DateField, guardDateSubmit } from '@/components/ui/date-field'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { MoneyInput } from '@/components/ui/money-input'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { Textarea } from '@/components/ui/textarea'
+import { formatEur, TEXTAREA_CLASS_NAME } from '../warranty-claims/warranty-claim-form'
+import { WarrantyClaimTypeField } from '../warranty-claims/WarrantyClaimTypeField'
+import { ApprovalDialogFooter } from './ApprovalDialogFooter'
+import { askGap, askPayload, type ApprovalLineOption } from './approval-form'
+
+type AskApprovalDialogProps = {
+  lines: ApprovalLineOption[]
+  /** The request this one asks a higher amount for; its type, reason and covered lines are taken over. */
+  previous: WarrantyApproval | null
+  isSubmitting: boolean
+  onClose: () => void
+  onCreate: (payload: CreateWarrantyApprovalPayload) => void
+}
+
+const REASON_ID = 'approval-ask-reason'
+
+/** Mounted per opening, so every opening starts fresh. */
+export function AskApprovalDialog({ lines, previous, isSubmitting, onClose, onCreate }: AskApprovalDialogProps) {
+  const { t } = useTranslation('workshop')
+  const [type, setType] = useState<WarrantyClaimType>(previous?.type ?? 'KULANZ')
+  const [reason, setReason] = useState(previous?.reason ?? '')
+  // Includes the work added since, which is usually why more is asked.
+  const [selected, setSelected] = useState<string[]>(() => previous?.coveredLineIds ?? [])
+  const [amount, setAmount] = useState('')
+  const [askedOn, setAskedOn] = useState('')
+
+  const draft = { type, reason, lineItemIds: lines.map((line) => line.id).filter((id) => selected.includes(id)), amount, askedOn }
+  const gap = askGap(draft)
+  const blocked = gap ? t(`warranty.approval.ask.${gap}`) : undefined
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (blocked || isSubmitting) return
+    onCreate(askPayload(draft, previous))
+  }
+
+  return (
+    <Dialog open onOpenChange={(next) => !next && !isSubmitting && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <form onSubmit={guardDateSubmit(submit)} className="space-y-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>
+              {previous ? t('warranty.approval.ask.moreTitle') : t('warranty.approval.ask.title')}
+            </DialogTitle>
+          </DialogHeader>
+          <WarrantyClaimTypeField
+            id="approval-type"
+            label={t('warrantyClaimsPage.dialog.type')}
+            ariaLabel={t('warrantyClaimsPage.dialog.typeAria')}
+            value={type}
+            onChange={setType}
+            required
+          />
+          <div className="space-y-1.5">
+            <Label htmlFor="approval-reason" className={REQUIRED_LABEL_CLASS}>
+              {t('warranty.approval.ask.reason')}
+            </Label>
+            <Textarea
+              id="approval-reason"
+              className={TEXTAREA_CLASS_NAME}
+              value={reason}
+              maxLength={4000}
+              aria-required="true"
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </div>
+          <fieldset className="space-y-1">
+            <legend className={`text-sm font-medium ${REQUIRED_LABEL_CLASS}`}>
+              {t('warranty.approval.ask.lines')}
+            </legend>
+            {lines.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('warranty.approval.ask.noLines')}</p>
+            ) : null}
+            {lines.map((line) => (
+              <label key={line.id} className="flex min-h-11 items-center gap-3 text-sm">
+                <Checkbox
+                  checked={selected.includes(line.id)}
+                  onCheckedChange={(value) =>
+                    setSelected((current) =>
+                      value === true ? [...current, line.id] : current.filter((id) => id !== line.id),
+                    )
+                  }
+                />
+                <span className="flex-1">{line.label}</span>
+                <span className="tabular-nums">{formatEur(line.netAmount)}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="space-y-1.5">
+            <Label htmlFor="approval-amount">{t('warranty.approval.ask.amount')}</Label>
+            <MoneyInput
+              id="approval-amount"
+              value={amount}
+              onValueChange={(text) => setAmount(text)}
+              placeholder={t('warranty.approval.ask.amountPlaceholder')}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="approval-asked-on">{t('warranty.approval.ask.askedOn')}</Label>
+            <DateField id="approval-asked-on" value={askedOn} onChange={setAskedOn} />
+          </div>
+          <ApprovalDialogFooter
+            reasonId={REASON_ID}
+            blocked={blocked}
+            isSubmitting={isSubmitting}
+            saveLabel={t('warranty.approval.ask.save')}
+            onClose={onClose}
+          />
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

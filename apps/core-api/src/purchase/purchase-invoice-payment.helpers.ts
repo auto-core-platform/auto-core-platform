@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { omitDocumentStorage } from './purchase-invoice-document.helpers.js';
 import { isISO8601 } from 'class-validator';
 import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 import {
@@ -18,6 +19,7 @@ export const PURCHASE_PAYMENT_ERROR_CODES = {
   NOT_FOUND: 'PURCHASE_PAYMENT_NOT_FOUND',
   ALREADY_CANCELLED: 'PURCHASE_PAYMENT_ALREADY_CANCELLED',
   DATE_INVALID: 'PURCHASE_PAYMENT_DATE_INVALID',
+  CANCEL_DATE_INVALID: 'PURCHASE_PAYMENT_CANCEL_DATE_INVALID',
   CANCEL_REASON_REQUIRED: 'PURCHASE_PAYMENT_CANCEL_REASON_REQUIRED',
   SKONTO_NOT_ALLOWED: 'PURCHASE_PAYMENT_SKONTO_NOT_ALLOWED',
   SKONTO_NOTE_REQUIRED: 'PURCHASE_PAYMENT_SKONTO_NOTE_REQUIRED',
@@ -299,7 +301,8 @@ export function resolvePaymentInput(
       'The payment date is invalid.',
     );
   }
-  const paidAt = toPaymentDate(dto.paidAt, now);
+  // Without a date it is today in the company's time zone, which is always open (AUT-4614).
+  const paidAt = toPaymentDate(dto.paidAt ?? calendarDateInTimeZone(now), now);
   if (Number.isNaN(paidAt.getTime())) {
     reject(
       PURCHASE_PAYMENT_ERROR_CODES.DATE_INVALID,
@@ -321,4 +324,32 @@ export function resolvePaymentInput(
     );
   }
   return { amount, discount, paidAt };
+}
+
+/**
+ * Day of a cancellation (AUT-4614): today in the company's time zone unless given, never in the future and not
+ * before the payment. `cancelledAt` is the instant to store; a past day is stored at noon UTC to stay on that day.
+ */
+export function resolveCancellation(
+  cancelledOn: string | undefined,
+  paidAt: Date,
+  now: Date,
+): { day: Date; cancelledAt: Date } {
+  const invalid = (): never =>
+    reject(
+      PURCHASE_PAYMENT_ERROR_CODES.CANCEL_DATE_INVALID,
+      'The cancellation day is invalid, in the future or before the payment day.',
+    );
+  if (cancelledOn !== undefined && !isFullIsoDay(cancelledOn)) invalid();
+  const today = calendarDateInTimeZone(now);
+  const iso = cancelledOn?.slice(0, 10) ?? today;
+  const day = toPaymentDate(iso, now);
+  const paidDay = paidAt.toISOString().slice(0, 10);
+  // A payment may carry tomorrow's date (client slack); it can still be cancelled today.
+  const earliest = paidDay < today ? paidDay : today;
+  if (Number.isNaN(day.getTime()) || iso > today || iso < earliest) invalid();
+  return {
+    day,
+    cancelledAt: iso === today ? now : new Date(`${iso}T12:00:00.000Z`),
+  };
 }

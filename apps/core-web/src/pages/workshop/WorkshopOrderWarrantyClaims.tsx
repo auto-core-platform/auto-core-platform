@@ -5,6 +5,7 @@ import type { WarrantyClaimStatus } from "@/api/types";
 import { useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
 import { useWorkshopOrder } from "@/api/workshop";
 import { useActionAccess } from "@/features/actions/use-action-access";
+import { ApprovalsSection } from "@/features/workshop/warranty-approvals/ApprovalsSection";
 import { CreateWarrantyClaimDialog } from "@/features/workshop/warranty-claims/CreateWarrantyClaimDialog";
 import { useCreateWarrantyClaimFlow } from "@/features/workshop/warranty-claims/use-create-warranty-claim-flow";
 import { CreateWarrantyClaimButton } from "@/features/workshop/warranty-claims/CreateWarrantyClaimButton";
@@ -66,9 +67,8 @@ export function WorkshopOrderWarrantyClaims() {
     );
   };
 
-  const createFlow = useCreateWarrantyClaimFlow(id, (claimId) =>
-    updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: claimId }),
-  );
+  const showClaim = (claimId: string) => updateSearchParams({ [STATUS_PARAM]: null, [CLAIM_PARAM]: claimId });
+  const createFlow = useCreateWarrantyClaimFlow(id, showClaim);
 
   const access = useActionAccess();
 
@@ -121,6 +121,8 @@ export function WorkshopOrderWarrantyClaims() {
           />
         }
       />
+
+      <ApprovalsSection order={order} access={access} onClaimCreated={showClaim} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-1">

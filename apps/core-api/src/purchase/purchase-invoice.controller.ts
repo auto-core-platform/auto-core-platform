@@ -419,7 +419,12 @@ export class PurchaseInvoiceController {
     @Param('paymentId') paymentId: string,
     @Body() dto: CancelPurchaseInvoicePaymentDto,
   ) {
-    return this.service.cancelPayment(id, paymentId, dto.reason);
+    return this.service.cancelPayment(
+      id,
+      paymentId,
+      dto.reason,
+      dto.cancelledOn,
+    );
   }
 
   @Delete(':id')

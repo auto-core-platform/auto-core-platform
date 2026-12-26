@@ -53,6 +53,8 @@ vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
   ),
 }))
 vi.mock('@/api/vendors')
+// The parts to cancel have their own tests (features/part-cancellations).
+vi.mock('@/features/part-cancellations/PartCancellationsCard', () => ({ PartCancellationsCard: () => null }))
 // The customer sections have their own tests (features/counter-parts).
 vi.mock('@/features/counter-parts/CounterDemandSections', () => ({
   CounterDemandSection: () => null,

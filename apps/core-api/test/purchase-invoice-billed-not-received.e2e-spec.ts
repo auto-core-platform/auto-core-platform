@@ -306,6 +306,37 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     expect(await unbilled(itemId)).toBeUndefined();
   });
 
+  it('WHEN the supplier confirms the cancellation of billed, missing goods THEN a complaint must be chosen', async () => {
+    const { orderId, itemId } = await orderTenFilters();
+    await receive(orderId, itemId, 6);
+    const billId = await draftBill(itemId, 10);
+    await post(billId, {
+      differences: [
+        { purchaseOrderItemId: itemId, shortageChoice: 'GOODS_FOLLOW' },
+      ],
+    }).expect(200);
+    const cancellation = (step: string, body: object) =>
+      auth(api().post(`/api/part-cancellations/${itemId}/${step}`)).send(body);
+    await cancellation('request', {
+      channel: 'PHONE',
+      contactName: 'Frau Huber',
+    }).expect(204);
+
+    const refused = await cancellation('answer', {
+      answer: 'CONFIRMED',
+    }).expect(409);
+    expect(refused.body.code).toBe('PURCHASE_ORDER_BILLED_NOT_RECEIVED');
+
+    await cancellation('answer', {
+      answer: 'CONFIRMED',
+      complaintForBilledGoods: true,
+    }).expect(204);
+
+    const bill = await readBill(billId);
+    expect(bill.expected_credit_open).toBe('48.00');
+    expect(bill.lines[0].missing_quantity).toBe('0');
+  });
+
   it('WHEN the order with billed, missing goods is cancelled THEN a complaint must be chosen', async () => {
     const { orderId, itemId } = await orderTenFilters();
     await receive(orderId, itemId, 6);

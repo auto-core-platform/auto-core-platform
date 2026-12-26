@@ -882,12 +882,20 @@ export class PurchaseInvoiceService {
     id: string,
     paymentId: string,
     reason: string | undefined,
+    cancelledOn?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const userId = (
       await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
     )?.id;
-    await this.paymentService.cancel(tenantId, userId, id, paymentId, reason);
+    await this.paymentService.cancel(
+      tenantId,
+      userId,
+      id,
+      paymentId,
+      reason,
+      cancelledOn,
+    );
     return this.afterPaymentChange(tenantId, id);
   }
 

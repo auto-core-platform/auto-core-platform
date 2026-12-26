@@ -12,6 +12,13 @@ const tle = deWorkshop.taskLineEditor
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
 vi.mock('@/api/standard-fees')
+// Removing a part that is on order has its own tests (features/part-cancellations).
+vi.mock('./useOnOrderPartLineRemoval', () => ({
+  useOnOrderPartLineRemoval: () => ({
+    remove: (_lineId: string, proceed: () => void) => proceed(),
+    dialog: { parts: [], wish: 'CANCEL', onWishChange: () => {}, onClose: () => {}, onConfirm: () => {} },
+  }),
+}))
 
 const unrelated = {
   id: 'op-1', code: 'AW-9', description: 'Klimaservice', hourlyRate: 142, standardHours: 1, timeSource: 'OPERATION',

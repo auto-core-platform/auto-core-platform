@@ -1221,3 +1221,91 @@ test('AUT-2781: "Nach Marke" keeps one card per vehicle make', async ({ page }, 
   await testInfo.attach('shortages-by-make-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
+
+test('AUT-4593: a part of a cancelled job is listed and its cancellation requested on a phone', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  const posts: unknown[] = []
+  const entry = {
+    purchaseOrderItemId: 'item-1',
+    purchaseOrderId: 'po-shortage',
+    purchaseOrderNumber: 'PO-2026-0042',
+    vendorName: 'Teile Nord',
+    sku: 'BP-1',
+    partName: 'Bremsbeläge vorne',
+    quantity: '1',
+    unit: 'pcs',
+    state: 'OPEN',
+    sent: true,
+    abandoned: true,
+    origin: { type: 'WORKSHOP', id: 'wo-3', number: 'WO-2026-0003' },
+    wish: 'CANCEL',
+    expectedDate: null,
+    channel: null,
+    contactName: null,
+    requestedAt: null,
+    costAmount: null,
+    costNote: null,
+  }
+  // A second part whose cancellation is already with the supplier: it waits for the answer.
+  const requested = {
+    ...entry,
+    purchaseOrderItemId: 'item-2',
+    sku: 'OF-1',
+    partName: 'Ölfilter',
+    state: 'REQUESTED',
+    wish: null,
+    channel: 'PHONE',
+    contactName: 'Frau Huber',
+  }
+  await mockQueue(page, [])
+  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations'), (route) => route.fulfill(json([entry, requested])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/item-1/request-draft'), (route) =>
+    route.fulfill(
+      json({
+        channel: 'EMAIL',
+        recipientEmail: 'teile@nord.example',
+        text: 'Storno BP-1',
+        waitingJobs: [{ workshopTaskLineItemId: 'line-9', orderNumber: 'WO-2026-0009' }],
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/part-cancellations/item-1/request'), async (route) => {
+    posts.push(route.request().postDataJSON())
+    await route.fulfill(json({}, 201))
+  })
+  await page.setViewportSize(PHONE)
+
+  await page.goto('/purchase-orders/shortages')
+  const card = page.getByTestId('part-cancellations')
+  await expect(card).toContainText('WO-2026-0003')
+  await expectNoPageScroll(page)
+  await testInfo.attach('part-cancellations-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+  const dialog = page.getByRole('dialog')
+  await card.getByRole('button', { name: DE_FINANCE.partCancellation.reassign }).click()
+  await expect(dialog).toContainText('WO-2026-0009')
+  await testInfo.attach('part-cancellation-waiting-jobs-de-375', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  await card.getByRole('button', { name: DE_FINANCE.partCancellation.confirmed }).click()
+  await expect(dialog.getByRole('textbox', { name: DE_FINANCE.partCancellation.cost })).toBeVisible()
+  await testInfo.attach('part-cancellation-answer-de-375', {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+
+  await card.getByRole('button', { name: DE_FINANCE.partCancellation.request }).click()
+  await expect(dialog.getByRole('textbox')).toHaveValue('teile@nord.example')
+  await testInfo.attach('part-cancellation-request-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await dialog.getByRole('button', { name: DE_FINANCE.partCancellation.send }).click()
+  await expect(dialog).toBeHidden()
+  expect(posts).toEqual([{ channel: 'EMAIL', language: 'de', recipientEmail: 'teile@nord.example' }])
+  expect(errors).toEqual([])
+})

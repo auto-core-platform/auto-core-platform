@@ -21,8 +21,11 @@ import {
   settledAmount,
   skontoViolatesTerms,
   maxSkonto,
+  resolveCancellation,
 } from './purchase-invoice-payment.helpers.js';
 import { releaseSettledGoods } from './purchase-billed-goods.release.js';
+import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
+import { assertBillPeriodOpen } from './purchase-invoice-period.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
 
 function fail(code: string, message: string): never {
@@ -46,6 +49,8 @@ export class PurchaseInvoicePaymentService {
     now: Date = new Date(),
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      // Finance settings before the bill row, like posting and the bank matching.
+      await lockFinanceSettings(tx, tenantId);
       await this.lockPostedInvoice(tx, tenantId, invoiceId, now);
 
       const invoice = await tx.purchaseInvoice.findFirstOrThrow({
@@ -59,6 +64,7 @@ export class PurchaseInvoicePaymentService {
         open,
         now,
       );
+      await assertBillPeriodOpen(tx, tenantId, invoiceId, paidAt);
       const note = dto.note?.trim() || null;
       const earlierDiscount = invoice.payments
         .filter((p) => !p.cancelled_at)
@@ -201,10 +207,12 @@ export class PurchaseInvoicePaymentService {
     invoiceId: string,
     paymentId: string,
     reason: string | undefined,
+    cancelledOn?: string,
     now: Date = new Date(),
   ): Promise<void> {
     const trimmedReason = requireCancelReason(reason);
     await this.prisma.$transaction(async (tx) => {
+      await lockFinanceSettings(tx, tenantId);
       // Same invoice lock as record(): a concurrent record() must see this cancel before it settles the bill.
       await tx.purchaseInvoice.updateMany({
         where: { id: invoiceId, tenant_id: tenantId },
@@ -227,10 +235,18 @@ export class PurchaseInvoicePaymentService {
         fail(CODES.ALREADY_CANCELLED, 'The payment is already cancelled.');
       }
 
+      // AUT-4614: the cancellation has its own day, so a payment of a locked month can still be corrected.
+      const cancellation = resolveCancellation(
+        cancelledOn,
+        payment.paid_at,
+        now,
+      );
+      await assertBillPeriodOpen(tx, tenantId, invoiceId, cancellation.day);
+
       const claimed = await tx.purchaseInvoicePayment.updateMany({
         where: { id: paymentId, tenant_id: tenantId, cancelled_at: null },
         data: {
-          cancelled_at: now,
+          cancelled_at: cancellation.cancelledAt,
           cancelled_by_user_id: userId ?? null,
           cancel_reason: trimmedReason,
         },

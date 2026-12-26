@@ -1236,6 +1236,7 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         'pay-1',
         'Fehlbuchung',
+        undefined,
       );
       // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();

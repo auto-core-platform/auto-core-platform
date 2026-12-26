@@ -286,10 +286,10 @@ export function useCancelPurchaseInvoicePayment() {
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'cancel-payment'],
         ...invoiceMutationOptions(queryClient,
-        ({ id, paymentId, reason }: { id: string; paymentId: string; reason: string }) =>
+        ({ id, paymentId, ...body }: { id: string; paymentId: string; reason: string; cancelledOn?: string }) =>
             patchInvoiceJson(
                 `/api/purchase-invoices/${id}/payments/${paymentId}/cancel`,
-                { reason },
+                body,
                 i18n.t('finance:purchaseBills.payment.cancelFailed'),
             ),
         ),
