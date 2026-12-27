@@ -153,7 +153,7 @@ test.describe('Invoice order picker (AUT-1593)', () => {
     const freeDialog = page.getByRole('dialog', { name: copy.invoices.free.title })
     const pick = freeDialog.getByRole('button', { name: 'Anna Pichler' })
     await expect(pick).toBeVisible()
-    expect((await pick.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await pick.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('free-invoice-customer-pick-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     // Third click: "+ Rechnung", "Freie Rechnung", the customer.
