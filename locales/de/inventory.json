@@ -924,7 +924,11 @@
         "reportedMissing": "Als nicht angekommen gemeldet",
         "found": "Zurück ins Regal gebucht",
         "writtenOff": "Verlust ausgebucht",
-        "returnAccepted": "Rückware angenommen"
+        "returnAccepted": "Rückware angenommen",
+        "notReserved": {
+          "CANCELLED": "Nichts reserviert: Auftrag {{order}} ist storniert.",
+          "INVOICED": "Nichts reserviert: Auftrag {{order}} ist verrechnet."
+        }
       },
       "availability": {
         "binsLabel": "Verfügbar je Lagerplatz",

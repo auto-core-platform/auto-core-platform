@@ -24,6 +24,8 @@ export const ORDER_REFUSALS = {
   ADD_SALES_ARTICLE: ['A20709', 'Parts cannot be added to a sales order.'],
   SALES_SHORT: ['A20710', 'Not enough free stock to pick this quantity.'],
   SALES_CANCELLED: ['A20712', 'The sales order is cancelled.'],
+  SALES_DRAFT: ['A20714', 'The sales order is still a draft.'],
+  SALES_INVOICED: ['A20715', 'The sales order is already invoiced.'],
   CREDIT_LIMIT: [
     'A20713',
     'Credit limit exceeded. Complete the order in the web app.',

@@ -6,7 +6,7 @@ const none = () => ({
 });
 
 describe('SiteDeactivationGuardService', () => {
-  it('does not count cancelled sales orders as open work (AUT-3360)', async () => {
+  it('does not count cancelled sales orders or rejected quotes as open work (AUT-3360, AUT-3370)', async () => {
     const client = {
       inventoryStock: none(),
       stockTransfer: none(),
@@ -28,7 +28,7 @@ describe('SiteDeactivationGuardService', () => {
       where: {
         tenant_id: 'tenant-1',
         site_id: 'site-1',
-        status: { notIn: ['INVOICED', 'CANCELLED'] },
+        status: { notIn: ['INVOICED', 'CANCELLED', 'QUOTE_REJECTED'] },
       },
     });
   });

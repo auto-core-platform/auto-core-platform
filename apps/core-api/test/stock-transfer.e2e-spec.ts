@@ -2226,6 +2226,206 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
     });
   });
 
+  describe('reservation for the workshop order (AUT-3546)', () => {
+    async function seedOrder(
+      needed: number,
+      status: 'IN_PROGRESS' | 'CANCELLED' | 'INVOICED' = 'IN_PROGRESS',
+    ) {
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const vehicle = await db.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          make: 'Toyota',
+          model: 'Corolla',
+          year: 2020,
+        },
+      });
+      const order = await db.workshopOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          order_number: `AUT3546-${randomUUID()}`,
+          site_id: grzSiteId,
+          vehicle_id: vehicle.id,
+          status,
+          odometer: 1000,
+          fuel_level: 50,
+        },
+      });
+      const task = await db.workshopTask.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: order.id,
+          title: 'Brakes',
+        },
+      });
+      await db.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          workshop_task_id: task.id,
+          type: 'PART',
+          part_execution_status: 'PENDING_PICK',
+          item_no: 'AUT3546',
+          description: 'Brake pad set',
+          quantity: needed,
+          unit_price: 10,
+          catalog_item_id: catalogItemId,
+        },
+      });
+      return order;
+    }
+
+    async function shipForOrder(workshopOrderId: string, qty: number) {
+      const created = await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        workshopOrderId,
+        lines: [
+          { catalogItemId, requestedQty: qty, sourceLocationId: mainBinId },
+        ],
+      }).expect(201);
+      const transferId: string = created.body.id;
+      const lineId: string = created.body.lines[0].id;
+      await postAction(transferId, 'approve', { expectedVersion: 1 }).expect(
+        201,
+      );
+      await postAction(transferId, 'ship', {
+        expectedVersion: 2,
+        lines: [{ id: lineId }],
+      }).expect(201);
+      return { transferId, lineId };
+    }
+
+    function receive(
+      shipment: { transferId: string; lineId: string },
+      qty: number,
+    ) {
+      return receiveLine({
+        ...shipment,
+        destLocationId: grzBinId,
+        qty,
+        idempotencyKey: `aut3546-${shipment.transferId}`,
+      });
+    }
+
+    async function reservedAtGraz() {
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const stock = await db.inventoryStock.findFirstOrThrow({
+        where: { catalog_item_id: catalogItemId, location_id: grzBinId },
+      });
+      const reservations = await db.partsReservation.findMany({
+        where: { tenant_id: tenant.tenantId, location_id: grzBinId },
+      });
+      return {
+        onHand: Number(stock.quantity_on_hand),
+        reserved: Number(stock.quantity_reserved),
+        slices: reservations.map((row) => Number(row.quantity)),
+      };
+    }
+
+    it('WHEN the part is received THEN only the missing quantity is reserved for the order and the rest stays free', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(2);
+      const shipment = await shipForOrder(order.id, 3);
+
+      const res = await receive(shipment, 3).expect(200);
+
+      expect(res.body.jobReservation).toEqual({
+        workshopOrderId: order.id,
+        workshopOrderNumber: order.order_number,
+        reservedQty: '2',
+        skipped: null,
+      });
+      expect(await reservedAtGraz()).toEqual({
+        onHand: 3,
+        reserved: 2,
+        slices: [2],
+      });
+      // A replay answers the same and reserves nothing twice.
+      const replay = await receive(shipment, 3).expect(200);
+      expect(replay.body.jobReservation).toEqual(res.body.jobReservation);
+      expect((await reservedAtGraz()).reserved).toBe(2);
+    });
+
+    it('WHEN the order needs a fraction of a piece THEN the receipt succeeds and only whole pieces are reserved', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(1.5);
+      const shipment = await shipForOrder(order.id, 2);
+
+      const res = await receive(shipment, 2).expect(200);
+
+      expect(res.body.jobReservation).toMatchObject({ reservedQty: '1' });
+      expect(await reservedAtGraz()).toEqual({
+        onHand: 2,
+        reserved: 1,
+        slices: [1],
+      });
+    });
+
+    it.each(['CANCELLED', 'INVOICED'] as const)(
+      'WHEN the order is %s at receive THEN nothing is reserved and the answer says so',
+      async (status) => {
+        await seedBinStock(mainSiteId, mainBinId, 5);
+        const order = await seedOrder(2, status);
+        const shipment = await shipForOrder(order.id, 2);
+
+        const res = await receive(shipment, 2).expect(200);
+
+        expect(res.body.jobReservation).toMatchObject({
+          reservedQty: '0',
+          skipped: status,
+        });
+        expect(await reservedAtGraz()).toEqual({
+          onHand: 2,
+          reserved: 0,
+          slices: [],
+        });
+      },
+    );
+
+    it('WHEN two transfers for one order are received at the same time THEN the shortage is reserved once', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(2);
+      const first = await shipForOrder(order.id, 2);
+      const second = await shipForOrder(order.id, 2);
+
+      const results = await Promise.all([
+        receive(first, 2),
+        receive(second, 2),
+      ]);
+
+      expect(results.map((res) => res.status)).toEqual([200, 200]);
+      expect(
+        results.map((res) => res.body.jobReservation.reservedQty).sort(),
+      ).toEqual(['0', '2']);
+      expect(await reservedAtGraz()).toEqual({
+        onHand: 4,
+        reserved: 2,
+        slices: [2],
+      });
+    });
+
+    it('WHEN the list is filtered by workshop order THEN only the transfers of that order come back', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(1);
+      const { transferId } = await shipForOrder(order.id, 1);
+      await postTransfer({
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 1 }],
+      }).expect(201);
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/stock-transfers?workshopOrderId=${order.id}`)
+        .set('Authorization', `Bearer ${token()}`)
+        .expect(200);
+
+      expect(res.body.map((row: { id: string }) => row.id)).toEqual([
+        transferId,
+      ]);
+      expect(res.body[0].jobReservation).toBeNull();
+    });
+  });
+
   describe('edit a request and ship part of it (AUT-3553)', () => {
     function patchTransfer(
       transferId: string,
@@ -2251,9 +2451,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         fromSiteId: mainSiteId,
         toSiteId: grzSiteId,
         note: 'old note',
-        lines: [
-          { catalogItemId, requestedQty, sourceLocationId: mainBinId },
-        ],
+        lines: [{ catalogItemId, requestedQty, sourceLocationId: mainBinId }],
       }).expect(201);
       return res.body as { id: string; lines: Array<{ id: string }> };
     }
@@ -2425,9 +2623,7 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
 
       await postAction(followUp.body.id, 'ship', {
         expectedVersion: 1,
-        lines: [
-          { id: followUp.body.lines[0].id, sourceLocationId: mainBinId },
-        ],
+        lines: [{ id: followUp.body.lines[0].id, sourceLocationId: mainBinId }],
       }).expect(201);
       expect(await onHandAt(mainBinId)).toBe(5);
     });

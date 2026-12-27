@@ -33,6 +33,8 @@
       "A20710": "Not enough free stock for this quantity.",
       "A20712": "The sales order is cancelled.",
       "A20713": "Credit limit exceeded. Complete the order in the web app.",
+      "A20714": "The order is still a draft. Please confirm it first.",
+      "A20715": "The order is already invoiced.",
       "A10502": "The count is not a valid number.",
       "A10302": "The quantity is not a valid number.",
       "A20302": "More than ordered cannot be accepted.",

@@ -924,7 +924,11 @@
         "reportedMissing": "Reported as not arrived",
         "found": "Booked back to the shelf",
         "writtenOff": "Loss written off",
-        "returnAccepted": "Return accepted"
+        "returnAccepted": "Return accepted",
+        "notReserved": {
+          "CANCELLED": "Nothing reserved: order {{order}} is cancelled.",
+          "INVOICED": "Nothing reserved: order {{order}} is invoiced."
+        }
       },
       "availability": {
         "binsLabel": "Available per bin",

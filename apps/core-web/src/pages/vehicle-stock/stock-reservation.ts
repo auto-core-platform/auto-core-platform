@@ -1,6 +1,7 @@
 import { addDays, format } from 'date-fns'
 
 import { getErrorBody, getErrorCode } from '@/lib/error-utils'
+import { viennaToday } from '@/lib/remaining-days'
 import type {
   DepositMethod,
   DepositResolution,
@@ -20,6 +21,17 @@ export function reservationDay(until: string | null | undefined): string | null 
 
 export function defaultReservationUntil(now: Date): string {
   return format(addDays(now, DEFAULT_RESERVATION_DAYS), ISO_DAY)
+}
+
+/** True for a set day (`yyyy-MM-dd`) before today in Vienna. */
+export function isPastDay(day: string, now: Date = new Date()): boolean {
+  return day !== '' && day < viennaToday(now)
+}
+
+/** The day the dialog starts with: the stored one while it can still be saved, else the suggestion. */
+export function initialReservationUntil(until: string | null | undefined, now: Date): string {
+  const day = reservationDay(until)
+  return day && day >= viennaToday(now) ? day : defaultReservationUntil(now)
 }
 
 /** A reservation holds through its last day; it is expired from the next day on. */

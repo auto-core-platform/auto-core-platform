@@ -5,9 +5,11 @@ import { fetchWithAuth } from "./client";
 import { throwHttpError } from "@/lib/error-utils";
 import type { components } from "./generated/openapi";
 
+type StockTransferListParams = { page?: number; limit?: number; status?: string; workshopOrderId?: string };
+
 export const stockTransferKeys = {
   all: ["stock-transfers"] as const,
-  list: (params: { page?: number; limit?: number; status?: string } = {}) =>
+  list: (params: StockTransferListParams = {}) =>
     [...stockTransferKeys.all, "list", params] as const,
   openSteps: (siteId: string) => [...stockTransferKeys.all, "open-steps", siteId] as const,
   detail: (transferId: string) =>
@@ -65,9 +67,7 @@ async function settleStockTransferMutation(
   ]);
 }
 
-export function useStockTransfers(
-  params: { page?: number; limit?: number; status?: string } = {},
-) {
+export function useStockTransfers(params: StockTransferListParams = {}) {
   return useQuery<StockTransfer[]>({
     queryKey: stockTransferKeys.list(params),
     queryFn: async () => {

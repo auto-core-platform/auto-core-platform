@@ -25,8 +25,9 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
 import { SellerSelect } from './SellerSelect'
 import { VehicleSaleReservedHint } from './reserved-customer'
+import { useReservationGatedAutosave } from './useReservationGatedAutosave'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
-import { useVehicleSaleAutosave, type VehicleSaleDraft } from './useVehicleSaleAutosave'
+import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
 import { useKaufvertragDownload } from './useKaufvertragDownload'
@@ -286,13 +287,7 @@ function VehicleSaleView({
     invoicing.isFinalizing,
     canUpdateSale,
   )
-  const draft = useVehicleSaleAutosave({
-    routeSaleId: id,
-    existing,
-    facts: form.facts,
-    enabled: !locked && form.hasRequiredFacts && form.garantie.valid,
-    onCreated: form.adoptSale,
-  })
+  const { draft, reservationNotice } = useReservationGatedAutosave({ routeSaleId: id, existing, vehicle, form, locked })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const { onDownload } = kaufvertrag
   const loan = selectSaleLoan(vehicle)
@@ -397,6 +392,7 @@ function VehicleSaleView({
               <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
             </fieldset>
             <VehicleSaleReservedHint vehicle={vehicle} isDraft={isDraft} />
+            {reservationNotice}
             <BuyerBlockNotice block={form.buyerBlock} />
           </div>
           <label className="block space-y-1 text-sm">

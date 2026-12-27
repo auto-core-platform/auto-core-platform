@@ -132,6 +132,26 @@ export class StockTransferLineResponseDto {
   availableByBin!: StockTransferLineBinAvailabilityDto[] | null;
 }
 
+export class StockTransferJobReservationDto {
+  @ApiProperty()
+  workshopOrderId!: string;
+
+  @ApiProperty({ example: 'WO-1001' })
+  workshopOrderNumber!: string;
+
+  @ApiProperty({ example: '1' })
+  reservedQty!: string;
+
+  @ApiProperty({
+    type: String,
+    enum: ['CANCELLED', 'INVOICED'],
+    nullable: true,
+    description:
+      'Set when the order is cancelled or invoiced: nothing was reserved.',
+  })
+  skipped!: 'CANCELLED' | 'INVOICED' | null;
+}
+
 export class StockTransferResponseDto {
   @ApiProperty()
   id!: string;
@@ -197,6 +217,14 @@ export class StockTransferResponseDto {
 
   @ApiProperty({ type: String, nullable: true, example: 'WO-1001' })
   workshopOrderNumber!: string | null;
+
+  @ApiPropertyOptional({
+    type: StockTransferJobReservationDto,
+    nullable: true,
+    description:
+      'Only in the answer of a receive: what was reserved for the workshop order of the transfer.',
+  })
+  jobReservation?: StockTransferJobReservationDto | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;

@@ -69,6 +69,11 @@ import {
 } from '../helpers/sales-order-below-cost.js';
 import { showPartsDiscount } from '../../parts-pricing/parts-pricing.load.js';
 import { repriceOrderLines } from '../helpers/sales-order-reprice.helpers.js';
+import {
+  assertNotSalesQuote,
+  parseSalesQuoteValidity,
+  salesQuoteNotOpen,
+} from '../helpers/sales-quote.helpers.js';
 import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
@@ -100,6 +105,32 @@ import { withSalesOrderSearch } from './sales-order-search-where.js';
 function priceChangedFlag(changed: boolean): { price_changed?: boolean } {
   return { price_changed: changed };
 }
+
+/** AUT-3370: a validity date makes the new order a quote. */
+function newQuoteFields(validUntil: string | undefined) {
+  return validUntil
+    ? {
+        status: SalesOrderStatus.QUOTE,
+        quote_valid_until: parseSalesQuoteValidity(validUntil),
+      }
+    : { status: SalesOrderStatus.DRAFT };
+}
+
+/** Only an open quote has a validity that can be moved. */
+function changedQuoteValidity(
+  order: { status: SalesOrderStatus },
+  dto: UpdateSalesOrderDto,
+) {
+  if (!dto.quote_valid_until) return undefined;
+  if (order.status !== SalesOrderStatus.QUOTE) throw salesQuoteNotOpen();
+  return parseSalesQuoteValidity(dto.quote_valid_until);
+}
+
+/** A new quote whose lines were removed again is discarded like an empty draft (AUT-3370). */
+const DELETABLE_SALES_ORDER_STATUSES: SalesOrderStatus[] = [
+  SalesOrderStatus.DRAFT,
+  SalesOrderStatus.QUOTE,
+];
 
 @Injectable()
 export class SalesOrderService {
@@ -247,6 +278,7 @@ export class SalesOrderService {
       }).customerId,
     );
     const totalAmount = sumSalesOrderItemTotals(lines);
+    const quote = newQuoteFields(createDto.quote_valid_until);
 
     // Get and increment sales order number atomically under site lock
     const createdOrder = await this.prisma.$transaction(async (tx) => {
@@ -272,7 +304,7 @@ export class SalesOrderService {
           bill_to_customer_id: billToCustomerId,
           vehicle_id: createDto.vehicle_id,
           notes: createDto.notes,
-          status: SalesOrderStatus.DRAFT,
+          ...quote,
           total_amount: totalAmount,
           show_parts_discount: printDiscount,
           items: {
@@ -575,6 +607,7 @@ export class SalesOrderService {
       customer_id: updateDto.customer_id,
       vehicle_id: vehicleAfterUpdate(order.customer_id, updateDto),
       notes: updateDto.notes,
+      quote_valid_until: changedQuoteValidity(order, updateDto),
     };
     fieldData.show_parts_discount = await this.newRecipientSwitch(
       tenantId,
@@ -769,6 +802,8 @@ export class SalesOrderService {
       throw orderIsCancelled();
     }
 
+    assertNotSalesQuote(order.status);
+
     if (order.items.length === 0) {
       throw orderHasNoItems();
     }
@@ -834,14 +869,14 @@ export class SalesOrderService {
           id,
           tenant_id: tenantId,
           site_id: { in: authorizedSiteIds },
-          status: SalesOrderStatus.DRAFT,
+          status: { in: DELETABLE_SALES_ORDER_STATUSES },
           invoice: null,
         },
         select: { id: true },
       });
       if (!order) {
         throw new BadRequestException(
-          'Sales order can only be deleted when it is DRAFT and has no invoice.',
+          'Sales order can only be deleted when it is DRAFT or an open quote and has no invoice.',
         );
       }
       await releaseOrderReservations(tx, tenantId, order.id);
@@ -850,13 +885,13 @@ export class SalesOrderService {
         where: {
           id,
           tenant_id: tenantId,
-          status: SalesOrderStatus.DRAFT,
+          status: { in: DELETABLE_SALES_ORDER_STATUSES },
           invoice: null,
         },
       });
       if (result.count === 0) {
         throw new BadRequestException(
-          'Sales order can only be deleted when it is DRAFT and has no invoice.',
+          'Sales order can only be deleted when it is DRAFT or an open quote and has no invoice.',
         );
       }
     });
@@ -903,6 +938,8 @@ export class SalesOrderService {
       if (order.status === SalesOrderStatus.CANCELLED) {
         throw orderIsCancelled();
       }
+      // A quote is rejected, not cancelled.
+      assertNotSalesQuote(order.status);
       if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
         throw orderAlreadyHasInvoice(order.invoice?.id);
       }
@@ -926,6 +963,11 @@ export class SalesOrderService {
     await this.downPayments.requestPdfs(creditNoteIds);
 
     return this.findOne(id);
+  }
+
+  /** "Bereitgelegt": picks one line or every article line up to its ordered quantity. */
+  pickToOrdered(orderId: string, itemId?: string) {
+    return this.salesPicks.pickToOrdered(orderId, itemId);
   }
 
   /** "Kommissionierung zurücksetzen": releases the picks of the order or of one line. */
