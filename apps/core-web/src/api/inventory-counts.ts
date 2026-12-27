@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { i18n } from '@/lib/i18n'
 import { parseHttpError } from '@/lib/error-utils'
@@ -170,6 +171,16 @@ export function useRequestInventoryRecount(countId: string) {
       ),
     onSuccess: (count) => settle(queryClient, count),
   })
+}
+
+/** Reads the verdict of the last answer, which the rendered line may not show yet. */
+export function useIsCountLineImplausible(countId: string) {
+  const queryClient = useQueryClient()
+  return useCallback(
+    (lineId: string) =>
+      queryClient.getQueryData<InventoryCount>(inventoryCountKeys.detail(countId))?.lines.find((line) => line.id === lineId)?.implausible ?? false,
+    [queryClient, countId],
+  )
 }
 
 export function useWriteInventoryCountEntry(countId: string) {

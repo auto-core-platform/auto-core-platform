@@ -73,6 +73,32 @@ export async function restoreUpdatedEntity(
   await restorer(tx, tenantId, entityId, snapshot);
 }
 
+/**
+ * Successor links and labor package lines to a part the undo removes are cleared here; their foreign
+ * keys refuse the delete otherwise (AUT-3143). `updatedAt` stays, so a replaced part of the same
+ * import does not read as modified by the user.
+ */
+async function unlinkCatalogItemReferences(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  itemId: string,
+): Promise<void> {
+  const replaced = await tx.catalogItem.findMany({
+    where: { tenant_id: tenantId, superseded_by_id: itemId },
+    select: { id: true, updatedAt: true },
+  });
+  for (const { id, updatedAt } of replaced) {
+    await tx.catalogItem.updateMany({
+      where: { id, tenant_id: tenantId },
+      data: { superseded_by_id: null, updatedAt },
+    });
+  }
+  await tx.laborPackageItem.updateMany({
+    where: { tenant_id: tenantId, catalog_item_id: itemId },
+    data: { catalog_item_id: null },
+  });
+}
+
 /** Removes a CREATE row: the entity itself plus the rows the import created around it. */
 export async function deleteCreatedEntity(
   tx: Prisma.TransactionClient,
@@ -138,6 +164,7 @@ export async function deleteCreatedEntity(
       await tx.vendorArticle.deleteMany({
         where: { tenant_id: tenantId, catalog_item_id: entityId },
       });
+      await unlinkCatalogItemReferences(tx, tenantId, entityId);
       await tx.catalogItem.deleteMany({
         where: { tenant_id: tenantId, id: entityId },
       });

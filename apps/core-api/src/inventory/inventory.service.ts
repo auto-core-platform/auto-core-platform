@@ -23,6 +23,7 @@ import {
   findSkuHolder,
   isUniqueViolation,
 } from './catalog-item-sku.js';
+import { onlyVisibleCatalogItems } from './catalog-item-lifecycle.js';
 import { findSimilarSkuItems } from './catalog-item-similar-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
@@ -63,6 +64,14 @@ function buildCatalogItemInclude(
   withBrandVendors = false,
 ) {
   return {
+    // Decides "Auslaufteil": stock of the whole tenant, unlike the site's `stocks` below.
+    _count: {
+      select: {
+        stocks: {
+          where: { tenant_id: tenantId, quantity_on_hand: { gt: 0 } },
+        },
+      },
+    },
     // Other-brand search hits name the vendors that supply the brand.
     brand: withBrandVendors
       ? {
@@ -148,6 +157,8 @@ export interface InventoryQueryParams {
   vendorId?: string;
   /** Only parts whose brand the vendor does not support. */
   notVendorId?: string;
+  /** Also deactivated parts without stock (AUT-3143). */
+  includeInactive?: boolean;
   sortField?: string;
   sortDirection?: 'asc' | 'desc';
   cursor?: string;
@@ -254,7 +265,9 @@ function buildLegacyInventoryWhere(
       },
     };
   }
-  return where;
+  return params.includeInactive
+    ? where
+    : onlyVisibleCatalogItems(tenantId, where);
 }
 
 /**
@@ -292,6 +305,7 @@ function inventoryListFilterContext(
     brandId: params.brandId ?? null,
     vendorId: params.vendorId ?? '',
     notVendorId: params.notVendorId ?? '',
+    includeInactive: params.includeInactive ?? false,
   };
 }
 
@@ -836,10 +850,20 @@ export class InventoryService {
   }
 
   /** The item that already holds this part number in the tenant (trimmed, case-insensitive, as the unique index), or null. */
-  async findBySku(sku: string): Promise<{ id: string } | null> {
+  async findBySku(
+    sku: string,
+  ): Promise<{ id: string; inactive: boolean } | null> {
     const tenantId = await this.tenantContext.getTenantId();
     const trimmed = sku.trim();
-    return trimmed ? await findSkuHolder(this.prisma, tenantId, trimmed) : null;
+    const holder = trimmed
+      ? await findSkuHolder(this.prisma, tenantId, trimmed)
+      : null;
+    if (!holder) return null;
+    const item = await this.prisma.catalogItem.findFirst({
+      where: { id: holder.id, tenant_id: tenantId },
+      select: { deactivated_at: true },
+    });
+    return { id: holder.id, inactive: Boolean(item?.deactivated_at) };
   }
 
   /**

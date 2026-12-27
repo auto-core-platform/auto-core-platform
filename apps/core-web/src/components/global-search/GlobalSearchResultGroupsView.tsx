@@ -30,10 +30,11 @@ const MONEY_PART = /^(-?\d+\.\d{2}) ([A-Z]{3})$/
 
 /** "SKU · 14 Stk. · Regal A, Fach 01": available quantity and bin of the active site, when the API sent them. */
 /** A result row: search hits carry the part stock, recent items do not. */
-type ResultItem = RecentSearchItem & Partial<Pick<SearchResult, 'availableQuantity' | 'binLocation' | 'binLocationMore' | 'onOrderQuantity'>>
+type ResultItem = RecentSearchItem & Partial<Pick<SearchResult, 'availableQuantity' | 'binLocation' | 'binLocationMore' | 'onOrderQuantity' | 'discontinued'>>
 
 function formatPartSubtitle(item: ResultItem): string | null {
   const parts = [item.subtitle]
+  if (item.discontinued) parts.push(i18n.t('common:partStatus.discontinued'))
   if (item.availableQuantity !== undefined) {
     parts.push(i18n.t('nav:globalSearch.part.quantity', { quantity: formatNumber(item.availableQuantity) }))
     parts.push(item.binLocation ? primaryLocationLabel(item.binLocation, item.binLocationMore) : i18n.t('nav:globalSearch.part.noBin'))

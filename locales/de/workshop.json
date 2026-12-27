@@ -512,6 +512,11 @@
         "discardDraft": "Entwurf verwerfen",
         "acceptDraft": "Entwurf übernehmen"
       },
+      "lastPause": {
+        "pausedBy": "Pausiert von {{name}}, {{time}} – {{reason}}",
+        "paused": "Pausiert {{time}} – {{reason}}",
+        "handedOver": "Zuletzt {{name}}, {{time}}"
+      },
       "pause": {
         "title": "Aufgabe pausieren",
         "confirm": "Pause bestätigen",

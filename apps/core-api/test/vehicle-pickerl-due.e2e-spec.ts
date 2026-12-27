@@ -68,10 +68,13 @@ describe('Pickerl Due (e2e)', () => {
   let otherTenantId: string;
   let adminFirebaseUid: string;
   let adminToken: string;
+  // A phone consent given in the dialog is stored with its encrypted number (AUT-4700).
+  const previousKey = process.env.SECRET_ENCRYPTION_KEY;
   let otherTenantToken: string;
   let techToken: string;
 
   beforeAll(async () => {
+    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
     app = await createE2eApp();
 
     basePrisma = app.get(PrismaService);
@@ -262,6 +265,8 @@ describe('Pickerl Due (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (previousKey === undefined) delete process.env.SECRET_ENCRYPTION_KEY;
+    else process.env.SECRET_ENCRYPTION_KEY = previousKey;
     await cleanupTestTenantGraph(basePrisma, tenantId);
     await cleanupTestTenantGraph(basePrisma, otherTenantId);
     await teardownTestApp(app);

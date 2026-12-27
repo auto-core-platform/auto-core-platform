@@ -55,6 +55,7 @@ import { QuickEntryPrice } from './QuickEntryPrice'
 import { useFreeTextPrice } from './useFreeTextPrice'
 import { StagedLaborHint } from './StagedLaborHint'
 import { useStagedLabor } from './useStagedLaborResolution'
+import { PartStatusBadge } from '@/components/inventory/PartStatusBadge'
 import { useCatalogSearch } from '@/api/workshop'
 import type { AvailableStandardFee } from '@/api/standard-fees'
 import type {
@@ -344,6 +345,7 @@ function PartGroup({ tw, items, onSelect }: {
                   <div className='truncate text-xs text-muted-foreground'>
                     {partBrandDescription(part.brand, part.description)}
                   </div>
+                  <PartStatusBadge inactive={part.discontinued} discontinued={part.discontinued} />
                 </div>
                 <div className='shrink-0 text-right text-xs text-muted-foreground'>
                   <div>{formatCurrency(part.retailPrice ?? 0)}</div>

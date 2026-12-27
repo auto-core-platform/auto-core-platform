@@ -34,6 +34,7 @@ import type {
   CounterSupplierOrderResultDto,
   CreateCounterSupplierOrderDto,
 } from './dto/counter-parts.dto.js';
+import { assertCatalogItemsOrderable } from '../../inventory/catalog-item-lifecycle.js';
 
 type Scope = { tenantId: string; siteId: string };
 
@@ -124,6 +125,11 @@ export class CounterPartsService {
           unitCost: line.unitCost,
         };
       });
+      await assertCatalogItemsOrderable(
+        tx,
+        scope.tenantId,
+        lines.map((line) => line.catalogItemId),
+      );
       const order = await createPurchaseOrderWithAllocatedNumber(
         tx,
         scope.tenantId,

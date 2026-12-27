@@ -121,6 +121,7 @@ describe('invoice for a workshop order with a bill-to customer', () => {
       email: null,
       phone: null,
       registration_number: null,
+      private_owner: false,
       seller_contact_name: null,
       electronic_address: null,
       electronic_address_scheme: null,

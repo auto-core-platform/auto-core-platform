@@ -129,6 +129,21 @@ class BankPaymentHistoryItemDto {
   @ApiProperty()
   amount!: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    enum: ['BANK_TRANSFER', 'CASH', 'CARD'],
+    description:
+      'AUT-4490: credit payouts only; null = not recorded (older payouts).',
+  })
+  payoutWay?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4490: a signed register movement; corrected in the cash book only.',
+  })
+  viaRegister?: boolean;
+
   @ApiProperty()
   currency!: string;
 

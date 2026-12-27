@@ -9,6 +9,7 @@ import {
   type Invoice,
   type Payment,
   type PaymentStatus,
+  type PayoutWay,
   type User,
 } from '@prisma/client';
 import { resolveInvoiceMarginSchemeLegalNote } from '../invoices/invoice-margin-scheme-legal-note.helpers.js';
@@ -163,6 +164,8 @@ type PaymentHistoryRow = Pick<
   | 'reversal_reason'
   | 'createdAt'
 > & {
+  payout_way?: PayoutWay | null;
+  cash_movement_id?: string | null;
   fiscal_receipts: Pick<FiscalReceipt, 'response_body'>[];
   bank_transaction: Pick<
     BankTransaction,
@@ -266,6 +269,10 @@ export function mapPaymentHistoryItem(
     id: row.id,
     status: row.status,
     method: row.method,
+    ...(row.method === PaymentMethod.CREDIT_REFUND
+      ? { payoutWay: row.payout_way ?? null }
+      : {}),
+    ...(row.cash_movement_id ? { viaRegister: true } : {}),
     amount: row.amount.toFixed(2),
     currency: row.currency,
     manual,
