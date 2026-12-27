@@ -690,6 +690,14 @@
     "recordedBy": "erfasst von {{name}}",
     "methodCash": "Bar",
     "methodCard": "Karte",
+    "check": {
+      "title": "Zahlung prüfen",
+      "beforeInvoiceDate": "Datum liegt vor dem Rechnungsdatum ({{date}}).",
+      "oldDate": "Datum ist älter als 60 Tage.",
+      "numberUsed": "Belegnummer schon verwendet:",
+      "back": "Zurück",
+      "confirm": "Trotzdem buchen"
+    },
     "externalReceiptNo": "Externe Belegnr.",
     "receiptDate": "Belegdatum",
     "cancelFiscalReceipt": "Fiskalbeleg stornieren",
@@ -702,7 +710,6 @@
       "missingIdempotencyKey": "Bitte laden Sie die Seite neu, bevor Sie die Abrechnung abgleichen können."
     },
     "toast": {
-      "externalFieldsRequired": "Externe Belegnummer und Datum sind erforderlich.",
       "settlementOpen": "Abrechnungsversuch ist noch offen — ggf. abgleichen.",
       "reconcileFinished": "Abgleich abgeschlossen — Zahlungsstatus prüfen.",
       "cancellationSubmitted": "Storno eingereicht — ggf. abgleichen.",
@@ -966,7 +973,8 @@
         "deliveryNoteNumber": "Lieferschein-Nr.",
         "receivedOn": "Lieferdatum",
         "note": "Notiz",
-        "notePlaceholder": "z. B. Karton beschädigt"
+        "notePlaceholder": "z. B. Karton beschädigt",
+        "beforeOrderDate": "Vor dem Bestelldatum ({{date}})"
       },
       "overDelivery": {
         "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
@@ -1063,7 +1071,11 @@
       "saved": "Liefertermin gespeichert",
       "failed": "Liefertermin konnte nicht gespeichert werden",
       "filterOverdue": "Überfällig",
-      "notSent": "Noch nicht gesendet"
+      "notSent": "Noch nicht gesendet",
+      "beforeOrderDate": "Vor dem Bestelldatum ({{date}})",
+      "farAhead": "Mehr als ein Jahr voraus",
+      "confirm": "Trotzdem speichern",
+      "discard": "Verwerfen"
     },
     "withoutOrder": {
       "title": "Ware ohne Bestellung",
@@ -1168,6 +1180,12 @@
     "locked": "Dieser Tag ist gesperrt"
   },
   "purchaseBills": {
+    "leave": {
+      "title": "Rechnung verwerfen?",
+      "message": "Die Eingaben sind noch nicht gespeichert.",
+      "stay": "Weiter bearbeiten",
+      "discard": "Verwerfen"
+    },
     "history": {
       "title": "Verlauf",
       "created": "Angelegt am {{date}} von {{user}}",

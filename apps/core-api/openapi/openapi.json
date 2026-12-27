@@ -44311,7 +44311,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordTransferPaymentDto"
+                "$ref": "#/components/schemas/ConfirmableTransferPaymentDto"
               }
             }
           }
@@ -47142,6 +47142,164 @@
         "summary": "Payment was booked with the wrong payment kind",
         "tags": [
           "cash-closing"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-register-exports": {
+      "get": {
+        "operationId": "GermanExportController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Last file of the page before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: export files and untransferred closings of a site (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      },
+      "post": {
+        "operationId": "GermanExportController_create",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GermanExportPeriodDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: create the DSFinV-K file and the TSE export of a period (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-register-exports/{fileId}/download": {
+      "get": {
+        "operationId": "GermanExportController_download",
+        "parameters": [
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: download an archived file (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
+    "/api/sites/{siteId}/cash-register-exports/closings/{closingId}/resend": {
+      "post": {
+        "operationId": "GermanExportController_resend",
+        "parameters": [
+          {
+            "name": "closingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GermanExportOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: send a refused closing to the DSFinV-K service again (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
         ]
       }
     },
@@ -55142,6 +55300,10 @@
             "example": "2026-12-24",
             "nullable": true,
             "format": "date"
+          },
+          "confirmDeliveryDate": {
+            "type": "boolean",
+            "description": "Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD)."
           }
         }
       },
@@ -62383,6 +62545,47 @@
         ],
         "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices)."
       },
+      "InvoiceDiscountShareDto": {
+        "type": "object",
+        "properties": {
+          "rate": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "amount": {
+            "type": "string",
+            "example": "33.33"
+          }
+        },
+        "required": [
+          "rate",
+          "amount"
+        ]
+      },
+      "InvoiceDiscountSummaryDto": {
+        "type": "object",
+        "properties": {
+          "subtotal": {
+            "type": "string",
+            "example": "521.04"
+          },
+          "amount": {
+            "type": "string",
+            "example": "33.34"
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceDiscountShareDto"
+            }
+          }
+        },
+        "required": [
+          "subtotal",
+          "amount",
+          "rates"
+        ]
+      },
       "InvoiceTaxBucketDto": {
         "type": "object",
         "properties": {
@@ -62523,6 +62726,11 @@
             "type": "string",
             "example": "144.50",
             "description": "Line net after line and global discount, rounded half-up. The lines add up to total_net."
+          },
+          "net_before_invoice_discount": {
+            "type": "string",
+            "example": "144.50",
+            "description": "Line net after the line discount only (AUT-3334); set where the invoice discount reduced the line."
           },
           "revenue_group_name": {
             "type": "string",
@@ -62736,6 +62944,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",
@@ -63221,6 +63437,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",
@@ -63733,6 +63957,14 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "invoice_discount": {
+            "description": "Discount on the whole invoice, shown as its own row (AUT-3334).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountSummaryDto"
+              }
+            ]
           },
           "tax_breakdown": {
             "type": "array",
@@ -114757,11 +114989,16 @@
           },
           "externalReceiptNumber": {
             "type": "string",
-            "maxLength": 40
+            "maxLength": 40,
+            "description": "Trimmed, not blank."
           },
           "externalReceiptDate": {
             "type": "string",
             "format": "date"
+          },
+          "confirmWarnings": {
+            "type": "boolean",
+            "description": "Book although the receipt date or number raised PAYMENT_CONFIRMATION_REQUIRED."
           }
         },
         "required": [
@@ -114769,7 +115006,7 @@
           "method"
         ]
       },
-      "RecordTransferPaymentDto": {
+      "ConfirmableTransferPaymentDto": {
         "type": "object",
         "properties": {
           "idempotencyKey": {
@@ -114794,6 +115031,10 @@
           "fromFinancer": {
             "type": "boolean",
             "description": "Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part."
+          },
+          "confirmWarnings": {
+            "type": "boolean",
+            "description": "Book although the date raised PAYMENT_CONFIRMATION_REQUIRED."
           }
         },
         "required": [
@@ -117116,6 +117357,165 @@
           "idempotencyKey",
           "kind",
           "reason"
+        ]
+      },
+      "GermanClosingTransferDto": {
+        "type": "object",
+        "properties": {
+          "closingId": {
+            "type": "string"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "businessDay": {
+            "type": "string",
+            "example": "2027-01-31"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SENT",
+              "ERROR"
+            ]
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "ERROR: the reason of the provider. Else NOT_CONFIGURED or UNAVAILABLE after a failed attempt."
+          }
+        },
+        "required": [
+          "closingId",
+          "registerName",
+          "number",
+          "businessDay",
+          "state",
+          "error"
+        ]
+      },
+      "GermanArchiveDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TSE",
+              "DSFINVK"
+            ]
+          },
+          "month": {
+            "type": "string",
+            "nullable": true,
+            "description": "\"YYYY-MM\" monthly, \"FINAL\" before the TSS ended, else null."
+          },
+          "from": {
+            "type": "string",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_CONFIGURED",
+              "UNAVAILABLE",
+              "REJECTED",
+              "EXPORT_FAILED",
+              "CLOSINGS_NOT_TRANSFERRED"
+            ]
+          },
+          "checksum": {
+            "type": "string",
+            "nullable": true,
+            "description": "SHA-256"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "month",
+          "from",
+          "to",
+          "state",
+          "failure",
+          "checksum",
+          "createdAt"
+        ]
+      },
+      "GermanExportOverviewDto": {
+        "type": "object",
+        "properties": {
+          "closings": {
+            "description": "Closings of the site that are not COMPLETED yet.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanClosingTransferDto"
+            }
+          },
+          "files": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanArchiveDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "failedFiles": {
+            "description": "Every automatic archive that failed, however old.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanArchiveDto"
+            }
+          }
+        },
+        "required": [
+          "closings",
+          "files",
+          "nextCursor",
+          "failedFiles"
+        ]
+      },
+      "GermanExportPeriodDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "example": "2027-01-01"
+          },
+          "to": {
+            "type": "string",
+            "example": "2027-01-31"
+          }
+        },
+        "required": [
+          "from",
+          "to"
         ]
       },
       "SearchResultDto": {

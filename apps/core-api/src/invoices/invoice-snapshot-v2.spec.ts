@@ -12,6 +12,8 @@ import {
   computeStandardInvoiceTotals,
 } from './invoice-snapshot-v2.js';
 import { resolveInvoicePdfCopy } from './invoice-pdf-copy.js';
+import { invoiceText } from './invoice-pdf.spec.support.js';
+import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
 import { customerRow } from './invoice-fixtures.spec.support.js';
 import type { ResolvedAccountingAllocation } from '../finance/accounting-profile/accounting-profile.types.js';
@@ -977,4 +979,125 @@ describe('down payments on the snapshot (AUT-3338)', () => {
       ).toBe(title);
     },
   );
+});
+
+describe('invoice discount on the printed invoice (AUT-3334)', () => {
+  const seller = {
+    name: 'E2E GmbH',
+    country_iso: 'AT',
+    address_street: 'Hauptstraße 1',
+    address_zip: '1010',
+    address_city: 'Wien',
+    vat_id: 'ATU12345678',
+    payment_terms_days: 14,
+    payment_terms_text: null,
+  } as unknown as Parameters<typeof buildInvoiceSnapshotV2>[0]['seller'];
+  const d = (value: string) => new Prisma.Decimal(value);
+  /** The two lines of the ticket: 1 × 80 less 5.00, and 4 × 120.55 less 7.5 %. */
+  const lines = (secondRate = '20.00') => [
+    buildLineAllocation({
+      id: 'l1',
+      description: 'Filter',
+      unitPrice: d('80.00'),
+      lineDiscountType: DiscountType.FLAT_AMOUNT,
+      lineDiscountValue: d('5.00'),
+    }),
+    buildLineAllocation({
+      id: 'l2',
+      description: 'Arbeit',
+      quantity: d('4'),
+      unitPrice: d('120.55'),
+      taxRate: d(secondRate),
+      lineDiscountType: DiscountType.PERCENTAGE,
+      lineDiscountValue: d('7.5'),
+    }),
+  ];
+  const freeze = (globalDiscount: string | null, secondRate?: string) =>
+    buildInvoiceSnapshotV2({
+      invoice: buildInvoice({
+        global_discount_type: globalDiscount
+          ? DiscountType.FLAT_AMOUNT
+          : null,
+        global_discount_value: globalDiscount ? d(globalDiscount) : null,
+      }),
+      seller,
+      siteId: 'site-1',
+      legalEntityId: 'le-1',
+      lineAllocations: lines(secondRate),
+      documentLocale: 'de',
+    });
+  const render = (snapshot: unknown, showDiscount = false) =>
+    toRenderableInvoiceSnapshot(snapshot, 'RE-2026-0121', 'inv-1', {
+      showDiscount,
+    })!;
+  const print = (snapshot: unknown) =>
+    invoiceText(render(snapshot)).replace(/\u00a0/g, ' ');
+
+  it('WHEN the invoice has an invoice discount THEN each line shows only its own discount and the discount is its own row above the net', () => {
+    const snapshot = freeze('33.33');
+    const text = print(snapshot);
+
+    expect(render(snapshot).items.map((item) => item.line_total)).toEqual([
+      '75.00',
+      '446.03',
+    ]);
+    expect(text).toMatch(
+      /Zwischensumme:? € 521,03 Rabatt auf die Rechnung:? -€ 33,33/,
+    );
+    expect(text.indexOf('Rabatt auf die Rechnung')).toBeLessThan(
+      text.indexOf('Netto:'),
+    );
+    // One rate: the VAT row needs no share of its own.
+    expect(text).toContain('20 % USt (Netto € 487,70)');
+    // AC 3: net, VAT and gross as before.
+    expect(snapshot).toMatchObject({
+      total_net: '487.70',
+      total_tax: '97.54',
+      total_gross: '585.24',
+    });
+    expect(snapshot.items.map((item) => item.net)).toEqual([
+      '70.20',
+      '417.50',
+    ]);
+  });
+
+  it('WHEN the lines have different VAT rates THEN each VAT row names its share of the invoice discount', () => {
+    const text = print(freeze('33.33', '10.00'));
+
+    expect(text).toContain('10 % USt (Netto € 417,50, Rabatt -€ 28,53)');
+    expect(text).toContain('20 % USt (Netto € 70,20, Rabatt -€ 4,80)');
+  });
+
+  it('WHEN there is no invoice discount THEN the snapshot and the document carry nothing new', () => {
+    const snapshot = freeze(null);
+
+    expect(JSON.stringify(snapshot)).not.toContain('before_invoice_discount');
+    expect(print(snapshot)).not.toContain('Zwischensumme');
+  });
+
+  it('WHEN an invoice was issued before this change THEN it prints as issued', () => {
+    const snapshot = freeze('33.33');
+    const issuedBefore = {
+      ...snapshot,
+      items: snapshot.items.map(
+        ({ net_before_invoice_discount: _added, ...item }) => item,
+      ),
+    };
+
+    expect(render(issuedBefore).items.map((item) => item.line_total)).toEqual([
+      '70.20',
+      '417.50',
+    ]);
+    expect(print(issuedBefore)).not.toContain('Zwischensumme');
+  });
+
+  it('WHEN the PDF is the hybrid e-invoice THEN its line totals stay those of the XML', () => {
+    const hybrid = render(freeze('33.33'), true);
+
+    expect(hybrid.items.map((item) => item.line_total)).toEqual([
+      '70.20',
+      '417.50',
+    ]);
+    expect(hybrid).not.toHaveProperty('invoice_discount');
+  });
 });

@@ -14,6 +14,12 @@ import {
 } from '../common/list-cursor/index.js';
 import { calendarDateInTimeZone } from './helpers/invoice-number.helpers.js';
 import { vehicleSearchConditions } from '../customer/customer-search-where.js';
+import {
+  compactDocumentNumber,
+  compactNumberPattern,
+  parseSearchDate,
+} from '../common/utils/document-search.util.js';
+import { escapeLike } from '../common/utils/like-escape.util.js';
 
 export const INVOICE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.invoices;
 
@@ -189,6 +195,11 @@ function statusWhere(
   };
 }
 
+/** `contains` that treats `%` and `_` as normal characters. */
+function containsText(value: string) {
+  return { contains: escapeLike(value), mode: 'insensitive' as const };
+}
+
 /** Search words must all hit the first name, last name or company name of the customer. */
 function customerNameMatch(
   tenantId: string,
@@ -200,9 +211,9 @@ function customerNameMatch(
         tenant_id: tenantId,
         AND: words.map((word) => ({
           OR: [
-            { first_name: { contains: word, mode: 'insensitive' as const } },
-            { last_name: { contains: word, mode: 'insensitive' as const } },
-            { company_name: { contains: word, mode: 'insensitive' as const } },
+            { first_name: containsText(word) },
+            { last_name: containsText(word) },
+            { company_name: containsText(word) },
           ],
         })),
       },
@@ -210,16 +221,20 @@ function customerNameMatch(
   };
 }
 
-/** Searches number, customer name, vehicle plate/VIN, origin order number and gross amount. */
+/**
+ * Searches number, customer name, vehicle plate/VIN, origin order number, gross amount, invoice date and line text.
+ */
 export function buildInvoiceListWhere(
   tenantId: string,
   query: InvoiceListQuery,
   now: Date = new Date(),
   /** Ids of issued or finalized invoices with a balance > 0; required for `OPEN` and `OVERDUE`. */
   balanceIds: readonly string[] = [],
+  /** Ids from {@link findInvoiceIdsByCompactNumber}. */
+  numberIds: readonly string[] = [],
 ): Prisma.InvoiceWhereInput {
   const statusFilter = parseInvoiceStatusFilter(query.status);
-  const searchWhere = buildInvoiceSearchWhere(tenantId, query);
+  const searchWhere = buildInvoiceSearchWhere(tenantId, query, numberIds);
   if (!statusFilter) {
     return searchWhere;
   }
@@ -258,37 +273,55 @@ export function parseInvoiceSearchAmount(search: string): string | null {
   return `${integer}.${fraction.padEnd(2, '0')}`;
 }
 
-/** Plate or VIN of the invoice vehicle, order number of the origin order and exact gross amount. */
+/** Shortest search that is looked up in the line text; shorter input would hit nearly every invoice. */
+const MIN_LINE_TEXT_LENGTH = 3;
+/** A VIN or a fragment of it. Any letter: stored test and foreign VINs may hold I, O or Q. */
+const VIN_SEARCH_RE = /^[A-Z0-9]{6,17}$/i;
+
+/** Plate or VIN of the invoice vehicle. */
+function invoiceVehicleMatches(
+  tenantId: string,
+  search: string,
+): Prisma.InvoiceWhereInput[] {
+  const or: Prisma.VehicleWhereInput[] = vehicleSearchConditions(search).filter(
+    (condition) => !condition.vin,
+  );
+  const vin = search.replace(/\s+/g, '');
+  if (VIN_SEARCH_RE.test(vin)) {
+    or.push({ vin: containsText(vin) });
+  }
+  return or.length > 0
+    ? [{ vehicle: { is: { tenant_id: tenantId, OR: or } } }]
+    : [];
+}
+
+/** Vehicle, origin order number, exact gross amount, invoice date and line text. */
 function invoiceReferenceMatches(
   tenantId: string,
   search: string,
 ): Prisma.InvoiceWhereInput[] {
-  const matches: Prisma.InvoiceWhereInput[] = [];
-  const vehicleOr = vehicleSearchConditions(search);
-  if (vehicleOr.length > 0) {
-    matches.push({ vehicle: { is: { tenant_id: tenantId, OR: vehicleOr } } });
-  }
-  matches.push(
-    {
-      sales_order: {
-        is: {
-          tenant_id: tenantId,
-          order_number: { contains: search, mode: 'insensitive' },
-        },
-      },
-    },
-    {
-      workshop_order: {
-        is: {
-          tenant_id: tenantId,
-          order_number: { contains: search, mode: 'insensitive' },
-        },
-      },
-    },
-  );
+  const orderNumber = {
+    is: { tenant_id: tenantId, order_number: containsText(search) },
+  };
+  const matches: Prisma.InvoiceWhereInput[] = [
+    ...invoiceVehicleMatches(tenantId, search),
+    { sales_order: orderNumber },
+    { workshop_order: orderNumber },
+  ];
   const amount = parseInvoiceSearchAmount(search);
   if (amount) {
     matches.push({ total_gross: amount });
+  }
+  const date = parseSearchDate(search);
+  if (date) {
+    matches.push({ date_day: date });
+  }
+  if (search.length >= MIN_LINE_TEXT_LENGTH) {
+    matches.push({
+      items: {
+        some: { tenant_id: tenantId, description: containsText(search) },
+      },
+    });
   }
   return matches;
 }
@@ -296,6 +329,7 @@ function invoiceReferenceMatches(
 function buildInvoiceSearchWhere(
   tenantId: string,
   query: InvoiceListQuery,
+  numberIds: readonly string[],
 ): Prisma.InvoiceWhereInput {
   const search = query.search?.trim();
   if (!search) {
@@ -304,12 +338,62 @@ function buildInvoiceSearchWhere(
   return {
     tenant_id: tenantId,
     OR: [
-      { invoice_number: { contains: search, mode: 'insensitive' } },
+      { invoice_number: containsText(search) },
       customerNameMatch(tenantId, search.split(/\s+/)),
-      { draft_number: { contains: search, mode: 'insensitive' } },
+      { draft_number: containsText(search) },
       ...invoiceReferenceMatches(tenantId, search),
+      ...(numberIds.length > 0 ? [{ id: { in: [...numberIds] } }] : []),
     ],
   };
+}
+
+/**
+ * Ids of invoices whose own or origin order number contains the search once spaces, hyphens and case are ignored
+ * (`re267` finds `RE-26-7`).
+ */
+export async function findInvoiceIdsByCompactNumber(
+  tx: { invoice: Pick<Prisma.TransactionClient['invoice'], 'findMany'> },
+  tenantId: string,
+  search?: string,
+): Promise<string[]> {
+  const pattern = compactNumberPattern(search?.trim() ?? '');
+  if (!pattern) {
+    return [];
+  }
+  // Not escaped: the `%` between the characters are the wildcards, and the pattern holds no other ones.
+  const like = { contains: pattern, mode: 'insensitive' as const };
+  const order = { is: { tenant_id: tenantId, order_number: like } };
+  const candidates = await tx.invoice.findMany({
+    where: {
+      tenant_id: tenantId,
+      OR: [
+        { invoice_number: like },
+        { draft_number: like },
+        { sales_order: order },
+        { workshop_order: order },
+      ],
+    },
+    select: {
+      id: true,
+      invoice_number: true,
+      draft_number: true,
+      sales_order: { select: { order_number: true } },
+      workshop_order: { select: { order_number: true } },
+    },
+  });
+  const needle = compactDocumentNumber(search as string);
+  return candidates
+    .filter((invoice) =>
+      [
+        invoice.invoice_number,
+        invoice.draft_number,
+        invoice.sales_order?.order_number,
+        invoice.workshop_order?.order_number,
+      ].some(
+        (number) => number && compactDocumentNumber(number).includes(needle),
+      ),
+    )
+    .map((invoice) => invoice.id);
 }
 
 /** Ids of issued or finalized invoices with a remaining balance > 0 (credit notes and payments counted). */

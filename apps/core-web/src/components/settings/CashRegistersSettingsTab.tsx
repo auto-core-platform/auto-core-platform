@@ -12,7 +12,9 @@ import { CashRegisterUsersDialog } from '@/components/settings/cash-register-use
 import { AustrianRegisterActions } from '@/components/settings/cash-registers/austrian-register-actions'
 import { FinanzOnlineUserDialog } from '@/components/settings/cash-registers/finanzonline-user-dialog'
 import { GermanRegisterActions } from '@/components/settings/cash-registers/german-register-actions'
-import { TseTaxReportDialog } from '@/components/settings/cash-registers/tse-tax-report-dialog'
+import { GermanExportDialog } from '@/components/settings/cash-registers/german-export-dialog'
+import { GermanExportWarnings } from '@/components/settings/cash-registers/german-export-warnings'
+import { TaxReportReminder, TseTaxReportDialog } from '@/components/settings/cash-registers/tse-tax-report-dialog'
 import { CreateCashRegisterDialog } from '@/components/settings/create-cash-register-dialog'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { Badge } from '@/components/ui/badge'
@@ -75,13 +77,24 @@ function BlockerHint({ blocker, austrian, canManage }: { blocker: 'COUNTRY' | 'M
   )
 }
 
-/** What an owner or admin starts for the whole site. */
-function SiteActions({ siteId, siteName, country, blocked }: { siteId: string; siteName: string; country: string; blocked: boolean }) {
+/** What is started for the whole site: the export also by accounting, the rest by owner and admin. */
+function SiteActions({ siteId, siteName, country, blocked, canManage }: { siteId: string; siteName: string; country: string; blocked: boolean; canManage: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {country === 'DE' ? <TseTaxReportDialog siteId={siteId} /> : null}
-      {blocked ? null : <CreateCashRegisterDialog siteId={siteId} siteName={siteName} />}
+      {country === 'DE' ? <GermanExportDialog siteId={siteId} /> : null}
+      {canManage && country === 'DE' ? <TseTaxReportDialog siteId={siteId} /> : null}
+      {canManage && !blocked ? <CreateCashRegisterDialog siteId={siteId} siteName={siteName} /> : null}
     </div>
+  )
+}
+
+/** Germany: what is overdue or about to be, above the registers. */
+function GermanSiteNotices({ siteId, canManage }: { siteId: string; canManage: boolean }) {
+  return (
+    <>
+      <GermanExportWarnings siteId={siteId} />
+      {canManage ? <TaxReportReminder siteId={siteId} /> : null}
+    </>
   )
 }
 
@@ -104,9 +117,10 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
           <h2 className="font-medium">{t('cashRegisters.title')}</h2>
           <InfoHint label={t('cashRegisters.hintLabel')}>{t(austrian ? 'cashRegisters.infoAustria' : 'cashRegisters.info')}</InfoHint>
         </div>
-        {canManage ? <SiteActions siteId={siteId} siteName={siteName} country={data.country} blocked={data.blocker !== null} /> : null}
+        <SiteActions siteId={siteId} siteName={siteName} country={data.country} blocked={data.blocker !== null} canManage={canManage} />
       </div>
       <BlockerHint blocker={data.blocker} austrian={austrian} canManage={canManage} />
+      {data.country === 'DE' ? <GermanSiteNotices siteId={siteId} canManage={canManage} /> : null}
       {austrian && data.blocker === null ? (
         <FinanzOnlineStatus siteId={siteId} verifiedAt={data.finanzOnlineVerifiedAt} canManage={canManage} />
       ) : null}

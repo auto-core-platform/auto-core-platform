@@ -1,6 +1,6 @@
 import type { FiscalisationBlocker } from '@/api/useInvoiceSettlement'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { todayInputValue } from '@/lib/date-utils'
 import { MemoryRouter } from 'react-router-dom'
 import { accessForRole } from '@/access/test-access'
@@ -392,6 +392,59 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
     renderOpenInvoice()
     fireEvent.keyDown(screen.getByLabelText(deFinance.settlement.externalReceiptNo), { key: 'Enter' })
     expect(recordMutate).not.toHaveBeenCalled()
+  })
+
+  it('AUT-3327: WHEN the number is only spaces and Enter pressed THEN the field is marked and focused', () => {
+    renderOpenInvoice()
+    const number = screen.getByLabelText(deFinance.settlement.externalReceiptNo)
+    expect(screen.queryByTestId('field-error')).not.toBeInTheDocument()
+    fireEvent.change(number, { target: { value: '   ' } })
+    fireEvent.keyDown(number, { key: 'Enter' })
+
+    expect(screen.getByTestId('field-error')).toHaveTextContent('Bitte die Belegnummer eingeben.')
+    expect(number).toHaveAttribute('aria-invalid', 'true')
+    expect(number).toHaveFocus()
+    expect(recordMutate).not.toHaveBeenCalled()
+  })
+
+  it('AUT-3327: WHEN the receipt date is in the future THEN the date field says so and nothing is recorded', () => {
+    renderOpenInvoice()
+    const date = screen.getByLabelText(deFinance.settlement.receiptDate)
+    fireEvent.change(date, { target: { value: `31.12.${new Date().getFullYear() + 1}` } })
+    expect(screen.getByTestId('field-error')).toHaveTextContent('Das Belegdatum darf nicht in der Zukunft liegen.')
+
+    const number = screen.getByLabelText(deFinance.settlement.externalReceiptNo)
+    fireEvent.change(number, { target: { value: 'K-1' } })
+    fireEvent.keyDown(number, { key: 'Enter' })
+
+    expect(date).toHaveAttribute('aria-invalid', 'true')
+    expect(date).toHaveFocus()
+    expect(recordMutate).not.toHaveBeenCalled()
+  })
+
+  it('AUT-3327: WHEN the API asks back THEN the other invoice is linked and confirming sends confirmWarnings', async () => {
+    renderOpenInvoice()
+    const number = screen.getByLabelText(deFinance.settlement.externalReceiptNo)
+    fireEvent.change(number, { target: { value: 'K-1' } })
+    fireEvent.keyDown(number, { key: 'Enter' })
+    const [input, options] = recordMutate.mock.calls[0]
+
+    act(() =>
+      options.onError({
+        data: {
+          code: 'PAYMENT_CONFIRMATION_REQUIRED',
+          paymentWarnings: [
+            { kind: 'RECEIPT_NUMBER_USED', invoiceId: 'inv-9', invoiceNumber: 'RE-2026-9' },
+            { kind: 'BEFORE_INVOICE_DATE', invoiceDate: '2026-12-01' },
+          ],
+        },
+      }),
+    )
+
+    expect(screen.getByRole('link', { name: 'RE-2026-9' })).toHaveAttribute('href', '/sales/invoices/inv-9')
+    expect(screen.getByText(/vor dem Rechnungsdatum \(01\.12\.2026\)/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.settlement.check.confirm }))
+    expect(recordMutate).toHaveBeenLastCalledWith({ ...input, confirmWarnings: true }, expect.anything())
   })
 })
 

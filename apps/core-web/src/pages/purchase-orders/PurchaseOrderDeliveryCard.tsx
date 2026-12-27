@@ -1,15 +1,13 @@
-import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
-import { useUpdatePODeliveryDate } from '@/api/purchase-orders'
 import type { PurchaseOrder } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { DateField } from '@/components/ui/date-field'
 import { canUpdatePurchaseOrder } from '@/features/actions/action-role-predicates'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
-import { deliveryDayOf, isPlausibleDeliveryDay, isPurchaseOrderOverdue } from './purchase-order-delivery'
+import { PurchaseOrderDeliveryQuestion } from './PurchaseOrderDeliveryQuestion'
+import { deliveryDayOf, isPurchaseOrderOverdue } from './purchase-order-delivery'
+import { useDeliveryDateEditor } from './use-delivery-date-editor'
 
 /** Orders sent before `sent_at` existed have none: only a draft is "not sent yet". */
 function sentAtLabel(po: PurchaseOrder, notSent: string) {
@@ -21,36 +19,9 @@ function sentAtLabel(po: PurchaseOrder, notSent: string) {
 export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
-  const update = useUpdatePODeliveryDate()
-  const [failedSaves, setFailedSaves] = useState(0)
   const day = deliveryDayOf(po)
   const editable = canUpdatePurchaseOrder(access) && po.status !== 'COMPLETED' && po.status !== 'CANCELLED'
-
-  // The field reports only complete dates (typed or picked) or an empty value; a cleared field is saved on blur.
-  // The blur asks the input's text, not `value`: a short date is completed in that same blur, and unreadable text stays.
-  const [value, setValue] = useState(day)
-  useEffect(() => setValue(day), [day, failedSaves])
-  const commit = (next: string) => {
-    if (next === day) return
-    if (next && !isPlausibleDeliveryDay(next)) {
-      setFailedSaves((count) => count + 1)
-      return
-    }
-    save(next)
-  }
-
-  const save = (value: string) => {
-    update.mutate(
-      { id: po.id, expectedDeliveryDate: value || null },
-      {
-        onSuccess: () => toast.success(t('purchaseOrders.delivery.saved')),
-        onError: (error) => {
-          setFailedSaves((count) => count + 1) // remounts the input with the stored day
-          toast.error(getErrorMessage(error, t('purchaseOrders.delivery.failed')))
-        },
-      },
-    )
-  }
+  const editor = useDeliveryDateEditor(po)
 
   return (
     <>
@@ -66,15 +37,13 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
         </label>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           {editable ? (
-            <div className="w-44" onBlur={(event) => event.target instanceof HTMLInputElement && event.target.value === '' && commit('')}>
+            <div className="w-44" onBlur={(event) => event.target instanceof HTMLInputElement && event.target.value === '' && editor.commit('')}>
               <DateField
                 id="purchase-order-delivery-date"
                 className="w-auto"
-                value={value}
-                onChange={(next) => {
-                  setValue(next)
-                  if (next) commit(next)
-                }}
+                value={editor.value}
+                onChange={editor.change}
+                onInvalidChange={editor.setIsUnread}
               />
             </div>
           ) : (
@@ -84,6 +53,14 @@ export function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
           )}
           {isPurchaseOrderOverdue(po) ? <StatusBadge status="OVERDUE" /> : null}
         </div>
+        {editable && editor.question ? (
+          <PurchaseOrderDeliveryQuestion
+            question={editor.question}
+            orderedAt={po.createdAt}
+            onConfirm={editor.confirm}
+            onDiscard={editor.discard}
+          />
+        ) : null}
       </div>
     </>
   )
