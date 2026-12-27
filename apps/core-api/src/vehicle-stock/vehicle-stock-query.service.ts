@@ -11,11 +11,9 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
-  VehicleAcquisitionKind,
   VehicleInventoryRole,
   VehicleNoticeStatus,
   VehicleNoticeType,
-  VehiclePurchaseStatus,
   VehicleStockStatus,
 } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
@@ -68,6 +66,7 @@ import {
   loadStockDraftSearchValues,
   loadStockSearchValues,
   stockDraftSearchWhere,
+  stockDraftWhere,
   stockVehicleSearchWhere,
   type StockSearchValues,
 } from './vehicle-stock-search.js';
@@ -277,15 +276,6 @@ function buildListOrderBy(sortField?: string, sortDirection?: 'asc' | 'desc') {
   };
 }
 
-function draftScope(tenantId: string, siteId: string) {
-  return {
-    tenant_id: tenantId,
-    site_id: siteId,
-    status: VehiclePurchaseStatus.DRAFT,
-    acquisition_kind: VehicleAcquisitionKind.DIRECT,
-  };
-}
-
 export function buildVehicleListWhere(
   tenantId: string,
   siteId: string,
@@ -306,9 +296,8 @@ export function buildVehicleListWhere(
     ...(reservationExpired ? expiredReservationWhere() : {}),
     ...stockVehicleSearchWhere(search, searchValues),
   };
-  // Trade-in drafts are the customer's car, not ordered stock: keep them off the ON_ORDER rows.
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
-    ...draftScope(tenantId, siteId),
+    ...stockDraftWhere(tenantId, siteId),
     ...stockDraftSearchWhere(search, searchValues),
   };
   return { vehicleWhere, draftWhere };
@@ -528,7 +517,8 @@ export class VehicleStockQueryService {
         ? await loadStockDraftSearchValues(
             this.prisma,
             params.search,
-            draftScope(tenantId, siteId),
+            tenantId,
+            siteId,
           )
         : await this.searchValues(this.prisma, params.search, tenantId, siteId),
     );

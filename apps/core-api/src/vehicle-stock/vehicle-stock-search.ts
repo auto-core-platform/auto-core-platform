@@ -1,4 +1,9 @@
-import type { Prisma, VehicleInventoryRole } from '@prisma/client';
+import {
+  VehicleAcquisitionKind,
+  VehiclePurchaseStatus,
+  type Prisma,
+  type VehicleInventoryRole,
+} from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { foldSearchText } from '../search/phonetic.js';
 import {
@@ -45,15 +50,26 @@ export async function loadStockSearchValues(
   });
 }
 
+/** The purchase drafts of one site; trade-in drafts are the customer's car, not ordered stock. */
+export function stockDraftWhere(tenantId: string, siteId: string) {
+  return {
+    tenant_id: tenantId,
+    site_id: siteId,
+    status: VehiclePurchaseStatus.DRAFT,
+    acquisition_kind: VehicleAcquisitionKind.DIRECT,
+  };
+}
+
 /** Drafts keep make, model and colour on the purchase, not on a vehicle. */
 export async function loadStockDraftSearchValues(
   db: Pick<Prisma.TransactionClient, 'vehiclePurchase'>,
   search: string | undefined,
-  scope: Prisma.VehiclePurchaseWhereInput & { tenant_id: string },
+  tenantId: string,
+  siteId: string,
 ): Promise<StockSearchValues> {
   if (!search?.trim()) return [];
   return db.vehiclePurchase.findMany({
-    where: scope,
+    where: stockDraftWhere(tenantId, siteId),
     select: { make: true, model: true, color: true },
     distinct: [...FOLDED_FIELDS],
     orderBy: [{ id: 'asc' }],
