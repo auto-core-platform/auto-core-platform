@@ -1,12 +1,14 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ArrowRight, Ban, FileText, RotateCcw, Trash2, Undo2 } from 'lucide-react'
+import { ArrowRight, Ban, FileText, PackageCheck, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { Invoice, SalesOrder } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
+import { saveOfUnsavedOrder } from '@/pages/sales-orders/sales-order-edit-flush'
+import { storedPriceWarning } from '@/pages/sales-orders/sales-order-price-warning'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
@@ -17,7 +19,7 @@ import {
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
 import { canCreateInvoiceCreditNote } from './invoice-actions'
-import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { ENTITY_ACTION_IDS, executeEntityAction, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 
 export type SalesOrderRowActionRecord = SalesOrder
@@ -28,6 +30,7 @@ export type SalesOrderRowActionContext = {
   t: TFunction<'sales'>
   onCreateInvoice?: (order: SalesOrder) => void
   onReleasePicks?: (orderId: string) => void | Promise<void>
+  onCreatePartialInvoice?: (order: SalesOrder) => void
   onAdvanceStatus?: (orderId: string, status: SalesOrder['status']) => void | Promise<void>
   /** Opens the cancel dialog; without it the detail page opens it from the link. */
   onCancel?: (order: SalesOrder) => void
@@ -75,10 +78,33 @@ function isSalesOrderClosed(order: SalesOrderRowActionRecord): boolean {
   return order.status === 'INVOICED' || order.status === 'CANCELLED'
 }
 
+/** The question before an invoice; lines with a price warning are named in it (AUT-3378). */
+function withPriceWarnings(t: TFunction<'sales'>, order: SalesOrderRowActionRecord, question: string): string {
+  const lines = order.items.flatMap((item) => {
+    const warning = storedPriceWarning(item)
+    return warning ? [`• ${item.description}: ${t(`orders.priceWarning.${warning}`)}`] : []
+  })
+  return lines.length === 0 ? question : [question, '', t('orders.priceWarning.check'), ...lines].join('\n')
+}
+
+/** Unsaved editor input (Cmd+K): saves it, then runs the action again on the saved order, which asks from it. */
+function saveThenRunAgain<TContext>(
+  action: EntityActionDefinition<SalesOrderRowActionRecord, TContext>,
+  save: () => Promise<SalesOrderRowActionRecord | null>,
+  context: TContext,
+): Promise<void> {
+  return save().then((saved) => {
+    if (saved) executeEntityAction(action, saved, context)
+  })
+}
+
 export function createSalesOrderInvoiceAction(
   t: TFunction<'sales'>,
 ): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCreateInvoice'>> {
-  return {
+  const action: EntityActionDefinition<
+    SalesOrderRowActionRecord,
+    Pick<SalesOrderRowActionContext, 'navigate' | 'onCreateInvoice'>
+  > = {
     id: ENTITY_ACTION_IDS.salesOrderCreateInvoice,
     kind: 'run',
     label: t('orders.detail.createInvoice'),
@@ -88,20 +114,61 @@ export function createSalesOrderInvoiceAction(
     isAllowed: canInvoiceSalesOrder,
     isEnabled: (order) => !isSalesOrderClosed(order) && !isSalesOrderInvoiceBlockedByNoItems(order),
     whenUnavailable: (order) => (isSalesOrderClosed(order) ? 'hide' : 'disable'),
-    confirm: (order) => order.invoice ? null : ({
+    // Unsaved editor input (Cmd+K): no question yet, `run` saves first and then asks from the saved order.
+    confirm: (order) => order.invoice || saveOfUnsavedOrder(order.id) ? null : ({
       title: t('orders.detail.createInvoiceTitle'),
-      description: order.status === 'DRAFT'
-        ? t('orders.detail.createInvoiceDraftConfirm')
-        : t('orders.detail.createInvoiceLinkedConfirm'),
+      description: withPriceWarnings(
+        t,
+        order,
+        order.status === 'DRAFT'
+          ? t('orders.detail.createInvoiceDraftConfirm')
+          : t('orders.detail.createInvoiceLinkedConfirm'),
+      ),
       confirmLabel: t('orders.detail.createInvoice'),
       cancelLabel: t('shared.cancel'),
     }),
-    run: (order, { onCreateInvoice, navigate }) => {
-      if (order.invoice) navigate(salesOrderInvoiceHref(order.invoice))
-      else if (onCreateInvoice) onCreateInvoice(order)
+    run: (order, context) => {
+      const { onCreateInvoice, navigate } = context
+      if (order.invoice) return navigate(salesOrderInvoiceHref(order.invoice))
+      const save = saveOfUnsavedOrder(order.id)
+      if (save) return saveThenRunAgain(action, save, context)
+      if (onCreateInvoice) onCreateInvoice(order)
       else handOffInvoiceDraft(order, navigate)
     },
   }
+  return action
+}
+
+/** Bills what is in stock; the rest moves to a linked follow-up order (AUT-3373). */
+export function createSalesOrderPartialInvoiceAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'navigate' | 'onCreatePartialInvoice'>> {
+  const action: EntityActionDefinition<
+    SalesOrderRowActionRecord,
+    Pick<SalesOrderRowActionContext, 'navigate' | 'onCreatePartialInvoice'>
+  > = {
+    id: ENTITY_ACTION_IDS.salesOrderCreatePartialInvoice,
+    kind: 'run',
+    label: t('orders.detail.partial.action'),
+    icon: PackageCheck,
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: (order) =>
+      !isSalesOrderClosed(order) && !order.invoice && order.items.some((item) => Boolean(item.catalog_item_id)),
+    confirm: (order) => saveOfUnsavedOrder(order.id) ? null : ({
+      title: t('orders.detail.partial.title'),
+      description: withPriceWarnings(t, order, t('orders.detail.partial.confirm')),
+      confirmLabel: t('orders.detail.createInvoice'),
+      cancelLabel: t('shared.cancel'),
+    }),
+    run: (order, context) => {
+      const { onCreatePartialInvoice, navigate } = context
+      const save = saveOfUnsavedOrder(order.id)
+      if (save) return saveThenRunAgain(action, save, context)
+      if (onCreatePartialInvoice) onCreatePartialInvoice(order)
+      else handOffInvoiceDraft(order, navigate, true)
+    },
+  }
+  return action
 }
 
 export function createSalesOrderReleasePicksAction(
@@ -199,6 +266,7 @@ export function createSalesOrderRowActions(
   return [
     createSalesOrderAdvanceStatusAction(t),
     createSalesOrderInvoiceAction(t),
+    createSalesOrderPartialInvoiceAction(t),
     createSalesOrderReleasePicksAction(t),
     createSalesOrderCancelAction(t),
     {

@@ -259,17 +259,18 @@ function draftPaymentDays(
 function resolveDraftPaymentTerms(
   invoice: InvoiceResponseWithPrivateFields,
 ): PaymentTermsSummary | undefined {
+  const days = draftPaymentDays(invoice);
+  if (days === null || days === undefined) {
+    return undefined;
+  }
   const text = resolveInvoicePaymentTermsText(
     {
       payment_mode: invoice.customer?.payment_mode ?? null,
       payment_terms_text: invoice.customer?.payment_terms_text ?? null,
     },
     invoice.legal_entity ?? {},
-  ).trim();
-  const days = draftPaymentDays(invoice);
-  if (!text || days === null || days === undefined) {
-    return undefined;
-  }
+    days,
+  );
   return { days, text };
 }
 

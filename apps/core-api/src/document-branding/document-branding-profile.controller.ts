@@ -32,6 +32,7 @@ import {
 import {
   DocumentBrandPreviewDto,
   DocumentBrandAssetResponseDto,
+  DocumentBrandFooterStatusDto,
   CreateDocumentBrandExtractionDto,
   DocumentBrandExtractionResponseDto,
   DocumentBrandPreviewResponseDto,
@@ -43,6 +44,7 @@ import {
 import { DocumentBrandingService } from './document-branding.service.js';
 import { DocumentBrandingUploadService } from './document-branding-upload.service.js';
 import { DocumentBrandingExtractionService } from './document-branding-extraction.service.js';
+import { DocumentBrandingFooterService } from './document-branding-footer.service.js';
 import { withQuotaRetryAfter } from './document-branding-quota-http.js';
 import {
   getBrandingAssetMetadata,
@@ -61,7 +63,28 @@ export class DocumentBrandingController {
     private readonly branding: DocumentBrandingService,
     private readonly uploads: DocumentBrandingUploadService,
     private readonly extractions: DocumentBrandingExtractionService,
+    private readonly footers: DocumentBrandingFooterService,
   ) {}
+
+  @Get('footer-status')
+  @ApiOperation({
+    summary: 'Whether the footer text still holds former seller values',
+  })
+  @ApiOkResponse({ type: DocumentBrandFooterStatusDto })
+  getFooterStatus(@Param('legalEntityId') legalEntityId: string) {
+    return this.footers.status(legalEntityId);
+  }
+
+  @Post('footer-update')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Replace former seller values in the footer text with current ones',
+  })
+  @ApiOkResponse({ type: DocumentBrandProfileResponseDto })
+  updateFooter(@Param('legalEntityId') legalEntityId: string) {
+    return this.footers.replaceFormerValues(legalEntityId);
+  }
 
   @Get()
   @ApiOperation({ summary: 'Read the document branding profile' })

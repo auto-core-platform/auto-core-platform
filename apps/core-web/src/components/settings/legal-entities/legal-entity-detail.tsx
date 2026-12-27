@@ -1,5 +1,6 @@
 import type { LegalEntityRecord } from '@/api/site-admin'
 import { DocumentBrandingSettings } from '@/components/settings/document-branding/DocumentBrandingSettings'
+import { OutdatedFooterNotice } from '@/components/settings/document-branding/OutdatedFooterNotice'
 import { CoreValueTaxationCard } from '../CoreValueTaxationCard'
 import { FreightInCostCard } from '../FreightInCostCard'
 import { ShopSuppliesCard } from '../ShopSuppliesCard'
@@ -24,13 +25,14 @@ export function LegalEntityDetail({
       <LegalEntitySectionNav entityId={entity.id} section={section} />
       <div hidden={section !== 'invoice-data'}>
         <div className="space-y-4">
+          <OutdatedFooterNotice entity={entity} />
           <LegalEntitySellerForm entity={entity} onSaved={onSaved} />
           <CoreValueTaxationCard entity={entity} onSaved={onSaved} />
           <FreightInCostCard entity={entity} onSaved={onSaved} />
         </div>
       </div>
       <div hidden={section !== 'shop-supplies'}>
-        <ShopSuppliesCard entity={entity} onSaved={onSaved} />
+        <ShopSuppliesCard entity={entity} onSaved={onSaved} active={section === 'shop-supplies'} />
       </div>
       {section === 'standard-fees' ? <StandardFeesCard entity={entity} /> : null}
       {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}

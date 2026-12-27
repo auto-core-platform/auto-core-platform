@@ -287,6 +287,53 @@ describe('DataImportDryRunRows supplier look-alikes (AUT-3718)', () => {
   })
 })
 
+describe('DataImportDryRunRows plate warnings (AUT-3490)', () => {
+  const warned = {
+    ...row(1, null),
+    warnings: [
+      { code: 'IMPORT_PLATE_IN_USE', params: { plate: 'W 123UA', vehicle: 'VW Golf', vin: 'TESTVIN' } },
+      { code: 'IMPORT_PLATE_IN_USE_NO_VIN', params: { plate: 'W 1AB', vehicle: 'Audi A4' } },
+      { code: 'IMPORT_DUPLICATE_PLATE_IN_FILE', params: { plate: 'W 5555A', row: '2' } },
+    ],
+  } as unknown as ImportJobRow
+
+  it.each([
+    [
+      'de',
+      [
+        'Kennzeichen W 123UA gehört schon zu VW Golf (FIN TESTVIN).',
+        'Kennzeichen W 1AB gehört schon zu Audi A4 (ohne FIN).',
+        'Kennzeichen W 5555A steht auch in Zeile 2.',
+      ],
+    ],
+    [
+      'en',
+      [
+        'License plate W 123UA already belongs to VW Golf (VIN TESTVIN).',
+        'License plate W 1AB already belongs to Audi A4 (no VIN).',
+        'License plate W 5555A is also on row 2.',
+      ],
+    ],
+  ] as const)('names the plate and the other vehicle or row (%s)', async (language, texts) => {
+    await changeUiLanguage(language)
+    render(
+      <DataImportDryRunRows
+        rows={[warned]}
+        isLoading={false}
+        entityType="VEHICLE"
+        thresholdPercent={10}
+        acceptAllPriceJumps={false}
+        acceptedRowNumbers={[]}
+        onToggleRowAcceptance={() => undefined}
+      />,
+    )
+    for (const text of texts) {
+      expect(screen.getByRole('table').textContent).toContain(text)
+    }
+    await changeUiLanguage('de')
+  })
+})
+
 describe('DataImportDryRunRows readable records (AUT-3482)', () => {
   const update = {
     ...row(1, { first_name: 'Anna', last_name: 'Größl', type: 'PRIVATE', customer_id: 'internal' }),

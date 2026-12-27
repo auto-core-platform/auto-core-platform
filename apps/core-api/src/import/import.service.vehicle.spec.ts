@@ -173,6 +173,21 @@ describe('ImportService vehicle import (characterization)', () => {
       });
     });
 
+    it('stores a recognised make alias under the brand name', async () => {
+      h.prisma.brand.findMany.mockResolvedValue([
+        { id: 1, name: 'Volkswagen', normalized_name: 'VOLKSWAGEN' },
+      ]);
+      h.prisma.vehicleMakeAlias.findMany.mockResolvedValue([
+        { alias_normalized: 'VW', brand_id: 1 },
+      ]);
+
+      const [row] = await dryRunRows(vehicleCsv(completeRow('V-1')));
+
+      expect(row).toMatchObject({
+        normalized_json: { make: 'Volkswagen' },
+      });
+    });
+
     it('requires a VIN unless allow_missing_vin is set', async () => {
       const text = vehicleCsv(completeRow('V-1', { [COL.vin]: '' }));
 

@@ -480,6 +480,34 @@ describe('Sales Order Workflow (e2e)', () => {
       expect(order.vehicle_id).toBe(vehicle.id);
     });
 
+    it('AUT-3376: a customer change clears the vehicle and keeps the lines; a customer of another tenant is refused', async () => {
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Polo',
+          year: 2021,
+        },
+      });
+      const next = await seedInvoiceReadyCustomer(prisma, tenant.tenantId);
+      const other = await createTestTenant(basePrisma);
+      const foreign = await seedInvoiceReadyCustomer(basePrisma, other.tenantId);
+      const orderId = await createOrder();
+
+      await patchOrder(orderId, { vehicle_id: vehicle.id }).expect(200);
+      await patchOrder(orderId, { customer_id: foreign.id }).expect(400);
+      expect((await storedTotals(orderId)).order).toMatchObject({
+        customer_id: customerId,
+        vehicle_id: vehicle.id,
+      });
+
+      await patchOrder(orderId, { customer_id: next.id }).expect(200);
+      const { order } = await storedTotals(orderId);
+      expect(order).toMatchObject({ customer_id: next.id, vehicle_id: null });
+      expect(order.items).toHaveLength(1);
+    });
+
     it('writes no total on a note or status change', async () => {
       const orderId = await createOrder();
       // A marker that no line sum produces: any write of the total would replace it.
@@ -587,6 +615,62 @@ describe('Sales Order Workflow (e2e)', () => {
           user_id: user.id,
         },
       });
+    });
+
+    it('tells the Sales role that a line is below cost, but never the cost (AUT-3378)', async () => {
+      // Creating needs an active site, which the edits of the tests above do not.
+      await basePrisma.user.update({
+        where: { email: `sales-${tenant.tenantId}@example.com` },
+        data: {
+          active_site_id: await resolveTestMainSiteId(prisma, tenant.tenantId),
+        },
+      });
+      const line = {
+        catalog_item_id: catalogItemId,
+        description: 'Oil Filter',
+        quantity: 1,
+        unit_price: 10.0,
+      };
+      const created = await request(app.getHttpServer())
+        .post('/api/sales-orders')
+        .set('Authorization', colleague)
+        .send({ customer_id: customerId, items: [line] })
+        .expect(201);
+      expect(created.body.items[0].below_cost).toBe(false);
+
+      // Only the discount takes the line under the cost of 5.
+      const updated = await request(app.getHttpServer())
+        .patch(`/api/sales-orders/${created.body.id}`)
+        .set('Authorization', colleague)
+        .send({
+          items: [
+            {
+              ...line,
+              id: created.body.items[0].id,
+              line_discount_type: 'PERCENTAGE',
+              line_discount_value: 60,
+            },
+          ],
+        })
+        .expect(200);
+      const read = await request(app.getHttpServer())
+        .get(`/api/sales-orders/${created.body.id}`)
+        .set('Authorization', colleague)
+        .expect(200);
+      const list = await request(app.getHttpServer())
+        .get('/api/sales-orders')
+        .set('Authorization', colleague)
+        .expect(200);
+      const listed = list.body.data.find(
+        (order: { id: string }) => order.id === created.body.id,
+      );
+
+      for (const order of [updated.body, read.body, listed]) {
+        expect(order.items[0].below_cost).toBe(true);
+      }
+      for (const body of [created.body, updated.body, read.body, list.body]) {
+        expect(JSON.stringify(body)).not.toContain('cost_price');
+      }
     });
 
     const line = (description: string, unit_price: number, id?: string) => ({

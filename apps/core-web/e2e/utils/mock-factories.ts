@@ -858,6 +858,7 @@ type MockAccountingProfile = {
     missing_fields: string[];
     unmapped_categories: string[];
   };
+  issuance_unmapped_tax_rates: string[];
 };
 
 export const createMockAccountingProfile = (
@@ -915,6 +916,7 @@ export const createMockAccountingProfile = (
     ],
     unmapped_categories: ['labor', 'manual_line', 'vehicle_margin'],
   },
+  issuance_unmapped_tax_rates: ['20.00', '13.00', '10.00', '0.00'],
   ...overrides,
 });
 

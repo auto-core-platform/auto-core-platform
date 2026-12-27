@@ -134,6 +134,22 @@ export function useCreateSalesOrder() {
     })
 }
 
+/** A list row asks before the invoice from its own lines, so they must be the saved ones (AUT-3378). */
+function writeSavedLinesToCursorLists(queryClient: QueryClient, saved: SalesOrder) {
+    if (!saved.items) return
+    const patch = { items: saved.items, total_amount: saved.total_amount }
+    for (const query of queryClient.getQueryCache().findAll({ queryKey: salesOrderKeys.cursorLists() })) {
+        queryClient.setQueryData(query.queryKey, (cache: unknown) => patchRecordInCache(cache, saved.id, patch))
+    }
+}
+
+/** The update answer holds the lines without part and picks; those stay as the cached order has them. */
+export function withSavedLines(old: SalesOrder | undefined, saved: SalesOrder): SalesOrder | undefined {
+    if (!old || !saved.items) return old
+    const known = new Map(old.items.map((item) => [item.id, item]))
+    return { ...old, items: saved.items.map((item) => ({ ...known.get(item.id), ...item })) }
+}
+
 export function useUpdateSalesOrder() {
     const queryClient = useQueryClient()
     
@@ -157,6 +173,10 @@ export function useUpdateSalesOrder() {
             return response.json() as Promise<SalesOrder>
         },
         onSuccess: (data) => {
+            // The saved lines and their price flags count at once, not only after the refetch below.
+            queryClient.setQueryData<SalesOrder>(salesOrderKeys.detail(data.id), (old) => withSavedLines(old, data))
+            // Before the invalidation: that one then flags the lists outdated, a filter or sort may have changed.
+            writeSavedLinesToCursorLists(queryClient, data)
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
             queryClient.invalidateQueries({ queryKey: salesOrderKeys.detail(data.id) })
             refreshCounterParts(queryClient)
@@ -245,7 +265,8 @@ export function useAdvanceSalesOrderStatus() {
     })
 }
 
-export type CreateInvoiceFromOrderRequest = string | { orderId: string; creditLimitReason: string }
+/** `partial` bills only what is in stock and moves the rest to a follow-up order (AUT-3373). */
+export type CreateInvoiceFromOrderRequest = string | { orderId: string; creditLimitReason?: string; partial?: boolean }
 
 export function useCreateInvoiceFromOrder() {
     const queryClient = useQueryClient()
@@ -254,8 +275,9 @@ export function useCreateInvoiceFromOrder() {
         mutationKey: [...invoiceKeys.all, 'create-from-order'],
         // AUT-4520: the object form repeats a create that was refused above the credit limit, with the reason.
         mutationFn: async (request: CreateInvoiceFromOrderRequest) => {
-            const { orderId, creditLimitReason } = typeof request === 'string' ? { orderId: request, creditLimitReason: undefined } : request
-            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/create-invoice`, {
+            const { orderId, creditLimitReason, partial } = typeof request === 'string' ? { orderId: request } : request
+            const route = partial ? 'create-partial-invoice' : 'create-invoice'
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/${route}`, {
                 method: 'POST',
                 ...(creditLimitReason
                     ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ creditLimitReason }) }
@@ -266,6 +288,10 @@ export function useCreateInvoiceFromOrder() {
         },
         onSuccess: (_invoice, request) => {
             const orderId = typeof request === 'string' ? request : request.orderId
+            // AUT-3373: a split changes the total and adds an order; patching the one row is not enough.
+            if (typeof request !== 'string' && request.partial) {
+                void queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
+            }
             queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
             refreshCounterParts(queryClient)
             // Not awaited: the invoice confirmation must not wait for the extra status read.

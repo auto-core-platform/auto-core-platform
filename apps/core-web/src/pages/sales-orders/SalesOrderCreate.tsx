@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef, type RefObject } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -13,7 +13,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
+import type { Customer, SalesOrderItem } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
@@ -31,13 +31,19 @@ import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
+import type { PartSearchHandle } from './use-part-search-opening'
+import { LineQuantityInput } from './LineQuantityInput'
+import { lineQuantityId } from './sales-order-counter-entry'
+import { useCounterEntry } from './useCounterEntry'
 import { priceNoteFor, usePartLinePrices, type StoredPriceReasons } from './usePartLinePrices'
 import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
 import { LaborLineMark } from './LaborLineMark'
+import { PriceWarningNote } from './PriceWarningNote'
+import { linePriceWarning, type CheckedLine, type PriceWarning } from './sales-order-price-warning'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
-import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
+import type { PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
@@ -126,6 +132,8 @@ function LineRow({
   stock,
   sku,
   priceNote,
+  priceWarning,
+  onNextPart,
 }: {
   form: UseFormReturn<SalesOrderForm>
   index: number
@@ -137,6 +145,8 @@ function LineRow({
   /** Part number of the picked part, shown once under the description. */
   sku?: string
   priceNote: PriceNoteProps
+  priceWarning?: PriceWarning
+  onNextPart: (scanned?: string) => void
 }) {
   const { t } = useTranslation('sales')
   const description = String(form.watch(`items.${index}.description`) ?? '').trim()
@@ -185,7 +195,9 @@ function LineRow({
                   {sku}
                 </p>
               ) : null}
-              <PriceNote {...priceNote} />
+              {/* "Below cost" of the resolved price is said by the warning below. */}
+              <PriceNote {...priceNote} belowCost={false} />
+              <PriceWarningNote warning={priceWarning} />
               {stock && <SalesOrderStockBadge {...stock} />}
               <LineSupplyInfo lineId={form.getValues(`items.${index}.order_item_id`)} />
             </>
@@ -199,7 +211,7 @@ function LineRow({
           render={({ field }) => (
             <>
               <CardLabel htmlFor={`${id}-quantity`} at={at}>{t('orders.create.columns.qty')}</CardLabel>
-              <LineDecimalInput {...field} kind="qty" onValueChange={field.onChange} id={`${id}-quantity`} aria-label={fieldLabel('qty')} className="min-h-11" error={errorText('quantity')} />
+              <LineQuantityInput {...field} onValueChange={field.onChange} onNextPart={onNextPart} id={lineQuantityId(index)} aria-label={fieldLabel('qty')} className="min-h-11" error={errorText('quantity')} />
             </>
           )}
         />
@@ -333,6 +345,34 @@ function DiscountSummary({ items }: { items: SalesOrderForm['items'] }) {
   )
 }
 
+/** The price note of a line and, below it, the warning (AUT-3378). */
+function linePriceProps(
+  line: SalesOrderForm['items'][number],
+  prices: ReturnType<typeof usePartLinePrices>,
+  storedReasons?: StoredPriceReasons,
+  checkedLines: readonly CheckedLine[] = [],
+) {
+  const priceNote = priceNoteFor(line, prices, storedReasons)
+  return { priceNote, priceWarning: linePriceWarning(line, checkedLines, priceNote.belowCost) }
+}
+
+/** Column headers of the table layout; the detail page adds the picked column. */
+function LinesHeader({ picked }: { picked: boolean }) {
+  const { t } = useTranslation('sales')
+  return (
+    <LineHeaderRow columns={picked ? LINE_COLUMNS_WITH_PICKS : LINE_COLUMNS} at={picked ? '@3xl' : '@xl'}>
+      <span role="columnheader" className="text-center">{t('orders.create.rowNumber')}</span>
+      <span role="columnheader">{t('orders.create.columns.description')}</span>
+      <span role="columnheader">{t('orders.create.columns.qty')}</span>
+      <span role="columnheader">{t('orders.create.columns.price')}</span>
+      {picked && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
+      <span role="columnheader">{t('orders.create.columns.tax')}</span>
+      <span role="columnheader">{t('orders.create.columns.total')}</span>
+      <span role="columnheader" aria-hidden="true" />
+    </LineHeaderRow>
+  )
+}
+
 /** Line items of the new sales order: part search, editable rows and the running total. */
 export function SalesOrderLinesCard({
   form,
@@ -342,6 +382,8 @@ export function SalesOrderLinesCard({
   siteId,
   orderId,
   storedReasons,
+  checkedLines,
+  searchRef,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -354,6 +396,9 @@ export function SalesOrderLinesCard({
   orderId?: string
   /** Price group of stored lines, by line id. */
   storedReasons?: StoredPriceReasons
+  /** The stored lines as the server last answered them, for the price warning. */
+  checkedLines?: readonly CheckedLine[]
+  searchRef?: RefObject<PartSearchHandle | null>
 }) {
   const { t } = useTranslation('sales')
   const { fields, append } = lines
@@ -369,26 +414,16 @@ export function SalesOrderLinesCard({
   // Net of every line after its discount, so the footer matches the totals the API stores.
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
 
-  const [addedSkus, setSkus] = useState<Record<string, string>>({})
-  // Stored part numbers follow the order: another person's new line brings its own.
-  const skus = { ...initialSkus, ...addedSkus }
-
-  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems)
-
   const prices = usePartLinePrices(form)
 
-  const addItem = (item: InventoryItem) => {
-    rememberPart(item)
-    setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
-    append({
-      catalog_item_id: item.id,
-      description: item.name,
-      quantity: 1,
-      unit_price: Number(item.price),
-      price_source: 'COMMON_PRICE',
-      ...EMPTY_LINE_DISCOUNT,
-    })
-  }
+  const { partSearch, addPart, openNext, skus, stocks } = useCounterEntry({
+    form,
+    append,
+    initialSkus,
+    siteId,
+    storedItems: picks?.storedItems,
+    searchRef,
+  })
 
   const addFreeLine = (description: string) =>
     append(
@@ -406,20 +441,11 @@ export function SalesOrderLinesCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch orderId={orderId} onPick={addItem} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
+        <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>
-          <LineHeaderRow columns={picks ? LINE_COLUMNS_WITH_PICKS : LINE_COLUMNS} at={picks ? '@3xl' : '@xl'}>
-            <span role="columnheader" className="text-center">{t('orders.create.rowNumber')}</span>
-            <span role="columnheader">{t('orders.create.columns.description')}</span>
-            <span role="columnheader">{t('orders.create.columns.qty')}</span>
-            <span role="columnheader">{t('orders.create.columns.price')}</span>
-            {picks && <span role="columnheader">{t('orders.detail.columns.picked')}</span>}
-            <span role="columnheader">{t('orders.create.columns.tax')}</span>
-            <span role="columnheader">{t('orders.create.columns.total')}</span>
-            <span role="columnheader" aria-hidden="true" />
-          </LineHeaderRow>
+          <LinesHeader picked={Boolean(picks)} />
           {fields.length === 0 ? (
             <div role="row">
               <div role="cell" className="py-8 text-center text-muted-foreground">
@@ -437,7 +463,8 @@ export function SalesOrderLinesCard({
                 allowedRates={allowedRates}
                 stock={stocks.get(item.catalog_item_id ?? '')}
                 sku={item.catalog_item_id ? skus[item.catalog_item_id] : undefined}
-                priceNote={priceNoteFor(items[index], prices, storedReasons)}
+                {...linePriceProps(items[index], prices, storedReasons, checkedLines)}
+                onNextPart={openNext}
               />
             ))
           )}
@@ -487,9 +514,10 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
+  const partSearch = useRef<PartSearchHandle>(null)
   const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
-  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(
+  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft, savedLines } = useSalesOrderDraft(
     form,
     hold.toPayload,
     undefined,
@@ -542,6 +570,12 @@ export default function SalesOrderCreate() {
                 block={block}
                 payerBlock={payer.block}
                 customerFieldRef={customerFieldRef}
+                onCustomerSelected={(customer) => {
+                  // A blocked customer is dealt with first.
+                  if (customer.block_level === 'ALL') return false
+                  partSearch.current?.start()
+                  return true
+                }}
               />
               <div className="mt-4">
                 <FormField
@@ -561,7 +595,7 @@ export default function SalesOrderCreate() {
             </CardContent>
           </Card>
 
-          <SalesOrderLinesCard form={form} lines={lines} />
+          <SalesOrderLinesCard form={form} lines={lines} checkedLines={savedLines} searchRef={partSearch} />
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>

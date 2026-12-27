@@ -282,6 +282,11 @@
     "tooLarge": "Zahl zu groß"
   },
   "orders": {
+    "priceWarning": {
+      "zero": "Preis € 0,00",
+      "belowMinimum": "Preis unter Mindestpreis",
+      "check": "Preise prüfen:"
+    },
     "list": {
       "title": "Kundenaufträge",
       "description": "Kundenaufträge anlegen, verfolgen und verrechnen.",
@@ -308,6 +313,14 @@
       }
     },
     "detail": {
+      "partial": {
+        "action": "Nur Vorhandenes verrechnen",
+        "title": "Nur Vorhandenes verrechnen?",
+        "confirm": "Der Rest kommt in einen Folgeauftrag.",
+        "linkedTitle": "Teillieferung",
+        "followUp": "Folgeauftrag {{number}}",
+        "followUpOf": "Rest aus {{number}}"
+      },
       "lineRemoved": "Position entfernt",
       "undoRemove": "Rückgängig",
       "removePickedTitle": "Kommissionierte Position entfernen?",
@@ -349,6 +362,10 @@
       "invoiced": "Verrechnet",
       "customer": "Kunde",
       "viewProfile": "Profil anzeigen",
+      "change": "Ändern",
+      "changeCustomer": "Kunde ändern",
+      "changeCancel": "Abbrechen",
+      "selectCustomer": "Neuer Kunde",
       "vehicle": "Fahrzeug",
       "vinLabel": "FIN: {{vin}}",
       "notes": "Notizen",
@@ -461,6 +478,7 @@
       "selectCustomer": "Kunde auswählen",
       "lineItems": "Positionen",
       "addLine": "Position hinzufügen",
+      "quantityRaised": "Menge erhöht: {{name}} × {{quantity}}",
       "searchParts": "Teile suchen…",
       "noParts": "Keine Teile gefunden.",
       "searchingParts": "Teile werden gesucht …",
@@ -620,7 +638,7 @@
     "autosaveError": "Ihre Änderungen konnten nicht automatisch gespeichert werden. Bitte speichern Sie erneut, bevor Sie die Rechnung ausstellen.",
     "notNumbered": "Die Rechnung wurde ohne Rechnungsnummer zurückgegeben. Bitte laden Sie die Seite neu.",
     "salesOrderBlocked": "Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.",
-    "mappingIncompleteLine": "Zeile {{line}}: Für den Steuersatz {{taxRate}} % fehlt die Buchhaltungszuordnung. Bitte Steuersatz der Zeile prüfen oder die Zuordnung in den Buchhaltungseinstellungen ergänzen."
+    "mappingIncompleteLine": "Zeile {{line}}: Für den Steuersatz {{taxRate}} fehlt die Buchhaltungszuordnung. Bitte Steuersatz der Zeile prüfen oder die Zuordnung in den Buchhaltungseinstellungen ergänzen."
   },
   "errors": {
     "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",

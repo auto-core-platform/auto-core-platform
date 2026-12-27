@@ -1479,6 +1479,7 @@
       "title": "Holidays",
       "import": "Import public holidays",
       "importing": "Importing...",
+      "importNeedsSave": "Save country and region first",
       "createButton": "+ Holiday",
       "edit": "Edit",
       "noUpcoming": "No upcoming holidays.",
@@ -1504,7 +1505,7 @@
       "closeTimeInvalid": "{{day}} close time must be after open time",
       "saved": "Workshop hours saved",
       "saveFailed": "Failed to save workshop hours",
-      "importSuccess": "Imported {{imported}} public holidays ({{skipped}} skipped)",
+      "importSuccess": "{{imported}} added, {{removed}} removed, {{skipped}} skipped",
       "leavesRecalculated_one": "{{count}} leave booking recalculated, {{hours}} h given back",
       "leavesRecalculated_other": "{{count}} leave bookings recalculated, {{hours}} h given back",
       "leavesRecalculatedCount_one": "{{count}} leave booking recalculated",
@@ -2172,6 +2173,10 @@
     "table": {
       "name": "Name",
       "country": "Country",
+      "invoiceDataMissing": "Invoice data missing",
+      "accountingMissing": "Accounting missing",
+      "accountingChecking": "Checking",
+      "accountingUnknown": "Not checked",
       "readyBadge": "Ready",
       "incompleteBadge_one": "Incomplete: {{count}} item missing",
       "incompleteBadge_other": "Incomplete: {{count}} items missing",
@@ -2198,7 +2203,6 @@
         "vatIdAt": "UID (VAT ID)",
         "vatIdDe": "VAT ID",
         "paymentTermsDays": "Payment terms (days)",
-        "paymentTermsText": "Payment terms text",
         "addressStreet": "Street address",
         "addressZip": "Postal code",
         "addressCity": "City"
@@ -2219,9 +2223,13 @@
         "email": "Email",
         "phone": "Phone",
         "registrationNumber": "Registration number",
+        "registrationNumberDe": "Commercial register no.",
+        "registrationNumberDePlaceholder": "e.g. HRB 12345",
         "registrationCourt": "Registration court",
+        "registrationCourtDe": "Register court",
         "representatives": "Representatives",
         "rksvMode": "Fiscal settlement mode (RKSV)",
+        "rksvModeDe": "Fiscal settlement mode",
         "paymentTermsDays": "Payment terms (days)",
         "paymentTermsText": "Payment terms text",
         "smallAmountLimit": "Limit without customer data (€)"
@@ -2250,6 +2258,16 @@
         "hintLabel": "About VAT taxation",
         "info": "A payment at the ACP register is recorded without VAT. This only fits a company taxed on agreed payments. A company taxed on payments received (§ 20 UStG) cannot use ACP as its register yet. In the mode “ACP with TSE”, ACP does not take cash or card payments yet."
       },
+      "paymentText": {
+        "infoAria": "Show payment text info",
+        "info": "Empty: standard text in the document language. In your own text, {days} stands for the payment term.",
+        "standard_one": "Payable within {{count}} day without deduction.",
+        "standard_other": "Payable within {{count}} days without deduction.",
+        "standardImmediate": "Payable immediately without deduction.",
+        "conflict_one": "Text says {{count}} day, payment term is {{term}}.",
+        "conflict_other": "Text says {{count}} days, payment term is {{term}}."
+      },
+      "oneTaxIdentifier": "One of the two is enough.",
       "smallAmountLimitInfoAria": "About this limit",
       "smallAmountLimitInfo": "Gross total up to which an invoice needs no customer data. Empty means the statutory {{max}} €; you can lower it, not raise it."
     },
@@ -2350,6 +2368,11 @@
           "export": "Tax code export",
           "thirdCountryService": "Tax code third-country service"
         }
+      },
+      "unmappedRates": "No account for tax rate: {{rates}}",
+      "copy": {
+        "action": "Copy mappings from {{name}}",
+        "palette": "Copy mappings"
       },
       "mappings": {
         "title": "Source category mappings",
@@ -2461,6 +2484,11 @@
       },
       "cap": "Net cap (€)",
       "revenueGroup": "Revenue group",
+      "revenueGroupNone": "No group",
+      "revenueGroupNoneHint": "No group: “Ancillary service” default, else labor account.",
+      "revenueGroupUnknown": "“{{name}}” is missing or inactive. Choose again.",
+      "revenueGroupInvalidOption": "{{name}} (invalid)",
+      "revenueGroupLoadFailed": "Revenue groups could not be loaded",
       "save": "Save",
       "saved": "Shop supplies settings saved",
       "saveFailed": "Saving failed",
@@ -3004,7 +3032,6 @@
         "nextStep": "The new snapshot is only applied once all rows are valid. Download the error list, fix the file and import the whole file again.",
         "reason": "Faulty rows: fix the file and import it again"
       },
-      "maxErrors": "Max errors to allow apply",
       "rowFilter": "Row filter",
       "filter": {
         "all": "All",
@@ -3031,6 +3058,12 @@
       "nextPage": "Next page",
       "editMapping": "Edit mapping",
       "applyImport": "Apply import",
+      "importRows": "Import {{value}} of {{total}} rows",
+      "applyBlocked": {
+        "noValidRows": "No valid row: correct the file",
+        "rerun": "Run the dry run again",
+        "running": "Import is running"
+      },
       "offerOnlyBadge": "Offer only",
       "uploadAgain": "Upload again",
       "expired": {
@@ -3174,7 +3207,8 @@
       "create": "Create: {{value}}",
       "update": "Update: {{value}}",
       "skip": "Skip: {{value}}",
-      "errors": "Errors (skipped): {{value}}",
+      "skippedErrors_one": "{{value}} row with errors is left out.",
+      "skippedErrors_other": "{{value}} rows with errors are left out.",
       "priceJumps": "Price jumps accepted: {{value}}",
       "priceJumpsAll": "All",
       "priceJumpsRows": "{{rows}} rows",
@@ -3185,7 +3219,8 @@
       "snapshotReplacementAccept": "I confirm the replacement",
       "snapshotReplacementReason": "Confirm the replacement first",
       "confirm": "Confirm",
-      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}"
+      "priceLosses": "Loss rows confirmed: {{confirmed}} of {{total}}",
+      "notUndoable": "This cannot be undone."
     },
     "toast": {
       "csvReadFailed": "Could not read CSV file",
@@ -3354,7 +3389,10 @@
     },
     "footerStale": {
       "message": "Footer text still has old company data.",
-      "action": "Adjust now"
+      "action": "Adjust now",
+      "replace": "Replace with current details",
+      "placeholders": "Placeholders: {firma}, {anschrift}, {uid}",
+      "failed": "The footer text could not be replaced."
     },
     "conflict": {
       "message": "Another session saved newer document branding while you were editing. Your local edits are still shown here.",
@@ -3511,7 +3549,7 @@
     },
     "quietHours": {
       "title": "Quiet hours",
-      "info": "No push messages are sent during this time (local time of the site).",
+      "info": "No push messages during this time (local time of the site). One summary follows; finished items are left out.",
       "enabled": "Use quiet hours",
       "from": "From",
       "to": "To",

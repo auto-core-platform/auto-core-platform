@@ -66,7 +66,7 @@
     "voiceTranslation": "Sprache, Spracheingabe, Diktat, Übersetzung, Mikrofon",
     "revenueGroups": "Erlöskonto, Konto, Steuersatz, Umsatzsteuer, MwSt, Kontenrahmen",
     "brands": "Hersteller, Fahrzeugmarke, Teilemarke, Logo Marke",
-    "legalEntities": "Firma, Firmendaten, Firmenname, Adresse, IBAN, BIC, Bank, Bankverbindung, Logo, Briefkopf, Briefpapier, Fußzeile, UID, UID-Nummer, Firmenbuchnummer, Impressum, Rechnungsdaten",
+    "legalEntities": "Firma, Firmendaten, Firmenname, Adresse, IBAN, BIC, Bank, Bankverbindung, Logo, Briefkopf, Briefpapier, Fußzeile, UID, UID-Nummer, Firmenbuchnummer, Handelsregisternummer, Registergericht, Impressum, Rechnungsdaten",
     "sites": "Filiale, Werkstatt, Betriebsstätte, Adresse, Telefon, Standortadresse",
     "locations": "Lager, Regal, Fach, Lagerplatz, Lagerort",
     "employees": "Mechaniker, Werkstattpersonal, Personal, Zuweisung, Kürzel",
@@ -1479,6 +1479,7 @@
       "title": "Feiertage",
       "import": "Gesetzliche Feiertage importieren",
       "importing": "Import läuft…",
+      "importNeedsSave": "Erst Land und Region speichern",
       "createButton": "+ Feiertag",
       "edit": "Bearbeiten",
       "noUpcoming": "Keine kommenden Feiertage.",
@@ -1504,7 +1505,7 @@
       "closeTimeInvalid": "Die Schließzeit am {{day}} muss nach der Öffnungszeit liegen",
       "saved": "Werkstattzeiten gespeichert",
       "saveFailed": "Werkstattzeiten konnten nicht gespeichert werden",
-      "importSuccess": "{{imported}} gesetzliche Feiertage importiert ({{skipped}} übersprungen)",
+      "importSuccess": "{{imported}} neu, {{removed}} entfernt, {{skipped}} übersprungen",
       "leavesRecalculated_one": "{{count}} Urlaubsbuchung neu berechnet, {{hours}} Std. zurückgebucht",
       "leavesRecalculated_other": "{{count}} Urlaubsbuchungen neu berechnet, {{hours}} Std. zurückgebucht",
       "leavesRecalculatedCount_one": "{{count}} Urlaubsbuchung neu berechnet",
@@ -2172,6 +2173,10 @@
     "table": {
       "name": "Name",
       "country": "Land",
+      "invoiceDataMissing": "Rechnungsdaten fehlen",
+      "accountingMissing": "Buchhaltung fehlt",
+      "accountingChecking": "Wird geprüft",
+      "accountingUnknown": "Nicht geprüft",
       "readyBadge": "Bereit",
       "incompleteBadge_one": "Unvollständig: {{count}} Angabe fehlt",
       "incompleteBadge_other": "Unvollständig: {{count}} Angaben fehlen",
@@ -2198,7 +2203,6 @@
         "vatIdAt": "UID",
         "vatIdDe": "USt-IdNr.",
         "paymentTermsDays": "Zahlungsziel (Tage)",
-        "paymentTermsText": "Zahlungsbedingungen (Text)",
         "addressStreet": "Straße",
         "addressZip": "Postleitzahl",
         "addressCity": "Ort"
@@ -2219,9 +2223,13 @@
         "email": "E-Mail",
         "phone": "Telefon",
         "registrationNumber": "Firmenbuchnummer",
+        "registrationNumberDe": "Handelsregisternummer",
+        "registrationNumberDePlaceholder": "z. B. HRB 12345",
         "registrationCourt": "Firmenbuchgericht",
+        "registrationCourtDe": "Registergericht",
         "representatives": "Vertretungsberechtigte",
         "rksvMode": "Fiskalmodus (RKSV)",
+        "rksvModeDe": "Fiskalmodus",
         "paymentTermsDays": "Zahlungsziel (Tage)",
         "paymentTermsText": "Zahlungsbedingungen (Text)",
         "smallAmountLimit": "Grenze ohne Kundendaten (€)"
@@ -2250,6 +2258,16 @@
         "hintLabel": "Info zur Versteuerung",
         "info": "Die Zahlung an der ACP-Kasse wird ohne Umsatzsteuer erfasst. Das passt nur, wenn nach vereinbarten Entgelten versteuert wird. Bei Versteuerung nach vereinnahmten Entgelten (§ 20 UStG) kann ACP derzeit nicht die Kasse sein. In der Betriebsart „ACP mit TSE“ nimmt ACP noch keine Bar- oder Kartenzahlungen an."
       },
+      "paymentText": {
+        "infoAria": "Hinweis zum Zahlungstext anzeigen",
+        "info": "Leer: Standardtext in der Belegsprache. {tage} steht im eigenen Text für das Zahlungsziel.",
+        "standard_one": "Zahlbar innerhalb von {{count}} Tag ohne Abzug.",
+        "standard_other": "Zahlbar innerhalb von {{count}} Tagen ohne Abzug.",
+        "standardImmediate": "Zahlbar sofort ohne Abzug.",
+        "conflict_one": "Text nennt {{count}} Tag, Zahlungsziel ist {{term}}.",
+        "conflict_other": "Text nennt {{count}} Tage, Zahlungsziel ist {{term}}."
+      },
+      "oneTaxIdentifier": "Eine der beiden Angaben genügt.",
       "smallAmountLimitInfoAria": "Hinweis zur Grenze",
       "smallAmountLimitInfo": "Bruttobetrag, bis zu dem eine Rechnung ohne Kundendaten geht. Leer gilt die gesetzliche Grenze von {{max}} €; senken ist möglich, erhöhen nicht."
     },
@@ -2350,6 +2368,11 @@
           "export": "Steuercode Ausfuhr",
           "thirdCountryService": "Steuercode Drittland-Leistung"
         }
+      },
+      "unmappedRates": "Konto fehlt für Steuersatz: {{rates}}",
+      "copy": {
+        "action": "Zuordnungen von {{name}} übernehmen",
+        "palette": "Zuordnungen übernehmen"
       },
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",
@@ -2461,6 +2484,11 @@
       },
       "cap": "Obergrenze netto (€)",
       "revenueGroup": "Erlösgruppe",
+      "revenueGroupNone": "Keine Gruppe",
+      "revenueGroupNoneHint": "Ohne Gruppe: Standardgruppe „Nebenleistung“, sonst Konto Arbeit.",
+      "revenueGroupUnknown": "„{{name}}“ fehlt oder ist inaktiv. Bitte neu wählen.",
+      "revenueGroupInvalidOption": "{{name}} (ungültig)",
+      "revenueGroupLoadFailed": "Erlösgruppen konnten nicht geladen werden",
       "save": "Speichern",
       "saved": "Kleinmaterial-Einstellungen gespeichert",
       "saveFailed": "Speichern fehlgeschlagen",
@@ -3004,7 +3032,6 @@
         "nextStep": "Der neue Stand wird erst übernommen, wenn alle Zeilen stimmen. Fehlerliste laden, Datei korrigieren und ganz neu einspielen.",
         "reason": "Fehlerzeilen: Datei korrigieren und neu einspielen"
       },
-      "maxErrors": "Max. Fehler für Import",
       "rowFilter": "Zeilenfilter",
       "filter": {
         "all": "Alle",
@@ -3031,6 +3058,12 @@
       "nextPage": "Nächste Seite",
       "editMapping": "Zuordnung bearbeiten",
       "applyImport": "Import anwenden",
+      "importRows": "{{value}} von {{total}} Zeilen importieren",
+      "applyBlocked": {
+        "noValidRows": "Keine gültige Zeile: Datei korrigieren",
+        "rerun": "Testlauf neu starten",
+        "running": "Import läuft"
+      },
       "offerOnlyBadge": "Nur Angebot",
       "uploadAgain": "Erneut hochladen",
       "expired": {
@@ -3174,7 +3207,8 @@
       "create": "Neu: {{value}}",
       "update": "Aktualisiert: {{value}}",
       "skip": "Übersprungen: {{value}}",
-      "errors": "Fehler (übersprungen): {{value}}",
+      "skippedErrors_one": "{{value}} Zeile mit Fehlern wird ausgelassen.",
+      "skippedErrors_other": "{{value}} Zeilen mit Fehlern werden ausgelassen.",
       "priceJumps": "Preissprünge akzeptiert: {{value}}",
       "priceJumpsAll": "Alle",
       "priceJumpsRows": "{{rows}} Zeilen",
@@ -3185,7 +3219,8 @@
       "snapshotReplacementAccept": "Ich bestätige das Ersetzen",
       "snapshotReplacementReason": "Bitte das Ersetzen bestätigen",
       "confirm": "Bestätigen",
-      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}"
+      "priceLosses": "Verlustzeilen bestätigt: {{confirmed}} von {{total}}",
+      "notUndoable": "Kann nicht rückgängig gemacht werden."
     },
     "toast": {
       "csvReadFailed": "CSV-Datei konnte nicht gelesen werden",
@@ -3354,7 +3389,10 @@
     },
     "footerStale": {
       "message": "Fußtext enthält noch alte Firmendaten.",
-      "action": "Jetzt anpassen"
+      "action": "Jetzt anpassen",
+      "replace": "Durch aktuelle Angaben ersetzen",
+      "placeholders": "Platzhalter: {firma}, {anschrift}, {uid}",
+      "failed": "Fußtext konnte nicht ersetzt werden."
     },
     "conflict": {
       "message": "Eine andere Sitzung hat neueres Dokumentenbranding gespeichert, während Sie bearbeitet haben. Ihre lokalen Änderungen werden weiterhin hier angezeigt.",
@@ -3511,7 +3549,7 @@
     },
     "quietHours": {
       "title": "Ruhezeiten",
-      "info": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
+      "info": "Keine Push-Nachrichten in dieser Zeit (Ortszeit des Standorts). Danach kommt eine Sammelnachricht; Erledigtes fehlt.",
       "enabled": "Ruhezeiten verwenden",
       "from": "Von",
       "to": "Bis",

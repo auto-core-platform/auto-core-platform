@@ -161,8 +161,13 @@ export class HolidayLeaveRecalcDto {
 }
 
 export class ImportWorkshopHolidaysResponseDto extends HolidayLeaveRecalcDto {
-  @ApiProperty()
+  @ApiProperty({ description: 'Newly added public holidays' })
   imported!: number;
+
+  @ApiProperty({
+    description: 'Future imported holidays of another country or region',
+  })
+  removed!: number;
 
   @ApiProperty()
   skipped!: number;

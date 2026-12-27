@@ -38,6 +38,18 @@ describe('vehicle import Erstzulassung', () => {
     );
   });
 
+  it('reads a two-digit year as this century up to the current year', () => {
+    expect(parseImportFirstRegistrationDate('05.12.19').isoDate).toBe(
+      '2019-12-05',
+    );
+    expect(parseImportFirstRegistrationDate('05.12.99').isoDate).toBe(
+      '1999-12-05',
+    );
+    expect(parseImportFirstRegistrationDate('30.02.19').issues[0]?.code).toBe(
+      IMPORT_FIRST_REGISTRATION_DATE_INVALID,
+    );
+  });
+
   it('errors on invalid and future dates', () => {
     expect(parseImportFirstRegistrationDate('not-a-date').issues[0]?.code).toBe(
       IMPORT_FIRST_REGISTRATION_DATE_INVALID,

@@ -1,5 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { LaborLineMark } from './LaborLineMark'
+import { PriceWarningNote } from './PriceWarningNote'
+import { storedPriceWarning } from './sales-order-price-warning'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +25,31 @@ import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
 const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
+
+/** AUT-3373: the order a follow-up came from, and the follow-ups of an order. */
+export function SalesOrderLinkedOrdersCard({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  const links = [
+    ...(order.follow_up_of ? [{ ...order.follow_up_of, labelKey: 'orders.detail.partial.followUpOf' as const }] : []),
+    ...(order.follow_ups ?? []).map((followUp) => ({ ...followUp, labelKey: 'orders.detail.partial.followUp' as const })),
+  ]
+  if (links.length === 0) return null
+
+  return (
+    <Card data-testid="sales-order-linked-orders">
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('orders.detail.partial.linkedTitle')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        {links.map((link) => (
+          <Button key={link.id} variant="link" className="flex h-auto min-h-11 justify-start px-0" asChild>
+            <Link to={`/sales-orders/${link.id}`}>{t(link.labelKey, { number: link.order_number })}</Link>
+          </Button>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
 
 /** Why and when a cancelled order ended. */
 export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
@@ -71,7 +98,7 @@ export function SalesOrderCustomerCard({
   children,
 }: {
   customer: SalesOrder['customer']
-  /** Shown for the walk-in customer instead of contact data. */
+  /** Customer actions of the page; the walk-in customer has nothing else to show. */
   children?: ReactNode
 }) {
   const { t } = useTranslation('sales')
@@ -88,7 +115,8 @@ export function SalesOrderCustomerCard({
         <OverdueInvoicesHint customerId={customer.id} />
         <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
         {/* AUT-3368: the walk-in customer has no contact data and no profile. */}
-        {customer.is_walk_in ? children : <CustomerContact customer={customer} />}
+        {!customer.is_walk_in && <CustomerContact customer={customer} />}
+        {children}
       </CardContent>
     </Card>
   )
@@ -205,6 +233,7 @@ function SalesOrderItemRows({
         <LaborLineMark isLabor={item.is_labor} />
         <div className="text-xs text-muted-foreground">{item.catalog_item?.sku}</div>
         <ReplacedPartNote replacesItemNo={item.replaces_item_no} listPrice={item.replacement_list_price} unitPrice={item.unit_price} />
+        <PriceWarningNote warning={storedPriceWarning(item)} />
         {stockBadge(item.catalog_item_id)}
         <LineSupplyInfo lineId={item.id} />
       </div>

@@ -29,6 +29,8 @@ const mockPrisma = {
   catalogOemConcernMake: { findFirst: jest.fn() },
   customer: { findFirst: jest.fn() },
   workshopTaskLineItem: { updateMany: jest.fn(), update: jest.fn() },
+  brand: { findMany: jest.fn() },
+  vehicleMakeAlias: { findMany: jest.fn() },
   laborCategory: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
@@ -69,6 +71,8 @@ describe('LaborService', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     mockTenantContextService.getTenantId.mockResolvedValue('tenant-1');
+    mockPrisma.brand.findMany.mockResolvedValue([]);
+    mockPrisma.vehicleMakeAlias.findMany.mockResolvedValue([]);
     (mockPrisma.$transaction as jest.Mock).mockImplementation(
       (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(mockPrisma),
     );
@@ -106,17 +110,29 @@ describe('LaborService', () => {
       expect(typeof result.data[0].hourlyRate).toBe('number');
     });
 
-    it('applies search filter to OR query', async () => {
-      mockPrisma.laborOperation.findMany.mockResolvedValue([]);
-      mockPrisma.laborOperation.count.mockResolvedValue(0);
+    it('matches the search words in any order within the tenant', async () => {
+      mockPrisma.laborOperation.findMany.mockResolvedValue([baseOperation]);
 
-      await service.findAll({ search: 'oil' });
+      const result = await service.findAll({ search: 'change oil' });
 
-      expect(mockPrisma.laborOperation.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ OR: expect.any(Array) }),
-        }),
-      );
+      expect(result.meta.total).toBe(1);
+      expect(result.data[0].code).toBe('OP001');
+      for (const [args] of mockPrisma.laborOperation.findMany.mock.calls) {
+        expect(args.where.tenant_id).toBe('tenant-1');
+      }
+    });
+
+    it('returns an empty page when nothing matches the search', async () => {
+      mockPrisma.laborOperation.findMany
+        .mockResolvedValueOnce([baseOperation])
+        .mockResolvedValueOnce([]);
+
+      const result = await service.findAll({ search: 'gearbox' });
+
+      expect(result).toEqual({
+        data: [],
+        meta: { total: 0, page: 1, limit: 25, totalPages: 1 },
+      });
     });
 
     it('applies categoryId filter', async () => {
@@ -470,6 +486,10 @@ describe('LaborService', () => {
         .mockResolvedValueOnce(1)
         .mockResolvedValueOnce(2);
       mockPrisma.laborOperation.updateMany.mockResolvedValue({ count: 2 });
+      mockPrisma.laborOperation.findMany.mockResolvedValue([
+        { id: 'op-1', code: 'BRK-001', description: 'Brake pads' },
+        { id: 'op-2', code: 'OIL-001', description: 'Oil change' },
+      ]);
 
       const result = await service.bulkUpdateRate({
         hourlyRate: 105,
@@ -486,7 +506,7 @@ describe('LaborService', () => {
         where: expect.objectContaining({
           tenant_id: 'tenant-1',
           is_active: true,
-          OR: expect.any(Array),
+          id: { in: ['op-1'] },
           fixed_price_net: null,
           hourly_rate: { not: 105 },
         }),
@@ -667,6 +687,26 @@ describe('LaborService', () => {
         timeSource: 'FITMENT',
         rateSource: 'OPERATION',
       });
+    });
+
+    it('uses a "VW" fitment time for a vehicle stored as Volkswagen', async () => {
+      mockPrisma.brand.findMany.mockResolvedValue([
+        { id: 1, name: 'Volkswagen', normalized_name: 'VOLKSWAGEN' },
+      ]);
+      mockPrisma.vehicleMakeAlias.findMany.mockResolvedValue([
+        { alias_normalized: 'VW', brand_id: 1 },
+      ]);
+      mockPrisma.vehicle.findFirst.mockResolvedValue({
+        ...vehicle,
+        make: 'Volkswagen',
+      });
+      mockPrisma.laborFitment.findMany.mockResolvedValue([
+        fitment({ make: 'VW', model: vehicle.model }),
+      ]);
+
+      const result = await service.resolve('op-1', 'veh-1', undefined);
+
+      expect(result).toMatchObject({ standardAw: 2.2, timeSource: 'FITMENT' });
     });
 
     it('falls back to the operation time without a matching fitment', async () => {
