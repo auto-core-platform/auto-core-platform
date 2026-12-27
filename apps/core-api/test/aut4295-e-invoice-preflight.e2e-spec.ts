@@ -548,7 +548,6 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
       })
       .expect(201);
     const refused = await draft.issue().expect(422);
-      console.log(JSON.stringify(refused.body));
     expect(refused.body.code).toBe('VEHICLE_SALE_PASS_THROUGH_E_INVOICE');
     await assertDraftUntouched('vehicle', draft.id);
   });

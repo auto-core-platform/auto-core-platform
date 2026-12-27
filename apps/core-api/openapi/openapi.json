@@ -85659,8 +85659,7 @@
             "type": "string",
             "enum": [
               "STANDARD",
-              "PASS_THROUGH",
-              "NOVA"
+              "PASS_THROUGH"
             ],
             "description": "PASS_THROUGH: money paid in the name of the customer, only for registration fee and other."
           },
@@ -85819,8 +85818,7 @@
             "type": "string",
             "enum": [
               "STANDARD",
-              "PASS_THROUGH",
-              "NOVA"
+              "PASS_THROUGH"
             ],
             "description": "PASS_THROUGH: money paid in the name of the customer, only for registration fee and other."
           },

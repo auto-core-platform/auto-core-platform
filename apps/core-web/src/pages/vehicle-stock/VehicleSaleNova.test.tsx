@@ -8,6 +8,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { NovaMissingHint } from './NovaUnknownHint'
 import { saleRevenueTotal } from './vehicle-sale-lines'
 import { VehicleSaleLines } from './VehicleSaleLines'
+import deVehicles from '../../../../../locales/de/vehicles.json'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
 
 const { saveNova, confirmNova, calculate, state } = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ const { saveNova, confirmNova, calculate, state } = vi.hoisted(() => ({
     role: 'SALES' as 'SALES' | 'ACCOUNTING',
     paid: null as { paid_on: string; amount: string } | null,
     proposalError: null as Error | null,
+    preview: null as Record<string, unknown> | null,
   },
 }))
 
@@ -38,7 +40,23 @@ vi.mock('@/api/vehicle-sale-nova', () => ({
           error: null,
         },
 }))
-vi.mock('@/api/nova', () => ({ useNovaCalculate: () => ({ mutate: calculate, isPending: false }) }))
+vi.mock('@/api/nova', async () => {
+  const { useState } = await import('react')
+  return {
+    useNovaCalculate: () => {
+      const [variables, setVariables] = useState<unknown>()
+      return {
+        mutate: (request: unknown) => {
+          calculate(request)
+          setVariables(request)
+        },
+        variables,
+        data: variables ? (state.preview ?? undefined) : undefined,
+        isPending: false,
+      }
+    },
+  }
+})
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ isPending: false }),
   selectEffectiveCapabilities: () => ({ nova: state.nova }),
@@ -103,7 +121,7 @@ const type = (dialog: HTMLElement, label: string, value: string) =>
   fireEvent.change(within(dialog).getByLabelText(label), { target: { value } })
 
 beforeEach(() => {
-  Object.assign(state, { nova: true, role: 'SALES', paid: null, proposalError: null })
+  Object.assign(state, { nova: true, role: 'SALES', paid: null, proposalError: null, preview: null })
   saveNova.mockReset().mockResolvedValue({})
   confirmNova.mockReset().mockResolvedValue({})
   calculate.mockReset()
@@ -120,6 +138,28 @@ describe('NoVA position (AUT-4555)', () => {
 
     expect(saveNova).toHaveBeenCalledWith({ source: 'CALCULATOR', net_price: 25000, tax_date: '2026-03-02' })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('shows the calculated amount with its warnings and limits before it is taken over', () => {
+    state.preview = {
+      novaAmountEuro: 1450,
+      warnings: ['wertentwicklung_not_applied'],
+      hasScopeLimitations: true,
+      hasUnverifiedRules: true,
+    }
+    show(sale(car))
+    const dialog = open()
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.calculate }))
+    expect(dialog.textContent).toContain('1.450,00')
+    expect(dialog.textContent).toContain(copy.warnings.wertentwicklung_not_applied)
+    expect(dialog.textContent).toContain(deVehicles.novaPreview.scopeLimited)
+    expect(dialog.textContent).toContain(deVehicles.novaPreview.unverifiedRules)
+  })
+
+  it('keeps the stored warnings visible at the position', () => {
+    show(sale(car, novaLine({ warnings: ['wertentwicklung_not_applied', 'eu_import_tariff_hint'] })))
+    expect(screen.getByText(copy.warnings.wertentwicklung_not_applied)).toBeVisible()
+    expect(screen.getByText(copy.warnings.eu_import_tariff_hint)).toBeVisible()
   })
 
   it('takes a typed amount of 0 only with its source', async () => {

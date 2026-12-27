@@ -635,7 +635,16 @@
       "sourceDetail": "Source: {{source}}",
       "check": "Check NoVA: base, date or CO₂ changed",
       "missingHint": "New car without a NoVA position.",
-      "loadFailed": "Could not load NoVA"
+      "loadFailed": "Could not load NoVA",
+      "warnings": {
+        "wertentwicklung_not_applied": "Market value development not applied.",
+        "eu_import_tariff_hint": "Historical EU import tariff for the first registration not included.",
+        "nedc_fractional_co2_unverified": "CO₂ rounding (NEDC) not yet confirmed by the tax adviser.",
+        "fractional_co2_unverified": "CO₂ rounding not yet confirmed by the tax adviser.",
+        "phev_weighted_wltp": "PHEV: weighted WLTP value used.",
+        "tariff_outside_taxable_event_date": "Tariff is outside the taxable event date.",
+        "tariff_outside_registration_date": "Tariff is outside the first registration date."
+      }
     }
   },
   "reports": {

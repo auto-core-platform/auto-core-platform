@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { VehicleSaleLine } from '@/api/vehicle-stock'
 import { formatNumber } from '@/lib/format/display'
 import { formatCurrency } from '@/lib/utils'
+import { VehicleSaleNovaWarnings } from './VehicleSaleNovaWarnings'
 
 /** Below the NoVA position: how the amount was made, and whether it still fits the sale. */
 export function VehicleSaleNovaDetail({ nova }: { nova: VehicleSaleLine['nova'] }) {
@@ -20,6 +21,7 @@ export function VehicleSaleNovaDetail({ nova }: { nova: VehicleSaleLine['nova'] 
   return (
     <>
       <div className="text-xs text-muted-foreground">{explanation}</div>
+      <VehicleSaleNovaWarnings warnings={nova.warnings} />
       {nova.state === 'CHECK' ? (
         <p role="status" className="text-xs font-medium text-warning">
           {t('sale.nova.check')}

@@ -27060,7 +27060,7 @@ export interface components {
              * @description PASS_THROUGH: money paid in the name of the customer, only for registration fee and other.
              * @enum {string}
              */
-            tax_rule?: "STANDARD" | "PASS_THROUGH" | "NOVA";
+            tax_rule?: "STANDARD" | "PASS_THROUGH";
             /** @description PASS_THROUGH only: receipt number of the authority. */
             pass_through_reference?: string;
             /** @description PASS_THROUGH only: the user confirms the amount is collected in the name of the customer. */
@@ -27125,7 +27125,7 @@ export interface components {
              * @description PASS_THROUGH: money paid in the name of the customer, only for registration fee and other.
              * @enum {string}
              */
-            tax_rule?: "STANDARD" | "PASS_THROUGH" | "NOVA";
+            tax_rule?: "STANDARD" | "PASS_THROUGH";
             /** @description PASS_THROUGH only: receipt number of the authority. */
             pass_through_reference?: string;
             /** @description PASS_THROUGH only: the user confirms the amount is collected in the name of the customer. */

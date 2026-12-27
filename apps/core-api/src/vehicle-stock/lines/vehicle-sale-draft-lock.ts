@@ -62,7 +62,6 @@ export async function lockSaleDraft(
     siteId,
     vehicle: sale.vehicle,
     handedOverAt: sale.handed_over_at,
-    contractConcludedAt: sale.contract_concluded_at,
     standard: isStandardSale(sale.vehicle, sale.margin_waived),
     tradeInPurchaseId: sale.trade_in_purchase_id,
     lines,

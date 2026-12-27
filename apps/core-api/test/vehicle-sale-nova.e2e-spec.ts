@@ -336,6 +336,28 @@ describe('Vehicle sale NoVA line (e2e)', () => {
     }).expect(422);
   });
 
+  it('refuses the NoVA tax rule on the normal line routes', async () => {
+    const { saleId } = await newCarSale();
+    const url = `/api/vehicle-sales/${saleId}`;
+    await call('post', `${url}/lines`, {
+      line_type: 'ACCESSORY',
+      description: 'Accessory',
+      unit_price_gross: 1200,
+      tax_rule: 'NOVA',
+    }).expect(400);
+    await call('post', `${url}/lines`, {
+      line_type: 'ACCESSORY',
+      description: 'Accessory',
+      unit_price_gross: 1200,
+    }).expect(ok(201));
+    const accessory = (await read(saleId)).lines.find(
+      (line) => line.line_type === 'ACCESSORY',
+    )!;
+    await call('patch', `${url}/lines/${accessory.id}`, {
+      tax_rule: 'NOVA',
+    }).expect(400);
+  });
+
   it('case 8: refuses NoVA on a margin sale', async () => {
     const { received } = await suite.createAndReceive({
       vin: vin('NVMARGIN'),

@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useNovaCalculate } from '@/api/nova'
+import { useNovaCalculate, type NovaCalculateResponse } from '@/api/nova'
 import { useVehicleSaleNovaProposal, type SaveVehicleSaleNova, type VehicleSaleNovaProposal } from '@/api/vehicle-sale-nova'
 import type { VehicleSaleLine } from '@/api/vehicle-stock'
 import { standardNovaRequest } from '@/components/vehicles/nova-transition-rule'
@@ -17,6 +17,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { formatIsoDateOnlyLocalized } from '@/lib/format/display'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
+import { VehicleSaleNovaWarnings } from './VehicleSaleNovaWarnings'
 import { initialNovaValues, isNovaAmount, novaMissing, toNovaRequest, type NovaFormValues, type NovaMissing } from './vehicle-sale-nova-form'
 
 type FieldsProps = { values: NovaFormValues; onChange: (next: Partial<NovaFormValues>) => void }
@@ -40,6 +41,19 @@ function SourceChoice({ values, onChange }: FieldsProps) {
   )
 }
 
+/** The amount with what the calculator says about its limits. */
+function PreviewResult({ result }: { result: NovaCalculateResponse }) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <>
+      <strong role="status">{formatCurrency(result.novaAmountEuro)}</strong>
+      <VehicleSaleNovaWarnings warnings={result.warnings} />
+      {result.hasScopeLimitations ? <p className="w-full text-warning">{t('novaPreview.scopeLimited')}</p> : null}
+      {result.hasUnverifiedRules ? <p className="w-full text-warning">{t('novaPreview.unverifiedRules')}</p> : null}
+    </>
+  )
+}
+
 /** The amount the calculator gives for these values; taking over stores exactly that calculation. */
 function CalculatorPreview({ vehicleId, values }: { vehicleId: string; values: NovaFormValues }) {
   const { t } = useTranslation('vehicleStock')
@@ -58,7 +72,7 @@ function CalculatorPreview({ vehicleId, values }: { vehicleId: string; values: N
       >
         {t('sale.nova.calculate')}
       </Button>
-      {current && data ? <strong role="status">{formatCurrency(data.novaAmountEuro)}</strong> : null}
+      {current && data ? <PreviewResult result={data} /> : null}
       {current && error ? (
         <p role="alert" className="text-destructive">
           {getErrorMessage(error, t('apiErrors.nova.calculateFailed', { ns: 'common' }))}
