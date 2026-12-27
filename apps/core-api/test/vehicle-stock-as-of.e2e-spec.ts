@@ -191,7 +191,9 @@ describe('Vehicle stock value at a past day (e2e)', () => {
   it('shows nothing of another tenant and rejects a future or unreal day', async () => {
     const other = await report({ asOf: daysAgo(1) }, suite.otherAuthToken);
     expect(other.data).toEqual([]);
-    for (const asOf of [daysAgo(-2), '2026-02-30', 'yesterday']) {
+    // 30 February of last year: a past day that does not exist.
+    const unreal = `${Number(daysAgo(0).slice(0, 4)) - 1}-02-30`;
+    for (const asOf of [daysAgo(-2), unreal, 'yesterday']) {
       await request(http())
         .get('/api/vehicle-stock/reports/stock-age')
         .query({ asOf })

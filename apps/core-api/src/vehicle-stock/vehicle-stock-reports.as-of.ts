@@ -232,12 +232,16 @@ function toReportRow(row: StockRow, lotNames: ReadonlyMap<string, string>) {
 
 async function loadLotNames(
   prisma: PrismaService,
-  tenantId: string,
+  input: AsOfReportInput,
   rows: StockRow[],
 ): Promise<Map<string, string>> {
   const ids = rows.flatMap((row) => row.state.location_id ?? []);
   const lots = await prisma.storageLocation.findMany({
-    where: { tenant_id: tenantId, id: { in: ids } },
+    where: {
+      tenant_id: input.tenantId,
+      site_id: { in: input.siteIds },
+      id: { in: ids },
+    },
     select: { id: true, name: true },
   });
   return new Map(lots.map((lot) => [lot.id, lot.name]));
@@ -262,7 +266,7 @@ export async function stockAgeAsOf(
   });
   const selected = base.filter((row) => inBucket(row, input.bucket));
   const pageRows = pageOfRows(selected, input);
-  const lotNames = await loadLotNames(prisma, input.tenantId, pageRows);
+  const lotNames = await loadLotNames(prisma, input, pageRows);
   return {
     as_of: input.asOf,
     data: pageRows.map((row) => toReportRow(row, lotNames)),
