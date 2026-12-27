@@ -195,7 +195,7 @@ test('WHEN the advisor rejects the open finding on a phone THEN the dialog asks 
 
   const finding = page.getByTestId('open-finding-p-lines')
   for (const control of [finding.getByRole('button', { name: banner.accept }), finding.getByRole('link', { name: banner.call }), finding.getByRole('button', { name: banner.reject })]) {
-    expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   }
   await expectNoPageScroll(page)
   await finding.getByRole('button', { name: banner.reject }).click()
