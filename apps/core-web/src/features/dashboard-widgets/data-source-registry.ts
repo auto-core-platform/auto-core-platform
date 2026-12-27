@@ -1,7 +1,7 @@
 import { viennaToday } from '@/lib/remaining-days'
 import { fetchWidgetAggregate, type WidgetAggregate } from '@/features/dashboard-widgets/widget-aggregate'
 import { normalizeWidgetRows } from '@/features/dashboard-widgets/widget-row-normalizers'
-import { withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
+import { PURCHASE_ORDER_SORT_FIELD_MAP, withPurchaseOrderApiStatus } from '@/api/purchase-order-status-filter'
 import { buildDataTableUrl, resolveListSearch } from '@/api/data-table-query'
 import { fetchWithAuth } from '@/api/client'
 import { fetchCursorPageWithCount } from '@/api/cursor-list'
@@ -226,6 +226,7 @@ const widgetSourceDefinitions: WidgetSourceDefinition[] = [
     clientFilterFields: ['order_number', 'vendor.name'],
     buildApiUrl: (queryParams) =>
       buildDataTableUrl('/api/purchase-orders', withPurchaseOrderApiStatus(queryParams), {
+        sortFieldMap: PURCHASE_ORDER_SORT_FIELD_MAP,
         exactFilterMap: { status: 'status' },
         searchFallbackFilterFields: ['order_number', 'vendor.name'],
       }),

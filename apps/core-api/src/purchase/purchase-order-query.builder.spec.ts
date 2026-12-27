@@ -120,18 +120,21 @@ describe('PurchaseOrderQueryBuilder', () => {
       },
     );
 
-    it('WHEN the sort field is unknown THEN it is a 400 LIST_SORT_UNSUPPORTED', () => {
-      let thrown: unknown;
-      try {
-        PurchaseOrderQueryBuilder.toPrismaQuery({ sortField: 'expected_date' });
-      } catch (error) {
-        thrown = error;
-      }
-      expect(thrown).toBeInstanceOf(BadRequestException);
-      expect((thrown as BadRequestException).getResponse()).toMatchObject({
-        code: 'LIST_SORT_UNSUPPORTED',
-      });
-    });
+    it.each(['expected_date', 'created_at'])(
+      'WHEN the sort field is %s THEN it is a 400 LIST_SORT_UNSUPPORTED',
+      (sortField) => {
+        let thrown: unknown;
+        try {
+          PurchaseOrderQueryBuilder.toPrismaQuery({ sortField });
+        } catch (error) {
+          thrown = error;
+        }
+        expect(thrown).toBeInstanceOf(BadRequestException);
+        expect((thrown as BadRequestException).getResponse()).toMatchObject({
+          code: 'LIST_SORT_UNSUPPORTED',
+        });
+      },
+    );
   });
 
   describe('toPaginatedResponse', () => {

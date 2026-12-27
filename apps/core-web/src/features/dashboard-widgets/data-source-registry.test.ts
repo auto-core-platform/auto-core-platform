@@ -47,6 +47,13 @@ describe('resolveWidgetRequest purchase orders (AUT-1566)', () => {
     expect(request?.queryParams.filters).toEqual([])
     expect(request?.hasClientOnlyFilters).toBe(false)
   })
+
+  it('WHEN the href is sorted by supplier THEN the API gets sortField=vendor.name (AUT-3295)', () => {
+    const request = resolveWidgetRequest('/purchase-orders?sortField=vendor&sortDirection=asc')
+    const params = new URL(request?.apiUrl ?? '', 'http://localhost').searchParams
+    expect(params.get('sortField')).toBe('vendor.name')
+    expect(params.get('sortDirection')).toBe('asc')
+  })
 })
 
 describe('resolveWidgetRequest vehicles kind (AUT-1758)', () => {
