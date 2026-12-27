@@ -342,7 +342,7 @@ describe('§57a task completion rule (e2e)', () => {
     const migration = await readFile(
       resolve(
         process.cwd(),
-        'prisma/migrations/20270106150000_aut3204_task_is_pickerl/migration.sql',
+        'prisma/migrations/20270107120000_aut3204_task_is_pickerl/migration.sql',
       ),
       'utf8',
     );
