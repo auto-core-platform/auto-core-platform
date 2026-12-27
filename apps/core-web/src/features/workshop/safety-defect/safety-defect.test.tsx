@@ -1,13 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkshopOrder } from '@/api/types'
 import { changeUiLanguage } from '@/lib/i18n'
 import { SafetyAnswerDialog } from './SafetyAnswerDialog'
 import { SafetyDefectWarning } from './SafetyDefectWarning'
-
-const fetchWithAuth = vi.hoisted(() => vi.fn())
-vi.mock('@/api/client', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/client')>()), fetchWithAuth }))
 
 const DEFECT = {
   id: 'd1',
@@ -44,23 +40,18 @@ describe('SafetyDefectWarning (AUT-3197)', () => {
 describe('SafetyAnswerDialog (AUT-3197)', () => {
   beforeEach(async () => {
     await changeUiLanguage('de')
-    fetchWithAuth.mockReset().mockResolvedValue({ ok: true, json: async () => ORDER })
   })
 
   function renderDialog() {
     const onDecision = vi.fn()
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <SafetyAnswerDialog orderId='order-1' onDecision={onDecision} />
-      </QueryClientProvider>,
-    )
+    render(<SafetyAnswerDialog order={ORDER} onDecision={onDecision} />)
     return onDecision
   }
 
   it('asks for Ja or Nein, then for the name, and returns the answer', async () => {
     const onDecision = renderDialog()
     const confirm = screen.getByRole('button', { name: 'Übergeben' })
-    expect(await screen.findByText(/Traggelenk links ausgeschlagen/)).toBeInTheDocument()
+    expect(screen.getByText(/Traggelenk links ausgeschlagen/)).toBeInTheDocument()
     expect(confirm).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Bitte Ja oder Nein wählen')
 

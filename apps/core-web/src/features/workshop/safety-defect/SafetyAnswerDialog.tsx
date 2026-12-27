@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -12,7 +11,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { workshopOrderDetailQueryOptions } from '@/api/workshop'
+import type { WorkshopOrder } from '@/api/types'
 import { SafetyAnswerFields } from './SafetyAnswerFields'
 import { SafetyDefectList } from './SafetyDefectList'
 import { EMPTY_SAFETY_ANSWER, safetyAnswerGap, toSafetyAnswer, type SafetyDefectAnswer } from './safety-answer'
@@ -21,16 +20,17 @@ const REASON_ID = 'safety-answer-reason'
 
 /** AUT-3197: asked before a car with open safety defects is handed over. */
 export function SafetyAnswerDialog({
-  orderId,
+  order,
   onDecision,
 }: {
-  orderId: string
+  /** Loaded before the dialog opens, so no answer is given to defects that are not shown. */
+  order: WorkshopOrder
   /** The answer, or null when cancelled. */
   onDecision: (answer: SafetyDefectAnswer | null) => void
 }) {
   const { t } = useTranslation('workshop')
   const [draft, setDraft] = useState(EMPTY_SAFETY_ANSWER)
-  const order = useQuery(workshopOrderDetailQueryOptions(orderId)).data
+  const defects = order.openSafetyDefects ?? []
   const gap = safetyAnswerGap(draft)
   const reason = gap ? t(gap === 'choice' ? 'safetyDefect.choiceRequired' : 'safetyDefect.nameRequired') : null
   return (
@@ -39,11 +39,11 @@ export function SafetyAnswerDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t('safetyDefect.handoverTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('safetyDefect.title', { count: order?.openSafetyDefects?.length ?? 1 })}
+            {t('safetyDefect.title', { count: defects.length })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className='space-y-3 text-sm'>
-          <SafetyDefectList defects={order?.openSafetyDefects ?? []} tasks={order?.tasks} />
+          <SafetyDefectList defects={defects} tasks={order.tasks} />
           <SafetyAnswerFields value={draft} onChange={setDraft} />
         </div>
         <AlertDialogFooter>

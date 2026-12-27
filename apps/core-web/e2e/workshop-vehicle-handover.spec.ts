@@ -86,6 +86,10 @@ async function mockBoard(page: Page, pickup = { status: 'COMPLETED', invoiceStat
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
     route.fulfill(json({ data: [], completed: state.handedOver ? [] : [completed] })),
   )
+  // Read before the handover, to ask about open safety defects first (AUT-3197).
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+    route.fulfill(json(createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0096', status: pickup.status }))),
+  )
   await mockHandover(page, state)
   return state
 }
@@ -465,6 +469,7 @@ test.describe('AUT-3197 handover of a car with a safety defect', () => {
       customer_informed: null,
       created_at: '2026-12-14T16:00:00.000Z',
     }
+    const errors = trackErrors(page)
     const bodies: unknown[] = []
     await mockOrder(page, null)
     // Registered after mockOrder, so these two answers win.
@@ -472,18 +477,14 @@ test.describe('AUT-3197 handover of a car with a safety defect', () => {
       route.fulfill(
         json({
           ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0096', status: 'COMPLETED' }),
-          openSafetyDefects: bodies.length > 1 ? [] : [defect],
-          vehicle_handed_over_at: bodies.length > 1 ? HANDED_OVER_AT : null,
+          openSafetyDefects: bodies.length > 0 ? [] : [defect],
+          vehicle_handed_over_at: bodies.length > 0 ? HANDED_OVER_AT : null,
         }),
       ),
     )
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/handover`), (route) => {
       bodies.push(route.request().postDataJSON())
-      return route.fulfill(
-        bodies.length === 1
-          ? json({ code: 'WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED', message: 'answer required' }, 409)
-          : json({ orderId: ORDER_ID, vehicleHandedOverAt: HANDED_OVER_AT, vehicleHandedOverBy: 'user-1' }),
-      )
+      return route.fulfill(json({ orderId: ORDER_ID, vehicleHandedOverAt: HANDED_OVER_AT, vehicleHandedOverBy: 'user-1' }))
     })
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
@@ -498,6 +499,8 @@ test.describe('AUT-3197 handover of a car with a safety defect', () => {
     await dialog.getByRole('button', { name: 'Übergeben' }).click()
     await expect(page.getByTestId('order-handed-over')).toBeVisible()
     await expect(page.getByTestId('safety-defect-warning')).toHaveCount(0)
-    expect(bodies[1]).toEqual({ safetyDefectAnswer: { customerInformed: true, informedName: 'Max Muster' } })
+    expect(bodies).toEqual([{ safetyDefectAnswer: { customerInformed: true, informedName: 'Max Muster' } }])
+    // The order page shell calls many endpoints this spec does not mock; only the tested flow counts.
+    expect(errors.filter((error) => error.endsWith('/handover') || error.startsWith('pageerror'))).toEqual([])
   })
 })

@@ -2,7 +2,8 @@ import { useCallback } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { boardKeys, workshopKeys } from '@/api/workshop'
+import { boardKeys, fetchLatestWorkshopOrder, workshopKeys } from '@/api/workshop'
+import type { WorkshopOrder } from '@/api/types'
 import { handOverWorkshopVehicle, revertWorkshopVehicleHandover } from '@/api/workshop-ready-email'
 import { canRevertVehicleHandover } from '@/features/actions/work-order-handover-actions'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
@@ -54,14 +55,24 @@ export function useVehicleHandoverRevert() {
   })
 }
 
-/** With open safety defects the server refuses: ask, then send the handover with the answer (AUT-3197). */
+/** Asks "Kunde informiert?" for the defects of this order, then hands over; null when cancelled. */
+async function askThenHandOver(order: WorkshopOrder) {
+  const answer = await askSafetyAnswer(order)
+  return answer ? handOverWorkshopVehicle(order.id, answer) : null
+}
+
+/**
+ * With open safety defects, asks before sending, so the browser sees no refused request. The 409 of the server stays
+ * the backstop for a defect reported after the order was loaded (AUT-3197).
+ */
 async function handOverAskingForSafetyAnswer(orderId: string) {
+  const order = await fetchLatestWorkshopOrder(orderId)
+  if (order.openSafetyDefects?.length) return askThenHandOver(order)
   try {
     return await handOverWorkshopVehicle(orderId)
   } catch (error) {
     if (getErrorCode(error) !== SAFETY_DEFECT_ANSWER_REQUIRED_CODE) throw error
-    const answer = await askSafetyAnswer(orderId)
-    return answer ? handOverWorkshopVehicle(orderId, answer) : null
+    return askThenHandOver(await fetchLatestWorkshopOrder(orderId))
   }
 }
 
