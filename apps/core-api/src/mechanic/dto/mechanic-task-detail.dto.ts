@@ -7,6 +7,7 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import { MechanicLastPauseDto } from './mechanic-last-pause.dto.js';
+import { SiteNameProperty } from './mechanic-queue-item.dto.js';
 
 export class MechanicTaskVehicleDto {
   @ApiProperty()
@@ -173,6 +174,9 @@ export class MechanicTaskDetailDto {
 
   @ApiProperty()
   orderNumber!: string;
+
+  @SiteNameProperty()
+  siteName?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;

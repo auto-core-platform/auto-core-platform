@@ -2408,7 +2408,8 @@
         "info": "An account without automatic VAT for rounding differences. Without it, affected documents are blocked from export. RZL and BMD also need the tax code without VAT.",
         "accountLabel": "Rounding account",
         "steuercodeLabel": "Tax code without VAT",
-        "passThroughLabel": "Account for money paid for buyers"
+        "passThroughLabel": "Account for money paid for buyers",
+        "novaLabel": "NoVA account"
       },
       "vehicleAccounts": {
         "title": "Vehicle accounts",
@@ -2635,7 +2636,8 @@
       "sites": "Open Sites settings",
       "default": "Open settings",
       "roundingAccount": "Set rounding account",
-      "passThroughAccount": "Enter the account for money paid for buyers"
+      "passThroughAccount": "Enter the account for money paid for buyers",
+      "novaAccount": "Enter the NoVA account"
     },
     "forbidden": "Export scope is incomplete for your account. No document totals are shown. Review site memberships and legal entity access with an administrator.",
     "preview": {

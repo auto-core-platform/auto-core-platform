@@ -236,6 +236,8 @@ export class InventoryItemMutationsService {
         : dto.reference || MANUAL_RECEIPT_REFERENCE;
       // Same automatic value the receive dialog previews (average, else last EK).
       let costBasis: number | null = dto.unitCost ?? null;
+      // Marks an automatically valued receipt: its cost is no purchase price (AUT-3145).
+      let valueSource: StockAdjustmentValueSource | null = null;
       if (dto.unitCost === undefined) {
         const legalEntityId = await this.resolveLegalEntityForLocation(
           tx,
@@ -250,6 +252,7 @@ export class InventoryItemMutationsService {
           itemId,
         );
         costBasis = auto.unitCost ? auto.unitCost.toNumber() : null;
+        valueSource = auto.valueSource;
       }
       await this.ledgerService.recordTransactions(
         [
@@ -260,6 +263,7 @@ export class InventoryItemMutationsService {
             type: TransactionType.PURCHASE_RECEIPT,
             referenceId,
             costBasis,
+            ...(valueSource ? { valueSource } : {}),
           },
         ],
         tx,

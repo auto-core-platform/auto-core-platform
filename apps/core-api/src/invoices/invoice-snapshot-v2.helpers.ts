@@ -26,7 +26,10 @@ import {
   validateDocumentBrandTheme,
 } from '../document-branding/theme-v1.js';
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
-import { passThroughAllocation } from '../finance/accounting-profile/pass-through-allocation.js';
+import {
+  novaAllocation,
+  passThroughAllocation,
+} from '../finance/accounting-profile/pass-through-allocation.js';
 import {
   resolveAccountingAllocation,
   type AccountingLineResolutionInput,
@@ -1018,16 +1021,21 @@ function itemReferences(
 }
 
 /**
- * AUT-4550: money that is not revenue needs no mapping rule of its own (it must not be booked as 0 % revenue).
+ * AUT-4550/4555: money that is not revenue needs no mapping rule of its own (it must not be booked as 0 % revenue).
  * It takes the debtor of the invoice's first revenue line; the export books it to the profile's own account.
  */
 function nonRevenueAllocation(
+  marker: InvoiceItemNonRevenue,
   items: InvoiceItem[],
   allocationOf: (item: InvoiceItem) => ResolvedAccountingAllocation | null,
 ): ResolvedAccountingAllocation | null {
   const revenueItem = items.find((item) => !item.non_revenue);
   const base = revenueItem ? allocationOf(revenueItem) : null;
-  return base && passThroughAllocation(base);
+  const own =
+    marker === InvoiceItemNonRevenue.NOVA
+      ? novaAllocation
+      : passThroughAllocation;
+  return base && own(base);
 }
 
 export async function resolveInvoiceLineAllocations(
@@ -1050,6 +1058,7 @@ export async function resolveInvoiceLineAllocations(
     lineDiscountValue: Prisma.Decimal | null;
     lineDiscountGross: Prisma.Decimal | null;
     nonRevenue: InvoiceItemNonRevenue | null;
+    novaDetails?: Prisma.JsonValue;
     revenueGroupName: string | null;
     accountingAllocation: ResolvedAccountingAllocation;
     lineKind?: InvoiceLineKind | null;
@@ -1080,7 +1089,7 @@ export async function resolveInvoiceLineAllocations(
     const sources = sourcesOf(item);
     const categoryParams = paramsOf(item);
     const allocation = item.non_revenue
-      ? nonRevenueAllocation(invoice.items, allocationOf)
+      ? nonRevenueAllocation(item.non_revenue, invoice.items, allocationOf)
       : resolveLineAllocation(categoryParams);
     const refundAllocation = resolveRefundAllocation(categoryParams);
     if (!allocation || refundAllocation === null) {
@@ -1108,6 +1117,7 @@ export async function resolveInvoiceLineAllocations(
       lineDiscountValue: item.line_discount_value,
       lineDiscountGross: item.line_discount_gross,
       nonRevenue: item.non_revenue,
+      ...(item.nova_details ? { novaDetails: item.nova_details } : {}),
       revenueGroupName: item.revenue_group_name,
       accountingAllocation: allocation,
       lineKind: item.line_kind,

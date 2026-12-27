@@ -2,6 +2,7 @@ import { VehicleNoticeBanner } from "@/components/vehicles/VehicleNoticeBanner";
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { guardedNavigation } from "@/lib/navigation-guard";
 import { Button } from "@/components/ui/button";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +21,7 @@ import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
 import { TaskTyreLink } from "./components/TaskTyreLink";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
+import { GuardedInspectionChecklist } from "./components/GuardedInspectionChecklist";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
@@ -31,7 +33,6 @@ import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
 import { useFindingSendSequence } from "./hooks/useFindingSendSequence";
 import { buildTaskHeaderActionState, hasStagedBlocker, getTaskCapabilities } from "./task-capabilities";
-import { MechanicTaskInspectionChecklist } from "./components/MechanicTaskInspectionChecklist";
 
 type MechanicTaskDetailViewProps = {
   task: MechanicTaskDetail;
@@ -87,7 +88,7 @@ export function MechanicTaskDetailView({
     refetchTask: refetch,
     mediaIds: mediaUpload.findingMediaIds,
     attachedIds: mediaUpload.attachedMediaIds,
-    uploading: mediaUpload.uploadState === 'uploading',
+    uploading: mediaUpload.unfinished,
     onSent: mediaUpload.markSent,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
@@ -112,7 +113,7 @@ export function MechanicTaskDetailView({
       <TaskHeader
         task={task}
         isDone={capabilities.isDone}
-        onBack={() => navigate("/mechanic/queue")}
+        onBack={() => guardedNavigation(() => navigate("/mechanic/queue"))}
         actionState={buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts, hasStagedBlocker(task.lineItems))}
         actionHandlers={{
           onStart: () => void lifecycle.handleStart(),
@@ -133,12 +134,13 @@ export function MechanicTaskDetailView({
 
       <VehicleNoticeBanner vehicleId={task.vehicle.id} />
 
-      {hasChecklist && (
-        <MechanicTaskInspectionChecklist
-          taskId={task.taskId}
-          readOnly={capabilities.isDone}
-        />
-      )}
+      <GuardedInspectionChecklist
+        taskId={task.taskId}
+        hasChecklist={hasChecklist}
+        readOnly={capabilities.isDone}
+        fileCount={mediaUpload.waitingCount}
+        noteState={diagnostics.saveState}
+      />
 
       {task.reportedComplaint && (
         <Card>
@@ -158,6 +160,7 @@ export function MechanicTaskDetailView({
           attachments={mediaUpload.attachments}
           attachedCount={mediaUpload.attachedMediaIds.length}
           sentCount={mediaUpload.sentCount}
+          waitingCount={mediaUpload.waitingCount}
           uploadState={mediaUpload.uploadState}
           fileInputRef={mediaUpload.fileInputRef}
           photoInputRef={mediaUpload.photoInputRef}
@@ -257,7 +260,7 @@ export function MechanicTaskDetailView({
         notesValue={diagnostics.notesValue}
         sentText={submitFinding.sentText}
         reportPending={dialogSend.busy}
-        uploading={mediaUpload.uploadState === "uploading"}
+        uploading={mediaUpload.unfinished}
         onReport={dialogSend.report}
         unsentFileCount={mediaUpload.attachedMediaIds.length}
         onSendAndFinish={dialogSend.sendAndFinish}

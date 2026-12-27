@@ -334,6 +334,27 @@ describe('InvoicePdfRenderer with Typst', () => {
   const textOf = async (snapshot: InvoiceSnapshot, assets = {}) =>
     (await read(snapshot, assets)).pages.map((page) => page.text).join(' ');
 
+  it.each(['de', 'en'] as const)(
+    'AUT-4555: renders the NoVA explanation with characters the PDF font has (%s)',
+    async (locale) => {
+      const snapshot = localized(locale, {
+        items: [
+          {
+            ...legacy().items[0],
+            nova_details: {
+              source: 'CALCULATOR',
+              rate: 13,
+              co2: 160,
+              malus: '1800.00',
+              deduction: '350.00',
+            },
+          },
+        ],
+      });
+      await expect(textOf(snapshot)).resolves.toContain('CO2 160 g/km');
+    },
+  );
+
   it.each([
     ['schema 1', legacy(), ['Invoice', 'Bill to', 'Test note']],
     ['DACH v2 without bundle', dach(), ['Rechnung', 'Netto', 'Brutto']],
@@ -471,5 +492,33 @@ describe('fixed-price lines (AUT-4352)', () => {
     expect(blocksOf(line('49.00'))).toContain('Service (Festpreis)');
     expect(blocksOf(line('0.00'))).toContain('Service (kostenlos)');
     expect(blocksOf(localized('de'))).not.toContain('Festpreis');
+  });
+});
+
+describe('NoVA line (AUT-4555)', () => {
+  const line = (
+    nova_details: InvoiceSnapshot['items'][number]['nova_details'],
+  ) =>
+    blocksOf(
+      localized('de', {
+        items: [{ ...legacy().items[0], nova_details }],
+      }),
+    );
+
+  it('shows rate, CO2 value, malus and deduction below a calculated amount', () => {
+    const text = line({
+      source: 'CALCULATOR',
+      rate: 13,
+      co2: 160,
+      malus: '1800.00',
+      deduction: '350.00',
+    });
+    expect(text).toMatch(/13[^"]*160[^"]*1\.800,00[^"]*350,00/);
+  });
+
+  it('shows only the source below a typed amount', () => {
+    const text = line({ source: 'MANUAL', source_text: 'Finanzamt Linz' });
+    expect(text).toContain('Finanzamt Linz');
+    expect(text).not.toContain('CO₂');
   });
 });

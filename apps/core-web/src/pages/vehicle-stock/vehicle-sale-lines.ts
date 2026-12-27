@@ -12,6 +12,11 @@ export function isPassThrough(line: Pick<VehicleSaleLine, 'tax_rule'>): boolean 
   return line.tax_rule === 'PASS_THROUGH'
 }
 
+/** AUT-4550/4555: neither money paid for the buyer nor NoVA is revenue. */
+export function isNonRevenue(line: Pick<VehicleSaleLine, 'tax_rule'>): boolean {
+  return isPassThrough(line) || line.tax_rule === 'NOVA'
+}
+
 /** The car's own position while the sale has further ones: its price is then saved there, not on the sale. */
 export function carLineWithExtras(sale: Pick<VehicleSale, 'lines'> | undefined): VehicleSaleLine | null {
   if (extraLines(sale).length === 0) return null
@@ -38,14 +43,14 @@ export function saleTotal(sale: Pick<VehicleSale, 'lines'> | undefined, carPrice
   return cents / 100
 }
 
-/** The sale price the server stores: the total without the money paid for the buyer. */
+/** The sale price the server stores: the total without the money paid for the buyer and NoVA. */
 export function saleRevenueTotal(sale: Pick<VehicleSale, 'lines'> | undefined, carPrice: number): number {
   const total = saleTotal(sale, carPrice)
   if (!total) return total
-  const passThroughCents = extraLines(sale)
-    .filter(isPassThrough)
+  const nonRevenueCents = extraLines(sale)
+    .filter(isNonRevenue)
     .reduce((sum, line) => sum + Math.round(Number(line.total_gross) * 100), 0)
-  return (Math.round(total * 100) - passThroughCents) / 100
+  return (Math.round(total * 100) - nonRevenueCents) / 100
 }
 
 /** The further positions as the confirmation saw them; omitted for a sale with only the car. */

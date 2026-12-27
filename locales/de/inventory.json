@@ -1483,7 +1483,17 @@
   },
   "priceMargin": {
     "figures": "Aufschlag {{markup}} · Marge {{margin}}",
-    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis."
+    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis.",
+    "onCost": "EK: {{figures}}",
+    "onAverage": "Ø: {{figures}}",
+    "belowAverage": "Verkaufspreis liegt unter dem Ø-Einstandspreis."
+  },
+  "costSummary": {
+    "average": "Ø-Einstandspreis",
+    "lastPurchase": "Letzter EK",
+    "stockValue": "Lagerwert",
+    "marginAverage": "Marge (Ø)",
+    "marginCost": "Marge (EK)"
   },
   "retailSuggestion": {
     "text": "VK netto laut Regel „{{rule}}“: {{price}}",

@@ -2,6 +2,7 @@ import {
   I18N_TRANSLATION_BUNDLE_VERSION,
 } from '../common/i18n/display-language.js';
 import { resolveInvoicePdfLayoutContext } from './invoice-pdf-layout-context.js';
+import { buildInvoiceDocument } from './invoice-pdf.document.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 
 describe('toRenderableInvoiceSnapshot', () => {
@@ -263,6 +264,42 @@ describe('toRenderableInvoiceSnapshot', () => {
         line_discount_value: discount,
         line_total: '878.05',
       });
+    },
+  );
+
+  it.each([
+    [
+      'a calculated amount',
+      {
+        source: 'CALCULATOR',
+        rate: 13,
+        co2: 160,
+        malus: '1800.00',
+        deduction: '350.00',
+      },
+      /13[^"]*160[^"]*1\.800,00[^"]*350,00/,
+    ],
+    [
+      'a typed amount',
+      { source: 'MANUAL', source_text: 'Finanzamt Linz' },
+      /Finanzamt Linz/,
+    ],
+  ])(
+    'AUT-4555: prints how the NoVA was made for %s from the stored snapshot',
+    (_case, nova_details, expected) => {
+      const stored = {
+        ...v2Snapshot,
+        items: [{ ...v2Snapshot.items[0], nova_details }],
+      };
+      const rendered = toRenderableInvoiceSnapshot(
+        stored,
+        'inv-1',
+        'RE-2026-0001',
+      );
+      const { blocks } = buildInvoiceDocument(rendered!, {
+        tenantId: 'tenant-1',
+      }).snapshot;
+      expect(JSON.stringify(blocks).replace(/\u00a0/g, ' ')).toMatch(expected);
     },
   );
 });

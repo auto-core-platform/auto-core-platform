@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render as renderPlain, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import * as mechanicApi from '@/api/mechanic'
@@ -13,6 +15,11 @@ vi.mock('sonner', () => ({
     error: vi.fn(),
   },
 }))
+
+const render = (ui: ReactElement) =>
+  renderPlain(ui, {
+    wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+  })
 
 describe('MechanicTaskInspectionChecklist', () => {
   beforeEach(() => {

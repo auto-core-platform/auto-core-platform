@@ -53,6 +53,7 @@ async function conflictBody(
 }
 
 describe('MechanicExecutionService', () => {
+  let findSiteId: jest.Mock;
   const mockAtp = { reserveOnHand: jest.fn() };
   let service: MechanicExecutionService;
   let pushNotifier: { enqueueInTx: jest.Mock; wakeUp: jest.Mock };
@@ -89,6 +90,7 @@ describe('MechanicExecutionService', () => {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
       wakeUp: jest.fn().mockResolvedValue(undefined),
     };
+    findSiteId = jest.fn().mockResolvedValue('site-1');
     service = new MechanicExecutionService(
       mockPrisma,
       mockTenantContext,
@@ -97,6 +99,7 @@ describe('MechanicExecutionService', () => {
       mockVehicleLedger,
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),
+        findSiteId,
       } as unknown as SiteContextService,
       asFake<PushNotifierService>(pushNotifier),
       asFake<AtpService>(mockAtp),
@@ -118,6 +121,80 @@ describe('MechanicExecutionService', () => {
   });
 
   // ─── getMechanicQueue ────────────────────────────────────────────────────
+
+  describe('getMechanicQueue() with two member sites (AUT-3193)', () => {
+    const siteTask = (id: string, siteId: string, name: string) => ({
+      id,
+      title: id,
+      status: WorkshopTaskStatus.NOT_STARTED,
+      sequence: 1,
+      scheduled_date: null,
+      updatedAt: new Date(),
+      workshop_order_id: `order-${id}`,
+      workshop_order: {
+        id: `order-${id}`,
+        site_id: siteId,
+        site: { name },
+        order_number: `WO-${id}`,
+        vehicle: { id: 'v', make: 'VW', model: 'Golf', year: 2020 },
+      },
+      bay: null,
+      line_items: [],
+    });
+    const tasks = [
+      siteTask('graz', 'site-2', 'Graz'),
+      siteTask('wien', 'site-1', 'Wien'),
+    ];
+
+    beforeEach(() => {
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue(tasks);
+    });
+    const memberOf = (...siteIds: string[]) =>
+      jest.spyOn(mockSiteAccess, 'memberSiteIds').mockResolvedValue(siteIds);
+    afterEach(() => jest.restoreAllMocks());
+
+    it('names each site and puts the active site first', async () => {
+      memberOf('site-1', 'site-2');
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(result.map((item) => [item.taskId, item.siteName])).toEqual([
+        ['wien', 'Wien'],
+        ['graz', 'Graz'],
+      ]);
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.where.tenant_id).toBe(TENANT_ID);
+      expect(call.where.workshop_order.site_id).toEqual({
+        in: ['site-1', 'site-2'],
+      });
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true, name: true },
+      });
+    });
+
+    it('keeps the queue order when there is no active site', async () => {
+      memberOf('site-1', 'site-2');
+      findSiteId.mockResolvedValue(null);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(result.map((item) => item.taskId)).toEqual(['graz', 'wien']);
+    });
+
+    it('does not load site names or reorder with a single member site', async () => {
+      memberOf('site-1');
+
+      await service.getMechanicQueue(MECHANIC_ID);
+
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true },
+      });
+      expect(findSiteId).not.toHaveBeenCalled();
+    });
+  });
 
   describe('getMechanicQueue()', () => {
     const makeTask = (overrides: Record<string, unknown> = {}) => ({
