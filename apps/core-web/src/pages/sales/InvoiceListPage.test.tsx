@@ -438,6 +438,17 @@ describe('InvoiceListPage', () => {
     })
   })
 
+  it('WHEN the "not sent" quick filter is pressed THEN the cursor API gets status=UNSENT', async () => {
+    renderPage('/sales/invoices')
+    fireEvent.click(await screen.findByTestId('invoice-quick-filter-unsent'))
+
+    expect(screen.getByTestId('invoice-quick-filter-unsent')).toHaveTextContent(deSales.invoices.list.quickFilters.unsent)
+    await waitFor(() => {
+      const statuses = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => new URL(String(url), 'http://acp.test').searchParams.get('status'))
+      expect(statuses).toContain('UNSENT')
+    })
+  })
+
   it('WHEN filter_status is unknown THEN no chip and no status request, but a visible hint', async () => {
     renderPage('/sales/invoices?filter_status=BOGUS')
 

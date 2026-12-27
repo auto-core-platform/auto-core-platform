@@ -5,6 +5,7 @@ import {
   invoiceDetailActions,
   invoiceDiscardDraftAction,
   invoiceFinalizeAction,
+  invoiceSendAction,
   invoiceOpenWorkshopOrderAction,
 } from '../invoice-actions'
 import { createDownPaymentRequestAction } from '../down-payment-actions'
@@ -51,5 +52,6 @@ export const registeredSalesActions = () => [
   ...Object.values(invoiceDetailActions(t)),
   invoiceDiscardDraftAction(t),
   invoiceFinalizeAction(t),
+  invoiceSendAction(t, false),
   invoiceOpenWorkshopOrderAction(t),
 ]

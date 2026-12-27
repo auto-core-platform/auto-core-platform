@@ -6,6 +6,7 @@ import {
   parseInvoiceStatusFilter,
   resolveInvoiceCursorLimit,
   resolveInvoiceCursorSort,
+  withUnsentFlag,
 } from './invoice-list-cursor.js';
 
 describe('invoice list cursor helpers', () => {
@@ -317,4 +318,25 @@ describe('invoice list cursor helpers', () => {
       );
     },
   );
+});
+
+describe('withUnsentFlag (AUT-3332)', () => {
+  const row = { status: 'ISSUED' as const, id: 'inv-1' };
+
+  it.each([
+    ['an issued invoice without a delivery', row, true],
+    ['a sent one', { ...row, deliveries: [{ id: 'd-1' }] }, false],
+    [
+      'one sent as e-invoice',
+      { ...row, eInvoiceDocument: { dispatches: [{ id: 'x' }] } },
+      false,
+    ],
+    ['a draft', { ...row, status: 'DRAFT' as const }, false],
+  ])('WHEN it is %s THEN is_unsent is %s', (_case, invoice, unsent) => {
+    expect(withUnsentFlag(invoice)).toEqual({
+      id: 'inv-1',
+      status: invoice.status,
+      is_unsent: unsent,
+    });
+  });
 });

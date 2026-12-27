@@ -7,8 +7,8 @@ import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
 import type { InvoiceListEntry } from './types'
 import { parseStatusFilterValues } from '@/components/data-table/data-table-status-filter-chips'
 
-/** Status values the invoice list API filters on; `OPEN` (issued or finalized, balance > 0) and `OVERDUE` (open, due date passed) are derived. */
-const INVOICE_LIST_STATUS_FILTERS = new Set(['DRAFT', 'FINALIZED', 'ISSUED', 'PAID', 'CANCELLED', 'OPEN', 'OVERDUE'])
+/** Status values the invoice list API filters on; `OPEN` (issued or finalized, balance > 0) `OVERDUE` (open, due date passed) and `UNSENT` (not e-mailed or handed over) are derived. */
+const INVOICE_LIST_STATUS_FILTERS = new Set(['DRAFT', 'FINALIZED', 'ISSUED', 'PAID', 'CANCELLED', 'OPEN', 'OVERDUE', 'UNSENT'])
 const OVERDUE_BASE_STATUSES = new Set(['FINALIZED', 'ISSUED'])
 
 /** Splits the `filter_status` URL value into supported values (applied, shown as chips) and unknown ones. */
@@ -26,7 +26,7 @@ export function splitInvoiceStatusFilter(filters: { field: string; value: string
 }
 
 function matchesStatus(invoice: InvoiceListEntry, statuses: string[], now: number) {
-  if (statuses.includes(invoice.status)) return true
+  if (statuses.includes(invoice.status) || (statuses.includes('UNSENT') && invoice.is_unsent)) return true
   if (!OVERDUE_BASE_STATUSES.has(invoice.status) || !(Number(invoice.outstanding_amount) > 0)) return false
   return statuses.includes('OPEN') || (statuses.includes('OVERDUE') && getInvoiceOverdueDays(invoice, now) > 0)
 }

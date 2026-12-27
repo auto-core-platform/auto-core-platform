@@ -224,6 +224,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'credit_note_items', clean: (p) => p.creditNoteItem.deleteMany() },
   {
+    table: 'invoice_deliveries',
+    clean: (p) => p.invoiceDelivery.deleteMany(),
+  },
+  {
     table: 'invoice_down_payments',
     clean: (p) => p.invoiceDownPayment.deleteMany(),
   },

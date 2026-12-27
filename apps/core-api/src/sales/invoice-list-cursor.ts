@@ -1,5 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { InvoiceStatus, type Prisma } from '@prisma/client';
+import {
+  InvoiceDeliveryState,
+  InvoiceStatus,
+  type Prisma,
+} from '@prisma/client';
 import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
@@ -53,7 +57,7 @@ const INVOICE_CURSOR_SORTS: Record<InvoiceCursorSortField, CursorSortConfig> = {
 
 export type InvoiceListQuery = {
   search?: string;
-  /** Comma-separated invoice statuses and/or the derived `OPEN` and `OVERDUE`. */
+  /** Comma-separated invoice statuses and/or the derived `OPEN`, `OVERDUE` and `UNSENT`. */
   status?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
@@ -90,6 +94,13 @@ export function resolveInvoiceCursorLimit(limit?: string): number {
  */
 const INVOICE_OVERDUE_FILTER = 'OVERDUE';
 const INVOICE_OPEN_FILTER = 'OPEN';
+/** AUT-3332: issued, but neither sent by e-mail nor handed over. */
+const INVOICE_UNSENT_FILTER = 'UNSENT';
+const UNSENT_BASE_STATUSES: InvoiceStatus[] = [
+  InvoiceStatus.FINALIZED,
+  InvoiceStatus.ISSUED,
+  InvoiceStatus.PAID,
+];
 const OVERDUE_BASE_STATUSES: InvoiceStatus[] = [
   InvoiceStatus.FINALIZED,
   InvoiceStatus.ISSUED,
@@ -99,6 +110,7 @@ export type InvoiceStatusFilter = {
   statuses: InvoiceStatus[];
   overdue: boolean;
   open: boolean;
+  unsent: boolean;
 };
 
 /** Parses the `status` query. Unknown values are rejected, never silently ignored. */
@@ -116,6 +128,7 @@ export function parseInvoiceStatusFilter(
     ...Object.values(InvoiceStatus),
     INVOICE_OVERDUE_FILTER,
     INVOICE_OPEN_FILTER,
+    INVOICE_UNSENT_FILTER,
   ]);
   if (values.some((value) => !valid.has(value))) {
     throw new BadRequestException({
@@ -129,6 +142,7 @@ export function parseInvoiceStatusFilter(
     ),
     overdue: values.includes(INVOICE_OVERDUE_FILTER),
     open: values.includes(INVOICE_OPEN_FILTER),
+    unsent: values.includes(INVOICE_UNSENT_FILTER),
   };
 }
 
@@ -141,6 +155,7 @@ export function invoiceListFilterContext(query: InvoiceListQuery) {
           ...filter.statuses,
           ...(filter.overdue ? [INVOICE_OVERDUE_FILTER] : []),
           ...(filter.open ? [INVOICE_OPEN_FILTER] : []),
+          ...(filter.unsent ? [INVOICE_UNSENT_FILTER] : []),
         ]
       : [],
   };
@@ -157,10 +172,66 @@ export function invoiceListNeedsBalance(query: InvoiceListQuery): boolean {
   return Boolean(filter && (filter.open || filter.overdue));
 }
 
+/** The same facts per row, for the unpaged list that filters in the browser. */
+export function invoiceDeliveryInclude(tenantId: string) {
+  return {
+    deliveries: {
+      where: { tenant_id: tenantId, state: InvoiceDeliveryState.SENT },
+      select: { id: true },
+      take: 1,
+    },
+    eInvoiceDocument: {
+      select: {
+        dispatches: {
+          where: { operation: 'EMAIL', state: 'SENT' },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    },
+  } satisfies Prisma.InvoiceInclude;
+}
+
+/** Replaces the included delivery rows by the `is_unsent` flag of the `UNSENT` filter. */
+export function withUnsentFlag<
+  T extends {
+    status: InvoiceStatus;
+    deliveries?: unknown[];
+    eInvoiceDocument?: { dispatches: unknown[] } | null;
+  },
+>({ deliveries, eInvoiceDocument, ...invoice }: T) {
+  return {
+    ...invoice,
+    is_unsent:
+      UNSENT_BASE_STATUSES.includes(invoice.status) &&
+      !deliveries?.length &&
+      !eInvoiceDocument?.dispatches.length,
+  };
+}
+
+/** No delivery record and no e-invoice that left. */
+function unsentWhere(tenantId: string): Prisma.InvoiceWhereInput {
+  return {
+    status: { in: UNSENT_BASE_STATUSES },
+    deliveries: {
+      none: { tenant_id: tenantId, state: InvoiceDeliveryState.SENT },
+    },
+    NOT: {
+      eInvoiceDocument: {
+        is: {
+          tenant_id: tenantId,
+          dispatches: { some: { operation: 'EMAIL', state: 'SENT' } },
+        },
+      },
+    },
+  };
+}
+
 function statusWhere(
   filter: InvoiceStatusFilter,
   now: Date,
   balanceIds: readonly string[],
+  tenantId: string,
 ): Prisma.InvoiceWhereInput {
   const overdueBefore = startOfViennaDay(now);
   return {
@@ -185,6 +256,7 @@ function statusWhere(
             },
           ]
         : []),
+      ...(filter.unsent ? [unsentWhere(tenantId)] : []),
     ],
   };
 }
@@ -225,7 +297,7 @@ export function buildInvoiceListWhere(
   }
   return {
     tenant_id: tenantId,
-    AND: [searchWhere, statusWhere(statusFilter, now, balanceIds)],
+    AND: [searchWhere, statusWhere(statusFilter, now, balanceIds, tenantId)],
   };
 }
 

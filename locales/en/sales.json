@@ -37,7 +37,8 @@
         "draft": "Drafts",
         "open": "Open",
         "overdue": "Overdue",
-        "paid": "Paid"
+        "paid": "Paid",
+        "unsent": "Not sent"
       },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "No., customer, plate, order, total",
@@ -214,6 +215,38 @@
         "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
         "dueBeforeDate": "Due date before issue date"
+      }
+    },
+    "delivery": {
+      "send": "Send",
+      "resend": "Send again",
+      "sent": "Invoice sent",
+      "sendFailed": "Could not send the invoice",
+      "handedOverSaved": "Handover recorded",
+      "saveEmailFailed": "Address was not saved to the customer",
+      "dialog": {
+        "title": "Send invoice {{number}}",
+        "description": "Send by e-mail or record the handover",
+        "email": "E-mail",
+        "saveEmail": "Save to customer",
+        "message": "Message",
+        "attachment": "Attachment: {{name}}",
+        "handedOver": "Handed over on paper",
+        "emailMissing": "Enter a valid e-mail address",
+        "eInvoice": "Please send it as an e-invoice"
+      },
+      "history": {
+        "title": "Delivery",
+        "empty": "Not sent yet",
+        "loading": "Loading…",
+        "loadFailed": "Could not load the delivery history",
+        "retry": "Reload",
+        "sent": "Sent on {{date}}",
+        "handedOver": "Handed over on paper on {{date}}",
+        "sending": "Sending since {{date}}",
+        "unconfirmed": "Delivery unconfirmed on {{date}}",
+        "to": "to {{email}}",
+        "by": "by {{name}}"
       }
     }
   },

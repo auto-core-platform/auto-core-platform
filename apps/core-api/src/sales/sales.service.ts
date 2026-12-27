@@ -6,6 +6,10 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import {
+  invoiceDeliveryInclude,
+  withUnsentFlag,
+} from './invoice-list-cursor.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
@@ -236,12 +240,15 @@ export class SalesService {
         site: { select: { name: true } },
         sales_order: { select: { order_number: true } },
         workshop_order: { select: { order_number: true } },
+        ...invoiceDeliveryInclude(tenantId),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
       skip: (page - 1) * limit,
     });
-    return invoices.map((invoice) => omitInvoiceSnapshot(invoice));
+    return invoices.map((invoice) =>
+      withUnsentFlag(omitInvoiceSnapshot(invoice)),
+    );
   }
 
   async findOne(id: string) {

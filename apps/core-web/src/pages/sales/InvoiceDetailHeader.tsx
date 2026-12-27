@@ -12,6 +12,8 @@ import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlement
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { InvoicePreviewDialog } from './InvoicePreviewDialog'
+import { InvoiceSendDialog } from './InvoiceSendDialog'
+import { useInvoiceSend } from './use-invoice-send'
 import { InvoiceStatusBadge, showInvoiceStatusBadge } from './InvoiceStatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { AuditHistoryLink } from '@/components/audit/AuditHistoryLink'
@@ -90,6 +92,7 @@ interface InvoiceActionContext {
   onRequestCreditNote: () => void
   onDownloadPdf: () => Promise<unknown>
   onOpenPreview: () => void
+  onSend: () => void
 }
 
 /** Credit note, preview and PDF. A draft has no PDF: its preview is the primary action. */
@@ -99,12 +102,14 @@ function InvoiceActionButtons({
   context,
   access,
   isDownloadingPdf,
+  send,
 }: {
   invoice: Invoice
   record: Invoice & { coverageStatus?: CoverageStatus }
   context: InvoiceActionContext
   access: Access
   isDownloadingPdf: boolean
+  send: ReturnType<typeof useInvoiceSend>
 }) {
   const { t } = useTranslation('sales')
   const { createCreditNote, requestCreditNote, downloadPdf, preview } = invoiceDetailActions(t)
@@ -120,13 +125,14 @@ function InvoiceActionButtons({
         access={access}
         variant={isDraft ? 'default' : 'outline'}
       />
+      <RegistryActionButton action={send.action} record={record} runContext={context} access={access} variant="default" />
       {isDraft ? null : (
         <RegistryActionButton
           action={downloadPdf}
           record={record}
           runContext={context}
           access={access}
-          variant="default"
+          variant={send.offered ? 'outline' : 'default'}
           loading={isDownloadingPdf}
           label={isDownloadingPdf ? t('invoices.detail.generatingPdf') : undefined}
         />
@@ -187,16 +193,18 @@ function InvoiceDetailActions({
   const { switchableSiteId, switchSiteTo, isSwitching } = useInvoiceSiteSwitch(site)
   const record = { ...invoice, coverageStatus, switchableSiteId }
   const [previewOpen, setPreviewOpen] = useState(false)
+  const send = useInvoiceSend(invoice, access)
+  const { open: onSend } = send
   const context = useMemo(
-    () => ({ onCreateCreditNote, onRequestCreditNote, onDownloadPdf, onOpenPreview: () => setPreviewOpen(true), switchSite: switchSiteTo }),
-    [onCreateCreditNote, onRequestCreditNote, onDownloadPdf, switchSiteTo],
+    () => ({ onCreateCreditNote, onRequestCreditNote, onDownloadPdf, onOpenPreview: () => setPreviewOpen(true), onSend, switchSite: switchSiteTo }),
+    [onCreateCreditNote, onRequestCreditNote, onDownloadPdf, onSend, switchSiteTo],
   )
   const { createCreditNote, requestCreditNote, downloadPdf, preview, switchSite } = invoiceDetailActions(t, site.siteName)
   // A draft has no PDF (its preview is the customer document); a running PDF download hides the PDF action.
   const withPdf = hasPdfAction(invoice, isDownloadingPdf)
   usePublishCurrentRecordActions(
     'invoice', record,
-    publishedActions([createCreditNote, requestCreditNote, preview], [downloadPdf, switchSite], [withPdf, Boolean(switchableSiteId)]),
+    publishedActions([createCreditNote, requestCreditNote, preview, send.action], [downloadPdf, switchSite], [withPdf, Boolean(switchableSiteId)]),
     context, access, invoice.invoice_number ?? invoice.id,
   )
 
@@ -222,9 +230,11 @@ function InvoiceDetailActions({
           context={context}
           access={access}
           isDownloadingPdf={isDownloadingPdf}
+          send={send}
         />
       </div>
       <InvoicePreviewDialog invoiceId={invoice.id} open={previewOpen} onClose={() => setPreviewOpen(false)} />
+      {send.offered ? <InvoiceSendDialog invoice={invoice} access={access} open={send.isOpen} onClose={send.close} /> : null}
     </div>
   )
 }

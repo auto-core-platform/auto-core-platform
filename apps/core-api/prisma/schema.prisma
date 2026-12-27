@@ -345,6 +345,7 @@ model Tenant {
   eInvoiceStages EInvoiceStage[]
   eInvoiceValidations EInvoiceValidation[]
   eInvoiceDispatches EInvoiceDispatch[]
+  invoiceDeliveries  InvoiceDelivery[]
   eInvoiceArtifacts EInvoiceArtifact[]
   vehicleOrders                    VehicleOrder[]
   vehicleOrderOptions              VehicleOrderOption[]
@@ -6350,6 +6351,40 @@ model SalesOrderItemPick {
   @@map("sales_order_item_picks")
 }
 
+/// AUT-3332: how and when an issued invoice reached the customer (history and proof for dunning).
+model InvoiceDelivery {
+  id              String                 @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                 @relation(fields: [tenant_id], references: [id])
+  invoice_id      String
+  invoice         Invoice                @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id])
+  channel         InvoiceDeliveryChannel
+  state           InvoiceDeliveryState
+  /// E-mail only; cleared when the customer is erased.
+  recipient_email String?
+  /// The client's Idempotency-Key: a repeat of the same request never sends twice.
+  request_key     String
+  /// User who sent it or recorded the handover.
+  created_by      String?
+  createdAt       DateTime               @default(now())
+
+  /// At most one SENDING row per invoice: partial unique index `invoice_deliveries_one_sending_key` in migration SQL.
+  @@unique([tenant_id, invoice_id, request_key])
+  @@map("invoice_deliveries")
+}
+
+enum InvoiceDeliveryChannel {
+  EMAIL
+  HANDED_OVER
+}
+
+enum InvoiceDeliveryState {
+  SENDING
+  SENT
+  /// The provider did not answer: the e-mail may or may not have left.
+  UNCONFIRMED
+}
+
 enum InvoiceStatus {
   DRAFT
   FINALIZED
@@ -6457,6 +6492,7 @@ model Invoice {
   eInvoiceDocument   EInvoiceDocument?
   dunningPositions DunningNoticePosition[]
   vehicle_deposits VehicleDeposit[]
+  deliveries       InvoiceDelivery[]
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?

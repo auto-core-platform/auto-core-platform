@@ -37,7 +37,8 @@
         "draft": "Entwürfe",
         "open": "Offen",
         "overdue": "Überfällig",
-        "paid": "Bezahlt"
+        "paid": "Bezahlt",
+        "unsent": "Nicht gesendet"
       },
       "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
       "searchPlaceholder": "Nr., Kunde, Kennz., Auftr., Betrag",
@@ -214,6 +215,38 @@
         "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
+      }
+    },
+    "delivery": {
+      "send": "Senden",
+      "resend": "Erneut senden",
+      "sent": "Rechnung gesendet",
+      "sendFailed": "Rechnung konnte nicht gesendet werden",
+      "handedOverSaved": "Übergabe festgehalten",
+      "saveEmailFailed": "Adresse wurde nicht beim Kunden gespeichert",
+      "dialog": {
+        "title": "Rechnung {{number}} senden",
+        "description": "Per E-Mail senden oder Übergabe festhalten",
+        "email": "E-Mail",
+        "saveEmail": "Beim Kunden speichern",
+        "message": "Nachricht",
+        "attachment": "Anhang: {{name}}",
+        "handedOver": "Ausgedruckt übergeben",
+        "emailMissing": "Gültige E-Mail-Adresse eingeben",
+        "eInvoice": "Bitte als E-Rechnung senden"
+      },
+      "history": {
+        "title": "Versand",
+        "empty": "Noch nicht gesendet",
+        "loading": "Wird geladen…",
+        "loadFailed": "Versandverlauf nicht geladen",
+        "retry": "Erneut laden",
+        "sent": "Gesendet am {{date}}",
+        "handedOver": "Ausgedruckt übergeben am {{date}}",
+        "sending": "Wird gesendet seit {{date}}",
+        "unconfirmed": "Versand unbestätigt am {{date}}",
+        "to": "an {{email}}",
+        "by": "von {{name}}"
       }
     }
   },

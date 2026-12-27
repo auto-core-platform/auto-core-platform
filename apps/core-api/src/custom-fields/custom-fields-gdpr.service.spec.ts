@@ -124,6 +124,7 @@ describe('CustomFieldsGdprService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn(),
       },
+      invoiceDelivery: { updateMany: jest.fn() },
       customerContactPoint: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -321,6 +322,7 @@ describe('CustomFieldsGdprService', () => {
       },
       customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       eInvoiceRecipientRequirement: { updateMany: jest.fn() },
+      invoiceDelivery: { updateMany: jest.fn() },
       customerContactPoint: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
@@ -461,6 +463,7 @@ describe('CustomFieldsGdprService', () => {
       vehicle: { updateMany: jest.fn() },
       customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       eInvoiceRecipientRequirement: { updateMany: jest.fn() },
+      invoiceDelivery: { updateMany: jest.fn() },
       customerContactPoint: { updateMany: jest.fn() },
       staffTask: { deleteMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
@@ -529,6 +532,7 @@ describe('CustomFieldsGdprService', () => {
       importJobRow: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
       customerMerge: { findMany: jest.fn().mockResolvedValue([]) },
       eInvoiceRecipientRequirement: { updateMany: jest.fn() },
+      invoiceDelivery: { updateMany: jest.fn() },
       customerContactPoint: { updateMany: jest.fn() },
       customerCommunicationState: { updateMany: jest.fn() },
       staffTask: { deleteMany: jest.fn() },
@@ -886,6 +890,7 @@ describe('CustomFieldsGdprService', () => {
       tyreSet: empty(),
       loanerBooking: empty(),
       eInvoiceRecipientRequirement: { updateMany: jest.fn() },
+      invoiceDelivery: { updateMany: jest.fn() },
       customerContactPoint: { updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),
