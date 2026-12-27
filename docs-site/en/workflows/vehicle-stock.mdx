@@ -14,6 +14,8 @@ Sales, advisors, and admins run stock daily. Mechanics may view vehicles linked 
   <Step title="Record a purchase">
     **New purchase** captures seller, purchase price, NoVA class, and acquisition date.
 
+    In Austria, enter the month of the §57a sticker under **§57a sticker until (MM/YYYY)**. Receiving the car writes it to the vehicle record. The stock detail and the sale show it; an expired sticker is a hint, the sale stays possible. Preparation with **§57a inspection** asks for the new sticker once the task is done.
+
     Under **Purchase contract** enter the way of payment, an open loan (with lender and amount), known accidents and defects, keys and papers. **Create contract** prints the German contract for Austria or Germany. A changed purchase makes a new version; older versions stay available. Account numbers and ID numbers do not belong in the contract. Upload the signed copy (PDF, JPG or PNG) under **Signed copy**. If it is missing when you receive the car, the page warns you but still lets you receive it. An open loan is shown on the car's payable. A lawyer has not yet confirmed the wording: have it checked before use.
 
   </Step>
@@ -22,6 +24,8 @@ Sales, advisors, and admins run stock daily. Mechanics may view vehicles linked 
   </Step>
   <Step title="Sell the vehicle">
     Start **Sale** to generate the purchase contract PDF, trade-in lines, and statutory warranty term for [Statutory warranty due](/en/workflows/statutory-warranty-due). The invoice prints the **handover date** as date of supply, or the invoice day when there is none. The contract date is required before the invoice. If the handover comes later, record it on the sale with **Record handover**; use **Correct warranty** with a reason for changes.
+
+    After the invoice, use **Book in** on the sale or on the success message to take the traded-in car into stock. Until then it is listed under **Purchase draft** as **Trade-in not booked in**. If it was booked in earlier, removing the trade-in or cancelling the sale takes the car out of stock again.
 
     With **Position**, a standard-VAT sale takes accessories, fitting, transfer, a registration fee, a discount or other items. All of them go on the same invoice. The price field stays the price of the car; the purchase contract does not list the further positions. Accessories can be picked from the parts store, with free stock and price. **Create internal order** puts accessories and fitting on a workshop order and reserves the parts. You can invoice once that order is completed; its cost then counts towards the car. When you remove a position or cancel the sale, you choose whether it leaves the order or stays on the car. If the sale has a paid down payment invoice, cancelling asks for **Credit and pay back** or **Keep as credit**; the same applies to sales orders. The open payout is listed in **Receivables** under **Credit only**, marked **Payout open**. Only an owner or admin can then cancel it.
 
@@ -51,6 +55,8 @@ Sales, advisors, and admins run stock daily. Mechanics may view vehicles linked 
   Reports on standing time and margin live on the stock reports view when your
   tenant uses multi-site stock — filter by site in the header switcher.
 </Tip>
+
+On the **Stock age** tab, **Reporting date** shows the stock of an earlier day, for example at year end: vehicles, days in stock and cost basis as they were on that day. **Export CSV** puts the day in the file name and ends with a total row. Asking price and calculated gross profit are shown for today only.
 
 <AccordionGroup>
   <Accordion title="Arrival check and transport damages">

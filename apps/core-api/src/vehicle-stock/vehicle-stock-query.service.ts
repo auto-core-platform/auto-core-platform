@@ -2,6 +2,7 @@ import {
   actorLabel,
   resolveAuditActors,
 } from '../audit/audit-actor.resolver.js';
+import { withStockPickerl } from './vehicle-stock-pickerl.js';
 import {
   BadRequestException,
   ConflictException,
@@ -11,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
+  VehicleAcquisitionKind,
   VehicleInventoryRole,
   VehicleNoticeStatus,
   VehicleNoticeType,
@@ -351,7 +353,15 @@ export function mapDraftVehiclePurchase(
     listing_price_gross_eur: null,
     open_notice_count: 0,
     updatedAt: purchase.updatedAt,
+    ...tradeInPendingFlag(purchase.acquisition_kind),
   };
+}
+
+/** Only true is sent: the list names these rows "trade-in to book in" and offers no delete (AUT-3586). */
+function tradeInPendingFlag(kind: VehicleAcquisitionKind) {
+  return kind === VehicleAcquisitionKind.TRADE_IN
+    ? { trade_in_pending: true }
+    : {};
 }
 
 /** Only true is sent: a car without open findings carries no flag. */
@@ -716,6 +726,7 @@ export class VehicleStockQueryService {
           take: 10,
         },
         arrivalChecks: VEHICLE_LIST_INCLUDE.arrivalChecks,
+        inspection_records: { where: { tenant_id: tenantId } },
       },
     });
     if (!vehicle) {
@@ -775,7 +786,7 @@ export class VehicleStockQueryService {
       const name = customerDisplayName(customer);
       if (name) customerNames.set(customer.id, name);
     }
-    const { arrivalChecks, ...row } = vehicle;
+    const { arrivalChecks, ...row } = withStockPickerl(vehicle, new Date());
     return {
       ...stripVehicleIdentityResolutionState(row),
       ...notDeliverableFlag(arrivalChecks),

@@ -27512,6 +27512,16 @@
         "operationId": "VehicleStockController_stockAgeReport",
         "parameters": [
           {
+            "name": "asOf",
+            "required": false,
+            "in": "query",
+            "description": "Report day (Europe/Vienna), not in the future. Default: today.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
             "name": "bucket",
             "required": false,
             "in": "query",
@@ -62904,7 +62914,10 @@
           "WORKSHOP_ORDER_READY",
           "WORKSHOP_PART_REQUESTED",
           "WORKSHOP_PARTS_READY",
-          "WORKSHOP_FINDING_DECIDED"
+          "WORKSHOP_FINDING_DECIDED",
+          "STOCK_TRANSFER_CANCELLED",
+          "STOCK_TRANSFER_DISCREPANCY",
+          "STOCK_TRANSFER_RECEIVED"
         ],
         "description": "Events this user wants as push. Empty by default."
       },
@@ -90259,6 +90272,11 @@
             "type": "string",
             "format": "date"
           },
+          "pickerl_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-3604: §57a sticker month as YYYY-MM."
+          },
           "fuel_type": {
             "type": "string"
           },
@@ -90378,6 +90396,11 @@
             "type": "string",
             "format": "date",
             "nullable": true
+          },
+          "pickerl_valid_until": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-3604: §57a sticker month as YYYY-MM."
           },
           "fuel_type": {
             "type": "string",
@@ -93941,6 +93964,10 @@
       "VehicleStockAgeReportResponseDto": {
         "type": "object",
         "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
           "data": {
             "type": "array",
             "items": {
@@ -93955,6 +93982,7 @@
           }
         },
         "required": [
+          "as_of",
           "data",
           "meta",
           "summary"

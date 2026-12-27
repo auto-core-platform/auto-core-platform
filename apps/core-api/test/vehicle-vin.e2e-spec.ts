@@ -176,4 +176,3 @@ describe('Vehicle VIN validation (e2e)', () => {
     });
   });
 });
-

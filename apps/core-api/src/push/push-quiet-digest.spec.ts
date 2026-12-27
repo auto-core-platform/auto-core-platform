@@ -90,6 +90,21 @@ describe('claimHeldRows', () => {
 });
 
 describe('isSettled', () => {
+  it.each([
+    NotificationEventType.STOCK_TRANSFER_CANCELLED,
+    NotificationEventType.STOCK_TRANSFER_DISCREPANCY,
+    NotificationEventType.STOCK_TRANSFER_RECEIVED,
+  ])('keeps a held %s message in the summary (AUT-3555)', async (eventType) => {
+    await expect(
+      isSettled(db(), {
+        tenantId: 'tenant-1',
+        eventType,
+        sourceEntityId: 'transfer-1',
+        orderStatus: null,
+      }),
+    ).resolves.toBe(false);
+  });
+
   const ask = (
     eventType: NotificationEventType,
     found: Parameters<typeof db>[0] = {},

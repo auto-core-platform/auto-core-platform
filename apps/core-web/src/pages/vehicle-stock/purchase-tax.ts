@@ -41,6 +41,36 @@ export function purchaseTaxGap(form: PurchaseTaxForm, business: boolean): 'basis
   return null
 }
 
+type StoredPurchase = {
+  acquisition_kind?: string
+  status: string
+  tax_basis?: string | null
+  seller_invoice_number?: string | null
+}
+
+/** A trade-in draft: its sale edits it, the purchase page only books it in (AUT-3586). */
+export function awaitsTradeInIntake(purchase: StoredPurchase | undefined): purchase is StoredPurchase {
+  return purchase?.acquisition_kind === 'TRADE_IN' && purchase.status === 'DRAFT'
+}
+
+/**
+ * Receiving a trade-in books the stored tax answer, as the page saves none of its fields. So the answer must be
+ * complete and be the shown one. A cleared optional invoice number cannot be saved, so it does not block.
+ */
+export function tradeInTaxGap(
+  form: PurchaseTaxForm,
+  business: boolean,
+  stored: StoredPurchase,
+): ReturnType<typeof purchaseTaxGap> | 'unsaved' {
+  if (!business) return null
+  const gap = purchaseTaxGap(form, business)
+  if (gap) return gap
+  const number = form.seller_invoice_number.trim()
+  const unsaved =
+    form.tax_basis !== (stored.tax_basis ?? '') || (number !== '' && number !== (stored.seller_invoice_number ?? '').trim())
+  return unsaved ? 'unsaved' : null
+}
+
 /** The tax type the car will be sold under, or null while a business seller has not answered. */
 export function purchaseSaleScheme(form: PurchaseTaxForm, business: boolean): 'standard' | 'margin' | null {
   if (form.inventory_role !== 'USED') return 'standard'

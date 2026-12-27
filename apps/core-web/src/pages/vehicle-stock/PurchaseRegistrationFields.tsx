@@ -3,6 +3,9 @@ import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import type { CreateVehiclePurchaseInput, VehiclePurchase } from '@/api/vehicle-stock'
+import { CapabilityGate } from '@/components/CapabilityGate'
+import { formatPickerlMonth, parsePickerlInput } from '@/features/vehicle-stock/pickerl-month'
+import { PurchasePickerlField } from './PurchasePickerlField'
 
 /** Registration certificate (Zulassungsschein) data captured at intake; it travels to the vehicle on receipt. */
 export type PurchaseRegistrationForm = {
@@ -11,6 +14,8 @@ export type PurchaseRegistrationForm = {
   power_kw: string
   registration_certificate_no: string
   key_number: string
+  /** As typed (MM/JJJJ). */
+  pickerl_valid_until: string
 }
 
 export const emptyRegistration: PurchaseRegistrationForm = {
@@ -19,6 +24,7 @@ export const emptyRegistration: PurchaseRegistrationForm = {
   power_kw: '',
   registration_certificate_no: '',
   key_number: '',
+  pickerl_valid_until: '',
 }
 
 export function registrationFromExisting(existing: VehiclePurchase): PurchaseRegistrationForm {
@@ -28,6 +34,7 @@ export function registrationFromExisting(existing: VehiclePurchase): PurchaseReg
     power_kw: existing.power_kw != null ? String(existing.power_kw) : '',
     registration_certificate_no: existing.registration_certificate_no ?? '',
     key_number: existing.key_number ?? '',
+    pickerl_valid_until: formatPickerlMonth(existing.pickerl_valid_until),
   }
 }
 
@@ -35,7 +42,7 @@ export function registrationToPayload(
   form: PurchaseRegistrationForm,
 ): Pick<
   CreateVehiclePurchaseInput,
-  'first_registration_date' | 'fuel_type' | 'power_kw' | 'registration_certificate_no' | 'key_number'
+  'first_registration_date' | 'fuel_type' | 'power_kw' | 'registration_certificate_no' | 'key_number' | 'pickerl_valid_until'
 > {
   return {
     first_registration_date: form.first_registration_date || undefined,
@@ -43,6 +50,8 @@ export function registrationToPayload(
     power_kw: form.power_kw ? Number(form.power_kw) : undefined,
     registration_certificate_no: form.registration_certificate_no.trim() || undefined,
     key_number: form.key_number.trim() || undefined,
+    // `null` clears a month typed by mistake.
+    pickerl_valid_until: parsePickerlInput(form.pickerl_valid_until),
   }
 }
 
@@ -65,10 +74,12 @@ function PurchaseFuelOptions() {
 export function PurchaseRegistrationFields({
   form,
   disabled,
+  knownVehicleId,
   onChange,
 }: {
   form: PurchaseRegistrationForm
   disabled: boolean
+  knownVehicleId?: string | null
   onChange: (patch: Partial<PurchaseRegistrationForm>) => void
 }) {
   const { t } = useTranslation('vehicleStock')
@@ -126,6 +137,14 @@ export function PurchaseRegistrationFields({
           onChange={(event) => onChange({ key_number: event.target.value })}
         />
       </label>
+      <CapabilityGate capability="pickerl57a">
+        <PurchasePickerlField
+          value={form.pickerl_valid_until}
+          disabled={disabled}
+          knownVehicleId={knownVehicleId}
+          onChange={(pickerl_valid_until) => onChange({ pickerl_valid_until })}
+        />
+      </CapabilityGate>
     </fieldset>
   )
 }

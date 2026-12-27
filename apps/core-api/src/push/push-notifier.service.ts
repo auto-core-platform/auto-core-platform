@@ -14,7 +14,8 @@ import { resolvePushRecipients } from './push-recipients.js';
 export interface OrderPushEvent {
   tenantId: string;
   siteId: string;
-  workshopOrderId: string;
+  /** Absent for a site event without an order (stock transfers, AUT-3555). */
+  workshopOrderId?: string;
   eventType: NotificationEventType;
   /** The business occurrence that happened once (domain event id, labor entry id). */
   occurrenceId: string;

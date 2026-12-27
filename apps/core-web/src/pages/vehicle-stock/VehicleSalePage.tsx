@@ -49,6 +49,7 @@ import { saleDeposit } from './sale-deposit'
 import { VehicleSalePriceNotes } from './VehicleSalePriceInsight'
 import { useListingPrices } from './useVehicleSalePrice'
 import { VehicleSaleActions, VehicleSaleTitle } from './VehicleSaleHeader'
+import { VehicleSalePickerlNotice } from './VehiclePickerlStatus'
 import { VehicleSaleWarrantySection } from './VehicleSaleWarrantySection'
 import { VehicleSaleContractSection } from './VehicleSaleContractSection'
 import { VehicleSaleFinancingSection } from './VehicleSaleFinancingSection'
@@ -216,7 +217,7 @@ function useConfirmedFinalize({
       const reloaded = await reloadSale()
       if (reloaded) onReloaded(draft.saleId)
       return reloaded
-    }, handOver.keepIds)
+    }, handOver.keepIds, existing?.trade_in_purchase?.status === 'RECEIVED' ? null : currentTradeIn)
   }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded, handOver.keepIds])
   return { onFinalize, handOver }
 }
@@ -382,6 +383,7 @@ function VehicleSaleView({
       <VehicleNoticeBanner vehicleId={vehicleId} />
       <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
       <VehicleSalePapersWarning sale={existing} />
+      <VehicleSalePickerlNotice due={vehicle?.pickerl_due} />
       <HandOverSection vehicleId={vehicleId} handOver={handOver} />
 
       <div className="grid gap-4 md:grid-cols-2">

@@ -45,7 +45,7 @@ type CycleEntry = {
  * A stock receipt (PURCHASE) or a take-back (reversing SALE row) opens a new stock cycle. A negative
  * PURCHASE row that reverses nothing is a value correction of the open cycle (AUT-4602).
  */
-function opensStockCycle(entry: CycleEntry): boolean {
+export function opensStockCycle(entry: CycleEntry): boolean {
   return (
     (entry.entry_type === 'PURCHASE' &&
       (entry.reversal_of_id !== null || !entry.amount.isNegative())) ||

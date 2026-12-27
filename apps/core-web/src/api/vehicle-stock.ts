@@ -124,6 +124,8 @@ export type VehicleStockAgeBucket = Exclude<VehicleStockAgeReportRow['age_bucket
 export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string
+  /** Stichtag (`YYYY-MM-DD`); omitted = today. */
+  asOf?: string
   bucket?: VehicleStockAgeBucket
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
@@ -162,8 +164,9 @@ function reportQuery(filters: Record<string, string | number | undefined>): stri
   return params.toString()
 }
 
-export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters = {}, options: CardRequestOptions = {}) {
+export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters = {}, { enabled = true, ...options }: CardRequestOptions & { enabled?: boolean } = {}) {
   return useQuery<VehicleStockAgeReportResponse>({
+    enabled,
     queryKey: vehicleStockKeys.stockAgeReport(filters),
     queryFn: async ({ signal }) => {
       const query = reportQuery(filters)
@@ -260,6 +263,8 @@ export type VehicleStockRow = {
   /** Gross asking price of the newest listing. */
   listing_price_gross_eur?: string | null
   draft_purchase_id?: string | null
+  /** AUT-3586: the draft row is an invoiced trade-in that is not booked in yet. */
+  trade_in_pending?: boolean
   /** Draft purchase rows only: VP number and creation time (null on vehicles). */
   purchase_number?: string | null
   created_at?: string | null
@@ -366,6 +371,8 @@ export type VehicleStockDetail = VehicleStockRow & {
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date?: string | null
+  /** AUT-3604: §57a state computed from the vehicle's inspection records (stock detail only). */
+  pickerl_due?: { due_month: string | null; status: string }
   co2_wltp_g_km?: number | null
   co2_nedc_g_km?: number | null
   typenschein_no?: string | null
@@ -420,6 +427,7 @@ export type VehiclePurchase = {
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date: string | null
+  pickerl_valid_until?: string | null
   fuel_type: string | null
   power_kw: number | null
   /** Absent without `vehicle_stock.cost.read` once the purchase is no longer a draft. */
@@ -572,6 +580,7 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   /** AUT-4689: false on a draft whose deposit a down payment invoice took over. */
   reservation_deposit_held?: boolean
   trade_in_purchase?: VehicleSaleTradeInPurchase | null
+  trade_in_purchase_id?: string | null
   /** AUT-4240: AT margin draft, the trade-in asks for its actual value. */
   trade_in_actual_value_applies?: boolean
   /** AUT-4601: how the trade-in value splits between bank and buyer; null without a loan. */
@@ -612,6 +621,7 @@ export type CreateVehiclePurchaseInput = {
   key_number?: string
   registration_certificate_no?: string
   first_registration_date?: string
+  pickerl_valid_until?: string | null
   fuel_type?: string
   power_kw?: number
   purchase_price: number

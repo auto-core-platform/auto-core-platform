@@ -393,6 +393,39 @@ describe('Vehicle purchase reversal (e2e)', () => {
     }
   });
 
+  // Months relative to the clock the receipt uses, so "expired" and "valid" stay true.
+  const stickerYear = new Date().getUTCFullYear();
+  it.each([
+    ['another valid month', 'PKLV', `${stickerYear + 1}-05`],
+    ['an expired month', 'PKLE', `${stickerYear - 1}-02`],
+  ])(
+    'WHEN a purchase is cancelled and received again the same day with %s THEN only the corrected Pickerl record remains (AUT-3604)',
+    async (_case, tag, corrected) => {
+      const receiveWith = (month: string) =>
+        suite.createAndReceive({
+          vin: vin(tag),
+          sellerType: 'VENDOR',
+          extra: { pickerl_valid_until: month },
+        });
+      const first = await receiveWith(`${stickerYear + 2}-05`);
+      await reverse(first.received.id as string).expect(201);
+      const second = await receiveWith(corrected);
+      const vehicleId = second.received.vehicle_id as string;
+
+      const records = await suite.prisma.vehicleInspectionRecord.findMany({
+        where: { vehicle_id: vehicleId },
+      });
+      expect(records.map((r) => r.vehicle_purchase_id)).toEqual([
+        second.received.id,
+      ]);
+      const detail = await request(http())
+        .get(`/api/vehicle-stock/${vehicleId}`)
+        .set('Authorization', owner())
+        .expect(200);
+      expect(detail.body.pickerl_due.due_month).toBe(corrected);
+    },
+  );
+
   it('lets owner and admin only reverse, and only inside their tenant', async () => {
     const { id } = await receive('REV3576G', 'VENDOR');
     for (const role of ['SALES', 'ACCOUNTING'] as const) {
