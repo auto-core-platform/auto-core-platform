@@ -17,7 +17,6 @@ export function MissingCostHint({ totals, active, onToggle }: {
       type="button"
       variant="link"
       className="h-auto min-h-11 whitespace-normal p-0 text-left text-warning"
-      aria-pressed={active}
       data-action-exempt="ui-state"
       onClick={() => onToggle(active ? 'ALL' : 'true')}
     >

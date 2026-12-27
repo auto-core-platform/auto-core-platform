@@ -633,9 +633,15 @@ describe('VehicleStockReportsPage', () => {
 })
 
 describe('VehicleStockReportsPage missing cost basis (AUT-3620)', () => {
-  afterEach(cleanup)
+  const innerWidth = window.innerWidth
+  afterEach(() => {
+    cleanup()
+    window.innerWidth = innerWidth
+    accessRole.current = 'ADMIN'
+  })
 
-  const row = { ...exportAgeRow, vin: null, asking_price: null, asking_price_source: null, calculated_profit: null }
+  // Asking price and profit are set, so a dash can only come from the cost basis.
+  const row = { ...exportAgeRow, vin: 'VIN-1' }
   const unrecorded = { ...row, id: 'no-cost', make: 'Skoda', cost_basis: null }
   const free = { ...row, id: 'free', make: 'Seat', cost_basis: '0.00' }
 
@@ -665,12 +671,13 @@ describe('VehicleStockReportsPage missing cost basis (AUT-3620)', () => {
     renderPage()
 
     const [, missingRow, freeRow] = within(screen.getByRole('table')).getAllByRole('row')
-    expect(within(missingRow).queryByText(/€\s0,00/)).not.toBeInTheDocument()
-    expect(within(freeRow).getByText(/^€\s0,00$/)).toBeInTheDocument()
+    const headers = within(screen.getByRole('table')).getAllByRole('columnheader')
+    const cost = headers.findIndex((header) => header.textContent?.includes('Kostenbasis'))
+    expect(within(missingRow).getAllByRole('cell')[cost]).toHaveTextContent(/^—$/)
+    expect(within(freeRow).getAllByRole('cell')[cost]).toHaveTextContent(/^€\s0,00$/)
   })
 
   it('shows an em dash for a missing cost basis and € 0,00 for a recorded 0 on the phone card', () => {
-    const width = window.innerWidth
     window.innerWidth = 375
     mockAge(1)
     renderPage()
@@ -679,7 +686,6 @@ describe('VehicleStockReportsPage missing cost basis (AUT-3620)', () => {
     expect(card(/^Skoda/)).toHaveTextContent('—')
     expect(card(/^Skoda/)).not.toHaveTextContent(/€\s0,00/)
     expect(card(/^Seat/)).toHaveTextContent(/€\s0,00/)
-    window.innerWidth = width
   })
 
   it('leaves the CSV cost field empty for a missing cost basis and writes 0,00 for a recorded 0', async () => {
@@ -717,6 +723,5 @@ describe('VehicleStockReportsPage missing cost basis (AUT-3620)', () => {
     renderPage()
 
     expect(screen.queryByRole('button', { name: /ohne Einstandswert|Alle Autos zeigen/ })).not.toBeInTheDocument()
-    accessRole.current = 'ADMIN'
   })
 })
