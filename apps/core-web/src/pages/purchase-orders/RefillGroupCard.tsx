@@ -12,8 +12,8 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { OtherBrandDialog } from '@/features/vendor-brand/OtherBrandDialog'
 import { useOtherBrandConfirm } from '@/features/vendor-brand/use-other-brand-confirm'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency } from '@/lib/format'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { formatUnitPrice } from '@/lib/unit-price'
 import { checkQuantity } from './quantity-input'
 import type { RefillLine } from './refill-lines'
 import { suggestedCost, type VendorChoice } from './shortage-groups'
@@ -43,7 +43,7 @@ function RefillRow({ line, vendorId, selection }: { line: RefillLine; vendorId: 
           {t('shortages.refill.stock', { available: formatQuantity(line.available, line.unit), onOrder: formatQuantity(line.onOrder, line.unit), min: formatQuantity(line.minStock, line.unit) })}
         </div>
         <div className="text-sm text-muted-foreground">
-          {cost ? t('shortages.refill.cost', { price: formatCurrency(Number(cost)) }) : t('shortages.refill.costMissing')}
+          {cost ? t('shortages.refill.cost', { price: formatUnitPrice(cost) }) : t('shortages.refill.costMissing')}
         </div>
       </div>
       <div className="grid gap-1">

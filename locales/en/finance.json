@@ -2566,7 +2566,7 @@
     "vendorLoadFailed": "Vendors not loaded",
     "order": "Order",
     "unitCostLabel": "Unit cost {{item}}",
-    "unitCostError": "0 to 99,999.99, max. 2 decimals",
+    "unitCostError": "0 to 99,999.99, max. 4 decimals",
     "reason": {
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",

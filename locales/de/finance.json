@@ -2566,7 +2566,7 @@
     "vendorLoadFailed": "Lieferanten nicht geladen",
     "order": "Bestellen",
     "unitCostLabel": "Stückkosten {{item}}",
-    "unitCostError": "0 bis 99.999,99, max. 2 Nachkommastellen",
+    "unitCostError": "0 bis 99.999,99, max. 4 Nachkommastellen",
     "reason": {
       "vendor": "Lieferant wählen",
       "cost": "Stückpreis eingeben",

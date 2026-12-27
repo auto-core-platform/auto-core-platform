@@ -167,12 +167,13 @@ export const SUPPLIER_PRICE_LIST_TEMPLATE: ImportTemplateDefinition = {
     { key: 'description', label_de: 'Beschreibung', required: true },
     { key: 'brand', label_de: 'Marke', required: false },
     { key: 'cost_price', label_de: 'Einkaufspreis netto', required: true },
+    { key: 'price_per', label_de: 'Preis je', required: false },
     { key: 'rrp', label_de: 'UVP', required: false },
     { key: 'unit', label_de: 'Einheit', required: false },
   ],
   csv_header:
-    'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis netto;UVP;Einheit',
-  example_row: 'BR-4711;;Bremsbelagsatz vorne;Bosch;12,50;29,90;Stk',
+    'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis netto;Preis je;UVP;Einheit',
+  example_row: 'BR-4711;;Bremsbelagsatz vorne;Bosch;12,50;1;29,90;Stk',
 };
 
 export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {

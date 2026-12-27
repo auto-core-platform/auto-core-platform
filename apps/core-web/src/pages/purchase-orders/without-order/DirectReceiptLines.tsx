@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { MoneyInput } from '@/components/ui/money-input'
+import { UnitPriceInput } from '@/components/ui/unit-price-input'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { lineQuantity, type DraftLine } from './direct-receipt-form'
 import type { DirectReceiptForm } from './useDirectReceiptForm'
@@ -120,7 +120,7 @@ function LineRow({ line, form }: { line: DraftLine; form: DirectReceiptForm }) {
         </div>
         <div className="space-y-1">
           <Label htmlFor={priceId}>{t('purchaseOrders.withoutOrder.price')}</Label>
-          <MoneyInput
+          <UnitPriceInput
             id={priceId}
             className="max-sm:min-h-11"
             value={line.priceText}
