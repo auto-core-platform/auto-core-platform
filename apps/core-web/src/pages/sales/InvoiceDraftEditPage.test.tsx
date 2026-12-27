@@ -1124,6 +1124,40 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(updateMutation).toHaveBeenCalledTimes(1)
     })
 
+    it('AUT-3328: blocks issuing a typed year 2126 with the year reason', async () => {
+      renderPage()
+
+      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.dueDate), {
+        target: { value: '01.12.2126' },
+      })
+
+      expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateNotes.outOfRange)
+      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deSales.invoices.draft.blockReason.dateRange)
+    })
+
+    it('AUT-3328: names an unusual due date in the issue dialog and confirms it', async () => {
+      mockUpdate(vi.fn().mockResolvedValue(mockInvoice))
+      const finalizeMutation = vi
+        .fn()
+        .mockResolvedValue({ ...mockInvoice, status: 'FINALIZED', invoice_number: 'RE-2026-0001' })
+      mockFinalize(finalizeMutation)
+      const farDay = addDays(new Date(), 200)
+
+      renderPage()
+      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.dueDate), {
+        target: { value: format(farDay, 'dd.MM.yyyy') },
+      })
+      openFinalizeDialog()
+
+      expect(screen.getByTestId('invoice-unusual-dates')).toHaveTextContent(deSales.invoices.draft.dateNotes.dueFar)
+      confirmFinalize()
+
+      await waitFor(() =>
+        expect(finalizeMutation).toHaveBeenCalledWith({ invoiceId: 'inv-1', confirmUnusualDates: true }),
+      )
+    })
+
     it('sends only a due date set by hand with the finalize payload', async () => {
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)

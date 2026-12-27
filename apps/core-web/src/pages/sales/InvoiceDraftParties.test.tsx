@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Customer } from '@/api/types'
+import { useInvalidDateFields } from '@/hooks/useInvalidDateFields'
 import type { useInvoiceEditor } from '@/hooks/useInvoiceEditor'
 import { deSales } from '@/test/de-sales'
+import { DRAFT_DATE_FIELDS } from './invoice-draft-date-fields'
 import { InvoiceDraftParties } from './InvoiceDraftParties'
 
 vi.mock('@/components/sales/CustomerSearch', () => ({
@@ -38,6 +41,23 @@ const editorWith = (overrides: Partial<Editor> = {}) =>
     setSupplyDateTo: vi.fn(),
     ...overrides,
   }) as unknown as Editor
+
+/** Holds the dates and the unreadable-field state the way the edit page does. */
+function DraftHarness({ dueDate: stored = null }: { dueDate?: Date | null }) {
+  const [dueDate, setDueDate] = useState<Date | null>(stored)
+  const [supplyDate, setSupplyDate] = useState<Date | null>(null)
+  const [supplyDateTo, setSupplyDateTo] = useState<Date | null>(null)
+  const dates = useInvalidDateFields(DRAFT_DATE_FIELDS)
+  return (
+    <>
+      <InvoiceDraftParties
+        editor={editorWith({ dueDate, setDueDate, supplyDate, setSupplyDate, supplyDateTo, setSupplyDateTo })}
+        dates={dates}
+      />
+      <output data-testid="has-unreadable-date">{String(dates.hasInvalid)}</output>
+    </>
+  )
+}
 
 describe('InvoiceDraftParties', () => {
   it('shows the customer address and email once a customer is picked', () => {
@@ -111,13 +131,27 @@ describe('InvoiceDraftParties', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)
   })
 
-  it('AUT-3328: refuses an impossible year at each date field', () => {
-    render(<InvoiceDraftParties editor={editorWith({ dueDate: new Date(2126, 11, 1), supplyDate: new Date(1926, 0, 1) })} />)
+  it.each(['01.12.2126', '01.12.0026'])('AUT-3328: refuses %s typed into a date field with the year reason', (text) => {
+    render(<DraftHarness />)
 
-    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
-      deSales.invoices.draft.dateNotes.outOfRange,
-      deSales.invoices.draft.dateNotes.outOfRange,
-    ])
+    for (const label of [deSales.invoices.draft.dueDate, deSales.invoices.draft.supplyDate, deSales.invoices.draft.supplyDateTo]) {
+      const field = screen.getByLabelText(label)
+      fireEvent.change(field, { target: { value: text } })
+      fireEvent.blur(field)
+
+      expect(field).toHaveValue(text)
+      expect(field).toHaveAttribute('aria-invalid', 'true')
+      expect(field).toHaveAccessibleDescription(deSales.invoices.draft.dateNotes.outOfRange)
+    }
+    // Readable dates: the page blocks them with the year reason, not as unreadable text.
+    expect(screen.getByTestId('has-unreadable-date')).toHaveTextContent('false')
+  })
+
+  it('AUT-3328: names a stored impossible year as soon as the draft opens', () => {
+    render(<DraftHarness dueDate={new Date(2126, 11, 1)} />)
+
+    expect(screen.getByLabelText(deSales.invoices.draft.dueDate)).toHaveValue('01.12.2126')
+    expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateNotes.outOfRange)
   })
 
   it('AUT-3328: hints at unusual dates without refusing them', () => {

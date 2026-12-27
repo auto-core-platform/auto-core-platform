@@ -70,6 +70,7 @@ function DraftDateField({ id, label, value, onChange, hint, error, note, invalid
   invalid?: boolean
   onInvalidChange?: (invalid: boolean) => void
 }) {
+  const refused = note === "outOfRange"
   return (
     <div className={FIELD_CLASS}>
       <div className="flex items-center gap-1">
@@ -81,6 +82,10 @@ function DraftDateField({ id, label, value, onChange, hint, error, note, invalid
       <DateField
         id={id}
         className="@2xl:text-right"
+        // AUT-3328: a year like 2126 or 0026 reaches the draft, which names it as implausible.
+        anyYear
+        aria-invalid={refused || undefined}
+        aria-describedby={refused ? `${id}-error` : undefined}
         value={toIso(value)}
         onChange={(iso) => onChange(fromIso(iso))}
         onInvalidChange={onInvalidChange}

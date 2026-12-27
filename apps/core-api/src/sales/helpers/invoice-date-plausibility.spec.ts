@@ -14,14 +14,16 @@ describe('invoice date plausibility (AUT-3328)', () => {
       expect(() =>
         assertInvoiceDaysInRange({ supplyDateFrom: value }, NOW),
       ).toThrow(BadRequestException);
-      try {
-        assertInvoiceDaysInRange({ dueDate: value }, NOW);
-      } catch (error) {
-        expect((error as BadRequestException).getResponse()).toMatchObject({
-          code: 'INVOICE_DATE_OUT_OF_RANGE',
-          field_issues: [{ field: 'dueDate' }],
-        });
-      }
+      expect(() => assertInvoiceDaysInRange({ dueDate: value }, NOW)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'INVOICE_DATE_OUT_OF_RANGE',
+            field_issues: [
+              { field: 'dueDate', code: 'INVOICE_DATE_OUT_OF_RANGE' },
+            ],
+          }),
+        }),
+      );
     },
   );
 

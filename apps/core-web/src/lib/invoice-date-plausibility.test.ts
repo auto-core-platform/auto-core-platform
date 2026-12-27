@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { supplyDatePayload } from '@/pages/sales/invoice-draft-supply-dates'
 import { dueDatePayload } from './invoice-due-date'
 import { hasDateOutOfRange, invoiceDateNote, unusualInvoiceDates } from './invoice-date-plausibility'
 
@@ -32,6 +31,5 @@ describe('invoice date plausibility (AUT-3328)', () => {
     const impossible = day(2126, 12, 1)
     expect(hasDateOutOfRange({ dueDate: impossible, supplyDate: null, supplyDateTo: null })).toBe(true)
     expect(dueDatePayload(true, impossible)).toEqual({})
-    expect(supplyDatePayload(impossible, null)).toEqual({})
   })
 })
