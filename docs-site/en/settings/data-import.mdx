@@ -18,10 +18,10 @@ Only **OWNER** and **ADMIN** members see this section.
     The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY` or an ISO day).
   </Step>
   <Step title="Upload and dry run">
-    Upload your CSV. Run a **dry run** first. Fix validation errors in the file before you commit.
+    Upload your CSV. Run a **dry run** first. The import leaves out rows with errors; the **error rows CSV** lists them so you can fix them.
   </Step>
   <Step title="Commit import">
-    Start the live import when the dry run is clean. Open the audit link from the job row if you need the import job id in [Audit logs](/en/settings/audit-logs).
+    Select **Apply import** and confirm. With error rows the button states the number, for example **Import 2 of 4 rows**. Open the audit link from the job row if you need the import job id in [Audit logs](/en/settings/audit-logs).
   </Step>
 </Steps>
 
