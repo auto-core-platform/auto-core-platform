@@ -136,6 +136,11 @@ describe('Parts purchase price visibility (AUT-3137 e2e)', () => {
         type: 'PRIVATE',
         first_name: 'Paula',
         last_name: 'Part',
+        // A workshop order needs a complete customer address.
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
       },
     });
     const order = await post('/api/sales-orders', {
