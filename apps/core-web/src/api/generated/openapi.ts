@@ -686,6 +686,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/parts-replenishment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock articles below their minimum at the active site, with quantity and vendor hints */
+        get: operations["PurchaseReplenishmentController_findProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -16707,6 +16724,10 @@ export interface components {
              * @description Successor article that replaces this one. Omitted keeps the value, null clears it.
              */
             superseded_by_id?: string | null;
+            /** @description Minimum stock at the active site. Omitted keeps the value, null clears it. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site; needs a minimum and must not be below it. */
+            refill_to?: number | null;
             /** @description Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values. */
             revision?: number;
         };
@@ -16896,6 +16917,10 @@ export interface components {
             warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
+            /** @description Minimum stock at the active site. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site. */
+            refill_to?: number | null;
             /** Format: int64 */
             revision: number;
             /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
@@ -17012,6 +17037,10 @@ export interface components {
             warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
+            /** @description Minimum stock at the active site. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site. */
+            refill_to?: number | null;
             /** Format: int64 */
             revision: number;
             /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
@@ -17043,6 +17072,10 @@ export interface components {
             superseded_by_id?: string | null;
             /** @description Create although an item of the same brand has a number that differs only in separators. */
             confirm_similar_sku?: boolean;
+            /** @description Minimum stock at the active site. Omitted keeps the value, null clears it. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site; needs a minimum and must not be below it. */
+            refill_to?: number | null;
         };
         CatalogItemLifecycleDto: {
             inactive: boolean;
@@ -17232,6 +17265,44 @@ export interface components {
         DirectReceiptResponseDto: {
             /** @description Orders that received goods; the new one (if any) is first. */
             orders: components["schemas"]["DirectReceiptOrderDto"][];
+        };
+        ShortageVendorCostDto: {
+            /** Format: uuid */
+            vendorId: string;
+            /** @example 11.90 */
+            unitCost: string;
+        };
+        ShortageVendorUseDto: {
+            /** Format: uuid */
+            vendorId: string;
+            /** @example Teile Nord */
+            vendorName: string;
+            /** @description Brands the vendor carries. */
+            brandIds: number[];
+            /** Format: date-time */
+            lastOrderedAt: string;
+        };
+        ReplenishmentLineDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            sku: string;
+            name: string;
+            unit: string;
+            brandId: number | null;
+            brandName: string | null;
+            /** @description Available stock at the active site. */
+            available: number;
+            /** @description Ordered (drafts included) or in transit and not claimed by a counter order or workshop job. */
+            onOrder: number;
+            minStock: number;
+            refillTo: number | null;
+            /** @description Proposed order quantity. */
+            quantity: number;
+            suggestedUnitCost: string | null;
+            vendorCosts: components["schemas"]["ShortageVendorCostDto"][];
+            vendorHistory: components["schemas"]["ShortageVendorUseDto"][];
+            /** @description An active vendor carries the article brand. */
+            brandHasVendor: boolean;
         };
         PurchaseOrderItemDto: {
             /**
@@ -18340,22 +18411,6 @@ export interface components {
         ReleasePartsReservationDto: {
             /** Format: uuid */
             returnLocationId?: string;
-        };
-        ShortageVendorCostDto: {
-            /** Format: uuid */
-            vendorId: string;
-            /** @example 11.90 */
-            unitCost: string;
-        };
-        ShortageVendorUseDto: {
-            /** Format: uuid */
-            vendorId: string;
-            /** @example Teile Nord */
-            vendorName: string;
-            /** @description Brands the vendor carries. */
-            brandIds: number[];
-            /** Format: date-time */
-            lastOrderedAt: string;
         };
         ShortageOpenOrderDto: {
             /** Format: uuid */
@@ -38332,6 +38387,8 @@ export interface operations {
     InventoryController_cappedCount: {
         parameters: {
             query: {
+                /** @description Only parts below their minimum stock at the active site. */
+                belowMin?: boolean;
                 brand: string;
                 brandId: string;
                 includeInactive?: boolean;
@@ -38670,6 +38727,8 @@ export interface operations {
     InventoryController_findAll: {
         parameters: {
             query?: {
+                /** @description Only parts below their minimum stock at the active site. */
+                belowMin?: boolean;
                 brand?: string;
                 brandId?: number;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
@@ -38940,6 +38999,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DirectReceiptResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseReplenishmentController_findProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplenishmentLineDto"][];
                 };
             };
         };

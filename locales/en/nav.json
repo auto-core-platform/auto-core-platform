@@ -353,6 +353,11 @@
         "label": "Note a callback",
         "description": "Record a callback with date and person.",
         "keywords": "callback call back phone"
+      },
+      "refillStock": {
+        "label": "Refill stock",
+        "description": "Order parts below their minimum",
+        "keywords": "minimum stock reorder inventory"
       }
     }
   },
