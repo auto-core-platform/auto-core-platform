@@ -41,6 +41,8 @@ export type VehicleStockDetailRecord = Pick<
   inventory_role?: VehicleStockDetail['inventory_role']
   /** The running stock-prep order, when there is one: the action then opens it instead of starting another. */
   openPrepOrderId?: string | null
+  /** Set on a sold car: stock actions no longer apply (AUT-3598). */
+  sold_sale?: VehicleStockDetail['sold_sale']
 }
 
 export type VehicleStockDetailActionContext = {
