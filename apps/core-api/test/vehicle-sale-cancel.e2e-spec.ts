@@ -369,7 +369,8 @@ describe('Vehicle sale draft cancel (e2e)', () => {
     await expect(draftsInList(otherAdmin)).resolves.toEqual([]);
   });
 
-  it('closes the other drafts and removes their trade-in once the car is sold', async () => {
+  /** Two drafts of one car: the first is ready to be invoiced, the other one has a trade-in. */
+  async function soldAndOtherWithTradeIn(vinNumber: number) {
     const vehicleId = await stockVehicle();
     const sold = await sellTo(vehicleId, buyerId, {
       contract_concluded_at: new Date().toISOString().slice(0, 10),
@@ -381,7 +382,7 @@ describe('Vehicle sale draft cancel (e2e)', () => {
       .put(`/api/vehicle-sales/${other.body.id}/trade-in`)
       .set('Authorization', admin)
       .send({
-        vin: vin(998),
+        vin: vin(vinNumber),
         make: 'Skoda',
         model: 'Octavia',
         year: 2016,
@@ -389,6 +390,11 @@ describe('Vehicle sale draft cancel (e2e)', () => {
       })
       .expect(200);
     const tradeInId = (await saleRow(other.body.id)).trade_in_purchase_id!;
+    return { sold, other, tradeInId };
+  }
+
+  it('closes the other drafts and removes their trade-in once the car is sold', async () => {
+    const { sold, other, tradeInId } = await soldAndOtherWithTradeIn(998);
 
     await http()
       .post(`/api/vehicle-sales/${sold.body.id}/finalize`)
@@ -403,5 +409,33 @@ describe('Vehicle sale draft cancel (e2e)', () => {
     await expect(
       prisma.vehiclePurchase.findFirst({ where: { id: tradeInId } }),
     ).resolves.toBeNull();
+  });
+
+  it('invoices the car although another draft holds a received trade-in, which stays', async () => {
+    const { sold, other, tradeInId } = await soldAndOtherWithTradeIn(997);
+    await http()
+      .post(`/api/vehicle-purchases/${tradeInId}/receive`)
+      .set('Authorization', admin)
+      .expect(201);
+    const purchaseBefore = await prisma.vehiclePurchase.findFirstOrThrow({
+      where: { id: tradeInId },
+      include: { vehicle: true },
+    });
+
+    await http()
+      .post(`/api/vehicle-sales/${sold.body.id}/finalize`)
+      .set('Authorization', admin)
+      .expect(201);
+
+    await expect(
+      prisma.vehiclePurchase.findFirstOrThrow({
+        where: { id: tradeInId },
+        include: { vehicle: true },
+      }),
+    ).resolves.toEqual(purchaseBefore);
+    await expect(saleRow(other.body.id)).resolves.toMatchObject({
+      status: 'DRAFT',
+      trade_in_purchase_id: tradeInId,
+    });
   });
 });

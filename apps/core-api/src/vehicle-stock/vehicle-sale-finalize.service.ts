@@ -575,7 +575,7 @@ export class VehicleSaleFinalizeService {
 
     await closeOtherDrafts(tx, this.auditService, {
       tenantId,
-      siteIds: await this.siteContext.listAuthorizedSiteIds(),
+      siteIds: await this.siteContext.listAuthorizedSiteIds(tx),
       vehicleId: posted.vehicle_id,
       saleId: posted.id,
       saleNumber: posted.sale_number,

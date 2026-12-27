@@ -1,5 +1,10 @@
 import { ConflictException } from '@nestjs/common';
-import { AuditLogAction, Prisma, VehicleSaleStatus } from '@prisma/client';
+import {
+  AuditLogAction,
+  Prisma,
+  VehiclePurchaseStatus,
+  VehicleSaleStatus,
+} from '@prisma/client';
 import { openDownPaymentWhere } from '../invoices/down-payment-settlement.js';
 import type { AuditService } from '../audit/audit.service.js';
 import type { AuditSource } from '../common/services/request-context.service.js';
@@ -23,10 +28,7 @@ type SoldSale = {
   source: AuditSource;
 };
 
-/**
- * Closes the car's other drafts once it is sold, their draft trade-ins with them (AUT-3581). A draft with an open
- * down payment invoice stays: only a person can say what happens to that money.
- */
+/** Closes the car's other drafts once it is sold, their draft trade-ins with them (AUT-3581). */
 export async function closeOtherDrafts(
   tx: Prisma.TransactionClient,
   auditService: AuditService,
@@ -44,12 +46,40 @@ export async function closeOtherDrafts(
     select: { id: true, site_id: true, trade_in_purchase_id: true },
   });
   for (const draft of drafts) {
-    const openDownPayments = await tx.invoiceDownPayment.count({
-      where: openDownPaymentWhere(tenantId, { vehicle_sale_id: draft.id }),
-    });
-    if (openDownPayments > 0) continue;
+    if (await needsAPerson(tx, tenantId, draft)) continue;
     await closeDraft(tx, auditService, sold, draft);
   }
+}
+
+/**
+ * A draft that holds money (open down payment invoice) or whose trade-in is already received, which can no longer
+ * be removed. It stays open: closing it, or failing the other sale's invoice over it, would both be wrong.
+ */
+async function needsAPerson(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  draft: {
+    id: string;
+    site_id: string | null;
+    trade_in_purchase_id: string | null;
+  },
+): Promise<boolean> {
+  const openDownPayments = await tx.invoiceDownPayment.count({
+    where: openDownPaymentWhere(tenantId, { vehicle_sale_id: draft.id }),
+  });
+  const { trade_in_purchase_id: tradeInId, site_id: siteId } = draft;
+  if (openDownPayments > 0 || !tradeInId || !siteId) {
+    return openDownPayments > 0;
+  }
+  const received = await tx.vehiclePurchase.count({
+    where: {
+      id: tradeInId,
+      tenant_id: tenantId,
+      site_id: siteId,
+      status: { not: VehiclePurchaseStatus.DRAFT },
+    },
+  });
+  return received > 0;
 }
 
 async function closeDraft(

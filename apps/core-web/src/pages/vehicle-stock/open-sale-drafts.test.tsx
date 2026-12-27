@@ -7,6 +7,7 @@ import { createVehicleStockDetailActions } from '@/features/actions/vehicle-stoc
 import { i18n } from '@/lib/i18n'
 import { deVehicleStock } from '@/test/de-vehicleStock'
 import { OpenSaleDrafts } from './open-sale-drafts'
+import { StockUnavailableHint } from './StockDetailActions'
 
 const role = vi.hoisted(() => ({ value: 'ADMIN' as 'ADMIN' | 'TECH' }))
 vi.mock('@/access/use-access', async () => {
@@ -33,6 +34,13 @@ afterEach(() => {
 })
 
 describe('OpenSaleDrafts (AUT-3581)', () => {
+  it('still says why stock prep is disabled when a draft keeps "sell" enabled', () => {
+    const detailActions = createVehicleStockDetailActions(i18n.getFixedT('de', 'vehicleStock'))
+    render(<StockUnavailableHint vehicle={vehicle({ stock_status: 'IN_PREP' })} detailActions={detailActions} />)
+
+    expect(screen.getByText(deVehicleStock.stockDetail.unavailableReason)).toBeInTheDocument()
+  })
+
   it('links the open draft with its buyer and offers another draft', () => {
     renderPanel(vehicle())
 

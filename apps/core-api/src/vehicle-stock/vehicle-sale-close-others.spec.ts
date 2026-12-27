@@ -19,9 +19,11 @@ describe('closeOtherDrafts', () => {
     const recordTenantMutation = jest.fn();
     const tx = {
       vehicleSale: {
-        findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue([
-          { id: 'other', site_id: 'site-1', trade_in_purchase_id: null },
-        ]),
+        findMany: jest
+          .fn<() => Promise<unknown>>()
+          .mockResolvedValue([
+            { id: 'other', site_id: 'site-1', trade_in_purchase_id: null },
+          ]),
         updateMany,
       },
       invoiceDownPayment: {
@@ -37,5 +39,32 @@ describe('closeOtherDrafts', () => {
 
     expect(updateMany).not.toHaveBeenCalled();
     expect(recordTenantMutation).not.toHaveBeenCalled();
+  });
+
+  it('leaves a draft whose trade-in is already received', async () => {
+    const updateMany = jest.fn();
+    const deleteMany = jest.fn();
+    const tx = {
+      vehicleSale: {
+        findMany: jest
+          .fn<() => Promise<unknown>>()
+          .mockResolvedValue([
+            { id: 'other', site_id: 'site-1', trade_in_purchase_id: 'trade' },
+          ]),
+        updateMany,
+      },
+      invoiceDownPayment: {
+        count: jest.fn<() => Promise<number>>().mockResolvedValue(0),
+      },
+      vehiclePurchase: {
+        count: jest.fn<() => Promise<number>>().mockResolvedValue(1),
+        deleteMany,
+      },
+    } as unknown as Prisma.TransactionClient;
+
+    await closeOtherDrafts(tx, {} as AuditService, sold);
+
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(deleteMany).not.toHaveBeenCalled();
   });
 });
