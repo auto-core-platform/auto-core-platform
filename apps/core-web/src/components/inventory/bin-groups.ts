@@ -43,3 +43,10 @@ export function filterBinGroups(groups: BinGroup[], query: string): BinGroup[] {
     }))
     .filter((group) => group.bins.length > 0)
 }
+
+/** The one bin whose code is exactly the typed or scanned text; none when two warehouses share it. */
+export function findBinByCode(groups: BinGroup[], query: string): BinOption | undefined {
+  const needle = query.trim().toLowerCase()
+  const matches = groups.flatMap((group) => group.bins).filter((bin) => bin.code.toLowerCase() === needle)
+  return matches.length === 1 ? matches[0] : undefined
+}

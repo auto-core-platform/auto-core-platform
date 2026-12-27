@@ -550,7 +550,9 @@
     "inactive": "Inaktiv",
     "deleteTitle": "Lagerort löschen?",
     "deleteAction": "Löschen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "printLabel": "Etikett drucken",
+    "printAria": "Etikett für {{name}} ({{code}}) drucken"
   },
   "marginRules": {
     "createButton": "Margenregel",

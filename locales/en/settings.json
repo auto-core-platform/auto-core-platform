@@ -550,7 +550,9 @@
     "inactive": "Inactive",
     "deleteTitle": "Delete location?",
     "deleteAction": "Delete",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "printLabel": "Print label",
+    "printAria": "Print label for {{name}} ({{code}})"
   },
   "marginRules": {
     "createButton": "Margin rule",

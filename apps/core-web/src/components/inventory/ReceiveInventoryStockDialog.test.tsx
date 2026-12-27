@@ -30,11 +30,11 @@ vi.mock('@/api/useCreditNotes', () => ({
   useCreditNoteStockReturns: () => stockReturns,
 }))
 
-async function openAndPickBin(creditNoteId?: string) {
+async function openAndPickBin(creditNoteId?: string, onPrintLabel?: (request: { binId?: string; copies?: number }) => void) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <ReceiveInventoryStockDialog itemId="item-1" open onOpenChange={vi.fn()} defaultQuantity="4" creditNoteId={creditNoteId} />
+        <ReceiveInventoryStockDialog itemId="item-1" open onOpenChange={vi.fn()} defaultQuantity="4" creditNoteId={creditNoteId} onPrintLabel={onPrintLabel} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -196,5 +196,31 @@ describe('ReceiveInventoryStockDialog, delivery note booked before (AUT-3133)', 
     click('Einbuchen')
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
     expect(mutateAsync.mock.calls[1][0]).not.toHaveProperty('confirmDuplicateDeliveryNote')
+  })
+})
+
+describe('ReceiveInventoryStockDialog label offer (AUT-3144)', () => {
+  beforeEach(() => {
+    mutateAsync.mockReset().mockResolvedValue(undefined)
+    vi.mocked(toast.success).mockClear()
+  })
+
+  it('offers the label in the success message, preset with the booked bin and quantity', async () => {
+    const onPrintLabel = vi.fn()
+    await openAndPickBin(undefined, onPrintLabel)
+    fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    const options = vi.mocked(toast.success).mock.calls[0][1] as { action: { label: string; onClick: () => void } }
+    expect(options.action.label).toBe('Etikett drucken')
+    options.action.onClick()
+    expect(onPrintLabel).toHaveBeenCalledExactlyOnceWith({ binId: 'bin-1', copies: 4 })
+  })
+
+  it('offers no label when the receipt fails', async () => {
+    mutateAsync.mockRejectedValue(new Error('boom'))
+    await openAndPickBin(undefined, vi.fn())
+    fireEvent.click(screen.getByRole('button', { name: 'Einbuchen' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })
