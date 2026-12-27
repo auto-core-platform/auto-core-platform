@@ -1574,7 +1574,9 @@ describe('PurchaseOrderDetail behavior', () => {
         fireEvent.click(confirmButton(dialog))
         fireEvent.click(dialog.getByRole('button', { name: deCommon.actions.cancel }))
         fireEvent.click(screen.getByRole('button', { name: deFinance.actions.receiveGoods }))
-        fireEvent.click(confirmButton(within(screen.getByRole('dialog'))))
+        const reopened = within(screen.getByRole('dialog'))
+        enterOne(reopened)
+        fireEvent.click(confirmButton(reopened))
 
         expect(receiveMutate).toHaveBeenCalledTimes(2)
         expect(sentKey(1)).not.toBe(sentKey(0))
@@ -1591,6 +1593,77 @@ describe('PurchaseOrderDetail behavior', () => {
         const texts = language === 'de' ? deFinance : enFinance
         expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(texts.purchaseOrders.detail.receiveDialog.offlineQueued)
         await changeUiLanguage('de')
+      })
+    })
+
+    describe('AUT-3311: closing the dialog empties the input', () => {
+      const quantityField = (dialog: ReturnType<typeof openDialog>) => dialog.getByRole('textbox', { name: /Empfangsmenge/ })
+      const noteField = (dialog: ReturnType<typeof openDialog>) => dialog.getByLabelText(detail.receiveDialog.deliveryNoteNumber)
+      const enter = (dialog: ReturnType<typeof openDialog>) => {
+        fireEvent.change(quantityField(dialog), { target: { value: '1' } })
+        fireEvent.change(noteField(dialog), { target: { value: 'LS-1' } })
+      }
+      const pressEscape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+      const reopen = () => {
+        fireEvent.click(screen.getByRole('button', { name: deFinance.actions.receiveGoods }))
+        return within(screen.getByRole('dialog'))
+      }
+      const expectEmpty = (dialog: ReturnType<typeof openDialog>) => {
+        expect(quantityField(dialog)).toHaveValue('')
+        expect(noteField(dialog)).toHaveValue('')
+        expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeDisabled()
+      }
+
+      it('WHEN quantities are entered and Cancel is clicked THEN the dialog closes unasked and reopens empty', () => {
+        const dialog = openDialog()
+        enter(dialog)
+        fireEvent.click(dialog.getByRole('button', { name: deCommon.actions.cancel }))
+
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expectEmpty(reopen())
+      })
+
+      it('WHEN Escape is pressed with quantities and discarding is confirmed THEN the dialog reopens empty', () => {
+        enter(openDialog())
+        pressEscape()
+
+        const question = within(screen.getByRole('alertdialog'))
+        expect(question.getByText(deCommon.discardChanges.title)).toBeInTheDocument()
+        fireEvent.click(question.getByRole('button', { name: deCommon.discardChanges.confirm }))
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expectEmpty(reopen())
+      })
+
+      it('WHEN the question is answered with keep editing THEN the input stays', () => {
+        const dialog = openDialog()
+        enter(dialog)
+        pressEscape()
+        fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deCommon.discardChanges.keep }))
+
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+        expect(quantityField(dialog)).toHaveValue('1')
+        expect(noteField(dialog)).toHaveValue('LS-1')
+      })
+
+      it('WHEN Escape is pressed without quantities THEN the dialog closes without a question', () => {
+        openDialog()
+        pressEscape()
+
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+      it('WHEN the server refuses the receipt THEN the input stays', () => {
+        receiveMutate.mockImplementationOnce((_vars, options) => options.onError(createHttpError('Bad request', 400, {})))
+        const dialog = openDialog()
+        enter(dialog)
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+        expect(toast.error).toHaveBeenCalled()
+        expect(quantityField(dialog)).toHaveValue('1')
+        expect(noteField(dialog)).toHaveValue('LS-1')
       })
     })
 
