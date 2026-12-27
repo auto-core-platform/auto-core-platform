@@ -54,6 +54,13 @@ export class WorkshopMechanicFindingDto {
   @ApiProperty()
   finding_text!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Name of the mechanic who sent the finding.',
+  })
+  mechanic_name!: string | null;
+
   @ApiProperty({ type: [WorkshopMechanicFindingMediaDto] })
   media!: WorkshopMechanicFindingMediaDto[];
 

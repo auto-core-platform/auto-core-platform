@@ -34,4 +34,19 @@ describe('PriceMarginHint', () => {
     render(<PriceMarginHint costText="" retailText="" />)
     expect(screen.queryByTestId('price-margin-hint')).not.toBeInTheDocument()
   })
+  it('names both margins when the stock average differs from the purchase price', () => {
+    render(<PriceMarginHint costText="10" retailText="20" averageCost={25} />)
+    const hint = screen.getByTestId('price-margin-hint')
+    expect(hint).toHaveTextContent('EK:')
+    expect(hint).toHaveTextContent('Ø:')
+    expect(screen.getByText(deInventory.priceMargin.belowAverage)).toBeInTheDocument()
+  })
+  it('stays unchanged when the average equals the purchase price', () => {
+    render(<PriceMarginHint costText="10" retailText="20" averageCost={10} />)
+    expect(screen.getByTestId('price-margin-hint')).not.toHaveTextContent('Ø:')
+  })
+  it('shows the average figures while the purchase price is 0', () => {
+    render(<PriceMarginHint costText="0" retailText="20" averageCost={25} />)
+    expect(screen.getByTestId('price-margin-hint')).toHaveTextContent('Ø:')
+  })
 })

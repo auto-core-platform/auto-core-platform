@@ -33,6 +33,10 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
+import {
+  discontinuedMark,
+  onlyVisibleCatalogItems,
+} from '../../inventory/catalog-item-lifecycle.js';
 
 const NAME_OR_SKU_KINDS = new Set(['number', 'plate', 'name', 'phone']);
 const SELECT = {
@@ -41,6 +45,7 @@ const SELECT = {
   name: true,
   ean: true,
   oem_normalized: true,
+  deactivated_at: true,
 } as const;
 const ORDER_BY: Prisma.CatalogItemOrderByWithRelationInput[] = [
   { name: 'asc' },
@@ -53,6 +58,7 @@ type PartRow = {
   name: string;
   ean: string | null;
   oem_normalized: string[];
+  deactivated_at: Date | null;
 };
 
 /** Folded-name hits rank behind every literal hit (contains 0.5) and above similarity hits (at most 0.4). */
@@ -158,6 +164,7 @@ function toResult(
   const via = describeCodeMatch(row, text);
   return {
     ...(stock ?? {}),
+    ...discontinuedMark(row),
     type: 'part',
     id: row.id,
     title: row.name,
@@ -181,7 +188,10 @@ export class PartSearchProvider implements SearchProvider {
       (tier) => matchWhere(ctx.query, tier),
       (match) =>
         this.prisma.catalogItem.findMany({
-          where: { ...match, tenant_id: ctx.tenantId },
+          where: onlyVisibleCatalogItems(ctx.tenantId, {
+            ...match,
+            tenant_id: ctx.tenantId,
+          }),
           select: SELECT,
           orderBy: ORDER_BY,
           take: ctx.limit,
@@ -194,13 +204,13 @@ export class PartSearchProvider implements SearchProvider {
       ...nameFuzzy(ctx.query, (row: PartRow) => [row.name]),
       fetchCandidates: (anchors, take) =>
         this.prisma.catalogItem.findMany({
-          where: {
+          where: onlyVisibleCatalogItems(ctx.tenantId, {
             tenant_id: ctx.tenantId,
             OR: anchorConditions<Prisma.CatalogItemWhereInput>(
               ['name'],
               anchors,
             ),
-          },
+          }),
           select: SELECT,
           orderBy: ORDER_BY,
           take,
@@ -221,7 +231,10 @@ export class PartSearchProvider implements SearchProvider {
     if (!where || literal.length >= ctx.limit) return literal;
     const seen = new Set(literal.map(({ row }) => row.id));
     const rows = await this.prisma.catalogItem.findMany({
-      where: { ...where, tenant_id: ctx.tenantId },
+      where: onlyVisibleCatalogItems(ctx.tenantId, {
+        ...where,
+        tenant_id: ctx.tenantId,
+      }),
       select: SELECT,
       orderBy: ORDER_BY,
       take: ctx.limit,

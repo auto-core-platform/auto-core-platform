@@ -109,11 +109,13 @@
     "grossProfit": "Gross profit",
     "receivables": "Receivables",
     "paymentJournal": "Payment journal",
+    "cashBook": "Cash book",
     "payables": "Payables",
     "purchaseBills": "Purchase Bills",
     "finance": "Finance settings",
     "settings": "Settings",
     "openCampaigns": "Open campaigns",
+    "oldPayers": "Old payers",
     "legacyOpenItems": "Legacy open items",
     "workshopBookingRequests": "Booking requests",
     "accountingExportSettings": "Accounting export",
@@ -353,6 +355,11 @@
         "label": "Note a callback",
         "description": "Record a callback with date and person.",
         "keywords": "callback call back phone"
+      },
+      "refillStock": {
+        "label": "Refill stock",
+        "description": "Order parts below their minimum",
+        "keywords": "minimum stock reorder inventory"
       }
     }
   },

@@ -37,6 +37,9 @@ export function DataImportVehicleStockTotals({ job }: { job: ImportJob }) {
           </li>
         ))}
       </ul>
+      {totals.ended_parties ? (
+        <p>{t('dataImport.dryRun.vehicleStock.endedParties', { count: totals.ended_parties })}</p>
+      ) : null}
       {totals.cars_without_price.length > 0 ? (
         <div className="space-y-1">
           <p className="font-medium text-warning">{t('dataImport.dryRun.vehicleStock.checkCars')}</p>

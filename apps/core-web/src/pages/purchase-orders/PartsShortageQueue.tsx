@@ -7,6 +7,7 @@ import { useVendors } from '@/api/vendors'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { PartsShortage } from '@/api/types'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -15,6 +16,7 @@ import { CounterDemandSection, CounterPickupSection } from '@/features/counter-p
 import type { AlreadyOrderedLine } from './already-ordered'
 import { AlreadyOrderedNotice } from './AlreadyOrderedNotice'
 import { groupShortagesByMake, groupShortagesByVendor, shortageGroupKey, suggestVendors, vendorPool, type VendorChoice } from './shortage-groups'
+import { RefillQueue } from './RefillQueue'
 import { ShortageGroupCard } from './ShortageGroupCard'
 import { ShortageTransferDialog } from './ShortageTransferDialog'
 import { useShortageOrderEntries, useShortageReservePalette, type RegisterShortageOrder } from './use-shortage-reserve'
@@ -140,11 +142,7 @@ function ShortageQueueContent({ shortages, onTransfer, onOrderReady, onAlreadyOr
 }
 
 /** Open part requests of workshop orders, ordered per vendor (AUT-2781) or vehicle make (AUT-1575). */
-export default function PartsShortageQueue() {
-  const { t } = useTranslation('finance')
-  useEffect(() => {
-    void ensureNamespaceLoaded('finance')
-  }, [])
+function DemandQueue() {
   const shortages = usePartsShortages()
   const { target, startTransfer, closeTransfer } = useShortageTransferTarget()
   const { orders, register } = useShortageOrderEntries()
@@ -153,15 +151,42 @@ export default function PartsShortageQueue() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('shortages.title')}
-      />
       <AlreadyOrderedNotice lines={alreadyOrdered} />
       <PartCancellationsCard />
       <CounterPickupSection />
       <CounterDemandSection />
       <ShortageQueueContent shortages={shortages} onTransfer={startTransfer} onOrderReady={register} onAlreadyOrdered={setAlreadyOrdered} />
       {target ? <ShortageTransferDialog target={target} onClose={closeTransfer} /> : null}
+    </div>
+  )
+}
+
+/** Parts to buy: what jobs and counter orders lack, and stock below its minimum (`?tab=refill`, AUT-3142). */
+export default function PartsShortageQueue() {
+  const { t } = useTranslation('finance')
+  useEffect(() => {
+    void ensureNamespaceLoaded('finance')
+  }, [])
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === 'refill' ? 'refill' : 'demand'
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('shortages.title')}
+      />
+      <Tabs value={tab} onValueChange={(next) => setSearchParams(next === 'refill' ? { tab: next } : {}, { replace: true })}>
+        <TabsList aria-label={t('shortages.title')}>
+          <TabsTrigger value="demand">{t('shortages.tabDemand')}</TabsTrigger>
+          <TabsTrigger value="refill">{t('shortages.refill.tab')}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="demand" className="mt-4">
+          <DemandQueue />
+        </TabsContent>
+        <TabsContent value="refill" className="mt-4 space-y-6">
+          <RefillQueue />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

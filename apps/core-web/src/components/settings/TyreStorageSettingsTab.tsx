@@ -204,6 +204,7 @@ function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }
               onChange={(e) => setDraft((prev) => ({ ...prev, storageFeeDescription: e.target.value }))}
             />
           </div>
+          <NumberField {...numberProps('storageFeeGraceWeeks')} label={t('settings:tyreStorage.fee.grace')} />
         </div>
       </section>
       {!readOnly && (

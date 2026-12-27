@@ -33,6 +33,7 @@ import {
   createMockWorkshopOrder,
 } from './mock-factories';
 import { REVENUE_STATEMENT } from './revenue-mock';
+import { OLD_PAYER_ROW } from './old-payer-rows';
 import { mockVehicleOrders } from './vehicle-order-mocks';
 import { GROSS_PROFIT_REPORT } from './gross-profit-mock';
 
@@ -534,6 +535,12 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: titleReady(),
   },
   {
+    name: 'old payers list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['old payers list'],
+    mock: (page) => mockApi(page, '/api/vehicle-old-payers', { data: [OLD_PAYER_ROW], total: 1, page: 1, limit: 25 }),
+    ready: titleReady('Alte Zahler'),
+  },
+  {
     name: 'bank reconciliation',
     path: A11Y_SMOKE_PATHS_BY_NAME['bank reconciliation'],
     mock: async (page) => {
@@ -822,6 +829,29 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady(financeDe.paymentJournal.title)(page);
       await expect(page.getByText('RE-A11Y-1').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'cash book',
+    path: A11Y_SMOKE_PATHS_BY_NAME['cash book'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/sites/e2e-site-id/cash-book', {
+        usesRegister: true,
+        country: 'DE',
+        privateAllowed: true,
+        smallExpenseLimit: 100,
+        registers: [{ id: 'reg-a11y', name: 'Theke', testEnvironment: false, expectedCash: '100.00' }],
+        registerId: 'reg-a11y',
+        safeBalance: '0.00',
+        entries: [],
+        safeEntries: [],
+      });
+      await mockApi(page, '/api/sites/e2e-site-id/cash-registers/reg-a11y/approvals', { data: [], nextCursor: null });
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.cashBook.title)(page);
+      await expect(page.getByText(financeDe.cashBook.empty)).toBeVisible();
     },
   },
   {

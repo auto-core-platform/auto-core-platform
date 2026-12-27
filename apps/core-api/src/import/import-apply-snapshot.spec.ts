@@ -47,6 +47,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Customer apply', () => {
     it('sets entity_id on import_job_rows when creating a customer', async () => {
       const tx = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         site: {
           findFirst: jest
             .fn()
@@ -114,6 +115,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         site: {
           findFirst: jest
             .fn()
@@ -189,6 +191,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         site: {
           findFirst: jest
             .fn()
@@ -279,6 +282,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Vehicle apply', () => {
     it('sets entity_id on CREATE and before_snapshot_json on UPDATE', async () => {
       const tx = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         brand: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
@@ -379,6 +383,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         brand: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
         vehicle: {
@@ -466,6 +471,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Labor operation apply', () => {
     it('sets entity_id on CREATE and before_snapshot_json on UPDATE', async () => {
       const tx = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         laborOperation: {
           create: jest.fn().mockResolvedValue({ id: 'labor-1' }),
           findFirst: jest.fn().mockResolvedValue({
@@ -555,6 +561,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
       };
 
       const tx = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         site: {
           findFirst: jest
             .fn()
@@ -668,6 +675,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
   describe('Vehicle due date apply', () => {
     it('sets entity_id on CREATE and before_snapshot_json on UPDATE', async () => {
       const tx = {
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         vehicle: {
           findFirst: jest.fn().mockResolvedValue({ id: 'v-1' }),
         },

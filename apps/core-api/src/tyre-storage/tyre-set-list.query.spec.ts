@@ -140,14 +140,14 @@ describe('buildTyreSetListWhere vehicleSearch and search', () => {
   });
 
   describe('feeOpen filter (AUT-2099)', () => {
-    it('keeps stored sets not billed for the current season', () => {
-      const where = buildTyreSetListWhere(TENANT_ID, SITE_ID, { feeOpen: true }, '2026-W');
+    it('keeps stored sets whose fee is missing, lost or older than their stay', () => {
+      const clauses = [{ storage_fee_period: null }, { storage_fee_period: { notIn: ['2026-W'] } }];
+      const where = buildTyreSetListWhere(TENANT_ID, SITE_ID, { feeOpen: true }, clauses);
       expect(where.AND).toEqual([
         { status: 'IN_STORAGE' },
         {
           OR: [
-            { storage_fee_period: null },
-            { storage_fee_period: { not: '2026-W' } },
+            ...clauses,
             { storage_fee_line_item_id: null },
             {
               storage_fee_line: {
@@ -167,7 +167,7 @@ describe('buildTyreSetListWhere vehicleSearch and search', () => {
     });
 
     it('does not filter without feeOpen', () => {
-      expect(buildTyreSetListWhere(TENANT_ID, SITE_ID, {}, '2026-W').AND).toBeUndefined();
+      expect(buildTyreSetListWhere(TENANT_ID, SITE_ID, {}, []).AND).toBeUndefined();
     });
   });
 });

@@ -14,7 +14,7 @@ import type {
 } from '@/api/site-admin'
 
 export const PROFILE_MAPPINGS_ANCHOR = 'profile-mappings'
-const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-ACP-DRAFT-1'
+const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-EURO-1'
 export const DATEV_PROFILE_CODE = 'ACP-DATEV-DE-EUR-1'
 const DATEV_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13'
 const BMD_PROFILE_CODE = 'ACP-BMD-AT-EUR-1'
@@ -80,6 +80,7 @@ export type ProfileFormState = CustomerPaymentFormValues & {
   roundingAccount: string
   roundingSteuercode: string
   passThroughAccount: string
+  novaAccount: string
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
   serializerParamsRest: AccountingSerializerParams
 }
@@ -96,6 +97,7 @@ const ACCOUNT_PARAM_KEYS = [
   'roundingAccount',
   'roundingSteuercode',
   'passThroughAccount',
+  'novaAccount',
   'customerPaymentSource',
   'customerPaymentAccount',
   'customerOffsetAccount',
@@ -120,6 +122,7 @@ function splitAccountParams(params: AccountingSerializerParams) {
     roundingAccount: '',
     roundingSteuercode: '',
     passThroughAccount: '',
+    novaAccount: '',
     customerPaymentSource: '',
     customerPaymentAccount: '',
     customerOffsetAccount: '',
@@ -211,6 +214,7 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     roundingAccount: blankToNull(form.roundingAccount),
     roundingSteuercode: blankToNull(form.roundingSteuercode),
     passThroughAccount: blankToNull(form.passThroughAccount),
+    novaAccount: blankToNull(form.novaAccount),
     customerPaymentSource: blankToNull(form.customerPaymentSource),
     customerPaymentAccount: blankToNull(form.customerPaymentAccount),
     customerOffsetAccount: blankToNull(form.customerOffsetAccount),

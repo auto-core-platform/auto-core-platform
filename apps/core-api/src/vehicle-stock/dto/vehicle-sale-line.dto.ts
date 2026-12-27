@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VehicleSaleLineTaxRule, VehicleSaleLineType } from '@prisma/client';
 import {
   IsBoolean,
-  IsEnum,
   IsIn,
   IsNumber,
   IsOptional,
@@ -25,16 +24,22 @@ export const ADDABLE_LINE_TYPES = [
   VehicleSaleLineType.REGISTRATION_FEE,
 ] as const;
 
+/** NoVA has its own route (AUT-4555); a position here can never take its rule. */
+const LINE_TAX_RULES = [
+  VehicleSaleLineTaxRule.STANDARD,
+  VehicleSaleLineTaxRule.PASS_THROUGH,
+] as const;
+
 /** AUT-4550: the VAT rule of a registration fee or other position. */
 export class VehicleSaleLineTaxDto {
   @ApiPropertyOptional({
-    enum: VehicleSaleLineTaxRule,
+    enum: LINE_TAX_RULES,
     description:
       'PASS_THROUGH: money paid in the name of the customer, only for registration fee and other.',
   })
   @IsOptional()
-  @IsEnum(VehicleSaleLineTaxRule)
-  tax_rule?: VehicleSaleLineTaxRule;
+  @IsIn(LINE_TAX_RULES)
+  tax_rule?: (typeof LINE_TAX_RULES)[number];
 
   @ApiPropertyOptional({
     maxLength: 60,

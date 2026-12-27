@@ -23,7 +23,13 @@ export class CashRegisterSiteService {
         id: true,
         is_active: true,
         legal_entity_id: true,
-        legal_entity: { select: { country_iso: true, rksv_mode: true } },
+        legal_entity: {
+          select: {
+            country_iso: true,
+            rksv_mode: true,
+            private_owner: true,
+          },
+        },
       },
     });
     if (!site || !(await this.worksAt(tenantId, siteId))) {

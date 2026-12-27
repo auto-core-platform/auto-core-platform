@@ -45,6 +45,13 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).toContain('3.000,00')
   })
 
+  it('names the payer that ends with the sale (AUT-4697)', () => {
+    const endingParties = [{ role: 'BILL_TO', customer: { type: 'COMPANY', company_name: 'Firma GmbH', first_name: '', last_name: '' } }]
+    const text = buildVehicleSaleConfirmSummary(t, { ...complete, endingParties } as unknown as VehicleSaleConfirmInput)
+    expect(text).toContain(deVehicleStock.sale.confirm.partyEnds.replace('{{party}}', 'Firma GmbH'))
+    expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain('Firma GmbH')
+  })
+
   it('warns about a missing handover date and first registration', () => {
     const text = buildVehicleSaleConfirmSummary(t, {
       ...complete,

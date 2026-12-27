@@ -77,6 +77,7 @@ const ENTITY_MODEL_BY_TYPE: Record<string, string> = {
 
 /** Tables the undo writer touches around an entity but the guard never reads. */
 const WRITER_MODELS = [
+  'laborPackageItem',
   'externalIdMapping',
   'customerConsentUnsubscribeToken',
   'customerCommunicationState',
@@ -1510,6 +1511,13 @@ describe('ImportUndoService', () => {
 
       expect(job.status).toBe(ImportJobStatus.UNDONE);
       expect(harness.db.deletedEntityIds).toEqual(['item-new']);
+      // Package lines are unlinked first; their foreign key refuses the delete otherwise (AUT-3143).
+      expect(
+        (harness.prisma as any).laborPackageItem.updateMany,
+      ).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID, catalog_item_id: 'item-new' },
+        data: { catalog_item_id: null },
+      });
       expect(harness.undoOutcome()).toMatchObject({ deleted: 1, blocked: 0 });
       expect(harness.db.rows[0].undone_at).not.toBeNull();
     });

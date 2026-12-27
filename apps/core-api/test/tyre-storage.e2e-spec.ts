@@ -9,6 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { assertSetMatchesEventLedger } from '../src/tyre-storage/tyre-set-event.helpers.js';
 import { evaluateTyreWheel } from '../src/tyre-measurement/tyre-evaluation.js';
 import { TyreStorageClock } from '../src/tyre-storage/tyre-storage.clock.js';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
 import { TyreStorageService } from '../src/tyre-storage/tyre-storage.service.js';
 import { normalizePlate } from '../src/vehicle/vehicle-plate.util.js';
 import {
@@ -3005,8 +3006,102 @@ describe('Tyre storage (e2e)', () => {
 
       app
         .get(TyreStorageClock)
-        .setOverride(new Date(today.getTime() + 200 * 86_400_000));
+        .setOverride(new Date(today.getTime() + 230 * 86_400_000));
       expect(await feeOpenIds()).toContain(setId);
+    });
+
+    it('AUT-4694: a billed stay stays closed until 6 weeks after the next swap day, whatever the reminder window', async () => {
+      const clock = app.get(TyreStorageClock);
+      const saved = await putFee({
+        summerSwapMonth: 3,
+        summerSwapDay: 1,
+        winterSwapMonth: 10,
+        winterSwapDay: 1,
+        dueForSwapDays: 60,
+        storageFeeCents: 4500,
+        storageFeeDescription: 'Einlagerung',
+        storageFeeGraceWeeks: 6,
+      });
+      expect(saved.status).toBe(200);
+      expect(saved.body.storageFeeGraceWeeks).toBe(6);
+      const order = await tenantPrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vehicle_id: vehicleId,
+          order_number: `WO-FEE-${randomUUID().slice(0, 8)}`,
+          odometer: 100,
+          fuel_level: 50,
+        },
+      });
+      // Every instant comes from the injected clock: summer wheels taken in at the winter swap.
+      const year = new Date().getUTCFullYear() + 5;
+      const at = (inYear: number, month: number, day: number) =>
+        new Date(Date.UTC(inYear, month - 1, day, 10));
+      clock.setOverride(at(year, 10, 20));
+      const setId: string = (
+        await request(app.getHttpServer())
+          .post('/api/tyre-sets')
+          .set('Authorization', bearer())
+          .send({
+            customerId,
+            vehicleId,
+            label: 'Stay set',
+            season: 'SUMMER',
+            locationId: storageLocationId,
+            workshopOrderId: order.id,
+            billStorageFee: true,
+          })
+          .expect(201)
+      ).body.id;
+      const read = async () =>
+        (
+          await request(app.getHttpServer())
+            .get(`/api/tyre-sets/${setId}`)
+            .set('Authorization', bearer())
+            .expect(200)
+        ).body;
+      // The web list pages by cursor; both lists have to agree.
+      const scopeContext = (
+        await request(app.getHttpServer())
+          .post('/api/auth/scope-context')
+          .set('Authorization', bearer())
+          .send({})
+          .expect(200)
+      ).body.scopeContext as string;
+      const listed = async () => {
+        const [offset, cursor] = await Promise.all(
+          [{ pageSize: 100 }, { pagination: 'cursor', limit: 100 }].map(
+            (paging) =>
+              request(app.getHttpServer())
+                .get('/api/tyre-sets')
+                .query({ feeOpen: 'true', ...paging })
+                .set('Authorization', bearer())
+                .set(SCOPE_CONTEXT_HEADER, scopeContext)
+                .expect(200),
+          ),
+        );
+        const has = (res: { body: { data: Array<{ id: string }> } }) =>
+          res.body.data.some((row) => row.id === setId);
+        expect(has(cursor)).toBe(has(offset));
+        return has(offset);
+      };
+      expect((await read()).storageFeePeriod).toBe(`${year}-W`);
+
+      clock.setOverride(at(year + 1, 4, 11));
+      expect((await read()).storageFeeOpen).toBe(false);
+      expect(await listed()).toBe(false);
+
+      clock.setOverride(at(year + 1, 4, 12));
+      expect((await read()).storageFeeOpen).toBe(true);
+      expect(await listed()).toBe(true);
+      await request(app.getHttpServer())
+        .post(`/api/tyre-sets/${setId}/storage-fee`)
+        .set('Authorization', bearer())
+        .send({ workshopOrderId: order.id })
+        .expect(200);
+      expect((await read()).storageFeePeriod).toBe(`${year + 1}-S`);
+      expect(await listed()).toBe(false);
     });
 
     describe('billing a stored set afterwards (AUT-4159)', () => {
@@ -3043,11 +3138,7 @@ describe('Tyre storage (e2e)', () => {
             })
             .expect(201)
         ).body.id;
-      const bill = (
-        setId: string,
-        workshopOrderId: string,
-        token = bearer(),
-      ) =>
+      const bill = (setId: string, workshopOrderId: string, token = bearer()) =>
         request(app.getHttpServer())
           .post(`/api/tyre-sets/${setId}/storage-fee`)
           .set('Authorization', token)

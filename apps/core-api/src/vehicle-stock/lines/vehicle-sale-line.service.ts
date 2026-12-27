@@ -196,6 +196,10 @@ export class VehicleSaleLineService {
     return this.change(saleId, async (draft) => {
       const line = findLine(draft, lineId);
       const isVehicle = line.line_type === VehicleSaleLineType.VEHICLE;
+      // NoVA is written by its own route, which keeps what the amount was made from.
+      if (line.line_type === VehicleSaleLineType.NOVA) {
+        throw invalidLine('Change NoVA through the NoVA position.');
+      }
       // The car's price stays editable on a margin sale; every other position needs standard VAT.
       if (!isVehicle && !draft.standard) throw linesStandardOnly();
       assertQuantityFree(line, dto.quantity);
@@ -288,10 +292,8 @@ export class VehicleSaleLineService {
     );
   }
 
-  private async change(
-    saleId: string,
-    apply: (draft: LockedDraft) => Promise<void>,
-  ) {
+  /** One change of a draft's positions under the sale's row lock, with the totals written again. */
+  async change(saleId: string, apply: (draft: LockedDraft) => Promise<void>) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
     await this.prisma.$transaction(async (tx) => {

@@ -4,7 +4,7 @@ import { buildProfileUpdatePayload, toProfileFormState } from './accounting-prof
 
 const profile = {
   profile_code: 'ACP-RZL-AT-EUR-1',
-  format_version: 'RZL-FIBU-IMPORT-ACP-DRAFT-1',
+  format_version: 'RZL-FIBU-IMPORT-EURO-1',
   mapping_rules: [],
   serializer_params: { rzl: { firmNumber: 'FN-1', steuercodes: { vat20: '20', export: '43' } } },
   account_length: 4,

@@ -1,4 +1,8 @@
 // The tax case card has its own test (components/tax-case).
+vi.mock('@/api/vehicle-sale-nova', () => ({
+  useSaveVehicleSaleNova: () => ({ mutateAsync: vi.fn() }),
+  useConfirmVehicleSaleNova: () => ({ mutateAsync: vi.fn() }),
+}))
 vi.mock('@/components/tax-case/TaxCaseCard', () => ({ TaxCaseCard: () => null }))
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/components/down-payments/DownPaymentsCard', () => ({ DownPaymentsCard: () => null }))
@@ -46,6 +50,8 @@ vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
 }))
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
+const handOver = vi.hoisted(() => ({ value: { ending: [], notKept: [], keepIds: [], setKeepIds: () => {} } }))
+vi.mock('@/pages/vehicles/use-hand-over', () => ({ useHandOver: () => handOver.value }))
 // The open financing has its own component tests (AUT-4601).
 vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ PurchaseLoanSection: () => null }))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))

@@ -34,6 +34,8 @@ import { VehiclePurchaseTaxService } from './vehicle-purchase-tax.service.js';
 import { VehiclePurchaseOpeningService } from './vehicle-purchase-opening.service.js';
 import { VehicleSaleTaxService } from './vehicle-sale-tax.service.js';
 import { VehicleSaleFinancingService } from './financing/vehicle-sale-financing.service.js';
+import { VehicleSaleNovaService } from './lines/vehicle-sale-nova.service.js';
+import { NovaCalculationService } from '../vehicle/nova-calculation.service.js';
 import { VehicleSaleInternalOrderService } from './lines/vehicle-sale-internal-order.service.js';
 import { VehicleSaleAccessoryService } from './lines/vehicle-sale-accessory.service.js';
 import { InventoryModule } from '../inventory/inventory.module.js';
@@ -132,6 +134,8 @@ import {
     VehicleNovaStatusService,
     VehicleSaleTaxService,
     VehicleSaleLineService,
+    VehicleSaleNovaService,
+    NovaCalculationService,
     VehicleSaleFinancingService,
     VehicleSaleInternalOrderService,
     VehicleSaleAccessoryService,

@@ -394,6 +394,7 @@ export function LegalEntityAccountingProfileForm({
         account={form.roundingAccount}
         steuercode={form.roundingSteuercode}
         passThroughAccount={form.passThroughAccount}
+        novaAccount={form.novaAccount}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
 

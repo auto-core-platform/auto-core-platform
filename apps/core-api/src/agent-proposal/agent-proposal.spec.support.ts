@@ -92,6 +92,7 @@ export function createAgentProposalSpecHarness() {
       findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockResolvedValue({ id: 'line-1' }),
     },
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     customer: {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
@@ -204,6 +205,10 @@ export function createAgentProposalSpecHarness() {
     mockTenantContext,
     mockSiteContext,
   );
+  const mockPushNotifier = {
+    enqueueUserInTx: jest.fn().mockResolvedValue([]),
+    wakeUp: jest.fn().mockResolvedValue(undefined),
+  };
   const decisions = new AgentProposalDecisionService(
     mockPrisma,
     mockTenantContext,
@@ -212,6 +217,7 @@ export function createAgentProposalSpecHarness() {
     mockPendingActionExecutors,
     policyEvaluator,
     reads,
+    mockPushNotifier as never,
   );
   const submitPayloadNormalizer = {
     normalize: jest.fn(async (actionType: string, payload: unknown) => {
@@ -257,6 +263,7 @@ export function createAgentProposalSpecHarness() {
     mockWorkshopBookingPackage,
     mockMechanicFindingPropose,
     mockSubmitPayloadNormalizer: submitPayloadNormalizer,
+    mockPushNotifier,
   };
 }
 

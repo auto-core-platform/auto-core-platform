@@ -36,6 +36,51 @@ const proposal = (finding: Record<string, unknown>) => ({
   },
 });
 
+describe('WorkshopMechanicFindingService mechanic name', () => {
+  const sentBy = (mechanicId?: string) => {
+    const row = proposal({});
+    return {
+      ...row,
+      payload_json: { ...row.payload_json, mechanic_employee_id: mechanicId },
+    };
+  };
+  const setup = (rows: unknown[]) => {
+    const findMany = jest.fn().mockResolvedValue([{ id: 'emp-1', name: 'Lukas Hofer' }]);
+    const service = new WorkshopMechanicFindingService(
+      {
+        workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }) },
+        agentProposal: { findMany: jest.fn().mockResolvedValue(rows) },
+        workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
+        employee: { findMany },
+      } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'SALES' }),
+      } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { generateSignedReadUrl: jest.fn() } as never,
+    );
+    return { service, findMany };
+  };
+
+  it('names the mechanic of the tenant who sent the finding', async () => {
+    const { service, findMany } = setup([sentBy('emp-1')]);
+    const result = await service.listForOrder(ORDER_ID);
+    expect(result.data[0].mechanic_name).toBe('Lukas Hofer');
+    expect(findMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: { in: ['emp-1'] } },
+      select: { id: true, name: true },
+    });
+  });
+
+  it('returns null and reads no employee when the finding names no mechanic', async () => {
+    const { service, findMany } = setup([sentBy()]);
+    const result = await service.listForOrder(ORDER_ID);
+    expect(result.data[0].mechanic_name).toBeNull();
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('WorkshopMechanicFindingService proposed lines', () => {
   it('returns the proposed lines of the finding', async () => {
     const lines = [

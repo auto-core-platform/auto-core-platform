@@ -86,6 +86,42 @@ export class NotExportedItemDto {
   @ApiProperty({ type: String, nullable: true })
   discount!: string | null;
 
+  @ApiProperty({ type: String, nullable: true, required: false })
+  reason?: string | null;
+
+  @ApiProperty({
+    type: String,
+    enum: ['SUPPLIER_BONUS'],
+    nullable: true,
+    required: false,
+  })
+  reasonCode?: 'SUPPLIER_BONUS' | null;
+
   @ApiProperty()
   href!: string;
+}
+
+export class NotExportedListItemDto extends NotExportedItemDto {
+  @ApiProperty({ enum: NOT_EXPORTED_KINDS })
+  kind!: NotExportedKind;
+}
+
+export class NotExportedControlSumDto {
+  @ApiProperty({ example: '2026-01' })
+  month!: string;
+
+  @ApiProperty({ description: 'IBAN of the own bank account.' })
+  iban!: string;
+
+  @ApiProperty({ description: 'Money received according to the bank.' })
+  received!: string;
+
+  @ApiProperty()
+  exported!: string;
+
+  @ApiProperty()
+  notExported!: string;
+
+  @ApiProperty({ description: 'received - exported - notExported' })
+  difference!: string;
 }

@@ -23,6 +23,8 @@ export interface InventoryItem {
   unit?: string;
   /** Vendors supplying the brand (other-brand search hits only). */
   brand_vendors?: { id: string; name: string }[];
+  /** Deactivated (AUT-3143): not offered for ordering. */
+  inactive?: boolean;
 }
 
 export type OnOrderSource = Pick<

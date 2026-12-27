@@ -30,6 +30,7 @@ function makeCatalogItem(): Prisma.CatalogItemGetPayload<
     is_exchange_part: false,
     core_charge_net: null,
     is_starter_battery: false,
+    deactivated_at: null,
     revision: 7n,
     createdAt: new Date(),
     updatedAt: new Date(),

@@ -1,4 +1,8 @@
 // The tax case card has its own test (components/tax-case).
+vi.mock('@/api/vehicle-sale-nova', () => ({
+  useSaveVehicleSaleNova: () => ({ mutateAsync: vi.fn() }),
+  useConfirmVehicleSaleNova: () => ({ mutateAsync: vi.fn() }),
+}))
 vi.mock('@/components/tax-case/TaxCaseCard', () => ({ TaxCaseCard: () => null }))
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/components/down-payments/DownPaymentsCard', () => ({ DownPaymentsCard: () => null }))
@@ -22,6 +26,8 @@ import { triggerBlobDownload } from '@/lib/download'
 // usePdfDownload hook and the async PDF polling run for real.
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
+const handOver = vi.hoisted(() => ({ value: { ending: [], notKept: [], keepIds: [], setKeepIds: () => {} } }))
+vi.mock('@/pages/vehicles/use-hand-over', () => ({ useHandOver: () => handOver.value }))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ data: undefined }) }))
 vi.mock('@/api/employees', () => ({ useEmployees: () => ({ data: { data: [] } }) }))
 vi.mock('@/api/vehicle-lookup', () => ({ useVehicleLookup: () => ({ vehicles: [], isError: false }), useCustomerVehicles: () => ({ vehicles: [], isError: false }) }))

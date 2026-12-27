@@ -5,6 +5,8 @@ import { SiteModule } from '../site/site.module.js';
 import { CommonModule } from '../common/index.js';
 import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
 import { SettlementService } from './settlement.service.js';
+import { CashRegisterModule } from '../cash-register/cash-register.module.js';
+import { CreditPayoutWayService } from './credit-payout-way.service.js';
 import { CustomerCreditMovementService } from './customer-credit-movement.service.js';
 import { TransferPaymentService } from './transfer-payment.service.js';
 import {
@@ -28,12 +30,19 @@ export function selectFiskalySignAtProvider(
 }
 
 @Module({
-  imports: [PrismaModule, SiteModule, CommonModule, DashboardRealtimeModule],
+  imports: [
+    PrismaModule,
+    SiteModule,
+    CommonModule,
+    DashboardRealtimeModule,
+    CashRegisterModule,
+  ],
   controllers: [SettlementController, FiscalReceiptsController],
   providers: [
     SettlementService,
     TransferPaymentService,
     CustomerCreditMovementService,
+    CreditPayoutWayService,
     FiskalySignAtFixtureProvider,
     {
       provide: FiskalySignAtHttpAdapter,

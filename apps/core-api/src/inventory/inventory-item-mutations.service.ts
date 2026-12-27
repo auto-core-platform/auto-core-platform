@@ -33,6 +33,10 @@ import {
   type ItemNumbers,
 } from './catalog-item-numbers.js';
 import {
+  stockLevelSiteId,
+  writeStockLevelAt,
+} from './catalog-item-stock-level.js';
+import {
   AuditLogAction,
   PartsReservationKind,
   PartsReservationStatus,
@@ -236,6 +240,8 @@ export class InventoryItemMutationsService {
         : dto.reference || MANUAL_RECEIPT_REFERENCE;
       // Same automatic value the receive dialog previews (average, else last EK).
       let costBasis: number | null = dto.unitCost ?? null;
+      // Marks an automatically valued receipt: its cost is no purchase price (AUT-3145).
+      let valueSource: StockAdjustmentValueSource | null = null;
       if (dto.unitCost === undefined) {
         const legalEntityId = await this.resolveLegalEntityForLocation(
           tx,
@@ -250,6 +256,7 @@ export class InventoryItemMutationsService {
           itemId,
         );
         costBasis = auto.unitCost ? auto.unitCost.toNumber() : null;
+        valueSource = auto.valueSource;
       }
       await this.ledgerService.recordTransactions(
         [
@@ -260,6 +267,7 @@ export class InventoryItemMutationsService {
             type: TransactionType.PURCHASE_RECEIPT,
             referenceId,
             costBasis,
+            ...(valueSource ? { valueSource } : {}),
           },
         ],
         tx,
@@ -695,6 +703,9 @@ export class InventoryItemMutationsService {
       ...auditItemNumbers(existing),
     };
     const numbers = normalizeItemNumbers(dto);
+    const siteId = await stockLevelSiteId(dto, () =>
+      this.siteContext.getSiteId(),
+    );
 
     return await this.prisma
       .$transaction(async (tx) => {
@@ -734,14 +745,22 @@ export class InventoryItemMutationsService {
           },
         });
 
+        const level = await writeStockLevelAt(
+          tx,
+          { tenantId, siteId, itemId },
+          dto,
+          updated.unit,
+        );
+
         await this.auditService.recordTenantMutation(
           {
             entityType: 'CATALOG_ITEM',
             entityId: itemId,
             action: AuditLogAction.UPDATE,
             source: 'inventory.item_edit',
-            before,
+            before: { ...before, ...level.before },
             after: {
+              ...level.after,
               sku: updated.sku,
               name: updated.name,
               cost_price: updated.cost_price,

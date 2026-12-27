@@ -3,6 +3,7 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { assertCatalogItemsOrderable } from '../inventory/catalog-item-lifecycle.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PurchaseOrderStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -133,6 +134,7 @@ export async function fetchAndValidateCatalogItems(
   }
 
   const itemIds = items.map((i) => i.catalogItemId);
+  await assertCatalogItemsOrderable(prisma, tenantId, itemIds);
   const catalogItems = await prisma.catalogItem.findMany({
     where: { tenant_id: tenantId, id: { in: itemIds } },
     include: { brand: true },

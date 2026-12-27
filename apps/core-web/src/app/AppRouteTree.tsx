@@ -137,6 +137,16 @@ export function AppRoutes() {
                   }
                 />
                 <Route
+                  path={APP_ROUTE_PATHS.vehicleOldPayers}
+                  element={
+                    <RequirePermission anyOf={['vehicle.party.manage']}>
+                      <React.Suspense fallback={<PageLoader />}>
+                        <Lazy.OldPayersList />
+                      </React.Suspense>
+                    </RequirePermission>
+                  }
+                />
+                <Route
                   path={APP_ROUTE_PATHS.vehicleGewaehrleistungDue}
                   element={
                     <RequirePermission anyOf={['vehicle_stock.gewaehrleistung.read']}>
@@ -212,6 +222,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.dunning} element={<DunningGate><Lazy.DunningPage /></DunningGate>} />
                 <Route path={APP_ROUTE_PATHS.recapitulativeStatement} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.RecapitulativeStatementPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.paymentJournal} element={<RequirePermission anyOf={['finance.receivables.read']}><Lazy.PaymentJournalPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.cashBook} element={<RequirePermission anyOf={['cash_register.transfer.record']}><Lazy.CashBookPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.payables} element={<RequirePermission anyOf={['purchase.invoice.read']}><Lazy.PayablesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.legacyOpenItems} element={<RequirePermission anyOf={['legacy_open_item.read']}><Lazy.LegacyOpenItemsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.accountingExportReadiness} element={<RequirePermission anyOf={['accounting_export.preview']}><Lazy.AccountingExportReadinessPage /></RequirePermission>} />
