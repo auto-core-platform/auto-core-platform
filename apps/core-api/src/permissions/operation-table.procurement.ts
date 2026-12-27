@@ -58,6 +58,82 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  // AUT-3298: returns of goods to the supplier.
+  'SupplierReturnController.list': op(
+    'purchase.order.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.get': op(
+    'purchase.order.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.listRules': op(
+    'purchase.order.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.channel': op(
+    'purchase.order.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.pdf': op(
+    'purchase.order.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.file': op(
+    'purchase.order.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.create': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.approve': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.send': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.cancel': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.resolve': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.credit': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.closeLine': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.saveRule': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
+  'SupplierReturnController.removeRule': op(
+    'purchase.order.receive',
+    BACK_OFFICE,
+    'site',
+  ),
   'PurchaseController.createPurchaseOrder': op(
     'purchase.order.create',
     BACK_OFFICE,

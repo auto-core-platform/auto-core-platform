@@ -5303,6 +5303,10 @@
         "remaining"
       ]
     },
+    "PURCHASE_RECEIPT_HAS_RETURN": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_RECEIPT_ITEMS_REQUIRED": {
       "public": true,
       "params": []
@@ -6376,6 +6380,42 @@
         "assigned",
         "requested"
       ]
+    },
+    "SUPPLIER_RETURN_CREDIT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_EMAIL_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_NOTHING_TO_SEND": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_PORTAL_REFERENCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_STATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_STOCK_SHORT": {
+      "public": true,
+      "params": []
     },
     "TASK_ALREADY_COMPLETED": {
       "public": true,

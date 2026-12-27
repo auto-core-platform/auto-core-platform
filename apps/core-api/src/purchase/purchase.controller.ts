@@ -108,6 +108,10 @@ export class PurchaseController {
           receivePurchaseOrderDto.confirmDuplicateDeliveryNote,
       },
       idempotencyKey,
+      {
+        complaints: receivePurchaseOrderDto.complaints,
+        wrongParts: receivePurchaseOrderDto.wrongParts,
+      },
     );
   }
 

@@ -199,6 +199,7 @@ describe('PurchaseController', () => {
           note: undefined,
         },
         undefined,
+        { complaints: undefined, wrongParts: undefined },
       );
     });
   });
@@ -223,6 +224,7 @@ describe('PurchaseController', () => {
         note: 'Karton beschädigt',
       },
       undefined,
+      { complaints: undefined, wrongParts: undefined },
     );
   });
 
@@ -237,6 +239,7 @@ describe('PurchaseController', () => {
       undefined,
       expect.any(Object),
       'dialog-key-1',
+      expect.any(Object),
     );
   });
 

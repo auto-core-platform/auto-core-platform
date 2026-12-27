@@ -22,6 +22,7 @@ import { executeCreateRequisitionSheet } from '../../parts-requisition/parts-req
 import { recomputeRequisitionStatus } from '../../parts-requisition/parts-requisition.helpers.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { loadSiteBuyer } from '../purchase-mail.shared.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import type {
   AnswerPartCancellationDto,
@@ -456,7 +457,7 @@ export class PartCancellationService {
       tenantId: scope.tenantId,
       ...buildCancellationDocument(scope.tenantId, message, language),
     });
-    const buyer = await this.buyer(scope);
+    const buyer = await loadSiteBuyer(this.prisma, scope);
     await deliverPurchaseEmail(this.providers, this.logger, {
       recipient,
       buyer,
@@ -470,22 +471,6 @@ export class PartCancellationService {
     });
   }
 
-  private async buyer(
-    scope: Scope,
-  ): Promise<{ name: string; email: string | null }> {
-    const site = await this.prisma.site.findFirst({
-      where: { id: scope.siteId, tenant_id: scope.tenantId },
-      select: {
-        name: true,
-        legal_entity: { select: { name: true, email: true } },
-      },
-    });
-    return {
-      name: site?.legal_entity.name ?? site?.name ?? '',
-      email: site?.legal_entity.email ?? null,
-    };
-  }
-
   private async message(
     scope: Scope,
     item: CancellationItem,
@@ -493,7 +478,7 @@ export class PartCancellationService {
     return {
       orderNumber: item.purchase_order.order_number,
       vendorName: item.purchase_order.vendor.name,
-      buyerName: (await this.buyer(scope)).name,
+      buyerName: (await loadSiteBuyer(this.prisma, scope)).name,
       sku: item.catalog_item.sku,
       partName: item.catalog_item.name,
       quantity: openQuantity(item).toString(),

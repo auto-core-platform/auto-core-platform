@@ -9,6 +9,7 @@ import {
   PartsReservationKind,
   PartsReservationStatus,
   PurchaseOrderStatus,
+  SalesPartCancelDecision,
   TransactionType,
   Prisma,
   StorageLocation,
@@ -30,8 +31,14 @@ import { resolveCurrentUser } from '../site/site.authorization.js';
 import {
   assertReceiptInput,
   createReceiptDocument,
+  toReceivedOnDate,
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
+import {
+  intakeSize,
+  SupplierReturnReceiptService,
+  type ReceiptIntake,
+} from './supplier-return/supplier-return-receipt.service.js';
 import {
   assertVendorDeliveryNoteNotBooked,
   lockDeliveryNote,
@@ -227,6 +234,20 @@ function reservationOrder(reservation: ReceiptReservation) {
   return reservation.workshop_task_line_item.workshop_task.workshop_order;
 }
 
+/** Received units of lines the counter wants sent back to the supplier (AUT-4512). */
+function sendBackLines(
+  validatedItems: ValidatedAggregatedReceiptItem[],
+  poItemById: Map<string, ReceiptPoItem>,
+) {
+  return validatedItems
+    .filter(
+      (item) =>
+        poItemById.get(item.poItem.id)?.sales_cancel_decision ===
+        SalesPartCancelDecision.RETURN_TO_VENDOR,
+    )
+    .map((item) => ({ itemId: item.poItem.id, quantity: item.quantity }));
+}
+
 /** The document lines, each linked to the ledger row it posted and with its over-delivery (AUT-3287). */
 function receiptDocumentLines(
   validatedItems: ValidatedAggregatedReceiptItem[],
@@ -255,6 +276,7 @@ export class PurchaseReceiptService {
     private readonly pushNotifier: PushNotifierService,
     private readonly atp: AtpService,
     private readonly salesPicks: SalesPickService,
+    private readonly returns: SupplierReturnReceiptService,
   ) {}
 
   /**
@@ -414,6 +436,7 @@ export class PurchaseReceiptService {
     warehouseRootId?: string,
     document: ReceiptDocumentInput = {},
     idempotencyKey?: string,
+    intake?: ReceiptIntake,
   ): Promise<PurchaseOrderWithItems> {
     const tenantId = await this.tenantContext.getTenantId();
     const user = await resolveCurrentUser(
@@ -425,7 +448,12 @@ export class PurchaseReceiptService {
       if (idempotencyKey !== undefined) {
         const fresh = await claimReceiptKey(tx, tenantId, orderId, {
           key: idempotencyKey,
-          content: { items: receivedItems, warehouseRootId, document },
+          content: {
+            items: receivedItems,
+            warehouseRootId,
+            document,
+            ...(intakeSize(intake) > 0 ? { intake } : {}),
+          },
         });
         if (!fresh) return this.loadBookedOrder(tx, tenantId, orderId);
       }
@@ -436,6 +464,7 @@ export class PurchaseReceiptService {
         receivedItems,
         warehouseRootId,
         { ...document, receivedByUserId: user?.id ?? null },
+        intake,
       );
     });
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);
@@ -488,8 +517,12 @@ export class PurchaseReceiptService {
     receivedItems: IncomingReceiptItem[],
     warehouseRootId?: string,
     document?: ReceiptDocumentInput,
+    intake?: ReceiptIntake,
   ): Promise<ReceiptResult> {
-    assertReceiptInput(receivedItems.length, document?.receivedOn);
+    assertReceiptInput(
+      receivedItems.length + intakeSize(intake),
+      document?.receivedOn,
+    );
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
@@ -552,14 +585,33 @@ export class PurchaseReceiptService {
       siteId,
       taskIds: affectedTaskIds,
     });
-    if (document) {
-      await createReceiptDocument(tx, {
+    const receiptId = document
+      ? await createReceiptDocument(tx, {
+          tenantId,
+          orderId,
+          document,
+          lines: receiptDocumentLines(validatedItems, pending, ledgerRowIds),
+        })
+      : undefined;
+    // Complaints and wrong parts, and lines the counter wants sent back (AUT-3298).
+    await this.returns.record(
+      tx,
+      {
         tenantId,
+        siteId,
+        vendorId: po.vendor_id,
         orderId,
-        document,
-        lines: receiptDocumentLines(validatedItems, pending, ledgerRowIds),
-      });
-    }
+        orderNumber: po.order_number,
+        receiptId,
+        receivedDay: toReceivedOnDate(document?.receivedOn)
+          .toISOString()
+          .slice(0, 10),
+        userId: document?.receivedByUserId,
+        binId: generalBin.id,
+      },
+      intake ?? {},
+      sendBackLines(validatedItems, poItemById),
+    );
 
     const order = await this.finalizePurchaseOrderStatus(
       tx,

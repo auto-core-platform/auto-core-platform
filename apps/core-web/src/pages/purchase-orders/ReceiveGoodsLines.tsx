@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ListChecksIcon } from "lucide-react";
 import type { PurchaseOrderItem } from "@/api/types";
@@ -36,6 +36,8 @@ export interface ReceiveLinesProps {
   needsWarehouse: boolean;
   onQuantity: (itemId: string, text: string) => void;
   onDecision: (itemId: string, decision: OverDeliveryDecision) => void;
+  /** "Of which complained" under a line. */
+  renderComplaint: (item: PurchaseOrderItem) => ReactNode;
 }
 
 /** SKU (never broken mid-token), name, job link and receive target of one line. No link to the part here. */
@@ -117,6 +119,11 @@ function ReceiveLineTable(props: ReceiveLinesProps) {
                 <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />
               </TableCell>
             </TableRow>
+            <TableRow>
+              <TableCell colSpan={4} className="py-1">
+                {props.renderComplaint(item)}
+              </TableCell>
+            </TableRow>
             {excess > 0 && (
               <TableRow>
                 <TableCell colSpan={4}>
@@ -147,6 +154,7 @@ function ReceiveLineCards(props: ReceiveLinesProps) {
             <ReceiveLineInputs item={item} text={props.texts[item.id]} onQuantity={onQuantity} />
             <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />
           </div>
+          {props.renderComplaint(item)}
           {excess > 0 && (
             <OverDeliveryChoice itemId={item.id} excess={excess} value={decisions[item.id]} onChange={onDecision} />
           )}

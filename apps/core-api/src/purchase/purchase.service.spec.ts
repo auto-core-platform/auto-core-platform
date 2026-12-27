@@ -21,6 +21,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PurchaseReceiptService } from './purchase-receipt.service.js';
+import { SupplierReturnReceiptService } from './supplier-return/supplier-return-receipt.service.js';
 import { PurchaseProposeDraftService } from './purchase-propose-draft.service.js';
 import {
   passThroughPurchaseOrderCreateSavepoint,
@@ -146,6 +147,10 @@ describe('PurchaseService', () => {
       providers: [
         PurchaseService,
         PurchaseReceiptService,
+        {
+          provide: SupplierReturnReceiptService,
+          useValue: { record: jest.fn() },
+        },
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: LedgerService, useValue: mockLedgerService },
         { provide: TenantContextService, useValue: mockTenantContextService },

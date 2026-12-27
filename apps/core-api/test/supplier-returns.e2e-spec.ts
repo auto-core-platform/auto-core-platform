@@ -1,0 +1,430 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { TenantMemberRole } from '@prisma/client';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { setupPartsVendorTenant } from './helpers/parts-vendor-setup.js';
+import {
+  activateTestSite,
+  createRoleBearer,
+  teardownTestSuite,
+} from './helpers/role-session.js';
+import {
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+  type TestTenantResult,
+} from './tenant-test-utils.js';
+
+jest.setTimeout(60000);
+
+interface ReturnLine {
+  id: string;
+  reason: string;
+  quantity: number;
+  heldQuantity: number;
+  shippedQuantity: number;
+  description: string;
+}
+interface Return {
+  id: string;
+  returnNumber: string;
+  status: string;
+  source: string;
+  expectedAmount: number | null;
+  creditedAmount: number;
+  approvalNumber: string | null;
+  returnDeadline: string | null;
+  deadlineState: string;
+  lines: ReturnLine[];
+}
+
+describe('Returns to the supplier (AUT-3298, e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let tenant: TestTenantResult;
+  let token: string;
+  let siteId: string;
+  let vendorId: string;
+  let sequence = 0;
+
+  const db = () => createTenantAwarePrisma(prisma, tenant.tenantId);
+  const call = (
+    method: 'get' | 'post' | 'put',
+    path: string,
+    bearer: string = token,
+  ) =>
+    request(app.getHttpServer())
+      [method](`/api${path}`)
+      .set('Authorization', `Bearer ${bearer}`);
+
+  beforeAll(async () => {
+    ({ app, prisma, tenant, token, siteId, vendorId } =
+      await setupPartsVendorTenant({
+        slug: 'aut3298',
+        binCode: 'WH-3298-GEN',
+        vendorName: 'Parts vendor',
+        accountNumber: 'AUT3298',
+      }));
+  });
+
+  afterAll(async () => {
+    await teardownTestSuite(app, prisma, tenant);
+  });
+
+  const part = () => {
+    sequence += 1;
+    return db().catalogItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        sku: `RET-${sequence}`,
+        name: 'Brake disc',
+        cost_price: 10,
+        retail_price: 20,
+      },
+    });
+  };
+
+  /** A sent order with one line of `quantity` units at 95.00 net. */
+  const order = async (quantity: number) => {
+    const item = await part();
+    const created = await call('post', '/purchase-orders')
+      .send({
+        vendorId,
+        items: [{ catalogItemId: item.id, quantity, unitCost: 95 }],
+      })
+      .expect(201);
+    const poId = created.body.id as string;
+    await call('post', `/purchase-orders/${poId}/mark-as-sent`).expect(200);
+    return {
+      poId,
+      itemId: created.body.items[0].id as string,
+      catalogItemId: item.id,
+      sku: item.sku,
+    };
+  };
+
+  /** Units on hand per location type. */
+  const stockByType = async (catalogItemId: string) => {
+    const rows = await db().inventoryStock.findMany({
+      where: { catalog_item_id: catalogItemId },
+      include: { location: { select: { type: true } } },
+    });
+    const totals: Record<string, number> = {};
+    for (const row of rows) {
+      totals[row.location.type] =
+        (totals[row.location.type] ?? 0) + Number(row.quantity_on_hand);
+    }
+    return totals;
+  };
+
+  const returns = async (query = '') =>
+    (await call('get', `/supplier-returns${query}`).expect(200))
+      .body as Return[];
+  const returnFor = async (poId: string) => {
+    const rows = await db().supplierReturn.findMany({
+      where: { purchase_order_id: poId },
+    });
+    expect(rows).toHaveLength(1);
+    return (await call('get', `/supplier-returns/${rows[0].id}`).expect(200))
+      .body as Return;
+  };
+  const receiveDamaged = async (keepOpen: boolean) => {
+    const po = await order(4);
+    await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({
+        items: [{ itemId: po.itemId, quantity: 3 }],
+        complaints: [
+          { itemId: po.itemId, quantity: 1, reason: 'DAMAGED', keepOpen },
+        ],
+      })
+      .expect(201);
+    return po;
+  };
+  const poItem = (itemId: string) =>
+    db().purchaseOrderItem.findFirstOrThrow({ where: { id: itemId } });
+  const creditNote = async (total: number) => {
+    sequence += 1;
+    return db().vendorCreditNote.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        vendor_id: vendorId,
+        credit_number: `GS-${sequence}`,
+        credit_number_normalized: `gs-${sequence}`,
+        credit_date: new Date(),
+        total_amount: total,
+        remaining_amount: total,
+        tax_rate: 20,
+        document_storage_bucket: 'b',
+        document_storage_key: `k-${sequence}`,
+        document_sha256: 'x',
+        document_filename: 'gs.pdf',
+        document_content_type: 'application/pdf',
+        document_size_bytes: 1,
+      },
+    });
+  };
+  const send = (id: string) =>
+    call('post', `/supplier-returns/${id}/send`).send({ via: 'MANUAL' });
+
+  it('WHEN 4 arrive and 1 is damaged THEN 3 are available, 1 is blocked and the order line is done', async () => {
+    const po = await receiveDamaged(false);
+
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 3, blocked: 1 });
+    expect(Number((await poItem(po.itemId)).quantity_received)).toBe(4);
+    const created = await returnFor(po.poId);
+    expect(created).toMatchObject({
+      status: 'OPEN',
+      source: 'GOODS_RECEIPT',
+      expectedAmount: 95,
+      lines: [{ reason: 'DAMAGED', quantity: 1, heldQuantity: 1 }],
+    });
+    expect(created.returnNumber).toMatch(/^RS-\d{4}-\d{4}$/);
+    expect((await returns('?openOnly=true')).map((row) => row.id)).toContain(
+      created.id,
+    );
+  });
+
+  it('WHEN the damaged unit is kept open THEN it stays on the order for a redelivery', async () => {
+    const po = await receiveDamaged(true);
+
+    expect(Number((await poItem(po.itemId)).quantity_received)).toBe(3);
+    const row = await db().purchaseOrder.findFirstOrThrow({
+      where: { id: po.poId },
+    });
+    expect(row.status).toBe('PARTIAL');
+  });
+
+  it('WHEN a wrong part arrives THEN it is listed with number or free text and nothing is stocked', async () => {
+    const po = await order(1);
+
+    await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({
+        items: [],
+        wrongParts: [
+          { partNumber: po.sku, description: '', quantity: 1 },
+          { description: 'Unknown bracket', quantity: 2 },
+        ],
+      })
+      .expect(201);
+
+    const created = await returnFor(po.poId);
+    expect(created.lines.map((line) => line.description)).toEqual([
+      'Brake disc',
+      'Unknown bracket',
+    ]);
+    expect(await stockByType(po.catalogItemId)).toEqual({});
+  });
+
+  it('WHEN a complaint exceeds the open quantity THEN it is refused and nothing is booked', async () => {
+    const po = await order(1);
+
+    const response = await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({
+        items: [],
+        complaints: [{ itemId: po.itemId, quantity: 2, reason: 'DAMAGED' }],
+      })
+      .expect(422);
+
+    expect(response.body.code).toBe('SUPPLIER_RETURN_QUANTITY_INVALID');
+    expect(await stockByType(po.catalogItemId)).toEqual({});
+  });
+
+  it('WHEN the return is sent THEN the held stock goes down and a receipt with a complaint cannot be reversed', async () => {
+    const po = await receiveDamaged(false);
+    const created = await returnFor(po.poId);
+
+    const sent = (await send(created.id).expect(200)).body as Return;
+
+    expect(sent.status).toBe('SENT');
+    expect(sent.lines[0].shippedQuantity).toBe(1);
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 3, blocked: 0 });
+    const receipts = await db().purchaseReceipt.findMany({
+      where: { purchase_order_id: po.poId },
+    });
+    const reversal = await call(
+      'post',
+      `/purchase-orders/${po.poId}/receipts/${receipts[0].id}/reverse`,
+    )
+      .send({ reason: 'Mistake' })
+      .expect(409);
+    expect(reversal.body.code).toBe('PURCHASE_RECEIPT_HAS_RETURN');
+    await send(created.id).expect(409);
+  });
+
+  it('WHEN the supplier credits less than expected THEN the difference needs a reason and the return closes', async () => {
+    const po = await receiveDamaged(false);
+    const created = await returnFor(po.poId);
+    await send(created.id).expect(200);
+    const note = await creditNote(500);
+    const link = (differenceReason?: string) =>
+      call('post', `/supplier-returns/${created.id}/credits`).send({
+        creditNoteId: note.id,
+        lines: [
+          { lineId: created.lines[0].id, amount: 85.5, differenceReason },
+        ],
+      });
+
+    const refused = await link().expect(422);
+    expect(refused.body.code).toBe('SUPPLIER_RETURN_REASON_REQUIRED');
+    const closed = (await link('10 % restocking fee').expect(200))
+      .body as Return;
+
+    expect(closed).toMatchObject({
+      status: 'CLOSED',
+      expectedAmount: 95,
+      creditedAmount: 85.5,
+    });
+    expect(
+      (await returns('?openOnly=true')).map((row) => row.id),
+    ).not.toContain(created.id);
+  });
+
+  it('WHEN the supplier refuses the shipment THEN one call takes it back into stock with the reason', async () => {
+    const po = await receiveDamaged(false);
+    const created = await returnFor(po.poId);
+    await send(created.id).expect(200);
+
+    const done = (
+      await call('post', `/supplier-returns/${created.id}/resolve`)
+        .send({
+          lineId: created.lines[0].id,
+          quantity: 1,
+          pool: 'SHIPPED',
+          disposition: 'RESTOCK',
+          reason: 'Not damaged',
+        })
+        .expect(200)
+    ).body as Return;
+
+    expect(done.status).toBe('CLOSED');
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 4, blocked: 0 });
+  });
+
+  it('WHEN a return starts from stock with 3 of 5 approved THEN 3 leave and the rest can be scrapped', async () => {
+    const po = await order(5);
+    await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({ items: [{ itemId: po.itemId, quantity: 5 }] })
+      .expect(201);
+
+    const created = (
+      await call('post', '/supplier-returns')
+        .send({
+          vendorId,
+          source: 'STOCK',
+          lines: [{ catalogItemId: po.catalogItemId, quantity: 5 }],
+        })
+        .expect(200)
+    ).body as Return;
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 0, blocked: 5 });
+    const lineId = created.lines[0].id;
+    const approved = (
+      await call('post', `/supplier-returns/${created.id}/approval`)
+        .send({
+          approvalNumber: 'RMA-77',
+          lines: [{ lineId, approvedQuantity: 3 }],
+        })
+        .expect(200)
+    ).body as Return;
+    expect(approved.approvalNumber).toBe('RMA-77');
+    expect(approved.expectedAmount).toBe(285);
+    const sent = (await send(created.id).expect(200)).body as Return;
+    expect(sent.lines[0]).toMatchObject({
+      shippedQuantity: 3,
+      heldQuantity: 2,
+    });
+    await call('post', `/supplier-returns/${created.id}/resolve`)
+      .send({
+        lineId,
+        quantity: 2,
+        pool: 'HELD',
+        disposition: 'SCRAP',
+        reason: 'Not accepted',
+      })
+      .expect(200);
+
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 0, blocked: 0 });
+  });
+
+  it('WHEN more is returned from stock than is free THEN it is refused', async () => {
+    const item = await part();
+
+    const response = await call('post', '/supplier-returns')
+      .send({
+        vendorId,
+        source: 'STOCK',
+        lines: [{ catalogItemId: item.id, quantity: 1 }],
+      })
+      .expect(422);
+
+    expect(response.body.code).toBe('SUPPLIER_RETURN_STOCK_SHORT');
+  });
+
+  it('WHEN a fitted part fails THEN a return starts without stock and the brand rule sets deadline and deduction', async () => {
+    await call('put', '/supplier-returns/rules')
+      .send({ vendorId, returnDays: 3, deductionPercent: 10 })
+      .expect(200);
+    const po = await order(1);
+    await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({ items: [{ itemId: po.itemId, quantity: 1 }] })
+      .expect(201);
+
+    const created = (
+      await call('post', '/supplier-returns')
+        .send({
+          vendorId,
+          source: 'AFTER_INSTALLATION',
+          lines: [
+            { catalogItemId: po.catalogItemId, quantity: 1, reason: 'DEFECT' },
+          ],
+        })
+        .expect(200)
+    ).body as Return;
+
+    expect(created).toMatchObject({
+      source: 'AFTER_INSTALLATION',
+      expectedAmount: 85.5,
+      deadlineState: 'SOON',
+    });
+    expect(created.returnDeadline).not.toBeNull();
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 1 });
+  });
+
+  it('WHEN a complaint is withdrawn THEN the goods are available again', async () => {
+    const po = await receiveDamaged(true);
+    const created = await returnFor(po.poId);
+
+    await call('post', `/supplier-returns/${created.id}/cancel`).expect(200);
+
+    expect(await stockByType(po.catalogItemId)).toEqual({ bin: 4, blocked: 0 });
+    expect(Number((await poItem(po.itemId)).quantity_received)).toBe(4);
+  });
+
+  it('WHEN another tenant or a technician asks THEN the return is not reachable', async () => {
+    const po = await receiveDamaged(false);
+    const created = await returnFor(po.poId);
+    const other = await createTestTenant(prisma, 'aut3298b');
+    const otherToken = createTestAuthToken(app.get(AuthService), other);
+    await activateTestSite(
+      prisma,
+      other,
+      await resolveTestMainSiteId(prisma, other.tenantId),
+    );
+    const tech = await createRoleBearer(
+      app,
+      prisma,
+      tenant,
+      siteId,
+      TenantMemberRole.TECH,
+    );
+
+    await call('get', `/supplier-returns/${created.id}`, otherToken).expect(
+      404,
+    );
+    await call('get', '/supplier-returns', tech).expect(403);
+    await call('post', `/supplier-returns/${created.id}/send`, tech)
+      .send({ via: 'MANUAL' })
+      .expect(403);
+  });
+});

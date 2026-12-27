@@ -11,7 +11,12 @@ import {
   IsIn,
   ArrayMinSize,
   MaxLength,
+  ArrayMaxSize,
+  IsEnum,
+  Max,
+  ValidateIf,
 } from 'class-validator';
+import { SupplierReturnReason } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { itemsRequiredContext } from './purchase-dto-limits.js';
@@ -58,13 +63,78 @@ export class ReceiveItemDto {
   overDelivery?: OverDeliveryDecision;
 }
 
+export class ReceiptComplaintDto {
+  @ApiProperty({ format: 'uuid', description: 'purchase_order_item.id' })
+  @IsUUID()
+  itemId!: string;
+
+  @ApiProperty({ example: 1, minimum: 0.001, type: 'number' })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(9_999_999)
+  quantity!: number;
+
+  @ApiProperty({ enum: SupplierReturnReason })
+  @IsEnum(SupplierReturnReason)
+  reason!: SupplierReturnReason;
+
+  @ApiPropertyOptional({
+    description: 'The units stay open on the order for a redelivery.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  keepOpen?: boolean;
+}
+
+export class WrongPartDto {
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  partNumber?: string;
+
+  @ApiProperty({ maxLength: 300 })
+  @IsString()
+  @MaxLength(300)
+  description!: string;
+
+  @ApiProperty({ example: 1, minimum: 0.001, type: 'number' })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @Max(9_999_999)
+  quantity!: number;
+}
+
 export class ReceivePurchaseOrderDto {
-  @ApiProperty({ type: () => [ReceiveItemDto] })
+  @ApiProperty({
+    type: () => [ReceiveItemDto],
+    description: 'May be empty when complaints or wrong parts are sent.',
+  })
   @IsArray()
+  @ValidateIf(
+    (dto: ReceivePurchaseOrderDto) =>
+      !dto.complaints?.length && !dto.wrongParts?.length,
+  )
   @ArrayMinSize(1, itemsRequiredContext('PURCHASE_RECEIPT_ITEMS_REQUIRED'))
   @ValidateNested({ each: true })
   @Type(() => ReceiveItemDto)
   items!: ReceiveItemDto[];
+
+  @ApiPropertyOptional({ type: () => [ReceiptComplaintDto] })
+  @IsArray()
+  @IsOptional()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => ReceiptComplaintDto)
+  complaints?: ReceiptComplaintDto[];
+
+  @ApiPropertyOptional({ type: () => [WrongPartDto] })
+  @IsArray()
+  @IsOptional()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => WrongPartDto)
+  wrongParts?: WrongPartDto[];
 
   @ApiPropertyOptional({
     format: 'uuid',

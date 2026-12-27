@@ -3522,5 +3522,169 @@
       "explanation": "Explanation is missing",
       "reason": "Reason is missing"
     }
+  },
+  "supplierReturns": {
+    "loadFailed": "Returns could not be loaded.",
+    "saveFailed": "Saving failed.",
+    "save": "Save",
+    "vendor": "Supplier",
+    "quantity": "Quantity",
+    "reason": "Reason",
+    "approvalNumber": "Approval number",
+    "status": {
+      "OPEN": "Open",
+      "SENT": "Sent",
+      "CLOSED": "Done",
+      "CANCELLED": "Cancelled"
+    },
+    "reasons": {
+      "DAMAGED": "Damaged",
+      "WRONG_PART": "Wrong part",
+      "SURPLUS": "Delivered too many",
+      "NOT_NEEDED": "Not needed",
+      "DEFECT": "Defective"
+    },
+    "sources": {
+      "GOODS_RECEIPT": "From goods receipt",
+      "STOCK": "From stock",
+      "COUNTER_CANCELLATION": "From counter cancellation",
+      "AFTER_INSTALLATION": "After installation"
+    },
+    "via": {
+      "EMAIL": "Email",
+      "FILE": "File",
+      "PORTAL": "Portal",
+      "MANUAL": "Other (driver, phone)"
+    },
+    "deadline": {
+      "OK": "Return by {{date}}",
+      "SOON": "Deadline soon: {{date}}",
+      "OVERDUE": "Deadline passed: {{date}}"
+    },
+    "list": {
+      "title": "Returns to suppliers",
+      "create": "New return",
+      "openOnly": "Open only",
+      "emptyOpen": "No open returns.",
+      "empty": "No returns yet."
+    },
+    "create": {
+      "submit": "Create",
+      "chooseVendor": "Choose supplier",
+      "source": "Source",
+      "search": "Search part",
+      "part": "Part",
+      "choosePart": "Choose part",
+      "noPart": "No part found.",
+      "workshopOrder": "Work order number (optional)"
+    },
+    "detail": {
+      "send": "Send",
+      "approve": "Record approval",
+      "credit": "Link credit note",
+      "pdf": "Slip (PDF)",
+      "cancel": "Cancel return",
+      "cancelConfirm": "The goods become available stock again.",
+      "cancelled": "Return cancelled.",
+      "resolve": "Restock / scrap",
+      "closeLine": "Close without credit",
+      "sentOn": "Sent on {{date}} ({{via}})",
+      "order": "Open purchase order",
+      "credited": "Credited: {{amount}}"
+    },
+    "line": {
+      "quantity": "Quantity:",
+      "approved": "Approved:",
+      "held": "Blocked here:",
+      "shipped": "Sent:",
+      "restocked": "Restocked:",
+      "scrapped": "Scrapped:",
+      "expected": "Expected credit: {{amount}}",
+      "deduction": "Deduction {{percent}}",
+      "credited": "Credit note {{number}}: expected {{expected}}, credited {{credited}}, difference {{difference}}",
+      "refused": "Refused: {{reason}}",
+      "closed": "Closed: {{reason}}"
+    },
+    "approve": {
+      "quantityNamed": "Approved: {{item}} (max {{max}})"
+    },
+    "send": {
+      "via": "Method",
+      "recipient": "Recipient email",
+      "openPortal": "Open portal",
+      "reference": "Portal reference",
+      "downloadFile": "Download file",
+      "email": "Send email",
+      "mark": "Mark as sent",
+      "done": "Return sent.",
+      "stockHint": "Stock decreases now."
+    },
+    "resolve": {
+      "where": "Which units",
+      "pool": {
+        "HELD": "Still here",
+        "SHIPPED": "Back from supplier"
+      },
+      "what": "What happens",
+      "disposition": {
+        "RESTOCK": "Back to stock",
+        "SCRAP": "Scrap"
+      },
+      "restock": "Restock",
+      "scrap": "Scrap"
+    },
+    "credit": {
+      "note": "Supplier credit note",
+      "choose": "Choose credit note",
+      "none": "Record the credit note on the supplier first.",
+      "expected": "Expected for {{quantity}}: {{amount}}",
+      "amountNamed": "Credited net: {{item}}",
+      "difference": "Difference: {{amount}}",
+      "differenceReason": "Reason for difference"
+    },
+    "problems": {
+      "quantity": "Enter a valid quantity.",
+      "reason": "Enter a reason.",
+      "difference": "Enter the reason for the difference.",
+      "email": "Enter the recipient email.",
+      "reference": "Enter the portal reference.",
+      "note": "Choose a credit note.",
+      "amount": "Enter a valid amount.",
+      "vendor": "Choose a supplier.",
+      "part": "Choose or describe the part.",
+      "days": "Enter whole days.",
+      "percent": "Enter a deduction from 0 to 100."
+    },
+    "rules": {
+      "title": "Return terms",
+      "hintLabel": "About return terms",
+      "ruleInfo": "A brand rule wins over the rule for all brands. The window counts from goods receipt.",
+      "add": "Add term",
+      "edit": "Edit term",
+      "remove": "Remove term",
+      "brand": "Brand",
+      "allBrands": "All brands",
+      "days": "Return window in days",
+      "percent": "Usual deduction in %",
+      "daysValue_one": "{{count}} day",
+      "daysValue_other": "{{count}} days",
+      "empty": "No terms recorded."
+    },
+    "receive": {
+      "complain": "Report a problem",
+      "complainNamed": "Report a problem: {{item}}",
+      "quantityNamed": "Affected quantity: {{item}}",
+      "reasonNamed": "Reason: {{item}}",
+      "removeNamed": "Remove report: {{item}}",
+      "keepOpen": "Keep open for redelivery",
+      "quantityError": "At most the delivered quantity.",
+      "partNumber": "Part number",
+      "partNumberNamed": "Part number {{number}}",
+      "partText": "Description",
+      "descriptionNamed": "Description {{number}}",
+      "wrongQuantityNamed": "Quantity {{number}}",
+      "removeWrong": "Remove wrong part {{number}}",
+      "addWrong": "Add wrong part"
+    }
   }
 }

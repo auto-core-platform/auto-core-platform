@@ -3522,5 +3522,169 @@
       "explanation": "Erklärung fehlt",
       "reason": "Grund fehlt"
     }
+  },
+  "supplierReturns": {
+    "loadFailed": "Rücksendungen konnten nicht geladen werden.",
+    "saveFailed": "Speichern fehlgeschlagen.",
+    "save": "Speichern",
+    "vendor": "Lieferant",
+    "quantity": "Menge",
+    "reason": "Grund",
+    "approvalNumber": "Freigabenummer",
+    "status": {
+      "OPEN": "Offen",
+      "SENT": "Verschickt",
+      "CLOSED": "Erledigt",
+      "CANCELLED": "Storniert"
+    },
+    "reasons": {
+      "DAMAGED": "Beschädigt",
+      "WRONG_PART": "Falsches Teil",
+      "SURPLUS": "Zu viel geliefert",
+      "NOT_NEEDED": "Nicht benötigt",
+      "DEFECT": "Defekt"
+    },
+    "sources": {
+      "GOODS_RECEIPT": "Aus Wareneingang",
+      "STOCK": "Aus dem Lager",
+      "COUNTER_CANCELLATION": "Aus Thekenstorno",
+      "AFTER_INSTALLATION": "Nach Einbau"
+    },
+    "via": {
+      "EMAIL": "E-Mail",
+      "FILE": "Datei",
+      "PORTAL": "Portal",
+      "MANUAL": "Anders (Fahrer, Telefon)"
+    },
+    "deadline": {
+      "OK": "Zurück bis {{date}}",
+      "SOON": "Frist endet bald: {{date}}",
+      "OVERDUE": "Frist abgelaufen: {{date}}"
+    },
+    "list": {
+      "title": "Rücksendungen an Lieferanten",
+      "create": "Rücksendung anlegen",
+      "openOnly": "Nur offene",
+      "emptyOpen": "Keine offenen Rücksendungen.",
+      "empty": "Noch keine Rücksendungen."
+    },
+    "create": {
+      "submit": "Anlegen",
+      "chooseVendor": "Lieferant wählen",
+      "source": "Woher",
+      "search": "Teil suchen",
+      "part": "Teil",
+      "choosePart": "Teil wählen",
+      "noPart": "Kein Teil gefunden.",
+      "workshopOrder": "Auftragsnummer (optional)"
+    },
+    "detail": {
+      "send": "Verschicken",
+      "approve": "Freigabe erfassen",
+      "credit": "Gutschrift zuordnen",
+      "pdf": "Beleg (PDF)",
+      "cancel": "Stornieren",
+      "cancelConfirm": "Die Ware wird wieder verfügbarer Bestand.",
+      "cancelled": "Rücksendung storniert.",
+      "resolve": "Zurücknehmen / verschrotten",
+      "closeLine": "Ohne Gutschrift erledigen",
+      "sentOn": "Verschickt am {{date}} ({{via}})",
+      "order": "Zur Bestellung",
+      "credited": "Gutgeschrieben: {{amount}}"
+    },
+    "line": {
+      "quantity": "Menge:",
+      "approved": "Freigegeben:",
+      "held": "Gesperrt im Haus:",
+      "shipped": "Verschickt:",
+      "restocked": "Zurück ins Lager:",
+      "scrapped": "Verschrottet:",
+      "expected": "Erwartete Gutschrift: {{amount}}",
+      "deduction": "Abzug {{percent}}",
+      "credited": "Gutschrift {{number}}: erwartet {{expected}}, gutgeschrieben {{credited}}, Differenz {{difference}}",
+      "refused": "Abgelehnt: {{reason}}",
+      "closed": "Erledigt: {{reason}}"
+    },
+    "approve": {
+      "quantityNamed": "Freigegeben: {{item}} (max. {{max}})"
+    },
+    "send": {
+      "via": "Weg",
+      "recipient": "Empfänger-E-Mail",
+      "openPortal": "Portal öffnen",
+      "reference": "Portal-Vorgangsnummer",
+      "downloadFile": "Datei herunterladen",
+      "email": "E-Mail senden",
+      "mark": "Als verschickt markieren",
+      "done": "Rücksendung verschickt.",
+      "stockHint": "Der Bestand sinkt jetzt."
+    },
+    "resolve": {
+      "where": "Welche Teile",
+      "pool": {
+        "HELD": "Noch im Haus",
+        "SHIPPED": "Vom Lieferanten zurück"
+      },
+      "what": "Was passiert damit",
+      "disposition": {
+        "RESTOCK": "Zurück ins Lager",
+        "SCRAP": "Verschrotten"
+      },
+      "restock": "Ins Lager nehmen",
+      "scrap": "Verschrotten"
+    },
+    "credit": {
+      "note": "Gutschrift des Lieferanten",
+      "choose": "Gutschrift wählen",
+      "none": "Erst die Gutschrift beim Lieferanten erfassen.",
+      "expected": "Erwartet für {{quantity}}: {{amount}}",
+      "amountNamed": "Gutgeschrieben netto: {{item}}",
+      "difference": "Differenz: {{amount}}",
+      "differenceReason": "Grund der Differenz"
+    },
+    "problems": {
+      "quantity": "Gültige Menge eingeben.",
+      "reason": "Grund eingeben.",
+      "difference": "Grund der Differenz eingeben.",
+      "email": "Empfänger-E-Mail eingeben.",
+      "reference": "Portal-Vorgangsnummer eingeben.",
+      "note": "Gutschrift wählen.",
+      "amount": "Gültigen Betrag eingeben.",
+      "vendor": "Lieferant wählen.",
+      "part": "Teil wählen oder beschreiben.",
+      "days": "Tage als ganze Zahl eingeben.",
+      "percent": "Abzug zwischen 0 und 100 eingeben."
+    },
+    "rules": {
+      "title": "Rücksendebedingungen",
+      "hintLabel": "Hinweis zu Rücksendebedingungen",
+      "ruleInfo": "Die Markenregel gilt vor der Regel für alle Marken. Die Frist zählt ab Wareneingang.",
+      "add": "Bedingung hinzufügen",
+      "edit": "Bedingung bearbeiten",
+      "remove": "Bedingung entfernen",
+      "brand": "Marke",
+      "allBrands": "Alle Marken",
+      "days": "Rückgabefrist in Tagen",
+      "percent": "Üblicher Abzug in %",
+      "daysValue_one": "{{count}} Tag",
+      "daysValue_other": "{{count}} Tage",
+      "empty": "Keine Bedingungen hinterlegt."
+    },
+    "receive": {
+      "complain": "Reklamieren",
+      "complainNamed": "Reklamieren: {{item}}",
+      "quantityNamed": "Betroffene Menge: {{item}}",
+      "reasonNamed": "Grund: {{item}}",
+      "removeNamed": "Reklamation entfernen: {{item}}",
+      "keepOpen": "Für Nachlieferung offen lassen",
+      "quantityError": "Höchstens die gelieferte Menge eingeben.",
+      "partNumber": "Teilenummer",
+      "partNumberNamed": "Teilenummer {{number}}",
+      "partText": "Beschreibung",
+      "descriptionNamed": "Beschreibung {{number}}",
+      "wrongQuantityNamed": "Menge {{number}}",
+      "removeWrong": "Falsches Teil {{number}} entfernen",
+      "addWrong": "Falsches Teil erfassen"
+    }
   }
 }

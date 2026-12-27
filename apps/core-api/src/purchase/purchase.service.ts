@@ -1,3 +1,4 @@
+import type { ReceiptIntake } from './supplier-return/supplier-return-receipt.service.js';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
@@ -99,6 +100,7 @@ export class PurchaseService {
     warehouseRootId?: string,
     document?: ReceiptDocumentInput,
     idempotencyKey?: string,
+    intake?: ReceiptIntake,
   ) {
     return this.receiptService.receiveItems(
       orderId,
@@ -106,6 +108,7 @@ export class PurchaseService {
       warehouseRootId,
       document,
       idempotencyKey,
+      intake,
     );
   }
 

@@ -30,6 +30,12 @@ import {
 import { createOrderSetupActions } from '../order-file-actions'
 import { createVehiclePayableActions } from '../vehicle-payable-actions'
 import { createVendorCreditNoteActions } from '../vendor-credit-note-actions'
+import {
+  createReturnRuleActions,
+  createSupplierReturnActions,
+  createSupplierReturnLineActions,
+  createSupplierReturnListActions,
+} from '../supplier-return-actions'
 
 const t = ((key: string) => key) as TFunction<'finance'>
 
@@ -58,4 +64,8 @@ export const registeredPurchasingActions = () => [
   ...Object.values(createVendorDetailActions(t)),
   ...Object.values(createVendorListActions(t)),
   ...createOrderSetupActions(t),
+  ...Object.values(createSupplierReturnActions(t)),
+  ...Object.values(createSupplierReturnLineActions(t)),
+  ...Object.values(createSupplierReturnListActions(t)),
+  ...Object.values(createReturnRuleActions(t)),
 ]

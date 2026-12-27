@@ -3,6 +3,7 @@ import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
 import type { PurchaseOrder, PurchaseReceipt } from "./types";
+import type { components } from "./generated/openapi";
 import { fetchWithAuth } from "./client";
 import { counterPartKeys } from "./counter-part-keys";
 import { normalizePurchaseOrderDecimals } from "./purchase-order-decimals";
@@ -295,6 +296,8 @@ export function useReceiveGoods() {
       note,
       confirmDuplicateDeliveryNote,
       idempotencyKey,
+      complaints,
+      wrongParts,
     }: {
       orderId: string;
       /** One per opened receive dialog: the server books it once (AUT-3289). */
@@ -310,6 +313,8 @@ export function useReceiveGoods() {
       receivedOn?: string;
       note?: string;
       confirmDuplicateDeliveryNote?: boolean;
+      complaints?: components["schemas"]["ReceiptComplaintDto"][];
+      wrongParts?: components["schemas"]["WrongPartDto"][];
     }) => {
       const res = await fetchWithAuth(`${PO_API}/${orderId}/receive`, {
         method: "POST",
@@ -324,6 +329,8 @@ export function useReceiveGoods() {
           receivedOn,
           note,
           confirmDuplicateDeliveryNote,
+          complaints,
+          wrongParts,
         }),
       });
       if (!res.ok) {

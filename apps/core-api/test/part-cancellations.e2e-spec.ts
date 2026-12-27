@@ -1,19 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { TenantMemberRole } from '@prisma/client';
-import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
-import {
-  activateTestSite,
-  createRoleBearer,
-  teardownTestSuite,
-} from './helpers/role-session.js';
+import { setupPartsVendorTenant } from './helpers/parts-vendor-setup.js';
+import { createRoleBearer, teardownTestSuite } from './helpers/role-session.js';
 import {
   createTenantAwarePrisma,
-  createTestAuthToken,
-  createTestTenant,
-  resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 
@@ -36,41 +28,13 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
       .set('Authorization', `Bearer ${bearer}`);
 
   beforeAll(async () => {
-    app = await createE2eApp();
-    prisma = app.get(PrismaService);
-    tenant = await createTestTenant(prisma, 'aut4593');
-    token = createTestAuthToken(app.get(AuthService), tenant);
-    siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
-    await activateTestSite(prisma, tenant, siteId);
-    const warehouse = await db().storageLocation.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        site_id: siteId,
-        code: 'WH-4593',
-        name: 'Warehouse',
-        type: 'warehouse',
-      },
-    });
-    await db().storageLocation.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        site_id: siteId,
-        code: 'BIN-4593',
-        name: 'Bin',
-        type: 'bin',
-        parent_id: warehouse.id,
-      },
-    });
-    vendorId = (
-      await db().vendor.create({
-        data: {
-          tenant_id: tenant.tenantId,
-          name: 'Clutch vendor',
-          email: 'parts@vendor.test',
-          account_number: 'AUT4593',
-        },
-      })
-    ).id;
+    ({ app, prisma, tenant, token, siteId, vendorId } =
+      await setupPartsVendorTenant({
+        slug: 'aut4593',
+        binCode: 'BIN-4593',
+        vendorName: 'Clutch vendor',
+        accountNumber: 'AUT4593',
+      }));
     vehicleId = (
       await db().vehicle.create({
         data: {

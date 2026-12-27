@@ -128,6 +128,8 @@ test('AUT-4579: WHEN the ordering tab of a supplier is opened THEN settings and 
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/order-setup/preview'), (route) => route.fulfill({ json: { content: '000123;2\r\n', issues: [] } }))
 
+  await page.route(AutoCorePage.apiRouteMatcher('/api/supplier-returns/rules'), (route) => route.fulfill({ json: [] }))
+
   await page.goto(`/vendors/${VENDOR_ID}?tab=ordering`)
   await expect(page.getByTestId('order-setting')).toContainText('CSV Teile')
   await expectNoPageScroll(page)
