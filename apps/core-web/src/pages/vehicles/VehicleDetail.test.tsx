@@ -756,7 +756,8 @@ describe('VehicleDetail', () => {
       for (const header of [
         d.tables.orderNumber,
         d.tables.type,
-        d.tables.date,
+        d.tables.createdAt,
+        d.tables.scheduledAt,
         d.tables.status,
         d.tables.total,
       ]) {
@@ -785,12 +786,12 @@ describe('VehicleDetail', () => {
       )
       expect(draftSales[1]).toHaveTextContent(d.orderTypes.sales)
       expect(draftSales[2]).toHaveTextContent(formatDate('2026-03-01T10:00:00.000Z'))
-      expect(draftSales[4]).toHaveTextContent(formatCurrency(0))
-      expect(confirmedSales[4]).toHaveTextContent(formatCurrency(1200.5))
+      expect(draftSales[5]).toHaveTextContent(formatCurrency(0))
+      expect(confirmedSales[5]).toHaveTextContent(formatCurrency(1200.5))
       expect(workshop[1]).toHaveTextContent(d.orderTypes.service)
       // 2*10.5 + ('x' -> 0)*5 + 3*4 = 33
-      expect(workshop[4]).toHaveTextContent(formatCurrency(33))
-      expect(scheduled[4]).toHaveTextContent(formatCurrency(0))
+      expect(workshop[5]).toHaveTextContent(formatCurrency(33))
+      expect(scheduled[5]).toHaveTextContent(formatCurrency(0))
     })
 
     it('links each order number to its detail page, labelled per order type', () => {
@@ -915,10 +916,10 @@ describe('VehicleDetail', () => {
       const firstCells = within(first).getAllByRole('cell')
       expect(firstCells[0]).toHaveTextContent('WO-2026-0001')
       expect(firstCells[1]).toHaveTextContent(formatDate('2026-01-05T10:00:00.000Z'))
-      expect(firstCells[3]).toHaveTextContent(formatCurrency(99.9))
+      expect(firstCells[4]).toHaveTextContent(formatCurrency(99.9))
       const secondCells = within(second).getAllByRole('cell')
       expect(secondCells[0]).toHaveTextContent('#wo-2')
-      expect(secondCells[3]).toHaveTextContent(formatCurrency(0))
+      expect(secondCells[4]).toHaveTextContent(formatCurrency(0))
     })
 
     it('links the order number to the workshop order', () => {
