@@ -5,6 +5,7 @@ import {
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import { SiteNameProperty } from './mechanic-queue-item.dto.js';
 
 export class MechanicTaskVehicleDto {
   @ApiProperty()
@@ -159,13 +160,7 @@ export class MechanicTaskDetailDto {
   @ApiProperty()
   orderNumber!: string;
 
-  @ApiProperty({
-    type: String,
-    required: false,
-    nullable: true,
-    description:
-      'Name of the order site; null when the mechanic has only one site.',
-  })
+  @SiteNameProperty()
   siteName?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })

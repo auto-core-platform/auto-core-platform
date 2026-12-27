@@ -4,6 +4,15 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 
+export const SiteNameProperty = (): PropertyDecorator =>
+  ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Name of the order site; null when the mechanic has only one site.',
+  });
+
 export class MechanicVehicleDto {
   @ApiProperty()
   id!: string;
@@ -69,13 +78,7 @@ export class MechanicQueueItemDto {
   @ApiProperty()
   orderNumber!: string;
 
-  @ApiProperty({
-    type: String,
-    required: false,
-    nullable: true,
-    description:
-      'Name of the order site; null when the mechanic has only one site.',
-  })
+  @SiteNameProperty()
   siteName?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
