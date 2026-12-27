@@ -39,6 +39,7 @@ const data = vi.hoisted(() => {
     mapping_rules: [],
     required_source_categories: [],
     optional_source_categories: [],
+    issuance_unmapped_tax_rates: [],
     mapping_readiness: { is_ready: true, missing_fields: [], unmapped_categories: [] },
   })
   return {

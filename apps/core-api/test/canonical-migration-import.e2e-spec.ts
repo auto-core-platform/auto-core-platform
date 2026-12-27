@@ -239,11 +239,13 @@ describe('Canonical migration CSV import (e2e)', () => {
         expect.objectContaining({ params: { columns: 'inventory_role' } }),
       ),
     );
+    // AUT-3490: veh-001 and veh-002 carry the same plate; the other row warns about its VIN.
     expect(
-      warnings.filter((list) =>
-        list.some((w) => w.code !== 'IMPORT_COLUMN_NOT_IMPORTED'),
-      ),
-    ).toHaveLength(1);
+      warnings
+        .flatMap((list) => list.map((w) => w.code))
+        .filter((code) => code !== 'IMPORT_COLUMN_NOT_IMPORTED')
+        .sort(),
+    ).toEqual(['IMPORT_DUPLICATE_PLATE_IN_FILE', 'IMPORT_VIN_CHECK_DIGIT']);
   });
 
   it('lists the Canonical migration CSV v1 preset for the fixture namespace', async () => {

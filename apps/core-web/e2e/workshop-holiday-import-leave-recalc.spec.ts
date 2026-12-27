@@ -19,7 +19,7 @@ async function mockHours(page: Page, importResult: Record<string, number>) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) => route.fulfill(json(settings)))
   await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays/import'), (route) =>
-    route.fulfill({ ...json({ imported: 26, skipped: 0, yearFrom: 2026, yearTo: 2027, ...importResult }), status: 201 }),
+    route.fulfill({ ...json({ imported: 26, removed: 0, skipped: 0, yearFrom: 2026, yearTo: 2027, ...importResult }), status: 201 }),
   )
 }
 
@@ -57,13 +57,20 @@ test.describe('Feiertagsimport: Urlaub neu berechnet (AUT-2393)', () => {
     })
   }
 
-  test('shows no recalculation toast when no booking changed', async ({ page }) => {
+  test('shows no recalculation toast when no booking changed', async ({ page }, testInfo) => {
     await mockHours(page, { recalculatedLeaves: 0, refundedMinutes: 0, skippedLeaves: 0 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 375, height: 812 })
     await new AutoCorePage(page, '').navigate('/settings/hours')
 
     await page.getByRole('button', { name: 'Gesetzliche Feiertage importieren' }).first().click()
 
-    await expect(page.getByText('26 gesetzliche Feiertage importiert')).toBeVisible()
+    await expect(page.getByText('26 neu, 0 entfernt, 0 übersprungen')).toBeVisible()
     await expect(page.getByText('neu berechnet')).toHaveCount(0)
+    await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toHaveCSS('opacity', '1')
+    await testInfo.attach('holiday-import-no-recalc-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
   })
 })

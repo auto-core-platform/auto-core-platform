@@ -66,7 +66,7 @@
     "voiceTranslation": "Sprache, Spracheingabe, Diktat, Übersetzung, Mikrofon",
     "revenueGroups": "Erlöskonto, Konto, Steuersatz, Umsatzsteuer, MwSt, Kontenrahmen",
     "brands": "Hersteller, Fahrzeugmarke, Teilemarke, Logo Marke",
-    "legalEntities": "Firma, Firmendaten, Firmenname, Adresse, IBAN, BIC, Bank, Bankverbindung, Logo, Briefkopf, Briefpapier, Fußzeile, UID, UID-Nummer, Firmenbuchnummer, Impressum, Rechnungsdaten",
+    "legalEntities": "Firma, Firmendaten, Firmenname, Adresse, IBAN, BIC, Bank, Bankverbindung, Logo, Briefkopf, Briefpapier, Fußzeile, UID, UID-Nummer, Firmenbuchnummer, Handelsregisternummer, Registergericht, Impressum, Rechnungsdaten",
     "sites": "Filiale, Werkstatt, Betriebsstätte, Adresse, Telefon, Standortadresse",
     "locations": "Lager, Regal, Fach, Lagerplatz, Lagerort",
     "employees": "Mechaniker, Werkstattpersonal, Personal, Zuweisung, Kürzel",
@@ -1479,6 +1479,7 @@
       "title": "Feiertage",
       "import": "Gesetzliche Feiertage importieren",
       "importing": "Import läuft…",
+      "importNeedsSave": "Erst Land und Region speichern",
       "createButton": "+ Feiertag",
       "edit": "Bearbeiten",
       "noUpcoming": "Keine kommenden Feiertage.",
@@ -1504,7 +1505,7 @@
       "closeTimeInvalid": "Die Schließzeit am {{day}} muss nach der Öffnungszeit liegen",
       "saved": "Werkstattzeiten gespeichert",
       "saveFailed": "Werkstattzeiten konnten nicht gespeichert werden",
-      "importSuccess": "{{imported}} gesetzliche Feiertage importiert ({{skipped}} übersprungen)",
+      "importSuccess": "{{imported}} neu, {{removed}} entfernt, {{skipped}} übersprungen",
       "leavesRecalculated_one": "{{count}} Urlaubsbuchung neu berechnet, {{hours}} Std. zurückgebucht",
       "leavesRecalculated_other": "{{count}} Urlaubsbuchungen neu berechnet, {{hours}} Std. zurückgebucht",
       "leavesRecalculatedCount_one": "{{count}} Urlaubsbuchung neu berechnet",
@@ -2172,6 +2173,10 @@
     "table": {
       "name": "Name",
       "country": "Land",
+      "invoiceDataMissing": "Rechnungsdaten fehlen",
+      "accountingMissing": "Buchhaltung fehlt",
+      "accountingChecking": "Wird geprüft",
+      "accountingUnknown": "Nicht geprüft",
       "readyBadge": "Bereit",
       "incompleteBadge_one": "Unvollständig: {{count}} Angabe fehlt",
       "incompleteBadge_other": "Unvollständig: {{count}} Angaben fehlen",
@@ -2219,9 +2224,13 @@
         "email": "E-Mail",
         "phone": "Telefon",
         "registrationNumber": "Firmenbuchnummer",
+        "registrationNumberDe": "Handelsregisternummer",
+        "registrationNumberDePlaceholder": "z. B. HRB 12345",
         "registrationCourt": "Firmenbuchgericht",
+        "registrationCourtDe": "Registergericht",
         "representatives": "Vertretungsberechtigte",
         "rksvMode": "Fiskalmodus (RKSV)",
+        "rksvModeDe": "Fiskalmodus",
         "paymentTermsDays": "Zahlungsziel (Tage)",
         "paymentTermsText": "Zahlungsbedingungen (Text)",
         "smallAmountLimit": "Grenze ohne Kundendaten (€)"
@@ -2351,6 +2360,11 @@
           "thirdCountryService": "Steuercode Drittland-Leistung"
         }
       },
+      "unmappedRates": "Konto fehlt für Steuersatz: {{rates}}",
+      "copy": {
+        "action": "Zuordnungen von {{name}} übernehmen",
+        "palette": "Zuordnungen übernehmen"
+      },
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",
         "description": "Ordnen Sie jeder verrechenbaren Quellkategorie ein Erlöskonto zu. Vorgeschlagene Konten aus den Erlösgruppen werden nur im Editor vorbefüllt.",
@@ -2461,6 +2475,11 @@
       },
       "cap": "Obergrenze netto (€)",
       "revenueGroup": "Erlösgruppe",
+      "revenueGroupNone": "Keine Gruppe",
+      "revenueGroupNoneHint": "Ohne Gruppe: Standardgruppe „Nebenleistung“, sonst Konto Arbeit.",
+      "revenueGroupUnknown": "„{{name}}“ fehlt oder ist inaktiv. Bitte neu wählen.",
+      "revenueGroupInvalidOption": "{{name}} (ungültig)",
+      "revenueGroupLoadFailed": "Erlösgruppen konnten nicht geladen werden",
       "save": "Speichern",
       "saved": "Kleinmaterial-Einstellungen gespeichert",
       "saveFailed": "Speichern fehlgeschlagen",
@@ -3004,7 +3023,6 @@
         "nextStep": "Der neue Stand wird erst übernommen, wenn alle Zeilen stimmen. Fehlerliste laden, Datei korrigieren und ganz neu einspielen.",
         "reason": "Fehlerzeilen: Datei korrigieren und neu einspielen"
       },
-      "maxErrors": "Max. Fehler für Import",
       "rowFilter": "Zeilenfilter",
       "filter": {
         "all": "Alle",
@@ -3030,6 +3048,12 @@
       "nextPage": "Nächste Seite",
       "editMapping": "Zuordnung bearbeiten",
       "applyImport": "Import anwenden",
+      "importRows": "{{value}} von {{total}} Zeilen importieren",
+      "applyBlocked": {
+        "noValidRows": "Keine gültige Zeile: Datei korrigieren",
+        "rerun": "Testlauf neu starten",
+        "running": "Import läuft"
+      },
       "offerOnlyBadge": "Nur Angebot",
       "uploadAgain": "Erneut hochladen",
       "expired": {
@@ -3106,7 +3130,8 @@
       "create": "Neu: {{value}}",
       "update": "Aktualisiert: {{value}}",
       "skip": "Übersprungen: {{value}}",
-      "errors": "Fehler (übersprungen): {{value}}",
+      "skippedErrors_one": "{{value}} Zeile mit Fehlern wird ausgelassen.",
+      "skippedErrors_other": "{{value}} Zeilen mit Fehlern werden ausgelassen.",
       "priceJumps": "Preissprünge akzeptiert: {{value}}",
       "priceJumpsAll": "Alle",
       "priceJumpsRows": "{{rows}} Zeilen",

@@ -34,6 +34,7 @@ function start(daysAhead: number, minutes = 0): Date {
 
 function build(
   options: {
+    lunchBreak?: boolean;
     orders?: unknown[];
     holds?: unknown[];
     type?: unknown;
@@ -68,7 +69,11 @@ function build(
     getSettingsForSite: jest.fn().mockResolvedValue({
       timezone: 'Europe/Vienna',
       slot_minutes: 30,
-      openingHours: openingHours(),
+      openingHours: openingHours().map((row) =>
+        options.lunchBreak
+          ? { ...row, break_start: '12:00', break_end: '13:00' }
+          : row,
+      ),
     }),
   };
   const service = new WorkshopPublicAppointmentSlotService(
@@ -206,6 +211,39 @@ describe('WorkshopPublicAppointmentSlotService', () => {
     await expect(
       build().service.resolveDurationMinutes('tenant-1', 'site-1', {}),
     ).rejects.toMatchObject({ response: { reason: 'DURATION_REQUIRED' } });
+  });
+
+  it('AUT-3440: WHEN work runs over the break THEN the window ends later by the break', async () => {
+    const { service } = build({ lunchBreak: true });
+    // 11:00 UTC is 12:00 or 13:00 in Vienna, so 4 hours earlier is in the morning in both DST states.
+    const startAt = new Date(start(3).getTime() - 4 * HOUR_MS);
+
+    const window = await service.resolveWindow('tenant-1', 'site-1', {
+      startAt,
+      durationMinutes: 300,
+    });
+
+    expect(window.endAt.getTime()).toBe(startAt.getTime() + 6 * HOUR_MS);
+    expect(window.durationMinutes).toBe(300);
+  });
+
+  it('AUT-3440: WHEN the start lies in the break THEN it is outside the hours', async () => {
+    const { service } = build({ lunchBreak: true });
+    const startAt = start(3);
+    const vienna = Number(
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Vienna',
+        hour: '2-digit',
+      }).format(startAt),
+    );
+    startAt.setTime(startAt.getTime() - (vienna - 12) * HOUR_MS);
+
+    await expect(
+      service.resolveWindow('tenant-1', 'site-1', {
+        startAt,
+        durationMinutes: 60,
+      }),
+    ).rejects.toMatchObject({ response: { reason: 'OUTSIDE_HOURS' } });
   });
 
   describe('online booking holds', () => {

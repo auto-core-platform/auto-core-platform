@@ -53,6 +53,7 @@ import { formatLocalDateInZone } from '@/lib/format'
 import { Checkbox } from '@/components/ui/checkbox'
 import { TimeField } from '@/components/ui/time-field'
 import { Label } from '@/components/ui/label'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
   Select,
   SelectContent,
@@ -362,9 +363,19 @@ export function WorkshopHoursSettingsPanel() {
         canManage={canManage}
         timezone={formState.timezone}
         countryIso={settings?.holidayCountryIso ?? formState.holidayCountryIso}
+        unsavedRegion={hasUnsavedRegion(formState, settings)}
       />
       {impactGuard.dialog}
     </div>
+  )
+}
+
+/** AUT-3436: the import uses the stored country and region, so they must match what is on screen. */
+function hasUnsavedRegion(form: SettingsFormState, saved: WorkshopSettingsResponse | undefined): boolean {
+  if (!saved) return false
+  return (
+    form.holidayCountryIso !== saved.holidayCountryIso ||
+    form.holidaySubdivisionCode !== (saved.holidaySubdivisionCode ?? '')
   )
 }
 
@@ -384,7 +395,7 @@ function useHolidayActions(canManage: boolean, t: TFunction<'settings'>) {
     if (!canManage) return
     try {
       const result = await importHolidaysMutation.mutateAsync({})
-      toast.success(t('workshopHours.toast.importSuccess', { imported: result.imported, skipped: result.skipped }))
+      toast.success(t('workshopHours.toast.importSuccess', { imported: result.imported, removed: result.removed, skipped: result.skipped }))
       toastLeaveRecalc(t, result)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('workshopHours.toast.importFailed')))
@@ -405,14 +416,46 @@ function useHolidayActions(canManage: boolean, t: TFunction<'settings'>) {
   return { importPending: importHolidaysMutation.isPending, handleImportHolidays, handleDeleteHoliday }
 }
 
+function HolidayImportButton({
+  pending,
+  unsavedRegion,
+  onImport,
+}: {
+  pending: boolean
+  unsavedRegion: boolean
+  onImport: () => void
+}) {
+  const { t } = useTranslation('settings')
+  const blockedReason = unsavedRegion ? t('workshopHours.holidays.importNeedsSave') : null
+  return (
+    <div className='flex flex-col items-center gap-1'>
+      <Button
+        type='button'
+        variant='outline'
+        className='max-sm:min-h-11'
+        disabled={pending || unsavedRegion}
+        aria-describedby={disabledReasonDescribedBy('holiday-import-reason', blockedReason)}
+        onClick={onImport}
+      >
+        {pending
+          ? t('workshopHours.holidays.importing')
+          : t('workshopHours.holidays.import')}
+      </Button>
+      <DisabledReason id='holiday-import-reason' reason={blockedReason} />
+    </div>
+  )
+}
+
 function WorkshopHolidaysSection({
   canManage,
   timezone,
   countryIso,
+  unsavedRegion,
 }: {
   canManage: boolean
   timezone: string
   countryIso: string
+  unsavedRegion: boolean
 }) {
   const { t, i18n } = useTranslation('settings')
   const { data: holidaysResponse, isLoading: isLoadingHolidays } = useWorkshopHolidays()
@@ -459,18 +502,11 @@ function WorkshopHolidaysSection({
   )
 
   const importButton = (
-    <Button
-      type='button'
-      variant='outline'
-      disabled={importPending}
-      onClick={() => {
-        void handleImportHolidays()
-      }}
-    >
-      {importPending
-        ? t('workshopHours.holidays.importing')
-        : t('workshopHours.holidays.import')}
-    </Button>
+    <HolidayImportButton
+      pending={importPending}
+      unsavedRegion={unsavedRegion}
+      onImport={() => void handleImportHolidays()}
+    />
   )
 
   return (

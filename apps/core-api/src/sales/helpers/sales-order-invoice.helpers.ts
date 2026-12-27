@@ -140,12 +140,15 @@ export async function createDraftInvoiceFromOrder(
     orderId: string;
     /** AUT-4520: runs while the invoice still skips the handover step of the order. */
     assertCreditLimit: () => Promise<void>;
+    /** AUT-3373: runs under the order lock before the lines are read, e.g. to split off what is missing. */
+    prepareLines?: () => Promise<void>;
   },
 ) {
   const { tenantId, siteId, orderId } = params;
   // The invoice insert needs the site row, so the site is locked before the order.
   await lockSitesAndAssertActive(tx, tenantId, [siteId]);
   await lockSalesOrderRow(tx, tenantId, [siteId], orderId);
+  await params.prepareLines?.();
 
   const order = await tx.salesOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },

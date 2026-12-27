@@ -77,7 +77,7 @@ for (const viewport of [
       await expect(footerField).toHaveValue(OLD_FOOTER);
       await expect(page.getByTestId('brand-footer-stale-hint')).toHaveCount(0);
 
-      await page.getByRole('link', { name: 'Rechnungsdaten' }).click();
+      await page.getByRole('link', { name: 'Rechnungsdaten', exact: true }).click();
       await page.locator('#seller-street').fill(NEW_STREET);
       await branding.click();
       const hint = page.getByTestId('brand-footer-stale-hint');
