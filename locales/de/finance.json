@@ -973,7 +973,8 @@
         "deliveryNoteNumber": "Lieferschein-Nr.",
         "receivedOn": "Lieferdatum",
         "note": "Notiz",
-        "notePlaceholder": "z. B. Karton beschädigt"
+        "notePlaceholder": "z. B. Karton beschädigt",
+        "beforeOrderDate": "Vor dem Bestelldatum ({{date}})"
       },
       "overDelivery": {
         "accepted_one": "{{count}} Stück Mehrlieferung angenommen",
@@ -1070,7 +1071,11 @@
       "saved": "Liefertermin gespeichert",
       "failed": "Liefertermin konnte nicht gespeichert werden",
       "filterOverdue": "Überfällig",
-      "notSent": "Noch nicht gesendet"
+      "notSent": "Noch nicht gesendet",
+      "beforeOrderDate": "Vor dem Bestelldatum ({{date}})",
+      "farAhead": "Mehr als ein Jahr voraus",
+      "confirm": "Trotzdem speichern",
+      "discard": "Verwerfen"
     },
     "withoutOrder": {
       "title": "Ware ohne Bestellung",

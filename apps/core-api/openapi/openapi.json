@@ -55263,6 +55263,10 @@
             "example": "2026-12-24",
             "nullable": true,
             "format": "date"
+          },
+          "confirmDeliveryDate": {
+            "type": "boolean",
+            "description": "Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD)."
           }
         }
       },
