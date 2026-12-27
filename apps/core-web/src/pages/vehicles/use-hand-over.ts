@@ -17,5 +17,5 @@ export function useHandOver(vehicleId: string, day: string = todayIsoDay(), acti
   const resetKeep = useCallback(() => setKeepIds((current) => (current.length > 0 ? [] : current)), [])
   const notKept = useMemo(() => ending.filter((party) => !keepIds.includes(party.id)), [ending, keepIds])
   const keepPayload = keepIds.length > 0 ? { keep_party_ids: keepIds } : {}
-  return { ending, notKept, keepIds, keepPayload, setKeepIds, resetKeep }
+  return { parties, ending, notKept, keepIds, keepPayload, setKeepIds, resetKeep }
 }
