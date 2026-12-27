@@ -4724,6 +4724,13 @@
       "public": false,
       "params": []
     },
+    "PAYMENT_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "paymentWarnings"
+      ]
+    },
     "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -5982,6 +5989,20 @@
       "public": true,
       "params": []
     },
+    "SETTLEMENT_RECEIPT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
+    "SETTLEMENT_RECEIPT_NUMBER_REQUIRED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "SHORTAGE_ALREADY_ORDERED": {
       "public": true,
       "params": [
@@ -6471,7 +6492,10 @@
     },
     "TRANSFER_DATE_IN_FUTURE": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "TRANSFER_PAYMENT_NOT_REVERSIBLE": {
       "public": true,

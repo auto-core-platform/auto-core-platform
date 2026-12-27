@@ -33,6 +33,10 @@ import {
 import { ReversalDateField } from './reversal-date-field'
 import { chosenReversalDate } from './reversal-date'
 import { guardDateSave } from '@/components/ui/date-guard'
+import { getFieldIssueMessage } from '@/api/api-error'
+import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
+import { PaymentWarningDialog } from './PaymentWarningDialog'
+import { readPaymentWarnings, type PaymentWarning } from './payment-checks'
 import { useSingleFlight } from '@/components/workshop/use-single-flight'
 
 type RecordProps = {
@@ -47,7 +51,8 @@ type RecordProps = {
 /** "Überweisung erfassen": value date, amount up to the open rest and a short reference (AUT-2640). */
 export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange, fromFinancer }: RecordProps) {
   const { t } = useTranslation('finance')
-  const ids = { amount: useId(), reference: useId(), reason: useId() }
+  const ids = { amount: useId(), reference: useId(), reason: useId(), dateError: useId() }
+  const [warnings, setWarnings] = useState<PaymentWarning[] | null>(null)
   const today = todayInputValue()
   const [date, setDate] = useState(today)
   const [typedAmount, setAmount] = useState<string | null>(null)
@@ -58,15 +63,24 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
   const reason = blocker ? t(`settlement.transfer.disabled.${blocker}`) : null
 
   const flight = useSingleFlight()
+  const dateError = date > today ? getFieldIssueMessage('TRANSFER_DATE_IN_FUTURE') : null
 
-  const submit = () => {
+  const submit = (confirmWarnings = false) => {
     const parsed = parseTransferAmount(amount)
     if (blocker || !parsed || flight.isBusy()) return
     void flight.run(async () => {
       try {
-        await record.mutateAsync({ bookingDate: date, amount: parsed, reference: reference.trim(), ...(fromFinancer ? { fromFinancer } : {}) })
+        await record.mutateAsync({
+          bookingDate: date,
+          amount: parsed,
+          reference: reference.trim(),
+          ...(fromFinancer ? { fromFinancer } : {}),
+          ...(confirmWarnings ? { confirmWarnings } : {}),
+        })
       } catch (error) {
-        toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
+        const asked = readPaymentWarnings(error)
+        if (asked) setWarnings(asked)
+        else toast.error(getErrorMessage(error, t('settlement.transfer.failed')))
         return
       }
       toast.success(t('settlement.transfer.recorded'))
@@ -90,7 +104,8 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
           ) : null}
           <div className="space-y-1">
             <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.date')}</Label>
-            <DateField value={date} onChange={setDate} maxDate={today} />
+            <DateField value={date} onChange={setDate} maxDate={today} {...fieldInvalidProps(ids.dateError, dateError)} />
+            <FieldError id={ids.dateError} message={dateError} />
           </div>
           <div className="space-y-1">
             <Label htmlFor={ids.amount} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.amount')}</Label>
@@ -125,7 +140,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
               className="min-h-11"
               disabled={Boolean(blocker) || record.isPending}
               aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
-              onClick={guardDateSave(submit)}
+              onClick={guardDateSave(() => submit())}
             >
               {t('settlement.transfer.submit')}
             </Button>
@@ -133,6 +148,14 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
           </div>
         </DialogFooter>
       </DialogContent>
+      <PaymentWarningDialog
+        warnings={warnings}
+        onCancel={() => setWarnings(null)}
+        onConfirm={() => {
+          setWarnings(null)
+          submit(true)
+        }}
+      />
     </Dialog>
   )
 }

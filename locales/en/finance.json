@@ -687,6 +687,14 @@
     "recordedBy": "recorded by {{name}}",
     "methodCash": "Cash",
     "methodCard": "Card",
+    "check": {
+      "title": "Check payment",
+      "beforeInvoiceDate": "Date is before the invoice date ({{date}}).",
+      "oldDate": "Date is more than 60 days old.",
+      "numberUsed": "Receipt number already used:",
+      "back": "Back",
+      "confirm": "Book anyway"
+    },
     "externalReceiptNo": "External receipt no.",
     "receiptDate": "Receipt date",
     "cancelFiscalReceipt": "Cancel fiscal receipt",
@@ -699,7 +707,6 @@
       "missingIdempotencyKey": "Please reload the page before you can reconcile this settlement."
     },
     "toast": {
-      "externalFieldsRequired": "External receipt number and date are required.",
       "settlementOpen": "Settlement attempt is still open — reconcile if needed.",
       "reconcileFinished": "Reconcile finished — check payment status.",
       "cancellationSubmitted": "Cancellation submitted — reconcile if needed.",

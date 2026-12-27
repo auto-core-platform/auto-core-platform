@@ -44100,7 +44100,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordTransferPaymentDto"
+                "$ref": "#/components/schemas/ConfirmableTransferPaymentDto"
               }
             }
           }
@@ -114112,11 +114112,16 @@
           },
           "externalReceiptNumber": {
             "type": "string",
-            "maxLength": 40
+            "maxLength": 40,
+            "description": "Trimmed, not blank."
           },
           "externalReceiptDate": {
             "type": "string",
             "format": "date"
+          },
+          "confirmWarnings": {
+            "type": "boolean",
+            "description": "Book although the receipt date or number raised PAYMENT_CONFIRMATION_REQUIRED."
           }
         },
         "required": [
@@ -114124,7 +114129,7 @@
           "method"
         ]
       },
-      "RecordTransferPaymentDto": {
+      "ConfirmableTransferPaymentDto": {
         "type": "object",
         "properties": {
           "idempotencyKey": {
@@ -114149,6 +114154,10 @@
           "fromFinancer": {
             "type": "boolean",
             "description": "Paid by the bank of a loan-financed vehicle sale: settles the bank part, not the customer part."
+          },
+          "confirmWarnings": {
+            "type": "boolean",
+            "description": "Book although the date raised PAYMENT_CONFIRMATION_REQUIRED."
           }
         },
         "required": [

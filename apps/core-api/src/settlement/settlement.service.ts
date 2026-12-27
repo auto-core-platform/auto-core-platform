@@ -34,6 +34,13 @@ import {
   requireActiveCurrentUser,
 } from '../site/site.authorization.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { viennaToday } from '../finance/receivables/receivables-bucket.js';
+import {
+  assertPaymentWarningsConfirmed,
+  paymentDateWarnings,
+  paymentFieldError,
+  receiptNumberWarnings,
+} from './payment-checks.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -612,6 +619,13 @@ export class SettlementService {
     recordedByUserId: string;
     rksvMode: RksvMode;
   }) {
+    if (params.dto.externalReceiptNumber === '') {
+      throw paymentFieldError(
+        'SETTLEMENT_RECEIPT_NUMBER_REQUIRED',
+        'externalReceiptNumber',
+        'The external receipt number must not be blank.',
+      );
+    }
     if (!params.dto.externalReceiptNumber || !params.dto.externalReceiptDate) {
       throw new UnprocessableEntityException({
         code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_IN_SLICE,
@@ -624,6 +638,15 @@ export class SettlementService {
         code: SETTLEMENT_ERROR_CODES.SETTLEMENT_NOT_IN_SLICE,
         message: 'Invalid settlement method.',
       });
+    }
+
+    const receiptDay = params.dto.externalReceiptDate.slice(0, 10);
+    if (receiptDay > viennaToday()) {
+      throw paymentFieldError(
+        'SETTLEMENT_RECEIPT_DATE_IN_FUTURE',
+        'externalReceiptDate',
+        'The receipt date cannot be in the future.',
+      );
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -644,6 +667,22 @@ export class SettlementService {
         params.tenantId,
         params.invoice.id,
         params.dto.amount,
+      );
+      // AUT-3327: read under the site lock, so two bookings see each other.
+      assertPaymentWarningsConfirmed(
+        [
+          ...paymentDateWarnings(receiptDay, params.invoice.date_day),
+          ...(await receiptNumberWarnings(
+            tx,
+            {
+              tenantId: params.tenantId,
+              siteId: params.invoice.site_id!,
+              invoiceId: params.invoice.id,
+            },
+            params.dto.externalReceiptNumber!,
+          )),
+        ],
+        params.dto.confirmWarnings,
       );
       const payment = await tx.payment.create({
         data: {

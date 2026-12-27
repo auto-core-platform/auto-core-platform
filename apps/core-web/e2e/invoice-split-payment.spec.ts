@@ -173,6 +173,32 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
     await testInfo.attach('aut-3318-cash-plus-card-paid-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
+  test('WHEN the receipt number is already used THEN the dialog links the other invoice and nothing is booked yet', async ({ page }, testInfo) => {
+    await openInvoice(page, [], { width: 375 })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 409,
+          code: 'PAYMENT_CONFIRMATION_REQUIRED',
+          paymentWarnings: [{ kind: 'RECEIPT_NUMBER_USED', invoiceId: 'inv-other', invoiceNumber: 'RE-2026-0007' }],
+        }),
+      })
+    })
+    await page.getByLabel('Externe Belegnr.').fill('K-1')
+    await record(page).click()
+
+    const dialog = page.getByRole('alertdialog')
+    const link = dialog.getByRole('link', { name: 'RE-2026-0007' })
+    await expect(link).toHaveAttribute('href', '/sales/invoices/inv-other')
+    for (const target of [link, dialog.getByRole('button', { name: 'Trotzdem buchen' })]) {
+      expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
+    await testInfo.attach('aut-3327-payment-check-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN the amount is higher than the open rest THEN the button is disabled with a reason', async ({ page }, testInfo) => {
     const { posted } = await openInvoice(page, [], { width: 375 })
     await page.getByLabel('Betrag (EUR)').fill('1200,01')
