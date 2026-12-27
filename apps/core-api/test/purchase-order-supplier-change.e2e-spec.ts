@@ -157,6 +157,12 @@ describe('Purchase order changed after sending (e2e, AUT-3294)', () => {
     expect(await pending(order.id)).toBe(false);
     expect(await historyTypes(order.id)).toContain('CHANGE_SENT');
 
+    // Nothing is pending any more: sent once more it is the order, not the change again.
+    await resend(order.id).expect(200);
+    expect(lastDocument()).not.toContain('Änderung zu');
+    expect(lastDocument()).not.toContain('Menge bisher');
+    expect(await historyTypes(order.id)).toContain('ORDER_RESENT');
+
     // A later change is reported against what the supplier has now, not against the first order.
     await api()
       .patch(`/api/purchase-orders/${order.id}/items/${order.oilLine}`)

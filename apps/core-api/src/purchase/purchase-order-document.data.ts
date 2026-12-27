@@ -284,6 +284,11 @@ interface OrderInput {
     quantity: unknown;
     quantity_replaced?: unknown;
     replaces?: unknown[];
+    replaced_by?: {
+      replacement_id: string;
+      new_item_id: string;
+      quantity: unknown;
+    }[];
     unit_cost: unknown;
     catalog_item: { sku: string; name: string; unit: string };
   }[];
@@ -314,14 +319,50 @@ function buildBuyer(
   };
 }
 
+type OrderLine = OrderInput['items'][number];
+
+const decimal = (value: unknown) =>
+  new Prisma.Decimal((value ?? 0) as Prisma.Decimal.Value);
+
+/**
+ * Ordered units of a line that arrived, also as a replacement part (AUT-4581). Units of a replacement count as far
+ * as the scarcest of its new parts arrived.
+ */
+function deliveredUnits(
+  item: OrderLine,
+  byId: ReadonlyMap<string, OrderLine>,
+): Prisma.Decimal {
+  const replacements = new Map<string, NonNullable<OrderLine['replaced_by']>>();
+  for (const link of item.replaced_by ?? []) {
+    replacements.set(link.replacement_id, [
+      ...(replacements.get(link.replacement_id) ?? []),
+      link,
+    ]);
+  }
+  let delivered = decimal(item.quantity_received);
+  for (const links of replacements.values()) {
+    const shares = links.map((link) => {
+      const part = byId.get(link.new_item_id);
+      if (!part) return new Prisma.Decimal(0);
+      const ordered = decimal(part.quantity).plus(
+        decimal(part.quantity_replaced),
+      );
+      if (ordered.lte(0)) return new Prisma.Decimal(0);
+      return Prisma.Decimal.min(deliveredUnits(part, byId).div(ordered), 1);
+    });
+    delivered = delivered.plus(
+      decimal(links[0].quantity).times(Prisma.Decimal.min(...shares)),
+    );
+  }
+  return delivered.toDecimalPlaces(3);
+}
+
 /** What a cancellation takes back: the ordered units that did not arrive. */
 function cancelledMark(
-  item: OrderInput['items'][number],
   ordered: Prisma.Decimal,
+  delivered: Prisma.Decimal,
 ): PurchaseOrderLineMark | undefined {
-  const open = ordered.minus(
-    (item.quantity_received ?? 0) as Prisma.Decimal.Value,
-  );
+  const open = ordered.minus(delivered);
   if (open.lte(0)) return undefined;
   return { kind: 'cancelled', open: quantityFormat.format(open.toNumber()) };
 }
@@ -338,20 +379,23 @@ function changedMark(
         ? undefined
         : quantityFormat.format(Number(quantityFrom)),
     unitCostFrom:
-      unitCostFrom === undefined
-        ? undefined
-        : formatUnitCost(new Prisma.Decimal(unitCostFrom)),
+      typeof unitCostFrom === 'string'
+        ? formatUnitCost(new Prisma.Decimal(unitCostFrom))
+        : unitCostFrom === null
+          ? '–'
+          : undefined,
   };
 }
 
 function lineMark(
-  item: OrderInput['items'][number],
+  item: OrderLine,
   ordered: Prisma.Decimal,
   notice: PurchaseOrderNotice | undefined,
+  byId: ReadonlyMap<string, OrderLine>,
 ): { mark?: PurchaseOrderLineMark } {
   const mark =
     notice?.kind === 'cancellation'
-      ? cancelledMark(item, ordered)
+      ? cancelledMark(ordered, deliveredUnits(item, byId))
       : changedMark(notice?.changes?.marks.get(item.id ?? ''));
   return mark ? { mark } : {};
 }
@@ -369,6 +413,7 @@ export function buildPurchaseOrderDocumentData(
       !item.replaces?.length &&
       Number(item.quantity) + Number(item.quantity_replaced ?? 0) > 0,
   );
+  const byId = new Map(order.items.map((item) => [item.id ?? '', item]));
   const lines = ordered.map((item, index) => {
     const quantity = new Prisma.Decimal(
       item.quantity as Prisma.Decimal.Value,
@@ -389,7 +434,7 @@ export function buildPurchaseOrderDocumentData(
       unit: germanUnitLabel(item.catalog_item.unit),
       unitCost: unitCost === null ? '–' : formatUnitCost(unitCost),
       lineTotal: lineTotal === null ? '–' : formatMoney(lineTotal),
-      ...lineMark(item, quantity, notice),
+      ...lineMark(item, quantity, notice, byId),
     };
   });
   const removed = (notice?.removedItems ?? []).map((item, index) => ({

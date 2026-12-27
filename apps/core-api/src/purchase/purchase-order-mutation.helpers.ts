@@ -483,6 +483,7 @@ export async function executeDeleteItemFromPurchaseOrder(
   tenantId: string,
   siteId: string,
   complaintForBilledGoods = false,
+  { supplierAlreadyInformed = false } = {},
 ) {
   await lockPurchaseOrderHeader(tx, tenantId, orderId);
   await lockPurchaseOrderItems(tx, tenantId, [itemId]);
@@ -534,7 +535,9 @@ export async function executeDeleteItemFromPurchaseOrder(
   if (deleteResult.count === 0) {
     throw new NotFoundException('Purchase order item not found');
   }
-  await markSupplierOutdated(tx, tenantId, po);
+  if (!supplierAlreadyInformed) {
+    await markSupplierOutdated(tx, tenantId, po);
+  }
 
   const updated = await syncPurchaseOrderStatusAndFetch(
     tx,

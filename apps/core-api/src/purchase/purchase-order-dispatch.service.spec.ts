@@ -332,6 +332,19 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(inactive.send).not.toHaveBeenCalled();
   });
 
+  it('AUT-3294: names no change once the supplier was told', async () => {
+    const told = build({
+      order: {
+        ...orderRow,
+        status: PurchaseOrderStatus.SENT,
+        supplier_change_pending: false,
+        supplier_change_since: new Date('2026-03-03T10:00:00Z'),
+      },
+    });
+    const { data } = await told.service.renderPdf('po-1');
+    expect(data.notice).toBeUndefined();
+  });
+
   it('returns 404 for an order outside the tenant scope', async () => {
     const { service } = build({ order: null });
     await expect(service.renderPdf('po-x')).rejects.toBeInstanceOf(

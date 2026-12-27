@@ -1,4 +1,5 @@
 import { PurchaseOrderStatus, type Prisma } from '@prisma/client';
+import { recordPurchaseOrderAudit } from './purchase-order-audit.helpers.js';
 
 /**
  * AUT-3294: a sent order that changes afterwards leaves the supplier with an old version until someone tells them
@@ -42,6 +43,20 @@ export async function markSupplierOutdated(
   });
 }
 
+/** Audit event on the order: what happened to these lines so far is nothing the supplier still has to hear. */
+export const SUPPLIER_SETTLED_EVENT = 'PURCHASE_ORDER_LINES_SETTLED';
+
+export async function settleSupplierLines(
+  tx: Pick<Prisma.TransactionClient, 'auditLog'>,
+  orderId: string,
+  itemIds: string[],
+): Promise<void> {
+  await recordPurchaseOrderAudit(tx, orderId, {
+    before: {},
+    after: { event: SUPPLIER_SETTLED_EVENT, itemIds },
+  });
+}
+
 /** A pending change or cancellation can always be reported; an open sent order can also just be sent again. */
 export function canInformSupplier(order: {
   status: PurchaseOrderStatus;
@@ -60,7 +75,8 @@ export function canInformSupplier(order: {
 
 export type SupplierLineMark =
   | { kind: 'new' }
-  | { kind: 'changed'; quantityFrom?: string; unitCostFrom?: string };
+  // `unitCostFrom: null` = the supplier's version had no price.
+  | { kind: 'changed'; quantityFrom?: string; unitCostFrom?: string | null };
 
 export interface SupplierRemovedLine {
   catalog_item_id: string;
@@ -75,12 +91,15 @@ export interface SupplierChangeAuditRow {
   entity_id: string;
   action: string;
   before: unknown;
+  after?: unknown;
   diff: unknown;
+  occurred_at: Date;
 }
 
 interface CurrentLine {
   id: string;
   quantity: unknown;
+  quantity_replaced?: unknown;
   unit_cost: unknown;
 }
 
@@ -90,19 +109,29 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-/** The value the supplier knows: the `before` of the first change, when it differs from today's. */
+/**
+ * The value the supplier knows: the `before` of the first change, when it differs from today's; `null` when they
+ * had none, `undefined` when nothing is to report.
+ */
 function previousValue(
   rows: readonly SupplierChangeAuditRow[],
   field: 'quantity' | 'unit_cost',
   current: unknown,
-): string | undefined {
+): string | null | undefined {
   for (const row of rows) {
     const diff = asRecord(row.diff);
-    // An accepted over-delivery raises the quantity; the supplier did that, nobody has to tell them.
-    if (!(field in diff) || 'quantity_over_accepted' in diff) continue;
+    // An accepted over-delivery raises the quantity and a replacement (or its undo) moves it to another line:
+    // neither changes what was ordered from the supplier.
+    if (
+      !(field in diff) ||
+      'quantity_over_accepted' in diff ||
+      'quantity_replaced' in diff
+    ) {
+      continue;
+    }
     const before = asRecord(diff[field]).before;
     if (typeof before !== 'string' && typeof before !== 'number') {
-      return undefined;
+      return current === null ? undefined : null;
     }
     return Number(before) === Number(current) ? undefined : String(before);
   }
@@ -114,10 +143,33 @@ function markLine(
   rows: readonly SupplierChangeAuditRow[],
 ): SupplierLineMark | null {
   if (rows.some((row) => row.action === 'CREATE')) return { kind: 'new' };
-  const quantityFrom = previousValue(rows, 'quantity', line.quantity);
+  const ordered = Number(line.quantity) + Number(line.quantity_replaced ?? 0);
+  const quantityFrom = previousValue(rows, 'quantity', ordered) ?? undefined;
   const unitCostFrom = previousValue(rows, 'unit_cost', line.unit_cost);
   if (quantityFrom === undefined && unitCostFrom === undefined) return null;
   return { kind: 'changed', quantityFrom, unitCostFrom };
+}
+
+/** Line rows by line, without what `settleSupplierLines` has settled since. */
+function unreportedByLine(
+  rows: readonly SupplierChangeAuditRow[],
+): Map<string, SupplierChangeAuditRow[]> {
+  const settledAt = new Map<string, number>();
+  for (const row of rows) {
+    const after = asRecord(row.after);
+    if (after.event !== SUPPLIER_SETTLED_EVENT) continue;
+    for (const itemId of after.itemIds as string[]) {
+      settledAt.set(itemId, row.occurred_at.getTime());
+    }
+  }
+  const byLine = new Map<string, SupplierChangeAuditRow[]>();
+  for (const row of rows) {
+    if (asRecord(row.after).event === SUPPLIER_SETTLED_EVENT) continue;
+    const settled = settledAt.get(row.entity_id);
+    if (settled !== undefined && row.occurred_at.getTime() <= settled) continue;
+    byLine.set(row.entity_id, [...(byLine.get(row.entity_id) ?? []), row]);
+  }
+  return byLine;
 }
 
 /** Audit rows of the order's lines since the supplier's version, oldest first, turned into line marks. */
@@ -125,10 +177,7 @@ export function deriveSupplierChanges(
   rows: readonly SupplierChangeAuditRow[],
   lines: readonly CurrentLine[],
 ): SupplierChanges {
-  const byLine = new Map<string, SupplierChangeAuditRow[]>();
-  for (const row of rows) {
-    byLine.set(row.entity_id, [...(byLine.get(row.entity_id) ?? []), row]);
-  }
+  const byLine = unreportedByLine(rows);
   const marks = new Map<string, SupplierLineMark>();
   for (const line of lines) {
     const mark = markLine(line, byLine.get(line.id) ?? []);
@@ -158,15 +207,31 @@ export async function loadSupplierChanges(
   const rows = await prisma.auditLog.findMany({
     where: {
       tenant_id: tenantId,
-      entity_type: 'PurchaseOrderItem',
       occurred_at: { gt: since },
       OR: [
-        { entity_id: { in: lines.map((line) => line.id) } },
-        { action: 'CREATE', after: ofThisOrder },
-        { action: 'DELETE', before: ofThisOrder },
+        {
+          entity_type: 'PurchaseOrderItem',
+          OR: [
+            { entity_id: { in: lines.map((line) => line.id) } },
+            { action: 'CREATE', after: ofThisOrder },
+            { action: 'DELETE', before: ofThisOrder },
+          ],
+        },
+        {
+          entity_type: 'PurchaseOrder',
+          entity_id: orderId,
+          after: { path: ['event'], equals: SUPPLIER_SETTLED_EVENT },
+        },
       ],
     },
-    select: { entity_id: true, action: true, before: true, diff: true },
+    select: {
+      entity_id: true,
+      action: true,
+      before: true,
+      after: true,
+      diff: true,
+      occurred_at: true,
+    },
     orderBy: [{ occurred_at: 'asc' }, { id: 'asc' }],
   });
   return deriveSupplierChanges(rows, lines);

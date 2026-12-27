@@ -356,6 +356,13 @@ export class PurchaseOrderDispatchService {
           include: {
             catalog_item: true,
             replaces: { select: { id: true } },
+            replaced_by: {
+              select: {
+                replacement_id: true,
+                new_item_id: true,
+                quantity: true,
+              },
+            },
           },
         },
       },
@@ -375,6 +382,7 @@ export class PurchaseOrderDispatchService {
     order: {
       id: string;
       status: PurchaseOrderStatus;
+      supplier_change_pending: boolean;
       supplier_change_since: Date | null;
       items: { id: string; quantity: unknown; unit_cost: unknown }[];
     },
@@ -382,7 +390,10 @@ export class PurchaseOrderDispatchService {
     if (order.status === PurchaseOrderStatus.CANCELLED) {
       return { kind: 'cancellation' };
     }
-    if (!order.supplier_change_since) return undefined;
+    // Once the supplier was told, a re-send is the order again.
+    if (!order.supplier_change_pending || !order.supplier_change_since) {
+      return undefined;
+    }
     const changes = await loadSupplierChanges(
       this.prisma,
       tenantId,

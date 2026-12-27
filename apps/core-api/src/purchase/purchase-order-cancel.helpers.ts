@@ -48,6 +48,7 @@ export async function executeCancelPurchaseOrder(
   siteId: string,
   reason: string,
   complaintForBilledGoods = false,
+  { supplierAlreadyInformed = false } = {},
 ) {
   await lockPurchaseOrderHeader(tx, tenantId, id);
   const order = await tx.purchaseOrder.findFirst({
@@ -100,7 +101,7 @@ export async function executeCancelPurchaseOrder(
     extraData: {
       cancelled_at: new Date(),
       cancel_reason: reason,
-      ...supplierOutdatedData(order),
+      ...(supplierAlreadyInformed ? {} : supplierOutdatedData(order)),
     },
     conflictMessage:
       'Purchase order status changed concurrently. Please refresh and try again.',

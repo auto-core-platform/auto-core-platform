@@ -194,6 +194,65 @@ describe('purchase order document data (AUT-1568)', () => {
     expect(map.get('c1')).toBe('A1');
   });
 
+  it('AUT-3294: cancels only the units that did not arrive, also as a replacement part', () => {
+    const catalog_item = { sku: 'S', name: 'N', unit: 'pcs' };
+    const replacedBy = (new_item_id: string, quantity: number) => ({
+      replacement_id: 'r1',
+      new_item_id,
+      quantity,
+    });
+    const cancelled = (received: number) =>
+      buildPurchaseOrderDocumentData(
+        {
+          ...base,
+          site: null,
+          items: [
+            {
+              id: 'old',
+              catalog_item_id: 'c1',
+              quantity: 0,
+              quantity_replaced: 10,
+              quantity_received: 0,
+              replaced_by: [replacedBy('new', 10)],
+              unit_cost: 2,
+              catalog_item,
+            },
+            {
+              id: 'new',
+              catalog_item_id: 'c2',
+              quantity: 20,
+              quantity_received: received,
+              replaces: [{}],
+              unit_cost: 1,
+              catalog_item,
+            },
+          ],
+        },
+        new Map(),
+        { kind: 'cancellation' },
+      ).lines;
+
+    expect(cancelled(20)[0].mark).toBeUndefined();
+    expect(cancelled(5)[0].mark).toEqual({ kind: 'cancelled', open: '7,5' });
+    expect(cancelled(0)[0].mark).toEqual({ kind: 'cancelled', open: '10' });
+  });
+
+  it('AUT-3294: prints a dash for a price the supplier did not have', () => {
+    const [line] = buildPurchaseOrderDocumentData(
+      { ...base, site: null, items: [{ ...base.items[0], id: 'a' }] },
+      new Map(),
+      {
+        kind: 'change',
+        changes: {
+          marks: new Map([['a', { kind: 'changed', unitCostFrom: null }]]),
+          removed: [],
+        },
+        removedItems: [],
+      },
+    ).lines;
+    expect(line.mark).toEqual({ kind: 'changed', unitCostFrom: '–' });
+  });
+
   it('computes line and order totals and uses the legal entity as buyer', () => {
     const doc = buildPurchaseOrderDocumentData(
       {
