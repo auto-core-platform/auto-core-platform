@@ -95,6 +95,16 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'VehicleOldPayerController.list': op(
+    'vehicle.party.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VehicleOldPayerController.end': op(
+    'vehicle.party.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehiclePartyController.list': op(
     'vehicle.party.read',
     BACK_OFFICE_DEMO,
@@ -756,6 +766,25 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'VehicleSaleController.addLine': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  // AUT-4555: the NoVA line of a draft sale.
+  'VehicleSaleController.proposeNova': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleSaleController.saveNova': op(
+    'vehicle_sale.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'VehicleSaleController.confirmNova': op(
     'vehicle_sale.update',
     BACK_OFFICE,
     'site',

@@ -189,6 +189,18 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(items.includes('/purchase-bills/new')).toBe(offered)
   })
 
+  it.each([
+    ['OWNER', true],
+    ['ADMIN', true],
+    ['SALES', true],
+    ['ACCOUNTING', false],
+    ['DEMO', false],
+    ['TECH', false],
+  ] as const)('offers "Lager auffüllen" to %s: %s (AUT-3142)', (role, offered) => {
+    const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+    expect(items.includes('/purchase-orders/shortages?tab=refill')).toBe(offered)
+  })
+
   it('offers the free slot search to roles that may plan appointments and not to TECH (AUT-1906)', () => {
     const href = '/workshop/capacity?hours=3&action=find-slot'
     for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {

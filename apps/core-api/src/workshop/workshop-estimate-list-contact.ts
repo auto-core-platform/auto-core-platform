@@ -32,6 +32,7 @@ export async function attachEstimateListContact(
   db: ListContactClient,
   consent: Pick<CustomerConsentService, 'loadPhoneContactStateByCustomerIds'>,
   tenantId: string,
+  siteId: string,
   rows: WorkshopEstimateListBaseRow[],
   now: Date = new Date(),
 ): Promise<WorkshopEstimateListRowDto[]> {
@@ -61,7 +62,7 @@ export async function attachEstimateListContact(
         workshop_estimate_version_id: true,
       },
     }),
-    consent.loadPhoneContactStateByCustomerIds(tenantId, customerIds),
+    consent.loadPhoneContactStateByCustomerIds(tenantId, customerIds, siteId),
     db.workshopEstimateVersion.findMany({
       where: {
         tenant_id: tenantId,

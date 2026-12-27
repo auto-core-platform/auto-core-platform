@@ -45,6 +45,7 @@ export function useVehicleSaleInvoicing() {
     confirmed: ConfirmedVehicleSale,
     /** Loads the current values after the server refused them as changed; false when that fails. */
     onSaleChanged: () => Promise<boolean>,
+    keepPartyIds: string[] = [],
   ) => {
     const { saleId } = draft
     if (!saleId || finalizingRef.current || holdsForInvalidDate()) return
@@ -55,7 +56,7 @@ export function useVehicleSaleInvoicing() {
       await draft.saveIfChanged()
       // A trade-in typed inside the autosave window must be saved first, or the invoice would bill the full price.
       await tradeInRef.current?.flush()
-      const result = await finalizeSale.mutateAsync({ id: saleId, confirmed })
+      const result = await finalizeSale.mutateAsync({ id: saleId, confirmed, ...(keepPartyIds.length > 0 && { keepPartyIds }) })
       toast.success(t('sale.invoicedSuccess'))
       navigate(result.invoice?.id ? `/sales/invoices/${result.invoice.id}` : '/vehicle-stock')
     } catch (error) {

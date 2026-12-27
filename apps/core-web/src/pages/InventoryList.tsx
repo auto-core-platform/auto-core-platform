@@ -1,22 +1,22 @@
-import * as React from 'react'
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useInventoryListState } from '@/api/inventory-list'
-import type { InventoryItem } from '@/api/types'
 import { AddItemDialog } from '@/components/AddItemDialog'
 import { DataTable } from '@/components/data-table/DataTable'
-import { BulkPriceDialog, InventoryBulkActions } from '@/components/inventory/InventoryBulkActions'
+import { InventoryBulkActions } from '@/components/inventory/InventoryBulkActions'
 import { useInventoryRowMove } from '@/components/inventory/useInventoryRowMove'
-import { InventoryPriceOperationsPanel } from '@/components/inventory/InventoryPriceOperationsPanel'
+import { InventoryPriceRepreview } from '@/components/inventory/InventoryPriceRepreview'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { canEditInventoryItems } from '@/features/actions/action-role-predicates'
 import { useOpenInventoryLedger } from '@/features/inventory/inventory-list-return'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { DASHBOARD_WIDGET_SOURCE_INVENTORY } from '@/features/dashboard-widgets/sources'
 import { InventoryBrandFilterChip } from './inventory-brand-filter'
+import { InventoryBelowMinFilter } from './inventory-below-min-filter'
 import { InventoryLocationFilter } from './inventory-location-filter'
+import { InventoryInactiveToggle, useShowInactiveParts } from './inventory-inactive-filter'
 import { useInventoryColumns } from './inventory-list-columns'
 import { useInfiniteListRefresh } from '@/hooks/useInfiniteListRefresh'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -37,19 +37,19 @@ export default function InventoryList() {
     const locationFilter = queryParams.filters.find((f) => f.field === 'location')?.value
 
     const brandFilter = queryParams.filters.find((f) => f.field === 'brand')?.value
+    const belowMin = queryParams.filters.some((f) => f.field === 'belowMin')
+    const showInactive = useShowInactiveParts()
     const list = useInventoryListState(queryParams, {
         search: queryParams.search ?? searchFromNameFilter,
         location: locationFilter,
         brand: brandFilter,
+        includeInactive: showInactive.includeInactive,
     })
     const infiniteKey = 'infinite' in list.tableProps ? list.tableProps.infinite?.queryKey : undefined
     const { refresh: refreshList } = useInfiniteListRefresh(infiniteKey)
     const pending = useInventoryPendingCreate(list.rows, list.dataUpdatedAt, refreshList, list.episodeKey)
     const rowMove = useInventoryRowMove({ openLedger, queryClient, access })
     const columns = useInventoryColumns({ dismiss: pending.dismiss, edit: pending.edit })
-
-    const [rePreviewItem, setRePreviewItem] = React.useState<Pick<InventoryItem, 'id' | 'sku' | 'name'> | null>(null)
-    const [rePreviewOpenings, setRePreviewOpenings] = React.useState(0)
 
     return (
         <>
@@ -60,34 +60,19 @@ export default function InventoryList() {
                 <AddItemDialog onCreate={pending.submit} draft={pending.draft} onDraftConsumed={pending.clearDraft} />
             </div>
 
-            <InventoryPriceOperationsPanel
-                enabled={canEditInventoryItems(access)}
-                onNewPreview={(target) => {
-                    setRePreviewItem(target)
-                    setRePreviewOpenings((count) => count + 1)
-                }}
-            />
-
-            {rePreviewItem ? (
-                <BulkPriceDialog
-                    key={`repreview-${rePreviewOpenings}`}
-                    items={[rePreviewItem]}
-                    open={Boolean(rePreviewItem)}
-                    onOpenChange={(open) => {
-                        if (!open) setRePreviewItem(null)
-                    }}
-                    onDone={() => setRePreviewItem(null)}
-                    onPartial={() => undefined}
-                />
-            ) : null}
+            <InventoryPriceRepreview enabled={canEditInventoryItems(access)} />
 
             {rowMove.dialog}
 
-            <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
+            <div className="flex flex-wrap items-start gap-x-2">
+                <InventoryLocationFilter columnFilters={columnFilters} setColumnFilters={setColumnFilters} />
+                <InventoryBelowMinFilter active={belowMin} setColumnFilters={setColumnFilters} />
+            </div>
             <InventoryBrandFilterChip
                 brand={brandFilter}
                 onRemove={() => setColumnFilters((previous) => previous.filter((filter) => filter.id !== 'brand'))}
             />
+            <InventoryInactiveToggle checked={showInactive.value} onChange={showInactive.set} />
 
             <InventoryScannerScope list={list} columnFilters={columnFilters} queryParams={queryParams} onOpen={openLedger}>
             <DataTable

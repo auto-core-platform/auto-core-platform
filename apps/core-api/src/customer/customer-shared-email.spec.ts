@@ -27,6 +27,7 @@ const request = (customer_name: string) => ({
 
 const client = () =>
   ({
+    auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     customer: { findMany: jest.fn().mockResolvedValue([anna, bernd]) },
     vehicle: { findMany: jest.fn().mockResolvedValue([]) },
   }) as never;

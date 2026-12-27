@@ -26,6 +26,7 @@ const ALLOWED_ADDITIONS = [
   'invoice.read.all_sites',
   'vendor.bank.manage',
   'stock.cost.read',
+  'stock.count.value.read',
 ];
 
 describe('scanner operation permissions (ADR-0044 section 2)', () => {

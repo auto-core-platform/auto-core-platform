@@ -75,6 +75,8 @@ import {
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { vehicleSaleCandidate } from './vehicle-sale.e-invoice.js';
 import { amountToPay } from './lines/vehicle-sale-line.rules.js';
+import { assertNovaIssuable } from './lines/vehicle-sale-nova.rules.js';
+import { recordSaleNova } from './lines/vehicle-sale-nova.entries.js';
 import { loadSiteVatRate } from './vehicle-sale-vat.js';
 import {
   assertTaxConfirmed,
@@ -183,7 +185,11 @@ export class VehicleSaleFinalizeService {
     this.eInvoiceIssuance = eInvoiceIssuance;
   }
 
-  async finalize(id: string, confirmed?: ConfirmedVehicleSaleDto) {
+  async finalize(
+    id: string,
+    confirmed?: ConfirmedVehicleSaleDto,
+    keepPartyIds?: string[],
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const { response, dmsSaleContext } = await this.eInvoiceIssuance.run(
@@ -201,6 +207,7 @@ export class VehicleSaleFinalizeService {
             siteId,
             confirmed,
             preflight,
+            keepPartyIds,
           ),
         ),
     );
@@ -226,6 +233,7 @@ export class VehicleSaleFinalizeService {
     siteId: string,
     confirmed: ConfirmedVehicleSaleDto | undefined,
     preflight: EInvoicePreflight | null,
+    keepPartyIds?: string[],
   ) {
     const locked = await this.lockAndMarkInvoiced(
       tx,
@@ -248,6 +256,7 @@ export class VehicleSaleFinalizeService {
       tenantId,
       locked,
       written.posted,
+      keepPartyIds,
     );
     return {
       response: buildFinalizeResponse(
@@ -344,6 +353,12 @@ export class VehicleSaleFinalizeService {
     const standard = isStandardSale(sale.vehicle, sale.margin_waived);
     const lines = await findSaleLines(tx, tenantId, sale.id);
     if (!standard) assertNoExtraLines(lines);
+    await assertNovaIssuable(
+      tx,
+      { tenantId, siteId: persistedSiteId, vehicleId: sale.vehicle_id },
+      sale,
+      lines,
+    );
     const figures = buildFinalizeFigures(
       sale,
       entries,
@@ -527,6 +542,7 @@ export class VehicleSaleFinalizeService {
     tenantId: string,
     locked: LockedSale,
     posted: FinalizeSale,
+    keepPartyIds?: string[],
   ): Promise<{ vehicleId: string; stockPurchaseId: string } | null> {
     const { sale, persistedSiteId, invoiceDate, figures } = locked;
     await tx.vehicleSale.update({
@@ -556,9 +572,19 @@ export class VehicleSaleFinalizeService {
       persistedSiteId,
     );
 
+    await recordSaleNova(tx, {
+      tenantId,
+      saleId: posted.id,
+      vehicleId: posted.vehicle_id,
+      userId:
+        (await findAuditActorId(tx, this.tenantContext, tenantId)) ?? null,
+      lines: locked.lines,
+    });
+
     await this.releaseStockAndPostLedger(tx, tenantId, posted, {
       persistedSiteId,
       read: sale.vehicle,
+      keepPartyIds,
     });
 
     return stockPurchaseId
@@ -606,7 +632,11 @@ export class VehicleSaleFinalizeService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     posted: FinalizeSale,
-    guard: { persistedSiteId: string; read: FinalizeSale['vehicle'] },
+    guard: {
+      persistedSiteId: string;
+      read: FinalizeSale['vehicle'];
+      keepPartyIds?: string[];
+    },
   ): Promise<void> {
     const stockGuard = await tx.vehicle.updateMany({
       where: {
@@ -637,14 +667,16 @@ export class VehicleSaleFinalizeService {
       throw new ConflictException('Vehicle is no longer sellable');
     }
     // The buyer becomes the OWNER; on a leasing sale the driver is the main contact, so reminders reach them.
-    // BILL_TO parties stay as they are.
-    const ctx = partyWriteContext(tenantId);
+    // The parties of the previous holder end with the sale unless kept (AUT-4697).
+    const ctx = { ...partyWriteContext(tenantId), leavingStock: true };
     await setOwnerInTx(
       tx,
       ctx,
       posted.vehicle_id,
       privatePartyId(posted),
       VehicleRecordSource.MANUAL,
+      undefined,
+      guard.keepPartyIds,
     );
     await writeSaleLeasingParties(tx, ctx, posted);
 

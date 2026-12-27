@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { can } from '@/access/access'
+import { flushSync } from 'react-dom'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
@@ -13,17 +14,20 @@ import { useInventory } from '@/api/inventory'
 import type { InventoryCount, InventoryCountEntry, InventoryCountLine, InventoryCountStatus } from '@/api/inventory-counts'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { localizedQuantityText, parseQuantityText, quantityInputProps, useQuantityReason } from '@/components/inventory/quantity-field'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { filterLines, isAssumedZero, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
+import { isAssumedZero, lineDifference, lineDifferenceValue, movedSinceOpen, pageOfLines, sortLines, valuationApplies, type LineFilter, type LineSort } from './inventory-count-logic'
 import { useOpenAddLineWithItem } from './InventoryCountAddLineControl'
 import { InventoryCountDifferenceSummary } from './InventoryCountDifferenceSummary'
 import { RecountCheckbox, RecountSelectionBar, useRecountSelection, type RecountSelection } from './InventoryCountRecountSelection'
 import { InventoryCountSessionTime, parseSessionCountedAt } from './InventoryCountSessionTime'
 import { QueuedLineMark } from './InventoryCountEntryQueueNotice'
 import type { QueuedCountEntry, SubmitOutcome } from './inventory-count-entry-queue'
+import { findScannedLines, linesWithHeld, useQuantityFieldScan, type QuantityScanFlow } from './inventory-count-quantity-scan'
 
 type LineActions = {
   canEnter: boolean
@@ -31,9 +35,16 @@ type LineActions = {
   onEnter: (line: InventoryCountLine, quantity: number, countedAt?: string) => Promise<SubmitOutcome>
   /** Quantities of this count that the server does not have yet. */
   queued: readonly QueuedCountEntry[]
+  isImplausible: (lineId: string) => boolean
   count: Pick<InventoryCount, 'id' | 'status' | 'countNumber'> & { openedAt?: string | null }
   canRequestRecount: boolean
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
+}
+
+/** What the list does around a line's quantity entry. */
+type EntryFlow = Omit<QuantityScanFlow, 'isImplausible'> & {
+  onSubmitting: (lineId: string) => void
+  onEntered: (lineId: string) => void
 }
 
 function Stat({ label, value, testId }: { label: string; value: string; testId?: string }) {
@@ -84,13 +95,35 @@ function EntryTrail({ entries }: { entries: InventoryCountEntry[] }) {
   )
 }
 
-function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; actions: LineActions; onEntered: (lineId: string) => void }) {
+/** The typed count of one line: the number to book, or why it cannot be. No reason while the field is empty (one per row would be noise). */
+function useCountedQuantity(text: string, line: Pick<InventoryCountLine, 'id' | 'unit'>) {
+  const { i18n } = useTranslation()
+  const reasonOf = useQuantityReason()
+  const plain = localizedQuantityText(text, i18n.language)
+  const issue = reasonOf(plain, { unit: line.unit, rule: 'nonNegative' })
+  return {
+    quantity: issue ? null : parseQuantityText(plain),
+    reason: plain ? issue : null,
+    reasonId: `inventory-count-quantity-reason-${line.id}`,
+  }
+}
+
+/** Puts the cursor (back) into the field, but never pulls it out of another one the counter has moved to. */
+function focusUnlessElsewhere(field: HTMLInputElement | null) {
+  const active = document.activeElement
+  if (active === document.body || field?.form?.contains(active)) field?.focus()
+}
+
+function EntryForm({ line, actions, flow }: { line: InventoryCountLine; actions: LineActions; flow: EntryFlow }) {
   const { t } = useTranslation(['inventory', 'common'])
   const [value, setValue] = useState('')
+  const field = useCountedQuantity(value, line)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const scan = useQuantityFieldScan(line, setValue, { ...flow, isImplausible: actions.isImplausible })
 
   const submit = async () => {
-    const quantity = Number(value)
-    if (value.trim() === '' || !Number.isFinite(quantity) || quantity < 0) {
+    const { quantity } = field
+    if (quantity === null) {
       toast.error(t('inventory:inventoryCounts.detail.invalidQuantity'))
       return
     }
@@ -98,12 +131,20 @@ function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; act
     const details = { sku: line.sku, location: line.locationCode, quantity: formatNumber(quantity) }
     // The queue holds the quantity from here on, so the field is free for the next one.
     setValue('')
+    scan.submitStarted()
+    flow.onSubmitting(line.id)
     try {
       const outcome = await actions.onEnter(line, quantity)
+      if (scan.submitSaved(outcome === 'saved')) {
+        toast.warning(t('inventory:inventoryCounts.detail.confirmImplausible', details))
+        focusUnlessElsewhere(inputRef.current)
+        return
+      }
       if (outcome === 'saved') toast.success(t('inventory:inventoryCounts.detail.entered', details))
       else toast.warning(t('inventory:inventoryCounts.queue.kept', details))
-      onEntered(line.id)
+      flow.onEntered(line.id)
     } catch (error: unknown) {
+      scan.submitFailed()
       setValue((current) => current || typed)
       toast.error(getErrorMessage(error, t('inventory:inventoryCounts.errors.entryFailed')))
     }
@@ -111,7 +152,7 @@ function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; act
 
   return (
     <form
-      className="flex gap-2"
+      className="flex items-start gap-2"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
@@ -119,18 +160,28 @@ function EntryForm({ line, actions, onEntered }: { line: InventoryCountLine; act
       }}
     >
       <Input
-        type="number"
-        inputMode="decimal"
-        min="0"
-        step="0.001"
+        ref={inputRef}
+        onKeyDown={scan.onKeyDown}
+        onBlur={scan.onBlur}
+        data-count-quantity
+        autoComplete="off"
+        {...quantityInputProps({ text: value, reason: field.reason, reasonId: field.reasonId })}
         className="min-h-11 w-28"
         value={value}
         onChange={(event) => setValue(event.target.value)}
         aria-label={t('inventory:inventoryCounts.detail.countedAria', { sku: line.sku, location: line.locationCode })}
       />
-      <Button type="submit" className="min-h-11" disabled={actions.isWriting}>
-        {t('inventory:inventoryCounts.detail.enter')}
-      </Button>
+      <div className="flex min-w-0 flex-col gap-1">
+        <Button
+          type="submit"
+          className="min-h-11"
+          disabled={actions.isWriting || Boolean(field.reason)}
+          aria-describedby={disabledReasonDescribedBy(field.reasonId, field.reason)}
+        >
+          {t('inventory:inventoryCounts.detail.enter')}
+        </Button>
+        <DisabledReason id={field.reasonId} reason={field.reason} />
+      </div>
     </form>
   )
 }
@@ -323,7 +374,7 @@ function StagingOrderMark({ line }: { line: Pick<InventoryCountLine, 'stagingOrd
 const lineCardClass = (active: boolean) => `space-y-3 rounded-md border p-3 ${active ? 'border-primary ring-2 ring-primary/40' : 'border-border'}`
 const activeAttr = (active: boolean) => (active ? 'true' : undefined)
 
-function LineCard({ line, actions, valued, active, onEntered, selection }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; onEntered: (lineId: string) => void; selection: RecountSelection }) {
+function LineCard({ line, actions, valued, active, flow, selection }: { line: InventoryCountLine; actions: LineActions; valued: boolean; active: boolean; flow: EntryFlow; selection: RecountSelection }) {
   const { t } = useTranslation('inventory')
   const moved = movedSinceOpen(line)
   return (
@@ -357,7 +408,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
       ) : null}
       {line.recountRequested ? (
         <p className="text-sm font-medium text-warning" data-testid="inventory-count-recount-badge">
-          {t('inventoryCounts.detail.recountBadge')}
+          {t(actions.count.status === 'POSTED' ? 'inventoryCounts.detail.recountSkippedBadge' : 'inventoryCounts.detail.recountBadge')}
         </p>
       ) : null}
       <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />
@@ -368,14 +419,14 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
           <RecountButton line={line} actions={actions} />
         </div>
       ) : null}
-      {actions.canEnter ? <EntryForm line={line} actions={actions} onEntered={onEntered} /> : null}
+      {actions.canEnter ? <EntryForm line={line} actions={actions} flow={flow} /> : null}
       <TrailToggle entries={line.entries} />
     </li>
   )
 }
 
 /** Scanner flow: Enter picks the single match (or the arrow-selected one) and focuses its quantity field. */
-function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<HTMLUListElement | null>) {
+function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<HTMLUListElement | null>, searchRef: RefObject<HTMLInputElement | null>) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const scannedId = useRef<string | null>(null)
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -390,9 +441,19 @@ function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<H
     if (event.key !== 'Enter') return
     event.preventDefault()
     const target = rows.length === 1 ? rows[0] : rows.find((row) => row.id === activeId)
-    const field = listRef.current?.querySelector<HTMLInputElement>(`[data-line-id="${target?.id}"] input[type="number"]`)
-    scannedId.current = field && target ? target.id : null
+    focusLine(target?.id)
+  }
+  /** False when the line is not on screen. */
+  const focusLine = (lineId: string | undefined) => {
+    const field = listRef.current?.querySelector<HTMLInputElement>(`[data-line-id="${lineId}"] input[data-count-quantity]`)
+    scannedId.current = field && lineId ? lineId : null
     field?.focus()
+    return !!field
+  }
+  /** A scan that names exactly one line on screen goes to its field, anything else to the search field. */
+  const focusScanned = (found: readonly InventoryCountLine[]) => {
+    if (found.length === 1 && focusLine(found[0].id)) return
+    searchRef.current?.focus()
   }
   /** True once, for the entry of the line the scan flow focused; entries made elsewhere in the list keep search, page and focus. */
   const consumeScan = (lineId: string) => {
@@ -400,7 +461,7 @@ function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<H
     scannedId.current = null
     return scanned
   }
-  return { activeId: rows.length > 1 ? activeId : null, resetActive: () => setActiveId(null), consumeScan, onKeyDown }
+  return { activeId: rows.length > 1 ? activeId : null, resetActive: () => setActiveId(null), consumeScan, focusScanned, onKeyDown }
 }
 
 const SORTS: readonly LineSort[] = ['default', 'value']
@@ -530,7 +591,7 @@ function LinesList({
   actions,
   valued,
   activeId,
-  onEntered,
+  flow,
   selection,
   emptyHint,
 }: {
@@ -539,7 +600,7 @@ function LinesList({
   actions: LineActions
   valued: boolean
   activeId: string | null
-  onEntered: (lineId: string) => void
+  flow: EntryFlow
   selection: RecountSelection
   emptyHint: ReactNode
 }) {
@@ -555,7 +616,7 @@ function LinesList({
   return (
     <ul ref={listRef} className="space-y-3">
       {rows.map((line) => (
-        <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === activeId} onEntered={onEntered} selection={selection} />
+        <LineCard key={line.id} line={line} actions={actions} valued={valued} active={line.id === activeId} flow={flow} selection={selection} />
       ))}
     </ul>
   )
@@ -570,6 +631,14 @@ function useSessionLineActions(actions: LineActions, countedAtInput: string): Li
     }),
     [actions, countedAt],
   )
+}
+
+/** The page of lines on screen. A held line (its entry is still open) stays although the filter no longer matches it. */
+function useVisibleLines(lines: readonly InventoryCountLine[], { search, filter, sort, page }: { search: string; filter: LineFilter; sort: LineSort; page: number }) {
+  const [heldId, setHeldId] = useState<string | null>(null)
+  const matching = useMemo(() => sortLines(linesWithHeld(lines, search, filter, heldId), sort), [lines, search, filter, sort, heldId])
+  const view = useMemo(() => pageOfLines(matching, page), [matching, page])
+  return { view, setHeldId }
 }
 
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
@@ -592,19 +661,33 @@ export function InventoryCountLines({
   const [countedAtInput, setCountedAtInput] = useState('')
   const sessionActions = useSessionLineActions(actions, countedAtInput)
   const valued = valuationApplies(status)
-  const matching = useMemo(() => sortLines(filterLines(lines, search, filter), sort), [lines, search, filter, sort])
-  const view = useMemo(() => pageOfLines(matching, page), [matching, page])
+  const { view, setHeldId } = useVisibleLines(lines, { search, filter, sort, page })
   usePublishRecountPaletteActions(view.rows, sessionActions)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  const scan = useScanSearch(view.rows, listRef)
+  const scan = useScanSearch(view.rows, listRef, searchRef)
   const selection = useRecountSelection(lines, status)
-  const backToSearch = (lineId: string) => {
-    if (!scan.consumeScan(lineId)) return
-    setSearch('')
+  const showSearch = (value: string) => {
+    setSearch(value)
     setPage(0)
     scan.resetActive()
+  }
+  const backToSearch = (lineId: string) => {
+    setHeldId(null)
+    if (!scan.consumeScan(lineId)) return
+    showSearch('')
     searchRef.current?.focus()
+  }
+  const moveToScan = (code: string) => {
+    // Rendered at once, so the position's field exists when it gets the focus.
+    flushSync(() => showSearch(code))
+    scan.focusScanned(findScannedLines(lines, code))
+  }
+  const entryFlow: EntryFlow = {
+    onSubmitting: setHeldId,
+    onEntered: backToSearch,
+    isKnownCode: (code) => findScannedLines(lines, code).length > 0,
+    moveToScan,
   }
   return (
     <div className="space-y-3">
@@ -614,11 +697,7 @@ export function InventoryCountLines({
       <LinesToolbar
         search={search}
         searchRef={searchRef}
-        onSearchChange={(value) => {
-          setSearch(value)
-          setPage(0)
-          scan.resetActive()
-        }}
+        onSearchChange={showSearch}
         onSearchKeyDown={scan.onKeyDown}
         filter={filter}
         onFilterChange={(next) => {
@@ -638,7 +717,7 @@ export function InventoryCountLines({
         actions={sessionActions}
         valued={valued}
         activeId={scan.activeId}
-        onEntered={backToSearch}
+        flow={entryFlow}
         selection={selection}
         emptyHint={<NotInCountPrompt search={search} lines={lines} canEnter={actions.canEnter} />}
       />

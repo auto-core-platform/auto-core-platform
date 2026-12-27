@@ -20,6 +20,7 @@ export type AccountingExportBlockerCode =
   | 'LEGACY_DOCUMENT_UNSUPPORTED'
   | 'UNSUPPORTED_EXPORT_TAX_MODE'
   | 'PASS_THROUGH_ACCOUNT_MISSING'
+  | 'NOVA_ACCOUNT_MISSING'
   | 'UNSUPPORTED_EXPORT_COUNTRY'
   | 'EXPORT_PROFILE_COUNTRY_MISMATCH'
   | 'ACCOUNTING_MAPPING_INCOMPLETE'
@@ -115,6 +116,8 @@ export type AccountingExportBookingRow = {
   taxRate: string;
   /** AUT-3330: set on rows of a tax-free or not taxable document; picks its Steuercode. */
   taxCase?: TaxFreeCase;
+  /** Buyer's VAT ID, set with `taxCase`; the RZL file carries it. */
+  customerVatId?: string;
   /** Purchase tax code (DOMESTIC, INTRA_COMMUNITY, ...); only set on purchase invoice rows. */
   taxCode?: string;
   gross: string;

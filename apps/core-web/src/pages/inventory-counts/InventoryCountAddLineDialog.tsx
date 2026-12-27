@@ -9,7 +9,7 @@ import { BinPicker } from '@/components/inventory/BinPicker'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
-import { parseQuantityText, quantityInputProps, useQuantityReason } from '@/components/inventory/quantity-field'
+import { localizedQuantityText, parseQuantityText, quantityInputProps, useQuantityReason } from '@/components/inventory/quantity-field'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -67,7 +67,7 @@ type DialogProps = { countId: string; open: boolean; onOpenChange: (open: boolea
 
 /** Adds a found item to a running count: item, bin and counted quantity in one step; the line is marked as a web addition. */
 export function InventoryCountAddLineDialog({ countId, open, onOpenChange, initialItem = null }: DialogProps) {
-  const { t } = useTranslation(['inventory', 'common'])
+  const { t, i18n } = useTranslation(['inventory', 'common'])
   const add = useAddInventoryCountLine(countId)
   const { data: locations = [] } = useLocations({ enabled: open })
   const bins = useMemo(() => locations.filter((location) => COUNTABLE_LOCATION_TYPES.includes(location.type)), [locations])
@@ -84,9 +84,10 @@ export function InventoryCountAddLineDialog({ countId, open, onOpenChange, initi
     onOpenChange(next)
   }
 
-  const quantityReason = useQuantityReason()(quantity, { unit: item?.unit, rule: 'nonNegative' })
+  const plainQuantity = localizedQuantityText(quantity, i18n.language)
+  const quantityReason = useQuantityReason()(plainQuantity, { unit: item?.unit, rule: 'nonNegative' })
   const submit = () => {
-    const parsed = quantityReason ? null : parseQuantityText(quantity)
+    const parsed = quantityReason ? null : parseQuantityText(plainQuantity)
     if (!item) return void toast.error(t('inventory:inventoryCounts.addLine.pickItem'))
     if (!locationId) return void toast.error(t('inventory:inventoryCounts.addLine.pickBinFirst'))
     if (parsed == null) return void toast.error(t('inventory:inventoryCounts.addLine.invalidQuantity'))

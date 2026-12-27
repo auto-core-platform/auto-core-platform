@@ -53,6 +53,7 @@ import type {
   listMarginRulesInputSchema,
   listPriceListsInputSchema,
 } from './mcp-tool-schemas.js';
+import { onlyVisibleCatalogItems } from '../inventory/catalog-item-lifecycle.js';
 
 type ListCatalogItemsInput = z.infer<typeof listCatalogItemsInputSchema>;
 type GetCatalogItemInput = z.infer<typeof getCatalogItemInputSchema>;
@@ -205,7 +206,7 @@ export class McpCatalogReadService {
     };
 
     const records = await this.prisma.catalogItem.findMany({
-      where,
+      where: onlyVisibleCatalogItems(tenantId, where),
       orderBy: [{ sku: 'asc' }, { id: 'asc' }],
       take: pageSize + 1,
       select: PART_LIST_SELECT,

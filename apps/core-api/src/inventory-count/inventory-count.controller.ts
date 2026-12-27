@@ -28,6 +28,7 @@ import {
   CancelInventoryCountDto,
   CompleteInventoryCountDto,
   CreateInventoryCountDto,
+  PostInventoryCountDto,
   RequestInventoryRecountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
@@ -35,10 +36,13 @@ import { InventoryCountListQueryDto } from './dto/inventory-count-list-query.dto
 import {
   InventoryCountCursorPageResponseDto,
   InventoryCountPostingPreviewDto,
+  InventoryCountPostResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
+import { InventoryCountProtocolDto } from './dto/inventory-count-protocol.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { InventoryCountCursorListService } from './inventory-count-cursor-list.service.js';
+import { InventoryCountProtocolService } from './inventory-count-protocol.service.js';
 import { InventoryCountService } from './inventory-count.service.js';
 import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 
@@ -50,6 +54,7 @@ export class InventoryCountController {
   constructor(
     private readonly service: InventoryCountService,
     private readonly cursorList: InventoryCountCursorListService,
+    private readonly protocols: InventoryCountProtocolService,
   ) {}
 
   @Get('capped-count')
@@ -186,14 +191,24 @@ export class InventoryCountController {
     return this.service.postingPreview(id);
   }
 
+  @Get(':id/protocol')
+  @ApiOperation({
+    summary:
+      'Protocol of a completed or posted stocktake; values only with the right to purchase prices',
+  })
+  @ApiOkResponse({ type: InventoryCountProtocolDto })
+  protocol(@Param('id') id: string) {
+    return this.protocols.protocol(id);
+  }
+
   @Post(':id/post')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Post differences as INVENTORY_COUNT adjustments, dated now',
   })
-  @ApiOkResponse({ type: InventoryCountResponseDto })
-  post(@Param('id') id: string) {
-    return this.service.post(id);
+  @ApiOkResponse({ type: InventoryCountPostResponseDto })
+  post(@Param('id') id: string, @Body() dto: PostInventoryCountDto) {
+    return this.service.post(id, dto);
   }
 
   @Post(':id/cancel')

@@ -29,6 +29,7 @@ vi.mock('@/api/useCreditMovements', () => ({
   useOffsetCredit: () => ({ mutate: send, isPending: false }),
   useReverseCreditMovement: () => ({ mutate: send, isPending: false }),
   useCreditOffsetCandidates: () => ({ data: [], isLoading: false, isError: false }),
+  useCreditPayoutOptions: () => ({ data: undefined }),
 }))
 vi.mock('@/api/usePurchaseInvoices', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -61,7 +62,12 @@ const cases: Case[] = [
   {
     name: 'credit payout',
     dialog: <PayoutCreditDialog invoiceId="inv-1" credit={140} open onOpenChange={vi.fn()} />,
-    fill: () => type(deFinance.settlement.credit.reference, 'Ref'),
+    fill: () => {
+      type(deFinance.settlement.credit.reference, 'Ref')
+      fireEvent.change(screen.getByLabelText(deFinance.settlement.credit.way, { exact: false }), {
+        target: { value: 'BANK_TRANSFER' },
+      })
+    },
     button: deFinance.settlement.credit.payoutSubmit,
   },
   {

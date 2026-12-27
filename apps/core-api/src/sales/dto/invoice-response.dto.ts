@@ -329,6 +329,13 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   })
   pass_through_total?: string;
 
+  @ApiPropertyOptional({
+    example: '1210.00',
+    description:
+      'NoVA (AUT-4555): part of the totals, in no VAT bucket and no revenue.',
+  })
+  nova_total?: string;
+
   @ApiPropertyOptional({ type: InvoicePaymentTermsDto, nullable: true })
   payment_terms?: InvoicePaymentTermsDto | null;
 

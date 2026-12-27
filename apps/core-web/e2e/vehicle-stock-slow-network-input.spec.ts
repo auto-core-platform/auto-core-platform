@@ -151,6 +151,7 @@ async function mockSaleContext(page: Page) {
       ledger_entries: [], purchases: [], sales: [], workshop_orders: [],
     }],
     [`/api/vehicle-stock/${VEHICLE_ID}/listing`, { price_display: { price_gross_eur: 24990 } }],
+    [`/api/vehicles/${VEHICLE_ID}/parties`, { data: [], suggested_bill_to: null }],
     [`/api/vehicles/${VEHICLE_ID}/notices`, { data: [], open_count: 0 }],
     ['/api/vehicles', { data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 } }],
     [`/api/customers/${buyer.id}`, { ...buyer, vehicles: [], workshop_orders: [] }],

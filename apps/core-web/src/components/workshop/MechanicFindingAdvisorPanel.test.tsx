@@ -50,7 +50,7 @@ describe('MechanicFindingAdvisorPanel', () => {
           {
             proposal_id: 'p1',
             trace_id: 't1',
-            status: 'PENDING',
+            status: 'APPROVED',
             workshop_task_id: 'task-1',
             finding_text: 'Bremsscheibe verschlissen',
             media: [{ id: 'm1', mime_type: 'image/jpeg', caption: null, read_url: 'https://storage.test/m1.jpg' }],
@@ -65,6 +65,16 @@ describe('MechanicFindingAdvisorPanel', () => {
 
     expect(await screen.findByText('Bremsscheibe verschlissen')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'image/jpeg öffnen' })).toHaveAttribute('href', 'https://storage.test/m1.jpg')
+  })
+
+  it('leaves open findings to the banner at the top of the order', async () => {
+    fetchWithAuth.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [{ ...finding([]), status: 'PENDING', finding_text: 'Noch offen' }, finding([])] }),
+    })
+    renderPanel()
+    await screen.findByText('Radlager hinten links hat Spiel')
+    expect(screen.queryByText('Noch offen')).not.toBeInTheDocument()
   })
 
   it('lists the proposed lines with quantity, price and net total', async () => {

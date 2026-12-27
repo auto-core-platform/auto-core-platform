@@ -124,6 +124,7 @@ async function openSale(page: Page) {
     }),
   );
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/vehicle-1/listing'), (route) => json(route, 200, {}));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/vehicle-1/parties'), (route) => route.fulfill({ json: { data: [], suggested_bill_to: null } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/vehicle-1/notices'), (route) =>
     json(route, 200, { data: [], open_count: 0 }),
   );

@@ -108,6 +108,7 @@ test.describe('Events that are not in the booking file on a phone (AUT-4527)', (
       notExported: {
         rows: [{ month: '2026-11', kind: 'STOCK_CORRECTION_NO_COST', count: 1, total: null, withoutCostCount: 1, mark: null }],
         items: [{ id: 'tx-1', date: '2026-11-15', reference: 'BRK-4711 Bremsscheibe vorne belüftet', party: null, quantity: '-2', amount: null, discount: null, href: '/inventory/i1/ledger?movement=tx-1' }],
+        controlSums: [{ month: '2026-11', iban: 'AT611904300234573201', received: '12600.00', exported: '8000.00', notExported: '4520.00', difference: '80.00' }],
       },
     });
     await page.goto('/finance/accounting-export-readiness?legalEntityId=le-1&dateFrom=2026-11-01&dateTo=2026-11-30');
@@ -124,10 +125,21 @@ test.describe('Events that are not in the booking file on a phone (AUT-4527)', (
         .poll(async () => Math.round((await button.boundingBox())?.height ?? 0), { message: `${name} target` })
         .toBeGreaterThanOrEqual(44);
     }
+    const sum = page.getByTestId('control-sum-2026-11.AT611904300234573201');
+    await expect(sum).toContainText('Summe passt nicht');
+    const wholeList = page.getByRole('button', { name: 'Gesamte Liste (CSV)' });
+    await expect
+      .poll(async () => Math.round((await wholeList.boundingBox())?.height ?? 0), { message: 'whole list target' })
+      .toBeGreaterThanOrEqual(44);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, 'horizontal overflow').toBeLessThanOrEqual(0);
     expect(errors, 'console errors').toEqual([]);
 
+    await sum.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await testInfo.attach('aut-4673-bank-control-total-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
     await card.scrollIntoViewIfNeeded();
     await testInfo.attach('accounting-export-not-exported-items-de-375', {
       body: await page.screenshot(),

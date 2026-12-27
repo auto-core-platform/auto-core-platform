@@ -189,6 +189,16 @@ describe('Parts purchase price visibility (AUT-3137 e2e)', () => {
 
     const kpis = await get(await kpiUrl(), sales).expect(200);
     expect(kpis.body).not.toHaveProperty('parts_turnover');
+
+    const protocol = await get(
+      `/api/inventory-counts/${countId}/protocol`,
+      sales,
+    ).expect(200);
+    expect(protocol.body).toMatchObject({
+      valuesVisible: false,
+      totals: null,
+    });
+    expect(protocol.body.lines[0].unitValue).toBeNull();
   });
 
   it('WHEN the owner reads the same THEN the purchase prices are there', async () => {
@@ -369,6 +379,12 @@ describe('Parts purchase price visibility (AUT-3137 e2e)', () => {
     });
     const granted = await get(`/api/inventory/${itemId}`, sales).expect(200);
     expect(granted.body.cost_price).toBe(33.5);
+    const protocol = await get(
+      `/api/inventory-counts/${countId}/protocol`,
+      sales,
+    ).expect(200);
+    expect(protocol.body.valuesVisible).toBe(true);
+    expect(protocol.body.lines[0].unitValue).toEqual(expect.any(String));
     await cleanupTestTenantGraph(prisma, other.tenantId);
   });
 });

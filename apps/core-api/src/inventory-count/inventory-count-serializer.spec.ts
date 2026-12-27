@@ -32,6 +32,7 @@ function build(user: {
         catalog_item: {
           sku: 'SKU-1',
           name: 'Item',
+          unit: 'l',
           ean: '4009026100071',
           oem_normalized: ['04E115561T'],
         },

@@ -269,6 +269,7 @@ export type PermissionId =
   | 'stock.cost.read'
   | 'stock.count'
   | 'stock.count.read'
+  | 'stock.count.value.read'
   | 'stock.history.read'
   | 'stock.item.create'
   | 'stock.item.update'

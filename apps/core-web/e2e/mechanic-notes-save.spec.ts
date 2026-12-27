@@ -2,6 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 
 const TASK_ID = '22222222-2222-2222-2222-222222222222'
 const NOTE = 'Bremsleitung angerostet'
@@ -11,7 +13,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 
 /** A small stand-in for the server: it keeps the notes and records which write arrived in which order. */
 async function mockServer(page: Page, taskStatus: 'IN_PROGRESS' | 'NOT_STARTED' = 'IN_PROGRESS') {
-  const server = { notes: '', writes: [] as string[], connectionLost: false, status: taskStatus as string }
+  const server = { notes: '', writes: [] as string[], connectionLost: false, offline: false, status: taskStatus as string }
   const task = () => ({
     taskId: TASK_ID,
     taskTitle: 'Bremsbeläge vorne erneuern',
@@ -45,6 +47,8 @@ async function mockServer(page: Page, taskStatus: 'IN_PROGRESS' | 'NOT_STARTED' 
   )
   await page.route(api(`/api/mechanic/tasks/${TASK_ID}`), (route) => route.fulfill(json(task())))
   await page.route(api(`/api/mechanic/tasks/${TASK_ID}/diagnostics`), (route) => {
+    // Route mocks also answer while the context is offline, so "offline" drops the request like the network would.
+    if (server.offline) return route.abort('internetdisconnected')
     if (server.connectionLost) return route.abort('connectionfailed')
     server.notes = (route.request().postDataJSON() as { mechanicNotes: string }).mechanicNotes
     server.writes.push('diagnostics')
@@ -52,11 +56,23 @@ async function mockServer(page: Page, taskStatus: 'IN_PROGRESS' | 'NOT_STARTED' 
   })
   for (const [action, status] of Object.entries({ complete: 'DONE', pause: 'WAITING_PARTS', switch: 'IN_PROGRESS' })) {
     await page.route(api(`/api/mechanic/tasks/${TASK_ID}/${action}`), (route) => {
+      if (server.offline) return route.abort('internetdisconnected')
       server.writes.push(action)
       server.status = status
       return route.fulfill(json(task()))
     })
   }
+  await page.route(api(`/api/mechanic/tasks/${TASK_ID}/media/uploads`), (route) => {
+    if (server.offline) return route.abort('internetdisconnected')
+    return route.fulfill(json({ uploadUrl: 'https://storage.test/upload', formFields: {}, storageKey: 'k', storageBucket: 'b' }))
+  })
+  await page.route('https://storage.test/upload', (route) =>
+    route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }),
+  )
+  await page.route(api(`/api/mechanic/tasks/${TASK_ID}/media`), (route) => {
+    server.writes.push('media')
+    return route.fulfill(json({ id: 'media-1' }))
+  })
   return server
 }
 
@@ -222,5 +238,44 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
     await expect(failed.getByRole('button', { name: state.retry })).toBeVisible()
     await failed.scrollIntoViewIfNeeded()
     await testInfo.attach('mechanic-notes-failed-en-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the network drops THEN the page says so, nothing hangs and note and photo follow later (AUT-3198)', async ({ page, context }, testInfo) => {
+    const server = await mockServer(page)
+    const field = await openTask(page)
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().includes('ERR_INTERNET_DISCONNECTED')) errors.push(message.text())
+    })
+
+    server.offline = true
+    await context.setOffline(true)
+
+    await expect(page.getByText(deCommon.shell.offlineTask)).toBeVisible({ timeout: 2000 })
+    await field.fill(NOTE)
+    await expect(page.getByText(texts.saveState.waiting)).toBeVisible()
+    await page.locator('input[capture="environment"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpeg') })
+    const waiting = page.getByText(texts.media.waiting_one.replace('{{count}}', '1'))
+    await expect(waiting).toBeVisible()
+
+    await page.getByRole('button', { name: texts.header.pause, exact: true }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: texts.pause.reasons.WAITING_PARTS }).click()
+
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: deErrors.generic.offline })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
+    await waiting.scrollIntoViewIfNeeded()
+    await testInfo.attach('mechanic-task-offline-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    server.offline = false
+    await context.setOffline(false)
+
+    await expect.poll(() => [...server.writes].sort()).toEqual(['diagnostics', 'media'])
+    await expect(page.getByText(deCommon.shell.offlineTask)).toHaveCount(0)
+    await expect(waiting).toHaveCount(0)
+    expect(server.notes).toBe(NOTE)
+    expect(errors).toEqual([])
   })
 })

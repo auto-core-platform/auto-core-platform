@@ -34,6 +34,7 @@ function line(overrides: Partial<InventoryCountLine> = {}): InventoryCountLine {
     catalogItemId: 'c1',
     sku: 'SKU-1',
     itemName: 'Filter',
+    unit: 'pcs',
     ean: null,
     oemNormalized: [],
     locationId: 'b1',
@@ -341,5 +342,11 @@ describe('uncountedStagedLines (AUT-3153)', () => {
       line({ id: 'tote-counted', countedQty: '2', hasStagedParts: true }),
     ]
     expect(uncountedStagedLines(lines).map((l) => l.id)).toEqual(['tote-open'])
+  })
+})
+
+describe('lineDifference for lines left out of posting (AUT-3152)', () => {
+  it('shows no difference for a line sent to a recount without a server figure', () => {
+    expect(lineDifference({ countedQty: '2', expectedQtySnapshot: '6', bookingDifference: null, recountRequested: true })).toBeNull()
   })
 })

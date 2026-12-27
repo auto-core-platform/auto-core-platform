@@ -99,3 +99,19 @@ describe('MediaSection file types (AUT-2611)', () => {
     expect(screen.getByText(types)).toBeInTheDocument()
   })
 })
+
+describe('MediaSection waiting files (AUT-3198)', () => {
+  it('says how many files wait for the connection and keeps the buttons usable', () => {
+    renderSection({ waitingCount: 1 })
+
+    expect(screen.getByRole('status')).toHaveTextContent('1 file waiting for connection')
+    expect(screen.getByRole('button', { name: 'Photo finding' })).toBeEnabled()
+  })
+
+  it('uses the German plural', async () => {
+    await changeUiLanguage('de')
+    renderSection({ waitingCount: 2 })
+
+    expect(screen.getByRole('status')).toHaveTextContent('2 Dateien warten auf Verbindung')
+  })
+})

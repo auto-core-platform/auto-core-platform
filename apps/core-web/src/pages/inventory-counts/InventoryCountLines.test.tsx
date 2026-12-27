@@ -32,7 +32,7 @@ function renderLines(lines: InventoryCountLine[]) {
           status="COMPLETED"
           filter="all"
           onFilterChange={vi.fn()}
-          actions={{ count: { id: 'count-1', status: 'COMPLETED', countNumber: 'IV-1' }, canEnter: false, canRequestRecount: false, isWriting: false, queued: [], onEnter: vi.fn(), onRequestRecount: vi.fn() }}
+          actions={{ count: { id: 'count-1', status: 'COMPLETED', countNumber: 'IV-1' }, canEnter: false, canRequestRecount: false, isWriting: false, isImplausible: () => false, queued: [], onEnter: vi.fn(), onRequestRecount: vi.fn() }}
         />
       </MemoryRouter>
     </QueryClientProvider>,

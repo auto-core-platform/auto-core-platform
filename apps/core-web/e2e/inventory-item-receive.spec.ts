@@ -11,6 +11,7 @@ import { trackErrors } from './utils/track-errors'
 
 const ITEM_ID = 'ca741728-ea90-55d8-a2e3-91ee29520c58'
 const BIN_ID = 'bin-demo-1'
+const DE_LABEL_PRINT = DE_INVENTORY.labels.print
 const DE_ENUMS_SHRINKAGE = 'Schwund/Diebstahl'
 
 test.describe('Inventory item detail — receive flow (mocked)', () => {
@@ -115,6 +116,67 @@ test.describe('Inventory item detail — receive flow (mocked)', () => {
 
     await expect(page.getByRole('cell', { name: DE_INVENTORY_TRANSACTION.PURCHASE_RECEIPT })).toBeVisible()
     await expect(page.getByRole('cell', { name: '+2' })).toBeVisible()
+  })
+
+  test.describe('at 375px', () => {
+    test.use({ viewport: { width: 375, height: 800 } })
+
+    test('AUT-3144: WHEN stock is received THEN the success message opens a label dialog with the booked quantity', async ({ page }, testInfo) => {
+      const name = 'Demo oil filter with a very long article name for passenger cars and light commercial vehicles, front axle, set of two'
+      const item = createMockInventoryItem({ id: ITEM_ID, sku: 'FILTER-DEMO-01', name })
+      const errors = trackErrors(page)
+      await mockLedgerSideRequests(page, item)
+      const answers: Array<[string, object]> = [
+        ['/api/auth/session', { user: { id: 'admin-user' }, tenant: { id: 'tenant-demo', name: 'Demo tenant' }, activeRole: 'ADMIN' }],
+        [`/api/inventory/${ITEM_ID}`, item],
+        [`/api/inventory/${ITEM_ID}/history`, inventoryHistoryPage([])],
+        [`/api/inventory/${ITEM_ID}/adjustment-valuation`, { unitCost: null, valueSource: 'AVG', canOverrideValue: false }],
+        ['/api/inventory/locations', [{ id: BIN_ID, name: 'Demo bin A1', code: 'BIN-A1', type: 'bin' }]],
+      ]
+      for (const [path, json] of answers) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json }))
+      }
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${ITEM_ID}/receive`), (route) =>
+        route.fulfill({ status: 204, body: '' }),
+      )
+      await page.goto(`/inventory/${ITEM_ID}/ledger?sku=${encodeURIComponent(item.sku)}`)
+
+      await page.getByRole('button', { name: DE_INVENTORY.actions.receive }).click()
+      await page.getByRole('combobox').click()
+      await page.getByRole('option', { name: 'BIN-A1 — Demo bin A1' }).click()
+      await page.getByRole('textbox', { name: DE_INVENTORY.dialogs.receiveStock.quantity }).fill('3')
+      await page.getByRole('button', { name: DE_INVENTORY.dialogs.receiveStock.submit, exact: true }).click()
+      await page.locator('[data-sonner-toast]').getByRole('button', { name: DE_LABEL_PRINT }).click()
+
+      const dialog = page.getByRole('dialog', { name: DE_LABEL_PRINT })
+      await expect(dialog.getByRole('textbox')).toHaveValue('3')
+      await expect(dialog.getByRole('combobox')).toContainText('BIN-A1')
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await testInfo.attach('inventory-part-label-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+      // On paper only the labels remain: one A6 page per label, with a barcode.
+      await page.emulateMedia({ media: 'print' })
+      await expect(dialog).toBeHidden()
+      const labels = page.locator('.stock-label')
+      await expect(labels).toHaveCount(3)
+      // Nothing is cut off: the barcode is the last line of a label with hidden overflow.
+      expect(await labels.evaluateAll((all) => all.map((label) => label.scrollHeight - label.clientHeight))).toEqual([0, 0, 0])
+      const barcode = page.locator('.stock-label svg').first()
+      await expect(barcode).toBeVisible()
+      await expect.poll(async () => Math.round((await barcode.boundingBox())?.width ?? 0)).toBeGreaterThan(300)
+      await testInfo.attach('inventory-part-label-print-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+      // One page per label, 105 x 148 mm = 298 x 420 pt.
+      const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+      expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(3)
+      const boxes = [...pdf.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/g)]
+      expect(boxes.length).toBeGreaterThan(0)
+      for (const [, width, height] of boxes) {
+        expect(Math.abs(Number(width) - 298)).toBeLessThanOrEqual(1)
+        expect(Math.abs(Number(height) - 420)).toBeLessThanOrEqual(1)
+      }
+      expect(errors).toEqual([])
+    })
   })
 })
 

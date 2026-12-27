@@ -222,6 +222,7 @@ export class VehiclePersistenceService {
     customerId: string | null;
     today: string;
     ownerValidFrom?: string;
+    keepPartyIds?: string[];
     resolveCustomFields?: ResolveCustomFields;
     expectedWhere?: Prisma.VehicleWhereInput;
   }): Promise<number> {
@@ -258,6 +259,7 @@ export class VehiclePersistenceService {
           customerId,
           VehicleRecordSource.MANUAL,
           input.ownerValidFrom,
+          input.keepPartyIds,
         );
       }
       return count;
@@ -452,7 +454,17 @@ export class VehiclePersistenceService {
   }
 
   /** Customers with a phone consent ledger entry for the Pickerl/service purposes. */
-  async findPhoneConsentCandidateIds(tenantId: string): Promise<string[]> {
+  async findPhoneConsentCandidateVehicles(tenantId: string) {
+    const customerIds = await this.findPhoneConsentCandidateIds(tenantId);
+    return this.prisma.vehicle.findMany({
+      where: { tenant_id: tenantId, customer_id: { in: customerIds } },
+      select: { id: true, customer_id: true, site_id: true },
+    });
+  }
+
+  private async findPhoneConsentCandidateIds(
+    tenantId: string,
+  ): Promise<string[]> {
     const rows = await this.prisma.customerConsent.findMany({
       where: {
         tenant_id: tenantId,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -25,7 +25,7 @@ import { OtherBrandDialog } from '@/features/vendor-brand/OtherBrandDialog'
 import { useOtherBrandConfirm } from '@/features/vendor-brand/use-other-brand-confirm'
 import type { StartShortageTransfer } from './use-shortage-transfer'
 import { blockingShortages, isOrderable, parseUnitCost, type VendorChoice } from './shortage-groups'
-import type { RegisterShortageOrder } from './use-shortage-reserve'
+import { useCardOrderPalette, type RegisterShortageOrder } from './use-shortage-reserve'
 import type { ShortageSelection } from './use-shortage-selection'
 
 function JobSummary({ shortage }: { shortage: PartsShortage }) {
@@ -123,19 +123,6 @@ type CardProps = {
   onTransfer: StartShortageTransfer
   onOrderReady: RegisterShortageOrder
   onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
-}
-
-/** Offers the card's order in Cmd+K while its button is enabled (ADR-0036). */
-function useCardOrderPalette(onOrderReady: RegisterShortageOrder, cardId: string, label: string, enabled: boolean, submit: () => void) {
-  const submitRef = useRef(submit)
-  useEffect(() => {
-    submitRef.current = submit
-  })
-  useEffect(() => {
-    if (!enabled) return
-    onOrderReady(cardId, { label, run: () => submitRef.current() })
-    return () => onOrderReady(cardId, null)
-  }, [cardId, enabled, label, onOrderReady])
 }
 
 function useCardOrder({ shortages, vendor, onVendorChange, selection, drafts, onAlreadyOrdered }: CardProps) {

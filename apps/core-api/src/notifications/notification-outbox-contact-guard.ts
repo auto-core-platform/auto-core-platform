@@ -8,6 +8,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
+import { eventsForPresentContact } from '../customer-consent/consent-contact.js';
 import {
   canContact,
   type ContactPermissionReason,
@@ -136,6 +137,8 @@ export async function evaluateOutboxContactPermission(
       contact_email_ok: true,
       legacy_restricted_at: true,
       custom_fields: true,
+      email: true,
+      phone: true,
     },
   });
   if (!customer) {
@@ -166,13 +169,14 @@ export async function evaluateOutboxContactPermission(
       text_version: true,
       text_snapshot: true,
       evidence: true,
+      contact_point: { select: { encrypted_address: true } },
     },
   });
 
   const decision = canContact({
     purpose,
     channel,
-    events: mapLedgerRows(events),
+    events: mapLedgerRows(eventsForPresentContact(events, customer)),
     processingRestricted: state != null && state.processing_status !== 'ACTIVE',
     legacyRestricted: customer.legacy_restricted_at != null,
     ...readMarketingContactFlags(customer.custom_fields),

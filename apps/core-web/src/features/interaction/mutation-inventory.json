@@ -605,6 +605,12 @@
       "serverConfirmedReason": "Consent grants are append-only legal records; the server takes wording and version from the published template and writes all of them or none."
     },
     {
+      "operationId": "customer.consent.confirm-new-address",
+      "owningHook": "useConfirmNewAddressConsent",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server carries the earlier grants over to the new address or number as append-only legal records, only for the companies and purposes it finds affected."
+    },
+    {
       "operationId": "vehicle.party.add",
       "owningHook": "useAddVehicleParty",
       "classification": "server-confirmed",
@@ -615,6 +621,12 @@
       "owningHook": "useSetVehiclePayer",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server ends the running payer party and starts the new one under a lock on the vehicle."
+    },
+    {
+      "operationId": "vehicle.oldPayers.end",
+      "owningHook": "useEndOldPayers",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Ends the payers of several cars at once; the server picks the end day from the owner period and writes it."
     },
     {
       "operationId": "vehicle.party.end",
@@ -773,6 +785,20 @@
       "owningHook": "useCreateVehicleSaleInternalOrder",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Creating the internal order reserves stock (contested resource), assigns the order number and blocks the car."
+    },
+    {
+      "operationId": "vehicle-stock.sale.nova-line",
+      "owningHook": "useSaveVehicleSaleNova",
+      "sourceFile": "api/vehicle-sale-nova.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server calculates the NoVA and checks the sale, the site and a paid NoVA status."
+    },
+    {
+      "operationId": "vehicle-stock.sale.nova-confirm",
+      "owningHook": "useConfirmVehicleSaleNova",
+      "sourceFile": "api/vehicle-sale-nova.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming the amount unblocks the invoice; the server compares it with the stored basis."
     },
     {
       "operationId": "tax-case.set",
@@ -2311,6 +2337,48 @@
       "serverConfirmedReason": "Books money on the car cost ledger exactly once; nothing is shown as booked before the server confirms it."
     },
     {
+      "operationId": "register.cashBook.movement",
+      "owningHook": "useBookCashMovement",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A till movement is money and is signed by the TSE; the server checks the cash balance, the limit and the second person before anything exists."
+    },
+    {
+      "operationId": "register.cashBook.oldDocument",
+      "owningHook": "useBookOldDocument",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Money for an old-system invoice is signed and numbered by the server, which also checks earlier bookings of the number."
+    },
+    {
+      "operationId": "register.cashBook.safe",
+      "owningHook": "useBookSafe",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The safe balance and a count difference are computed and checked on the server."
+    },
+    {
+      "operationId": "register.cashBook.correct",
+      "owningHook": "useCorrectCashEntry",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A signed counter entry reverses money. The server checks role, state and that there is no earlier correction."
+    },
+    {
+      "operationId": "register.cashBook.requestApproval",
+      "owningHook": "useRequestExpenseClearance",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows the limit and records the request for the second person."
+    },
+    {
+      "operationId": "register.cashBook.confirmApproval",
+      "owningHook": "useConfirmCashApproval",
+      "sourceFile": "api/cash-book.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A second person confirms; the server checks that it is not the requester."
+    },
+    {
       "operationId": "hr.leave.sickInterruption",
       "owningHook": "useCreateSickInterruption",
       "sourceFile": "api/hr.ts",
@@ -2351,6 +2419,13 @@
       "sourceFile": "api/hr-leave-year-end.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server refuses a second undo and restores the minutes in the same transaction."
+    },
+    {
+      "operationId": "inventory.item.changeLifecycle",
+      "owningHook": "useChangeInventoryLifecycle",
+      "sourceFile": "api/inventory-lifecycle.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deactivate, reactivate and delete change what may be ordered or remove the part; the server may refuse a delete because of bookings or orders."
     },
     {
       "operationId": "finance.dunning.approve",

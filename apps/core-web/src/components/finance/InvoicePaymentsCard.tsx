@@ -29,7 +29,10 @@ function paymentSourceLabel(item: BankPaymentHistoryItem, t: TFunction<'finance'
   if (item.deposit) return t('settlement.payments.sourceDeposit')
   if (item.method === 'CASH') return t('settlement.methodCash')
   if (item.method === 'CARD') return t('settlement.methodCard')
-  if (item.method === 'CREDIT_REFUND') return t('settlement.credit.sourcePayout')
+  if (item.method === 'CREDIT_REFUND') {
+    const way = item.payoutWay ? t(`settlement.credit.ways.${item.payoutWay as 'CASH'}`) : t('settlement.credit.wayNotRecorded')
+    return `${t('settlement.credit.sourcePayout')} (${way})`
+  }
   if (item.method === 'CREDIT_OFFSET') return t('settlement.credit.sourceOffset')
   if (item.method === 'TRADE_IN_OFFSET') return t('settlement.payments.sourceTradeIn')
   if (item.method === 'PURCHASE_OFFSET') return t('settlement.payments.sourcePurchaseOffset')
@@ -94,6 +97,7 @@ function rowReversal(item: BankPaymentHistoryItem, reverse: ReverseHandlers) {
     const open = reverse.external
     return open && { testId: 'reverse-settlement', actionId: ENTITY_ACTION_IDS.invoiceReverseSettlement, run: () => open(item.id) }
   }
+  if (item.viaRegister) return undefined
   const open = reverse.manual
   if (!open || !item.manual || item.status === 'REVERSED') return undefined
   return {

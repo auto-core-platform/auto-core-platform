@@ -21,3 +21,21 @@ export function NovaUnknownHint({
     <p role="status" className="text-sm text-warning">{t('nova.unknownSaleHint')}</p>
   )
 }
+
+/** AUT-4555: a new car is usually sold with NoVA. A hint only; the sale can be issued without it. */
+export function NovaMissingHint({
+  vehicle,
+  sale,
+  isDraft,
+}: {
+  vehicle: { inventory_role?: string } | undefined
+  sale: { lines?: ReadonlyArray<{ line_type: string }> } | undefined
+  isDraft: boolean
+}) {
+  const { t } = useTranslation('vehicleStock')
+  if (!isDraft || vehicle?.inventory_role !== 'NEW' || !sale) return null
+  if (sale.lines?.some((line) => line.line_type === 'NOVA')) return null
+  return (
+    <p role="status" className="text-sm text-warning">{t('sale.nova.missingHint')}</p>
+  )
+}

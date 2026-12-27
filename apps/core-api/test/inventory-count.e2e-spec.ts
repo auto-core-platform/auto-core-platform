@@ -26,6 +26,7 @@ import {
   runWithTenantContext,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import type { InventoryCountProtocolDto } from '../src/inventory-count/dto/inventory-count-protocol.dto.js';
 
 function isoDaysFromNow(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -274,6 +275,113 @@ describe('Inventory count (e2e)', () => {
     await teardownTestApp(app, prisma);
   });
 
+  async function protocol(
+    id: string,
+    authorization = `Bearer ${adminToken}`,
+    expected = 200,
+  ) {
+    const res = await http()
+      .get(`/api/inventory-counts/${id}/protocol`)
+      .set('Authorization', authorization)
+      .expect(expected);
+    return res.body as InventoryCountProtocolDto;
+  }
+
+  it('AUT-3164: the posted protocol names head, persons and values, and stays the same after later receipts', async () => {
+    const completed = await countedAndCompleted(8);
+    await act(completed.id, 'post', 200);
+
+    const posted = await protocol(completed.id);
+
+    expect(posted).toMatchObject({
+      countNumber: completed.countNumber,
+      status: 'POSTED',
+      valuation: 'FIXED',
+      completedByName: 'Count Admin',
+      postedByName: 'Count Admin',
+      counterNames: ['Count Admin'],
+      totals: { stockValue: '36.00', balanceValue: '-9.00' },
+    });
+    expect(posted.companyName).toBeTruthy();
+    expect(posted.siteName).toBeTruthy();
+    expect(posted.lines[0]).toMatchObject({
+      unit: 'pcs',
+      unitValue: '4.5',
+      stockValue: '36.00',
+      countKind: 'COUNTED',
+    });
+    const stored = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).inventoryCountItemValue.findFirstOrThrow({
+      where: { count_id: completed.id },
+    });
+    expect(stored.unit_value.toString()).toBe('4.5');
+
+    await createTenantAwarePrisma(prisma, tenantId).catalogItem.update({
+      where: { id: itemId },
+      data: { cost_price: 9 },
+    });
+    await receive(5);
+
+    expect((await protocol(completed.id)).totals).toEqual(posted.totals);
+  });
+
+  it('AUT-3164: an assumed 0 and a recount that was never entered are marked', async () => {
+    const opened = await countWithOneUncountedLine();
+    await http()
+      .post(`/api/inventory-counts/${opened.id}/complete`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ uncountedAsZero: true })
+      .expect(200);
+    await recount(opened.id, [opened.lines[0].id]);
+    await act(opened.id, 'complete', 200);
+
+    const body = await protocol(opened.id);
+
+    expect(body.valuation).toBe('PROVISIONAL');
+    expect(body.lines.map((line) => [line.countKind, line.recount])).toEqual([
+      ['COUNTED', 'MISSING'],
+      ['ASSUMED_ZERO', 'NONE'],
+    ]);
+    expect(body.lines[1].countedByName).toBeNull();
+    expect(body).toMatchObject({
+      assumedZeroCount: 1,
+      recountMissingCount: 1,
+    });
+  });
+
+  it('AUT-3164: accounting reads the values, sales gets none, TECH gets nothing', async () => {
+    const completed = await countedAndCompleted(8);
+    await act(completed.id, 'post', 200);
+
+    const accounting = await memberBearer(TenantMemberRole.ACCOUNTING);
+    expect((await protocol(completed.id, accounting)).totals).toMatchObject({
+      stockValue: '36.00',
+    });
+
+    const sales = await memberBearer(TenantMemberRole.SALES);
+    const redacted = await protocol(completed.id, sales);
+    expect(redacted.valuesVisible).toBe(false);
+    expect(redacted.totals).toBeNull();
+    expect(redacted.lines[0]).toMatchObject({
+      countedQty: '8',
+      unitValue: null,
+      stockValue: null,
+      differenceValue: null,
+    });
+
+    const tech = await memberBearer(TenantMemberRole.TECH);
+    await protocol(completed.id, tech, 403);
+  });
+
+  it('AUT-3164: a count that is not completed has no protocol', async () => {
+    await receive(10);
+    const created = await createCount();
+
+    await protocol(created.id, `Bearer ${adminToken}`, 409);
+  });
+
   it('scenario 1: expected 10, entry 8, nothing moves, posting writes -2 with reason INVENTORY_COUNT', async () => {
     const completed = await countedAndCompleted(8);
 
@@ -434,6 +542,8 @@ describe('Inventory count (e2e)', () => {
       shortageCount: 0,
       shortageValue: '0',
       alreadyBooked: [],
+      blocked: [],
+      blockedValue: '0',
       topDeviations: [],
     });
 
@@ -467,6 +577,8 @@ describe('Inventory count (e2e)', () => {
       shortageCount: 1,
       shortageValue: '-18',
       alreadyBooked: [],
+      blocked: [],
+      blockedValue: '0',
       topDeviations: [
         { lineId: opened.lines[0].id, difference: '-4', value: '-18' },
       ],
@@ -527,6 +639,147 @@ describe('Inventory count (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect((detail.body as CountBody).status).toBe('COMPLETED');
+  });
+
+  /** One bookable bin line (10 on hand, counted 8) and one tote line blocked by 2 staged parts. */
+  async function completedCountWithBlockedToteLine() {
+    const seeded = await seedStagedOrderInTote(
+      'WO-2026-0072',
+      'VIE-TOTE-03',
+      2,
+    );
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const toteLine = opened.lines.find(
+      (line) => line.locationCode === 'VIE-TOTE-03',
+    )!;
+    const binLine = opened.lines.find((line) => line.id !== toteLine.id)!;
+    await enter(created.id, toteLine.id, 0);
+    await enter(created.id, binLine.id, 8);
+    await act(created.id, 'complete', 200);
+    return { ...seeded, countId: created.id, toteLine, binLine };
+  }
+
+  it('AUT-3152: the preview names the blocked line with the order holding it and leaves it out of the sums', async () => {
+    const { countId, toteLine, order } =
+      await completedCountWithBlockedToteLine();
+
+    const res = await preview(countId, 200);
+
+    expect(res.body.positionCount).toBe(1);
+    expect(res.body.blockedValue).not.toBe('0');
+    expect(res.body.blocked).toEqual([
+      {
+        lineId: toteLine.id,
+        sku: 'COUNT-PART-001',
+        locationCode: 'VIE-TOTE-03',
+        reservedQuantity: '2',
+        quantityAfterPosting: '0',
+        orders: [
+          {
+            kind: 'WORKSHOP',
+            orderId: order.id,
+            orderNumber: 'WO-2026-0072',
+            quantity: '2',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('AUT-3152: posting with the blocked line books the rest and moves the blocked line into a new count', async () => {
+    const { countId, toteLine, binLine } =
+      await completedCountWithBlockedToteLine();
+
+    const res = await http()
+      .post(`/api/inventory-counts/${countId}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ recountLineIds: [toteLine.id] })
+      .expect(200);
+
+    const posted = res.body as CountBody & {
+      recountCount: { id: string; countNumber: string };
+    };
+    expect(posted.status).toBe('POSTED');
+    const rows = await countAdjustments();
+    expect(rows.map((row) => row.quantity.toString())).toEqual(['-2']);
+    const lines = new Map(posted.lines.map((line) => [line.id, line]));
+    expect(lines.get(binLine.id)?.bookingDifference).toBe('-2');
+    expect(lines.get(toteLine.id)?.bookingDifference).toBeNull();
+
+    const followUp = await http()
+      .get(`/api/inventory-counts/${posted.recountCount.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(followUp.body).toMatchObject({
+      countNumber: posted.recountCount.countNumber,
+      status: 'COUNTING',
+      lines: [
+        {
+          locationCode: 'VIE-TOTE-03',
+          countedQty: null,
+          recountRequested: true,
+        },
+      ],
+    });
+  });
+
+  it('AUT-3152: a reservation on the bin lists its workshop order, and posting without the line stays refused', async () => {
+    const { order, lineItem } = await seedStagedOrderInTote(
+      'WO-2026-0073',
+      'VIE-TOTE-04',
+      1,
+    );
+    await receive(10);
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    const binLine = opened.lines.find(
+      (line) => line.locationCode === 'BIN-COUNT-1',
+    )!;
+    const toteLine = opened.lines.find((line) => line.id !== binLine.id)!;
+    await enter(created.id, binLine.id, 2);
+    await enter(created.id, toteLine.id, 1);
+    const completed = await act(created.id, 'complete', 200);
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    await tenantPrisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: lineItem.id,
+        quantity: 4,
+        kind: PartsReservationKind.ON_HAND,
+        status: PartsReservationStatus.OPEN,
+        location_id: binId,
+      },
+    });
+    await tenantPrisma.inventoryStock.updateMany({
+      where: { catalog_item_id: itemId, location_id: binId },
+      data: { quantity_reserved: 4 },
+    });
+
+    const res = await preview(completed.id, 200);
+
+    expect(res.body.blocked).toEqual([
+      expect.objectContaining({
+        lineId: binLine.id,
+        reservedQuantity: '4',
+        quantityAfterPosting: '2',
+        orders: [
+          {
+            kind: 'WORKSHOP',
+            orderId: order.id,
+            orderNumber: 'WO-2026-0073',
+            quantity: '4',
+          },
+        ],
+      }),
+    ]);
+    await http()
+      .post(`/api/inventory-counts/${completed.id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ recountLineIds: [randomUUID()] })
+      .expect(422);
+    expect(await countAdjustments()).toHaveLength(0);
   });
 
   async function setFourEyes(enabled: boolean): Promise<void> {
@@ -1395,7 +1648,7 @@ describe('Inventory count (e2e)', () => {
       .expect(400);
   });
 
-  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post and preview', async () => {
+  it('answers 404 and changes nothing for a count of another site on open, cancel, complete, post, preview and protocol', async () => {
     const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
     const mainSite = await tenantPrisma.site.findFirstOrThrow({
       where: { id: siteId },
@@ -1432,6 +1685,7 @@ describe('Inventory count (e2e)', () => {
     await act(foreign[1].id, 'complete', 404);
     await act(foreign[2].id, 'post', 404);
     await preview(foreign[2].id, 404);
+    await protocol(foreign[2].id, `Bearer ${adminToken}`, 404);
 
     const after = await tenantPrisma.inventoryCount.findMany({
       where: { site_id: otherSite.id },

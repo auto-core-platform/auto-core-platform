@@ -12,6 +12,7 @@ export type TyreSettingsDraft = {
   /** Net fee per season in euros as typed; empty = no fee. */
   storageFee: string
   storageFeeDescription: string
+  storageFeeGraceWeeks: string
 }
 
 export type TyreSettingsNumberField =
@@ -21,6 +22,7 @@ export type TyreSettingsNumberField =
   | 'winterSwapMonth'
   | 'winterSwapDay'
   | 'dueForSwapDays'
+  | 'storageFeeGraceWeeks'
 
 export const TYRE_SETTINGS_RANGES: Record<TyreSettingsNumberField, readonly [number, number]> = {
   prepareLeadWorkingDays: [1, 10],
@@ -29,6 +31,7 @@ export const TYRE_SETTINGS_RANGES: Record<TyreSettingsNumberField, readonly [num
   winterSwapMonth: [1, 12],
   winterSwapDay: [1, 31],
   dueForSwapDays: [1, 180],
+  storageFeeGraceWeeks: [0, 26],
 }
 
 export function toTyreSettingsDraft(settings: TyreStorageSettings): TyreSettingsDraft {
@@ -43,6 +46,7 @@ export function toTyreSettingsDraft(settings: TyreStorageSettings): TyreSettings
     dueForSwapDays: String(settings.dueForSwapDays),
     storageFee: settings.storageFeeCents == null ? '' : formatFeeInput(settings.storageFeeCents),
     storageFeeDescription: settings.storageFeeDescription ?? '',
+    storageFeeGraceWeeks: String(settings.storageFeeGraceWeeks),
   }
 }
 
@@ -112,5 +116,6 @@ export function buildTyreSettingsPayload(draft: TyreSettingsDraft): UpdateTyreSt
     dueForSwapDays: Number(draft.dueForSwapDays),
     storageFeeCents: parseStorageFeeCents(draft.storageFee) ?? null,
     storageFeeDescription: draft.storageFeeDescription.trim() || null,
+    storageFeeGraceWeeks: Number(draft.storageFeeGraceWeeks),
   }
 }

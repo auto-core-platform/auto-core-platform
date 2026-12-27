@@ -25,8 +25,10 @@ export function usePartSuggestions(search: string, vendorId: string | undefined,
     { search, pageSize: OTHER_BRAND_PAGE_SIZE, notVendorId: vendorId },
     { enabled: enabled && restricted },
   );
-  const own = (inventory?.data ?? []) as InventoryItem[];
-  const other = ((restricted ? otherInventory?.data : undefined) ?? []) as InventoryItem[];
+  // Deactivated parts with stock stay sellable but cannot be ordered (AUT-3143).
+  const orderable = (items: InventoryItem[]) => items.filter((item) => !item.inactive);
+  const own = orderable((inventory?.data ?? []) as InventoryItem[]);
+  const other = orderable(((restricted ? otherInventory?.data : undefined) ?? []) as InventoryItem[]);
   // One price request for both groups.
   const { parts } = usePartsWithCosts("order", [...own, ...other]);
   const ownIds = new Set(own.map((item) => item.id));

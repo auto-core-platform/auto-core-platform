@@ -11,6 +11,7 @@ import { InstallAppButton } from '@/components/pwa/InstallAppButton'
 import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { Toaster } from '@/components/ui/sonner'
 import { ActiveSiteOutlet } from './ActiveSiteGate'
+import { MechanicOfflineNotice } from './MechanicOfflineNotice'
 import { RealtimeDashboardSyncProvider } from '@/features/realtime/RealtimeDashboardSyncProvider'
 import { MechanicArrivalNotices } from '@/features/mechanic-notices/MechanicArrivalNotices'
 import { useFocusRescue } from '@/lib/focus-rescue'
@@ -45,31 +46,34 @@ function MechanicShellFrame({ activeTenant, userEmail, onSignOut, children }: Me
   return (
     <div className="min-h-screen bg-muted/50">
       <NewVersionAvailableBanner />
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border bg-card pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 shadow-sm">
-        <div className="flex min-w-0 items-center gap-x-2 sm:gap-x-3">
-          <span className="font-semibold tracking-tight text-foreground">ACP</span>
-          {activeTenant ? (
-            <span className="min-w-0 max-w-[10rem] truncate rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-              {activeTenant.name}
+      <header className="sticky top-0 z-30 border-b border-border bg-card pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[calc(0.75rem+env(safe-area-inset-top,0px))] pb-3 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-x-2 sm:gap-x-3">
+            <span className="font-semibold tracking-tight text-foreground">ACP</span>
+            {activeTenant ? (
+              <span className="min-w-0 max-w-[10rem] truncate rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                {activeTenant.name}
+              </span>
+            ) : null}
+            <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {t('shell.mechanicBadge')}
             </span>
-          ) : null}
-          <span className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t('shell.mechanicBadge')}
-          </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <InstallAppButton />
+            {userEmail ? (
+              <span className="hidden max-w-[160px] truncate text-xs text-muted-foreground sm:block">{userEmail}</span>
+            ) : null}
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="min-h-11 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 active:bg-muted"
+            >
+              {t('profile.signOut')}
+            </button>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <InstallAppButton />
-          {userEmail ? (
-            <span className="hidden max-w-[160px] truncate text-xs text-muted-foreground sm:block">{userEmail}</span>
-          ) : null}
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="min-h-11 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 active:bg-muted"
-          >
-            {t('profile.signOut')}
-          </button>
-        </div>
+        <MechanicOfflineNotice />
       </header>
       <main id="main-content" tabIndex={-1} className="pb-[var(--phone-nav-h)] focus:outline-none">
         <GlobalErrorBoundary>

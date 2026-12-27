@@ -17,6 +17,8 @@ import type {
   InvoiceSnapshotV2TaxBucket,
 } from './invoice-snapshot-v2.js';
 
+import type { NovaDetails } from './invoice-nova.js';
+
 export type InvoiceSnapshot = {
   id: string;
   invoice_number: string | null;
@@ -84,6 +86,8 @@ export type InvoiceSnapshot = {
     is_fixed_price?: boolean;
     unit?: string;
     part_number?: string;
+    /** AUT-4555: NoVA lines only. */
+    nova_details?: NovaDetails;
   }>;
 
   snapshot_created_at: string;
@@ -102,6 +106,8 @@ export type InvoiceSnapshot = {
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   /** AUT-4550: money paid for the customer, shown apart from the VAT table. */
   pass_through_total?: string;
+  /** AUT-4555: NoVA, shown apart from the VAT table. */
+  nova_total?: string;
   document_kind?: 'INVOICE' | 'CREDIT_NOTE';
   credit_title?:
     | 'Stornorechnung'

@@ -550,7 +550,9 @@
     "inactive": "Inactive",
     "deleteTitle": "Delete location?",
     "deleteAction": "Delete",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "printLabel": "Print label",
+    "printAria": "Print label for {{name}} ({{code}})"
   },
   "marginRules": {
     "createButton": "Margin rule",
@@ -2344,26 +2346,6 @@
         "steuercode10": "Steuercode 10%",
         "enabledTitle": "RZL export enabled",
         "notReleased": "Not released in this environment.",
-        "draft": {
-          "text": "Draft format. Please agree it with your tax advisor before the first import.",
-          "columnsAria": "File columns",
-          "columnsTitle": "File columns (ACP draft, not the official RZL format)",
-          "columns": {
-            "recordType": "SATZART: always “B” (booking)",
-            "bookingType": "BUCHUNGSART: AR invoice, AG credit note",
-            "documentDate": "BELEGDATUM: DD.MM.YYYY",
-            "documentNumber": "BELEGNUMMER: document number",
-            "debitCredit": "SOLL_HABEN: S invoice, H credit note",
-            "amount": "BETRAG: gross, decimal comma, unsigned",
-            "account": "KONTO: collective debtor account",
-            "counterAccount": "GEGENKONTO: revenue account of the line",
-            "taxCode": "STEUERCODE: from the profile (20 / 13 / 10%)",
-            "bookingText": "BUCHUNGSTEXT: 60 characters at most",
-            "openItemNumber": "OP_BELEGNUMMER: invoice, original for a credit note",
-            "openItemMode": "OP_MODUS: E opened, M reduced",
-            "costCenter": "KOSTENSTELLE: always empty"
-          }
-        },
         "taxCaseSteuercodes": {
           "icSupply": "Tax code intra-EU supply",
           "reverseCharge": "Tax code reverse charge",
@@ -2426,7 +2408,8 @@
         "info": "An account without automatic VAT for rounding differences. Without it, affected documents are blocked from export. RZL and BMD also need the tax code without VAT.",
         "accountLabel": "Rounding account",
         "steuercodeLabel": "Tax code without VAT",
-        "passThroughLabel": "Account for money paid for buyers"
+        "passThroughLabel": "Account for money paid for buyers",
+        "novaLabel": "NoVA account"
       },
       "vehicleAccounts": {
         "title": "Vehicle accounts",
@@ -2653,7 +2636,8 @@
       "sites": "Open Sites settings",
       "default": "Open settings",
       "roundingAccount": "Set rounding account",
-      "passThroughAccount": "Enter the account for money paid for buyers"
+      "passThroughAccount": "Enter the account for money paid for buyers",
+      "novaAccount": "Enter the NoVA account"
     },
     "forbidden": "Export scope is incomplete for your account. No document totals are shown. Review site memberships and legal entity access with an administrator.",
     "preview": {
@@ -3068,6 +3052,8 @@
         "purchase": "Price {{value}}",
         "net": "Net value {{value}}",
         "withoutPrice": "{{value}} without price",
+        "endedParties_one": "Payer, leasing or driver: {{count}} role ends",
+        "endedParties_other": "Payer, leasing or driver: {{count}} roles end",
         "checkCars": "No price: check that these cars are there",
         "car": "{{id}} · VIN {{vin}} · {{days}} days",
         "roles": {
@@ -3718,9 +3704,10 @@
     "winterMonth": "Winter: month",
     "fee": {
       "title": "Storage fee",
-      "info": "Net per season. Empty = no fee. On check-in the fee is added to the chosen order as a line; you can untick it.",
+      "info": "Net per stay up to the next swap. Empty = no fee. On check-in the fee is added to the chosen order as a line; you can untick it. If the set is still stored after the swap date plus the grace period, the next fee is open.",
       "amount": "Net amount (€)",
-      "text": "Line text"
+      "text": "Line text",
+      "grace": "Grace after swap (weeks)"
     }
   },
   "webhooks": {
@@ -4227,7 +4214,9 @@
       "save": "Save",
       "saved": "Limits saved",
       "saveFailed": "Could not save the limits",
-      "invalid": "Enter two amounts of 0 or more."
+      "invalid": "Enter two amounts of 0 or more.",
+      "privateOwner": "Private owner (sole trader, partnership)",
+      "privateOwnerHint": "Only then the cash book offers private deposit and withdrawal."
     },
     "users": {
       "button": "Users",

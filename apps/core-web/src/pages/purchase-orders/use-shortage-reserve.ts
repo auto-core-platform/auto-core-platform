@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
@@ -52,6 +52,19 @@ export function useShortageOrderEntries() {
     })
   }, [])
   return { orders, register }
+}
+
+/** Offers a card's order in Cmd+K while its button is enabled (ADR-0036). */
+export function useCardOrderPalette(onOrderReady: RegisterShortageOrder, cardId: string, label: string, enabled: boolean, submit: () => void) {
+  const submitRef = useRef(submit)
+  useEffect(() => {
+    submitRef.current = submit
+  })
+  useEffect(() => {
+    if (!enabled) return
+    onOrderReady(cardId, { label, run: () => submitRef.current() })
+    return () => onOrderReady(cardId, null)
+  }, [cardId, enabled, label, onOrderReady])
 }
 
 /**

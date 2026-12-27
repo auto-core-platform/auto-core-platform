@@ -90,6 +90,9 @@ describe('CustomerContactCard: the same field changed by someone else (AUT-4447)
     await waitFor(() => expect(toast.info).toHaveBeenCalledWith(deCustomers.conflict.kept))
     expect(toast.success).not.toHaveBeenCalled()
     expect(patches).toHaveLength(1)
+    // AUT-4700: the discarded number was never stored, so nobody is asked about consent for it.
+    const urls = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))
+    expect(urls.filter((url) => url.includes('new-address-consent'))).toEqual([])
   })
 
   it('writes nothing and offers the entry again when the question is closed', async () => {

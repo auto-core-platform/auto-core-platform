@@ -7,6 +7,8 @@ import type { VehicleNotice } from '@/api/vehicle-notices'
 import { formatVehicleNoticeType } from '@/pages/vehicles/vehicle-notice-model'
 import { formatCurrency, formatDateTime, formatIsoDateOnly } from '@/lib/format'
 import { loanerCustomerName } from './sale-loan'
+import type { VehiclePartyResponse } from '@/api/vehicles'
+import { formatHandOverParty } from '@/pages/vehicles/hand-over-parties'
 import type { SaleDeposit } from './sale-deposit'
 import type { SaleTaxScheme } from './sale-tax'
 import type { VehicleSaleDraftFacts } from './vehicle-sale-draft'
@@ -33,6 +35,8 @@ export type VehicleSaleConfirmInput = {
   loanerReservations?: readonly VehicleLoanerBooking[]
   /** AUT-4600: a loan or leasing that is not agreed or not paid yet; the confirmation warns, it does not block. */
   financing?: Pick<VehicleSaleFinancing, 'state' | 'kind'> | null
+  /** AUT-4697: payer, leasing company and driver of the car that end with this sale. */
+  endingParties?: readonly VehiclePartyResponse[]
 }
 
 /** The question before the car goes out: the approval or the money of the bank is still missing. */
@@ -123,6 +127,7 @@ export function buildVehicleSaleConfirmSummary(
     lines.push(t('sale.confirm.openNotice', { label, title: notice.title }))
   }
   lines.push(...financingWarnings(t, input.financing))
+  for (const party of input.endingParties ?? []) lines.push(t('sale.confirm.partyEnds', { party: formatHandOverParty(party) }))
   lines.push(...loanerReservationLines(t, input.loanerReservations))
   lines.push(t('sale.confirm.irreversible'))
   return lines.join('\n')

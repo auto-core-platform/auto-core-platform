@@ -160,7 +160,9 @@
     "lowStock": "Niedriger Bestand",
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
-    "onOrderTransfer": "Umlagerung {{number}}"
+    "onOrderTransfer": "Umlagerung {{number}}",
+    "belowMin": "Unter Mindestbestand",
+    "showInactive": "Stillgelegte anzeigen"
   },
   "bulk": {
     "heading": "Auswahl",
@@ -445,7 +447,8 @@
       "post": "Buchen",
       "cancel": "Inventur stornieren",
       "print": "Zählliste drucken",
-      "export": "Inventurprotokoll exportieren"
+      "export": "Protokoll als CSV",
+      "protocolPdf": "Protokoll als PDF"
     },
     "detail": {
       "back": "Zurück zu Inventuren",
@@ -528,6 +531,10 @@
       "recountBadge": "Nachzählung angefordert",
       "implausibleBadge": "Auffällig: bitte nachzählen",
       "implausibleConfirm": "Gleiche Menge erneut eingeben bestätigt sie.",
+      "scanQuantityMissing": "Menge für {{sku}} fehlt noch",
+      "scanUnconfirmed": "Erst Menge für {{sku}} bestätigen",
+      "scanWhileSaving": "{{sku}} wird gespeichert. Erneut scannen.",
+      "confirmImplausible": "Auffällig: Menge für {{sku}} bestätigen",
       "unvalued": "Ohne Wert",
       "valueSource": {
         "AVG": "Ø-EK netto",
@@ -549,7 +556,8 @@
       "sorts": {
         "default": "Standard",
         "value": "Differenzwert"
-      }
+      },
+      "recountSkippedBadge": "Nicht gebucht – Nachzählung"
     },
     "post": {
       "success_one": "{{count}} Korrektur gebucht.",
@@ -572,7 +580,17 @@
       "shortage_other": "Minder ({{count}} Pos.)",
       "topDeviations": "Größte Abweichungen",
       "postingAction": "Wird gebucht…",
-      "postingProgress": "Differenzen werden gebucht…"
+      "postingProgress": "Differenzen werden gebucht…",
+      "reservedBlocked_one": "{{count}} Position unter Reserviert, wird nachgezählt.",
+      "reservedBlocked_other": "{{count}} Positionen unter Reserviert, werden nachgezählt.",
+      "reservedDifference_one": "{{total}} Differenzen, davon {{count}} gesperrt ({{value}}, nicht im Saldo).",
+      "reservedDifference_other": "{{total}} Differenzen, davon {{count}} gesperrt ({{value}}, nicht im Saldo).",
+      "reservedLine": "Reserviert {{reserved}}, nach Buchung {{after}}",
+      "orderWorkshop": "Werkstattauftrag {{number}} ({{quantity}})",
+      "orderSales": "Kundenauftrag {{number}} ({{quantity}})",
+      "postOthers": "Übrige buchen",
+      "recountCreated": "Nachzählung {{number}} angelegt.",
+      "openRecount": "Öffnen"
     },
     "finish": {
       "title": "Zählung fertig melden?",
@@ -612,7 +630,8 @@
       "postPreviewFailed": "Vorschau nicht verfügbar.",
       "cancelFailed": "Inventur konnte nicht storniert werden.",
       "entryFailed": "Zählung konnte nicht gespeichert werden.",
-      "recountFailed": "Nachzählung fehlgeschlagen."
+      "recountFailed": "Nachzählung fehlgeschlagen.",
+      "protocolFailed": "Protokoll konnte nicht geladen werden."
     },
     "cancelConfirm": {
       "title": "Inventur stornieren?",
@@ -631,17 +650,64 @@
         "location": "Lagerplatz",
         "sku": "Artikelnr.",
         "item": "Artikel",
+        "unit": "Einheit",
         "expected": "Soll",
         "counted": "Ist",
         "difference": "Differenz",
         "unitValue": "Stückwert (€)",
+        "stockValue": "Bestandswert (€)",
         "differenceValue": "Differenzwert (€)",
         "source": "Wertquelle",
+        "countKind": "Zählart",
+        "recount": "Nachzählung",
         "counter": "Zähler",
-        "countedAt": "Zeitpunkt",
-        "plus": "Summe Plus",
-        "minus": "Summe Minus",
-        "balance": "Saldo"
+        "countedAt": "Zeitpunkt"
+      },
+      "title": "Inventurprotokoll",
+      "head": {
+        "number": "Nummer",
+        "description": "Bezeichnung",
+        "company": "Firma",
+        "site": "Standort",
+        "scope": "Umfang",
+        "effectiveDate": "Stichtag",
+        "status": "Status",
+        "opened": "Eröffnet",
+        "completed": "Abgeschlossen",
+        "posted": "Gebucht",
+        "counters": "Gezählt von",
+        "valuation": "Bewertung"
+      },
+      "status": {
+        "COMPLETED": "Abgeschlossen, nicht gebucht",
+        "POSTED": "Gebucht"
+      },
+      "valuation": {
+        "FIXED": "Beim Buchen festgeschrieben (Ø-EK, sonst letzter EK)",
+        "PROVISIONAL": "Vorläufig, bis zum Buchen",
+        "NOT_RECORDED": "Nicht festgeschrieben, nur Differenzwerte",
+        "HIDDEN": "Keine Berechtigung für Werte"
+      },
+      "countKind": {
+        "COUNTED": "Gezählt",
+        "ASSUMED_ZERO": "Als 0 angenommen",
+        "NOT_COUNTED": "Nicht gezählt"
+      },
+      "recount": {
+        "DONE": "Nachgezählt",
+        "MISSING": "Fehlt",
+        "NOT_BOOKED": "Nicht gebucht, Nachzählung"
+      },
+      "summary": {
+        "stockValue": "Gesamtinventurwert (€)",
+        "surplus": "Summe Plus (€)",
+        "shortage": "Summe Minus (€)",
+        "balance": "Saldo (€)",
+        "unvalued": "Positionen ohne Bewertung",
+        "uncounted": "Nicht gezählt",
+        "assumedZero": "Als 0 angenommen",
+        "recountMissing": "Nachzählung fehlt",
+        "notBooked": "Nicht gebucht"
       }
     },
     "summary": {
@@ -1467,7 +1533,17 @@
   },
   "priceMargin": {
     "figures": "Aufschlag {{markup}} · Marge {{margin}}",
-    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis."
+    "belowCost": "Verkaufspreis liegt unter dem Einkaufspreis.",
+    "onCost": "EK: {{figures}}",
+    "onAverage": "Ø: {{figures}}",
+    "belowAverage": "Verkaufspreis liegt unter dem Ø-Einstandspreis."
+  },
+  "costSummary": {
+    "average": "Ø-Einstandspreis",
+    "lastPurchase": "Letzter EK",
+    "stockValue": "Lagerwert",
+    "marginAverage": "Marge (Ø)",
+    "marginCost": "Marge (EK)"
   },
   "retailSuggestion": {
     "text": "VK netto laut Regel „{{rule}}“: {{price}}",
@@ -1496,5 +1572,51 @@
     "no": "Nein",
     "infoLabel": "Hinweis zu Altteil und Pfand",
     "info": "Im Werkstattauftrag wird bei Austauschteilen eine Pfandzeile vorgeschlagen; in Deutschland bei Starterbatterien ein Pfand von EUR 7,50 brutto."
+  },
+  "stockLevel": {
+    "title": "Bestandsgrenzen",
+    "infoLabel": "Info zu Bestandsgrenzen",
+    "info": "Gelten für den aktiven Standort. Unter dem Mindestbestand warnt die Liste; „Auffüllen auf“ bestimmt die Bestellmenge.",
+    "minStock": "Mindestbestand",
+    "refillTo": "Auffüllen auf",
+    "fixReason": "Bestandsgrenzen prüfen",
+    "errors": {
+      "invalid": "Zahl ab 0 eingeben",
+      "whole": "Ganze Zahl eingeben",
+      "needsMin": "Mindestbestand fehlt",
+      "belowMin": "Nicht unter Mindestbestand"
+    }
+  },
+  "lifecycle": {
+    "deactivate": "Stilllegen",
+    "reactivate": "Aktivieren",
+    "delete": "Löschen",
+    "deactivateTitle": "{{sku}} stilllegen?",
+    "deactivateText": "Mit Bestand weiter verkäuflich, nicht bestellbar.",
+    "reactivateTitle": "{{sku}} aktivieren?",
+    "reactivateText": "Wieder in Suche, Auswahl und Bestellung.",
+    "deleteTitle": "{{sku}} löschen?",
+    "deleteText": "Geht nur ohne Buchungen, Positionen und Bestellungen.",
+    "stock": "Restbestand",
+    "reserved": "Reserviert",
+    "openOrders": "Offene Bestellungen",
+    "openOrdersValue": "{{orders}} ({{quantity}})",
+    "loadFailed": "Bestandsdaten nicht geladen.",
+    "failed": "Nicht gespeichert.",
+    "deactivated": "Artikel stillgelegt",
+    "reactivated": "Artikel aktiviert",
+    "deleted": "Artikel gelöscht",
+    "skuInactive": "{{sku}} ist stillgelegt.",
+    "heading": "Artikel"
+  },
+  "labels": {
+    "print": "Etikett drucken",
+    "title": "Etikett drucken",
+    "count": "Anzahl",
+    "countReason": "Anzahl zwischen 1 und {{max}} eingeben",
+    "submit": "Drucken",
+    "bin": "Lagerplatz",
+    "noBarcode": "Ohne Strichcode (Sonderzeichen)",
+    "paletteDescription": "Strichcode-Etikett für diesen Artikel"
   }
 }

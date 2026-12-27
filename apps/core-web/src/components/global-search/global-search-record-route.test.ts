@@ -156,6 +156,7 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/workshop/orders')).toBeNull()
     expect(parseGlobalSearchRecordRef('/workshop/orders/order-1/check-in')).toBeNull()
     expect(parseGlobalSearchRecordRef('/vehicles/pickerl-due')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicles/old-payers')).toBeNull()
     expect(parseGlobalSearchRecordRef('/dashboard')).toBeNull()
   })
 })

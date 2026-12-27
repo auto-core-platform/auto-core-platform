@@ -369,5 +369,21 @@
     "de": "Menge ist reserviert. Bitte zuerst die Reservierung lösen.",
     "public": true,
     "note": "AUT-3127: reversal of a manual receipt would take reserved stock."
+  },
+  "CATALOG_ITEM_INACTIVE": {
+    "en": "This part is deactivated and cannot be ordered. Reactivate it first.",
+    "de": "Stillgelegtes Teil, nicht bestellbar. Zuerst aktivieren.",
+    "public": true
+  },
+  "CATALOG_ITEM_IN_USE": {
+    "en": "This part has bookings, positions or orders. Deactivate it instead.",
+    "de": "Artikel hat Buchungen, Positionen oder Bestellungen. Stattdessen stilllegen.",
+    "public": true
+  },
+  "INVENTORY_STOCK_LEVEL_INVALID": {
+    "en": "Refill up to needs a minimum and must not be below it.",
+    "de": "„Auffüllen auf“ braucht einen Mindestbestand und darf nicht darunter liegen.",
+    "public": true,
+    "note": "AUT-3142: per-site minimum stock and refill quantity of an article."
   }
 }

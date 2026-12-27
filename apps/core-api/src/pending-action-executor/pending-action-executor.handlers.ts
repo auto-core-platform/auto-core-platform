@@ -33,6 +33,7 @@ import { requestWorkshopMediaUploadInputSchema } from '../mechanic/mechanic-find
 import { generateWeeklyReportPdfInputSchema } from '../reports/weekly-report/weekly-report-mcp.schema.js';
 import { asRecord } from './pending-action-executor.util.js';
 import type { CustomerExecutorDeps } from './pending-action-executor.customer.js';
+import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 export type PendingActionHandlerDeps = {
   prisma: PrismaService;
@@ -183,6 +184,7 @@ export async function updateCustomer(
   });
   if (!customer)
     throw new NotFoundException(`Customer ${customerId} not found`);
+  await assertCustomerNotErased(deps.prisma, tenantId, customer.id);
   const data: Prisma.CustomerUpdateManyMutationInput = {};
   if (typeof record.first_name === 'string')
     data.first_name = record.first_name;

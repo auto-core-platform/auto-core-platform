@@ -33,6 +33,7 @@ import { refreshSiteOverrunState } from './workshop-estimate-deviation-refresh.j
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import { readOverrunThresholdPct } from './workshop-estimate-overrun-sync.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+import { SiteContextService } from '../common/services/site-context.service.js';
 
 /**
  * Cursor list and capped count of the workshop estimates list (ADR-0035), both behind the Scope Context
@@ -46,6 +47,7 @@ export class WorkshopEstimateListService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly consent: CustomerConsentService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   /** Contact and follow-up of a page of the legacy Load more list (the cursor list attaches them inside its snapshot). */
@@ -54,6 +56,7 @@ export class WorkshopEstimateListService {
       this.prisma,
       this.consent,
       await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
       rows,
     );
   }
@@ -142,6 +145,7 @@ export class WorkshopEstimateListService {
             tx,
             this.consent,
             tenantId,
+            siteId,
             page.data,
             now,
           ),

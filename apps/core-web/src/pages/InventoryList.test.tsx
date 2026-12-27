@@ -162,7 +162,7 @@ describe('InventoryList row actions', () => {
     }
   })
 
-  it('does not expose Delete for catalog items', () => {
+  it('AUT-3143: WHEN the row menu opens THEN it offers to deactivate or delete the part', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -181,7 +181,8 @@ describe('InventoryList row actions', () => {
 
     fireEvent.contextMenu(screen.getByText('BRK-001'))
 
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^(Deactivate|Stilllegen)$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^(Delete|Löschen)$/ })).toBeInTheDocument()
   })
 
   it('filters inventory by storage location id and hides non-warehouse locations', async () => {
@@ -301,6 +302,16 @@ describe('InventoryList row actions', () => {
     },
   )
 
+  it('AUT-3143: WHEN "Stillgelegte anzeigen" is ticked THEN the list also asks for deactivated parts', () => {
+    renderAt('/inventory')
+    const lastFilters = () => asMock(inventoryApi.useInventoryCursorList).mock.lastCall?.[0]
+    expect(lastFilters().includeInactive).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /^(Show inactive|Stillgelegte anzeigen)/ }))
+
+    expect(lastFilters().includeInactive).toBe('true')
+  })
+
   // AUT-890 scenario 4: a sort the cursor API does not whitelist falls back to the working offset list.
   it('WHEN the URL sorts by a non-cursor field THEN the offset list is enabled and the cursor list idle', () => {
     renderAt('/inventory?sortField=status&sortDirection=asc')
@@ -328,6 +339,25 @@ describe('InventoryList row actions', () => {
       expect.objectContaining({ search: 'bremse', sortField: 'name', sortDirection: 'desc' }),
       true,
     )
+  })
+
+  it('AUT-3142: WHEN "Unter Mindestbestand" is pressed THEN the list asks for parts below their minimum only', async () => {
+    renderAt('/inventory')
+    const toggle = screen.getByRole('button', { name: partsList.belowMin })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_belowMin=1'))
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(asMock(inventoryApi.useInventoryCursorList)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ belowMin: 'true' }),
+      true,
+    )
+
+    fireEvent.click(toggle)
+
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('belowMin'))
   })
 
   // AUT-3131: the empty parts list offers the similar parts of the global search.
