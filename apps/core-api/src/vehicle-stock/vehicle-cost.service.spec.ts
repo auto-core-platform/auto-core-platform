@@ -15,6 +15,7 @@ describe('VehicleCostService (AUT-1706)', () => {
   let tx: {
     vehicle: { findFirst: jest.Mock };
     vehicleLedgerEntry: { findFirst: jest.Mock; findMany: jest.Mock };
+    $queryRaw: jest.Mock;
   };
   let ledger: { append: jest.Mock };
   let service: VehicleCostService;
@@ -28,6 +29,9 @@ describe('VehicleCostService (AUT-1706)', () => {
         findFirst: jest.fn(),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ id: 'site-1', is_active: true }]),
     };
     ledger = { append: jest.fn().mockResolvedValue({ id: 'new-entry' }) };
     const prisma = {
@@ -83,6 +87,59 @@ describe('VehicleCostService (AUT-1706)', () => {
     await expect(
       service.create('veh-1', { amount: 10, category: 'OTHER' }),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    expect(ledger.append).not.toHaveBeenCalled();
+  });
+
+  const soldCar = (status = 'INVOICED', siteId = 'site-1') => {
+    tx.vehicle.findFirst.mockResolvedValue(null);
+    tx.vehicleLedgerEntry.findFirst.mockResolvedValue({
+      entry_type: 'SALE',
+      createdAt: new Date(1000),
+      vehicle_sale: { id: 'sale-1', status, site_id: siteId },
+    });
+  };
+  const booked = () =>
+    ledger.append.mock.calls.map(([row]) => [
+      row.entryType,
+      row.amount.toString(),
+      row.vehicleSaleId,
+      row.createdAt?.getTime(),
+    ]);
+
+  it('books a late cost of a sold car on the ledger and against its sale (AUT-3589)', async () => {
+    soldCar();
+
+    await service.create('veh-1', { amount: 250, category: 'PAINT' });
+
+    // The site lock of the take-back comes before the sale is read.
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.vehicleLedgerEntry.findFirst.mock.invocationCallOrder[0],
+    );
+    expect(booked()).toEqual([
+      ['ADJUSTMENT', '250', undefined, 1001],
+      ['COST_OF_SALE_CORRECTION', '250', 'sale-1', 1001],
+    ]);
+  });
+
+  it('books a supplier credit as a negative amount (AUT-3589)', async () => {
+    await service.create('veh-1', {
+      amount: 200,
+      category: 'PAINT',
+      kind: 'CREDIT',
+    });
+
+    expect(booked()).toEqual([['ADJUSTMENT', '-200', undefined, undefined]]);
+  });
+
+  it.each([
+    ['the sale was taken back', 'REVERSED', 'site-1'],
+    ['the sale belongs to another site', 'INVOICED', 'site-2'],
+  ])('answers 404 for a late cost when %s', async (_case, status, siteId) => {
+    soldCar(status, siteId);
+
+    await expect(
+      service.create('veh-1', { amount: 10, category: 'OTHER' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(ledger.append).not.toHaveBeenCalled();
   });
 

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fetchSearchGroups } from '@/api/search'
 import * as vehicleStockApi from '@/api/vehicle-stock'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -16,6 +17,10 @@ vi.mock('@/api/vehicle-stock', async (importOriginal) => ({
   useVehicleStock: vi.fn(),
   useVehicleStockCursorList: vi.fn(),
   useDeleteVehiclePurchase: () => ({ mutateAsync: vi.fn() }),
+}))
+vi.mock('@/api/search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/search')>()),
+  fetchSearchGroups: vi.fn(),
 }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
@@ -78,6 +83,34 @@ describe('VehicleStockList paging mode', () => {
   })
 
   afterAll(settleVirtualizerTimers)
+
+  // AUT-3591: a typo offers the stored name; two equal cars are one suggestion that searches the list.
+  it('WHEN a search has no hit THEN "Meinten Sie" offers the similar stock car once and searches for it', async () => {
+    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
+      data: { data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 0 } },
+      isLoading: false,
+    })
+    vi.mocked(fetchSearchGroups).mockImplementation(async function* () {
+      yield {
+        type: 'stock_vehicle',
+        results: ['v1', 'v2'].map((id) => ({
+          type: 'stock_vehicle' as const, id, title: 'Volvo V60', subtitle: null, href: `/vehicle-stock/${id}`, score: 0.3, fuzzy: true as const,
+        })),
+      }
+    })
+    renderAt('/vehicle-stock?search=Volvvo')
+
+    const suggestion = await screen.findByRole('button', { name: 'Volvo V60' })
+    expect(screen.getByTestId('list-suggestions')).toHaveTextContent(deCommon.dataTable.didYouMean)
+    expect(fetchSearchGroups).toHaveBeenCalledWith('Volvvo', ['stock_vehicle'], expect.any(AbortSignal))
+
+    fireEvent.click(suggestion)
+
+    await vi.waitFor(() => expect(asMock(vehicleStockApi.useVehicleStock)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: 'Volvo V60' }),
+      expect.anything(),
+    ))
+  })
 
   it('marks a car with open arrival findings as not deliverable', async () => {
     asMock(vehicleStockApi.useVehicleStock).mockReturnValue({

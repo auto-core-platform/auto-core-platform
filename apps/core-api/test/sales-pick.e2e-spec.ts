@@ -20,6 +20,7 @@ import {
   teardownTestSuite,
 } from './helpers/role-session.js';
 import {
+  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -246,6 +247,59 @@ describe('Sales picks on the KOM pick location (AUT-1203, e2e)', () => {
     expect(await stockAt(binR12)).toEqual({ onHand: 3, reserved: 0 });
   });
 
+  it('AUT-3372: "Bereitgelegt" picks the line once, also when clicked twice at the same time', async () => {
+    const { orderId, itemIds } = await createOrder(3);
+    const click = () =>
+      api().post(`/sales-orders/${orderId}/picks`).send({ item_id: itemIds[0] });
+
+    const results = await Promise.all([click(), click()]);
+
+    expect(results.map((r) => r.status)).toEqual([204, 204]);
+    expect(await stockAt(await komId())).toEqual({ onHand: 3, reserved: 3 });
+    expect(await stockAt(binR12)).toEqual({ onHand: 2, reserved: 0 });
+    expect(await integrity()).toEqual([true, true, true]);
+  });
+
+  it('AUT-3372: "Alles bereitgelegt" picks every article line, or nothing when stock is short', async () => {
+    const short = await createOrder(2, 4);
+    const refused = await api()
+      .post(`/sales-orders/${short.orderId}/picks`)
+      .send({});
+    expect(refused.status).toBe(422);
+    expect(refused.body.code).toBe('SALES_PICK_INSUFFICIENT_AVAILABLE');
+    expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
+
+    const { orderId } = await createOrder(2, 1);
+    await api().post(`/sales-orders/${orderId}/picks`).send({}).expect(204);
+    expect(await stockAt(await komId())).toEqual({ onHand: 3, reserved: 3 });
+    expect(await integrity()).toEqual([true, true, true]);
+  });
+
+  it('AUT-3372: picking is refused for a foreign tenant, an unknown line and a mechanic', async () => {
+    const { orderId } = await createOrder(2);
+    const other = await createTestTenant(prisma, 'aut3372-other');
+    const foreign = createTestAuthToken(app.get(AuthService), other);
+    const mechanic = await createRoleBearer(
+      app,
+      prisma,
+      tenant,
+      siteId,
+      TenantMemberRole.TECH,
+    );
+
+    await api(foreign).post(`/sales-orders/${orderId}/picks`).send({}).expect(404);
+    await api()
+      .post(`/sales-orders/${orderId}/picks`)
+      .send({ item_id: randomUUID() })
+      .expect(404);
+    await api(mechanic)
+      .post(`/sales-orders/${orderId}/picks`)
+      .send({})
+      .expect(403);
+    expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
+    await cleanupTestTenantGraph(prisma, other.tenantId);
+  });
+
   it('releases the excess when a web edit lowers the line from 3 to 1 (scenario 4)', async () => {
     const { orderId, itemIds } = await createOrder(3);
     await pick(orderId, itemIds[0], 3);
@@ -455,6 +509,18 @@ describe('Sales picks on the KOM pick location (AUT-1203, e2e)', () => {
       await api(bearerActiveOnB).del(`/sales-orders/${orderId}`).expect(200);
       await expectAllBackInR12();
       expect(await integrity()).toEqual([true, true, true]);
+    });
+
+    it('AUT-3372: picks in the order\'s site while another authorized site is active', async () => {
+      const { orderId } = await createOrder(2);
+
+      await api(bearerActiveOnB)
+        .post(`/sales-orders/${orderId}/picks`)
+        .send({})
+        .expect(204);
+
+      expect(await stockAt(await komId())).toEqual({ onHand: 2, reserved: 2 });
+      expect(await stockAt(binR12)).toEqual({ onHand: 3, reserved: 0 });
     });
 
     it('releases the picks of an order before it is retargeted to another site', async () => {

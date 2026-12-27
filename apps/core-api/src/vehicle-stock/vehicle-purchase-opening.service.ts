@@ -127,7 +127,10 @@ export class VehiclePurchaseOpeningService {
       include: { vehicle: { include: { ledger_entries: true } } },
     });
     if (!purchase) {
-      throw new NotFoundException(`Vehicle purchase ${scope.id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_NOT_FOUND',
+        message: `Vehicle purchase ${scope.id} not found`,
+      });
     }
     await lockSitesAndAssertActive(tx, scope.tenantId, [
       assertPersistedSiteId(

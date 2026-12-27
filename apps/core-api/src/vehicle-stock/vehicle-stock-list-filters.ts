@@ -33,7 +33,10 @@ function parseBound(name: string, value?: string): number | undefined {
   if (!value) return undefined;
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
-    throw new BadRequestException(`Invalid ${name}`);
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_FILTER_INVALID',
+      message: `Invalid ${name}`,
+    });
   }
   return parsed;
 }

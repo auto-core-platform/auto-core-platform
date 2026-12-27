@@ -32,9 +32,11 @@ export async function writeGalleryOrder(
       data: { sort_order: index, is_cover: index === 0 },
     });
     if (updated.count !== 1) {
-      throw new BadRequestException(
-        'mediaIds contains a photo that does not belong to this vehicle.',
-      );
+      throw new BadRequestException({
+        code: 'VEHICLE_PHOTO_ORDER_FOREIGN',
+        message:
+          'mediaIds contains a photo that does not belong to this vehicle.',
+      });
     }
   }
 }

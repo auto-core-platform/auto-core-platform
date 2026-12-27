@@ -270,6 +270,7 @@
       "reserved": "Reserviert",
       "lastMovement": "Letzte Bewegung"
     },
+    "reservedFor": "Reserviert für {{number}}: {{quantity}}",
     "move": "Umlagern",
     "moveAria": "Umlagern ab {{location}}",
     "empty": "Kein Bestand auf Lagerplätzen",
@@ -626,6 +627,7 @@
       "reservedLine": "Reserviert {{reserved}}, nach Buchung {{after}}",
       "orderWorkshop": "Werkstattauftrag {{number}} ({{quantity}})",
       "orderSales": "Kundenauftrag {{number}} ({{quantity}})",
+      "orderTransfer": "Umlagerung {{number}} ({{quantity}})",
       "postOthers": "Übrige buchen",
       "recountCreated": "Nachzählung {{number}} angelegt.",
       "openRecount": "Öffnen"
@@ -921,7 +923,11 @@
         "reportedMissing": "Als nicht angekommen gemeldet",
         "found": "Zurück ins Regal gebucht",
         "writtenOff": "Verlust ausgebucht",
-        "returnAccepted": "Rückware angenommen"
+        "returnAccepted": "Rückware angenommen",
+        "notReserved": {
+          "CANCELLED": "Nichts reserviert: Auftrag {{order}} ist storniert.",
+          "INVOICED": "Nichts reserviert: Auftrag {{order}} ist verrechnet."
+        }
       },
       "availability": {
         "binsLabel": "Verfügbar je Lagerplatz",

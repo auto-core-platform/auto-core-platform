@@ -30,7 +30,7 @@ import type { TransferLineInputs } from './use-stock-transfer-detail'
 
 interface ShipSourceProps {
   line: StockTransfer['lines'][number]
-  ctx: { bins: StorageLocation[]; inputs: TransferLineInputs }
+  ctx: { transfer: Pick<StockTransfer, 'id'>; bins: StorageLocation[]; inputs: TransferLineInputs }
 }
 
 /** "3 aus A01, 2 aus A02". */
@@ -57,7 +57,11 @@ function useShipSourceOptions({ line, ctx }: ShipSourceProps) {
   const defaultKey = (item?.default_locations ?? []).map((entry) => entry.location_id).join(',')
   const stocks = stockQuery.data
   const binIds = useMemo(() => new Set(ctx.bins.map((bin) => bin.id)), [ctx.bins])
-  const options = useMemo(() => (stocks ? buildShipSourceOptions(stocks, binIds) : []), [stocks, binIds])
+  const transferId = ctx.transfer.id
+  const options = useMemo(
+    () => (stocks ? buildShipSourceOptions(stocks, binIds, transferId) : []),
+    [stocks, binIds, transferId],
+  )
   const preset = line.sourceLocationId
   const presetBin = preset ? ctx.bins.find((bin) => bin.id === preset) : undefined
   const extra =

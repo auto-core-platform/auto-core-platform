@@ -100,3 +100,12 @@ describe('useTabletColumnVisibility', () => {
     expect(stored).toEqual({})
   })
 })
+
+describe('display columns', () => {
+  it('turns a column without an accessor off on a tablet too (AUT-3600)', () => {
+    mockTablet(true)
+    const display: LegacyColumnDef<Row>[] = [{ id: 'icon', meta: { hideOnTablet: true } }]
+    const { result } = renderHook(() => useTabletColumnVisibility(display, {}, vi.fn()))
+    expect(result.current.columnVisibility).toEqual({ icon: false })
+  })
+})

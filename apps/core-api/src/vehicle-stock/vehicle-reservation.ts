@@ -1,4 +1,7 @@
-import { ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   AuditLogAction,
   Prisma,
@@ -119,6 +122,21 @@ export type ReservationDetails = {
 };
 
 export const VEHICLE_RESERVATION_CHANGED = 'VEHICLE_RESERVATION_CHANGED';
+export const RESERVATION_UNTIL_IN_PAST = 'RESERVATION_UNTIL_IN_PAST';
+
+/** AUT-3596: a new reservation holds through today (Vienna) or later, never only in the past. */
+export function assertReservationUntilNotPast(
+  customerId: string | null | undefined,
+  until: string | null | undefined,
+  now: Date = new Date(),
+): void {
+  if (customerId && until && until < viennaIsoDay(now)) {
+    throw new UnprocessableEntityException({
+      code: RESERVATION_UNTIL_IN_PAST,
+      message: 'The reservation cannot end in the past.',
+    });
+  }
+}
 
 /** The reservation a client saw when it decided to write. */
 export type ExpectedReservation = {

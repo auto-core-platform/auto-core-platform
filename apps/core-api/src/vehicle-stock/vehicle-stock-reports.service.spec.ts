@@ -789,13 +789,20 @@ describe('VehicleStockReportsService', () => {
           contains: value,
           mode: 'insensitive',
         });
-        expect(prisma.vehicle.findMany.mock.calls[0][0].where.OR).toEqual([
-          { plate_normalized: { contains: plate } },
+        // The first read collects the stored names for the accent comparison (AUT-3591).
+        const [[values], [report]] = prisma.vehicle.findMany.mock.calls;
+        expect(values.where.tenant_id).toBe('tenant-1');
+        expect(report.where.OR.slice(0, compact ? 3 : 2)).toEqual([
           { vin: contains(term) },
           ...(compact ? [{ vin: contains(compact) }] : []),
-          { make: contains(term) },
-          { model: contains(term) },
+          { plate_normalized: { contains: plate } },
         ]);
+        expect(report.where.OR.at(-1).AND[0].OR).toEqual(
+          expect.arrayContaining([
+            { make: contains(term.split(' ')[0]) },
+            { model: contains(term.split(' ')[0]) },
+          ]),
+        );
       },
     );
 

@@ -9,6 +9,7 @@ import {
   type Customer,
   type Vehicle,
 } from '@prisma/client';
+import { assertNotSalesQuote } from '../sales/helpers/sales-quote.helpers.js';
 import { withoutLinesOfCancelledParts } from '../workshop/workshop-core-lines.js';
 import {
   loadDefaultRevenueGroups,
@@ -85,6 +86,7 @@ async function salesOrder(
   ) {
     throw orderClosed();
   }
+  assertNotSalesQuote(order.status);
   return {
     source: { sales_order_id: order.id },
     reference: order.order_number,

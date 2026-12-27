@@ -123,6 +123,9 @@ export async function lockPurchaseRow(
     data: { updatedAt: now },
   });
   if (locked.count !== 1) {
-    throw new ConflictException('Vehicle purchase changed; please retry');
+    throw new ConflictException({
+      code: 'VEHICLE_PURCHASE_CHANGED',
+      message: 'Vehicle purchase changed; please retry',
+    });
   }
 }
