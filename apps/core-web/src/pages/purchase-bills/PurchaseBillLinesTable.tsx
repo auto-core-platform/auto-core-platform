@@ -52,7 +52,7 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                         return (
                         <TableRow key={line.id} className="@max-3xl:grid @max-3xl:grid-cols-6 @max-3xl:gap-2 @max-3xl:p-3">
                             <TableCell className="@max-3xl:col-span-6 @max-3xl:p-0 @max-3xl:font-medium">
-                                {line.description}
+                                {line.is_rounding ? t('purchaseBills.detail.totals.rounding') : line.description}
                                 {line.cost_type ? (
                                     <span className="block text-xs font-normal text-muted-foreground">{costTypeLabels[line.cost_type]}</span>
                                 ) : null}
@@ -99,6 +99,12 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                     <dt className="text-muted-foreground">{t('purchaseBills.detail.totals.tax')}</dt>
                     <dd className="tabular-nums">{formatCurrency(totals.tax)}</dd>
                 </div>
+                {totals.rounding !== 0 && (
+                    <div className="flex justify-between gap-4">
+                        <dt className="text-muted-foreground">{t('purchaseBills.detail.totals.rounding')}</dt>
+                        <dd className="tabular-nums">{formatCurrency(totals.rounding)}</dd>
+                    </div>
+                )}
                 <div className="flex justify-between gap-4 border-t pt-1.5 font-semibold">
                     <dt>{t('purchaseBills.detail.totals.gross')}</dt>
                     <dd className="tabular-nums">{formatCurrency(totals.gross)}</dd>

@@ -524,6 +524,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory-value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InventoryValueController_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/{id}/lifecycle": {
         parameters: {
             query?: never;
@@ -935,6 +951,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["PurchaseController_updateItem"];
+        trace?: never;
+    };
+    "/api/purchase-order-part-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchasePartCostController_forOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-invoice-part-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PurchasePartCostController_forInvoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/purchase-orders/{id}/items/{itemId}/replacement-preview": {
@@ -4883,6 +4931,252 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SalesOrderController_createInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the credit note list (ADR-0035) */
+        get: operations["CreditNotesController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List credit notes. Offset page by default; `pagination=cursor` returns a keyset page (ADR-0035). */
+        get: operations["CreditNotesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNotesController_getPdf"];
+        put?: never;
+        post: operations["CreditNotesController_generatePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/stock-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNotesController_getStockReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNotesController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["CreditNotesController_updateDraft"];
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreditNotesController_finalize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreditNotesController_void"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoiceCreditNotesController_listForInvoice"];
+        put?: never;
+        post: operations["InvoiceCreditNotesController_createFromInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-notes/distribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InvoiceCreditNotesController_distribute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNoteReversalController_getState"];
+        put?: never;
+        post: operations["CreditNoteReversalController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-notes/{id}/reversal/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CreditNoteReversalController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/credit-note-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a credit note (OWNER/ADMIN/SALES) */
+        post: operations["CreditNoteRequestsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-note-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open credit note requests of the active site */
+        get: operations["CreditNoteRequestsController_listOpen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-note-requests/{id}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn an open request into a credit note draft (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["CreditNoteRequestsController_convert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit-note-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject an open request with a reason (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["CreditNoteRequestsController_reject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9578,252 +9872,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CreditNoteEInvoiceController_createDelivery"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-notes/capped-count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Bounded match count for the credit note list (ADR-0035) */
-        get: operations["CreditNotesController_cappedCount"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List credit notes. Offset page by default; `pagination=cursor` returns a keyset page (ADR-0035). */
-        get: operations["CreditNotesController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-notes/{id}/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["CreditNotesController_getPdf"];
-        put?: never;
-        post: operations["CreditNotesController_generatePdf"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-notes/{id}/stock-returns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["CreditNotesController_getStockReturns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-notes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["CreditNotesController_findOne"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch: operations["CreditNotesController_updateDraft"];
-        trace?: never;
-    };
-    "/api/credit-notes/{id}/finalize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["CreditNotesController_finalize"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-notes/{id}/void": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["CreditNotesController_void"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/invoices/{id}/credit-notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["InvoiceCreditNotesController_listForInvoice"];
-        put?: never;
-        post: operations["InvoiceCreditNotesController_createFromInvoice"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/invoices/{id}/credit-notes/distribution": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["InvoiceCreditNotesController_distribute"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-notes/{id}/reversal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["CreditNoteReversalController_getState"];
-        put?: never;
-        post: operations["CreditNoteReversalController_reverse"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-notes/{id}/reversal/pdf": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["CreditNoteReversalController_getPdf"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/invoices/{id}/credit-note-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Request a credit note (OWNER/ADMIN/SALES) */
-        post: operations["CreditNoteRequestsController_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-note-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Open credit note requests of the active site */
-        get: operations["CreditNoteRequestsController_listOpen"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-note-requests/{id}/convert": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Turn an open request into a credit note draft (OWNER/ADMIN/ACCOUNTING) */
-        post: operations["CreditNoteRequestsController_convert"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credit-note-requests/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reject an open request with a reason (OWNER/ADMIN/ACCOUNTING) */
-        post: operations["CreditNoteRequestsController_reject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15028,6 +15076,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Intermediate report; changes nothing */
+        get: operations["CashClosingController_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/report/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Intermediate report to print */
+        get: operations["CashClosingController_reportPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the count: the register is locked */
+        post: operations["CashClosingController_startCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/count/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leave the count; nothing is stored */
+        post: operations["CashClosingController_cancelCount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/closings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Closed days */
+        get: operations["CashClosingController_list"];
+        put?: never;
+        /** Close the day */
+        post: operations["CashClosingController_close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/closings/{closingId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Closing report to print */
+        get: operations["CashClosingController_closingPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/registers/{registerId}/closings/{closingId}/terminal-explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explain a card terminal difference */
+        post: operations["CashClosingController_explainTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sites/{siteId}/cash-book/movements/{movementId}/payment-method": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Payment was booked with the wrong payment kind */
+        post: operations["CashClosingController_correctMethod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -17077,6 +17262,50 @@ export interface components {
             /** @description Stock to refill up to at the active site; needs a minimum and must not be below it. */
             refill_to?: number | null;
         };
+        InventoryValueOptionDto: {
+            id: string;
+            name: string;
+        };
+        InventoryValueRowDto: {
+            itemId: string;
+            sku: string;
+            name: string;
+            unit: string;
+            /** @example 3 */
+            quantity: string;
+            /** @example 12.5000 */
+            averageUnitCost: string | null;
+            /** @example 37.50 */
+            value: string | null;
+            /** @description Ledger stock; differs when units never got a price. */
+            stockQuantity: string;
+        };
+        InventoryValueLateDifferencesDto: {
+            /** @example -2 */
+            quantity: string;
+            /** @example -25.00 */
+            value: string;
+            /** @description Late rows without a cost. */
+            unvaluedCount: number;
+        };
+        InventoryValueReportDto: {
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            today: string;
+            legalEntityId: string;
+            siteId: string | null;
+            legalEntities: components["schemas"]["InventoryValueOptionDto"][];
+            sites: components["schemas"]["InventoryValueOptionDto"][];
+            rows: components["schemas"]["InventoryValueRowDto"][];
+            /** @example 1234.50 */
+            totalValue: string;
+            /** @description Items with stock but no average price. */
+            unvaluedCount: number;
+            lateCountDifferences: components["schemas"]["InventoryValueLateDifferencesDto"] | null;
+            /** @description `totalValue` plus the late count differences. */
+            totalValueWithLate: string;
+        };
         CatalogItemLifecycleDto: {
             inactive: boolean;
             /** @description Stock on hand across all sites */
@@ -17660,6 +17889,17 @@ export interface components {
             /** @description Opens a complaint for billed goods that a lower quantity cancels. */
             complaintForBilledGoods?: boolean;
         };
+        PurchaseVendorCostDto: {
+            /** Format: uuid */
+            vendor_id: string;
+            last_cost: number;
+        };
+        PurchasePartCostDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            cost_price: number | null;
+            vendor_costs: components["schemas"]["PurchaseVendorCostDto"][];
+        };
         ReplacementArticleDto: {
             catalogItemId: string;
             sku: string;
@@ -17785,6 +18025,8 @@ export interface components {
             cost_type?: components["schemas"]["PurchaseCostType"] | null;
             /** @example 10.00 */
             line_total: string;
+            /** @description Rounding to the total on the document; no VAT. */
+            is_rounding?: boolean;
             /**
              * @description Billed goods of this line that are not delivered yet.
              * @example 4
@@ -17845,6 +18087,8 @@ export interface components {
         };
         PurchaseInvoiceResponseDto: {
             id: string;
+            /** @description AUT-3259: send back as `expectedRevision` when saving. */
+            draft_revision?: number;
             vendor_id: string;
             vendor: components["schemas"]["VendorResponseDto"];
             /** Format: uuid */
@@ -17954,6 +18198,27 @@ export interface components {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        UpdatePurchaseInvoiceDto: {
+            /** Format: uuid */
+            vendorId: string;
+            /**
+             * Format: uuid
+             * @description Legal entity of the bill. Omit to use the active site (AUT-2882).
+             */
+            legalEntityId?: string;
+            vendorInvoiceNumber: string;
+            invoiceDate: string;
+            dueDate: string;
+            /** @description Posting date, not before the bill date. Omit to keep, null for the default: the bill date, or the first open day when that is locked. */
+            postingDate?: string | null;
+            skontoDeadline?: string | null;
+            skontoPercent?: number | null;
+            /** @description Gross total printed on the paper bill. Omit to keep, null to clear. */
+            documentTotal?: number | null;
+            items: components["schemas"]["CreatePurchaseInvoiceLineDto"][];
+            /** @description AUT-3259: `draft_revision` the change is based on; an older one is rejected with 409. */
+            expectedRevision?: number;
+        };
         AssignPurchaseInvoiceLegalEntityDto: {
             /** Format: uuid */
             legalEntityId: string;
@@ -17974,6 +18239,8 @@ export interface components {
         PostPurchaseInvoiceDto: {
             /** @description Confirms posting although the bill total differs from the document total. */
             acknowledgeTotalDifference?: boolean;
+            /** @description Adds a rounding line so the total equals the document total (difference up to 0.05). */
+            roundToDocumentTotal?: boolean;
             differences?: components["schemas"]["PurchaseInvoiceDifferenceChoiceDto"][];
         };
         CancelPurchaseInvoiceDto: {
@@ -20506,6 +20773,11 @@ export interface components {
             net: string;
             tax: string;
             gross: string;
+            /**
+             * @description Money on this down payment invoice, settled or still pending.
+             * @example 5000.00
+             */
+            received: string;
             /** @enum {string} */
             status: "OPEN" | "PAID" | "CANCELLED" | "DEDUCTED";
             deductedOnNumber: string | null;
@@ -21682,6 +21954,8 @@ export interface components {
              * @example 82.00
              */
             customerCredit: string;
+            /** @description A cancelled order: this customer credit still has to be paid back. */
+            payoutOpen: boolean;
             /** @description Level of the last sent notice (0 = none); only while dunning is on. */
             dunningLevel?: number;
             /** @description Invoice or customer block is active; only while dunning is on. */
@@ -23283,6 +23557,8 @@ export interface components {
         CancelSalesOrderDto: {
             /** @description Why the order is cancelled (mandatory). */
             reason: string;
+            /** @enum {string} */
+            down_payment_resolution?: "PAY_BACK" | "KEEP_AS_CREDIT";
         };
         ReleaseSalesOrderPicksDto: {
             /**
@@ -23298,6 +23574,196 @@ export interface components {
         CreateSalesOrderInvoiceDto: {
             /** @description AUT-4520: reason to invoice an order that is not completed above the credit limit of the customer; it is logged. */
             creditLimitReason?: string;
+        };
+        /** @enum {string} */
+        CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
+        CreditNoteItemResponseDto: {
+            id: string;
+            originalInvoiceItemId: string;
+            quantity: string;
+            snapshot: Record<string, never> | null;
+        };
+        CreditNoteRemainingLineDto: {
+            originalItemId: string;
+            /** @description Original line quantity from the invoice snapshot. */
+            originalQuantity: string;
+            /** @description Original line net (incl. discount shares). */
+            originalNet: string;
+            /** @description Original line VAT from the invoice snapshot. */
+            originalTax: string;
+            remainingQuantity: string;
+            remainingNet: string;
+            remainingTax: string;
+            remainingGross: string;
+        };
+        CreditNoteResponseDto: {
+            id: string;
+            /** @description Only on the detail read. */
+            hasEInvoice?: boolean;
+            originalInvoiceId: string;
+            status: components["schemas"]["CreditNoteStatus"];
+            creditNumber: string | null;
+            date: string;
+            reason: string;
+            version: number;
+            totalNet: string;
+            totalTax: string;
+            totalGross: string;
+            items: components["schemas"]["CreditNoteItemResponseDto"][];
+            remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
+            pdfGeneratedAt?: string | null;
+            pdfGenerationError?: string | null;
+            reversalNumber?: string | null;
+            reversalDate?: string | null;
+            customerName?: string | null;
+            originalInvoiceNumber?: string | null;
+        };
+        CreditNoteCursorPageResponseDto: {
+            data: components["schemas"]["CreditNoteResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        CreditNoteStockReturnLineDto: {
+            /**
+             * Format: uuid
+             * @description Catalog (stock) item
+             */
+            itemId: string;
+            creditedQuantity: string;
+            bookedQuantity: string;
+            remainingQuantity: string;
+            /** Format: date-time */
+            lastBookedAt: string | null;
+        };
+        CreditNoteStockReturnsResponseDto: {
+            creditNumber: string | null;
+            lines: components["schemas"]["CreditNoteStockReturnLineDto"][];
+        };
+        CreditNotePartialLineDto: {
+            originalItemId: string;
+            /**
+             * @description Quantity to credit. Send either quantity or netAmount.
+             * @example 1.000
+             */
+            quantity?: string;
+            /**
+             * @description Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount.
+             * @example 200.00
+             */
+            netAmount?: string;
+        };
+        UpdateCreditNoteDto: {
+            expectedVersion: number;
+            /** @example 2026-09-21 */
+            date?: string;
+            reason?: string;
+            lines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        FinalizeCreditNoteDto: {
+            expectedVersion: number;
+            idempotencyKey: string;
+        };
+        VoidCreditNoteDto: {
+            expectedVersion: number;
+        };
+        /** @enum {string} */
+        CreditNoteRequestStatus: "OPEN" | "CONVERTED" | "REJECTED";
+        CreditNoteRequestLineDto: {
+            description: string;
+            quantity: string | null;
+            netAmount: string | null;
+        };
+        CreditNoteRequestResponseDto: {
+            id: string;
+            invoiceId: string;
+            invoiceNumber: string | null;
+            customerName: string | null;
+            status: components["schemas"]["CreditNoteRequestStatus"];
+            /** @enum {string} */
+            mode: "FULL" | "PARTIAL";
+            reason: string;
+            /** @description Margin-scheme invoice: each line `netAmount` is a gross price reduction. */
+            amountsAreGross: boolean;
+            lines: components["schemas"]["CreditNoteRequestLineDto"][];
+            /** @description Gross value at the time of the request. */
+            totalGross: string;
+            requestedByName: string | null;
+            requestedAt: string;
+            rejectionReason: string | null;
+            creditNoteId: string | null;
+            creditNoteStatus: components["schemas"]["CreditNoteStatus"] | null;
+            creditNumber: string | null;
+        };
+        InvoiceCreditContextResponseDto: {
+            creditNotes: components["schemas"]["CreditNoteResponseDto"][];
+            remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
+            /** @enum {string} */
+            coverageStatus: "NONE" | "PARTIALLY_CREDITED" | "FULLY_CREDITED";
+            requests: components["schemas"]["CreditNoteRequestResponseDto"][];
+        };
+        DistributeCreditDiscountDto: {
+            /** @enum {string} */
+            unit: "GROSS" | "NET" | "PERCENT";
+            /**
+             * @description Total discount in euros (gross or net) or in percent.
+             * @example 100.00
+             */
+            value: string;
+            /** @description Lines credited by quantity in the same note; the discount skips them. */
+            quantityLines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        CreditDiscountShareDto: {
+            originalItemId: string;
+            /** @example 83.33 */
+            netAmount: string;
+        };
+        CreditDiscountDistributionResponseDto: {
+            lines: components["schemas"]["CreditDiscountShareDto"][];
+            /** @description Net the discount adds to the credit note. */
+            discountNet: string;
+            /** @description Gross the discount adds to the credit note. */
+            discountGross: string;
+            /** @description Remaining net the discount was spread over. */
+            eligibleNet: string;
+            /** @description Gross of the whole note, quantity lines included. */
+            totalGross: string;
+        };
+        CreateCreditNoteDto: {
+            /** @example 2026-09-21 */
+            date: string;
+            reason: string;
+            /** @enum {string} */
+            mode: "FULL" | "PARTIAL";
+            lines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        CreditNoteReversalStateDto: {
+            /** @enum {string|null} */
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | null;
+            /** @example 0.00 */
+            paidOutAmount: string;
+            /** @description The credit note is from an earlier month than today. */
+            earlierMonth: boolean;
+        };
+        ReverseCreditNoteDto: {
+            expectedVersion: number;
+            /**
+             * @description Required when money of the credit note was already paid out: that amount, as returned by GET.
+             * @example 120.00
+             */
+            confirmedPayoutAmount?: string;
+        };
+        CreateCreditNoteRequestDto: {
+            reason: string;
+            /** @enum {string} */
+            mode: "FULL" | "PARTIAL";
+            lines?: components["schemas"]["CreditNotePartialLineDto"][];
+        };
+        OpenCreditNoteRequestsResponseDto: {
+            data: components["schemas"]["CreditNoteRequestResponseDto"][];
+            /** @description All open requests of the site, also past `data`. */
+            total: number;
+        };
+        RejectCreditNoteRequestDto: {
+            reason: string;
         };
         CounterDemandLineDto: {
             salesOrderItemId: string;
@@ -24560,6 +25026,15 @@ export interface components {
             count?: number;
             total?: number;
         };
+        WorkshopSafetyDefectDto: {
+            id: string;
+            workshop_task_id: string;
+            finding_text: string;
+            /** @description Latest answer; null = never answered. */
+            customer_informed: boolean | null;
+            /** Format: date-time */
+            created_at: string;
+        };
         /** @enum {string} */
         WorkshopOrderPriority: "NORMAL" | "HIGH" | "URGENT";
         WorkshopApprovalLimitCheckDto: {
@@ -24851,6 +25326,8 @@ export interface components {
             blocker?: components["schemas"]["WorkshopOrderBlockerDto"] | null;
             /** @description List rows only: a manufacturer approval of this order is past its last valid day. */
             warrantyApprovalExpired?: boolean;
+            /** @description AUT-3197: safety defects the customer is not yet recorded as informed of; set on list rows and the order detail. */
+            openSafetyDefects?: components["schemas"]["WorkshopSafetyDefectDto"][];
             customer_id?: string | null;
             bill_to_customer_id?: string | null;
             /**
@@ -25391,6 +25868,11 @@ export interface components {
             transferGroupId: string;
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
         };
+        SafetyDefectAnswerDto: {
+            customerInformed: boolean;
+            /** @description Person who was informed; required when customerInformed. */
+            informedName?: string;
+        };
         UpdateWorkshopTaskDto: {
             /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
             expectedMechanicNotes?: string | null;
@@ -25411,6 +25893,8 @@ export interface components {
             payerCustomerId?: string | null;
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
+            /** @description AUT-3197: answer to "Kunde informiert?", required when this update completes an order with open safety defects. */
+            safetyDefectAnswer?: components["schemas"]["SafetyDefectAnswerDto"];
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
             /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
@@ -25694,7 +26178,8 @@ export interface components {
             data: components["schemas"]["WorkshopKpiReportRowDto"][];
             meta: components["schemas"]["WorkshopKpiReportMetaDto"];
             totals: components["schemas"]["WorkshopKpiReportRowDto"];
-            parts_turnover: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
+            /** @description Omitted without stock.cost.read */
+            parts_turnover?: components["schemas"]["WorkshopKpiPartsTurnoverDto"];
             throughput: components["schemas"]["WorkshopKpiThroughputDto"];
             /** @description Labor entries without end that started before the range end, including entries started before `from`. */
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
@@ -26273,6 +26758,10 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        HandOverVehicleDto: {
+            /** @description AUT-3197: answer to "Kunde informiert?", required for an order with open safety defects. */
+            safetyDefectAnswer?: components["schemas"]["SafetyDefectAnswerDto"];
         };
         WorkshopOrderHandoverDto: {
             orderId: string;
@@ -27756,6 +28245,8 @@ export interface components {
             reservation_deposit_payback_method?: "BANK_TRANSFER" | "CASH";
             /** @enum {string} */
             internal_order_resolution?: "remove" | "keep";
+            /** @enum {string} */
+            down_payment_resolution?: "PAY_BACK" | "KEEP_AS_CREDIT";
         };
         /** @enum {string} */
         VehicleSaleStatus: "DRAFT" | "INVOICED" | "CANCELLED" | "REVERSED";
@@ -28947,6 +29438,8 @@ export interface components {
             voice_note_draft_id?: string;
             /** @description Optional short label for the advisor queue. Finding text comes from saved mechanic notes. */
             summary?: string;
+            /** @description AUT-3197: the mechanic marks this finding as a safety defect. The order shows it until the office records that the customer was informed. */
+            safety_defect?: boolean;
         };
         SubmitMechanicFindingResponseDto: {
             /** Format: uuid */
@@ -29516,196 +30009,6 @@ export interface components {
         EInvoiceDeliveryAcceptedDto: {
             id: string;
             state: string;
-        };
-        /** @enum {string} */
-        CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
-        CreditNoteItemResponseDto: {
-            id: string;
-            originalInvoiceItemId: string;
-            quantity: string;
-            snapshot: Record<string, never> | null;
-        };
-        CreditNoteRemainingLineDto: {
-            originalItemId: string;
-            /** @description Original line quantity from the invoice snapshot. */
-            originalQuantity: string;
-            /** @description Original line net (incl. discount shares). */
-            originalNet: string;
-            /** @description Original line VAT from the invoice snapshot. */
-            originalTax: string;
-            remainingQuantity: string;
-            remainingNet: string;
-            remainingTax: string;
-            remainingGross: string;
-        };
-        CreditNoteResponseDto: {
-            id: string;
-            /** @description Only on the detail read. */
-            hasEInvoice?: boolean;
-            originalInvoiceId: string;
-            status: components["schemas"]["CreditNoteStatus"];
-            creditNumber: string | null;
-            date: string;
-            reason: string;
-            version: number;
-            totalNet: string;
-            totalTax: string;
-            totalGross: string;
-            items: components["schemas"]["CreditNoteItemResponseDto"][];
-            remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
-            pdfGeneratedAt?: string | null;
-            pdfGenerationError?: string | null;
-            reversalNumber?: string | null;
-            reversalDate?: string | null;
-            customerName?: string | null;
-            originalInvoiceNumber?: string | null;
-        };
-        CreditNoteCursorPageResponseDto: {
-            data: components["schemas"]["CreditNoteResponseDto"][];
-            meta: components["schemas"]["ListCursorPageMetaDto"];
-        };
-        CreditNoteStockReturnLineDto: {
-            /**
-             * Format: uuid
-             * @description Catalog (stock) item
-             */
-            itemId: string;
-            creditedQuantity: string;
-            bookedQuantity: string;
-            remainingQuantity: string;
-            /** Format: date-time */
-            lastBookedAt: string | null;
-        };
-        CreditNoteStockReturnsResponseDto: {
-            creditNumber: string | null;
-            lines: components["schemas"]["CreditNoteStockReturnLineDto"][];
-        };
-        CreditNotePartialLineDto: {
-            originalItemId: string;
-            /**
-             * @description Quantity to credit. Send either quantity or netAmount.
-             * @example 1.000
-             */
-            quantity?: string;
-            /**
-             * @description Net amount to credit (price reduction), VAT follows the line rate. Send either quantity or netAmount.
-             * @example 200.00
-             */
-            netAmount?: string;
-        };
-        UpdateCreditNoteDto: {
-            expectedVersion: number;
-            /** @example 2026-09-21 */
-            date?: string;
-            reason?: string;
-            lines?: components["schemas"]["CreditNotePartialLineDto"][];
-        };
-        FinalizeCreditNoteDto: {
-            expectedVersion: number;
-            idempotencyKey: string;
-        };
-        VoidCreditNoteDto: {
-            expectedVersion: number;
-        };
-        /** @enum {string} */
-        CreditNoteRequestStatus: "OPEN" | "CONVERTED" | "REJECTED";
-        CreditNoteRequestLineDto: {
-            description: string;
-            quantity: string | null;
-            netAmount: string | null;
-        };
-        CreditNoteRequestResponseDto: {
-            id: string;
-            invoiceId: string;
-            invoiceNumber: string | null;
-            customerName: string | null;
-            status: components["schemas"]["CreditNoteRequestStatus"];
-            /** @enum {string} */
-            mode: "FULL" | "PARTIAL";
-            reason: string;
-            /** @description Margin-scheme invoice: each line `netAmount` is a gross price reduction. */
-            amountsAreGross: boolean;
-            lines: components["schemas"]["CreditNoteRequestLineDto"][];
-            /** @description Gross value at the time of the request. */
-            totalGross: string;
-            requestedByName: string | null;
-            requestedAt: string;
-            rejectionReason: string | null;
-            creditNoteId: string | null;
-            creditNoteStatus: components["schemas"]["CreditNoteStatus"] | null;
-            creditNumber: string | null;
-        };
-        InvoiceCreditContextResponseDto: {
-            creditNotes: components["schemas"]["CreditNoteResponseDto"][];
-            remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
-            /** @enum {string} */
-            coverageStatus: "NONE" | "PARTIALLY_CREDITED" | "FULLY_CREDITED";
-            requests: components["schemas"]["CreditNoteRequestResponseDto"][];
-        };
-        DistributeCreditDiscountDto: {
-            /** @enum {string} */
-            unit: "GROSS" | "NET" | "PERCENT";
-            /**
-             * @description Total discount in euros (gross or net) or in percent.
-             * @example 100.00
-             */
-            value: string;
-            /** @description Lines credited by quantity in the same note; the discount skips them. */
-            quantityLines?: components["schemas"]["CreditNotePartialLineDto"][];
-        };
-        CreditDiscountShareDto: {
-            originalItemId: string;
-            /** @example 83.33 */
-            netAmount: string;
-        };
-        CreditDiscountDistributionResponseDto: {
-            lines: components["schemas"]["CreditDiscountShareDto"][];
-            /** @description Net the discount adds to the credit note. */
-            discountNet: string;
-            /** @description Gross the discount adds to the credit note. */
-            discountGross: string;
-            /** @description Remaining net the discount was spread over. */
-            eligibleNet: string;
-            /** @description Gross of the whole note, quantity lines included. */
-            totalGross: string;
-        };
-        CreateCreditNoteDto: {
-            /** @example 2026-09-21 */
-            date: string;
-            reason: string;
-            /** @enum {string} */
-            mode: "FULL" | "PARTIAL";
-            lines?: components["schemas"]["CreditNotePartialLineDto"][];
-        };
-        CreditNoteReversalStateDto: {
-            /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | null;
-            /** @example 0.00 */
-            paidOutAmount: string;
-            /** @description The credit note is from an earlier month than today. */
-            earlierMonth: boolean;
-        };
-        ReverseCreditNoteDto: {
-            expectedVersion: number;
-            /**
-             * @description Required when money of the credit note was already paid out: that amount, as returned by GET.
-             * @example 120.00
-             */
-            confirmedPayoutAmount?: string;
-        };
-        CreateCreditNoteRequestDto: {
-            reason: string;
-            /** @enum {string} */
-            mode: "FULL" | "PARTIAL";
-            lines?: components["schemas"]["CreditNotePartialLineDto"][];
-        };
-        OpenCreditNoteRequestsResponseDto: {
-            data: components["schemas"]["CreditNoteRequestResponseDto"][];
-            /** @description All open requests of the site, also past `data`. */
-            total: number;
-        };
-        RejectCreditNoteRequestDto: {
-            reason: string;
         };
         LaborOperationSearchItemDto: {
             /** Format: uuid */
@@ -31247,11 +31550,23 @@ export interface components {
             bucket: "OVERDUE" | "TODAY" | "LATER";
             link: components["schemas"]["StaffTaskLinkDto"] | null;
         };
+        StaffTaskCashItemDto: {
+            /** @description The closing. */
+            id: string;
+            /** @enum {string} */
+            kind: "SECOND_PERSON" | "TERMINAL_DIFFERENCE";
+            register_name: string;
+            closing_number: number;
+            /** @description The difference in EUR, signed. */
+            amount: string;
+        };
         MyStaffTasksResponseDto: {
             tasks: components["schemas"]["StaffTaskResponseDto"][];
             follow_ups: components["schemas"]["StaffTaskFollowUpDto"][];
             /** @description Managers only: open tasks of people who left or are absent. */
             for_reassignment: components["schemas"]["StaffTaskResponseDto"][];
+            /** @description Open points of closed register days (AUT-4491). */
+            cash_items: components["schemas"]["StaffTaskCashItemDto"][];
         };
         StaffTaskAssigneeDto: {
             id: string;
@@ -35971,7 +36286,9 @@ export interface components {
             createdAt: string;
             state: string;
             /** @enum {string} */
-            kind: "INVOICE_PAYMENT" | "OLD_PAYMENT" | "REFUND" | "OLD_PAYOUT" | "TRANSIT" | "EXPENSE" | "PRIVATE_DEPOSIT" | "PRIVATE_WITHDRAWAL" | "OTHER_INCOME";
+            kind: "INVOICE_PAYMENT" | "OLD_PAYMENT" | "REFUND" | "OLD_PAYOUT" | "TRANSIT" | "EXPENSE" | "PRIVATE_DEPOSIT" | "PRIVATE_WITHDRAWAL" | "OTHER_INCOME" | "DIFFERENCE";
+            /** @description A payment whose payment kind can be corrected in one step. */
+            methodCorrectable: boolean;
             /** @enum {string|null} */
             counterparty: "BANK" | "SAFE" | "REGISTER" | null;
             /** @description Signed: negative is money out of the till. */
@@ -36120,6 +36437,105 @@ export interface components {
             counted: string;
             /** @description Required when there is a difference. */
             note?: string;
+        };
+        ClosingBusinessCaseDto: {
+            /** @enum {string} */
+            businessCase: "FORDERUNGSAUFLOESUNG" | "GELDTRANSIT" | "AUSZAHLUNG" | "PRIVATEINLAGE" | "PRIVATENTNAHME" | "EINZAHLUNG" | "DIFFERENZ_SOLL_IST" | "ANZAHLUNGSEINSTELLUNG";
+            amount: string;
+        };
+        ClosingUserTotalDto: {
+            userId: string;
+            name: string | null;
+            cash: string;
+            card: string;
+        };
+        ClosingTotalsDto: {
+            cash: string;
+            card: string;
+            businessCases: components["schemas"]["ClosingBusinessCaseDto"][];
+            users: components["schemas"]["ClosingUserTotalDto"][];
+            unsignedCount: number;
+            movementCount: number;
+            cancelledCount: number;
+        };
+        OpenPaymentDto: {
+            id: string;
+            number: number;
+            /** @description Started by the signed-in person. */
+            own: boolean;
+            userName: string | null;
+            /** @description Money is taken, the signature is still waiting. */
+            waiting: boolean;
+        };
+        CashReportDto: {
+            /** Format: date-time */
+            periodStart: string | null;
+            openingCash: string;
+            expectedCash: string;
+            /** @description What the card terminal should show. */
+            terminalExpected: string;
+            totals: components["schemas"]["ClosingTotalsDto"];
+            openPayments: components["schemas"]["OpenPaymentDto"][];
+            countingBy: string | null;
+            /** Format: date */
+            openDayBefore: string | null;
+            differenceLimit: number;
+            /** @description No second person is needed for this one. */
+            decidesAlone: boolean;
+        };
+        CloseCashDayDto: {
+            idempotencyKey: string;
+            /** @description The cash the count was made against. */
+            expected: string;
+            /** @description The counted cash. */
+            counted: string;
+            /** @description Required when the count differs. */
+            note?: string;
+            /** @description Daily total of the card terminal; required with card money. */
+            terminalTotal?: string;
+            /** @description Required when the terminal differs. */
+            terminalNote?: string;
+        };
+        CashClosingDto: {
+            id: string;
+            number: number;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            openingCash: string;
+            expectedCash: string;
+            countedCash: string;
+            difference: string;
+            differenceNote: string | null;
+            totals: components["schemas"]["ClosingTotalsDto"];
+            userName: string | null;
+            /** @enum {string} */
+            secondPerson: "NOT_NEEDED" | "OPEN" | "CONFIRMED";
+            confirmedByName: string | null;
+            approvalId: string | null;
+            terminalTotal: string | null;
+            terminalDifference: string | null;
+            terminalNote: string | null;
+            /** @description A terminal difference nobody explained yet. */
+            terminalOpen: boolean;
+            terminalResolutionNote: string | null;
+        };
+        CashClosingListDto: {
+            /** @description Newest first. */
+            data: components["schemas"]["CashClosingDto"][];
+            nextCursor: string | null;
+        };
+        ExplainTerminalDifferenceDto: {
+            note: string;
+        };
+        CorrectPaymentMethodDto: {
+            idempotencyKey: string;
+            /** @enum {string} */
+            kind: "CASH" | "CARD";
+            reason: string;
+            /** @description Cash of EUR 10,000 or more. */
+            amlConfirmed?: boolean;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -38814,6 +39230,32 @@ export interface operations {
             };
         };
     };
+    InventoryValueController_report: {
+        parameters: {
+            query?: {
+                /** @description Stichtag (Europe/Vienna calendar day); today when omitted. */
+                date?: string;
+                /** @description Legal entity; the active site’s when omitted. */
+                legalEntityId?: string;
+                /** @description One site of the legal entity; all sites when omitted. */
+                siteId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryValueReportDto"];
+                };
+            };
+        };
+    };
     CatalogItemLifecycleController_describeItem: {
         parameters: {
             query?: never;
@@ -39533,6 +39975,50 @@ export interface operations {
             };
         };
     };
+    PurchasePartCostController_forOrder: {
+        parameters: {
+            query: {
+                /** @description Comma-separated catalog item ids, at most 100 */
+                itemIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePartCostDto"][];
+                };
+            };
+        };
+    };
+    PurchasePartCostController_forInvoice: {
+        parameters: {
+            query: {
+                /** @description Comma-separated catalog item ids, at most 100 */
+                itemIds: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchasePartCostDto"][];
+                };
+            };
+        };
+    };
     PurchaseReplacementController_preview: {
         parameters: {
             query?: {
@@ -39843,7 +40329,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreatePurchaseInvoiceDto"];
+                "application/json": components["schemas"]["UpdatePurchaseInvoiceDto"];
             };
         };
         responses: {
@@ -40110,7 +40596,9 @@ export interface operations {
     };
     PurchaseInvoiceController_removeLine: {
         parameters: {
-            query?: never;
+            query?: {
+                expectedRevision?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -46713,6 +47201,455 @@ export interface operations {
             };
         };
     };
+    CreditNotesController_cappedCount: {
+        parameters: {
+            query?: {
+                originalInvoiceId?: string;
+                search?: string;
+                status?: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                limit?: number;
+                originalInvoiceId?: string;
+                page?: number;
+                /** @description Use `cursor` for ADR-0035 keyset paging (needs the Scope Context header). Omit keeps page/limit. */
+                pagination?: "offset" | "cursor";
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: `createdAt` (default) or `date`. */
+                sortField?: "createdAt" | "date";
+                status?: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["PaginatedResponseDto"] & {
+                        data?: components["schemas"]["CreditNoteResponseDto"][];
+                    }) | components["schemas"]["CreditNoteCursorPageResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    CreditNotesController_generatePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    CreditNotesController_getStockReturns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteStockReturnsResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_updateDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCreditNoteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_finalize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinalizeCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_void: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidCreditNoteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    InvoiceCreditNotesController_listForInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceCreditContextResponseDto"];
+                };
+            };
+        };
+    };
+    InvoiceCreditNotesController_createFromInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    InvoiceCreditNotesController_distribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DistributeCreditDiscountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditDiscountDistributionResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_getState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteReversalStateDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseCreditNoteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteReversalController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    CreditNoteRequestsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCreditNoteRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteRequestResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteRequestsController_listOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenCreditNoteRequestsResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteRequestsController_convert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNoteRequestsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectCreditNoteRequestDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteRequestResponseDto"];
+                };
+            };
+        };
+    };
     CounterPartsController_demand: {
         parameters: {
             query?: {
@@ -49305,7 +50242,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverVehicleDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -55180,455 +56121,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EInvoiceDeliveryAcceptedDto"];
-                };
-            };
-        };
-    };
-    CreditNotesController_cappedCount: {
-        parameters: {
-            query?: {
-                originalInvoiceId?: string;
-                search?: string;
-                status?: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
-            };
-            header: {
-                "X-ACP-Scope-Context": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CappedListCountResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNotesController_list: {
-        parameters: {
-            query?: {
-                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
-                cursor?: string;
-                limit?: number;
-                originalInvoiceId?: string;
-                page?: number;
-                /** @description Use `cursor` for ADR-0035 keyset paging (needs the Scope Context header). Omit keeps page/limit. */
-                pagination?: "offset" | "cursor";
-                search?: string;
-                sortDirection?: "asc" | "desc";
-                /** @description Cursor mode only: `createdAt` (default) or `date`. */
-                sortField?: "createdAt" | "date";
-                status?: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
-            };
-            header?: {
-                /** @description Required in cursor mode (ADR-0038). */
-                "X-ACP-Scope-Context"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": (components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["CreditNoteResponseDto"][];
-                    }) | components["schemas"]["CreditNoteCursorPageResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNotesController_getPdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    CreditNotesController_generatePdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-        };
-    };
-    CreditNotesController_getStockReturns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteStockReturnsResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNotesController_findOne: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNotesController_updateDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateCreditNoteDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNotesController_finalize: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FinalizeCreditNoteDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNotesController_void: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoidCreditNoteDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteResponseDto"];
-                };
-            };
-        };
-    };
-    InvoiceCreditNotesController_listForInvoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceCreditContextResponseDto"];
-                };
-            };
-        };
-    };
-    InvoiceCreditNotesController_createFromInvoice: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCreditNoteDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteResponseDto"];
-                };
-            };
-        };
-    };
-    InvoiceCreditNotesController_distribute: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DistributeCreditDiscountDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditDiscountDistributionResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNoteReversalController_getState: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteReversalStateDto"];
-                };
-            };
-        };
-    };
-    CreditNoteReversalController_reverse: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReverseCreditNoteDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNoteReversalController_getPdf: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-        };
-    };
-    CreditNoteRequestsController_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateCreditNoteRequestDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteRequestResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNoteRequestsController_listOpen: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OpenCreditNoteRequestsResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNoteRequestsController_convert: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteResponseDto"];
-                };
-            };
-        };
-    };
-    CreditNoteRequestsController_reject: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RejectCreditNoteRequestDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreditNoteRequestResponseDto"];
                 };
             };
         };
@@ -64952,6 +65444,218 @@ export interface operations {
                     "application/pdf": string;
                     "image/jpeg": string;
                     "image/png": string;
+                };
+            };
+        };
+    };
+    CashClosingController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashReportDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_reportPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    CashClosingController_startCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashReportDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_cancelCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CashClosingController_list: {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClosingListDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseCashDayDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClosingDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_closingPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closingId: string;
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    CashClosingController_explainTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closingId: string;
+                registerId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExplainTerminalDifferenceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashClosingDto"];
+                };
+            };
+        };
+    };
+    CashClosingController_correctMethod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movementId: string;
+                siteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectPaymentMethodDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashMovementResultDto"];
                 };
             };
         };

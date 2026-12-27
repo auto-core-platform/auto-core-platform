@@ -26,7 +26,7 @@ function renderCard(props: Partial<React.ComponentProps<typeof InventoryLedgerCa
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <InventoryLedgerCard itemId="item-1" transactions={transactions} isLoading={false} error={null} {...props} />
+        <InventoryLedgerCard itemId="item-1" showCost transactions={transactions} isLoading={false} error={null} {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -165,5 +165,23 @@ describe('InventoryLedgerCard receipt reversal (AUT-3127)', () => {
     renderCard({ canManage: false, transactions: [receipt(manual), { ...receipt(order), id: 'tx-2' }] })
     expect(reverseButtons()).toHaveLength(0)
     expect(orderLinks()).toHaveLength(0)
+  })
+})
+
+describe('InventoryLedgerCard purchase prices (AUT-3137)', () => {
+  const priced = [{ ...makeTransaction(0), cost_basis: '12.50', extended_value: '25.00' } as InventoryTransaction]
+
+  it('WHEN the role may not see purchase prices THEN cost and value are missing from the table and the phone cards', () => {
+    renderCard({ showCost: false, transactions: priced })
+    expect(screen.queryByRole('columnheader', { name: deInventory.ledger.columns.cost })).toBeNull()
+    expect(screen.queryByRole('columnheader', { name: deInventory.ledger.columns.value })).toBeNull()
+    expect(screen.queryByText(/12,50|25,00/)).toBeNull()
+  })
+
+  it('WHEN the role may see purchase prices THEN cost and value show', () => {
+    renderCard({ transactions: priced })
+    expect(screen.getByRole('columnheader', { name: deInventory.ledger.columns.cost })).toBeInTheDocument()
+    expect(screen.getAllByText(/12,50/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/25,00/).length).toBeGreaterThan(0)
   })
 })

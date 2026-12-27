@@ -1541,6 +1541,10 @@
       "public": true,
       "params": []
     },
+    "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": {
       "public": true,
       "params": []
@@ -1558,6 +1562,10 @@
       "params": []
     },
     "DOWN_PAYMENT_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_RESOLUTION_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -4983,6 +4991,13 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_ALREADY_POSTED": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
+      ]
+    },
     "PURCHASE_INVOICE_ALREADY_REVERSED": {
       "public": true,
       "params": []
@@ -4992,6 +5007,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": []
     },
@@ -5057,6 +5076,13 @@
       "public": true,
       "params": [
         "lines"
+      ]
+    },
+    "PURCHASE_INVOICE_STALE": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
       ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
@@ -5177,6 +5203,10 @@
       ]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_SEND_IN_PROGRESS": {
       "public": true,
       "params": []
     },
@@ -5408,6 +5438,42 @@
       "public": false,
       "params": []
     },
+    "REGISTER_CLOSING_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_IN_PROGRESS": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOTE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOTHING_TO_CLOSE": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_NOT_STARTED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_OPEN_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_CLOSING_TERMINAL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_DAYS_NOT_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "REGISTER_PAYMENT_ALREADY_CORRECTED": {
       "public": true,
       "params": []
@@ -5421,6 +5487,10 @@
       "params": []
     },
     "REGISTER_PAYMENT_CUSTOMER_MIXED": {
+      "public": true,
+      "params": []
+    },
+    "REGISTER_PAYMENT_METHOD_UNCHANGED": {
       "public": true,
       "params": []
     },
@@ -8270,6 +8340,14 @@
       "params": []
     },
     "WORKSHOP_ROLE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SAFETY_DEFECT_ANSWER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_SAFETY_DEFECT_NAME_REQUIRED": {
       "public": true,
       "params": []
     },

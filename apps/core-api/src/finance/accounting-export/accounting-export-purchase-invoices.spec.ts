@@ -1325,6 +1325,77 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
   });
 });
 
+describe('AUT-3265: the rounding line of a bill', () => {
+  const rounded = () =>
+    bill({
+      total_amount: D('118.99'),
+      lines: [
+        line('l-1', '19', '100'),
+        {
+          ...line('l-2', '0', '0.01'),
+          quantity: D('-1'),
+          line_total: D('-0.01'),
+          is_rounding: true,
+        },
+      ],
+    });
+
+  it('books on the rounding account without VAT, on the opposite side', () => {
+    const rules = allocationRulesForProfile(null, {
+      purchaseExpenseAccount: '3400',
+      roundingAccount: '4840',
+    });
+
+    const candidate = buildPurchaseInvoiceCandidate(
+      { invoice: rounded(), legalEntityId: 'le-1', siteId: null },
+      rules,
+    );
+
+    expect(candidate.blockers).toEqual([]);
+    expect(candidate.rows).toHaveLength(2);
+    expect(candidate.rows[0]).toMatchObject({
+      revenueAccount: '4840',
+      polarity: 'S',
+      gross: '0.01',
+      tax: '0.00',
+      buKey: null,
+    });
+  });
+
+  it('carries the Steuercode without VAT into an RZL row', () => {
+    const rules = allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
+      purchaseExpenseAccount: '3400',
+      roundingAccount: '4840',
+      roundingSteuercode: '0',
+      rzl: { firmNumber: '1', steuercodes: { vat20: '1' } },
+    });
+
+    const candidate = buildPurchaseInvoiceCandidate(
+      {
+        invoice: {
+          ...rounded(),
+          lines: [rounded().lines[1]],
+        },
+        legalEntityId: 'le-1',
+        siteId: null,
+      },
+      rules,
+    );
+
+    expect(candidate.blockers).toEqual([]);
+    expect(candidate.rows[0]).toMatchObject({
+      revenueAccount: '4840',
+      roundingSteuercode: '0',
+    });
+  });
+
+  it('blocks the bill while no rounding account is set', () => {
+    expect(
+      collectBlockersForPurchaseInvoice(rounded(), RULES).map((b) => b.code),
+    ).toContain('ROUNDING_ACCOUNT_MISSING');
+  });
+});
+
 describe('AUT-3274: the account follows the cost type of a bill line', () => {
   const rules = allocationRulesForProfile('ACP-RZL-AT-EUR-1', {
     purchaseExpenseAccount: '5000',

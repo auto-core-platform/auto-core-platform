@@ -1,5 +1,5 @@
+import { claimDraftRevision } from './purchase-invoice-draft-conflict.js';
 import {
-  ConflictException,
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -20,6 +20,10 @@ import {
   resolveDifferenceChoices,
   type DifferenceChoice,
 } from './purchase-billed-goods.helpers.js';
+import {
+  addRoundingLine,
+  checkDocumentTotal,
+} from './purchase-invoice-rounding.js';
 import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
@@ -137,6 +141,7 @@ export class PurchaseInvoiceLifecycleService {
     id: string,
     acknowledgeTotalDifference = false,
     choices: readonly DifferenceChoice[] = [],
+    roundToDocumentTotal = false,
   ): Promise<{ success: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       // 1. Check if invoice exists and is DRAFT
@@ -149,17 +154,11 @@ export class PurchaseInvoiceLifecycleService {
         throw new BadRequestException('Only DRAFT invoices can be posted');
       }
 
-      if (
-        !acknowledgeTotalDifference &&
-        invoice.document_total &&
-        !invoice.document_total.equals(invoice.total_amount)
-      ) {
-        throw new ConflictException({
-          code: 'PURCHASE_INVOICE_TOTAL_MISMATCH',
-          message:
-            'The bill total differs from the total on the document. Confirm to post anyway.',
-        });
-      }
+      const rounding = checkDocumentTotal(
+        invoice,
+        acknowledgeTotalDifference,
+        roundToDocumentTotal,
+      );
 
       const postingDate = resolvePostingDate(
         invoice.invoice_date,
@@ -185,6 +184,9 @@ export class PurchaseInvoiceLifecycleService {
         invoice.legal_entity_id,
       );
       await storeDifferenceChoices(tx, tenantId, id, choices);
+      if (rounding) {
+        await addRoundingLine(tx, tenantId, id, invoice.total_amount, rounding);
+      }
 
       // 3. Atomic update with status check; internal number is allocated in the same transaction
       const invoiceNumber =
@@ -479,6 +481,7 @@ export class PurchaseInvoiceLifecycleService {
               tax_code: line.tax_code,
               export_tax_rate: line.export_tax_rate,
               cost_type: line.cost_type,
+              is_rounding: line.is_rounding,
               line_total: new Prisma.Decimal(line.line_total).neg(),
             })),
           },
@@ -549,19 +552,13 @@ export class PurchaseInvoiceLifecycleService {
     tenantId: string,
     invoiceId: string,
     lineId: string,
-  ): Promise<{ success: boolean }> {
+    expectedRevision?: number,
+  ): Promise<{ success: boolean; draft_revision: number }> {
     return this.prisma.$transaction(async (tx) => {
-      // 1. Enforce DRAFT status on the invoice by touching it
-      const lockResult = await tx.purchaseInvoice.updateMany({
-        where: {
-          id: invoiceId,
-          tenant_id: tenantId,
-          status: PurchaseInvoiceStatus.DRAFT,
-        },
-        data: { updatedAt: new Date() },
-      });
-
-      if (lockResult.count === 0) {
+      // 1. Only a DRAFT at the revision the caller loaded (AUT-3259)
+      if (
+        !(await claimDraftRevision(tx, tenantId, invoiceId, expectedRevision))
+      ) {
         throw new BadRequestException(
           'Invoice not found or no longer in DRAFT status',
         );
@@ -625,7 +622,11 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
-      return { success: true };
+      const { draft_revision } = await tx.purchaseInvoice.findFirstOrThrow({
+        where: { id: invoiceId, tenant_id: tenantId },
+        select: { draft_revision: true },
+      });
+      return { success: true, draft_revision };
     });
   }
 }

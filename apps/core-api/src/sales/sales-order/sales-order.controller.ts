@@ -11,6 +11,7 @@ import {
   Query,
   Delete,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { parsePageModeParams } from '../../common/list-cursor/index.js';
 import {
@@ -57,11 +58,13 @@ import {
 } from '../../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../../common/dto/list-cursor-response.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../../auth/scope-context/scope-context.constants.js';
+import { PurchasePriceInterceptor } from '../../permissions/purchase-price-visibility.js';
 
 export const SALES_ORDER_CREATE_IDEMPOTENCY_SCOPE = 'sales-orders.create';
 
 @Controller('sales-orders')
 @UseGuards(PermissionGuard)
+@UseInterceptors(PurchasePriceInterceptor)
 export class SalesOrderController {
   constructor(
     private readonly salesOrderService: SalesOrderService,
@@ -326,7 +329,11 @@ export class SalesOrderController {
   })
   @ApiOkResponse({ type: SalesOrderResponseDto })
   cancel(@Param('id') id: string, @Body() dto: CancelSalesOrderDto) {
-    return this.salesOrderService.cancel(id, dto.reason);
+    return this.salesOrderService.cancel(
+      id,
+      dto.reason,
+      dto.down_payment_resolution,
+    );
   }
 
   @Post(':id/release-picks')

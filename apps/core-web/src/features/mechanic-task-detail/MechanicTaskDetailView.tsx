@@ -200,10 +200,13 @@ export function MechanicTaskDetailView({
         onVoiceDraftChange={voiceNote.setVoiceDraftValue}
         onAcceptVoiceDraft={voiceNote.handleAcceptVoiceDraft}
         onDiscardVoiceDraft={voiceNote.handleDiscardVoiceDraft}
-        canSubmitFinding={submitFinding.canSubmitFinding}
-        submitFindingPending={submitFinding.submitFindingPending}
-        sentFinding={submitFinding.sentFinding}
-        onSubmitFinding={() => void submitFinding.submitFinding()}
+        finding={{
+          canSubmit: submitFinding.canSubmitFinding,
+          pending: submitFinding.submitFindingPending,
+          sent: submitFinding.sentFinding,
+          onSubmit: () => void submitFinding.submitFinding(),
+          safety: submitFinding.safety,
+        }}
       />
 
       <NotesConflictDialog

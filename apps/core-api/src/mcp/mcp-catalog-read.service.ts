@@ -2,12 +2,16 @@ import { escapeLike } from '../common/utils/like-escape.util.js';
 import {
   BadRequestException,
   Injectable,
+  Optional,
+  Inject,
   NotFoundException,
 } from '@nestjs/common';
 import { LocationType, type Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { canReadPurchasePrices } from '../permissions/purchase-price-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildMakeBrandWhere,
@@ -27,6 +31,7 @@ import {
   mcpMarginRulePositionSchema,
   mcpPriceListPositionSchema,
   toMcpCatalogItemDetail,
+  withoutPurchasePrices,
   toMcpLaborListRow,
   toMcpListPage,
   toMcpMarginRuleRow,
@@ -145,6 +150,9 @@ export class McpCatalogReadService {
     private readonly prisma: PrismaService,
     private readonly siteContext: SiteContextService,
     private readonly tenantContext: TenantContextService,
+    @Optional()
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   /** Parts by default. `type: labor` lists the labor operations in the same row shape. */
@@ -356,7 +364,7 @@ export class McpCatalogReadService {
       }),
     ]);
 
-    return toMcpCatalogItemDetail(item, {
+    const detail = toMcpCatalogItemDetail(item, {
       brand,
       revenueGroup,
       supersededBy,
@@ -364,6 +372,11 @@ export class McpCatalogReadService {
       defaultVendor,
       priceHistory,
     });
+    const mayReadCost = await canReadPurchasePrices(
+      this.tenantContext,
+      this.permissionResolver,
+    );
+    return mayReadCost ? detail : withoutPurchasePrices(detail);
   }
 
   /**

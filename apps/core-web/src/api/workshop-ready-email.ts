@@ -29,8 +29,16 @@ export async function revertWorkshopVehicleHandover(orderId: string): Promise<vo
 }
 
 /** The customer took the car (AUT-2650). Idempotent: a repeated call returns the first handover. */
-export async function handOverWorkshopVehicle(orderId: string): Promise<WorkshopVehicleHandover> {
-  const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/handover`, { method: 'POST' })
+export async function handOverWorkshopVehicle(
+  orderId: string,
+  safetyDefectAnswer?: components['schemas']['SafetyDefectAnswerDto'],
+): Promise<WorkshopVehicleHandover> {
+  const response = await fetchWithAuth(`/api/workshop/orders/${orderId}/handover`, {
+    method: 'POST',
+    ...(safetyDefectAnswer
+      ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ safetyDefectAnswer }) }
+      : {}),
+  })
   if (!response.ok) await throwApiResponseError(response, 'Recording the vehicle handover failed')
   return (await response.json()) as WorkshopVehicleHandover
 }
