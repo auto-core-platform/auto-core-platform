@@ -274,7 +274,7 @@ test.describe('Paper invoice photographed with a phone (AUT-3268)', () => {
     await expect(panel(page).getByRole('listitem')).toContainText(['seite-1.jpg', 'seite-3.heic', 'seite-2.jpg'])
     await expectNoPageScroll(page)
     await panel(page).scrollIntoViewIfNeeded()
-    await shot(page, testInfo, 'document-three-pages-reordered-de-375')
+    await testInfo.attach('document-three-pages-reordered-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await panel(page).getByRole('button', { name: DOC.upload }).click()
 
