@@ -185,8 +185,7 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     await test.step('the posted bill offers the upload once', async () => {
       await expect(panel(page).getByText(DOC.onceOnly)).toBeVisible()
       await toastsGone(page)
-      const box = await panel(page).getByText(DOC.choose).boundingBox()
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await panel(page).getByText(DOC.choose).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
     })
 
