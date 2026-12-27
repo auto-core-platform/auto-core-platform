@@ -2,14 +2,15 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAccess } from '@/access/use-access'
 import { useEndOldPayers, useOldPayers, type VehicleOldPayer } from '@/api/vehicle-old-payers'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
-import { executeEntityAction } from '@/features/actions/entity-action'
 import { createOldPayerActions } from '@/features/actions/old-payer-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import { formatPartyCustomerName, formatVehiclePartyRole } from './vehicle-party-model'
@@ -69,6 +70,7 @@ function useOldPayerSelection(rows: VehicleOldPayer[]) {
 function OldPayers({ rows }: { rows: VehicleOldPayer[] }) {
   const { t } = useTranslation('vehicles')
   const selection = useOldPayerSelection(rows)
+  const access = useAccess()
   const action = createOldPayerActions(t).end
   const count = selection.selected.length
   const reason = count === 0 ? t('oldPayers.endReason') : null
@@ -82,15 +84,17 @@ function OldPayers({ rows }: { rows: VehicleOldPayer[] }) {
         </label>
         <span className='text-sm text-muted-foreground'>{t('oldPayers.selected', { count })}</span>
         <div>
-          <Button
+          <RegistryActionButton
+            variant='default'
             className='min-h-11'
-            data-action-id={action.id}
-            disabled={count === 0 || selection.isPending}
+            action={action}
+            record={count}
+            runContext={{ onEnd: selection.end }}
+            access={access}
+            whenUnavailable='disable'
+            disabled={selection.isPending}
             aria-describedby={disabledReasonDescribedBy(END_REASON_ID, reason)}
-            onClick={() => executeEntityAction(action, count, { onEnd: selection.end })}
-          >
-            {action.label}
-          </Button>
+          />
           <DisabledReason id={END_REASON_ID} reason={reason} />
         </div>
       </div>

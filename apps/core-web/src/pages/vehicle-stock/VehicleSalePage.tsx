@@ -190,9 +190,11 @@ function useConfirmedFinalize({
   existing,
   reloadSale,
   onReloaded,
-  keepPartyIds,
+  vehicleId,
+  isDraft,
 }: {
-  keepPartyIds: string[]
+  vehicleId: string
+  isDraft: boolean
   existing: ReturnType<typeof useVehicleSale>['data']
   invoicing: ReturnType<typeof useVehicleSaleInvoicing>
   draft: VehicleSaleDraft
@@ -202,14 +204,17 @@ function useConfirmedFinalize({
   reloadSale: () => Promise<boolean>
   onReloaded: (saleId: string) => void
 }) {
-  return useCallback(() => {
+  // AUT-4697: what the sale ends, and what the user keeps.
+  const handOver = useHandOver(vehicleId, undefined, isDraft)
+  const onFinalize = useCallback(() => {
     const confirmed = confirmedVehicleSale(facts, currentTradeIn, existing)
     void invoicing.finalize(draft, tradeInRef, confirmed, async () => {
       const reloaded = await reloadSale()
       if (reloaded) onReloaded(draft.saleId)
       return reloaded
-    }, keepPartyIds)
-  }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded, keepPartyIds])
+    }, handOver.keepIds)
+  }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded, handOver.keepIds])
+  return { onFinalize, handOver }
 }
 
 /** AUT-4601: until the bank sent the papers, selling this car carries a warning. */
@@ -286,8 +291,7 @@ function VehicleSaleView({
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
   const cancelDialog = useCancelDialog()
-  const handOver = useHandOver(isDraft ? vehicleId : '')
-  const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, existing, reloadSale, onReloaded, keepPartyIds: handOver.keepIds })
+  const { onFinalize, handOver } = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, existing, reloadSale, onReloaded, vehicleId, isDraft })
   // The car as typed plus the stored further positions: what the buyer pays.
   const total = saleTotal(existing, form.priceNumber)
   // AUT-4600: on a leasing sale the driver, not the company, reserved the car and hands in the trade-in.
@@ -301,7 +305,7 @@ function VehicleSaleView({
   })
   const { taxScheme, taxBlock } = saleTax(existing, vehicle)
   const openInternalOrder = existing?.open_internal_order?.order_number
-  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: tradeInBankAmount(existing), deposit, openNotices, taxScheme, financing: existing?.financing, endingParties: handOver.ending.filter((party) => !handOver.keepIds.includes(party.id)) })
+  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: tradeInBankAmount(existing), deposit, openNotices, taxScheme, financing: existing?.financing, endingParties: handOver.notKept })
 
   useVehicleSaleRegistryActions({
     t,

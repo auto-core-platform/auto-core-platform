@@ -46,9 +46,7 @@ import {
 import { PurchaseLeaveDialog } from './use-purchase-leave-guard'
 import { usePurchaseRequiredState } from './use-purchase-required-state'
 import { PurchaseMissingHint, PurchaseReceiveAction } from './PurchaseReceiveAction'
-import { usePurchaseKnownVehicle } from './use-purchase-known-vehicle'
 import { HandOverSection } from '@/pages/vehicles/HandOverSection'
-import { useHandOver } from '@/pages/vehicles/use-hand-over'
 import { PurchaseReversalPanel } from './PurchaseReversalPanel'
 import { PurchaseOpeningSection } from './PurchaseOpeningSection'
 import { PurchaseTaxSection } from './PurchaseTaxSection'
@@ -201,9 +199,7 @@ export default function VehiclePurchasePage() {
   const { data: existing } = useVehiclePurchase(id)
   const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
-  const { vehicleId: vinInStockId, checkVin, learnFromError } = usePurchaseVinInStock(form.vin)
-  const knownVehicleId = usePurchaseKnownVehicle(form.vin, !existing || existing.status === 'DRAFT')
-  const handOver = useHandOver(knownVehicleId)
+  const { vehicleId: vinInStockId, checkVin, learnFromError, knownVehicleId, handOver } = usePurchaseVinInStock(form.vin, existing)
   const { receive, stockWarning, dismissStockWarning, signedCopyMissing } = useReceiveWithStockDiff(purchaseId, learnFromError, existing, handOver.keepIds)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [priceError, setPriceError] = useState<string | null>(null)

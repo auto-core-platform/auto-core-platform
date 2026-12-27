@@ -3,12 +3,16 @@ import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { toAccess } from '@/access/access'
 import * as oldPayersApi from '@/api/vehicle-old-payers'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import deVehicles from '../../../../../locales/de/vehicles.json'
 import OldPayersList from './OldPayersList'
 
 vi.mock('@/api/vehicle-old-payers')
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => toAccess({ permissions: ['vehicle.party.manage'], uiProfile: 'STANDARD', permissionsVersion: '1' }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const texts = deVehicles.oldPayers

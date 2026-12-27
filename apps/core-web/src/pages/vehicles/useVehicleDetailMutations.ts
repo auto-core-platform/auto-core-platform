@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { HolderChangeImpact } from './ChangeCustomerDialog'
 import { useHandOver } from './use-hand-over'
 import { useVehicleHandOver } from './useTyreSetTransfer'
 import type { TFunction } from 'i18next'
@@ -67,6 +68,18 @@ function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey
   return t('detail.changeCustomerDialog.dateBeforeOwnerStart', { date })
 }
 
+/** What changing the holder of this car affects: what ends with it, and the open orders of the previous holder. */
+function holderChangeImpact(
+  vehicle: VehicleDetailResponse,
+  parties: Pick<HolderChangeImpact, 'ending' | 'keepIds' | 'onKeepChange'>,
+): HolderChangeImpact {
+  return {
+    ...parties,
+    openOrders: getOpenOrdersForHolderChange(vehicle),
+    holderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
+  }
+}
+
 /** State and save flow of the owner hand-over dialog; closes only on success; saving is blocked while the holder is unchanged. */
 export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   const { t } = useTranslation('vehicles')
@@ -84,8 +97,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     setSelected(vehicle.customer ?? null)
     setValidFrom(todayIsoDay())
     setDateError(null)
-    // Same array when already empty: the dialog is also opened from an effect, which would loop on a new one.
-    setKeepIds((current) => (current.length > 0 ? [] : current))
+    resetKeep()
     setOpen(true)
   }
 
@@ -95,7 +107,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   }
 
   const unchanged = (selected?.id ?? null) === (vehicle.customer?.id ?? null)
-  const { ending, keepIds, setKeepIds } = useHandOver(vehicle.id, validFrom)
+  const { ending, keepIds, keepPayload, setKeepIds, resetKeep } = useHandOver(vehicle.id, validFrom)
 
   const rejectSave = (error: unknown) => {
     const dayError = handOverDayErrorKey(error)
@@ -114,7 +126,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
         await vehicleHandOver.handOver(
           {
             id: vehicle.id,
-            data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom, ...(keepIds.length > 0 && { keep_party_ids: keepIds }) },
+            data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom, ...keepPayload },
           },
           selected,
         )
@@ -145,13 +157,8 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
       pending: vehicleHandOver.isPending,
       unchanged,
-      // Only a real holder change leaves open orders with the previous holder.
-      openOrders: unchanged ? [] : getOpenOrdersForHolderChange(vehicle),
-      currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
-      // Only a real holder change ends anything.
-      endingParties: unchanged ? [] : ending,
-      keepIds,
-      onKeepChange: setKeepIds,
+      // Only a real holder change ends anything or leaves open orders with the previous holder.
+      holderChange: unchanged ? undefined : holderChangeImpact(vehicle, { ending, keepIds, onKeepChange: setKeepIds }),
     },
   }
 }

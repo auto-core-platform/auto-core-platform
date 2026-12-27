@@ -46,7 +46,7 @@ vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
 }))
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
-const handOver = vi.hoisted(() => ({ value: { ending: [], keepIds: [], setKeepIds: () => {} } }))
+const handOver = vi.hoisted(() => ({ value: { ending: [], notKept: [], keepIds: [], setKeepIds: () => {} } }))
 vi.mock('@/pages/vehicles/use-hand-over', () => ({ useHandOver: () => handOver.value }))
 // The open financing has its own component tests (AUT-4601).
 vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ PurchaseLoanSection: () => null }))

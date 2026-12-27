@@ -31,13 +31,18 @@ type ChangeCustomerDialogProps = {
   pending: boolean
   /** The picked holder equals the current one: no preview, saving is blocked. */
   unchanged: boolean
-  /** Open orders of the current holder; shown as a notice when the holder would change. */
-  openOrders?: ActiveOrderRow[]
-  currentHolderName?: string
+  /** What a change of holder affects. */
+  holderChange?: HolderChangeImpact
+}
+
+export type HolderChangeImpact = {
   /** Payer, leasing company and driver that end with this change. */
-  endingParties?: VehiclePartyResponse[]
-  keepIds?: string[]
-  onKeepChange?: (keepIds: string[]) => void
+  ending: VehiclePartyResponse[]
+  keepIds: string[]
+  onKeepChange: (keepIds: string[]) => void
+  /** Open orders of the current holder, who is named in the notice. */
+  openOrders: ActiveOrderRow[]
+  holderName: string
 }
 
 const SAVE_REASON_ID = 'change-customer-save-reason'
@@ -133,6 +138,16 @@ function OpenOrdersNotice({ orders, holderName }: { orders: ActiveOrderRow[]; ho
   )
 }
 
+function HolderChangeNotices({ impact }: { impact: HolderChangeImpact | undefined }) {
+  if (!impact) return null
+  return (
+    <>
+      <HandOverParties parties={impact.ending} keepIds={impact.keepIds} onKeepChange={impact.onKeepChange} />
+      <OpenOrdersNotice orders={impact.openOrders} holderName={impact.holderName} />
+    </>
+  )
+}
+
 export function ChangeCustomerDialog({
   open,
   onOpenChange,
@@ -148,11 +163,7 @@ export function ChangeCustomerDialog({
   currentOwner,
   pending,
   unchanged,
-  openOrders = [],
-  currentHolderName = '',
-  endingParties = [],
-  keepIds = [],
-  onKeepChange = () => {},
+  holderChange,
 }: ChangeCustomerDialogProps) {
   const { t } = useTranslation('vehicles')
   const saveReason = unchanged ? t('detail.changeCustomerDialog.sameOwner') : null
@@ -168,8 +179,7 @@ export function ChangeCustomerDialog({
           <ValidFromField value={validFrom} onChange={onValidFromChange} error={dateError} min={minDate} max={maxDate} />
           <HandOverSummary currentOwner={currentOwner} next={selected} validFrom={validFrom} unchanged={unchanged} replacesToday={replacesToday} />
           <ReplacesTodayNotice show={replacesToday} />
-          <HandOverParties parties={endingParties} keepIds={keepIds} onKeepChange={onKeepChange} />
-          <OpenOrdersNotice orders={openOrders} holderName={currentHolderName} />
+          <HolderChangeNotices impact={holderChange} />
           <DialogFooter className='flex-row flex-wrap justify-end gap-2'>
             <Button variant='outline' className='min-h-11' onClick={() => onSelect(null)} disabled={!selected}>
               {t('detail.changeCustomerDialog.unassign')}

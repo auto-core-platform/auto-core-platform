@@ -944,31 +944,32 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       },
     });
 
-    const res = await post(salesToken, `${id}/accept`).expect(200);
-    const order = await prisma.workshopOrder.findFirstOrThrow({
+    const order = await acceptedOrder(id);
+    expect(order.bill_to_customer_id).toBe(billTo.id);
+  });
+
+  /** Accepts the held request and reads the order it created. */
+  const acceptedOrder = async (requestId: string) => {
+    const res = await post(salesToken, `${requestId}/accept`).expect(200);
+    return prisma.workshopOrder.findFirstOrThrow({
       where: {
         id: (res.body as { orderId: string }).orderId,
         tenant_id: tenantId,
       },
     });
-    expect(order.bill_to_customer_id).toBe(billTo.id);
-  });
-
-  it('AUT-4623: WHEN the car of the request has a leasing company as payer THEN the accepted order bills it and the answer says so', async () => {
-    const plate = 'WLEASE4623';
-    const { id } = await heldRequest({ plateNormalized: plate });
-    const leasing = await prisma.customer.create({
-      data: { tenant_id: tenantId, first_name: 'Leasing', last_name: 'Bank' },
-    });
-    const driver = await prisma.customer.create({
+  };
+  /** The customer who sent the held request. */
+  const makeRequester = (requestId: string) =>
+    prisma.customer.create({
       data: {
         tenant_id: tenantId,
         first_name: 'Erika',
         last_name: 'Beispiel',
-        email: `hold-${id}@example.com`,
+        email: `hold-${requestId}@example.com`,
       },
     });
-    const car = await prisma.vehicle.create({
+  const makeCarWithPlate = (plate: string, customerId: string) =>
+    prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
         make: 'VW',
@@ -976,9 +977,18 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         year: 2022,
         plate,
         plate_normalized: plate,
-        customer_id: driver.id,
+        customer_id: customerId,
       },
     });
+
+  it('AUT-4623: WHEN the car of the request has a leasing company as payer THEN the accepted order bills it and the answer says so', async () => {
+    const plate = 'WLEASE4623';
+    const { id } = await heldRequest({ plateNormalized: plate });
+    const leasing = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Leasing', last_name: 'Bank' },
+    });
+    const driver = await makeRequester(id);
+    const car = await makeCarWithPlate(plate, driver.id);
     await prisma.vehicleParty.create({
       data: {
         tenant_id: tenantId,
@@ -2032,25 +2042,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const previous = await prisma.customer.create({
       data: { tenant_id: tenantId, first_name: 'Anton', last_name: 'Alt' },
     });
-    const next = await prisma.customer.create({
-      data: {
-        tenant_id: tenantId,
-        first_name: 'Erika',
-        last_name: 'Beispiel',
-        email: `hold-${id}@example.com`,
-      },
-    });
-    const car = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenantId,
-        make: 'VW',
-        model: 'Golf',
-        year: 2022,
-        plate,
-        plate_normalized: plate,
-        customer_id: previous.id,
-      },
-    });
+    const next = await makeRequester(id);
+    const car = await makeCarWithPlate(plate, previous.id);
     await prisma.vehicleParty.create({
       data: {
         tenant_id: tenantId,
@@ -2065,14 +2058,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       .send({ customer_id: next.id })
       .expect(200);
 
-    const res = await post(salesToken, `${id}/accept`).expect(200);
-
-    const order = await prisma.workshopOrder.findFirstOrThrow({
-      where: {
-        id: (res.body as { orderId: string }).orderId,
-        tenant_id: tenantId,
-      },
-    });
+    const order = await acceptedOrder(id);
     expect(order.bill_to_customer_id).toBeNull();
   });
 });
