@@ -12,6 +12,7 @@ import { throwApiResponseError } from './api-error'
 import { saveWithConflictChoice } from './customer-conflict'
 import { consentPreferencesKey } from './customer-consent-keys'
 import { fetchWithAuth } from './client'
+import { INVOICE_QUERY_ROOT } from './invoice-query-root'
 import type { CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
@@ -264,7 +265,7 @@ export function useUpdateCustomer() {
                 void queryClient.invalidateQueries({ queryKey: consentPreferencesKey(variables.id) })
             }
             // An invoice draft shows the customer's address and UID: it reads them again when reopened.
-            queryClient.removeQueries({ queryKey: ['invoices'], type: 'inactive' })
+            queryClient.removeQueries({ queryKey: INVOICE_QUERY_ROOT, type: 'inactive' })
             if (isCustomerUpdateOptimisticEligible(variables)) return
             const refreshed = queryClient.invalidateQueries({ queryKey: customerKeys.all })
             // The save waits for these too, so no view still shows the old confirmation.
