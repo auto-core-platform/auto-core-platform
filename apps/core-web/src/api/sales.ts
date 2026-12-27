@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { INVOICE_QUERY_ROOT } from './invoice-query-root'
 import type { Invoice, InvoiceListEntry } from './types'
 import { fetchWithAuth } from './client'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
@@ -19,7 +18,7 @@ export type InvoiceCursorFilters = { search?: string; status?: string }
 export type InvoiceCursorParams = InvoiceCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc'; limit?: string }
 
 export const invoiceKeys = {
-    all: INVOICE_QUERY_ROOT,
+    all: ['invoices'] as const,
     detail: (id: string) => [...invoiceKeys.all, id] as const,
     cursorList: (params: InvoiceCursorParams) => [...invoiceKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InvoiceCursorFilters) => [...invoiceKeys.all, 'capped-count', filters] as const,
