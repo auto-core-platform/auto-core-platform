@@ -37,6 +37,8 @@ export type LegalEntityRecord = {
   shop_supplies_percent: string | null
   shop_supplies_base: ShopSuppliesBase
   shop_supplies_cap_net: string | null
+  /** AUT-3368: own limit of invoices without customer data; null = statutory. */
+  small_amount_invoice_limit?: string | null
   shop_supplies_revenue_group: string | null
   /** AUT-644: AT only, off by default. */
   at_core_value_taxation: boolean
@@ -71,6 +73,7 @@ export type UpdateLegalEntityPayload = {
   shopSuppliesPercent?: number | null
   shopSuppliesBase?: ShopSuppliesBase
   shopSuppliesCapNet?: number | null
+  smallAmountInvoiceLimit?: number | null
   shopSuppliesRevenueGroup?: string | null
   rksvMode?: LegalEntityRecord['rksv_mode']
   vatTaxation?: LegalEntityRecord['vat_taxation']

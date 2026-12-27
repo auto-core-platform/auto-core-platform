@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
@@ -28,7 +27,6 @@ import {
   lineNetAmount,
   type SalesOrderForm,
 } from './sales-order-form'
-import { SalesOrderVehicleField } from './SalesOrderVehicleField'
 import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -50,8 +48,9 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
-import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
+import { useSalesOrderRecipient } from './useSalesOrderRecipient'
+import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
@@ -498,17 +497,12 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
+  const { chooseCustomer, walkIn, doneReason } = useSalesOrderRecipient(form, block, preselectedCustomer, setSelectedCustomer)
+
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
     if (block.release()) void handleDone().finally(block.hold)
-  }, !block.reason)
-
-  useEffect(() => {
-    if (preselectedCustomer) {
-      setSelectedCustomer(preselectedCustomer)
-      form.setValue('customer_id', preselectedCustomer.id, { shouldDirty: true })
-    }
-  }, [preselectedCustomer, form])
+  }, !doneReason)
 
   return (
     <div className="space-y-6">
@@ -532,36 +526,15 @@ export default function SalesOrderCreate() {
             <CardHeader>
               <CardTitle>{t('orders.create.customerDetails')}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <FormField
-                control={form.control}
-                name="customer_id"
-                render={({ field }) => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel id="order-create-customer-label">
-                      {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
-                    </FormLabel>
-                    <div ref={customerFieldRef}>
-                      <FormControl>
-                        <CustomerSearch
-                          labelledBy="order-create-customer-label"
-                          value={selectedCustomer}
-                          onChange={(customer) => {
-                            setSelectedCustomer(customer)
-                            block.reset()
-                            field.onChange(customer?.id ?? '')
-                            form.setValue('vehicle_id', '', { shouldDirty: true })
-                            form.clearErrors('customer_id')
-                          }}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage />
-                    <SalesOrderCreateCustomerBlock customer={selectedCustomer} block={block} />
-                  </FormItem>
-                )}
+            <CardContent className="space-y-4">
+              <SalesOrderRecipientFields
+                form={form}
+                walkIn={walkIn}
+                customer={selectedCustomer}
+                onChoose={chooseCustomer}
+                block={block}
+                customerFieldRef={customerFieldRef}
               />
-              <SalesOrderVehicleField form={form} />
               <div className="mt-4">
                 <FormField
                   control={form.control}
@@ -607,9 +580,9 @@ export default function SalesOrderCreate() {
                 showIcon={false}
                 whenUnavailable="disable"
                 className="max-sm:min-h-11"
-                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', block.reason)}
+                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', doneReason)}
               />
-              <DisabledReason id="sales-order-done-reason" reason={block.reason} />
+              <DisabledReason id="sales-order-done-reason" reason={doneReason} />
             </div>
           </div>
         </form>

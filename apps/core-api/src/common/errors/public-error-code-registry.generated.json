@@ -6089,6 +6089,12 @@
       "public": true,
       "params": []
     },
+    "SMALL_AMOUNT_LIMIT_TOO_HIGH": {
+      "public": true,
+      "params": [
+        "limit"
+      ]
+    },
     "SOURCE_CONFLICT": {
       "public": false,
       "params": []
@@ -7746,6 +7752,16 @@
     "VENDOR_VAT_ID_INVALID": {
       "public": true,
       "params": []
+    },
+    "WALK_IN_CUSTOMER_PROTECTED": {
+      "public": true,
+      "params": []
+    },
+    "WALK_IN_LIMIT_EXCEEDED": {
+      "public": true,
+      "params": [
+        "limit"
+      ]
     },
     "WARRANTY_ANSWER_FILE_INVALID": {
       "public": true,

@@ -448,6 +448,16 @@
       "reasonRequired": "Please enter a reason.",
       "back": "Back",
       "submit": "Continue anyway"
+    },
+    "walkIn": {
+      "toggle": "Walk-in customer",
+      "limit": "No customer data up to {{limit}} gross",
+      "aboveLimit": "Above {{limit}}: pick a customer with name and address",
+      "cashReceipt": "Cash: register receipt required",
+      "cashReceiptInfo": "In Austria every cash payment needs a receipt, even 1 €. It comes from the external cash register; ACP does not replace it.",
+      "cashReceiptInfoAria": "About the cash receipt",
+      "companyInvoice": "Invoice with company data",
+      "failed": "Walk-in sale not available"
     }
   },
   "invoiceEditor": {

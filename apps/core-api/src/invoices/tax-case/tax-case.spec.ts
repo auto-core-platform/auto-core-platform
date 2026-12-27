@@ -53,6 +53,21 @@ describe('invoice tax cases (AUT-3330)', () => {
     expect(euVatIdCountry(vatId)).toBe(country);
   });
 
+  it('offers the walk-in customer no tax-free case (AUT-3368)', () => {
+    const walkIn = context({
+      customer: { type: 'PRIVATE', vat_id: null, address_country: null },
+    });
+
+    for (const taxCase of [
+      'IC_SUPPLY',
+      'REVERSE_CHARGE',
+      'EXPORT',
+      'THIRD_COUNTRY_SERVICE',
+    ] as const) {
+      expect(missingTaxCaseConditions(taxCase, walkIn)).not.toEqual([]);
+    }
+  });
+
   it('offers EU supply and reverse charge to a company with a UID from another EU country', () => {
     expect(missingTaxCaseConditions('IC_SUPPLY', context())).toEqual([]);
     expect(missingTaxCaseConditions('REVERSE_CHARGE', context())).toEqual([]);

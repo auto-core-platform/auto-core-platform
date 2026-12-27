@@ -1,0 +1,84 @@
+import { useState, type RefObject } from 'react'
+import type { UseFormReturn } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import type { Customer } from '@/api/types'
+import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
+import type { SalesOrderForm } from './sales-order-form'
+import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
+import { SalesOrderVehicleField } from './SalesOrderVehicleField'
+import type { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
+import type { useWalkInSaleDraft } from './useWalkInSaleDraft'
+import { WalkInSaleNotice } from './WalkInSaleNotice'
+import { WalkInSaleToggle } from './WalkInSaleToggle'
+
+/** Who the new order is for: the walk-in customer, or a searched customer with their vehicle. */
+export function SalesOrderRecipientFields({
+  form,
+  walkIn,
+  customer,
+  onChoose,
+  block,
+  customerFieldRef,
+}: {
+  form: UseFormReturn<SalesOrderForm>
+  walkIn: ReturnType<typeof useWalkInSaleDraft>
+  customer: Customer | null
+  onChoose: (customer: Customer | null) => void
+  block: ReturnType<typeof useSalesOrderCreateBlock>
+  customerFieldRef: RefObject<HTMLDivElement | null>
+}) {
+  const { t } = useTranslation('sales')
+  /** After "Rechnung mit Firmendaten" the search takes the focus. */
+  const [companyInvoice, setCompanyInvoice] = useState(false)
+
+  return (
+    <>
+      <WalkInSaleToggle
+        checked={walkIn.sale !== null}
+        pending={walkIn.pending}
+        onCheckedChange={(checked) => {
+          setCompanyInvoice(false)
+          if (checked) void walkIn.start()
+          else walkIn.stop()
+        }}
+      />
+      {walkIn.sale ? (
+        <WalkInSaleNotice
+          sale={walkIn.sale}
+          onCompanyInvoice={() => {
+            setCompanyInvoice(true)
+            walkIn.stop()
+          }}
+        />
+      ) : (
+        <>
+          <FormField
+            control={form.control}
+            name="customer_id"
+            render={() => (
+              <FormItem className="flex flex-col">
+                <FormLabel id="order-create-customer-label">
+                  {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
+                </FormLabel>
+                <div ref={customerFieldRef}>
+                  <FormControl>
+                    <CustomerSearch
+                      labelledBy="order-create-customer-label"
+                      value={customer}
+                      initialFocus={companyInvoice}
+                      onChange={onChoose}
+                    />
+                  </FormControl>
+                </div>
+                <FormMessage />
+                <SalesOrderCreateCustomerBlock customer={customer} block={block} />
+              </FormItem>
+            )}
+          />
+          <SalesOrderVehicleField form={form} />
+        </>
+      )}
+    </>
+  )
+}

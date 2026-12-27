@@ -95,5 +95,13 @@
     "en": "You cannot remove your own last site.",
     "de": "Ihren letzten Standort können Sie nicht entfernen.",
     "public": true
+  },
+  "SMALL_AMOUNT_LIMIT_TOO_HIGH": {
+    "en": "The limit can be at most {{limit}} €.",
+    "de": "Die Grenze darf höchstens {{limit}} € sein.",
+    "public": true,
+    "params": [
+      "limit"
+    ]
   }
 }

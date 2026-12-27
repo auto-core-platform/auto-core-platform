@@ -448,6 +448,16 @@
       "reasonRequired": "Bitte eine Begründung eingeben.",
       "back": "Zurück",
       "submit": "Trotzdem fortfahren"
+    },
+    "walkIn": {
+      "toggle": "Laufkundschaft",
+      "limit": "Ohne Kundendaten bis {{limit}} brutto",
+      "aboveLimit": "Über {{limit}}: Kunde mit Name und Adresse wählen",
+      "cashReceipt": "Bar: Beleg aus der Registrierkasse Pflicht",
+      "cashReceiptInfo": "Bei Barzahlung ist in Österreich immer ein Kassenbeleg Pflicht, auch bei 1 €. Er kommt aus der externen Registrierkasse; ACP ersetzt ihn nicht.",
+      "cashReceiptInfoAria": "Hinweis zum Kassenbeleg",
+      "companyInvoice": "Rechnung mit Firmendaten",
+      "failed": "Laufkundschaft nicht verfügbar"
     }
   },
   "invoiceEditor": {

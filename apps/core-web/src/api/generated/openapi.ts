@@ -4837,6 +4837,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/walk-in-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The walk-in customer and the gross limit for a sale without customer data */
+        post: operations["SalesOrderController_walkInSale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales-orders/capped-count": {
         parameters: {
             query?: never;
@@ -19040,6 +19057,7 @@ export interface components {
             /** @enum {string} */
             shop_supplies_base: "LABOR" | "PARTS" | "BOTH";
             shop_supplies_cap_net?: string | null;
+            small_amount_invoice_limit?: string | null;
             shop_supplies_revenue_group?: string | null;
             seller_readiness: components["schemas"]["LegalEntitySellerReadinessDto"];
             /** @enum {string} */
@@ -19261,6 +19279,8 @@ export interface components {
             paymentTermsText?: string;
             /** @description Months loaner driver data is kept after the return; null = country default (AT 13, DE 12). */
             loanerDriverRetentionMonths?: number | null;
+            /** @description Own gross limit for invoices without customer data; at most the statutory one (AT 400, DE 250), null = statutory. */
+            smallAmountInvoiceLimit?: number | null;
             /** @description AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off. */
             atCoreValueTaxation?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
@@ -19880,6 +19900,8 @@ export interface components {
             first_name: string;
             last_name: string;
             email?: string | null;
+            /** @description System customer for sales without customer data. */
+            is_walk_in?: boolean;
             contact_email_ok?: boolean;
             phone?: string | null;
             vat_id?: string | null;
@@ -23634,6 +23656,17 @@ export interface components {
              */
             updatedAt?: string;
         };
+        /** @enum {string} */
+        LegalEntityCountry: "AT" | "DE";
+        WalkInSaleResponseDto: {
+            customer: components["schemas"]["CustomerResponseDto"];
+            /**
+             * @description Highest gross total of an invoice without customer data, two decimals.
+             * @example 400.00
+             */
+            limitGross: string;
+            countryIso: components["schemas"]["LegalEntityCountry"];
+        };
         SalesOrderPaginatedResponseDto: {
             data: components["schemas"]["SalesOrderResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
@@ -24885,6 +24918,8 @@ export interface components {
             first_name: string;
             last_name: string;
             email?: string | null;
+            /** @description System customer for sales without customer data. */
+            is_walk_in?: boolean;
             contact_email_ok?: boolean;
             phone?: string | null;
             vat_id?: string | null;
@@ -47240,6 +47275,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderController_walkInSale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkInSaleResponseDto"];
                 };
             };
         };

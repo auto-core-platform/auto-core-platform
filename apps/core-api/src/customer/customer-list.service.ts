@@ -42,6 +42,7 @@ function buildCustomerListWhere(
 ): Prisma.CustomerWhereInput {
   const base: Prisma.CustomerWhereInput = {
     tenant_id: tenantId,
+    is_walk_in: false,
     ...buildRestrictedWhere(query.restricted),
     ...(query.type ? { type: query.type } : {}),
   };

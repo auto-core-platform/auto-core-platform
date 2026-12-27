@@ -2223,13 +2223,15 @@
         "representatives": "Representatives",
         "rksvMode": "Fiscal settlement mode (RKSV)",
         "paymentTermsDays": "Payment terms (days)",
-        "paymentTermsText": "Payment terms text"
+        "paymentTermsText": "Payment terms text",
+        "smallAmountLimit": "Limit without customer data (€)"
       },
       "invalidFieldsNotSaved": "Invalid fields are not saved.",
       "errors": {
         "nameRequired": "Enter a name.",
         "paymentTermsDaysRequired": "Payment terms (days) is required.",
-        "paymentTermsDaysRange": "Please enter a whole number between 0 and 365."
+        "paymentTermsDaysRange": "Please enter a whole number between 0 and 365.",
+        "smallAmountLimit": "At most {{max}} €"
       },
       "rksv": {
         "off": "Off",
@@ -2247,7 +2249,9 @@
         "refused": "Not possible with cash-basis taxation. Mode not saved.",
         "hintLabel": "About VAT taxation",
         "info": "A payment at the ACP register is recorded without VAT. This only fits a company taxed on agreed payments. A company taxed on payments received (§ 20 UStG) cannot use ACP as its register yet. In the mode “ACP with TSE”, ACP does not take cash or card payments yet."
-      }
+      },
+      "smallAmountLimitInfoAria": "About this limit",
+      "smallAmountLimitInfo": "Gross total up to which an invoice needs no customer data. Empty means the statutory {{max}} €; you can lower it, not raise it."
     },
     "profile": {
       "title": "Accounting profile",

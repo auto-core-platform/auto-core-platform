@@ -177,6 +177,40 @@ describe('sales order invoice helpers (AUT-3357)', () => {
   });
 
   it.each([
+    [333.33, true],
+    [333.34, false],
+  ])(
+    'creates a walk-in draft of %s net only up to the AT limit (AUT-3368)',
+    async (net, allowed) => {
+      const { tx, client } = fakeTx({
+        id: 'so-1',
+        customer_id: 'walk-in',
+        customer: { is_walk_in: true },
+        vehicle_id: null,
+        invoice: null,
+        items: [storedLine(net)],
+      });
+      Object.assign(tx, {
+        legalEntity: {
+          findFirstOrThrow: jest.fn(async () => ({
+            country_iso: 'AT',
+            small_amount_invoice_limit: null,
+          })),
+        },
+      });
+
+      const draft = createDraftInvoiceFromOrder(client, withCreditCheck());
+
+      if (allowed) await draft;
+      else
+        await expect(draft).rejects.toMatchObject({
+          response: { code: 'WALK_IN_LIMIT_EXCEEDED' },
+        });
+      expect(tx.invoice.create).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    },
+  );
+
+  it.each([
     [SalesOrderStatus.CONFIRMED, 1],
     [SalesOrderStatus.IN_PROGRESS, 1],
     [SalesOrderStatus.COMPLETED, 0],

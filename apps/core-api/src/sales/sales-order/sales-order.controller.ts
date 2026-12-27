@@ -47,6 +47,7 @@ import {
   ReleaseSalesOrderPicksResponseDto,
   SalesOrderResponseDto,
 } from './dto/sales-order-response.dto.js';
+import { WalkInSaleResponseDto } from './dto/walk-in-sale-response.dto.js';
 import { InvoiceResponseDto } from '../dto/invoice-response.dto.js';
 import {
   QueryBuilder,
@@ -93,6 +94,17 @@ export class SalesOrderController {
       (id) => this.salesOrderService.findOne(id),
       SALES_ORDER_CREATE_IDEMPOTENCY_SCOPE,
     );
+  }
+
+  @Post('walk-in-customer')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'The walk-in customer and the gross limit for a sale without customer data',
+  })
+  @ApiOkResponse({ type: WalkInSaleResponseDto })
+  walkInSale() {
+    return this.salesOrderService.walkInSale();
   }
 
   @Get('capped-count')

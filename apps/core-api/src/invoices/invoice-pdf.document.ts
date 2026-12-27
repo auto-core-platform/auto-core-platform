@@ -158,6 +158,7 @@ function sellerBlocks({ snapshot }: Parts): TypstBlock[] {
 
 function recipientBlocks({ snapshot, copy }: Parts): TypstBlock[] {
   const { customer, ordering_customer: ordering } = snapshot;
+  if (customer.walk_in) return [];
   const vat = customer.vat_id ? `${copy.vatIdLabel}: ${customer.vat_id}` : null;
   return [
     { type: 'section', text: copy.t('invoice.recipientLabel') },

@@ -1,3 +1,4 @@
+import { assertNotWalkInCustomer } from '../customer/walk-in-customer.js';
 import {
   BadRequestException,
   ConflictException,
@@ -879,11 +880,13 @@ export class CustomFieldsGdprService {
         address_country: true,
         erasure_requested_at: true,
         erasure_response_completed_at: true,
+        is_walk_in: true,
       },
     });
     if (!existing) {
       throw new NotFoundException(`Customer with ID ${customerId} not found`);
     }
+    assertNotWalkInCustomer(existing);
     return { tenantId, actorUserId, existing };
   }
 
