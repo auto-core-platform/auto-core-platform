@@ -51,6 +51,7 @@ vi.mock('@/api/site-admin', async (importOriginal) => {
     useCreateLegalEntity: () => idle,
     useUpdateLegalEntity: () => ({ mutateAsync, isPending: false }),
     useAccountingProfile: () => ({ data: undefined, isLoading: true }),
+    useAccountingProfiles: () => [],
     useUpdateAccountingProfile: () => idle,
   }
 })

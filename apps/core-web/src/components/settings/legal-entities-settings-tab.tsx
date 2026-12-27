@@ -65,6 +65,8 @@ import { LegalEntityDetail } from './legal-entities/legal-entity-detail'
 import { LegalEntityNameField } from './legal-entities/legal-entity-name-field'
 import { ProfileReadinessBox } from './legal-entities/readiness-boxes'
 import { RzlExportSettings } from './legal-entities/rzl-export-settings'
+import { canCopyInto, copyAccountingSettings } from './legal-entities/accounting-mapping-copy'
+import { CopyAccountingMappings } from './legal-entities/copy-accounting-mappings'
 
 /**
  * Stays in this file: the compact-copy allowlist lists its `mappings.description` hint under this path,
@@ -217,6 +219,13 @@ export function LegalEntityAccountingProfileForm({
           unmappedCategories={unmappedCategories}
         />
       </div>
+
+      {canCopyInto(profile) ? (
+        <CopyAccountingMappings
+          entity={entity}
+          onCopy={(source) => updateForm((current) => copyAccountingSettings(current, source))}
+        />
+      ) : null}
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="grid gap-2">

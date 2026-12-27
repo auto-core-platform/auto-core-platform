@@ -10,11 +10,14 @@ const mappings = deSettings.legalEntities.profile.mappings
 const updateMutateAsync = vi.fn()
 let profileFixture: AccountingProfileRecord
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => ({ permissions: new Set() }) }))
 vi.mock('@/api/site-admin', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/site-admin')>()
   return {
     ...actual,
     useAccountingProfile: () => ({ data: profileFixture, isLoading: false }),
+    useAccountingProfiles: () => [],
+    useLegalEntities: () => ({ data: [] }),
     useUpdateAccountingProfile: () => ({ mutateAsync: updateMutateAsync }),
   }
 })

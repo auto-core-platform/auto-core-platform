@@ -691,6 +691,7 @@ export const ENTITY_ACTION_IDS = {
   dashboardAddCurrentList: 'dashboard.addCurrentList',
   dashboardWidgetRemove: 'dashboardWidget.remove',
   savedViewSaveCurrent: 'savedView.saveCurrent',
+  legalEntityCopyAccountingMappings: 'legalEntity.copyAccountingMappings',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

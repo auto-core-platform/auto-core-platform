@@ -27,6 +27,7 @@ vi.mock('@/api/site-admin', async (importOriginal) => {
       isPending: false,
     }),
     useAccountingProfile: () => ({ data: undefined, isLoading: true }),
+    useAccountingProfiles: () => [],
     useUpdateAccountingProfile: () => idle,
   }
 })
