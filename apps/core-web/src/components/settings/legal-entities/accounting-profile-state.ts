@@ -14,7 +14,7 @@ import type {
 } from '@/api/site-admin'
 
 export const PROFILE_MAPPINGS_ANCHOR = 'profile-mappings'
-const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-ACP-DRAFT-1'
+const RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-EURO-1'
 export const DATEV_PROFILE_CODE = 'ACP-DATEV-DE-EUR-1'
 const DATEV_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13'
 const BMD_PROFILE_CODE = 'ACP-BMD-AT-EUR-1'

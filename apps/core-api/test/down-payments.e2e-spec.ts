@@ -299,6 +299,8 @@ describe('Down payments (e2e)', () => {
       bookingDate: viennaToday(),
       amount: '1500.00',
       reference: 'Rueckzahlung',
+      payoutWay: 'BANK_TRANSFER',
+      reason: 'Wunsch des Kunden',
     }).expect(201);
 
     const correction = (await exportRows()).get(credit.body.id);

@@ -31,6 +31,10 @@ Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleis
 Der Katalogartikel wird nicht hart gelöscht. Die Historie hängt an dieser Identität. Nutzen Sie Nachfolger oder Inaktiv statt die SKU zu entfernen.
 </Warning>
 
+## Artikeletiketten
+
+**Etikett drucken** im Artikel oder in der Meldung nach dem Einbuchen druckt A6-Etiketten mit Teilenummer, Bezeichnung, Lagerplatz und Strichcode, ohne Preise. Nach dem Einbuchen ist die gebuchte Menge als Anzahl vorbelegt (höchstens 200). Ein Scan im Suchfeld der Teileliste öffnet den Artikel.
+
 ## Teileliste
 
 Die Spalte **Verfügbar** zeigt die freie Menge (**… Stk.**). Nach einer Lagerbuchung aktualisiert sich die Zeile. Der Filter **Lagerort** (**Alle Lagerorte**) listet die Lager; die Menge umfasst die Fächer darunter. Eine Korrektur über den vorhandenen Bestand meldet **Am Platz … liegen nur … Stk.** Ein neuer Artikel ersetzt die Platzhalterzeile, sobald die Anlage bestätigt ist (Toast **Lagerartikel angelegt**). Bis dahin zeigt die Zeile nur den Namen.
@@ -54,7 +58,7 @@ Status: **Entwurf**, **Offen**, **In Zählung**, **Abgeschlossen**, **Gebucht**,
     **Abschließen** öffnet **Zählung abschließen?** Sind Positionen ungezählt, nennt der Dialog die Anzahl und dass **Als 0 zählen** den Bestand beim Buchen auf 0 setzt. **Nur ungezählt** filtert die Liste, **Zurück zum Zählen** bricht ab.
   </Step>
   <Step title="Buchen oder abbrechen">
-    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
+    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. Fiele der Bestand einer Position unter die reservierte Menge, nennt der Dialog sie vorab mit den reservierenden Aufträgen. **Übrige buchen** bucht alle anderen; die gesperrten kommen in eine neue Inventur zur Nachzählung. Ist keine Position buchbar, steht stattdessen **Nachzählen anfordern** da. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
   </Step>
 </Steps>
 

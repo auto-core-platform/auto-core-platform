@@ -96,9 +96,14 @@ export function novaIssue(
       };
 }
 
-function rowTaxCase(allocation: ResolvedAccountingAllocation) {
+function rowTaxCase(
+  allocation: ResolvedAccountingAllocation,
+  snapshot: { tax_case?: { customer_vat_id: string | null } },
+) {
   const taxCase = taxCaseOfSourceCategoryKey(allocation.sourceCategoryKey);
-  return taxCase ? { taxCase } : {};
+  if (!taxCase) return {};
+  const vatId = snapshot.tax_case?.customer_vat_id?.replace(/\s/g, '');
+  return { taxCase, ...(vatId ? { customerVatId: vatId.toUpperCase() } : {}) };
 }
 
 function buildBookingText(input: {
@@ -320,7 +325,7 @@ export function buildInvoiceRows(
       debtorAccount: allocation.debtorAccount,
       ...contraAccount(allocation, rules),
       buKey: allocation.taxTreatment === 'manual_bu' ? allocation.buKey : null,
-      ...rowTaxCase(allocation),
+      ...rowTaxCase(allocation, snapshot),
       bookingText: buildBookingText({
         documentKind: 'INVOICE',
         documentNumber: invoice.invoice_number,
@@ -397,7 +402,7 @@ function creditLineRows(
       debtorAccount: allocation.debtorAccount,
       ...contraAccount(allocation, rules),
       buKey: manualBu ? allocation.buKey : null,
-      ...(margin ? {} : rowTaxCase(allocation)),
+      ...(margin ? {} : rowTaxCase(allocation, snapshot)),
     },
   ];
 }

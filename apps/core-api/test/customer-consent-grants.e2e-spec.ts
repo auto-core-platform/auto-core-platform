@@ -272,4 +272,103 @@ describe('Customer consent grants from the template (e2e, AUT-2832)', () => {
     }
     expect(await ledger(customerId)).toHaveLength(0);
   });
+
+  describe('changed contact data (AUT-4700)', () => {
+    const newEmail = () => `changed-${Date.now()}-${customerSeq}@example.com`;
+
+    const changeEmail = (customerId: string, email: string) =>
+      request(app.getHttpServer())
+        .patch(`/api/customers/${customerId}`)
+        .set('Authorization', admin)
+        .send({ email })
+        .expect(200);
+
+    const emailAllowed = async (customerId: string) => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/customers/${customerId}/communication-preferences`)
+        .set('Authorization', sales)
+        .expect(200);
+      return res.body.preferences.find(
+        (row: { channel: string; purpose: string }) =>
+          row.channel === 'EMAIL' && row.purpose === 'SERVICE_REMINDER',
+      ).allowed as boolean;
+    };
+
+    const pending = (customerId: string, bearer: string) =>
+      request(app.getHttpServer())
+        .get(`/api/customers/${customerId}/new-address-consent?field=email`)
+        .set('Authorization', bearer);
+
+    const confirm = (customerId: string, bearer: string, address: string) =>
+      request(app.getHttpServer())
+        .post(`/api/customers/${customerId}/new-address-consent`)
+        .set('Authorization', bearer)
+        .send({ field: 'email', address });
+
+    /** A customer with e-mail consents for `email`. */
+    async function consented(email: string) {
+      const customerId = await newCustomer({ email });
+      await grant(customerId, sales).expect(201);
+      return customerId;
+    }
+
+    it('counts a consent only for its address, and again after changing back', async () => {
+      const email = newEmail();
+      const customerId = await consented(email);
+      expect(await emailAllowed(customerId)).toBe(true);
+
+      await changeEmail(customerId, `other-${email}`);
+      expect(await emailAllowed(customerId)).toBe(false);
+
+      await changeEmail(customerId, email.toUpperCase());
+      expect(await emailAllowed(customerId)).toBe(true);
+    });
+
+    it('records the agreement for the new address once', async () => {
+      const email = newEmail();
+      const customerId = await consented(email);
+      await changeEmail(customerId, `other-${email}`);
+
+      const asked = await pending(customerId, sales).expect(200);
+      expect(asked.body.pending).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            purpose: 'SERVICE_REMINDER',
+            channel: 'EMAIL',
+          }),
+        ]),
+      );
+      const saved = await confirm(customerId, sales, `other-${email}`).expect(
+        201,
+      );
+      expect(saved.body).toEqual({ recorded: 2 });
+      expect(await emailAllowed(customerId)).toBe(true);
+
+      const again = await confirm(customerId, sales, `other-${email}`).expect(
+        201,
+      );
+      expect(again.body).toEqual({ recorded: 0 });
+    });
+
+    it('asks nothing for a customer without consent', async () => {
+      const res = await pending(await newCustomer(), sales).expect(200);
+      expect(res.body).toEqual({ pending: [] });
+    });
+
+    it('refuses an answer for an address that is no longer stored', async () => {
+      const customerId = await consented(newEmail());
+      await confirm(customerId, sales, 'stale@example.com').expect(409);
+    });
+
+    it('refuses other roles with 403 and another tenant with 404', async () => {
+      const email = newEmail();
+      const customerId = await consented(email);
+      for (const bearer of [tech, accounting]) {
+        await pending(customerId, bearer).expect(403);
+        await confirm(customerId, bearer, email).expect(403);
+      }
+      await pending(customerId, otherAdmin).expect(404);
+      await confirm(customerId, otherAdmin, email).expect(404);
+    });
+  });
 });

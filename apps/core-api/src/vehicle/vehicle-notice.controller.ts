@@ -64,7 +64,10 @@ export class VehicleNoticeController {
   async listOpen(@Query() query: ListOpenVehicleNoticesQueryDto) {
     const activeSiteId = await this.siteContext.resolveSiteId();
     const list = await this.notices.listOpen(query, activeSiteId);
-    return { ...list, data: await this.contacts.withContact(list.data) };
+    return {
+      ...list,
+      data: await this.contacts.withContact(list.data, activeSiteId),
+    };
   }
 
   @Get('vehicles/:vehicleId/notices')

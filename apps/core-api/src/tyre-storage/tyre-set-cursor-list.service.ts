@@ -8,7 +8,9 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { feeOpenPeriod } from './tyre-storage-fee.helpers.js';
+import { canSeeTyreStorageFee } from './tyre-storage-access.js';
+import { withStorageFeeOpen } from './tyre-set-fee-open.js';
+import { feeOpenPeriodClauses } from './tyre-storage-fee.helpers.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import {
   TYRE_SET_CURSOR_ENDPOINT,
@@ -19,6 +21,7 @@ import {
   tyreSetListFilterContext,
   type TyreSetCursorQuery,
 } from './tyre-set-list-cursor.js';
+import type { TyreSetFeeOpenClauses } from './tyre-set-list.query.js';
 import { tyreSetListInclude } from './tyre-set-list.read.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
 import {
@@ -74,7 +77,7 @@ export class TyreSetCursorListService {
               tenantId,
               siteId,
               query,
-              await this.feeOpenPeriodFor(tenantId, query.feeOpen),
+              await this.feeOpenClausesFor(tenantId, query.feeOpen),
             ),
           },
           {
@@ -102,8 +105,14 @@ export class TyreSetCursorListService {
     );
     return {
       ...page,
-      data: page.data.map((row) =>
-        withLatestMeasurement(row, latest.get(row.id)),
+      data: await withStorageFeeOpen(
+        this.prisma,
+        {
+          tenantId: scope.tenantId,
+          now: this.clock.now(),
+          canSeeFee: canSeeTyreStorageFee(this.tenantContext),
+        },
+        page.data.map((row) => withLatestMeasurement(row, latest.get(row.id))),
       ),
     };
   }
@@ -128,21 +137,21 @@ export class TyreSetCursorListService {
             tenantId,
             siteId,
             query,
-            await this.feeOpenPeriodFor(tenantId, query.feeOpen),
+            await this.feeOpenClausesFor(tenantId, query.feeOpen),
           ),
         );
       },
     );
   }
 
-  private async feeOpenPeriodFor(
+  private async feeOpenClausesFor(
     tenantId: string,
     feeOpen: boolean | undefined,
-  ): Promise<string | null> {
+  ): Promise<TyreSetFeeOpenClauses> {
     if (!feeOpen) return null;
-    const settings = await this.prisma.tyreStorageSettings.findUnique({
+    const settings = await this.prisma.tyreStorageSettings.findFirst({
       where: { tenant_id: tenantId },
     });
-    return settings ? feeOpenPeriod(settings, this.clock.now()) : null;
+    return settings ? feeOpenPeriodClauses(settings, this.clock.now()) : null;
   }
 }

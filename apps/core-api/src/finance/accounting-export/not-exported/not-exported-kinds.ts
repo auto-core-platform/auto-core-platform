@@ -8,6 +8,9 @@ export const NOT_EXPORTED_KINDS = [
   'GOODS_RECEIPT',
   'CUSTOMER_BANK_PAYMENT',
   'CUSTOMER_CREDIT',
+  'LEGACY_OPEN_ITEM_PAYMENT',
+  'IGNORED_CREDIT',
+  'OVERPAYMENT_REST',
   'SUPPLIER_PAYMENT',
   'INTERNAL_WORK',
   'SALES_DOCUMENT_UNSUPPORTED',
@@ -30,5 +33,9 @@ export type NotExportedItem = {
   amount: string | null;
   /** Cash discount taken with a supplier payment. */
   discount: string | null;
+  /** Why an ignored credit was ignored. */
+  reason?: string | null;
+  /** A reason ACP set itself; the UI names it. */
+  reasonCode?: 'SUPPLIER_BONUS' | null;
   href: string;
 };

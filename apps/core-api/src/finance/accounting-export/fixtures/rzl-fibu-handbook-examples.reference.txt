@@ -1,0 +1,26 @@
+# Booking lines from RZL "Handbuch Datenimport" (August 2026), chapter 2.3; PDF line wraps joined.
+# 1 Ausgangsrechnung Inland
+20100;4120;100;15012025;;EUR;12000,00;0,00;0,00;;0,00;0,00;0;AR;100;1;20;2;0;1;;;;Ausgangsrechnung mit;Gegenbuchung;;;;;;;
+4120;20100;100;15012025;;EUR;0,00;10000,00;2000,00;;0,00;0,00;0;AR;100;1;20;2;0;1;;;;Ausgangsrechnung mit;Gegenbuchung;;;;;;;
+# 5 Innergemeinschaftliche Lieferung
+20500;4155;105;27012025;;EUR;100000,00;0,00;0,00;;0,00;0,00;0;AR;105;1;2;2;0;1;;;;Innergem. Lieferung;;DE123456788;;;;;;
+4155;20500;105;27012025;;EUR;0,00;100000,00;0,00;;0,00;0,00;0;AR;105;1;2;2;0;1;;;;Innergem. Lieferung;;DE123456788;;;;;;
+# 6 Bauleistung
+20600;4106;105;27012025;;EUR;10000,00;0,00;0,00;;0,00;0,00;0;AR;105;1;1;2;14;1;;;;Bauleistung;;ATU12345675;;;;;;
+4106;20600;105;27012025;;EUR;0,00;10000,00;0,00;;0,00;0,00;0;AR;105;1;1;2;14;1;;;;Bauleistung;;ATU12345675;;;;;;
+# 7 Ausgangsrechnungs-Gutschrift
+4120;20100;101;17012025;;EUR;1000,00;0,00;-200,00;;0,00;0,00;0;AR;101;1;20;2;0;1;;;;Gutschrift mit;Gegenbuchung;;;;;;;
+20100;4120;101;17012025;;EUR;0,00;1200,00;0,00;;0,00;0,00;0;AR;101;1;20;2;0;1;;;;Gutschrift mit;Gegenbuchung;;;;;;;
+# 10 Ausgangsrechnung 13 Prozent
+20101;4011;102;25022025;;EUR;1130,00;0,00;0,00;;0,00;0,00;0;AR;102;1;13;2;0;1;;;;Ausgangsrechnung;mit Gegenbuchung;;;;;;;
+4011;20101;102;25022025;;EUR;0,00;1000,00;130,00;;0,00;0,00;0;AR;102;1;13;2;0;1;;;;Ausgangsrechnung;mit Gegenbuchung;;;;;;;
+# 14a Splitbuchung mit gleichen Ust-Saetzen
+20200;0;103;15012025;;EUR;60000,00;0,00;0,00;;0,00;0,00;0;AR;103;1;20;2;0;4;;;;Splitbuchung mit;gleichen Ust-Sätzen;;;;;;;
+4120;20200;103;15012025;;EUR;0,00;20000,00;4000,00;;0,00;0,00;0;AR;103;1;20;2;0;3;;;;Splitbuchung mit;gleichen Ust-Sätzen;;;;;;;
+4122;20200;103;15012025;;EUR;0,00;30000,00;6000,00;;0,00;0,00;0;AR;103;1;20;2;0;3;;;;Splitbuchung mit;gleichen Ust-Sätzen;;;;;;;
+# 23 Eingangsrechnung Vorsteuer 10 Prozent (handbook text says 200,-- tax; the lines carry 100,00)
+5100;30600;253;05052025;;EUR;1000,00;0,00;100,00;;0,00;0,00;0;ER;253;1;10;1;0;1;;;;Eingangsrechnung;;;;;;;;
+30600;5100;253;05052025;;EUR;0,00;1100,00;0,00;;0,00;0,00;0;ER;253;1;10;1;0;1;;;;Eingangsrechnung;;;;;;;;
+# 25 Eingangsrechnungs-Gutschrift
+30100;5100;101;17012025;;EUR;1200,00;0,00;0,00;;0,00;0,00;0;ER;101;1;20;1;0;1;;;;ER-Gutschrift;;;;;;;;
+5100;30100;101;17012025;;EUR;0,00;1000,00;-200,00;;0,00;0,00;0;ER;101;1;20;1;0;1;;;;ER-Gutschrift;;;;;;;;

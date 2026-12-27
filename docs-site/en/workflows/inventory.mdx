@@ -31,6 +31,10 @@ Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price*
 The catalog item is not hard-deleted. History hangs on that identity. Use supersession / inactive instead of wiping the SKU.
 </Warning>
 
+## Part labels
+
+**Print label** on the article, or in the message after receiving, prints A6 labels with part number, name, storage bin and barcode, without prices. After receiving, the count is preset to the booked quantity (at most 200). Scanning a label into the parts list search opens the article.
+
 ## Parts list
 
 The **Available** column shows free quantity (**… pcs**). After a stock posting the row updates. The **Storage location** filter (**All storage locations**) lists warehouses; the quantity includes the bins under the chosen warehouse. A correction past on-hand reports **Only … pcs at …**. A new article replaces the placeholder row once creation is confirmed (toast **Inventory item created**). Until then the row shows only the name.
@@ -54,7 +58,7 @@ Statuses: **Draft**, **Open**, **Counting**, **Completed**, **Posted**, **Cancel
     **Complete** opens **Complete counting?** When lines are uncounted, the dialog states the count and that **Count as 0** sets stock to 0 when you post. **Uncounted only** filters the list, **Back to counting** leaves the dialog.
   </Step>
   <Step title="Post or cancel">
-    **Post** opens **Post differences** with the count and value. The difference uses **On hand at count**. Uncounted lines are not posted. **Cancel** opens **Cancel stocktake?** (*Unposted counts are discarded.*) and **Cancel stocktake**.
+    **Post** opens **Post differences** with the count and value. The difference uses **On hand at count**. Uncounted lines are not posted. If posting would take a line's stock below the reserved quantity, the dialog names it up front with the orders holding it. **Post others** books all other lines; the blocked ones go into a new stocktake to be counted again. If no line can be posted, **Request recount** is offered instead. **Cancel** opens **Cancel stocktake?** (*Unposted counts are discarded.*) and **Cancel stocktake**.
   </Step>
 </Steps>
 

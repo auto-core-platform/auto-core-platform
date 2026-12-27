@@ -26,6 +26,8 @@ import {
 } from '../accounting-profile/accounting-profile.types.js';
 import { BMD_STEUERCODE_KEY_BY_TAX_RATE } from './bmd-format.constants.js';
 import { RZL_STEUERCODE_KEY_BY_TAX_RATE } from './rzl-format.constants.js';
+import { withRzlFileIssues } from './rzl-fibu-import.checks.js';
+import type { AccountingExportCandidate } from './accounting-export.types.js';
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
 
 export type AccountingExportRuleIssue = {
@@ -101,6 +103,10 @@ export type AccountingExportAllocationRules = {
   purchaseTaxRateSupported(taxRate: string): boolean;
   /** Whether the profile's file can carry this booking-row text (document number, booking text). */
   textRule(value: string): boolean;
+  /** Optional check of a built document against what the export file can carry. */
+  candidateCheck?(
+    candidate: AccountingExportCandidate,
+  ): AccountingExportCandidate;
   /** Optional per-allocation check for text the export file cannot carry. */
   allocationIssue?(
     allocation: ResolvedAccountingAllocation,
@@ -318,8 +324,10 @@ export function allocationRulesForProfile(
     return withAccountParams(rules, rounding);
   }
   const { rzl } = parseAccountingProfileSerializerParams(serializerParams);
+  const steuercodes = rzl?.steuercodes ?? {};
   return withPurchaseSupport({
-    ...buildRzlAllocationRules(rzl?.steuercodes ?? {}),
+    ...buildRzlAllocationRules(steuercodes),
     ...rounding,
+    candidateCheck: (candidate) => withRzlFileIssues(candidate, steuercodes),
   });
 }

@@ -6,12 +6,11 @@ export const DEFAULT_AT_PROFILE_CODE =
   resolveCountryPack('AT').defaultAccountingProfile;
 export const DEFAULT_FORMAT_VERSION = 'EXTF-700-Buchungsstapel-13';
 /**
- * ACP identifier of the RZL FIBU K/C/B draft layout in
- * `rzl-fibu-import.serializer.ts`. It is not RZL's Euro-Version column file.
- * Public handbook source S1 (August 2026) is mapped in the RZL spec; see
- * docs/internal/02-Feature-Specs/Finance/rzl-accounting-export.md.
+ * ACP identifier of the file layout in `rzl-fibu-import.serializer.ts`: RZL FIBU
+ * import, Euro-Version, 41 columns. A profile saved with an older identifier must
+ * be saved again. See docs/internal/02-Feature-Specs/Finance/rzl-accounting-export.md.
  */
-export const DEFAULT_RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-ACP-DRAFT-1';
+export const DEFAULT_RZL_FORMAT_VERSION = 'RZL-FIBU-IMPORT-EURO-1';
 /** Platform release gate for RZL CSV generation and enablement. Default OFF until AUT-368. */
 export const RZL_SERIALIZER_RELEASE_ENV =
   'ACCOUNTING_EXPORT_RZL_SERIALIZER_ENABLED';

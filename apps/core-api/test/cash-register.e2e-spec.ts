@@ -227,7 +227,7 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         country: 'DE',
         finanzOnlineVerifiedAt: null,
         registers: [created],
-        limits: { smallExpense: 100, countDifference: 10 },
+        limits: { smallExpense: 100, countDifference: 10, privateOwner: false },
       });
     });
 

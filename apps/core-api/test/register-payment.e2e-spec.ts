@@ -427,6 +427,7 @@ describe('German register payments (e2e)', () => {
     const id = randomUUID();
     await get('/options?invoiceId=x', token).expect(403);
     await get('?invoiceId=x', token).expect(403);
+    await get(`/${id}`, token).expect(403);
     await post(`/registers/${registerId}`, {}, token).expect(403);
     for (const path of ['pay', 'cancel', 'correct', 'receipt/print']) {
       await post(`/${id}/${path}`, {}, token).expect(403);

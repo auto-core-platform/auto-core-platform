@@ -18,6 +18,7 @@ type Settings = {
   prepareLeadWorkingDays: number
   storageFeeCents?: number | null
   storageFeeDescription?: string | null
+  storageFeeGraceWeeks?: number
 }
 
 const initial: Settings = {
@@ -31,6 +32,7 @@ const initial: Settings = {
   tyrePrepareListEnabled: false,
   tyreStorageReceiptEnabled: false,
   prepareLeadWorkingDays: 1,
+  storageFeeGraceWeeks: 6,
 }
 
 async function mockBootstrap(page: Page) {

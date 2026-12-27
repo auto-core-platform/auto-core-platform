@@ -68,6 +68,25 @@ for (const viewport of [
   test.describe(`Inventory scanner search ${viewport.width}`, () => {
     test.use({ viewport })
 
+    test('AUT-3144: WHEN a scanned part label matches several articles and Enter is sent THEN the article with exactly that SKU opens', async ({ page }, testInfo) => {
+      const errors = watchForErrors(page)
+      const longer = createMockInventoryItem({ id: '00000000-0000-4000-9000-000000000003', sku: 'OF-1007-MAH-XL', name: 'Ölfilter groß' })
+      // Both articles match the label's SKU, as the real "contains" search does.
+      CODES[FILTER.id].push(norm(FILTER.sku))
+      CODES[longer.id] = [norm(FILTER.sku)]
+      const search = await openParts(page, [longer, FILTER])
+      await search.fill(FILTER.sku)
+      await expect(page.getByText('Ölfilter groß').first()).toBeVisible()
+      await search.press('Enter')
+      await expect(page).toHaveURL(/\/inventory\/00000000-0000-4000-9000-000000000002\/ledger\?sku=OF-1007-MAH$/)
+      await expect(page.getByRole('heading', { name: DE_INVENTORY.ledger.stockLedgerTitle })).toBeVisible()
+      await testInfo.attach(`inventory-search-label-exact-sku-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+
     test('AUT-1448: WHEN a scanned EAN has exactly one match and Enter is sent THEN the article detail opens', async ({ page }, testInfo) => {
       const errors = watchForErrors(page)
       const search = await openParts(page)

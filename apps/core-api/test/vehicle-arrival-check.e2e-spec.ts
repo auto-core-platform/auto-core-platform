@@ -367,12 +367,12 @@ describe('Vehicle arrival check (e2e)', () => {
     second: () => PromiseLike<{ status: number }>,
   ) {
     const sent: Promise<{ status: number }>[] = [];
-    await suite.prisma.$transaction(
+    await suite.basePrisma.$transaction(
       async (tx) => {
-        await tx.vehicle.updateMany({
-          where: { id: vehicleId, tenant_id: suite.tenantId },
-          data: { updatedAt: new Date() },
-        });
+        // Lock without writing: after an update the waiters move to the new row version in any order.
+        await tx.$queryRaw`SELECT id FROM vehicles
+          WHERE id = ${vehicleId} AND tenant_id = ${suite.tenantId}
+          FOR NO KEY UPDATE`;
         for (const send of [first, second]) {
           sent.push(Promise.resolve(send().then((res) => res)));
           await waitForLockWaiters(sent.length);

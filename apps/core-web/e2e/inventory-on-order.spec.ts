@@ -17,6 +17,12 @@ const onOrder = { quantity_on_order: 6, on_order_sources: [PO_SOURCE, TRANSFER_S
 const item = { ...createMockInventoryItem({ id: ITEM_ID, sku: SKU, name: 'Oil Filter - Mahle model 7', brand: 'Mahle', quantity_available: 14 }), ...onOrder };
 const noOrderItem = createMockInventoryItem({ id: 'a1000000-0000-4000-8000-000000000002', sku: 'BP-2000', name: 'Brake pad', quantity_available: 3 });
 
+const stored = { warehouse_location: 'WH-VIE-01-A01 — Regal A', warehouse_location_quantity: 8, warehouse_location_more: 1 };
+const superseded = {
+  ...createMockInventoryItem({ id: 'a1000000-0000-4000-8000-000000000003', sku: '06J-115-403-C', name: 'Oil Filter (Legacy)', status: 'SUPERSEDED', quantity_available: 0 }),
+  superseded_by: { id: 'a1000000-0000-4000-8000-000000000004', sku: '06J-115-403-Q' },
+};
+
 async function mockList(page: Page, rows: unknown[]) {
   await mockInventoryPageChrome(page);
   await mockCursorList(page, { path: '/api/inventory', rows });
@@ -24,7 +30,7 @@ async function mockList(page: Page, rows: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
 }
 
-for (const width of [1280, 768, 375]) {
+for (const width of [1280, 375]) {
   test(`WHEN the parts list shows an article with open orders THEN "bestellt" links to order and transfer (${width})`, async ({ page }, testInfo) => {
     const errors = trackErrors(page);
     await mockList(page, [item, noOrderItem]);
@@ -41,14 +47,50 @@ for (const width of [1280, 768, 375]) {
       expect((await orderLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await expectNoPageScroll(page);
     }
-    if (width === 768) {
-      await expect(page.getByTestId('table-scroll-fade-right')).toHaveCount(0);
-      await expect(row.getByRole('button').last()).toBeVisible();
-    }
     expect(errors).toEqual([]);
     await testInfo.attach(`inventory-on-order-links-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
+
+test('WHEN the parts list is shown on a 768px tablet THEN location, price and successor fit without side scroll', async ({ page }, testInfo) => {
+  const errors = trackErrors(page);
+  await mockList(page, [{ ...item, ...stored }, superseded]);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await new AutoCorePage(page, 'Artikel').navigate('/inventory');
+
+  const row = page.locator('tr[data-table-row="true"]').filter({ hasText: SKU });
+  await expect(row.getByText('14 Stk.', { exact: true })).toBeVisible();
+  await expect(row.getByText(/WH-VIE-01-A01 — Regal A \+1/)).toBeInViewport();
+  await expect(row.getByText(/€/)).toBeInViewport();
+  // "bestellt" is the total only, on a single line.
+  const onOrderTotal = row.getByText('6 Stk.', { exact: true });
+  await expect.poll(async () => Math.round((await onOrderTotal.boundingBox())?.height ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(24);
+  await expect(page.getByRole('link', { name: /Bestellung PO-2026-0002/ })).toHaveCount(0);
+
+  const successor = page.getByRole('link', { name: 'Ersetzt durch 06J-115-403-Q' });
+  await expect(successor).toBeInViewport();
+  await expect.poll(async () => Math.round((await successor.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+  await expect(page.getByTestId('table-scroll-fade-right')).toHaveCount(0);
+  await expect(row.getByRole('button').last()).toBeInViewport();
+  await expectNoPageScroll(page);
+  expect(errors).toEqual([]);
+  await testInfo.attach('inventory-list-tablet-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
+test('WHEN the parts list is shown on a 390px phone THEN the card names the location', async ({ page }, testInfo) => {
+  const errors = trackErrors(page);
+  await mockList(page, [{ ...item, ...stored }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await new AutoCorePage(page, 'Artikel').navigate('/inventory');
+
+  const card = page.locator('li[data-table-row="true"]').filter({ hasText: SKU });
+  const location = card.getByText(/WH-VIE-01-A01 — Regal A \+1/);
+  await expect(location).toBeVisible();
+  await location.scrollIntoViewIfNeeded();
+  await expectNoPageScroll(page);
+  expect(errors).toEqual([]);
+  await testInfo.attach('inventory-list-phone-location-de-390', { body: await page.screenshot(), contentType: 'image/png' });
+});
 
 test('WHEN an article has nothing on order THEN the list shows no "bestellt" entry', async ({ page }, testInfo) => {
   const errors = trackErrors(page);

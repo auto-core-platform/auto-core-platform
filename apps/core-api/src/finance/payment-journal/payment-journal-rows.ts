@@ -40,6 +40,9 @@ export function toJournalRow(
     customerName: customerName(detail.invoice.customer),
     siteName: detail.site.name,
     method: entry.method,
+    ...(entry.method === 'CREDIT_REFUND'
+      ? { payoutWay: detail.payout_way }
+      : {}),
     amount: entry.amount.toFixed(2),
     currency: entry.currency,
     countsAsMoney: !isNonMoney(entry.method),
