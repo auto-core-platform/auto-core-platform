@@ -168,6 +168,21 @@ function Notice({ text }: { text: string }) {
   );
 }
 
+/** Loading, failure or nothing to receive; empty while a delivery is there to book. */
+function DeliveryStatus({
+  vendors,
+  delivery,
+}: {
+  vendors: ReturnType<typeof useDeliveryVendors>;
+  delivery: ReturnType<typeof useOpenDelivery>;
+}) {
+  const { t } = useTranslation("finance");
+  if (vendors.isLoading || delivery.isLoading) return <Skeleton className="h-11 w-full" />;
+  if (vendors.isError || delivery.isError) return <Notice text={t("purchaseOrders.incoming.loadError")} />;
+  const nothingOpen = vendors.data?.length === 0 || delivery.data?.orders.length === 0;
+  return nothingOpen ? <Notice text={t("purchaseOrders.incoming.empty")} /> : null;
+}
+
 /** AUT-3300 "Lieferung einbuchen": supplier, scan, one delivery note, one booking. */
 export default function DeliveryReceiptPage() {
   const { t } = useTranslation("finance");
@@ -178,10 +193,6 @@ export default function DeliveryReceiptPage() {
   const vendorId = searchParams.get("vendorId") ?? "";
   const vendors = useDeliveryVendors();
   const delivery = useOpenDelivery(vendorId);
-  const failed = vendors.isError || delivery.isError;
-  const loading = vendors.isLoading || delivery.isLoading;
-  const nothingOpen = vendors.data?.length === 0 || delivery.data?.orders.length === 0;
-
   return (
     <div className={cn("mx-auto w-full max-w-3xl space-y-6", PHONE_TOUCH_CONTROLS)}>
       <PageHeader title={t("purchaseOrders.incoming.title")} />
@@ -192,9 +203,7 @@ export default function DeliveryReceiptPage() {
           onChange={(id) => setSearchParams({ vendorId: id }, { replace: true })}
         />
       ) : null}
-      {loading ? <Skeleton className="h-11 w-full" /> : null}
-      {failed ? <Notice text={t("purchaseOrders.incoming.loadError")} /> : null}
-      {nothingOpen ? <Notice text={t("purchaseOrders.incoming.empty")} /> : null}
+      <DeliveryStatus vendors={vendors} delivery={delivery} />
       {delivery.data && delivery.data.orders.length > 0 ? (
         <DeliveryForm key={vendorId} vendorId={vendorId} delivery={delivery.data} />
       ) : null}
