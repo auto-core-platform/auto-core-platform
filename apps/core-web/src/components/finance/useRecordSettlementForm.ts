@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useRecordSettlement } from '@/api/useInvoiceSettlement'
+import { useRecordSettlement, type SettlementResponse } from '@/api/useInvoiceSettlement'
 import { todayInputValue } from '@/lib/date-utils'
 import { settlementAmount } from './settlement-amount'
 import { useSettlementToasts } from './useSettlementToasts'
@@ -10,7 +10,6 @@ import { holdsForInvalidDate } from '@/components/ui/date-guard'
 /** Amount, method and external receipt fields of the record-settlement form, and its submit. */
 export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt: boolean, outstanding?: string) {
   const { t, i18n } = useTranslation('finance')
-  const record = useRecordSettlement(invoiceId)
   const toasts = useSettlementToasts()
   const [method, setMethod] = useState<'CASH' | 'CARD'>('CASH')
   const [externalNumber, setExternalNumber] = useState('')
@@ -18,6 +17,17 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
 
   const [typedAmount, setAmount] = useState<string | null>(null)
   const amount = settlementAmount(typedAmount, outstanding, i18n.language)
+
+  const onRecorded = (result: SettlementResponse) => {
+    // The next part payment starts with the new rest and needs its own receipt number.
+    // A rejected or open signing keeps the typed values for the retry.
+    if (result.payment?.status.startsWith('SETTLED')) {
+      setAmount(null)
+      setExternalNumber('')
+    }
+    toasts.onRecordSuccess(result)
+  }
+  const record = useRecordSettlement(invoiceId, onRecorded)
 
   const submit = (paymentMethod = method) => {
     // Enter in a field must not queue a second payment while one is on its way.
@@ -35,15 +45,7 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
         externalReceiptDate: needsExternalReceipt ? externalDate : undefined,
       },
       {
-        onSuccess: (result) => {
-          // The next part payment starts with the new rest and needs its own receipt number.
-          // A rejected or open signing keeps the typed values for the retry.
-          if (result.payment?.status.startsWith('SETTLED')) {
-            setAmount(null)
-            setExternalNumber('')
-          }
-          toasts.onRecordSuccess(result)
-        },
+        onSuccess: onRecorded,
         onError: toasts.onError,
       },
     )

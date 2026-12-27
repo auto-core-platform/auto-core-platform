@@ -1,6 +1,6 @@
 import type { components } from './generated/openapi'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { getApiErrorBody } from '@/api/api-error'
@@ -133,26 +133,73 @@ export async function fetchSettlement(invoiceId: string): Promise<SettlementResp
   return response.json() as Promise<SettlementResponse>
 }
 
+type Attempt = { key: string; failed: boolean }
+
+function isFinalPayment(payment: SettlementPaymentSummary | null | undefined): boolean {
+  return ['SETTLED', 'SETTLED_EXTERNAL', 'REJECTED', 'REVERSED'].includes(payment?.status ?? '')
+}
+
+/** Only a failed attempt is resolved by a reload; one still on its way is answered by its own reply. */
+function confirmsAttempt(
+  payment: SettlementPaymentSummary | null | undefined,
+  attempt: Attempt,
+): payment is SettlementPaymentSummary {
+  return attempt.failed && payment?.idempotencyKey === attempt.key
+}
+
+/**
+ * The key of the next record request. A sent request without an answer stays unresolved: its key is kept, so a
+ * second click is a replay and not a second payment (AUT-3340). It is resolved when the server shows it.
+ */
 function useStableSettlementIdempotencyKey(
   invoiceId: string,
-  paymentStatus: string | undefined,
-  paymentId: string | undefined,
+  payment: SettlementPaymentSummary | null | undefined,
+  onBookedLater: ((payment: SettlementPaymentSummary) => void) | undefined,
 ) {
   const keyRef = useRef(generateId())
+  const attemptRef = useRef<Attempt | null>(null)
+  const bookedRef = useRef(onBookedLater)
+  // A failure re-checks the payment already on screen: the reload may bring nothing new.
+  const [failures, setFailures] = useState(0)
+  useEffect(() => {
+    bookedRef.current = onBookedLater
+  })
   useEffect(() => {
     keyRef.current = generateId()
+    attemptRef.current = null
   }, [invoiceId])
   useEffect(() => {
-    if (
-      paymentStatus === 'SETTLED' ||
-      paymentStatus === 'SETTLED_EXTERNAL' ||
-      paymentStatus === 'REJECTED' ||
-      paymentStatus === 'REVERSED'
-    ) {
-      keyRef.current = generateId()
+    const attempt = attemptRef.current
+    if (!attempt) {
+      if (isFinalPayment(payment)) keyRef.current = generateId()
+      return
     }
-  }, [paymentStatus, paymentId])
-  return keyRef
+    if (!confirmsAttempt(payment, attempt)) return
+    attemptRef.current = null
+    keyRef.current = generateId()
+    if (payment.status !== 'REJECTED') bookedRef.current?.(payment)
+  }, [payment, failures])
+
+  return useMemo(
+    () => ({
+      next: () => keyRef.current,
+      sent: (key: string) => {
+        keyRef.current = key
+        attemptRef.current = { key, failed: false }
+      },
+      answered: () => {
+        attemptRef.current = null
+        // The next part payment is a new request, even before the refetch arrives.
+        keyRef.current = generateId()
+      },
+      failed: () => {
+        if (!attemptRef.current) return
+        attemptRef.current.failed = true
+        setFailures((count) => count + 1)
+      },
+    }),
+    [],
+  )
 }
 
 /** Loads the settlement only for members who may read it (`invoice.settlement.read`); others never hit the endpoint. */
@@ -165,13 +212,17 @@ export function useInvoiceSettlement(invoiceId: string | undefined) {
   })
 }
 
-export function useRecordSettlement(invoiceId: string) {
+export function useRecordSettlement(
+  invoiceId: string,
+  /** A failed attempt turned out to be booked once the settlement was reloaded. */
+  onBookedLater?: (result: SettlementResponse) => void,
+) {
   const queryClient = useQueryClient()
   const { data } = useInvoiceSettlement(invoiceId)
-  const idempotencyKeyRef = useStableSettlementIdempotencyKey(
+  const idempotency = useStableSettlementIdempotencyKey(
     invoiceId,
-    data?.payment?.status,
-    data?.payment?.id,
+    data?.payment,
+    data && onBookedLater ? () => onBookedLater({ ...data, confirmedAfterLostReply: true }) : undefined,
   )
 
   const delivery = usePaymentDelivery()
@@ -192,11 +243,12 @@ export function useRecordSettlement(invoiceId: string) {
       externalReceiptNumber?: string
       externalReceiptDate?: string
     }) => {
-      const idempotencyKey = idempotencyKeyRef.current
+      const idempotencyKey = idempotency.next()
       return delivery.deliver<SettlementResponse>({
         idempotencyKey,
         readState: () => fetchSettlement(invoiceId),
         send: async () => {
+          idempotency.sent(idempotencyKey)
           const response = await fetchWithAuth(`/api/invoices/${invoiceId}/settlement`, {
             method: 'POST',
             credentials: 'include',
@@ -218,13 +270,15 @@ export function useRecordSettlement(invoiceId: string) {
       })
     },
     onSuccess: (result) => {
-      // The next part payment is a new request, even before the refetch arrives.
-      idempotencyKeyRef.current = generateId()
+      idempotency.answered()
       refresh()
       return result
     },
     // The page must show the true state after a failed or unconfirmed payment too.
-    onError: refresh,
+    onError: () => {
+      idempotency.failed()
+      refresh()
+    },
   })
   return { ...mutation, phase: delivery.phase, cancelQueued: delivery.cancel }
 }

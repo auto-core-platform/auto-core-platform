@@ -29,7 +29,9 @@ const { delivery, errors } = deFinance.settlement
 /** What the server holds: the key of the booked payment, if any. */
 let bookedKey: string | null
 let posted: string[]
-let reply: 'ok' | 'lost-booked' | 'lost-unbooked' | 'lost-unreadable'
+let reply: 'ok' | 'lost-booked' | 'lost-unbooked' | 'lost-unreadable' | 'gateway-booked'
+/** Reads that still fail after the POST. */
+let failingReads: number
 
 const settlement = () =>
   new Response(
@@ -49,14 +51,17 @@ beforeEach(() => {
   bookedKey = null
   posted = []
   reply = 'ok'
+  failingReads = 0
   vi.mocked(fetchWithAuth).mockImplementation(async (_input, init) => {
     if (init?.method !== 'POST') {
       if (reply === 'lost-unreadable' && posted.length) throw new TypeError('Failed to fetch')
+      if (posted.length && failingReads-- > 0) throw new TypeError('Failed to fetch')
       return settlement()
     }
     const key = (JSON.parse(String(init.body)) as { idempotencyKey: string }).idempotencyKey
     posted.push(key)
-    if (reply === 'ok' || reply === 'lost-booked') bookedKey = key
+    if (reply !== 'lost-unbooked' && reply !== 'lost-unreadable') bookedKey = key
+    if (reply === 'gateway-booked') return new Response('{}', { status: 502 })
     if (reply !== 'ok') throw new TypeError('Failed to fetch')
     return settlement()
   })
@@ -78,7 +83,7 @@ async function goOnline(spy: ReturnType<typeof goOffline>) {
 }
 
 const provide = (ui: React.ReactNode) => (
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 0 } } })}>
     <MemoryRouter>{ui}</MemoryRouter>
   </QueryClientProvider>
 )
@@ -167,6 +172,40 @@ describe('cash payment over a bad network (AUT-3340)', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(errors.stateUnknown))
     expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  // The server still shows 84,00 open after these 20,00, so the form stays usable.
+  it.each([
+    ['the reply and the first read are lost', 'lost-booked', 1, errors.stateUnknown],
+    ['a gateway error follows the booking', 'gateway-booked', 0, null],
+  ] as const)('WHEN %s THEN the reload confirms the part payment and no second one is sent', async (_case, mode, reads, firstToast) => {
+    reply = mode
+    failingReads = reads
+    const { button } = await openCashForm()
+    const amount = screen.getByRole('textbox', { name: deFinance.settlement.transfer.amount })
+    fireEvent.change(amount, { target: { value: '20,00' } })
+
+    fireEvent.click(button)
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(delivery.confirmed))
+    if (firstToast) expect(toast.error).toHaveBeenCalledWith(firstToast)
+    // The typed part amount is gone: the form offers the open rest again.
+    await waitFor(() => expect(amount).toHaveValue('84,00'))
+    expect(posted).toHaveLength(1)
+    expect(toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN the reload still misses the booking THEN a second click sends the same key', async () => {
+    reply = 'lost-unreadable'
+    const { button } = await openCashForm()
+
+    fireEvent.click(button)
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(errors.stateUnknown))
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+
+    await waitFor(() => expect(posted).toHaveLength(2))
+    expect(posted[1]).toBe(posted[0])
   })
 })
 
