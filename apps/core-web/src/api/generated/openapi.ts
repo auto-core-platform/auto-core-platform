@@ -17912,6 +17912,12 @@ export interface components {
             /** @description Internal ER number, or the vendor invoice number while the bill is a draft. */
             number: string;
         };
+        PurchaseOrderDeliverySiteDto: {
+            name: string;
+            address_street: string | null;
+            address_zip: string | null;
+            address_city: string | null;
+        };
         PurchaseOrderResponseDto: {
             id: string;
             /** @description Created by a goods receipt without a purchase order. */
@@ -17943,6 +17949,10 @@ export interface components {
             cancelled_at?: string | null;
             /** @description Reason given when the order was cancelled. */
             cancel_reason?: string | null;
+            /** @description Remark to the supplier, printed on the PDF and e-mail. */
+            supplier_note?: string | null;
+            /** @description Ordering site (delivery address). Detail only. */
+            site?: components["schemas"]["PurchaseOrderDeliverySiteDto"] | null;
         };
         ReceiveItemDto: {
             /**
@@ -18108,6 +18118,8 @@ export interface components {
             expectedDeliveryDate?: string | null;
             /** @description Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD). */
             confirmDeliveryDate?: boolean;
+            /** @description Remark to the supplier (DRAFT only); null or blank clears it. */
+            supplierNote?: string | null;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */

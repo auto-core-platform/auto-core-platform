@@ -3720,6 +3720,8 @@ model PurchaseOrder {
   /// Set when the order is cancelled (AUT-2575); the reason is mandatory and lands in the audit diff.
   cancelled_at  DateTime?
   cancel_reason String?
+  /// AUT-3299: remark to the supplier, printed on the order PDF and e-mail.
+  supplier_note String?
   /// AUT-4579: name of an order type of the supplier setting (e.g. stock, urgent); the setting maps it to its code.
   order_type             String?
   back_order_allowed     Boolean             @default(true)
