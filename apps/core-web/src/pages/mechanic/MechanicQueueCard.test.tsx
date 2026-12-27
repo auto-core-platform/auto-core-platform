@@ -47,7 +47,7 @@ describe('MechanicQueueCard priority and pickup promise (AUT-3195)', () => {
 
   it.each([['URGENT', 'Dringend'], ['HIGH', 'Hoch']] as const)('shows %s as text', (priority, label) => {
     card({ priority })
-    expect(screen.getByText(label)).toBeTruthy()
+    expect(screen.getByRole('link').textContent).toContain(label)
   })
 
   it.each(['NORMAL', null] as const)('shows no badge for %s', (priority) => {

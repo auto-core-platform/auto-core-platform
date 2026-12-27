@@ -24,7 +24,7 @@ const header = (priority: MechanicTaskDetail['priority']) =>
 describe('TaskHeader priority (AUT-3195)', () => {
   it.each([['URGENT', 'Dringend'], ['HIGH', 'Hoch']] as const)('shows %s as text', (priority, label) => {
     header(priority)
-    expect(screen.getByText(label)).toBeTruthy()
+    expect(screen.getByRole('heading').parentElement?.textContent).toContain(label)
   })
 
   it('shows no badge without a priority', () => {
