@@ -18193,6 +18193,11 @@ export interface components {
              */
             tax_amount?: string;
             lines: components["schemas"]["PurchaseInvoiceLineResponseDto"][];
+            /** @description Who entered the bill (detail only). */
+            created_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
+            posted_at?: string | null;
+            /** @description Who posted the bill (detail only). */
+            posted_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
             cancelled_at?: string | null;
             cancelled_by_user?: components["schemas"]["PurchaseInvoicePaymentUserDto"] | null;
             cancel_reason?: string | null;

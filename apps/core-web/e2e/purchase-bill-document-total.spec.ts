@@ -40,19 +40,25 @@ async function openDraft(page: Page, documentTotal: string | null) {
   };
   const saved: Array<Record<string, unknown>> = [];
   const posted: Array<Record<string, unknown>> = [];
+  // Posting stamps who and when, like the server (AUT-3270); the detail then reads the posted bill.
+  const booker = { id: 'u1', firstName: 'Anna', lastName: 'Buchhalter', email: 'anna@example.com' };
+  let current: Record<string, unknown> = { ...bill, created_by_user: booker };
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}`), (route) => {
     if (route.request().method() === 'PATCH') {
       saved.push(route.request().postDataJSON() as Record<string, unknown>);
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bill) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) });
   });
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/post`), (route) => {
     posted.push(route.request().postDataJSON() as Record<string, unknown>);
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ ...bill, status: 'POSTED' }),
-    });
+    current = {
+      ...current,
+      status: 'POSTED',
+      invoice_number: 'ER-2026-0001',
+      posted_at: new Date().toISOString(),
+      posted_by_user: booker,
+    };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(current) });
   });
   await json(page, `/api/vendors/${VENDOR_ID}`, vendor);
   await json(page, '/api/vendors', createMockListResponse([vendor]));
@@ -139,6 +145,19 @@ for (const viewport of VIEWPORTS) {
         await dialog.getByRole('button', { name: DE_FINANCE.purchaseBills.form.postAnyway }).click();
         await expect.poll(() => posted.length).toBe(1);
         expect(posted[0]).toEqual({ acknowledgeTotalDifference: true });
+      });
+
+      await test.step('the history shows who created and posted the bill and the confirmed difference', async () => {
+        const created = page.getByTestId('purchase-history-created');
+        const postedStep = page.getByTestId('purchase-history-posted');
+        await expect(created).toContainText('Anna Buchhalter');
+        await expect(postedStep).toContainText('Anna Buchhalter');
+        await expect(postedStep).toContainText('6,80');
+        await postedStep.scrollIntoViewIfNeeded();
+        // Only the history block: the success toast slides in from the edge and would count as page overflow.
+        const history = page.getByTestId('purchase-bill-history');
+        expect(await history.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+        await attach(page, testInfo, `bill-history-posted-de-${viewport.width}`);
         expect(flowErrors.failedResponses).toEqual([]);
         expect(flowErrors.consoleErrors).toEqual([]);
       });

@@ -8,14 +8,7 @@ import { createPurchaseInvoicePaymentActions } from '@/features/actions/purchase
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { CancelPaymentDialog } from './CancelPurchasePaymentDialog'
-
-type PaymentUser = PurchaseInvoicePayment['recorded_by_user']
-
-function userName(user: PaymentUser | undefined): string {
-    if (!user) return ''
-    const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
-    return name || user.email
-}
+import { historyUserName } from './purchase-bill-history'
 
 /** Payment history of a bill: date, amount, Skonto, user; active payments can be cancelled with a reason. */
 export function PurchaseBillPaymentsSection({ invoice }: { invoice: PurchaseInvoice }) {
@@ -60,7 +53,7 @@ export function PurchaseBillPaymentsSection({ invoice }: { invoice: PurchaseInvo
                                     {date ? formatDate(date) : ''} · {formatCurrency(parseFloat(payment.amount))}
                                 </p>
                                 <p className="text-sm text-muted-foreground">
-                                    {userName(payment.recorded_by_user)}
+                                    {historyUserName(payment.recorded_by_user)}
                                     {payment.vendor_credit_note &&
                                         ` · ${t('vendorCredit.offsetRow', { number: payment.vendor_credit_note.credit_number })}`}
                                     {parseFloat(payment.discount_amount) > 0 &&
@@ -71,7 +64,7 @@ export function PurchaseBillPaymentsSection({ invoice }: { invoice: PurchaseInvo
                             {cancelled ? (
                                 <p className="text-sm text-muted-foreground">
                                     {t('purchaseBills.payment.cancelledBy', {
-                                        user: userName(payment.cancelled_by_user),
+                                        user: historyUserName(payment.cancelled_by_user),
                                         reason: payment.cancel_reason ?? '',
                                     })}
                                 </p>

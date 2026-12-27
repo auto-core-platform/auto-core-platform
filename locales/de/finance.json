@@ -1147,6 +1147,15 @@
     "locked": "Dieser Tag ist gesperrt"
   },
   "purchaseBills": {
+    "history": {
+      "title": "Verlauf",
+      "created": "Angelegt am {{date}} von {{user}}",
+      "posted": "Gebucht am {{date}} von {{user}}",
+      "paid": "Bezahlt {{amount}} am {{date}} von {{user}}",
+      "offset": "Gutschrift {{amount}} verrechnet am {{date}} von {{user}}",
+      "paymentCancelled": "Zahlung {{amount}} storniert am {{date}} von {{user}}",
+      "difference": "Abweichung zum Beleg ({{document}}) bestätigt: {{amount}}"
+    },
     "list": {
       "title": "Eingangsrechnungen",
       "subtitle": "Lieferantenrechnungen und Zahlungsstatus verwalten",
@@ -1385,7 +1394,6 @@
       "copyAsDraft": "Als Entwurf kopieren",
       "copied": "Entwurf angelegt",
       "copyFailed": "Entwurf konnte nicht angelegt werden",
-      "history": "Verlauf",
       "cancelledBy": "Storniert am {{date}} von {{user}}",
       "paidHintLabel": "Hinweis zum Stornieren",
       "paidHint": "Bei Zahlungen: erst die Zahlungen stornieren, dann die Rechnung."
