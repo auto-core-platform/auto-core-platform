@@ -1611,6 +1611,14 @@
       "deleted": "Vendor deleted",
       "deleteFailed": "Failed to delete vendor",
       "showInactive": "Show inactive",
+      "match": {
+        "contact": "Contact",
+        "phone": "Phone",
+        "ownCustomerNumber": "Our customer no.",
+        "vatId": "VAT ID",
+        "address": "Address",
+        "iban": "IBAN"
+      },
       "statusInactive": "Inactive",
       "deactivateInstead": "Deactivate instead",
       "deactivated": "Vendor deactivated",

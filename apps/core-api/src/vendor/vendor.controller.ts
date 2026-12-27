@@ -251,22 +251,32 @@ export class VendorController {
         },
       };
     }
+    // Search is the supplier search (AUT-3706), so the query builder gets no search fields.
     const prismaQuery = QueryBuilder.buildPrismaQuery(
       queryParams,
       ['name', 'email', 'account_number', 'createdAt'],
-      ['name', 'email', 'account_number'],
+      [],
+    );
+    const search = queryParams.search
+      ? await this.vendorList.offsetSearch(queryParams.search, {
+          brandWhere,
+          includeInactive,
+        })
+      : undefined;
+    const restrictions = [search?.where, brandWhere].filter(
+      (where) => where !== undefined,
     );
     const result = await this.vendorService.findAll(
-      brandWhere
+      restrictions.length > 0
         ? {
             ...prismaQuery,
-            where: { AND: [prismaQuery.where ?? {}, brandWhere] },
+            where: { AND: [prismaQuery.where ?? {}, ...restrictions] },
           }
         : prismaQuery,
       includeInactive,
     );
     return {
-      data: result.data,
+      data: search ? result.data.map(search.match) : result.data,
       meta: {
         total: result.total,
         page: queryParams.page ?? 1,
