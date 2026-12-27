@@ -24,6 +24,7 @@ import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 import { resolvePostingDate } from './purchase-posting-date.js';
+import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import {
   assertBillPeriodOpen,
   lockBillLockDate,
@@ -137,6 +138,8 @@ export class PurchaseInvoiceLifecycleService {
     id: string,
     acknowledgeTotalDifference = false,
     choices: readonly DifferenceChoice[] = [],
+    userId?: string,
+    now: Date = new Date(),
   ): Promise<{ success: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       // 1. Check if invoice exists and is DRAFT
@@ -196,6 +199,8 @@ export class PurchaseInvoiceLifecycleService {
           status: PurchaseInvoiceStatus.POSTED,
           invoice_number: invoiceNumber,
           posting_date: postingDate,
+          posted_at: now,
+          posted_by_user_id: userId ?? null,
         },
       });
 
@@ -375,6 +380,7 @@ export class PurchaseInvoiceLifecycleService {
     invoiceDateRaw: string,
     reason: string,
     now: Date = new Date(),
+    userId?: string,
   ): Promise<{ id: string }> {
     const trimmedReason = reason.trim();
     if (!trimmedReason) {
@@ -468,6 +474,10 @@ export class PurchaseInvoiceLifecycleService {
           legal_entity_id: original.legal_entity_id,
           reverses_invoice_id: original.id,
           cancel_reason: trimmedReason,
+          // A counter-entry is created and posted in one step.
+          created_by_user_id: userId ?? null,
+          posted_at: now,
+          posted_by_user_id: userId ?? null,
           lines: {
             create: original.lines.map((line) => ({
               tenant_id: tenantId,
@@ -483,8 +493,8 @@ export class PurchaseInvoiceLifecycleService {
             })),
           },
         },
-        select: { id: true },
       });
+      await recordPurchaseCreateAudit(tx, 'PurchaseInvoice', [created]);
 
       await releaseOrderQuantities(tx, tenantId, original.lines);
       await markCostsEstimatedAgain(tx, tenantId, original.id);

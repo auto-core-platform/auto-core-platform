@@ -126,7 +126,15 @@ describe('PurchaseInvoiceLifecycleService', () => {
         current: 7,
       });
 
-      const result = await service.post('t-1', 'inv-1');
+      const now = new Date();
+      const result = await service.post(
+        't-1',
+        'inv-1',
+        false,
+        [],
+        'user-1',
+        now,
+      );
       expect(result).toEqual({ success: true });
       const year = new Date().getUTCFullYear();
       expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith({
@@ -141,6 +149,8 @@ describe('PurchaseInvoiceLifecycleService', () => {
             new RegExp(`^ER-(${year}|${year + 1})-0007$`),
           ),
           posting_date: new Date('2026-11-10T00:00:00.000Z'),
+          posted_at: now,
+          posted_by_user_id: 'user-1',
         },
       });
       expect(mockPrisma.purchaseInvoiceSequence.upsert).toHaveBeenCalledWith(
@@ -170,6 +180,8 @@ describe('PurchaseInvoiceLifecycleService', () => {
             status: PurchaseInvoiceStatus.POSTED,
             invoice_number: 'ER-2026-0001',
             posting_date: new Date('2026-11-10T00:00:00.000Z'),
+            posted_at: expect.any(Date),
+            posted_by_user_id: null,
           },
         }),
       );
@@ -718,6 +730,17 @@ describe('PurchaseInvoiceLifecycleService', () => {
         'inv-1',
         '2026-12-01',
         '  Zahlendreher  ',
+        new Date('2026-12-02T08:00:00.000Z'),
+        'user-1',
+      );
+      expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            created_by_user_id: 'user-1',
+            posted_at: new Date('2026-12-02T08:00:00.000Z'),
+            posted_by_user_id: 'user-1',
+          }),
+        }),
       );
       expect(result).toEqual({ id: 'inv-rev-1' });
       expect(mockPrisma.purchaseInvoice.create).toHaveBeenCalledWith(

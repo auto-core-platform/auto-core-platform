@@ -1143,6 +1143,15 @@
     "locked": "This day is locked"
   },
   "purchaseBills": {
+    "history": {
+      "title": "History",
+      "created": "Created on {{date}} by {{user}}",
+      "posted": "Posted on {{date}} by {{user}}",
+      "paid": "Paid {{amount}} on {{date}} by {{user}}",
+      "offset": "Credit {{amount}} offset on {{date}} by {{user}}",
+      "paymentCancelled": "Payment {{amount}} cancelled on {{date}} by {{user}}",
+      "difference": "Difference to document ({{document}}) confirmed: {{amount}}"
+    },
     "list": {
       "title": "Purchase bills",
       "subtitle": "Manage incoming vendor invoices and payment tracking",
@@ -1369,7 +1378,6 @@
       "copyAsDraft": "Copy as draft",
       "copied": "Draft created",
       "copyFailed": "Could not create the draft",
-      "history": "History",
       "cancelledBy": "Cancelled on {{date}} by {{user}}",
       "paidHintLabel": "Note on cancelling",
       "paidHint": "With payments: cancel the payments first, then the bill."

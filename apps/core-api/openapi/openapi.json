@@ -54848,6 +54848,30 @@
               "$ref": "#/components/schemas/PurchaseInvoiceLineResponseDto"
             }
           },
+          "created_by_user": {
+            "nullable": true,
+            "description": "Who entered the bill (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
+          "posted_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "posted_by_user": {
+            "nullable": true,
+            "description": "Who posted the bill (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoicePaymentUserDto"
+              }
+            ]
+          },
           "cancelled_at": {
             "type": "string",
             "nullable": true

@@ -315,6 +315,25 @@ export class PurchaseInvoiceResponseDto {
   @ApiProperty({ type: [PurchaseInvoiceLineResponseDto] })
   lines!: PurchaseInvoiceLineResponseDto[];
 
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+    description: 'Who entered the bill (detail only).',
+  })
+  created_by_user?: PurchaseInvoicePaymentUserDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  posted_at?: Date | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoicePaymentUserDto,
+    required: false,
+    nullable: true,
+    description: 'Who posted the bill (detail only).',
+  })
+  posted_by_user?: PurchaseInvoicePaymentUserDto | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   cancelled_at?: Date | null;
 
