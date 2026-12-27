@@ -171,7 +171,10 @@ function parseStockStatus(value?: string): VehicleStockStatus | undefined {
   if (!value || value === PURCHASE_DRAFT_FILTER) return undefined;
   if (value === RESERVATION_EXPIRED_FILTER) return VehicleStockStatus.RESERVED;
   if (!isVehicleStockStatus(value)) {
-    throw new BadRequestException('Invalid stock_status');
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_STATUS_INVALID',
+      message: 'Invalid stock_status',
+    });
   }
   return value;
 }
@@ -383,20 +386,25 @@ export function validatePatchTransitions(
   stock_status: VehicleStockStatus | null;
 } {
   if (!vehicle) {
-    throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+    throw new NotFoundException({
+      code: 'VEHICLE_NOT_FOUND',
+      message: `Vehicle ${vehicleId} not found`,
+    });
   }
   if (!DEALER_INVENTORY_ROLES.includes(vehicle.inventory_role)) {
-    throw new ConflictException(
-      'Only dealer stock vehicles can be patched here',
-    );
+    throw new ConflictException({
+      code: 'VEHICLE_NOT_DEALER_STOCK',
+      message: 'Only dealer stock vehicles can be patched here',
+    });
   }
 }
 
 function validateLotInput(dto: PatchVehicleStockDto): void {
   if (dto.location_id === null) {
-    throw new UnprocessableEntityException(
-      'A parked dealer vehicle must have a vehicle lot',
-    );
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_PARKING_LOT_MISSING',
+      message: 'A parked dealer vehicle must have a vehicle lot',
+    });
   }
 }
 
@@ -709,7 +717,10 @@ export class VehicleStockQueryService {
       },
     });
     if (!vehicle) {
-      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
     }
     // Open loans of the car (out now or reserved), so the sale can name them first (AUT-3982).
     const loanerBookings = await this.prisma.loanerBooking.findMany({
@@ -938,9 +949,10 @@ export class VehicleStockQueryService {
 
     if (updated.count === 0) {
       await this.assertReservationUnchanged(tenantId, vehicleId, dto);
-      throw new ConflictException(
-        'Vehicle status changed concurrently and cannot be patched',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_LOCATION_CHANGED',
+        message: 'Vehicle status changed concurrently and cannot be patched',
+      });
     }
 
     return this.detail(vehicleId);
@@ -996,22 +1008,28 @@ export class VehicleStockQueryService {
     dto: PatchVehicleStockDto,
   ): Promise<string> {
     if (vehicle.stock_status === VehicleStockStatus.SOLD) {
-      throw new ConflictException('SOLD vehicles cannot be moved');
+      throw new ConflictException({
+        code: 'VEHICLE_SOLD_NOT_MOVABLE',
+        message: 'SOLD vehicles cannot be moved',
+      });
     }
     if (!vehicle.location || vehicle.location.site_id !== siteId) {
-      throw new UnprocessableEntityException(
-        'Vehicle lot does not belong to the active site',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_MOVE_LOT_INVALID',
+        message: 'Vehicle lot does not belong to the active site',
+      });
     }
     if (!dto.expectedLocationId) {
-      throw new UnprocessableEntityException(
-        'expectedLocationId is required when changing a vehicle lot',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_EXPECTED_LOCATION_REQUIRED',
+        message: 'expectedLocationId is required when changing a vehicle lot',
+      });
     }
     if (dto.expectedLocationId !== vehicle.location_id) {
-      throw new ConflictException(
-        'Vehicle location changed concurrently. Please refresh.',
-      );
+      throw new ConflictException({
+        code: 'VEHICLE_LOCATION_CHANGED',
+        message: 'Vehicle location changed concurrently. Please refresh.',
+      });
     }
     const destination = await this.prisma.storageLocation.findFirst({
       where: {
@@ -1025,9 +1043,10 @@ export class VehicleStockQueryService {
       select: { id: true },
     });
     if (!destination) {
-      throw new UnprocessableEntityException(
-        'Destination must be an active vehicle lot on the active site',
-      );
+      throw new UnprocessableEntityException({
+        code: 'VEHICLE_MOVE_LOT_INVALID',
+        message: 'Destination must be an active vehicle lot on the active site',
+      });
     }
     return destination.id;
   }

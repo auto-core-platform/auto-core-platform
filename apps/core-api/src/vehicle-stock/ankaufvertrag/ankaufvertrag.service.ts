@@ -67,9 +67,10 @@ export class AnkaufvertragService {
   private async assertPriceReadable(purchase: { status: string }) {
     if (purchase.status === 'DRAFT') return;
     if (await this.costVisibility.canRead()) return;
-    throw new ForbiddenException(
-      'The purchase price of this purchase needs the cost permission.',
-    );
+    throw new ForbiddenException({
+      code: 'VEHICLE_PURCHASE_COST_PERMISSION_REQUIRED',
+      message: 'The purchase price of this purchase needs the cost permission.',
+    });
   }
 
   /** Guards the download of the signed copy, which shows the price as well. */
@@ -88,7 +89,10 @@ export class AnkaufvertragService {
       include: PURCHASE_CONTRACT_INCLUDE,
     });
     if (!purchase) {
-      throw new NotFoundException(`Vehicle purchase ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_NOT_FOUND',
+        message: `Vehicle purchase ${id} not found`,
+      });
     }
     return { tenantId, purchase };
   }
@@ -189,7 +193,11 @@ export class AnkaufvertragService {
     const row = await this.prisma.vehiclePurchaseContractVersion.findFirst({
       where: { tenant_id: tenantId, vehicle_purchase_id: id, version },
     });
-    if (!row) throw new NotFoundException('Purchase contract not found');
+    if (!row)
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_CONTRACT_NOT_FOUND',
+        message: 'Purchase contract not found',
+      });
     const body = await this.archives.read(
       { tenantId, purchaseId: id, snapshotSha256: row.snapshot_sha256 },
       {

@@ -224,7 +224,11 @@ export class VehicleLoanService {
       },
       include: LOAN_PURCHASE_INCLUDE,
     });
-    if (!purchase) throw new NotFoundException('Vehicle purchase not found');
+    if (!purchase)
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_NOT_FOUND',
+        message: 'Vehicle purchase not found',
+      });
     return purchase;
   }
 

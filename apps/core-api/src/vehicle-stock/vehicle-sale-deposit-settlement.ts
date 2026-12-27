@@ -100,7 +100,10 @@ async function creditDeposit(
     },
   });
   if (marked.count !== 1) {
-    throw new ConflictException('The deposit changed in the meantime');
+    throw new ConflictException({
+      code: 'VEHICLE_DEPOSIT_CHANGED',
+      message: 'The deposit changed in the meantime',
+    });
   }
 }
 
