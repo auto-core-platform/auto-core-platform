@@ -25,6 +25,7 @@ import {
 } from '@/features/actions/accounting-export-readiness-actions'
 import { createWorkshopKpiExportActions } from '@/features/actions/workshop-kpi-actions'
 import { createReceivablesExportAction } from '@/features/actions/receivables-actions'
+import { createDunningActions } from '@/features/actions/dunning-actions'
 import { createRecapitulativeStatementExportAction } from '@/features/actions/recapitulative-statement-actions'
 import { createPaymentJournalExportAction } from '@/features/actions/payment-journal-actions'
 import { createInventoryCountCreateAction } from '@/features/actions/inventory-count-actions'
@@ -178,6 +179,16 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
   [APP_ROUTE_PATHS.receivables]: (c) => {
     const action = createReceivablesExportAction(c.translations.finance)
     return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.dunning]: (c) => {
+    const { createProposal } = createDunningActions(c.translations.finance)
+    return mapRegistryActionsToPalette(
+      [createProposal],
+      c.access,
+      {},
+      { createProposal: () => openDialog(c, createProposal.id) },
+      () => '',
+    )
   },
   [APP_ROUTE_PATHS.recapitulativeStatement]: (c) => {
     const action = createRecapitulativeStatementExportAction(c.translations.finance)

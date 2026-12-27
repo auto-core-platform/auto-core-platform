@@ -132,6 +132,7 @@ export class CashRegisterSettingsService {
         select: {
           role: true,
           can_collect_payment: true,
+          can_approve_dunning: true,
           demo_access_expires_at: true,
           user: {
             select: {

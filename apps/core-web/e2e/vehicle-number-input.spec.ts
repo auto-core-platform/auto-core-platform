@@ -299,10 +299,12 @@ test.describe('Vehicle reservation deposit (AUT-3570)', () => {
 
     await type(deposit, '1.500');
     await dialog.getByRole('radio', { name: reservation.methods.CASH }).check();
+    // AUT-4688: cash needs the receipt of the external register.
+    await dialog.getByLabel(reservation.receiptNumber).fill('B-1');
     await expectWheelAndArrowsIgnored(page, deposit, '1.500,00');
     await shot(page, testInfo, 'aut3570-reservation-deposit-formatted-de-375');
     await dialog.getByRole('button', { name: reservation.save }).click();
-    await expect.poll(() => patches.at(-1)).toMatchObject({ reservation_deposit: 1500 });
+    await expect.poll(() => patches.at(-1)).toMatchObject({ reservation_deposit: 1500, reservation_deposit_receipt_number: 'B-1' });
     expect(errors).toEqual([]);
   });
 });

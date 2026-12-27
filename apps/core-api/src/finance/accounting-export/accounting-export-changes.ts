@@ -2,7 +2,9 @@ import type { PrismaService } from '../../prisma/prisma.service.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { loadAccountingExportCandidates } from './accounting-export-candidates.js';
 import { isLeftOutOfExport } from './accounting-export-left-out.js';
+import { manifestKey, readManifest } from './accounting-export-manifest.js';
 import { readExportSiteIds } from './accounting-export-summary.mapper.js';
+import { REVERSAL_SUFFIX } from './accounting-export-write-off-ids.js';
 import type {
   AccountingExportCandidate,
   AccountingExportDocumentKind,
@@ -22,8 +24,6 @@ export type AccountingExportChanges = {
   cancelled: AccountingExportDocumentRef[];
 };
 
-type ManifestEntry = AccountingExportDocumentRef & { snapshotHash?: string };
-
 export type AccountingExportRunForChanges = {
   id: string;
   legal_entity_id: string;
@@ -31,28 +31,8 @@ export type AccountingExportRunForChanges = {
   date_to: Date;
   document_manifest: unknown;
   site_ids: unknown;
+  withdrawn_at?: Date | null;
 };
-
-/** The stored manifest; anything that is not a document entry is skipped. */
-export function readManifest(value: unknown): ManifestEntry[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.filter(
-    (entry): entry is ManifestEntry =>
-      typeof (entry as ManifestEntry | null)?.id === 'string' &&
-      typeof (entry as ManifestEntry).kind === 'string',
-  );
-}
-
-export function manifestKey(document: {
-  kind: AccountingExportDocumentKind;
-  id: string;
-  part?: string;
-}): string {
-  const key = `${document.kind}:${document.id}`;
-  return document.part ? `${key}:${document.part}` : key;
-}
 
 function toRef(document: AccountingExportDocumentRef) {
   return {
@@ -68,6 +48,20 @@ function toRef(document: AccountingExportDocumentRef) {
 function isCancelled(candidate: AccountingExportCandidate): boolean {
   return candidate.blockers.some(
     (blocker) => blocker.code === 'CANCELLED_DOCUMENT',
+  );
+}
+
+// The counter booking of a cancelled document is already named under "cancelled".
+function isCounterOfListed(
+  candidate: AccountingExportCandidate,
+  exportedKeys: ReadonlySet<string>,
+): boolean {
+  if (candidate.kind !== 'INVOICE' && candidate.kind !== 'PURCHASE_INVOICE') {
+    return false;
+  }
+  const id = candidate.id.replace(REVERSAL_SUFFIX, '');
+  return (
+    id !== candidate.id && exportedKeys.has(manifestKey({ ...candidate, id }))
   );
 }
 
@@ -93,6 +87,14 @@ export function diffExportManifest(
 
   for (const entry of exported) {
     const candidate = current.get(manifestKey(entry));
+    // AUT-4672: a cancellation whose counter booking was delivered is dealt with.
+    if (
+      current.get(
+        manifestKey({ ...entry, id: `${entry.id}${REVERSAL_SUFFIX}` }),
+      )?.alreadyExported
+    ) {
+      continue;
+    }
     if (!candidate || isCancelled(candidate)) {
       changes.cancelled.push(toRef(entry));
     } else if (
@@ -106,7 +108,10 @@ export function diffExportManifest(
   changes.added = candidates
     .filter(
       (candidate) =>
+        // AUT-4672: a file holds only what is new, so "new" means in no file at all.
+        !candidate.alreadyExported &&
         !exportedKeys.has(manifestKey(candidate)) &&
+        !isCounterOfListed(candidate, exportedKeys) &&
         !isLeftOutOfExport(candidate) &&
         (candidate.siteId === '' || authorizedSiteIds.has(candidate.siteId)),
     )
@@ -194,10 +199,12 @@ export async function loadAccountingExportChanges(
     select: { site_id: true },
   });
   const authorizedSiteIds = new Set(memberships.map((row) => row.site_id));
-  const covered = runs.filter((run) =>
-    readExportSiteIds(run.site_ids).every((siteId) =>
-      authorizedSiteIds.has(siteId),
-    ),
+  const covered = runs.filter(
+    (run) =>
+      !run.withdrawn_at &&
+      readExportSiteIds(run.site_ids).every((siteId) =>
+        authorizedSiteIds.has(siteId),
+      ),
   );
   if (covered.length === 0) {
     return result;
@@ -245,6 +252,7 @@ export async function withOverlapChanges<T extends { id: string }>(
       date_to: true,
       document_manifest: true,
       site_ids: true,
+      withdrawn_at: true,
     },
   });
   const changes = await loadAccountingExportChanges(

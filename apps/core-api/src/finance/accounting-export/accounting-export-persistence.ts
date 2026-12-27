@@ -11,6 +11,8 @@ import {
   type AccountingExport,
 } from '@prisma/client';
 import { lockFinanceSettings } from '../fiscal-lock.helpers.js';
+import { loadDeliveredKeys } from './accounting-export-delivery.js';
+import { manifestKey } from './accounting-export-manifest.js';
 import type { TenantContextService } from '../../common/services/tenant-context.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import type { ValidatedExportContext } from './accounting-export-context.js';
@@ -99,6 +101,14 @@ export async function persistAccountingExport(
 
     // Same lock the bank export takes, so parallel runs of one entity get distinct numbers.
     await lockFinanceSettings(tx, tenantId);
+    // AUT-4672: a parallel run may have written some of this since the context was read.
+    const delivered = await loadDeliveredKeys(tx, tenantId, dto.legalEntityId);
+    if (manifest.some((entry) => delivered.has(manifestKey(entry)))) {
+      throw new ConflictException({
+        code: 'EXPORT_PREVIEW_STALE',
+        message: 'Preview hash is stale. Run preview again before generating.',
+      });
+    }
     const entity = await tx.legalEntity.findFirst({
       where: { id: dto.legalEntityId, tenant_id: tenantId },
       select: { name: true },

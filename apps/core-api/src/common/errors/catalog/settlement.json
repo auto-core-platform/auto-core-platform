@@ -39,6 +39,11 @@
     "de": "Eine Kasse braucht einen aktiven Standort, an dem ACP die Kasse ist.",
     "public": true
   },
+  "CASH_REGISTER_NOT_CLOSED": {
+    "en": "Close the day of this register first.",
+    "de": "Bitte zuerst den Tagesabschluss dieser Kasse durchführen.",
+    "public": true
+  },
   "CASH_REGISTER_NOT_READY": {
     "en": "No payment yet: the start receipt of the cash register has not passed the FinanzOnline check.",
     "de": "Noch keine Zahlung möglich: Der Startbeleg der Kasse ist bei FinanzOnline noch nicht erfolgreich geprüft.",
@@ -52,6 +57,26 @@
   "CASH_REGISTER_STATE_CONFLICT": {
     "en": "The register is not in a state that allows this step.",
     "de": "In diesem Zustand der Kasse ist dieser Schritt nicht möglich.",
+    "public": true
+  },
+  "CASH_REGISTER_TSE_EXPORT_PENDING": {
+    "en": "The TSE export is not ready yet. Try again in a few minutes.",
+    "de": "Der TSE-Export ist noch nicht fertig. Bitte in einigen Minuten erneut versuchen.",
+    "public": true
+  },
+  "CASH_REGISTER_TSE_NOT_CONFIGURED": {
+    "en": "The TSE access is not set up for this company. Please contact support.",
+    "de": "Der TSE-Zugang ist für dieses Unternehmen nicht hinterlegt. Bitte wenden Sie sich an den Support.",
+    "public": true
+  },
+  "CASH_REGISTER_TSE_REJECTED": {
+    "en": "The TSE provider refused this step.",
+    "de": "Der TSE-Anbieter hat diesen Schritt abgelehnt.",
+    "public": true
+  },
+  "CASH_REGISTER_TSE_UNAVAILABLE": {
+    "en": "The TSE is not reachable. Try again; the setup goes on where it stopped.",
+    "de": "Die TSE ist nicht erreichbar. Bitte erneut versuchen; es geht an derselben Stelle weiter.",
     "public": true
   },
   "CASH_REGISTER_USER_NOT_ELIGIBLE": {

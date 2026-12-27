@@ -45,7 +45,9 @@ import type {
   AccountingExportListQueryDto,
   GenerateAccountingExportDto,
   PreviewAccountingExportDto,
+  WithdrawAccountingExportDto,
 } from './dto/accounting-export.dto.js';
+import { withdrawAccountingExport } from './accounting-export-withdraw.js';
 
 function serializeWithinLimits(
   dto: GenerateAccountingExportDto,
@@ -239,6 +241,21 @@ export class AccountingExportService {
       leftOutDocuments: readLeftOut(exportRun.left_out).documents,
       siteIds,
     };
+  }
+
+  async withdraw(
+    id: string,
+    dto: WithdrawAccountingExportDto,
+  ): Promise<AccountingExportDetailDto> {
+    await this.loadAuthorizedExport(id);
+    const { tenantId, userId } = await this.currentActor();
+    await withdrawAccountingExport(this.prisma, this.tenantContext, {
+      tenantId,
+      userId,
+      exportId: id,
+      reason: dto.reason,
+    });
+    return this.findOne(id);
   }
 
   async download(id: string) {

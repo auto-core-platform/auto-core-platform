@@ -113,9 +113,24 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
       );
       expect(fake.tss.get('tss-1')?.state).toBe('CREATED');
 
+      // The same TSS is asked again and shows its PUK while it is CREATED.
+      await adapter.setUp(register, setup);
+
+      expect(fake.tss.size).toBe(1);
+      expect(fake.tss.get('tss-1')?.state).toBe('INITIALIZED');
+    });
+
+    it('repeats the creation with the same id when its answer was lost', async () => {
+      fake.state.loseAnswerTo = { method: 'PUT', path: /\/tss\/tss-1$/ };
       await expect(adapter.setUp(register, setup)).rejects.toMatchObject({
-        kind: 'admin_puk_missing',
+        kind: 'unavailable',
       });
+
+      await adapter.setUp(register, setup);
+
+      expect(fake.tss.size).toBe(1);
+      expect(keepAdminPuk).toHaveBeenCalledWith(SIGN_DE_SECRETS.adminPuk);
+      expect(fake.clients.has('client-1')).toBe(true);
     });
 
     it('asks once when the admin PIN is wrong, to keep the PIN attempts', async () => {
@@ -140,6 +155,55 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
         kind: 'environment_mismatch',
       });
       expect(fake.requests()).not.toContain('PATCH /tss/tss-1');
+    });
+  });
+
+  describe('end of use', () => {
+    beforeEach(() => adapter.setUp(register, setup));
+
+    const pin = SIGN_DE_SECRETS.adminPin;
+
+    it('reads serial number and certification id of the TSS', async () => {
+      await expect(adapter.readUnit(register)).resolves.toEqual({
+        serialNumber: 'synthetic-tss-serial',
+        certificationId: 'BSI-K-TR-0000-SYNTHETIC',
+      });
+    });
+
+    it('deregisters the client once, also when repeated', async () => {
+      await adapter.deregisterClient(register, pin);
+      fake.calls.length = 0;
+      await adapter.deregisterClient(register, pin);
+
+      expect(fake.clients.get('client-1')?.state).toBe('DEREGISTERED');
+      expect(fake.requests()).toEqual(['GET /tss/tss-1/client/client-1']);
+    });
+
+    it('disables the TSS for good, also when repeated', async () => {
+      await adapter.disableUnit(register, pin);
+      fake.calls.length = 0;
+      await adapter.disableUnit(register, pin);
+
+      expect(fake.tss.get('tss-1')?.state).toBe('DISABLED');
+      expect(fake.requests()).toEqual(['GET /tss/tss-1']);
+    });
+
+    it('has nothing to end for a client or TSS the provider never saw', async () => {
+      const unknown = { ...register, tssId: 'tss-9', clientId: 'client-9' };
+
+      await adapter.deregisterClient(unknown, pin);
+      await adapter.disableUnit(unknown, pin);
+
+      expect(fake.tss.has('tss-9')).toBe(false);
+    });
+
+    it('logs out after a refused change', async () => {
+      fake.calls.length = 0;
+      await expect(
+        adapter.disableUnit(register, 'wrong'),
+      ).rejects.toMatchObject({ kind: 'rejected', step: 'disableUnit' });
+
+      expect(fake.requests().at(-1)).toBe('POST /tss/tss-1/admin/logout');
     });
   });
 

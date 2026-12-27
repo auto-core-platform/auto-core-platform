@@ -61,6 +61,7 @@ export const APP_ROUTE_PATHS = {
   accountingExportReadiness: '/finance/accounting-export-readiness',
   legacyOpenItems: '/finance/legacy-open-items',
   receivables: '/finance/receivables',
+  dunning: '/finance/dunning',
   revenue: '/finance/revenue',
   grossProfit: '/finance/gross-profit',
   paymentJournal: '/finance/payment-journal',

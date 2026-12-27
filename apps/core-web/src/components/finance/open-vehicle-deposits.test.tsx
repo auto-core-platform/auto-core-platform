@@ -107,10 +107,23 @@ describe('OpenVehicleDeposits (AUT-4444)', () => {
 
     fireEvent.click(await screen.findByRole('button', { hidden: true, name: t.payBack }))
     expect(await screen.findByText(t.payBackTitle)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: t.payBack }))
+    const confirm = screen.getByRole('button', { name: t.payBack })
+    expect(confirm).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(t.payBackBlocked)
+    fireEvent.click(screen.getByRole('radio', { name: t.payBackMethods.CASH }))
+    fireEvent.click(confirm)
 
     expect(await screen.findByText(t.empty)).toBeInTheDocument()
-    expect(vi.mocked(fetchWithAuth).mock.calls[1]).toEqual(['/api/finance/receivables/deposits/d-1/pay-back', { method: 'POST' }])
+    expect(vi.mocked(fetchWithAuth).mock.calls[1]).toEqual([
+      '/api/finance/receivables/deposits/d-1/pay-back',
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: 'CASH' }) },
+    ])
+  })
+
+  it('marks a deposit that is in no register (AUT-4688)', async () => {
+    renderCard(listed([deposit({ method: 'CASH', outsideRegister: true }), deposit({ id: 'd-2', outsideRegister: false })]))
+    expect(await screen.findByText(t.title)).toBeInTheDocument()
+    expect(screen.getAllByText(t.outsideRegister)).toHaveLength(1)
   })
 
   it('offers paying back only for a kept credit', async () => {

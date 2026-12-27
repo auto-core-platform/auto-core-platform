@@ -130,4 +130,29 @@ describe('StockMoveService unit check (AUT-1467)', () => {
       );
     });
   });
+
+  describe('staging totes and transit locations (AUT-3136)', () => {
+    it.each([
+      ['from a tote', 'staging_tote', 'bin'],
+      ['into a tote', 'bin', 'staging_tote'],
+      ['from a transit location', 'in_transit', 'bin'],
+      ['into a transit location', 'bin', 'in_transit'],
+    ])(
+      'WHEN moving %s THEN answers 422 and books nothing',
+      async (_name, fromType, toType) => {
+        tx.storageLocation.findMany.mockResolvedValueOnce([
+          { id: 'bin-a', site_id: 'site-1', type: fromType },
+          { id: 'bin-b', site_id: 'site-1', type: toType },
+        ]);
+
+        await expect(
+          service.moveWithinSite({ ...params, quantity: 1 }, tx as never),
+        ).rejects.toMatchObject({
+          status: 422,
+          response: { code: 'STOCK_LOCATION_PICKING_MANAGED' },
+        });
+        expect(ledger.recordTransactions).not.toHaveBeenCalled();
+      },
+    );
+  });
 });

@@ -147,7 +147,7 @@ describe('VehicleLedgerService', () => {
     expect(tx.vehicleLedgerEntry.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          entry_type: VehicleLedgerEntryType.WORKSHOP_COST,
+          entry_type: { in: ['WORKSHOP_COST', 'ADJUSTMENT'] },
         }),
       }),
     );
@@ -221,6 +221,113 @@ describe('VehicleLedgerService', () => {
     expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
       where: { id: 'line-1', tenant_id: 'tenant-1' },
       data: { internal_cost_rate: new Prisma.Decimal('40') },
+    });
+  });
+
+  describe('fee lines of a preparation order (AUT-4682)', () => {
+    const fee = (over: Record<string, unknown> = {}) => ({
+      id: 'line-1',
+      type: 'FEE',
+      description: 'Paint job',
+      quantity: new Prisma.Decimal(1),
+      part_execution_status: null,
+      deduction_reason: null,
+      line_kind: null,
+      stock_prep_cost: null,
+      cost_price_est: null,
+      catalog_item: null,
+      ...over,
+    });
+
+    const booked = { id: 'entry-1' } as VehicleLedgerEntry;
+
+    function setup(lines: object[]) {
+      const tx = {
+        workshopOrder: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'order-1',
+            vehicle_id: 'vehicle-1',
+            purpose: WorkshopOrderPurpose.STOCK_PREP,
+            vehicle: { reserved_for_customer_id: null },
+            tasks: [{ line_items: lines }],
+          }),
+        },
+        vehicleLedgerEntry: { findFirst: jest.fn().mockResolvedValue(null) },
+        inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
+        vehicle: { updateMany: jest.fn() },
+      } as unknown as Prisma.TransactionClient;
+      const service = new VehicleLedgerService(
+        {} as never,
+        {} as never,
+        {} as never,
+      );
+      const append = jest
+        .spyOn(service, 'append')
+        .mockResolvedValue(booked);
+      const complete = () =>
+        service.completeStockPrep(tx, 'tenant-1', 'order-1', 'site-1');
+      return { append, complete };
+    }
+
+    it('books each fee line as external cost with its text', async () => {
+      const { append, complete } = setup([
+        fee({ stock_prep_cost: new Prisma.Decimal(600) }),
+      ]);
+      await complete();
+      expect(append).toHaveBeenCalledTimes(1);
+      expect(append.mock.calls[0][0]).toMatchObject({
+        entryType: VehicleLedgerEntryType.ADJUSTMENT,
+        costCategory: 'OTHER',
+        amount: new Prisma.Decimal(600),
+        notes: 'Paint job',
+        workshopOrderId: 'order-1',
+      });
+    });
+
+    it('refuses with the line names while a fee line has no cost, also for a purchase price of 0', async () => {
+      const { append, complete } = setup([
+        fee(),
+        fee({
+          id: 'line-2',
+          description: 'Inspection fee',
+          cost_price_est: new Prisma.Decimal(0),
+        }),
+      ]);
+      await expect(complete()).rejects.toMatchObject({
+        response: {
+          code: 'WORKSHOP_STOCK_PREP_FEE_COST_MISSING',
+          lines: 'Paint job, Inspection fee',
+        },
+      });
+      expect(append).not.toHaveBeenCalled();
+    });
+
+    it('books nothing for a confirmed 0.00', async () => {
+      const { append, complete } = setup([
+        fee({ stock_prep_cost: new Prisma.Decimal(0) }),
+      ]);
+      await complete();
+      expect(append).not.toHaveBeenCalled();
+    });
+
+    it('takes the purchase price times the quantity when the line has one', async () => {
+      const { append, complete } = setup([
+        fee({
+          quantity: new Prisma.Decimal(2),
+          catalog_item: { cost_price: new Prisma.Decimal('12.50') },
+        }),
+      ]);
+      await complete();
+      expect(append.mock.calls[0][0].amount).toEqual(new Prisma.Decimal(25));
+    });
+
+    it('does not ask for deductions, core charges or deposits', async () => {
+      const { append, complete } = setup([
+        fee({ deduction_reason: 'Goodwill' }),
+        fee({ id: 'line-2', line_kind: 'CORE_CHARGE' }),
+      ]);
+      await complete();
+      expect(append).not.toHaveBeenCalled();
     });
   });
 });

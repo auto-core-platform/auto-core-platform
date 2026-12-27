@@ -8,6 +8,28 @@ import { OPERATION_TABLE } from './operation-table.js';
 import type { OperationEntry } from './operation-types.js';
 import { forbiddenPermission } from './forbidden-permission.js';
 
+/**
+ * AUT-1085: writes an ACCOUNTING member holds only with a member grant; the route's PermissionGuard decides.
+ */
+const MEMBER_GRANTED_OPERATIONS: ReadonlySet<string> = new Set([
+  'DunningApprovalController.approve',
+  'DunningApprovalController.undo',
+  'DunningNoticeStatusController.send',
+  'DunningNoticeStatusController.cancel',
+  'DunningNoticePdfController.generate',
+]);
+
+/** A route without a table entry is denied. */
+function mayWrite(key: string): boolean {
+  if (!Object.hasOwn(OPERATION_TABLE, key)) {
+    return false;
+  }
+  return (
+    MEMBER_GRANTED_OPERATIONS.has(key) ||
+    isAccountingAdmitted(OPERATION_TABLE[key])
+  );
+}
+
 const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Whether the operation table admits ACCOUNTING; other route kinds keep their own policy. */
@@ -48,10 +70,7 @@ export class AccountingWriteGuard implements CanActivate {
       return true;
     }
     const key = `${context.getClass().name}.${context.getHandler().name}`;
-    const operation = Object.hasOwn(OPERATION_TABLE, key)
-      ? OPERATION_TABLE[key]
-      : undefined;
-    if (!operation || !isAccountingAdmitted(operation)) {
+    if (!mayWrite(key)) {
       throw forbiddenPermission();
     }
     return true;

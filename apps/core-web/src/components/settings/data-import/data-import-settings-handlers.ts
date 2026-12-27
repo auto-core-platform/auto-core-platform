@@ -31,7 +31,11 @@ export function changeImportSourceSystem(
 
 export function changeImportVendor(wizard: ImportWizardState, vendorId: string) {
   wizard.setSelectedVendorId(vendorId)
-  wizard.setOptions((prev) => ({ ...prev, vendor_id: vendorId || undefined }))
+  wizard.setOptions((prev) => ({
+    ...prev,
+    vendor_id: vendorId || undefined,
+    brand_id: undefined,
+  }))
   wizard.resetDryRun()
 }
 

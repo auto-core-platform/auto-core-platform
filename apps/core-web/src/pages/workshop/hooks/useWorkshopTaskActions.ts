@@ -13,6 +13,7 @@ import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
 import { askFinishOrder, askTaskPartsBlocked, completesOrder, needsPartsBlockedDialog } from '@/features/workshop/finish-order-gate'
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
+import { askStockPrepFeeCosts } from '@/features/workshop/stock-prep-fee-costs'
 import type { EstimateApprovalGate } from '@/features/workshop/estimate-approval-store'
 
 interface UseWorkshopTaskActionsOptions {
@@ -107,6 +108,7 @@ export function useWorkshopTaskActions({
       t,
       task?.status,
       estimateGate && {
+        onFeeCostMissing: (resumeSave: () => void) => askStockPrepFeeCosts(order.id, resumeSave),
         reason: reason || undefined,
         onNotApproved: (estimateNumber) => void estimateGate.request({ orderId: order.id, estimateNumber, resume }),
       },

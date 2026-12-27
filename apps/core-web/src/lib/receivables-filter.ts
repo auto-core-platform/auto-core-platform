@@ -25,7 +25,12 @@ export type ReceivablesFilter = {
   customerId?: string
   /** Invoice number, customer name or outstanding amount. */
   search?: string
+  /** Only while dunning is on: the dunning level (1-5) and whether dunning is blocked. */
+  dunningLevel?: number
+  dunningBlocked?: boolean
 }
+
+export const DUNNING_FILTER_LEVELS = [1, 2, 3, 4, 5] as const
 
 export const RECEIVABLES_SEARCH_MAX_LENGTH = 200
 
@@ -41,7 +46,10 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
   const dueFrom = params.get('dueFrom')
   const dueTo = params.get('dueTo')
   const customerId = params.get('customerId')
+  const dunningLevel = Number(params.get('dunningLevel'))
   return {
+    dunningLevel: DUNNING_FILTER_LEVELS.find((level) => level === dunningLevel),
+    dunningBlocked: params.get('dunningBlocked') === 'true' ? true : undefined,
     bucket: RECEIVABLE_BUCKETS.find((value) => value === bucket),
     overdueOnly: params.get('overdueOnly') === 'true' ? true : undefined,
     creditOnly: params.get('creditOnly') === 'true' ? true : undefined,
@@ -54,7 +62,7 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
   }
 }
 
-const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search'] as const
+const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search', 'dunningLevel', 'dunningBlocked'] as const
 
 /** Writes the filter into the URL, keeping every other parameter (tab, sort). */
 export function withReceivablesFilter(params: URLSearchParams, filter: ReceivablesFilter): URLSearchParams {
@@ -87,5 +95,7 @@ export function receivablesFilterQuery(filter: ReceivablesFilter): URLSearchPara
   if (filter.customerType) search.set('customerType', filter.customerType)
   if (filter.customerId) search.set('customerId', filter.customerId)
   if (filter.search) search.set('search', filter.search)
+  if (filter.dunningLevel) search.set('dunningLevel', String(filter.dunningLevel))
+  if (filter.dunningBlocked) search.set('dunningBlocked', 'true')
   return search
 }

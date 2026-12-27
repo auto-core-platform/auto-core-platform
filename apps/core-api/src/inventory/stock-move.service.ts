@@ -17,6 +17,7 @@ import {
   LedgerService,
   STOCK_ENABLED_LOCATION_TYPES,
 } from './ledger.service.js';
+import { assertNotPickingManaged } from './picking-managed-location.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -215,6 +216,7 @@ export class StockMoveService {
     if (!from || !to || from.deletedAt) {
       throw new NotFoundException('Location not found');
     }
+    assertNotPickingManaged(from.type, to.type);
     if (to.is_active === false || to.deletedAt) throw locationInactive();
     if (from.site_id !== to.site_id) {
       throw new UnprocessableEntityException({

@@ -22,7 +22,11 @@ const held = {
   receipt_number: 'B-1',
 };
 
-function fakeTx(existing: typeof held | null) {
+function fakeTx(
+  existing: typeof held | null,
+  mode: 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_TSE' | 'REQUIRED_ACP_RKSV' =
+    'REQUIRED_EXTERNAL_KASSE',
+) {
   return {
     vehicleDeposit: {
       findFirst: jest.fn(() => Promise.resolve(existing)),
@@ -30,7 +34,12 @@ function fakeTx(existing: typeof held | null) {
       updateMany: jest.fn(),
     },
     site: {
-      findFirst: jest.fn(() => Promise.resolve({ legal_entity_id: null })),
+      findFirst: jest.fn(() =>
+        Promise.resolve({
+          legal_entity_id: null,
+          legal_entity: { rksv_mode: mode },
+        }),
+      ),
     },
     financeSettings: {
       findFirst: jest.fn(() => Promise.resolve({ lock_date: null })),
@@ -46,7 +55,12 @@ describe('reservation deposit record (AUT-4444)', () => {
   it('records a new deposit with the person who took it', async () => {
     const tx = fakeTx(null);
 
-    await sync(tx, { customerId: 'c1', amount: 300, method: 'CARD' });
+    await sync(tx, {
+      customerId: 'c1',
+      amount: 300,
+      method: 'CARD',
+      receiptNumber: 'B-2',
+    });
 
     expect(tx.vehicleDeposit.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -100,7 +114,9 @@ describe('reservation deposit record (AUT-4444)', () => {
       customerId: 'c2',
       amount: 500,
       method: 'CASH',
+      receiptNumber: 'B-3',
       resolution: 'PAID_BACK',
+      paybackMethod: 'CASH',
     });
 
     expect(resolved).toBe(VehicleDepositStatus.PAID_BACK);
@@ -108,6 +124,7 @@ describe('reservation deposit record (AUT-4444)', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           status: VehicleDepositStatus.PAID_BACK,
+          paid_back_method: PaymentMethod.CASH,
           resolved_by_user_id: 'u1',
         }),
       }),
@@ -171,6 +188,7 @@ describe('reservation deposit record (AUT-4444)', () => {
           customerId: 'c1',
           amount: 300,
           method: 'CASH',
+          receiptNumber: 'B-7',
           ...change,
         }),
       ).rejects.toMatchObject({
@@ -179,4 +197,78 @@ describe('reservation deposit record (AUT-4444)', () => {
       expect(tx.vehicleDeposit.updateMany).not.toHaveBeenCalled();
     },
   );
+
+  it.each(['REQUIRED_ACP_TSE', 'REQUIRED_ACP_RKSV'] as const)(
+    'AUT-4688: takes no new cash or card money in %s',
+    async (mode) => {
+      for (const method of ['CASH', 'CARD'] as const) {
+        const tx = fakeTx(null, mode);
+
+        await expect(
+          sync(tx, {
+            customerId: 'c1',
+            amount: 2000,
+            method,
+            receiptNumber: 'B-1',
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED' },
+        });
+        expect(tx.vehicleDeposit.create).not.toHaveBeenCalled();
+      }
+    },
+  );
+
+  it('AUT-4688: takes a bank transfer where ACP is the register', async () => {
+    const tx = fakeTx(null, 'REQUIRED_ACP_TSE');
+
+    await sync(tx, {
+      customerId: 'c1',
+      amount: 2000,
+      method: 'BANK_TRANSFER',
+    });
+
+    expect(tx.vehicleDeposit.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ method: 'BANK_TRANSFER' }),
+    });
+  });
+
+  it('AUT-4688: keeps a stored cash deposit where ACP is the register, but not a new amount', async () => {
+    const tx = fakeTx(held, 'REQUIRED_ACP_TSE');
+
+    await sync(tx, { customerId: 'c1', amount: 300 });
+    await expect(
+      sync(tx, { customerId: 'c1', amount: 400 }),
+    ).rejects.toMatchObject({
+      response: { code: 'RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED' },
+    });
+    expect(tx.vehicleDeposit.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['CASH', 'CARD'] as const)(
+    'AUT-4688: asks for the receipt of the external register for %s',
+    async (method) => {
+      await expect(
+        sync(fakeTx(null), {
+          customerId: 'c1',
+          amount: 300,
+          method,
+          receiptNumber: '  ',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'RESERVATION_DEPOSIT_RECEIPT_REQUIRED' },
+      });
+    },
+  );
+
+  it('AUT-4688: refuses a pay back without a way', async () => {
+    const tx = fakeTx(held);
+
+    await expect(
+      sync(tx, { customerId: null, amount: null, resolution: 'PAID_BACK' }),
+    ).rejects.toMatchObject({
+      response: { code: 'RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED' },
+    });
+    expect(tx.vehicleDeposit.updateMany).not.toHaveBeenCalled();
+  });
 });
