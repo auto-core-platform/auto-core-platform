@@ -804,6 +804,62 @@ describe('InventoryService', () => {
       const result = await service.findOne('a');
       expect(result.available_successor).toBeNull();
     });
+
+    describe('part search with successors (AUT-3369)', () => {
+      const search = async (first: ReturnType<typeof row>) => {
+        mockPrismaService.catalogItem.findMany.mockResolvedValue([first]);
+        mockPrismaService.catalogItem.count.mockResolvedValue(1);
+        const result = await service.findAll({ withSuccessors: true });
+        return result.data[0];
+      };
+
+      it('WHEN a hit is superseded THEN it carries the chain end with stock and price, tenant-scoped', async () => {
+        const fm = mockPrismaService.catalogItem.findFirst;
+        fm.mockResolvedValueOnce(row('b', '06J-Q', 'c')).mockResolvedValueOnce(
+          row('c', '06J-B', null, 25),
+        );
+
+        const hit = await search(row('a', '06J-C', 'b', 3));
+
+        expect(hit).toMatchObject({ sku: '06J-C', quantity_available: 3 });
+        expect(hit).toHaveProperty(
+          'successor_item',
+          expect.objectContaining({
+            id: 'c',
+            sku: '06J-B',
+            quantity_available: 25,
+            price: 10,
+          }),
+        );
+        for (const call of fm.mock.calls) {
+          expect(call[0].where.tenant_id).toBe('tenant-1');
+        }
+      });
+
+      it('WHEN the chain is a loop THEN the hit comes without a successor and nothing fails', async () => {
+        mockPrismaService.catalogItem.findFirst.mockResolvedValueOnce(
+          row('b', 'B', 'a'),
+        );
+
+        const hit = await search(row('a', 'A', 'b'));
+
+        expect(hit).toMatchObject({ sku: 'A' });
+        expect(hit).not.toHaveProperty('successor_item');
+      });
+
+      it('WHEN successors are not asked for THEN no chain is walked', async () => {
+        mockPrismaService.catalogItem.findMany.mockResolvedValue([
+          row('a', 'A', 'b'),
+        ]);
+        mockPrismaService.catalogItem.count.mockResolvedValue(1);
+        mockPrismaService.catalogItem.findFirst.mockClear();
+
+        const result = await service.findAll({});
+
+        expect(result.data[0]).not.toHaveProperty('successor_item');
+        expect(mockPrismaService.catalogItem.findFirst).not.toHaveBeenCalled();
+      });
+    });
   });
 
   describe('findAll', () => {

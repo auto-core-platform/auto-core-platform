@@ -200,6 +200,50 @@ describe('Part search of a sales order at its own site (AUT-3362, e2e)', () => {
     ).toEqual([{ site_id: mainSiteId, location_id: mainBin, quantity: -2 }]);
   });
 
+  it('names the last successor of a superseded chain with stock and price, and survives a loop (AUT-3369)', async () => {
+    const orderId = await createMainOrder();
+    const create = (suffix: string, retail: number) =>
+      tenantPrisma().catalogItem.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          sku: `AUT3369-${suffix}`,
+          name: `Chain ${suffix}`,
+          retail_price: retail,
+          revenue_group_id: revenueGroupId,
+        },
+      });
+    const { revenue_group_id: revenueGroupId } =
+      await tenantPrisma().catalogItem.findFirstOrThrow({
+        where: { id: itemId },
+      });
+    const oldest = await create('OLD', 10);
+    const middle = await create('MID', 11);
+    const newest = await create('NEW', 12);
+    const link = (id: string, successor: string) =>
+      tenantPrisma().catalogItem.update({
+        where: { id },
+        data: { superseded_by_id: successor },
+      });
+    await link(oldest.id, middle.id);
+    await link(middle.id, newest.id);
+    const search = () =>
+      http('get', `/sales-orders/${orderId}/parts?search=AUT3369-OLD`).expect(
+        200,
+      );
+
+    const chain = await search();
+    expect(chain.body.data[0].successor_item).toMatchObject({
+      id: newest.id,
+      price: 12,
+      quantity_available: 0,
+    });
+
+    await link(newest.id, oldest.id);
+    const loop = await search();
+    expect(loop.body.data[0].id).toBe(oldest.id);
+    expect(loop.body.data[0]).not.toHaveProperty('successor_item');
+  });
+
   it('returns an empty list when nothing matches', async () => {
     const orderId = await createMainOrder();
 

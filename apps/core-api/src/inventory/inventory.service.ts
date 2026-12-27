@@ -171,6 +171,8 @@ export interface InventoryQueryParams {
   includeInactive?: boolean;
   /** Only parts below their minimum stock at the active site. */
   belowMin?: boolean;
+  /** Adds the end of the supersession chain to superseded parts (AUT-3369). */
+  withSuccessors?: boolean;
   /** Resolved from `belowMin` before the filter is built. */
   belowMinIds?: string[];
   sortField?: string;
@@ -442,11 +444,14 @@ export class InventoryService {
       params.take || params.pageSize || params.limit || 10,
     );
     const pageCount = Math.ceil(total / resolvedPageSize);
+    const successors = params.withSuccessors
+      ? await this.loadChainEnds(items, context)
+      : new Map<string, CatalogItemWithStocksAndBrand>();
     const onOrder = await loadOnOrder(
       this.prisma,
       context.tenantId,
       context.siteId,
-      items.map((item) => item.id),
+      [...items, ...successors.values()].map((item) => item.id),
     );
     const scopeIds = await loadLocationScopeIds(
       this.prisma,
@@ -454,7 +459,7 @@ export class InventoryService {
       context.siteId,
       params.location,
     );
-    const transformedItems = items.map((item) =>
+    const toListItem = (item: CatalogItemWithStocksAndBrand) =>
       withOnOrder(
         transformInventoryListItem(
           item,
@@ -463,8 +468,13 @@ export class InventoryService {
           scopeIds,
         ),
         onOrder,
-      ),
-    );
+      );
+    const transformedItems = items.map((item) => {
+      const end = successors.get(item.id);
+      return end
+        ? { ...toListItem(item), successor_item: toListItem(end) }
+        : toListItem(item);
+    });
 
     return {
       data: transformedItems,
@@ -685,8 +695,27 @@ export class InventoryService {
     };
   }
 
-  /** Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end. */
-  private async resolveAvailableSuccessor(
+  /** Chain end per superseded part of a result page; parts without a usable end are left out. */
+  private async loadChainEnds(
+    items: CatalogItemWithStocksAndBrand[],
+    context: InventoryContext,
+  ) {
+    const ends = await Promise.all(
+      items
+        .filter((item) => item.superseded_by)
+        .map(async (item) => ({
+          id: item.id,
+          end: await this.findChainEnd(item, context),
+        })),
+    );
+    return new Map(ends.flatMap(({ id, end }) => (end ? [[id, end]] : [])));
+  }
+
+  /**
+   * Walks the supersession chain (tenant-scoped, one row per hop, cycle-safe) to its end.
+   * Null for a loop, a missing link or a chain longer than the hop limit.
+   */
+  private async findChainEnd(
     start: CatalogItemWithStocksAndBrand,
     context: InventoryContext,
   ) {
@@ -704,7 +733,15 @@ export class InventoryService {
       if (!next) return null;
       current = next;
     }
-    if (current.superseded_by) return null;
+    return current.superseded_by ? null : current;
+  }
+
+  private async resolveAvailableSuccessor(
+    start: CatalogItemWithStocksAndBrand,
+    context: InventoryContext,
+  ) {
+    const current = await this.findChainEnd(start, context);
+    if (!current) return null;
     const totals = this.atpService.sumAtp(
       filterAtpStocks(current.stocks, context.siteId).map(toAtpStockInput),
       {
