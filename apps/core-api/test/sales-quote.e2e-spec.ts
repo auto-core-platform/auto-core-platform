@@ -340,6 +340,24 @@ describe('Parts quote as a sales order status (AUT-3370, e2e)', () => {
     },
   );
 
+  it.each([
+    [TenantMemberRole.TECH, 403],
+    [TenantMemberRole.ACCOUNTING, 200],
+  ])(
+    'WHEN the role %s uses the quote routes THEN it may not change the quote',
+    async (role, pdfStatus) => {
+      const quote = await createQuote();
+      const bearer = await createRoleBearer(app, prisma, tenant, siteId, role);
+      const base = `/sales-orders/${quote.id}/quote`;
+
+      await http('get', `${base}/pdf`, bearer).expect(pdfStatus);
+      await http('post', `${base}/send`, bearer).send({}).expect(403);
+      await http('post', `${base}/convert`, bearer).send({}).expect(403);
+      await http('post', `${base}/reject`, bearer).expect(403);
+      expect((await orderRow(quote.id)).status).toBe('QUOTE');
+    },
+  );
+
   it('WHEN another tenant asks for the quote THEN it is not found', async () => {
     const quote = await createQuote();
     const base = `/sales-orders/${quote.id}/quote`;
