@@ -13,6 +13,25 @@ export function collectPaymentData(
     : {};
 }
 
+/** AUT-1085: only an accounting member keeps the dunning approval right. */
+export function approveDunningData(
+  nextRole: TenantMemberRole,
+  requested?: boolean,
+) {
+  if (nextRole !== 'ACCOUNTING') return { can_approve_dunning: false };
+  return typeof requested === 'boolean'
+    ? { can_approve_dunning: requested }
+    : {};
+}
+
+function approvalRightChange(
+  dto: UpdateTenantMemberDto,
+  currentRole: TenantMemberRole,
+) {
+  if (dto.role === undefined && dto.canApproveDunning === undefined) return {};
+  return approveDunningData(dto.role ?? currentRole, dto.canApproveDunning);
+}
+
 function paymentRightChange(
   dto: UpdateTenantMemberDto,
   currentRole: TenantMemberRole,
@@ -29,6 +48,7 @@ export function buildMembershipUpdateData(
     ...(dto.role !== undefined && { role: dto.role }),
     ...(dto.isActive !== undefined && { is_active: dto.isActive }),
     ...paymentRightChange(dto, currentRole),
+    ...approvalRightChange(dto, currentRole),
   };
 }
 

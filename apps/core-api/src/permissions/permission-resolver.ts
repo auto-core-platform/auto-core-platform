@@ -199,27 +199,37 @@ const COLLECT_PAYMENT_PERMISSIONS: readonly PermissionId[] = [
   'invoice.settlement.record',
 ];
 
-/** The member's effective access: the role, plus the payment grant and the Teiledienst grant of a sales member. */
-export function memberAccess(member: {
+/** What the member holds on top of the role: payments and Teiledienst prices for sales, dunning approval for accounting. */
+function grantedPermissions(member: MemberGrants): readonly PermissionId[] {
+  if (member.role === 'SALES') {
+    return [
+      ...(member.can_collect_payment ? COLLECT_PAYMENT_PERMISSIONS : []),
+      ...(member.is_parts_clerk ? (['stock.cost.read'] as const) : []),
+    ];
+  }
+  if (member.role === 'ACCOUNTING' && member.can_approve_dunning) {
+    return ['finance.dunning.approve'];
+  }
+  return [];
+}
+
+export type MemberGrants = {
   role: LegacyRole;
   can_collect_payment: boolean;
+  can_approve_dunning: boolean;
   /** AUT-3137: an active employee of the tenant with the function Teiledienst. */
   is_parts_clerk?: boolean;
-}): EffectiveAccess {
+};
+
+/** The member's effective access: the role, plus the member's own grants. */
+export function memberAccess(member: MemberGrants): EffectiveAccess {
   const access = legacyAccess(member.role);
-  if (member.role !== 'SALES') {
-    return access;
-  }
-  const grants: PermissionId[] = [
-    ...(member.can_collect_payment ? COLLECT_PAYMENT_PERMISSIONS : []),
-    ...(member.is_parts_clerk ? (['stock.cost.read'] as const) : []),
-  ];
-  return grants.length === 0
-    ? access
-    : {
-        role: access.role,
-        permissions: new Set([...access.permissions, ...grants]),
-      };
+  const granted = grantedPermissions(member);
+  if (granted.length === 0) return access;
+  return {
+    role: access.role,
+    permissions: new Set([...access.permissions, ...granted]),
+  };
 }
 
 export type MemberPrincipal = { userId: string; tenantId: string };
@@ -277,6 +287,7 @@ export class PermissionResolver {
       select: {
         role: true,
         can_collect_payment: true,
+        can_approve_dunning: true,
         demo_access_expires_at: true,
         user: { select: { firebaseUid: true } },
       },
@@ -320,6 +331,7 @@ export class PermissionResolver {
       select: {
         role: true,
         can_collect_payment: true,
+        can_approve_dunning: true,
         demo_access_expires_at: true,
         user: {
           select: {

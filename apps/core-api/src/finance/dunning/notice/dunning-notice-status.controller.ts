@@ -27,7 +27,7 @@ import { DunningNoticeStatusService } from './dunning-notice-status.service.js';
 export class DunningNoticeStatusController {
   constructor(private readonly notices: DunningNoticeStatusService) {}
 
-  /** Notices of one customer or invoice, newest first, cancelled ones included. */
+  /** Notices of one customer or invoice (or the latest ones), newest first, cancelled ones included. */
   @Get()
   @ApiOkResponse({ type: [DunningNoticeRecordDto] })
   history(

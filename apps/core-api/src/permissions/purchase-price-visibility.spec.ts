@@ -21,6 +21,7 @@ const member = (
   memberAccess({
     role,
     can_collect_payment: false,
+    can_approve_dunning: false,
     is_parts_clerk: isPartsClerk,
   }).permissions;
 

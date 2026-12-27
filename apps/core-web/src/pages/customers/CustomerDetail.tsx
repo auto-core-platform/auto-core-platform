@@ -37,6 +37,7 @@ import { useActionDialogParam } from '@/features/actions/use-action-dialog-param
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { CustomerMergeDialog } from './merge/CustomerMergeDialog'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
+import { DunningRecordSection } from '@/components/finance/dunning/record-section'
 
 export default function CustomerDetail() {
   const { t } = useTranslation('customers')
@@ -164,6 +165,8 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
       <OpenBookingRequestsHint matcher={{ email: customer.email, phone: customer.phone }} />
 
       <CustomerAdvertisingBlock customerId={customer.id} />
+
+      <DunningRecordSection kind='customer' id={customer.id} />
 
       <RecordTasksCard type='customer' id={customer.id} />
 

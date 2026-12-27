@@ -82,6 +82,9 @@ vi.mock("@/components/settings/default-revenue-groups-settings", () => ({
     <div data-testid="default-revenue-groups-settings" />
   ),
 }));
+vi.mock("@/components/settings/dunning-settings", () => ({
+  DunningSettingsCard: () => null,
+}));
 vi.mock("@/components/settings/inventory-count-four-eyes-settings", () => ({
   InventoryCountFourEyesSettings: () => (
     <div data-testid="inventory-count-four-eyes-settings" />
