@@ -10633,6 +10633,11 @@ model InventoryCountLine {
   recount_requested     Boolean               @default(false)
   /// Latest entry quantity; null until counted.
   counted_qty           Decimal?              @db.Decimal(10, 3)
+  /// AUT-3164: set when the count was completed although a requested recount was not entered.
+  recount_missed        Boolean               @default(false)
+  /// AUT-3164: unit value fixed at posting (average cost, else last EK); null before posting or without a basis.
+  posted_unit_value     Decimal?              @db.Decimal(12, 4)
+  posted_value_source   StockAdjustmentValueSource?
   entries               InventoryCountEntry[]
 
   createdAt DateTime @default(now())

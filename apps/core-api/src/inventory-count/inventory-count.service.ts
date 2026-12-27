@@ -380,7 +380,7 @@ export class InventoryCountService {
           site_id: access.siteId,
           recount_requested: true,
         },
-        data: { recount_requested: false },
+        data: { recount_requested: false, recount_missed: true },
       });
       await this.auditCount(tx, id, 'inventory_count.complete', {
         uncountedAsZeroCount: zeroLineIds.length,

@@ -1,59 +1,89 @@
 import { describe, expect, it } from 'vitest'
-import type { InventoryCountLine } from '@/api/inventory-counts'
-import { buildInventoryProtocolRows, inventoryProtocolFileName } from './inventory-count-export'
+import type { InventoryCountProtocol, InventoryCountProtocolLine } from '@/api/inventory-counts'
+import de from '../../../../../locales/de/inventory.json'
+import { buildInventoryProtocolDocument, inventoryProtocolCsvRows, inventoryProtocolFileName } from './inventory-count-export'
 
-const labels = { header: ['Platz', 'SKU'], plus: 'Plus', minus: 'Minus', balance: 'Saldo', sources: { AVG: 'Ø-EK' } }
+/** Resolves keys against the real German texts, so a missing key fails the test. */
+const t = ((key: string, options?: { defaultValue?: string }) => {
+  const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], de)
+  return typeof text === 'string' ? text : (options?.defaultValue ?? `missing:${key}`)
+}) as unknown as Parameters<typeof buildInventoryProtocolDocument>[1]
 
-function line(overrides: Partial<InventoryCountLine>): InventoryCountLine {
+function line(overrides: Partial<InventoryCountProtocolLine> = {}): InventoryCountProtocolLine {
   return {
-    id: 'l', catalogItemId: 'c', sku: 'S', itemName: 'Item', locationId: 'x', locationCode: 'A1',
-    expectedQtySnapshot: '10', countedQty: '12', unitCost: '5.5', unitCostSource: 'AVG', bookingDifference: null,
-    addedOnScanner: false, addedOnWeb: false, recountRequested: false, implausible: false, entries: [],
+    lineId: 'l1', locationCode: 'A-01', sku: 'OIL', itemName: 'Motoröl', unit: 'l',
+    expectedQty: '20.000', countedQty: '19.755', difference: '-0.245', unitValue: '4.1234', valueSource: 'AVG',
+    stockValue: '81.46', differenceValue: '-1.01', countKind: 'COUNTED', recount: 'NONE',
+    countedByName: 'Ben', countedAt: '2026-12-31T09:00:00.000Z',
     ...overrides,
-  } as InventoryCountLine
+  }
 }
 
-describe('buildInventoryProtocolRows', () => {
-  it('writes decimal commas, the last counter and totals over all lines', () => {
-    const rows = buildInventoryProtocolRows(
-      {
-        lines: [
-          line({ entries: [{ id: 'e1', quantity: '11', countedAt: '2026-12-05T08:00:00.000Z', createdAt: '2026-12-05T08:00:00.000Z', countedByUserName: 'Ana', assumedZero: false, ledgerSeqAtCount: '1' }, { id: 'e2', quantity: '12', countedAt: '2026-12-05T09:00:00.000Z', createdAt: '2026-12-05T09:00:00.000Z', countedByUserName: 'Ben', assumedZero: false, ledgerSeqAtCount: '2' }] }),
-          line({ id: 'm', countedQty: '8', unitCost: '3' }),
-          line({ id: 'u', countedQty: null }),
-        ],
-      },
-      labels,
-    )
-    expect(rows).toHaveLength(1 + 3 + 3)
-    expect(rows[1].slice(3, 10)).toEqual(['10', '12', '2', '5,50', '11,00', 'Ø-EK', 'Ben'])
-    expect(rows[2][7]).toBe('-6,00')
-    expect(rows[3].slice(3, 8)).toEqual(['10', '', '', '5,50', ''])
-    expect(rows.slice(-3).map((row) => [row[2], row[7]])).toEqual([['Plus', '11,00'], ['Minus', '-6,00'], ['Saldo', '5,00']])
+function protocol(overrides: Partial<InventoryCountProtocol> = {}): InventoryCountProtocol {
+  return {
+    countNumber: 'IV-2026-0001', description: 'Jahresinventur', status: 'POSTED', companyName: 'Beispiel GmbH', siteName: 'Zentrale',
+    scope: 'WAREHOUSE', rootLocationCode: 'WH1', itemCount: 0, effectiveDate: '2026-12-31',
+    openedAt: '2026-12-31T07:00:00.000Z', openedByName: 'Ana', completedAt: '2026-12-31T10:00:00.000Z', completedByName: 'Ben',
+    postedAt: '2026-12-31T11:00:00.000Z', postedByName: 'Cleo', counterNames: ['Ana', 'Ben'], valuation: 'FIXED', valuesVisible: true,
+    lines: [line()],
+    totals: { stockValue: '81.46', surplusValue: '0.00', shortageValue: '-1.01', balanceValue: '-1.01' },
+    unvaluedCount: 0, uncountedCount: 0, assumedZeroCount: 0, recountMissingCount: 0,
+    ...overrides,
+  }
+}
+
+const rowsOf = (data: InventoryCountProtocol) => inventoryProtocolCsvRows(buildInventoryProtocolDocument(data, t))
+const flat = (rows: string[][]) => Object.fromEntries(rows.filter((row) => row.length === 2))
+
+describe('inventory protocol (AUT-3164)', () => {
+  it('writes the head with number, company, site, scope, effective date, status, steps and persons', () => {
+    const head = flat(rowsOf(protocol()))
+
+    expect(head).toMatchObject({
+      Nummer: 'IV-2026-0001', Firma: 'Beispiel GmbH', Standort: 'Zentrale', Umfang: 'Lager WH1', Stichtag: '31.12.2026',
+      Status: 'Gebucht', 'Gezählt von': 'Ana, Ben',
+    })
+    expect(head['Eröffnet']).toContain('Ana')
+    expect(head['Abgeschlossen']).toContain('31.12.2026')
+    expect(head['Gebucht']).toContain('Cleo')
   })
 
-  it('leaves blind-count expected empty and uses the booked difference', () => {
-    const [, row] = buildInventoryProtocolRows({ lines: [line({ expectedQtySnapshot: null, bookingDifference: '-1' })] }, labels)
-    expect(row[3]).toBe('')
-    expect(row[5]).toBe('-1')
-  })
-})
+  it('writes unit, unit value, stock value, count type and the total stock value', () => {
+    const rows = rowsOf(protocol())
+    const columns = rows.find((row) => row[0] === 'Lagerplatz')!
+    const cells = rows[rows.indexOf(columns) + 1]
+    const byColumn = Object.fromEntries(columns.map((column, index) => [column, cells[index]]))
 
-describe('buildInventoryProtocolRows quantities and empty counts', () => {
-  it('rounds fractional differences to the quantity scale', () => {
-    const rows = buildInventoryProtocolRows({ lines: [line({ expectedQtySnapshot: '1.000', countedQty: '1.100' }), line({ expectedQtySnapshot: '2.000', countedQty: '2.300' })] }, labels)
-    expect([rows[1][5], rows[2][5]]).toEqual(['0,1', '0,3'])
+    expect(byColumn).toMatchObject({ Einheit: 'l', Ist: '19,755', 'Stückwert (€)': '4,1234', 'Bestandswert (€)': '81,46', 'Zählart': 'Gezählt' })
+    expect(flat(rows)['Gesamtinventurwert (€)']).toBe('81,46')
   })
 
-  it('writes header and zero totals for a count without lines', () => {
-    const rows = buildInventoryProtocolRows({ lines: [] }, labels)
-    expect(rows).toHaveLength(4)
-    expect(rows[3][7]).toBe('0,00')
-  })
-})
+  it('names an assumed 0 without a counter and a missing recount', () => {
+    const rows = rowsOf(protocol({ lines: [line({ countKind: 'ASSUMED_ZERO', recount: 'MISSING', countedByName: null })], assumedZeroCount: 1, recountMissingCount: 1 }))
 
-describe('inventoryProtocolFileName', () => {
-  it('names number and effective date', () => {
+    expect(rows.find((row) => row.includes('OIL'))).toEqual(expect.arrayContaining(['Als 0 angenommen', 'Fehlt']))
+    expect(rows.find((row) => row.includes('OIL'))).not.toContain('Ben')
+    expect(flat(rows)).toMatchObject({ 'Als 0 angenommen': '1', 'Nachzählung fehlt': '1' })
+  })
+
+  it('has no value columns or value sums without the right to purchase prices', () => {
+    const rows = rowsOf(protocol({ valuesVisible: false, totals: null, lines: [line({ unitValue: null, valueSource: null, stockValue: null, differenceValue: null })] }))
+    const text = rows.flat().join('|')
+
+    expect(text).not.toContain('(€)')
+    expect(flat(rows).Bewertung).toBe('Keine Berechtigung für Werte')
+    expect(text).not.toContain('missing:')
+  })
+
+  it('keeps head, column row and zero counts for a protocol without lines', () => {
+    const document = buildInventoryProtocolDocument(protocol({ lines: [] }), t)
+
+    expect(document.rows).toEqual([])
+    expect(document.columns).toContain('Einheit')
+    expect(flat(inventoryProtocolCsvRows(document))['Nicht gezählt']).toBe('0')
+  })
+
+  it('names the file after number and effective date', () => {
     expect(inventoryProtocolFileName({ countNumber: 'IV-2026-0002', effectiveDate: '2026-12-06' })).toBe('inventur-IV-2026-0002-2026-12-06.csv')
   })
 })

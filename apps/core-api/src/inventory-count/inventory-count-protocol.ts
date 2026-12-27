@@ -1,0 +1,175 @@
+import { Prisma, type StockAdjustmentValueSource } from '@prisma/client';
+
+import Decimal = Prisma.Decimal;
+
+/** How a line's quantity came about (AUT-3164). */
+export type ProtocolCountKind = 'COUNTED' | 'ASSUMED_ZERO' | 'NOT_COUNTED';
+
+/** NONE: one count. DONE: counted again. MISSING: a requested recount was never entered. */
+export type ProtocolRecount = 'NONE' | 'DONE' | 'MISSING';
+
+/** FIXED at posting, PROVISIONAL before it, NOT_RECORDED for counts posted before values were kept. */
+export type ProtocolValuation = 'FIXED' | 'PROVISIONAL' | 'NOT_RECORDED';
+
+export interface ProtocolValue {
+  unitValue: Decimal;
+  valueSource: StockAdjustmentValueSource;
+}
+
+export interface ProtocolLineInput {
+  lineId: string;
+  locationCode: string;
+  sku: string;
+  itemName: string;
+  unit: string;
+  /** Stock the counted quantity is compared with; null while unknown. */
+  expectedQty: Decimal | null;
+  countedQty: Decimal | null;
+  difference: Decimal | null;
+  value: ProtocolValue | null;
+  /** Latest entry first. */
+  entries: readonly {
+    assumedZero: boolean;
+    countedByName: string | null;
+    countedAt: Date;
+  }[];
+  recountMissing: boolean;
+}
+
+export interface ProtocolLine {
+  lineId: string;
+  locationCode: string;
+  sku: string;
+  itemName: string;
+  unit: string;
+  expectedQty: string | null;
+  countedQty: string | null;
+  difference: string | null;
+  unitValue: string | null;
+  valueSource: StockAdjustmentValueSource | null;
+  stockValue: string | null;
+  differenceValue: string | null;
+  countKind: ProtocolCountKind;
+  recount: ProtocolRecount;
+  countedByName: string | null;
+  countedAt: string | null;
+}
+
+export interface ProtocolTotals {
+  stockValue: string;
+  surplusValue: string;
+  shortageValue: string;
+  balanceValue: string;
+}
+
+const cents = (value: Decimal) =>
+  value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+
+function countKindOf(line: ProtocolLineInput): ProtocolCountKind {
+  if (line.countedQty === null) return 'NOT_COUNTED';
+  return line.entries[0]?.assumedZero ? 'ASSUMED_ZERO' : 'COUNTED';
+}
+
+function recountOf(line: ProtocolLineInput): ProtocolRecount {
+  if (line.recountMissing) return 'MISSING';
+  return line.entries.length > 1 ? 'DONE' : 'NONE';
+}
+
+function valueOf(quantity: Decimal | null, value: ProtocolValue | null) {
+  return quantity && value ? cents(quantity.mul(value.unitValue)) : null;
+}
+
+function protocolLine(line: ProtocolLineInput): ProtocolLine {
+  const latest = line.entries[0];
+  const countKind = countKindOf(line);
+  return {
+    lineId: line.lineId,
+    locationCode: line.locationCode,
+    sku: line.sku,
+    itemName: line.itemName,
+    unit: line.unit,
+    expectedQty: line.expectedQty?.toString() ?? null,
+    countedQty: line.countedQty?.toString() ?? null,
+    difference: line.difference?.toString() ?? null,
+    unitValue: line.value?.unitValue.toString() ?? null,
+    valueSource: line.value?.valueSource ?? null,
+    stockValue: valueOf(line.countedQty, line.value)?.toFixed(2) ?? null,
+    differenceValue: valueOf(line.difference, line.value)?.toFixed(2) ?? null,
+    countKind,
+    recount: recountOf(line),
+    // Nobody counted an assumed 0: the person who completed the count is not its counter.
+    countedByName:
+      countKind === 'COUNTED' ? (latest?.countedByName ?? null) : null,
+    countedAt: latest?.countedAt.toISOString() ?? null,
+  };
+}
+
+/** Sums of the rounded line values, so the printed lines add up to the printed totals. */
+function totalsOf(lines: readonly ProtocolLine[]): ProtocolTotals {
+  const sum = (values: (string | null)[]) =>
+    values.reduce(
+      (total, value) => (value === null ? total : total.add(value)),
+      new Decimal(0),
+    );
+  const differences = lines.map((line) => line.differenceValue);
+  const surplus = sum(differences.filter((value) => Number(value) > 0));
+  const shortage = sum(differences.filter((value) => Number(value) < 0));
+  return {
+    stockValue: sum(lines.map((line) => line.stockValue)).toFixed(2),
+    surplusValue: surplus.toFixed(2),
+    shortageValue: shortage.toFixed(2),
+    balanceValue: surplus.add(shortage).toFixed(2),
+  };
+}
+
+function withoutValues(line: ProtocolLine): ProtocolLine {
+  return {
+    ...line,
+    unitValue: null,
+    valueSource: null,
+    stockValue: null,
+    differenceValue: null,
+  };
+}
+
+/**
+ * Lines and totals of the protocol. Without the right to purchase prices no value leaves the server.
+ * A count posted before values were kept has no total: only its booked differences are known.
+ */
+export function buildProtocolLines(
+  inputs: readonly ProtocolLineInput[],
+  options: { valuesVisible: boolean; valuation: ProtocolValuation },
+) {
+  const lines = inputs.map(protocolLine);
+  const counts = {
+    unvaluedCount: lines.filter(
+      (line) => line.countKind !== 'NOT_COUNTED' && line.unitValue === null,
+    ).length,
+    uncountedCount: lines.filter((line) => line.countKind === 'NOT_COUNTED')
+      .length,
+    assumedZeroCount: lines.filter((line) => line.countKind === 'ASSUMED_ZERO')
+      .length,
+    recountMissingCount: lines.filter((line) => line.recount === 'MISSING')
+      .length,
+  };
+  if (!options.valuesVisible) {
+    return {
+      lines: lines.map(withoutValues),
+      totals: null,
+      ...counts,
+      unvaluedCount: 0,
+    };
+  }
+  const totals = totalsOf(lines);
+  return {
+    lines:
+      options.valuation === 'NOT_RECORDED'
+        ? lines.map((line) => ({ ...line, stockValue: null }))
+        : lines,
+    totals:
+      options.valuation === 'NOT_RECORDED'
+        ? { ...totals, stockValue: null }
+        : totals,
+    ...counts,
+  };
+}

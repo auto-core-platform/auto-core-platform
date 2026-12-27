@@ -27,7 +27,8 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
 import { canEnterCounts, defaultLineFilter, emptyLinesKey, itemListItemsWithoutLines, uncountedLineCount, uncountedStagedLines, unfinishedCounters, type LineFilter } from './inventory-count-logic'
-import { exportInventoryProtocol } from './inventory-count-export'
+import { useInventoryCountProtocol } from './use-inventory-count-protocol'
+import { InventoryCountProtocolSheet } from './InventoryCountProtocolSheet'
 import { InventoryCountAddLineButton, InventoryCountAddLineProvider, InventoryCountItemsWithoutStock } from './InventoryCountAddLineControl'
 import { InventoryCountCompleteDialog } from './InventoryCountCompleteDialog'
 import { InventoryCountFinish } from './InventoryCountFinish'
@@ -40,11 +41,13 @@ import { InventoryCountPostDialog } from './InventoryCountPostDialog'
 import { InventoryCountPrintSheet } from './InventoryCountPrintSheet'
 import { InventoryCountProgress } from './InventoryCountProgress'
 
+const PALETTE_ACTION_IDS: readonly string[] = [ENTITY_ACTION_IDS.inventoryCountExport, ENTITY_ACTION_IDS.inventoryCountProtocolPrint]
+
 function CountHeader({ count, context, filter, onShowUncounted }: { count: InventoryCount; context: InventoryCountDetailContext; filter: LineFilter; onShowUncounted: () => void }) {
   const { t } = useTranslation('inventory')
   const access = useAccess()
   const actions = useMemo(() => createInventoryCountDetailActions(t), [t])
-  const paletteActions = useMemo(() => actions.filter((candidate) => candidate.id === ENTITY_ACTION_IDS.inventoryCountExport), [actions])
+  const paletteActions = useMemo(() => actions.filter((candidate) => PALETTE_ACTION_IDS.includes(candidate.id)), [actions])
   usePublishCurrentRecordActions('inventory_count', count, paletteActions, context, access, count.countNumber)
   const button = (id: string, variant?: 'default' | 'outline') => {
     const action = actions.find((candidate) => candidate.id === id)
@@ -92,6 +95,7 @@ function CountHeader({ count, context, filter, onShowUncounted }: { count: Inven
           {button(ENTITY_ACTION_IDS.inventoryCountPost, 'default')}
           {button(ENTITY_ACTION_IDS.inventoryCountPrint)}
           {button(ENTITY_ACTION_IDS.inventoryCountExport)}
+          {button(ENTITY_ACTION_IDS.inventoryCountProtocolPrint)}
           {button(ENTITY_ACTION_IDS.inventoryCountCancel)}
           {button(ENTITY_ACTION_IDS.inventoryCountCancelCompleted)}
         </div>
@@ -176,10 +180,11 @@ function useDetailDialogs() {
 
 type DialogSetters = ReturnType<typeof useDetailDialogs>
 
-/** Page-level action context: status moves, dialogs, print and the CSV export of the loaded count. */
-function useDetailContext(count: InventoryCount | undefined, runAction: ReturnType<typeof useInventoryCountAction>['mutate'], dialogs: DialogSetters): InventoryCountDetailContext {
+/** Page-level action context: status moves, dialogs, print and the protocol export. */
+function useDetailContext(runAction: ReturnType<typeof useInventoryCountAction>['mutate'], dialogs: DialogSetters, protocol: ReturnType<typeof useInventoryCountProtocol>): InventoryCountDetailContext {
   const { t } = useTranslation('inventory')
   const { setPostOpen, setCompleteOpen, setCancelOpen } = dialogs
+  const { printCountSheet, exportCsv, printProtocol } = protocol
   return useMemo<InventoryCountDetailContext>(
     () => ({
       run: (action) =>
@@ -189,12 +194,11 @@ function useDetailContext(count: InventoryCount | undefined, runAction: ReturnTy
       openComplete: () => setCompleteOpen(true),
       openPost: () => setPostOpen(true),
       openCancel: () => setCancelOpen(true),
-      print: () => window.print(),
-      exportProtocol: () => {
-        if (count) exportInventoryProtocol(count, t)
-      },
+      print: printCountSheet,
+      exportProtocol: exportCsv,
+      printProtocol,
     }),
-    [count, runAction, t, setPostOpen, setCompleteOpen, setCancelOpen],
+    [runAction, t, setPostOpen, setCompleteOpen, setCancelOpen, printCountSheet, exportCsv, printProtocol],
   )
 }
 
@@ -212,7 +216,8 @@ export default function InventoryCountDetail() {
   const actionMutation = useInventoryCountAction(id)
   const recount = useRequestInventoryRecount(id)
 
-  const context = useDetailContext(count, actionMutation.mutate, dialogs)
+  const protocol = useInventoryCountProtocol(id)
+  const context = useDetailContext(actionMutation.mutate, dialogs, protocol)
 
   const lineFilter = chosenFilter ?? (count ? defaultLineFilter(count) : 'all')
 
@@ -245,7 +250,7 @@ export default function InventoryCountDetail() {
       />
       <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
       <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={() => actionMutation.mutateAsync('post')} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
-      <InventoryCountPrintSheet count={count} />
+      {protocol.sheet ? <InventoryCountProtocolSheet protocol={protocol.sheet} /> : <InventoryCountPrintSheet count={count} />}
     </div>
   )
 }

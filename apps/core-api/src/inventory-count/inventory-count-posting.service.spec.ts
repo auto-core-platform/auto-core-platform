@@ -63,6 +63,7 @@ function buildHarness(
   const calls: string[] = [];
   const ledgerRows: unknown[][] = [];
   const countArgs: unknown[] = [];
+  const frozen: unknown[] = [];
   const record =
     (name: string, result: unknown = []) =>
     () => {
@@ -109,7 +110,13 @@ function buildHarness(
         site_id: 'site-1',
       }),
     },
-    inventoryCountLine: { findMany: record('lines', state.lines ?? [line]) },
+    inventoryCountLine: {
+      findMany: record('lines', state.lines ?? [line]),
+      updateMany: (args: unknown) => {
+        frozen.push(args);
+        return Promise.resolve({ count: 1 });
+      },
+    },
     inventoryStock: {
       findMany: ({
         where,
@@ -215,7 +222,15 @@ function buildHarness(
     { lockForCostDecision: record('valuation-lock') } as never,
     { resolve: record('cost', costs) } as never,
   );
-  return { service, calls, ledgerRows, countArgs, rawQueries, stockQueries };
+  return {
+    service,
+    calls,
+    ledgerRows,
+    countArgs,
+    rawQueries,
+    stockQueries,
+    frozen,
+  };
 }
 
 function uniqueConflict(modelName: string) {
@@ -372,6 +387,29 @@ describe('InventoryCountPostingService', () => {
       });
     },
   );
+
+  it('AUT-3164: fixes the unit value on the counted lines, also for a line without a difference', async () => {
+    const { service, frozen } = buildHarness(new Map([['item-1', COST]]), {
+      counted: 10,
+    });
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
+
+    expect(frozen).toEqual([
+      {
+        where: {
+          tenant_id: 't-1',
+          count_id: 'count-1',
+          counted_qty: { not: null },
+          catalog_item_id: { in: ['item-1'] },
+        },
+        data: {
+          posted_unit_value: COST.unitCost,
+          posted_value_source: COST.valueSource,
+        },
+      },
+    ]);
+  });
 
   it('AUT-3154: locks stock rows via tenant-scoped SELECT ... ORDER BY id FOR UPDATE without updateMany', async () => {
     const { service, calls, rawQueries } = buildHarness(
