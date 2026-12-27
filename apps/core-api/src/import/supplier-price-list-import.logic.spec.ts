@@ -717,12 +717,19 @@ describe('supplier-price-list-import.logic', () => {
       });
     });
 
-    it('warns about a cost price that rounds to 0', () => {
-      expect(plan({ Einkaufspreis: '0,004' }).codes).toEqual([
-        IMPORT_ERROR_CODES.ZERO_COST,
-        IMPORT_ERROR_CODES.PRICE_NO_MARKUP,
-      ]);
-    });
+    it.each([
+      ['0,004', 'BELOW_COST', IMPORT_ERROR_CODES.PRICE_BELOW_COST],
+      ['0,034', 'BELOW_COST', IMPORT_ERROR_CODES.PRICE_BELOW_COST],
+      ['0,036', null, null],
+    ])(
+      'compares the sales price in cents with a cost of %s (AUT-3264)',
+      (cost, check, code) => {
+        expect(plan({ Einkaufspreis: cost })).toEqual({
+          codes: code ? [code] : [],
+          check,
+        });
+      },
+    );
 
     it('warns about an unreadable UVP, unknown brand and Excel EAN', () => {
       expect(
@@ -799,5 +806,42 @@ describe('supplier price list: UVP gross or net (AUT-3495)', () => {
       { create_new_catalog_items: true },
     );
     expect(planned.normalized).toMatchObject({ retail_price: 19.08 });
+  });
+});
+
+describe('supplier price list: price per (AUT-3264)', () => {
+  const read = (cost: string, per?: string) =>
+    normalizeSupplierPriceListRow(
+      {
+        supplier_article_no: 'S-1',
+        description: 'Clip',
+        cost_price: cost,
+        ...(per === undefined ? {} : { price_per: per }),
+      },
+      {},
+    );
+
+  it.each([
+    ['3,40', '100', 0.034],
+    ['3,40', '1000', 0.0034],
+    ['33,50', '100', 0.335],
+    ['4', '1.000', 0.004],
+    ['0,034', '1', 0.034],
+    ['0,034', undefined, 0.034],
+  ])('%s per %s is %s per piece', (cost, per, expected) => {
+    const result = read(cost, per);
+    expect(result.issues).toEqual([]);
+    expect(result.row?.cost_price).toBe(expected);
+  });
+
+  it.each([
+    ['0,00345', '1', IMPORT_ERROR_CODES.COST_PRICE_TOO_PRECISE, 'cost_price'],
+    ['3,401', '100', IMPORT_ERROR_CODES.COST_PRICE_TOO_PRECISE, 'cost_price'],
+    ['3,40', '50', IMPORT_ERROR_CODES.INVALID_PRICE_PER, 'price_per'],
+    ['', '100', IMPORT_ERROR_CODES.INVALID_COST_PRICE, 'cost_price'],
+  ])('rejects %s per %s with %s', (cost, per, code, field) => {
+    const result = read(cost, per);
+    expect(result.row).toBeNull();
+    expect(result.issues).toEqual([expect.objectContaining({ code, field })]);
   });
 });

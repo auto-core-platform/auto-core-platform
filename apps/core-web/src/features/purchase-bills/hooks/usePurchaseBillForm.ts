@@ -7,6 +7,7 @@ import { generateId } from '@/lib/id'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useInventory } from '@/api/inventory'
+import { usePartsWithCosts } from '@/api/purchase-part-costs'
 import type { CreatePurchaseInvoiceDto, InventoryItem, PurchaseInvoice } from '@/api/types'
 import {
   useCreatePurchaseInvoice,
@@ -27,10 +28,10 @@ import {
   buildInvoiceItems,
   hasMissingUnitCost,
   hasUnreadableAmount,
-  isUnreadableAmount,
+  isUnreadableUnitCost,
   isDueBeforeInvoiceDate,
   purchaseCostOf,
-  serverBillTotals,
+  billTotals,
   taxDefaultsForVendor,
   type LineTaxDefaults,
   mapInvoiceLinesToBillLines,
@@ -39,13 +40,17 @@ import {
   parseDocumentTotal,
   toLocalDateIsoString,
 } from '../bill-utils'
+import { invoiceDateIssue } from '../date-plausibility'
 import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
+import { billPostFlags } from '../post-rounding'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
 import { useBillReceipts } from './useBillReceipts'
+import { useBillVersion } from './useBillVersion'
+import { billConflictOf } from '../bill-conflict'
 import { usePresetReceipt } from './usePresetReceipt'
 import { useVendorTermsLoader, type LoadVendorTerms } from './useVendorTermsLoader'
 import { useBillDueDate } from './useBillDueDate'
@@ -58,6 +63,8 @@ export type PurchaseBillFormProps = {
   initialReceiptId?: string
   onSuccess: (invoice: PurchaseInvoice) => void
   onCancel: () => void
+  /** AUT-3259: mounts the form again with the stored bill after a save conflict. */
+  onReload?: () => void
 }
 
 function resolveInitialVendorId(savedVendorId?: string, presetVendorId?: string) {
@@ -74,6 +81,7 @@ export type PurchaseBillFormErrorKey =
   | 'purchaseBills.form.atLeastOneLine'
   | 'purchaseBills.form.unitCostRequired'
   | 'purchaseBills.form.dueBeforeInvoiceDate'
+  | 'purchaseBills.form.invoiceDateOutOfRange'
   | 'purchaseBills.form.amountUnreadableBlocked'
   | SignedLineErrorKey
 
@@ -90,6 +98,9 @@ export function validatePurchaseBillForm(
   }
   if (!vendorInvoiceNumber.trim()) {
     return { valid: false, errorKey: 'purchaseBills.form.vendorInvoiceNumberRequired' }
+  }
+  if (dates && invoiceDateIssue(dates.invoiceDate) === 'outOfRange') {
+    return { valid: false, errorKey: 'purchaseBills.form.invoiceDateOutOfRange' }
   }
   if (dates && isDueBeforeInvoiceDate(dates.invoiceDate, dates.dueDate)) {
     return { valid: false, errorKey: 'purchaseBills.form.dueBeforeInvoiceDate' }
@@ -247,7 +258,7 @@ export function removeReceiptLines(
 
 /** Merging a part again only fills a missing cost, together with the field text; unreadable text stays to be corrected. */
 function stagedCostUpdates(line: BillLine, stagedCost: number): Partial<BillLine> {
-  if (line.unitCost > 0 || isUnreadableAmount(line.unitCostText)) return {}
+  if (line.unitCost > 0 || isUnreadableUnitCost(line.unitCostText)) return {}
   return { unitCost: stagedCost, unitCostText: undefined }
 }
 
@@ -329,6 +340,8 @@ export function getFreeTextCandidate(params: {
   if (!text || params.hasStagedItem || params.isInventoryFetching || params.matchCount > 0) return null
   return text === params.debouncedSearchQuery ? text : null
 }
+
+const NO_PARTS: InventoryItem[] = []
 
 export function usePurchaseBillQuickEntry() {
   const [searchQuery, setSearchQuery] = useState('')
@@ -472,6 +485,7 @@ export async function executePostPurchaseBill(params: {
   postingDate?: string | null
   documentTotal: string
   acknowledgeTotalDifference: boolean
+  roundToDocumentTotal?: boolean
   /** AUT-4594: the choice per difference of the post dialog. */
   differences?: DifferenceChoice[]
   lines: BillLine[]
@@ -482,6 +496,7 @@ export async function executePostPurchaseBill(params: {
     mutateAsync: (args: {
       id: string
       acknowledgeTotalDifference: boolean
+      roundToDocumentTotal?: boolean
       differences?: DifferenceChoice[]
     }) => Promise<PurchaseInvoice>
   }
@@ -517,11 +532,14 @@ export async function executePostPurchaseBill(params: {
     const posted = await params.postMutation.mutateAsync({
       id: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+      ...(params.roundToDocumentTotal ? { roundToDocumentTotal: true } : {}),
       ...(params.differences?.length ? { differences: params.differences } : {}),
     })
     toast.success(i18n.t('purchaseBills.form.toast.billPosted', { ns: 'finance' }))
     params.onSuccess(posted)
   } catch (error: unknown) {
+    // Someone else changed or posted the bill: the form says so itself (AUT-3259).
+    if (billConflictOf(error)) return
     toast.error(i18n.t('purchaseBills.form.toast.postFailed', { ns: 'finance' }), {
       description: getLockAwareErrorMessage(
         error,
@@ -541,6 +559,8 @@ export async function executeReturnPurchaseBill(params: {
   reason: string
   returnMutation: { mutateAsync: (args: { id: string; reason: string }) => Promise<PurchaseInvoice> }
   flush: () => Promise<boolean>
+  /** True once a save met someone else's change (AUT-3259); the bill shown is then outdated. */
+  hasConflict: () => boolean
   clearPendingSave: () => void
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsPosting: (val: boolean) => void
@@ -548,6 +568,8 @@ export async function executeReturnPurchaseBill(params: {
   try {
     params.setIsPosting(true)
     await params.flush()
+    // Never cancel a draft the user has not seen in its current state.
+    if (params.hasConflict()) return
     params.clearPendingSave()
     const returned = await params.returnMutation.mutateAsync({ id: params.initialId, reason: params.reason })
     toast.success(i18n.t('purchaseBills.differences.returned', { ns: 'finance' }))
@@ -592,9 +614,13 @@ export function usePurchaseBillVendorData(
     { enabled: shouldSearchInventory },
   )
 
+  const { parts: hits, isLoading: isCostLoading } = usePartsWithCosts(
+    'invoice',
+    (shouldSearchInventory ? inventoryResponse?.data : undefined) ?? NO_PARTS,
+  )
   const { vendorBrandItems: filteredInventory, otherItems: otherInventory } = useMemo(
-    () => splitInventoryByBrand(shouldSearchInventory ? inventoryResponse?.data ?? [] : [], vendorBrandNames),
-    [inventoryResponse?.data, shouldSearchInventory, vendorBrandNames],
+    () => splitInventoryByBrand(hits, vendorBrandNames),
+    [hits, vendorBrandNames],
   )
 
   return {
@@ -604,7 +630,7 @@ export function usePurchaseBillVendorData(
     ...receipts,
     filteredInventory,
     otherInventory,
-    isInventoryFetching: shouldSearchInventory && isInventoryFetching,
+    isInventoryFetching: shouldSearchInventory && (isInventoryFetching || isCostLoading),
   }
 }
 
@@ -728,8 +754,8 @@ export function usePurchaseBillLines(params: {
       try {
         await deleteLineMutation.mutateAsync({ id: initialDataId, lineId })
         toast.success(i18n.t('purchaseBills.form.toast.lineRemoved', { ns: 'finance' }))
-      } catch {
-        toast.error(i18n.t('purchaseBills.form.toast.lineRemoveFailed', { ns: 'finance' }))
+      } catch (error) {
+        if (!billConflictOf(error)) toast.error(i18n.t('purchaseBills.form.toast.lineRemoveFailed', { ns: 'finance' }))
         return
       }
     }
@@ -882,7 +908,7 @@ type SubmitParams = {
   loadVendorTerms: LoadVendorTerms
   savedSkonto: SavedBillSkonto | undefined
   documentFile: File | null
-  acknowledgeTotalDifference: boolean
+  totalDifference: number | null
   mutations: {
     createMutation: ReturnType<typeof useCreatePurchaseInvoice>
     updateMutation: ReturnType<typeof useUpdatePurchaseInvoice>
@@ -891,6 +917,7 @@ type SubmitParams = {
     deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
   }
   flush: Parameters<typeof executePostPurchaseBill>[0]['flush']
+  hasConflict: () => boolean
   clearPendingSave: () => void
   onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
@@ -925,6 +952,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       reason,
       returnMutation,
       flush: params.flush,
+      hasConflict: params.hasConflict,
       clearPendingSave: params.clearPendingSave,
       onSuccess: params.onSuccess,
       setIsPosting,
@@ -936,7 +964,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
     return executePostPurchaseBill({
       ...params.fields,
       initialId: params.initialId,
-      acknowledgeTotalDifference: params.acknowledgeTotalDifference,
+      ...billPostFlags(params.totalDifference),
       differences,
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
@@ -964,9 +992,9 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill }
 }
 
-/** The server's totals of the saved bill and their difference to the paper total. */
-function useServerTotals(serverInvoice: PurchaseInvoice | undefined, documentTotal: string) {
-  const totals = useMemo(() => serverBillTotals(serverInvoice), [serverInvoice])
+/** The bill's totals and their difference to the paper total. */
+function useBillTotals(serverInvoice: PurchaseInvoice | undefined, lines: BillLine[], documentTotal: string) {
+  const totals = useMemo(() => billTotals(serverInvoice, lines), [serverInvoice, lines])
   return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
 }
 
@@ -978,7 +1006,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const [vendorInvoiceNumber, setVendorInvoiceNumber] = useState(initial.vendorInvoiceNumber)
   const [documentTotal, setDocumentTotal] = useState(initial.documentTotal)
   const { invoiceDate, setInvoiceDate, posting } = usePurchaseBillDates(initial.invoiceDate, initialData)
-  // Amounts always come from the server (AUT-2570): the saved bill, refreshed after every autosave.
+  // The saved bill, refreshed after every autosave: its amounts replace the browser's own (AUT-2570, AUT-3273).
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
   const [documentFile, setDocumentFile] = useState<File | null>(null)
@@ -995,9 +1023,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
 
   const createMutation = useCreatePurchaseInvoice()
-  const updateMutation = useUpdatePurchaseInvoice()
+  const { conflict, hasConflict, updateMutation, deleteLineMutation } = useBillVersion(initialData)
   const postMutation = usePostPurchaseInvoice()
-  const deleteLineMutation = useDeletePurchaseInvoiceLine()
   const returnMutation = useReturnPurchaseInvoice()
 
   const { saveStatus, triggerAutoSave, flush, clearPendingSave, abortInFlightSave, invalidDates } =
@@ -1048,7 +1075,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
+  const { totals, totalDifference } = useBillTotals(serverInvoice, linesManager.lines, documentTotal)
   const { dueDate, setDueDate, dueSuggestion, queuedDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initial.savedDueDate,
     savedInvoiceDate: initial.invoiceDate,
@@ -1077,9 +1104,10 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     loadVendorTerms: vendorData.loadVendorTerms,
     savedSkonto: initial.savedSkonto,
     documentFile,
-    acknowledgeTotalDifference: Boolean(totalDifference),
+    totalDifference,
     mutations: { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation },
     flush,
+    hasConflict,
     clearPendingSave,
     onSuccess,
     onInvalid: required.handleInvalid,
@@ -1088,6 +1116,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   return {
     isEdit,
     initialData,
+    conflict,
     taxPolicy,
     supplierCostType: vendorData.selectedVendor?.default_cost_type,
     onCancel,

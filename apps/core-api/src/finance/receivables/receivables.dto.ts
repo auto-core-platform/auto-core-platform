@@ -192,6 +192,11 @@ export class ReceivableRowDto {
       'Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item.',
   })
   customerCredit!: string;
+  @ApiProperty({
+    description:
+      'A cancelled order: this customer credit still has to be paid back.',
+  })
+  payoutOpen!: boolean;
   @ApiPropertyOptional({
     description:
       'Level of the last sent notice (0 = none); only while dunning is on.',

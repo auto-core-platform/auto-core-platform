@@ -1545,6 +1545,10 @@
       "public": true,
       "params": []
     },
+    "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "DOWN_PAYMENT_DEDUCTED_ELSEWHERE": {
       "public": true,
       "params": []
@@ -1562,6 +1566,10 @@
       "params": []
     },
     "DOWN_PAYMENT_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_RESOLUTION_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -2371,6 +2379,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COST_PRICE_TOO_PRECISE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_CSV_COLUMN_COUNT": {
       "public": true,
       "params": [
@@ -2557,6 +2569,10 @@
       "params": []
     },
     "IMPORT_INVALID_MAPPING": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_PRICE_PER": {
       "public": true,
       "params": []
     },
@@ -4308,6 +4324,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_MEDIA_NOT_REMOVABLE": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_ORDER_CLOSED": {
       "public": true,
       "params": []
@@ -4987,6 +5007,13 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_ALREADY_POSTED": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
+      ]
+    },
     "PURCHASE_INVOICE_ALREADY_REVERSED": {
       "public": true,
       "params": []
@@ -4996,6 +5023,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": []
     },
@@ -5061,6 +5092,13 @@
       "public": true,
       "params": [
         "lines"
+      ]
+    },
+    "PURCHASE_INVOICE_STALE": {
+      "public": true,
+      "params": [
+        "changedBy",
+        "changedAt"
       ]
     },
     "PURCHASE_INVOICE_TAX_RATE_NOT_ALLOWED": {
@@ -5181,6 +5219,10 @@
       ]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_SEND_IN_PROGRESS": {
       "public": true,
       "params": []
     },

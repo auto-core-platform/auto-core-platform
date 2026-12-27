@@ -1,4 +1,41 @@
 {
+  "value": {
+    "title": "Stock value",
+    "pageHintLabel": "How it is calculated",
+    "pageHint": "Quantity × average price. Earlier dates are computed from the bookings. Per site: site stock at the legal entity's average price.",
+    "export": "CSV",
+    "fileName": "stock-value",
+    "futureDate": "The cut-off date cannot be in the future.",
+    "loadFailed": "Could not load the stock value.",
+    "empty": "No stock on this date.",
+    "total": "Total",
+    "totalWithoutLate": "Total without differences",
+    "late": "Count differences, booked later",
+    "lateQuantity": "qty {{quantity}}",
+    "totalWithLate": "Total with differences",
+    "unvalued_one": "{{count}} item without a price, not in the total.",
+    "unvalued_other": "{{count}} items without a price, not in the total.",
+    "lateUnvalued_one": "{{count}} difference without a price.",
+    "lateUnvalued_other": "{{count}} differences without a price.",
+    "noPrice": "no price",
+    "stockDiffers": "In stock: {{quantity}}",
+    "filters": {
+      "region": "Filters",
+      "date": "Cut-off date",
+      "legalEntity": "Legal entity",
+      "site": "Site",
+      "allSites": "All sites"
+    },
+    "columns": {
+      "sku": "Part number",
+      "item": "Item",
+      "unit": "Unit",
+      "quantity": "Quantity",
+      "averageUnitCost": "Avg. price",
+      "value": "Value",
+      "stockQuantity": "Stock per bookings"
+    }
+  },
   "actions": {
     "receive": "Receive",
     "adjust": "Adjust",
@@ -294,6 +331,7 @@
     "open": "Open",
     "editAgain": "Edit again",
     "errors": {
+      "tooPrecise": "At most 4 decimal places",
       "required": "Required",
       "priceMin": "Must be 0 or more",
       "skuTaken": "SKU already exists",

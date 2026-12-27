@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   Injectable,
+  Optional,
+  Inject,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -9,6 +11,8 @@ import {
   Prisma,
   WorkshopLineItemType,
 } from '@prisma/client';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { canReadPurchasePrices } from '../permissions/purchase-price-visibility.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -952,6 +956,9 @@ export class WorkshopKpiReportsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    @Optional()
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   /**
@@ -1046,15 +1053,21 @@ export class WorkshopKpiReportsService {
     );
     addCreditNotes(buckets, data.creditNotes, invoiceTotals, splitHours);
     const entries = reportEntries(buckets);
-    const partsTurnover = await this.getPartsTurnover(
-      tenantId,
-      query.siteId,
-      query.from,
-      query.to,
-      site.timezone,
-      rangeStart,
-      rangeEnd,
-    );
+    // AUT-3137: stock values give the purchase price away, so the block is left out without the right.
+    const partsTurnover = (await canReadPurchasePrices(
+      this.tenantContext,
+      this.permissionResolver,
+    ))
+      ? await this.getPartsTurnover(
+          tenantId,
+          query.siteId,
+          query.from,
+          query.to,
+          site.timezone,
+          rangeStart,
+          rangeEnd,
+        )
+      : undefined;
     const unbilled = loadUnbilledWork(this.prisma, tenantId, query, rangeEnd);
 
     return {
@@ -1089,7 +1102,7 @@ export class WorkshopKpiReportsService {
         totalRow(query, entries, invoiceTotals, data.invoices),
         canReadAttendance,
       ),
-      parts_turnover: partsTurnover,
+      ...(partsTurnover && { parts_turnover: partsTurnover }),
       throughput: await loadThroughput(this.prisma, tenantId, query, site),
       unbilled_work: await unbilled,
       open_labor_entries: options.mechanicDetail ? openLaborEntries : [],

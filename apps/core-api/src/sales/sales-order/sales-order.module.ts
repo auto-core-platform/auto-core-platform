@@ -9,6 +9,7 @@ import { InventoryModule } from '../../inventory/inventory.module.js';
 import { CustomerCreateIdempotencyService } from '../../customer/customer-create-idempotency.service.js';
 import { SalesPickModule } from './sales-pick.module.js';
 import { AuditModule } from '../../audit/audit.module.js';
+import { CreditNotesModule } from '../../credit-notes/credit-notes.module.js';
 import { SalesOrderPartsService } from './sales-order-parts.service.js';
 
 @Module({
@@ -19,6 +20,7 @@ import { SalesOrderPartsService } from './sales-order-parts.service.js';
     ScopeContextModule,
     AuditModule,
     SalesPickModule,
+    CreditNotesModule,
   ],
   controllers: [SalesOrderController],
   providers: [

@@ -18,6 +18,11 @@ export function createWorkshopKpiExportActions(t: TFunction<'reports'>): { expor
   } as const
   return {
     exportWork: { ...base, id: ids.workshopKpiExportWorkCsv, label: t('workshopKpi.exportWork'), run: (_record, { exportWork }) => exportWork() },
-    exportStock: { ...base, id: ids.workshopKpiExportStockCsv, label: t('workshopKpi.exportStock'), run: (_record, { exportStock }) => exportStock() },
+    exportStock: {
+      ...base,
+      // AUT-3137: stock values give the purchase price away.
+      isAllowed: (access: Access | null | undefined) => base.isAllowed(access) && can(access, 'stock.cost.read'),
+      id: ids.workshopKpiExportStockCsv, label: t('workshopKpi.exportStock'), run: (_record, { exportStock }) => exportStock(),
+    },
   }
 }

@@ -11,6 +11,7 @@ import {
   lockOrderForReversal,
   undoReceiptStaging,
 } from '../../../purchase/purchase-receipt-reversal.helpers.js';
+import { partsUnitCost } from '../../../purchase/purchase-receipt-cost.helpers.js';
 import { lowerReceived, notYetStored } from '../storing/putaway-line.js';
 import { acceptingRefusal } from './accepting-errors.js';
 import {
@@ -111,7 +112,13 @@ export class ScannerReceiptReversalService {
       await lowerReceived(tx, tenantId, lineId, fromBin);
     }
     if (reservation) {
-      await undoReceiptStaging(tx, tenantId, reservation, request.quantity);
+      await undoReceiptStaging(
+        tx,
+        tenantId,
+        reservation,
+        request.quantity,
+        partsUnitCost(parts),
+      );
     }
     await applyReversedReceiptStatus(tx, tenantId, order);
   }

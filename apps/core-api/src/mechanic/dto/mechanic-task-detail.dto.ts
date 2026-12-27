@@ -248,7 +248,7 @@ export class MechanicTaskDetailDto {
     type: [String],
     required: false,
     description:
-      'Ids of the media this mechanic uploaded for the task that no finding carries yet.',
+      'Ids of the task media (of any uploader) that no finding carries yet.',
   })
   mediaIds?: string[];
 
@@ -256,7 +256,7 @@ export class MechanicTaskDetailDto {
     type: [String],
     required: false,
     description:
-      'Ids of the mechanic media that an earlier finding of this task already carries.',
+      'Ids of the task media that an earlier finding of this task already carries.',
   })
   sentMediaIds?: string[];
 

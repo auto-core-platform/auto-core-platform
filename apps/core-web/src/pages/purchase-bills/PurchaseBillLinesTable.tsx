@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useCostTypeLabels } from '@/features/purchase-bills/cost-type'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { purchaseBillLineAmounts, purchaseBillTotals } from './purchase-bill-totals'
+import { formatUnitPrice } from '@/lib/unit-price'
 
 /** Tax code and stored DATEV reference rate under the 0 % of a non-domestic line. */
 function LineTaxCodeNote({ line }: { line: PurchaseInvoice['lines'][number] }) {
@@ -52,7 +53,7 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                         return (
                         <TableRow key={line.id} className="@max-3xl:grid @max-3xl:grid-cols-6 @max-3xl:gap-2 @max-3xl:p-3">
                             <TableCell className="@max-3xl:col-span-6 @max-3xl:p-0 @max-3xl:font-medium">
-                                {line.description}
+                                {line.is_rounding ? t('purchaseBills.detail.totals.rounding') : line.description}
                                 {line.cost_type ? (
                                     <span className="block text-xs font-normal text-muted-foreground">{costTypeLabels[line.cost_type]}</span>
                                 ) : null}
@@ -73,7 +74,7 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                                 ) : null}
                             </TableCell>
                             <TableCell data-label={t('columns.quantity')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{line.quantity}</TableCell>
-                            <TableCell data-label={t('columns.unitPrice')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(parseFloat(line.unit_price))}</TableCell>
+                            <TableCell data-label={t('columns.unitPrice')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatUnitPrice(line.unit_price)}</TableCell>
                             <TableCell data-label={t('columns.taxPercent')} className="text-right @max-3xl:col-span-2 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatNumber(line.tax_rate)}<LineTaxCodeNote line={line} /></TableCell>
                             <TableCell data-label={t('columns.netColumn')} className="text-right @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(amounts.net)}</TableCell>
                             <TableCell data-label={t('columns.grossColumn')} className="text-right @max-3xl:col-span-3 @max-3xl:p-0 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">{formatCurrency(amounts.gross)}</TableCell>
@@ -99,6 +100,12 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                     <dt className="text-muted-foreground">{t('purchaseBills.detail.totals.tax')}</dt>
                     <dd className="tabular-nums">{formatCurrency(totals.tax)}</dd>
                 </div>
+                {totals.rounding !== 0 && (
+                    <div className="flex justify-between gap-4">
+                        <dt className="text-muted-foreground">{t('purchaseBills.detail.totals.rounding')}</dt>
+                        <dd className="tabular-nums">{formatCurrency(totals.rounding)}</dd>
+                    </div>
+                )}
                 <div className="flex justify-between gap-4 border-t pt-1.5 font-semibold">
                     <dt>{t('purchaseBills.detail.totals.gross')}</dt>
                     <dd className="tabular-nums">{formatCurrency(totals.gross)}</dd>

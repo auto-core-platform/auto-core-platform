@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { addMonths, format } from 'date-fns'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
@@ -14,7 +15,7 @@ const COPY = { de: { common: deCommon, finance: deFinance }, en: { common: enCom
 
 async function openDraft(page: Page, locale: 'de' | 'en') {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
-  // Fixed past invoice date and far due date: neither is compared with today.
+  // Fixed dates. The bill date has to stay within 5 years of today (AUT-3267), so move it before 2031.
   const bill = createMockPurchaseBill({
     id: BILL_ID,
     vendor_invoice_number: 'RE-3256',
@@ -109,4 +110,27 @@ test.describe('Purchase bill date entry (AUT-3256)', () => {
       expect(problems).toEqual([])
     })
   }
+
+  test('WHEN the year is mistyped THEN the field refuses it, and a future date is only hinted (AUT-3267)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { patches, problems, dateInput } = await openDraft(page, 'de')
+    const texts = deFinance.purchaseBills.form
+
+    await typeAndTab(page, dateInput, '01.12.1926')
+
+    await expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+    await expect(dateInput).toHaveAccessibleDescription(texts.invoiceDateOutOfRange)
+    await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
+
+    const ahead = addMonths(new Date(), 5)
+    await typeAndTab(page, dateInput, format(ahead, 'dd.MM.yyyy'))
+
+    await expect(dateInput).toHaveAccessibleDescription(texts.invoiceDateInFuture)
+    await expect.poll(() => patches.at(-1)?.invoiceDate).toBe(format(ahead, 'yyyy-MM-dd'))
+    expect(patches.map((patch) => patch.invoiceDate)).not.toContain('1926-12-01')
+    expect(problems).toEqual([])
+    // Centred, so the bottom navigation does not cover the hint.
+    await page.getByText(texts.invoiceDateInFuture).evaluate((hint) => hint.scrollIntoView({ block: 'center' }))
+    await shot(page, testInfo, 'aut3267-bill-date-future-hint-de-375')
+  })
 })

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -19,6 +20,7 @@ import {
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -46,6 +48,7 @@ import {
 } from './dto/request-part.dto.js';
 import {
   CreateMediaDto,
+  MechanicTaskMediaListDto,
   MediaUploadPolicyDto,
   RequestMediaUploadDto,
   WorkshopMediaDto,
@@ -414,6 +417,30 @@ export class MechanicController {
   ): Promise<WorkshopMediaDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.media.saveMediaMetadata(mechanicId, taskId, dto);
+  }
+
+  @Get('tasks/:taskId/media')
+  @ApiOperation({
+    summary: 'Photos and videos of the task with short-lived read URLs',
+  })
+  @ApiOkResponse({ type: MechanicTaskMediaListDto })
+  async listTaskMedia(
+    @Param('taskId', ResourceIdPipe) taskId: string,
+  ): Promise<MechanicTaskMediaListDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    return { data: await this.media.listTaskMedia(mechanicId, taskId) };
+  }
+
+  @Delete('tasks/:taskId/media/:mediaId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a task photo that was not sent yet' })
+  @ApiNoContentResponse()
+  async removeTaskMedia(
+    @Param('taskId', ResourceIdPipe) taskId: string,
+    @Param('mediaId', ResourceIdPipe) mediaId: string,
+  ): Promise<void> {
+    const mechanicId = await this.identity.resolveMechanic();
+    await this.media.removeTaskMedia(mechanicId, taskId, mediaId);
   }
 
   /**

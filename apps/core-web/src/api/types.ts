@@ -61,6 +61,7 @@ export type PurchaseInvoicePayment = NonNullable<PurchaseInvoice['payments']>[nu
 export type RecordPurchaseInvoicePaymentDto = OpenApiSchemas['RecordPurchaseInvoicePaymentDto']
 export type PurchaseInvoiceLine = PurchaseInvoice['lines'][number]
 export type CreatePurchaseInvoiceDto = OpenApiSchemas['CreatePurchaseInvoiceDto']
+export type UpdatePurchaseInvoiceDto = OpenApiSchemas['UpdatePurchaseInvoiceDto']
 export type PurchaseInvoiceLineDto = CreatePurchaseInvoiceDto['items'][number]
 export type UnbilledReceiptItem = OpenApiSchemas['UnbilledReceiptItemDto']
 

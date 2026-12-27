@@ -11,7 +11,7 @@ On the list, a posted unpaid bill shows as **Open** (status **Posted**). A parti
 
 <Steps>
   <Step title="Draft">
-    **+ Bill**, or **Create Bill** from a purchase order. A **DRAFT** opens the form. It auto-saves. The vendor invoice number is what you file against their paper. With several companies, the form offers only received goods of the bill's company, each with its site (older orders: **No site**).
+    **+ Bill**, or **Create Bill** from a purchase order. A **DRAFT** opens the form. It auto-saves. The vendor invoice number is what you file against their paper. With several companies, the form offers only received goods of the bill's company, each with its site (older orders: **No site**). A bill date more than 5 years back or 1 year ahead is refused. A date in the future, in the previous year or older than 12 months, or a due date more than 2 years after it, shows a hint.
   </Step>
   <Step title="Post Bill">
     **Post Bill** asks to confirm. Posting locks the bill for editing. The **Posting date** is the bill date. If its month is closed, ACP proposes the first open day; you can pick another open day. Due date and cash discount count from the bill date; the lock and the accounting export follow the posting date. Supplier credits work the same way.
@@ -31,6 +31,6 @@ Always enter the quantity and price of the paper bill, also before the goods arr
 
 Cancelling, reducing, deleting or replacing (other part number) billed, missing goods on the purchase order needs a complaint. Check input VAT before delivery with your accountant; ACP calculates nothing differently.
 
-**Filter…** searches the **Vendor bill #**. The same number for the same vendor is rejected: **This vendor already has this bill number**, with **Open bill**.
+**Filter…** searches the vendor bill number, internal number, vendor, purchase order number, line text, gross amount and bill or due date (**20.12.2026**). With several words, each one must match. Separators in numbers do not count: **BO4711** finds **BO-4711**. The same number for the same vendor is rejected: **This vendor already has this bill number**, with **Open bill**.
 
 A free line: **Add “…” as free line (Enter)**, quick costs **Freight**, **Packaging**, **Deposit**. Manual lines use purchase cost (**Cost …**, otherwise **Unit cost required for manually added lines**). At the default sort the list loads more as you scroll (up to **2,000**).

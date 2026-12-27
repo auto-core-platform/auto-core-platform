@@ -176,6 +176,36 @@ describe('PurchaseBillForm Characterization', () => {
     expect(onCancel).not.toHaveBeenCalled()
   })
 
+  it('WHEN a new bill gets lines and the paper total THEN sums, difference and Skonto show before saving (AUT-3273)', () => {
+    asMock(vendorApi.useVendor).mockReturnValue({
+      data: { id: 'vendor-1', name: 'Vendor One', skonto_days: 10, skonto_percent: '3' },
+      isLoading: false,
+    })
+    render(
+      <MemoryRouter initialEntries={['/purchase-bills/new']}>
+        <QueryClientProvider client={queryClient}>
+          <PurchaseBillForm initialVendorId="vendor-1" onSuccess={vi.fn()} onCancel={vi.fn()} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    const tile = (label: string) => screen.getByText(label, { selector: 'span' }).parentElement!.parentElement!
+    const form = deFinance.purchaseBills.form
+    expect(tile(form.summaryTotal)).toHaveTextContent('–')
+
+    fireEvent.click(screen.getByRole('button', { name: form.quickCost.freight }))
+    fireEvent.change(screen.getByRole('textbox', { name: deFinance.columns.unitCost }), { target: { value: '344' } })
+
+    expect(tile(form.summaryItems)).toHaveTextContent(formattedCurrencyPattern(344))
+    expect(tile(form.summaryTax)).toHaveTextContent(formattedCurrencyPattern(68.8))
+    expect(tile(form.summaryTotal)).toHaveTextContent(formattedCurrencyPattern(412.8))
+    expect(screen.getByTestId('bill-difference-tile')).toHaveTextContent('–')
+    expect(screen.getByText(/Skonto bis/)).toHaveTextContent(formattedCurrencyPattern(12.38))
+
+    fireEvent.change(screen.getByLabelText(form.documentTotal), { target: { value: '412,80' } })
+
+    expect(screen.getByTestId('bill-difference-tile')).toHaveTextContent(formattedCurrencyPattern(0))
+  })
+
   it('calculates totals correctly', async () => {
     renderComponent()
 

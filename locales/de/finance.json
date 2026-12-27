@@ -844,6 +844,7 @@
           "ITEM_REMOVED": "Position entfernt",
           "QUANTITY_CHANGED": "Menge geändert",
           "PRICE_CHANGED": "EK geändert",
+          "DELIVERY_PRICE_CHANGED": "Lieferpreis abweichend",
           "GOODS_RECEIVED": "Wareneingang",
           "GOODS_RECEIPT_REVERSED": "Wareneingang storniert",
           "ORDER_CANCELLED": "Bestellung storniert",
@@ -889,7 +890,7 @@
       "invoices": "Eingangsrechnungen",
       "deleteItem": "Position löschen",
       "editCost": "Stückkosten ändern",
-      "costLockedReceived": "Nach Wareneingang nicht mehr änderbar",
+      "costLockedReceived": "Neuer Preis: im Wareneingang eingeben",
       "lineActionsHeader": "Aktionen für Position",
       "editOrder": "Bestellung ändern",
       "editOrderConfirm": {
@@ -934,6 +935,9 @@
         "noTote": "→ Freie Auftragskiste, sonst Lager",
         "receiveAll": "Alles erhalten",
         "quantityLabel": "Empfangsmenge {{item}}",
+        "price": "EK netto",
+        "priceLabel": "EK {{item}}",
+        "priceCheck": "Preis prüfen",
         "takeRest": "Rest übernehmen",
         "quantityRequired": "Menge eingeben",
         "quantityCheck": "Menge prüfen",
@@ -1175,7 +1179,8 @@
         "net": "Netto",
         "tax": "USt",
         "gross": "Brutto",
-        "taxRateRow": "USt {{rate}} % auf {{net}}"
+        "taxRateRow": "USt {{rate}} % auf {{net}}",
+        "rounding": "Rundung"
       },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
@@ -1195,6 +1200,8 @@
       "summaryDifference": "Differenz",
       "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
       "postAnyway": "Trotzdem buchen",
+      "postRound": "Auf Belegbetrag runden",
+      "postRoundDescription": "Die Summe weicht um {{difference}} vom Beleg ab. ACP ergänzt eine Rundungszeile.",
       "dateBlocked": "Ungültiges Datum korrigieren",
       "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
@@ -1243,6 +1250,11 @@
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "invoiceDateOutOfRange": "Rechnungsdatum nur 5 Jahre zurück bis 1 Jahr voraus",
+      "invoiceDateInFuture": "Rechnungsdatum liegt in der Zukunft",
+      "invoiceDateOld": "Rechnungsdatum ist älter als 12 Monate",
+      "invoiceDatePreviousYear": "Rechnungsdatum liegt im Vorjahr",
+      "dueDateFarAfterInvoiceDate": "Fälligkeit mehr als 2 Jahre nach Rechnungsdatum",
       "applyPaymentTerm": "Zahlungsziel übernehmen: {{date}}",
       "applyPaymentTermAction": "Zahlungsziel übernehmen",
       "lineLimit": {
@@ -1447,6 +1459,14 @@
       "complaintTitle": "Berechnete Ware fehlt noch",
       "openComplaint": "Reklamation eröffnen",
       "chooseComplaint": "Reklamation wählen"
+    },
+    "conflict": {
+      "stale": "Inzwischen geändert",
+      "staleBy": "Von {{name}} um {{time}} geändert",
+      "posted": "Inzwischen gebucht",
+      "postedBy": "Von {{name}} um {{time}} gebucht",
+      "unsaved": "Ihre letzten Eingaben sind nicht gespeichert.",
+      "reload": "Neu laden"
     },
     "costType": {
       "label": "Kostenart",
@@ -2455,6 +2475,7 @@
       "underReview": "Zahlung in Prüfung",
       "overpayment": "Überzahlung"
     },
+    "payoutOpen": "Auszahlung offen",
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
@@ -2545,7 +2566,7 @@
     "vendorLoadFailed": "Lieferanten nicht geladen",
     "order": "Bestellen",
     "unitCostLabel": "Stückkosten {{item}}",
-    "unitCostError": "0 bis 99.999,99, max. 2 Nachkommastellen",
+    "unitCostError": "0 bis 99.999,99, max. 4 Nachkommastellen",
     "reason": {
       "vendor": "Lieferant wählen",
       "cost": "Stückpreis eingeben",

@@ -9,6 +9,7 @@ import { loadVendorHints } from '../../parts-requisition/parts-requisition-lifec
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { loadFreeIncoming } from './replenishment-supply.js';
 import type { ReplenishmentLineDto } from './dto/replenishment-response.dto.js';
+import { formatUnitPrice } from '../../common/utils/unit-price.js';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -106,7 +107,7 @@ export class ReplenishmentService {
         refillTo: level.refill_to === null ? null : Number(level.refill_to),
         quantity: quantity.toNumber(),
         suggestedUnitCost: item.cost_price?.gt(0)
-          ? item.cost_price.toFixed(2)
+          ? formatUnitPrice(item.cost_price)
           : null,
         ...hints,
       };

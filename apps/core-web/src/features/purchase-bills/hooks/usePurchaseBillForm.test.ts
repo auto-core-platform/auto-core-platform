@@ -302,6 +302,16 @@ describe('executePostPurchaseBill and a failed autosave (AUT-3322)', () => {
     expect(posted.onSuccess).toHaveBeenCalledOnce()
   })
 
+  it('asks the server to round when the dialog says so (AUT-3265)', async () => {
+    const posted = { ...params(() => Promise.resolve()), roundToDocumentTotal: true }
+    await executePostPurchaseBill(posted)
+    expect(posted.postMutation.mutateAsync).toHaveBeenCalledWith({
+      id: 'bill-1',
+      acknowledgeTotalDifference: false,
+      roundToDocumentTotal: true,
+    })
+  })
+
   it('keeps it when that save fails too', async () => {
     const failed = params(() => Promise.reject(new Error('offline')))
     await executePostPurchaseBill(failed)
