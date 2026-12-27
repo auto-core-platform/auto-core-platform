@@ -1,4 +1,5 @@
 import type { LegalEntityAccountingProfile } from '@prisma/client';
+import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../finance/revenue-group.mapper.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { resolveAccountingAllocation } from '../finance/accounting-profile/accounting-profile.resolver.js';
 import {
@@ -135,8 +136,14 @@ async function readAccountingGaps(
     where: { tenant_id: tenantId },
   });
   const revenueGroups = await prisma.revenueGroup.findMany({
-    where: { tenant_id: tenantId, is_active: true },
-    select: { id: true, name: true, tax_rate: true, account_number: true },
+    where: { tenant_id: tenantId, ...REVENUE_GROUPS_REQUIRING_MAPPING },
+    select: {
+      id: true,
+      name: true,
+      tax_rate: true,
+      account_number: true,
+      is_active: true,
+    },
   });
   const settings = await prisma.financeSettings.findFirst({
     where: { tenant_id: tenantId },
@@ -146,7 +153,10 @@ async function readAccountingGaps(
       default_revenue_group_manual_id: true,
     },
   });
-  const activeGroupIds = new Set(revenueGroups.map((group) => group.id));
+  // A deactivated group needs a mapping, but is never applied as a default to new lines.
+  const activeGroupIds = new Set(
+    revenueGroups.filter((group) => group.is_active).map((group) => group.id),
+  );
   const defaultIds = Object.values(settings ?? {}).filter(
     (id): id is number => typeof id === 'number' && activeGroupIds.has(id),
   );

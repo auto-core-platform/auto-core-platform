@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../finance/revenue-group.mapper.js';
 import { loadTenantSetupStatus } from './tenant-setup-status.js';
 import {
   AT_SELLER,
@@ -80,6 +81,33 @@ describe('loadTenantSetupStatus (AUT-3229)', () => {
       ],
     });
     expect(status.steps.accounting).toBe(false);
+  });
+
+  it('asks for a mapping of a deactivated group that articles still use', async () => {
+    const prisma = fakeSetupPrisma({
+      t1: {
+        ...COMPLETE_ROWS,
+        revenueGroups: [
+          {
+            id: 8,
+            name: 'Altreifen',
+            tax_rate: '20',
+            account_number: '4090',
+            is_active: false,
+          },
+        ],
+      },
+    });
+    const status = await loadTenantSetupStatus(
+      prisma as unknown as PrismaService,
+      't1',
+    );
+    expect(status.steps.accounting).toBe(false);
+    expect(prisma.revenueGroup.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 't1', ...REVENUE_GROUPS_REQUIRING_MAPPING },
+      }),
+    );
   });
 
   it('needs a member on every active site', async () => {
