@@ -144,22 +144,29 @@ async function loadRevaluationReplay(
     const key = valuationKey(row.legal_entity_id, row.catalog_item_id);
     pending.set(key, [...(pending.get(key) ?? []), row]);
   }
+  /** Applies what was booked before the journal row `seq`; with `null` everything left. */
+  const applyBefore = (
+    key: string,
+    seq: bigint | null,
+    state: ValuationState,
+  ): ValuationState => {
+    const queue = pending.get(key) ?? [];
+    let next = state;
+    while (
+      queue.length > 0 &&
+      (seq === null || (queue[0].after_booking_seq ?? 0n) < seq)
+    ) {
+      next = applyRevaluation(next, new Decimal(queue.shift()!.stock_amount));
+    }
+    return next;
+  };
   return {
-    /** Applies what was booked before the journal row `seq`; with `null` everything left. */
-    applyBefore(
-      key: string,
-      seq: bigint | null,
-      state: ValuationState,
-    ): ValuationState {
-      const queue = pending.get(key) ?? [];
-      let next = state;
-      while (
-        queue.length > 0 &&
-        (seq === null || (queue[0].after_booking_seq ?? 0n) < seq)
-      ) {
-        next = applyRevaluation(next, new Decimal(queue.shift()!.stock_amount));
+    applyBefore,
+    /** What was booked after the last journal row of each pool. */
+    applyRemaining(states: Map<string, { state: ValuationState }>): void {
+      for (const [key, entry] of states) {
+        entry.state = applyBefore(key, null, entry.state);
       }
-      return next;
     },
   };
 }
@@ -666,9 +673,7 @@ export class InventoryValuationService {
         }
       }
 
-      for (const [key, entry] of states) {
-        entry.state = revaluations.applyBefore(key, null, entry.state);
-      }
+      revaluations.applyRemaining(states);
       const entries = [...states.values()];
       await chunkedPromiseAll(entries, (entry) =>
         tx.inventoryValuation.upsert({
