@@ -115,6 +115,7 @@ async function openCompletedPickerlOrder(
         id: 'task-done-57a',
         title: '§57a Begutachtung',
         done: true,
+        is_pickerl: true,
         status: 'DONE',
         lineItems: [],
         mechanicNotes: '',

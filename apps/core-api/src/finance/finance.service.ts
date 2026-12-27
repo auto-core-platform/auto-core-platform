@@ -61,6 +61,7 @@ import {
   assertNotInLockedFiscalPeriod,
   lockFinanceSettings,
 } from './fiscal-lock.helpers.js';
+import { assertRegisterDaysClosed } from './register-days-lock.js';
 import { localDateStartUtc } from '../workshop/workshop-kpi-reports.math.js';
 import {
   aggregateRevenueReport,
@@ -417,6 +418,14 @@ async function updateEntitySettings(
     current.lock_date,
     input.lockDate,
   );
+  if (input.lockDate) {
+    await assertRegisterDaysClosed(
+      tx,
+      tenantId,
+      legalEntityId,
+      new Date(input.lockDate),
+    );
+  }
   assertSeriesPrefixesDistinct(current, input);
   if (invoicePrefix !== undefined && invoicePrefix !== current.invoice_prefix) {
     await assertInvoicePrefixFree(tx, tenantId, legalEntityId, invoicePrefix);

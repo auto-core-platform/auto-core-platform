@@ -86,6 +86,9 @@ export class MechanicQueueItemDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;
 
+  @ApiProperty({ description: 'The office left a note for the workshop.' })
+  hasWorkshopNote!: boolean;
+
   @ApiProperty({ type: () => MechanicVehicleDto })
   vehicle!: MechanicVehicleDto;
 

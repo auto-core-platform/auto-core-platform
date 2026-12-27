@@ -92,6 +92,7 @@ describe('mechanic-queue.mapper', () => {
       orderNumber: 'WO-101',
       siteName: null,
       reportedComplaint: 'Squeaking sound',
+      hasWorkshopNote: false,
       vehicle: {
         id: 'v-1',
         make: 'Audi',
@@ -208,6 +209,7 @@ describe('mechanic-queue.mapper', () => {
       orderNumber: 'WO-102',
       siteName: null,
       reportedComplaint: 'Routine maintenance',
+      workshopNote: null,
       odometer: 45000,
       priority: null,
       vehicle: {
@@ -224,6 +226,7 @@ describe('mechanic-queue.mapper', () => {
       scheduledDate: null,
       blockedByParts: false,
       hasPickerlChecklist: false,
+      isPickerlTask: false,
       lineItems: [
         {
           id: 'li-2',
@@ -298,6 +301,53 @@ describe('mechanic-queue.mapper', () => {
       false,
     ]);
   });
+
+  it.each([
+    ['Radschloss im Handschuhfach', 'Radschloss im Handschuhfach', true],
+    ['   ', null, false],
+    [null, null, false],
+  ])(
+    'AUT-3207: maps the workshop note %j to task text and card flag',
+    (workshop_note, text, flag) => {
+      const task = {
+        id: 't',
+        title: 'T',
+        status: WorkshopTaskStatus.NOT_STARTED,
+        mechanic_notes: null,
+        sequence: 1,
+        scheduled_date: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        workshop_order: {
+          id: 'o',
+          order_number: 'WO-1',
+          reported_issue: null,
+          workshop_note,
+          notes: 'office only',
+          odometer: null,
+          mechanic_id: null,
+          bay_id: null,
+          vehicle: {
+            id: 'v',
+            make: 'VW',
+            model: 'Golf',
+            year: 2020,
+            vin: null,
+            plate: null,
+          },
+        },
+        bay: null,
+        mechanic_id: null,
+        line_items: [],
+      };
+      const detail = mapToMechanicTaskDetail(task, false);
+      const card = mapToMechanicQueueItem(task);
+
+      expect(detail.workshopNote).toBe(text);
+      expect(card.hasWorkshopNote).toBe(flag);
+      expect(JSON.stringify([detail, card])).not.toContain('office only');
+    },
+  );
 
   describe('bay precedence (AUT-1857)', () => {
     const orderBay = { id: 'bay-order', name: 'Achsmessstand' };
@@ -385,6 +435,7 @@ describe('mechanic-queue.mapper', () => {
       taskStatus,
       orderId,
       orderNumber: orderId,
+      hasWorkshopNote: false,
       vehicle: { id: 'v', make: 'Audi', model: 'A4', year: 2020, plate: null },
       sequence,
       hasOpenLaborEntry: false,

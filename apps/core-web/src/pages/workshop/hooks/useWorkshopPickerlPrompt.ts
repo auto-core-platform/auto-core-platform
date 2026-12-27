@@ -5,7 +5,6 @@ import { useVehicleInspectionRecords } from '@/api/vehicle-inspection-records'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { formatLocalDateInput } from '@/components/vehicles/RecordPickerlDialog'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
-import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 
 /**
  * Offers the Pickerl recording dialog: when the §57a task is completed here, or once per completed task when
@@ -22,7 +21,7 @@ export function useWorkshopPickerlPrompt(order: WorkshopOrder, tasks: WorkshopTa
 
   const canManagePickerl = pickerlAvailable && canRecordVehicleInspection(access)
   const completedPickerlTask = tasks.find(
-    (task) => task.title === PICKERL_TASK_TITLE && task.status === 'DONE',
+    (task) => task.is_pickerl && task.status === 'DONE',
   )
 
   const offerRecording = () => {
@@ -62,6 +61,7 @@ export function useWorkshopPickerlPrompt(order: WorkshopOrder, tasks: WorkshopTa
   ])
 
   return {
+    available: pickerlAvailable,
     canManagePickerl,
     offerRecording,
     dialogProps: { open: open && canManagePickerl, initialInspectedOn: inspectedOn, workshopTaskId: completedPickerlTask?.id, onOpenChange: setOpen },

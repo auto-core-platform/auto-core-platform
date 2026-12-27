@@ -11,6 +11,7 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import { getErrorMessage } from '@/lib/error-utils'
+import type { SafetyDefectAnswer } from '@/features/workshop/safety-defect/safety-answer'
 import { askFinishOrder, askTaskPartsBlocked, completesOrder, needsPartsBlockedDialog } from '@/features/workshop/finish-order-gate'
 import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { askStockPrepFeeCosts } from '@/features/workshop/stock-prep-fee-costs'
@@ -24,7 +25,7 @@ interface UseWorkshopTaskActionsOptions {
   expandedTaskId: string | null
   onExpandedTaskIdChange: (taskId: string | null) => void
   clearTaskLineItemOverrides: (taskId: string) => void
-  pickerl: { canManagePickerl: boolean; offerRecording: () => void }
+  pickerl: { available?: boolean; canManagePickerl: boolean; offerRecording: () => void }
 }
 
 /** True when the question about the unapproved estimate is shown instead of sending the update. */
@@ -60,6 +61,7 @@ export function useWorkshopTaskActions({
   const deleteTask = useDeleteWorkshopTask()
   const updateTask = useUpdateWorkshopTask()
   const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskPickerl, setNewTaskPickerl] = useState(false)
   const [taskPendingDelete, setTaskPendingDelete] = useState<WorkshopTask | null>(null)
   const [isAddingTask, setIsAddingTask] = useState(false)
   const isAddingRef = useRef(false)
@@ -77,8 +79,10 @@ export function useWorkshopTaskActions({
       const created = await createTask.mutateAsync({
         orderId: order.id,
         title,
+        ...(newTaskPickerl && { isPickerl: true }),
       })
       setNewTaskTitle('')
+      setNewTaskPickerl(false)
       onExpandedTaskIdChange(created.id)
       toast.success(t('orderDetail.toast.taskCreated'))
     } catch (error: unknown) {
@@ -89,15 +93,25 @@ export function useWorkshopTaskActions({
     }
   }
 
+  /** Ticking §57a proposes its title; unticking takes the proposal back. */
+  const chooseNewTaskPickerl = (checked: boolean) => {
+    setNewTaskPickerl(checked)
+    setNewTaskTitle((title) => {
+      if (checked) return title.trim() ? title : PICKERL_TASK_TITLE
+      return title === PICKERL_TASK_TITLE ? '' : title
+    })
+  }
+
   const sendTaskStatus = async (
     taskId: string,
     status: WorkshopTaskStatus,
     reason?: string,
     notifyCustomer?: true,
+    safetyDefectAnswer?: SafetyDefectAnswer,
   ) => {
     if (isLocked) return
     const task = tasks.find((candidate) => candidate.id === taskId)
-    const resume = (reasonText?: string) => sendTaskStatus(taskId, status, reasonText ?? '', notifyCustomer)
+    const resume = (reasonText?: string) => sendTaskStatus(taskId, status, reasonText ?? '', notifyCustomer, safetyDefectAnswer)
     // Ask before sending, so the refusal of the server stays a backstop.
     if (await askAboutEstimateFirst({ gate: estimateGate, orderId: order.id, tasks, taskId, status, reason, resume })) return
     const saved = await runUpdateWorkshopOrderTaskStatus(
@@ -113,9 +127,11 @@ export function useWorkshopTaskActions({
         onNotApproved: (estimateNumber) => void estimateGate.request({ orderId: order.id, estimateNumber, resume }),
       },
       notifyCustomer,
+      undefined,
+      safetyDefectAnswer,
     )
     if (!saved) return
-    if (status === 'DONE' && task?.title === PICKERL_TASK_TITLE && pickerl.canManagePickerl) {
+    if (status === 'DONE' && task?.is_pickerl && pickerl.canManagePickerl) {
       pickerl.offerRecording()
     }
   }
@@ -133,7 +149,9 @@ export function useWorkshopTaskActions({
       return
     }
     const decision = await askFinishOrder({ ...order, tasks }, taskId)
-    if (decision) await sendTaskStatus(taskId, status, decision.estimateOverrideReason, decision.notifyCustomer ? true : undefined)
+    if (!decision) return
+    const notify = decision.notifyCustomer ? true : undefined
+    await sendTaskStatus(taskId, status, decision.estimateOverrideReason, notify, decision.safetyDefectAnswer)
   }
 
   const toggleTask = async (taskId: string, checked: boolean) => {
@@ -169,6 +187,7 @@ export function useWorkshopTaskActions({
   return {
     newTaskTitle,
     setNewTaskTitle,
+    pickerlOption: pickerl.available ? { checked: newTaskPickerl, onChange: chooseNewTaskPickerl } : undefined,
     canDeleteTasks,
     isDeletingTask: deleteTask.isPending,
     isAddingTask,

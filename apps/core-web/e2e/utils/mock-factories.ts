@@ -301,6 +301,7 @@ type MockInventoryItem = {
   warehouse_location_quantity?: number | null;
   warehouse_location_more?: number;
   default_location?: string | null;
+  cost_price?: number | null;
 };
 
 export const createMockInventoryItem = (
@@ -312,6 +313,8 @@ export const createMockInventoryItem = (
   brand: 'Bosch',
   status: 'IN_STOCK',
   price: 100,
+  // The real API always sends the key to who may see prices; without it the app looks the price up (AUT-3137).
+  cost_price: null,
   stock_quantity: 10,
   quantity_available: 10,
   ...overrides,

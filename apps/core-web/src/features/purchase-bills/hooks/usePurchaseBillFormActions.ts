@@ -11,6 +11,8 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import type { PurchaseBillFormModel } from '../form-model'
 
+const NO_DEFINITIONS: never[] = []
+
 /** "Add line" and "Remove line" of the bill form as registry actions (page buttons and Cmd+K). */
 export function usePurchaseBillLineActions(form: PurchaseBillFormModel, addStaged: () => void) {
   const { t } = useTranslation('finance')
@@ -32,16 +34,16 @@ export function usePurchaseBillLineActions(form: PurchaseBillFormModel, addStage
   const removeByKey = useStableRun((key: string) => void form.removeLine(key))
   const addContext = useMemo(() => ({ run }), [run])
   const removeContext = useMemo(() => ({ removeLine: removeByKey }), [removeByKey])
-  const addDefinitions = useMemo(() => [addLine], [addLine])
-  const removeDefinitions = useMemo(() => [removeLine], [removeLine])
+  // Neither is offered in Cmd+K while the form is locked by a save conflict (AUT-3259).
+  const locked = Boolean(form.conflict)
+  const addDefinitions = useMemo(() => (locked ? NO_DEFINITIONS : [addLine]), [addLine, locked])
+  const removeDefinitions = useMemo(() => (locked ? NO_DEFINITIONS : [removeLine]), [removeLine, locked])
 
   usePublishPageActions(addDefinitions, addRecord, addContext, access)
   usePublishPageActions(removeDefinitions, lineRecord, removeContext, access)
 
   return { access, addLine, addRecord, addContext, removeDefinitions, lineRecord, removeContext }
 }
-
-const NO_DEFINITIONS: never[] = []
 
 /** "Create draft" of a new bill as a registry action (page button and Cmd+K). */
 export function usePurchaseBillCreateDraftAction(form: PurchaseBillFormModel) {

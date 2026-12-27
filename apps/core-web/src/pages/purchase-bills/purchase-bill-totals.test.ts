@@ -22,6 +22,6 @@ describe('purchase-bill-totals (AUT-1532)', () => {
     })
 
     it('WHEN there are no lines THEN totals are zero without buckets', () => {
-        expect(purchaseBillTotals({ total_amount: '0.00', lines: [] })).toEqual({ net: 0, tax: 0, gross: 0, buckets: [] })
+        expect(purchaseBillTotals({ total_amount: '0.00', lines: [] })).toEqual({ net: 0, tax: 0, gross: 0, rounding: 0, buckets: [] })
     })
 })

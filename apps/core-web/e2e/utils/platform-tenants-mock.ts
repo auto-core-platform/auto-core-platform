@@ -13,6 +13,7 @@ export type PlatformMockTenant = {
   slug: string;
   isActive: boolean;
   memberCount: number;
+  hasOwner: boolean;
   customFieldsEnabled: boolean;
   publicApiWriteEnabled: boolean;
   onboarding: ReturnType<typeof mockOnboarding>;
@@ -25,6 +26,7 @@ export function createPlatformMockTenant(overrides: Partial<PlatformMockTenant> 
     slug: "default-workshop",
     isActive: true,
     memberCount: 5,
+    hasOwner: true,
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
     onboarding: mockOnboarding(),

@@ -829,6 +829,7 @@
       "type": "Customer type"
     },
     "workshoporder": {
+      "workshop_note": "Note to the workshop",
       "part_quantity": "Part quantity",
       "part_returned": "Returned to stock",
       "part_still_needed": "Part still needed",
