@@ -1,7 +1,7 @@
 import type { PartsShortage } from '@/api/types'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n'
-import { parseUnitPrice, storedUnitPriceText } from '@/lib/unit-price'
+import { parseUnitPrice } from '@/lib/unit-price'
 
 export type ShortageGroup = {
   /** Vehicle-make brand the requisition sheet is raised for; null when the make is not linked to a brand (still orderable). */
@@ -109,10 +109,10 @@ export function lastUsedVendor(shortages: ProposalLine[], requiredBrandIds: numb
   return uses.length > 0 ? { id: uses[0].vendorId, name: uses[0].vendorName, brandIds: uses[0].brandIds } : null
 }
 
-/** AUT-2782: the vendor's last price for the part, else the article's cost price. */
+/** AUT-2782: the vendor's last price for the part, else the article's cost price; the API value, not field text. */
 export function suggestedCost(shortage: Pick<PartsShortage, 'vendorCosts' | 'suggestedUnitCost'>, vendorId: string): string {
   const last = shortage.vendorCosts.find((cost) => cost.vendorId === vendorId)
-  return storedUnitPriceText(last?.unitCost ?? shortage.suggestedUnitCost ?? '')
+  return last?.unitCost ?? shortage.suggestedUnitCost ?? ''
 }
 
 export type VendorShortageGroup = {

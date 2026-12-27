@@ -274,8 +274,8 @@
     "note": "AUT-1543: purchase invoice caps. The bill form shows the message at the line."
   },
   "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": {
-    "en": "The price can have at most 2 decimal places.",
-    "de": "Der Preis darf höchstens 2 Nachkommastellen haben.",
+    "en": "The price can have at most 4 decimal places.",
+    "de": "Der Preis darf höchstens 4 Nachkommastellen haben.",
     "public": true
   },
   "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
