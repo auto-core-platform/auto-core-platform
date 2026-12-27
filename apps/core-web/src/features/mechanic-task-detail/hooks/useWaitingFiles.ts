@@ -5,7 +5,7 @@ import { useOnBackOnline } from '@/hooks/useOnlineStatus'
 export const UPLOAD_RETRY_MS = 5_000
 
 /** Files that could not be sent for lack of a connection; they go out one by one once it is back (AUT-3198). */
-export function useWaitingFiles(send: (file: File) => Promise<'sent' | 'offline' | 'failed'>) {
+export function useWaitingFiles(send: (file: File) => Promise<'sent' | 'offline' | 'failed'>, sending: boolean) {
   const [count, setCount] = useState(0)
   const filesRef = useRef<File[]>([])
   const sendingRef = useRef(false)
@@ -30,5 +30,6 @@ export function useWaitingFiles(send: (file: File) => Promise<'sent' | 'offline'
 
   useOnBackOnline(() => void flush(), count > 0 ? UPLOAD_RETRY_MS : undefined)
 
-  return { count, sendOrHold }
+  /** `unfinished`: a file is not on the server yet, because it is being sent or waits for the connection. */
+  return { count, unfinished: sending || count > 0, sendOrHold }
 }

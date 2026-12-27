@@ -93,7 +93,7 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
     }
   }
 
-  const waiting = useWaitingFiles(sendFile)
+  const waiting = useWaitingFiles(sendFile, uploadState === 'uploading')
 
   const handleFileSelected = async (file: File) => {
     if (!ALLOWED_MEDIA_TYPES.has(file.type)) {
@@ -132,8 +132,7 @@ export function useMediaUpload(taskId: string, existingMediaIds: string[] = [], 
     photoInputRef,
     handleFileSelected,
     waitingCount: waiting.count,
-    /** True while a file is not on the server yet: being sent or waiting for the connection. */
-    unfinished: uploadState === 'uploading' || waiting.count > 0,
+    unfinished: waiting.unfinished,
     attachments,
     attachedMediaIds,
     sentCount: sentIds.length,
