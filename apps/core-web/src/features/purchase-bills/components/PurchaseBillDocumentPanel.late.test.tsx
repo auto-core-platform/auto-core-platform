@@ -24,7 +24,15 @@ function bill(overrides: Partial<PurchaseInvoice> = {}): PurchaseInvoice {
 
 function Palette() {
   const actions = useCurrentRecordActions({ entity: 'purchase_bill', id: 'pb-1' })
-  return <ul>{actions.map((action) => <li key={action.id}>{action.label}</li>)}</ul>
+  return (
+    <ul>
+      {actions.map((action) => (
+        <li key={action.id}>
+          <button type="button" onClick={action.onSelect}>{action.label}</button>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 function renderPanel(invoice: PurchaseInvoice) {
@@ -51,9 +59,8 @@ describe('late purchase bill document (AUT-3266)', () => {
       expect(screen.getByText(DOC.choose)).toBeInTheDocument()
       expect(screen.getByText(DOC.onceOnly)).toBeInTheDocument()
       const click = vi.spyOn(screen.getByTestId<HTMLInputElement>('purchase-bill-document-input'), 'click')
-      expect(screen.getByRole('listitem')).toHaveTextContent(DOC.attachLate)
-      fireEvent.click(screen.getByTestId('purchase-bill-document-input'))
-      expect(click).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: DOC.attachLate }))
+      expect(click).toHaveBeenCalledTimes(1)
     },
   )
 
