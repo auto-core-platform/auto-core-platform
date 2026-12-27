@@ -8,10 +8,16 @@ describe('AgentProposalService decisions', () => {
   let mockPrisma: any;
   let mockAgentActionLog: any;
   let mockPushNotifier: any;
+  let mockSiteContext: any;
 
   beforeEach(() => {
-    ({ service, mockPrisma, mockAgentActionLog, mockPushNotifier } =
-      createAgentProposalSpecHarness());
+    ({
+      service,
+      mockPrisma,
+      mockAgentActionLog,
+      mockPushNotifier,
+      mockSiteContext,
+    } = createAgentProposalSpecHarness());
   });
 
   describe('decided-by display', () => {
@@ -188,45 +194,59 @@ describe('AgentProposalService decisions', () => {
     });
   });
 
-  describe('rejectProposal', () => {
-    it('pushes the rejection of a finding to its mechanic and wakes the row (AUT-3196)', async () => {
-      const proposal = createMockProposal({
-        action_type: 'workshop_order.mechanic_finding',
-        payload_json: {
-          workshop_task_id: 'task-1',
-          mechanic_employee_id: 'mechanic-1',
-        },
-      });
-      mockPrisma.agentProposal.findFirst
-        .mockResolvedValueOnce(proposal)
-        .mockResolvedValueOnce({
-          ...proposal,
-          status: AgentProposalStatus.REJECTED,
+  describe('finding decision push (AUT-3196)', () => {
+    it.each([
+      ['rejection', 'rejectProposal', 'REJECTED', 'DECLINED'],
+      ['acceptance', 'approveProposal', 'EXECUTED', 'APPROVED'],
+    ] as const)(
+      'pushes the %s of a finding to its mechanic and wakes the row',
+      async (_name, action, status, decision) => {
+        const proposal = createMockProposal({
+          action_type: 'workshop_order.mechanic_finding',
+          payload_json: {
+            workshop_order_id: '44444444-4444-4444-8444-444444444444',
+            workshop_task_id: '55555555-5555-4555-8555-555555555555',
+            mechanic_employee_id: 'mechanic-1',
+            finding: { text: 'Discs worn' },
+          },
+          preview_json: { execution_context: { site_id: 'site-1' } },
         });
-      mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
-      mockPrisma.workshopTask = {
-        findFirst: jest.fn().mockResolvedValue({
-          mechanic_id: 'mechanic-1',
-          workshop_order: { id: 'order-1', mechanic_id: null },
-        }),
-      };
-      mockPrisma.employee = {
-        findFirst: jest.fn().mockResolvedValue({ user_id: 'user-9' }),
-      };
-      mockPushNotifier.enqueueUserInTx.mockResolvedValue(['row-1']);
+        mockSiteContext.getSiteId.mockResolvedValue('site-1');
+        mockPrisma.agentProposal.findFirst
+          .mockResolvedValueOnce(proposal)
+          .mockResolvedValueOnce({ ...proposal, status });
+        mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
+        mockPrisma.workshopTask = {
+          findFirst: jest.fn().mockResolvedValue({
+            mechanic_id: 'mechanic-1',
+            workshop_order: { id: 'order-1', mechanic_id: null },
+          }),
+        };
+        mockPrisma.employee = {
+          findFirst: jest.fn().mockResolvedValue({ user_id: 'user-9' }),
+        };
+        mockPushNotifier.enqueueUserInTx.mockResolvedValue(['row-1']);
 
-      await service.rejectProposal(proposalId, { reason: 'Not wanted' });
+        await service[action](proposalId);
 
-      expect(mockPushNotifier.enqueueUserInTx).toHaveBeenCalledWith(
-        mockPrisma,
-        expect.objectContaining({
-          userId: 'user-9',
-          payload: { decision: 'DECLINED', taskId: 'task-1' },
-        }),
-      );
-      expect(mockPushNotifier.wakeUp).toHaveBeenCalledWith(tenantId, ['row-1']);
-    });
+        expect(mockPushNotifier.enqueueUserInTx).toHaveBeenCalledWith(
+          mockPrisma,
+          expect.objectContaining({
+            userId: 'user-9',
+            payload: {
+              decision,
+              taskId: '55555555-5555-4555-8555-555555555555',
+            },
+          }),
+        );
+        expect(mockPushNotifier.wakeUp).toHaveBeenCalledWith(tenantId, [
+          'row-1',
+        ]);
+      },
+    );
+  });
 
+  describe('rejectProposal', () => {
     it('saves reason, transitions to REJECTED, logs via AE2, and does NOT dispatch action payload', async () => {
       const proposal = createMockProposal();
       mockPrisma.agentProposal.findFirst

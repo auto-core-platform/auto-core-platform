@@ -1,4 +1,7 @@
-import { WorkshopEstimateStatus } from '@prisma/client';
+import {
+  WorkshopEstimateStatus,
+  WorkshopPartLineExecutionStatus,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 /**
@@ -22,9 +25,14 @@ export async function isFindingWorkApproved(
       workshop_task_id: taskId,
       createdAt: { gt: findingSentAt },
     },
-    select: { id: true },
+    select: { id: true, part_execution_status: true },
   });
-  if (added.length === 0) return false;
+  // A withdrawn line keeps its row and stays in the approved snapshot.
+  const standing = added.filter(
+    (line) =>
+      line.part_execution_status !== WorkshopPartLineExecutionStatus.CANCELLED,
+  );
+  if (standing.length === 0) return false;
 
   const decided = await prisma.workshopEstimateVersion.findFirst({
     where: {
@@ -43,5 +51,5 @@ export async function isFindingWorkApproved(
     decided.snapshot as { lines?: Array<{ source_line_id?: string }> } | null
   )?.lines;
   const approvedIds = new Set(lines?.map((line) => line.source_line_id));
-  return added.some((line) => approvedIds.has(line.id));
+  return standing.some((line) => approvedIds.has(line.id));
 }

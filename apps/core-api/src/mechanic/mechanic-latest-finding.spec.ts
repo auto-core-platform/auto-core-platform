@@ -1,7 +1,12 @@
 import { AgentProposalStatus } from '@prisma/client';
 import { findLatestMechanicFinding } from './mechanic-latest-finding.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from './mechanic-finding.constants.js';
-import { ORDER_ID, TASK_ID, TENANT_ID, mockPrisma } from './mechanic.spec.support.js';
+import {
+  ORDER_ID,
+  TASK_ID,
+  TENANT_ID,
+  mockPrisma,
+} from './mechanic.spec.support.js';
 
 describe('findLatestMechanicFinding', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -59,10 +64,16 @@ describe('findLatestMechanicFinding', () => {
     });
   }
 
-  function givenApproval(addedIds: string[], status: string) {
+  function givenApproval(
+    addedIds: string[],
+    status: string,
+    lineStatus: string | null = null,
+  ) {
     (
       mockPrisma.workshopTaskLineItem.findMany as jest.Mock
-    ).mockResolvedValueOnce(addedIds.map((id) => ({ id })));
+    ).mockResolvedValueOnce(
+      addedIds.map((id) => ({ id, part_execution_status: lineStatus })),
+    );
     (
       mockPrisma.workshopEstimateVersion.findFirst as jest.Mock
     ).mockResolvedValueOnce({
@@ -101,7 +112,7 @@ describe('findLatestMechanicFinding', () => {
           workshop_task_id: TASK_ID,
           createdAt: { gt: sentAt },
         },
-        select: { id: true },
+        select: { id: true, part_execution_status: true },
       });
       expect(mockPrisma.workshopEstimateVersion.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -112,14 +123,25 @@ describe('findLatestMechanicFinding', () => {
   );
 
   it.each([
-    ['the added line is not in the approved version', ['line-2'], 'APPROVED'],
-    ['the newest decision is a decline', ['line-1'], 'DECLINED'],
-  ])('reports no customer approval when %s', async (_name, ids, status) => {
-    givenFinding(AgentProposalStatus.EXECUTED, null);
-    givenApproval(ids, status);
+    [
+      'the added line is not in the approved version',
+      ['line-2'],
+      'APPROVED',
+      null,
+    ],
+    ['the newest decision is a decline', ['line-1'], 'DECLINED', null],
+    ['the approved line was cancelled', ['line-1'], 'APPROVED', 'CANCELLED'],
+  ])(
+    'reports no customer approval when %s',
+    async (_name, ids, status, lineStatus) => {
+      givenFinding(AgentProposalStatus.EXECUTED, null);
+      givenApproval(ids, status, lineStatus);
 
-    await expect(latest()).resolves.toMatchObject({ customerApproved: false });
-  });
+      await expect(latest()).resolves.toMatchObject({
+        customerApproved: false,
+      });
+    },
+  );
 
   it('reports no customer approval without a line added after the finding', async () => {
     givenFinding(AgentProposalStatus.EXECUTED, null);
