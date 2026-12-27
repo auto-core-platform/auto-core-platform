@@ -5,7 +5,6 @@ import {
   useGermanExports,
   useResendClosing,
   type GermanClosingTransfer,
-  type GermanExportFile,
 } from '@/api/cash-register-exports'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -40,10 +39,6 @@ function RefusedClosing({ siteId, closing }: { siteId: string; closing: GermanCl
   )
 }
 
-/** Automatic files (month, end of a TSE) that could not be archived. */
-const failedArchives = (files: GermanExportFile[]) =>
-  files.filter((file) => file.month !== null && file.state !== 'READY' && file.failure)
-
 /** What has not reached the export service or the archive yet; nothing while all is well. */
 export function GermanExportWarnings({ siteId }: { siteId: string }) {
   const { t } = useTranslation('settings')
@@ -51,7 +46,8 @@ export function GermanExportWarnings({ siteId }: { siteId: string }) {
   if (!data) return null
   const refused = data.closings.filter((closing) => closing.state === 'ERROR')
   const stuck = data.closings.filter((closing) => closing.state !== 'ERROR' && closing.error)
-  const archives = failedArchives(data.files)
+  // Automatic files (month, end of a TSE) that could not be archived, however old.
+  const archives = data.failedFiles
   if (refused.length + stuck.length + archives.length === 0) return null
   return (
     <ul role="alert" className="space-y-2 rounded-lg border border-destructive p-4 text-sm">

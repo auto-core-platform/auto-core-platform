@@ -5,6 +5,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Query,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../../../permissions/permission.guard.js';
 import {
+  GermanExportListQueryDto,
   GermanExportOverviewDto,
   GermanExportPeriodDto,
 } from './german-export.dto.js';
@@ -33,8 +35,11 @@ export class GermanExportController {
       'Germany: export files and untransferred closings of a site (OWNER/ADMIN/ACCOUNTING)',
   })
   @ApiOkResponse({ type: GermanExportOverviewDto })
-  list(@Param('siteId') siteId: string) {
-    return this.service.overview(siteId);
+  list(
+    @Param('siteId') siteId: string,
+    @Query() query: GermanExportListQueryDto,
+  ) {
+    return this.service.overview(siteId, query.cursor);
   }
 
   @Post()

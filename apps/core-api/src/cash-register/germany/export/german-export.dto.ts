@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsISO8601, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsISO8601, IsOptional, IsUUID, Matches } from 'class-validator';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -13,6 +13,13 @@ export class GermanExportPeriodDto {
   @Matches(DAY)
   @IsISO8601({ strict: true })
   to!: string;
+}
+
+export class GermanExportListQueryDto {
+  @ApiPropertyOptional({ description: 'Last file of the page before.' })
+  @IsOptional()
+  @IsUUID('4')
+  cursor?: string;
 }
 
 export class GermanClosingTransferDto {
@@ -90,6 +97,15 @@ export class GermanExportOverviewDto {
   })
   closings!: GermanClosingTransferDto[];
 
-  @ApiProperty({ type: [GermanArchiveDto] })
+  @ApiProperty({ type: [GermanArchiveDto], description: 'Newest first.' })
   files!: GermanArchiveDto[];
+
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor!: string | null;
+
+  @ApiProperty({
+    type: [GermanArchiveDto],
+    description: 'Every automatic archive that failed, however old.',
+  })
+  failedFiles!: GermanArchiveDto[];
 }

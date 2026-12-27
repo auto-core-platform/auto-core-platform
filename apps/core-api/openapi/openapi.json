@@ -46841,6 +46841,15 @@
         "operationId": "GermanExportController_list",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Last file of the page before.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "siteId",
             "required": true,
             "in": "path",
@@ -116637,6 +116646,18 @@
             }
           },
           "files": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GermanArchiveDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "failedFiles": {
+            "description": "Every automatic archive that failed, however old.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GermanArchiveDto"
@@ -116645,7 +116666,9 @@
         },
         "required": [
           "closings",
-          "files"
+          "files",
+          "nextCursor",
+          "failedFiles"
         ]
       },
       "GermanExportPeriodDto": {

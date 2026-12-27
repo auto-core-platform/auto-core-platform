@@ -2,7 +2,10 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { RksvMode, TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
 import { GermanExportJob } from '../src/cash-register/germany/export/german-export.job.js';
-import { germanDay } from '../src/cash-register/germany/export/german-archive.periods.js';
+import {
+  germanDay,
+  providerDataFrom,
+} from '../src/cash-register/germany/export/german-archive.periods.js';
 import { RequestContextService } from '../src/common/services/request-context.service.js';
 import {
   setupAccountingInvoiceSuite,
@@ -30,6 +33,8 @@ type Overview = {
     failure: string | null;
     checksum: string | null;
   }[];
+  nextCursor: string | null;
+  failedFiles: { id: string }[];
 };
 
 /** AUT-4495: DSFinV-K and TSE export, archive (spec acceptance cases 17, 18 and 26). */
@@ -164,7 +169,12 @@ describe('German register export (e2e)', () => {
   });
 
   it('WHEN nothing was closed yet THEN the overview is empty', async () => {
-    expect(await overview()).toEqual({ closings: [], files: [] });
+    expect(await overview()).toEqual({
+      closings: [],
+      files: [],
+      nextCursor: null,
+      failedFiles: [],
+    });
   });
 
   it('case 17: WHEN the transfer of a closing fails THEN the register works on, the state is visible and the transfer is repeated', async () => {
@@ -359,5 +369,102 @@ describe('German register export (e2e)', () => {
         data: { sha256: 'changed' },
       }),
     ).rejects.toThrow(/never changes/);
+  });
+
+  it('WHEN the period starts before the retention of the provider THEN 400', async () => {
+    const dayBefore = new Date(
+      Date.parse(providerDataFrom(today)) - 86_400_000,
+    )
+      .toISOString()
+      .slice(0, 10);
+    await post('/cash-register-exports', {
+      from: dayBefore,
+      to: today,
+    }).expect(400);
+  });
+
+  it('WHEN a closing of the period is not transferred THEN the DSFinV-K file waits for it', async () => {
+    await pay();
+    tse.dsfinvk.state.closingError = 'Unknown vat_definition_export_id';
+    const closing = await closeDay();
+    await runJob();
+    await runJob();
+
+    const created = await post('/cash-register-exports', {
+      from: today,
+      to: today,
+    }).expect(200);
+    const { id } = (created.body as Overview).files
+      .slice(0, 2)
+      .find((file) => file.kind === 'DSFINVK')!;
+    const file = async () =>
+      (await overview()).files.find((row) => row.id === id)!;
+    await completeExports();
+    await runJob();
+    expect(await file()).toMatchObject({
+      state: 'REQUESTED',
+      failure: 'CLOSINGS_NOT_TRANSFERRED',
+    });
+
+    tse.dsfinvk.state.closingError = null;
+    await post(
+      `/cash-register-exports/closings/${closing.id}/resend`,
+      {},
+    ).expect(200);
+    tse.dsfinvk.completeClosings();
+    await runJob();
+    // The provider prepares the file now: the failure is gone.
+    expect(await file()).toMatchObject({ state: 'REQUESTED', failure: null });
+    await completeExports();
+    await runJob();
+    expect(await file()).toMatchObject({ state: 'READY', failure: null });
+  });
+
+  it('WHEN there are more files than one page THEN older ones are reached and an old failure stays listed', async () => {
+    const existing =
+      await suite.tenantPrisma.germanRegisterArchive.findFirstOrThrow({
+        where: { ...tenantWhere(), kind: 'DSFINVK' },
+      });
+    const base = {
+      ...tenantWhere(),
+      legal_entity_id: existing.legal_entity_id,
+      kind: 'DSFINVK' as const,
+    };
+    await suite.tenantPrisma.germanRegisterArchive.createMany({
+      data: [
+        ...Array.from({ length: 25 }, () => ({
+          ...base,
+          scope: existing.scope,
+          state: 'FAILED' as const,
+        })),
+        {
+          ...base,
+          scope: 'old-archive',
+          month: '2000-01',
+          failure: 'UNAVAILABLE',
+          createdAt: new Date(0),
+        },
+      ],
+    });
+    const total = await suite.tenantPrisma.germanRegisterArchive.count({
+      where: tenantWhere(),
+    });
+
+    const first = await overview();
+    expect(first.files).toHaveLength(20);
+    const old = first.failedFiles.map((file) => file.id);
+    expect(old).toHaveLength(1);
+    const seen = first.files.map((file) => file.id);
+    let cursor = first.nextCursor;
+    while (cursor) {
+      const page = (
+        await get(`/cash-register-exports?cursor=${cursor}`).expect(200)
+      ).body as Overview;
+      seen.push(...page.files.map((file) => file.id));
+      cursor = page.nextCursor;
+    }
+    expect(new Set(seen).size).toBe(total);
+    expect(seen).toContain(old[0]);
+    expect(first.files.map((file) => file.id)).not.toContain(old[0]);
   });
 });

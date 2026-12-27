@@ -19,6 +19,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
 import { viennaToday } from '@/lib/remaining-days'
 
+import { defaultExportFrom, providerDataFrom } from './provider-retention'
+
 /** '2027-01' as '01.2027'. */
 const monthLabel = (month: string) => month.split('-').reverse().join('.')
 
@@ -67,19 +69,27 @@ function FileRow({ siteId, file }: { siteId: string; file: GermanExportFile }) {
   )
 }
 
-function periodProblem(from: string, to: string): 'missing' | 'order' | null {
+function periodProblem(from: string, to: string, oldest: string): 'missing' | 'order' | 'tooOld' | null {
   if (!from || !to) return 'missing'
-  return from > to ? 'order' : null
+  if (from > to) return 'order'
+  return from < oldest ? 'tooOld' : null
 }
 
 function PeriodForm({ siteId }: { siteId: string }) {
   const { t } = useTranslation('settings')
   const today = viennaToday()
-  const [from, setFrom] = React.useState(`${today.slice(0, 4)}-01-01`)
+  const [from, setFrom] = React.useState(() => defaultExportFrom(today))
   const [to, setTo] = React.useState(today)
   const create = useCreateGermanExport(siteId)
   const id = React.useId()
-  const problem = periodProblem(from, to)
+  const oldest = providerDataFrom(today)
+  const problem = periodProblem(from, to, oldest)
+  const reason = () => {
+    if (!problem) return null
+    return problem === 'tooOld'
+      ? t('cashRegisters.taxExport.tooOld', { date: formatDate(oldest) })
+      : t(`cashRegisters.export.${problem}`)
+  }
   const run = () =>
     create.mutate(
       { from, to },
@@ -109,7 +119,7 @@ function PeriodForm({ siteId }: { siteId: string }) {
         >
           {t('cashRegisters.taxExport.create')}
         </Button>
-        <DisabledReason id={`${id}-reason`} reason={problem ? t(`cashRegisters.export.${problem}`) : null} />
+        <DisabledReason id={`${id}-reason`} reason={reason()} />
       </div>
     </div>
   )
@@ -117,7 +127,7 @@ function PeriodForm({ siteId }: { siteId: string }) {
 
 function Files({ siteId, open }: { siteId: string; open: boolean }) {
   const { t } = useTranslation('settings')
-  const { data, error } = useGermanExports(siteId, open)
+  const { data, error, hasNextPage, isFetchingNextPage, fetchNextPage } = useGermanExports(siteId, open)
   if (!data) {
     return error ? (
       <p role="alert" className="text-destructive">{getErrorMessage(error, t('cashRegisters.taxExport.loadFailed'))}</p>
@@ -125,11 +135,25 @@ function Files({ siteId, open }: { siteId: string; open: boolean }) {
   }
   if (data.files.length === 0) return <p className="text-muted-foreground">{t('cashRegisters.taxExport.empty')}</p>
   return (
-    <ul className="space-y-2">
-      {data.files.map((file) => (
-        <FileRow key={file.id} siteId={siteId} file={file} />
-      ))}
-    </ul>
+    <div className="space-y-2">
+      <ul className="space-y-2">
+        {data.files.map((file) => (
+          <FileRow key={file.id} siteId={siteId} file={file} />
+        ))}
+      </ul>
+      {hasNextPage ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-full"
+          data-action-exempt="ui-state"
+          disabled={isFetchingNextPage}
+          onClick={() => void fetchNextPage()}
+        >
+          {t('cashRegisters.taxExport.more')}
+        </Button>
+      ) : null}
+    </div>
   )
 }
 

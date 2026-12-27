@@ -42,6 +42,7 @@ import {
   LAST_WAITING_DAY,
   monthBefore,
   monthDays,
+  providerDataFrom,
 } from './german-archive.periods.js';
 
 export type ArchiveFailure =
@@ -180,6 +181,10 @@ export class GermanArchiveService {
       },
     });
     if (waiting > 0) throw closingsNotTransferred();
+    // Older months are in the monthly archives; the provider no longer has them.
+    const today = germanDay(new Date());
+    const since = germanDay(first.period_end);
+    const oldest = providerDataFrom(today);
     const key = {
       tenant_id: tenantId,
       kind: GermanArchiveKind.DSFINVK,
@@ -190,8 +195,8 @@ export class GermanArchiveService {
       data: {
         ...key,
         legal_entity_id: register.legal_entity_id,
-        from_day: germanDay(first.period_end),
-        to_day: germanDay(new Date()),
+        from_day: since > oldest ? since : oldest,
+        to_day: today,
       },
       skipDuplicates: true,
     });
@@ -330,7 +335,7 @@ export class GermanArchiveService {
   private async advanceRow(row: GermanRegisterArchive): Promise<void> {
     let answer: Answer;
     try {
-      if (row.kind === GermanArchiveKind.DSFINVK && row.month) {
+      if (row.kind === GermanArchiveKind.DSFINVK) {
         if (await this.waitsForClosings(row)) return;
       }
       const exportId = await this.exportId(row);
@@ -345,7 +350,13 @@ export class GermanArchiveService {
       });
       return;
     }
-    if (!answer) return;
+    if (!answer) {
+      // The provider answers again and is preparing the file: an earlier failure is over.
+      if (row.failure) {
+        await this.update(row, { failure: null, failed_at: null });
+      }
+      return;
+    }
     if ('failed' in answer) {
       // A monthly archive is asked for again under a new id; a user asks again themselves.
       await this.update(row, {
@@ -367,7 +378,7 @@ export class GermanArchiveService {
     });
   }
 
-  /** An automatic file is complete only with every closing of its period. */
+  /** A DSFinV-K file is complete only with every closing of its period. */
   private async waitsForClosings(row: GermanRegisterArchive): Promise<boolean> {
     const waiting = await this.prisma.cashClosing.findFirst({
       where: {

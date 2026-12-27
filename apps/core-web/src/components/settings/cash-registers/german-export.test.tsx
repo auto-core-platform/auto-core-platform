@@ -7,10 +7,11 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 
 import { GermanExportDialog } from './german-export-dialog'
 import { GermanExportWarnings } from './german-export-warnings'
+import { defaultExportFrom, providerDataFrom } from './provider-retention'
 import { openDeadline, reportDeadline } from './tax-report-deadline'
 
 const state = vi.hoisted(() => ({
-  query: {} as { data?: unknown; error?: Error },
+  query: {} as { data?: unknown; error?: Error; hasNextPage?: boolean; fetchNextPage?: () => void },
   create: vi.fn(),
   resend: vi.fn(),
   download: vi.fn(),
@@ -55,8 +56,10 @@ const closing = (over: object) => ({
   error: 'Unbekannter Steuerschlüssel',
   ...over,
 })
-const answer = (data: { files?: object[]; closings?: object[] } = {}) => {
-  state.query = { data: { files: data.files ?? [], closings: data.closings ?? [] } }
+const answer = (data: { files?: object[]; closings?: object[]; failedFiles?: object[] } = {}) => {
+  state.query = {
+    data: { files: data.files ?? [], closings: data.closings ?? [], failedFiles: data.failedFiles ?? [] },
+  }
 }
 const open = () => {
   render(<GermanExportDialog siteId="site-1" />)
@@ -82,7 +85,7 @@ describe('German audit export (AUT-4495)', () => {
     fireEvent.click(dialog.getByRole('button', { name: t.create }))
 
     expect(state.create).toHaveBeenCalledWith(
-      { from: expect.stringMatching(/^\d{4}-01-01$/), to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+      { from: expect.stringMatching(/^\d{4}-\d{2}-01$/), to: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
       expect.anything(),
     )
   })
@@ -100,7 +103,8 @@ describe('German audit export (AUT-4495)', () => {
   })
 
   it('shows why a monthly archive failed', () => {
-    answer({ files: [file({ month: '2027-01', state: 'REQUESTED', failure: 'UNAVAILABLE' })] })
+    // Not among the listed files: an old failure is still shown.
+    answer({ failedFiles: [file({ month: '2027-01', state: 'REQUESTED', failure: 'UNAVAILABLE' })] })
     render(<GermanExportWarnings siteId="site-1" />)
 
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -131,6 +135,28 @@ describe('German audit export (AUT-4495)', () => {
     answer({ closings: [closing({ state: 'SENT', error: null })], files: [file({ month: '2027-01' })] })
     render(<GermanExportWarnings siteId="site-1" />)
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('loads older files on request', () => {
+    answer({ files: [file({})] })
+    const fetchNextPage = vi.fn()
+    state.query = { ...state.query, hasNextPage: true, fetchNextPage }
+    const dialog = open()
+
+    fireEvent.click(dialog.getByRole('button', { name: t.more }))
+
+    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a period that the provider no longer holds and says where the older data is', () => {
+    const dialog = open()
+    const from = dialog.getByLabelText(deSettings.cashRegisters.export.from)
+
+    fireEvent.change(from, { target: { value: '01.01.2000' } })
+    fireEvent.blur(from)
+
+    expect(dialog.getByRole('button', { name: t.create })).toBeDisabled()
+    expect(dialog.getByText(new RegExp(t.tooOld.split('{{date}}')[1].trim().slice(2)))).toBeInTheDocument()
   })
 
   it('shows that the list could not be loaded', () => {
@@ -165,5 +191,14 @@ describe('one-month period of § 146a (4) AO (AUT-4495)', () => {
     expect(openDeadline(report, '2027-03-05')).toBe('2027-04-01')
     expect(openDeadline(report, '2027-04-02')).toBe('2027-04-20')
     expect(openDeadline(report, '2027-04-21')).toBeNull()
+  })
+})
+
+describe('three months of the provider (AUT-4495)', () => {
+  it('starts three months back, on the last day of a shorter month, and proposes a day inside', () => {
+    expect(providerDataFrom('2027-05-31')).toBe('2027-02-28')
+    expect(providerDataFrom('2027-02-15')).toBe('2026-11-15')
+    expect(defaultExportFrom('2027-02-15')).toBe('2026-12-01')
+    expect(defaultExportFrom('2027-05-31')).toBe('2027-03-01')
   })
 })

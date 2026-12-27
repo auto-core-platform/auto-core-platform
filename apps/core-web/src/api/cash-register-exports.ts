@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { fetchWithAuth } from './client'
 import { triggerBlobDownload } from '@/lib/download'
@@ -25,18 +25,36 @@ async function post(url: string, body: unknown, failed: string): Promise<GermanE
   return response.json()
 }
 
+/** The first page as the answer of a change: older pages are loaded again on request. */
+const firstPage = (overview: GermanExportOverview): InfiniteData<GermanExportOverview, string> => ({
+  pages: [overview],
+  pageParams: [''],
+})
+
+/** Closings and failures come with the first page; the files of all loaded pages are one list. */
+const joined = ({ pages }: InfiniteData<GermanExportOverview, string>): GermanExportOverview => ({
+  ...pages[0],
+  files: pages.flatMap((page) => page.files),
+})
+
 /** Germany: export files and closings the export service does not have yet (AUT-4495). */
 export function useGermanExports(siteId: string, enabled: boolean) {
-  return useQuery<GermanExportOverview>({
+  return useInfiniteQuery({
     queryKey: key(siteId),
     enabled,
-    queryFn: async () => {
-      const response = await fetchWithAuth(path(siteId))
+    initialPageParam: '',
+    queryFn: async ({ pageParam }): Promise<GermanExportOverview> => {
+      const query = pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : ''
+      const response = await fetchWithAuth(`${path(siteId)}${query}`)
       if (!response.ok) await throwHttpError(response, i18n.t('settings:cashRegisters.taxExport.loadFailed'))
       return response.json()
     },
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    select: joined,
     refetchInterval: (query) =>
-      query.state.data?.files.some((file) => file.state === 'REQUESTED' && !file.failure) ? PREPARING_REFRESH_MS : false,
+      query.state.data?.pages.some((page) => page.files.some((file) => file.state === 'REQUESTED' && !file.failure))
+        ? PREPARING_REFRESH_MS
+        : false,
   })
 }
 
@@ -46,7 +64,7 @@ export function useCreateGermanExport(siteId: string) {
     mutationKey: ['cash-register-exports', 'create'],
     mutationFn: (period: { from: string; to: string }) =>
       post(path(siteId), period, i18n.t('settings:cashRegisters.taxExport.createFailed')),
-    onSuccess: (overview) => queryClient.setQueryData(key(siteId), overview),
+    onSuccess: (overview) => queryClient.setQueryData(key(siteId), firstPage(overview)),
   })
 }
 
@@ -56,7 +74,7 @@ export function useResendClosing(siteId: string) {
     mutationKey: ['cash-register-exports', 'resend'],
     mutationFn: (closingId: string) =>
       post(`${path(siteId)}/closings/${closingId}/resend`, {}, i18n.t('settings:cashRegisters.taxExport.resendFailed')),
-    onSuccess: (overview) => queryClient.setQueryData(key(siteId), overview),
+    onSuccess: (overview) => queryClient.setQueryData(key(siteId), firstPage(overview)),
   })
 }
 

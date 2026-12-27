@@ -65,16 +65,24 @@ const cut = (value: string, length: number) => value.slice(0, length);
 
 type Line = PayloadMovement['lines'][number];
 
-/** Gross, net and VAT per VAT key; the VAT is taken out of the gross amount. */
+/** The VAT is taken out of the gross amount of one line. */
+function vatCents(line: Line): number {
+  const rate = line.vat_rate
+    ? Number(line.vat_rate.toString())
+    : (RATE_OF_KEY[line.vat_key] ?? 0);
+  return Math.round((cents(line.amount) * rate) / (100 + rate));
+}
+
+/**
+ * Gross, net and VAT per VAT key. VAT is rounded per line and then added up, so transactions and
+ * closing totals agree to the cent.
+ */
 function amountsPerVatId(lines: Line[]) {
   const keys = [...new Set(lines.map((line) => line.vat_key))].sort();
   return keys.map((key) => {
     const rows = lines.filter((line) => line.vat_key === key);
-    const rate = rows[0].vat_rate
-      ? Number(rows[0].vat_rate.toString())
-      : (RATE_OF_KEY[key] ?? 0);
     const gross = sum(rows);
-    const vat = Math.round((gross * rate) / (100 + rate));
+    const vat = rows.reduce((total, row) => total + vatCents(row), 0);
     return {
       incl_vat: euros(gross),
       excl_vat: euros(gross - vat),

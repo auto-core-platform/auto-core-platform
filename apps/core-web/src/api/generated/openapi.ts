@@ -36654,7 +36654,11 @@ export interface components {
         GermanExportOverviewDto: {
             /** @description Closings of the site that are not COMPLETED yet. */
             closings: components["schemas"]["GermanClosingTransferDto"][];
+            /** @description Newest first. */
             files: components["schemas"]["GermanArchiveDto"][];
+            nextCursor: string | null;
+            /** @description Every automatic archive that failed, however old. */
+            failedFiles: components["schemas"]["GermanArchiveDto"][];
         };
         GermanExportPeriodDto: {
             /** @example 2027-01-01 */
@@ -65828,7 +65832,10 @@ export interface operations {
     };
     GermanExportController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Last file of the page before. */
+                cursor?: string;
+            };
             header?: never;
             path: {
                 siteId: string;

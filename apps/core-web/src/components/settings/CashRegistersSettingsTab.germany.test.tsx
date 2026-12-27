@@ -37,7 +37,7 @@ vi.mock('@/api/cash-registers', () => ({
   useSetCashLimits: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('@/api/cash-register-exports', () => ({
-  useGermanExports: () => ({ data: { files: [], closings: [] } }),
+  useGermanExports: () => ({ data: { files: [], closings: [], failedFiles: [] } }),
   useCreateGermanExport: () => ({ mutate: vi.fn(), isPending: false }),
   useResendClosing: () => ({ mutate: vi.fn(), isPending: false }),
   useDownloadGermanExport: () => ({ mutate: vi.fn(), isPending: false }),

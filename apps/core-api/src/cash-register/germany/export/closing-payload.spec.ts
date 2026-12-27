@@ -109,6 +109,41 @@ describe('closingPayload', () => {
     expect(expense.data.lines[0].business_case.type).toBe('Auszahlung');
   });
 
+  it('WHEN two expenses carry 19 % THEN the closing totals are the sum of the transactions', () => {
+    const expense = (number: number) =>
+      movement(number, {
+        lines: [
+          {
+            business_case: 'AUSZAHLUNG',
+            vat_key: 1,
+            vat_rate: '19.00',
+            amount: '-10.00',
+            invoice: null,
+            credit_note: null,
+            old_document_number: null,
+            old_document_date: null,
+          },
+        ],
+        tenders: [{ kind: 'CASH', amount: '-10.00' }],
+      });
+    const payload = build([expense(1), expense(2)]);
+    const perTransaction = {
+      incl_vat: -10,
+      excl_vat: -8.4,
+      vat: -1.6,
+      vat_definition_export_id: 1,
+    };
+
+    for (const row of payload.transactions) {
+      expect(row.data.amounts_per_vat_id).toEqual([perTransaction]);
+    }
+    expect(
+      payload.cash_statement.business_cases[0].amounts_per_vat_id,
+    ).toEqual([
+      { incl_vat: -20, excl_vat: -16.8, vat: -3.2, vat_definition_export_id: 1 },
+    ]);
+  });
+
   it('WHEN a payment is corrected THEN it is a Storno that refers to the original', () => {
     const [correction] = build([
       movement(5, {

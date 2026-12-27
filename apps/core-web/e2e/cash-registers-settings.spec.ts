@@ -110,6 +110,8 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       route.fulfill({
         json: {
           closings: [],
+          failedFiles: [],
+          nextCursor: null,
           files: [
             { ...file, id: 'file-1', kind: 'DSFINVK', state: 'READY', checksum: 'ab'.repeat(32) },
             { ...file, id: 'file-2', kind: 'TSE', state: 'REQUESTED', checksum: null },
