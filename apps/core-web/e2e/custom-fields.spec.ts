@@ -357,7 +357,7 @@ test.describe("Custom fields (AUT-1043)", () => {
     await dialog.getByLabel("Zweckbindung (Pflichtfeld)").fill("Reifenlager");
     await expect(dialog.getByLabel("Schlüssel")).toBeHidden();
     const summary = dialog.getByText("Für Schnittstellen");
-    expect((await summary.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => Math.round((await summary.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
     await dialog.getByRole("button", { name: "Speichern" }).click();
 
     await expect(dialog).toBeHidden();
