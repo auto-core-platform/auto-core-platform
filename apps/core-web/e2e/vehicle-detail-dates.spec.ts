@@ -76,22 +76,78 @@ test.describe('AUT-1759: Fahrzeugdetail Datumsformat', () => {
     expect(errors).toEqual([])
   })
 
-  test('WHEN the Erstzulassung is edited THEN the input holds the ISO date, the PATCH is ISO and the display is TT.MM.JJJJ', async ({ page }, testInfo) => {
+  test('WHEN the Erstzulassung is edited THEN the input shows TT.MM.JJJJ, the PATCH is ISO and the display is TT.MM.JJJJ', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     const patches: Array<Record<string, unknown>> = []
     await openVehicle(page, patches)
 
     await page.getByRole('button', { name: '10.04.2021', exact: true }).click()
     const input = page.getByRole('textbox', { name: 'Erstzulassung' })
-    await expect(input).toHaveValue('2021-04-10')
-    await testInfo.attach('aut-1759-erstzulassung-edit-iso-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
+    await expect(input).toHaveValue('10.04.2021')
+    await testInfo.attach('aut-1759-erstzulassung-edit-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await input.fill('2021-05-11')
+    await input.fill('11.05.2021')
     await input.press('Enter')
     await expect(page.getByRole('button', { name: '11.05.2021', exact: true })).toBeVisible()
     expect(patches).toEqual([{ first_registration_date: '2021-05-11' }])
     await page.getByRole('button', { name: '11.05.2021', exact: true }).scrollIntoViewIfNeeded()
     await testInfo.attach('aut-1759-erstzulassung-saved-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
+  })
+})
+
+test.describe('AUT-3645: Erstzulassung per Kalender', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN a day is picked in the calendar and the field is left THEN that day is saved', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const patches: Array<Record<string, unknown>> = []
+    await openVehicle(page, patches)
+
+    await page.getByRole('button', { name: '10.04.2021', exact: true }).click()
+    await page.getByRole('button', { name: 'Kalender öffnen: Erstzulassung' }).click()
+    await page.getByRole('grid').getByRole('button', { name: /15\. April 2021/ }).click()
+    await expect(page.getByRole('textbox', { name: 'Erstzulassung' })).toHaveValue('15.04.2021')
+    await page.getByRole('heading', { level: 1 }).click()
+
+    const saved = page.getByRole('button', { name: '15.04.2021', exact: true })
+    await expect(saved).toBeVisible()
+    expect(patches).toEqual([{ first_registration_date: '2021-04-15' }])
+    await saved.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-3645-erstzulassung-calendar-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('AUT-3645: abgelehnte Erstzulassung bleibt am Feld', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN the server refuses the Erstzulassung THEN the field stays open with the text and the reason, without a page error', async ({ page }, testInfo) => {
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    await openVehicle(page, [])
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}`), (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback()
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ statusCode: 400, code: 'VEHICLE_FIRST_REGISTRATION_DATE_FUTURE' }),
+      })
+    })
+
+    await page.getByRole('button', { name: '10.04.2021', exact: true }).click()
+    const input = page.getByRole('textbox', { name: 'Erstzulassung' })
+    await input.fill('1.5.2090')
+    await input.press('Enter')
+
+    const reason = page.getByRole('alert').filter({ hasText: 'liegt in der Zukunft' })
+    await expect(reason).toBeVisible()
+    await expect(input).toHaveValue('01.05.2090')
+    await expect(input).toBeInViewport({ ratio: 1 })
+    expect(await input.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await input.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('aut-3645-erstzulassung-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(pageErrors).toEqual([])
   })
 })

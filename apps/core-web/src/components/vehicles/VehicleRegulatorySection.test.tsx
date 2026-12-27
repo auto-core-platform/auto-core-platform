@@ -119,4 +119,40 @@ describe('VehicleRegulatorySection', () => {
 
     expect(renderInlineField).toHaveBeenCalledTimes(5)
   })
+
+  it('WHEN emission fields are empty and collapseEmpty is set THEN they appear only after the toggle', () => {
+    render(
+      <VehicleRegulatorySection
+        mode="inline"
+        collapseEmpty
+        values={{ ...emptyValues, emission_class: 'Euro 6d' }}
+        onChange={vi.fn()}
+        renderInlineField={(field, label) => <div key={field}>{label}</div>}
+      />,
+    )
+
+    expect(screen.getByText(german(VEHICLE_REGULATORY_FIELDS.emissionClass))).toBeInTheDocument()
+    expect(screen.getByText(german(VEHICLE_REGULATORY_FIELDS.firstRegistrationDate))).toBeInTheDocument()
+    expect(screen.queryByText(german(VEHICLE_REGULATORY_FIELDS.co2Wltp))).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '3 leere Felder anzeigen' }))
+
+    expect(screen.getByText(german(VEHICLE_REGULATORY_FIELDS.co2Wltp))).toBeInTheDocument()
+    expect(screen.getByText(german(VEHICLE_REGULATORY_FIELDS.co2Nedc))).toBeInTheDocument()
+    expect(screen.getByText(german(VEHICLE_REGULATORY_FIELDS.typenscheinNo))).toBeInTheDocument()
+  })
+
+  it('WHEN all emission fields are filled THEN there is no toggle', () => {
+    render(
+      <VehicleRegulatorySection
+        mode="inline"
+        collapseEmpty
+        values={{ ...emptyValues, co2_wltp_g_km: 0, co2_nedc_g_km: 110, typenschein_no: 'TS-1', emission_class: 'Euro 6d' }}
+        onChange={vi.fn()}
+        renderInlineField={(field, label) => <div key={field}>{label}</div>}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: /anzeigen/ })).not.toBeInTheDocument()
+  })
 })

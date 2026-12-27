@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 
 import { ValueOrDash } from '@/components/ui/empty-value'
+import { VehicleMileageSummary } from '@/components/vehicles/VehicleMileageSummary'
 import type { Vehicle } from '@/api/types'
 import type { VehicleListRow } from '@/features/actions/vehicle-row-actions'
 
@@ -33,6 +34,10 @@ export function VehiclePeekContent({
       <div>
         <dt className="text-muted-foreground">{t('list.columns.plate')}</dt>
         <dd><ValueOrDash value={vehicle.plate} /></dd>
+      </div>
+      <div className="sm:col-span-2">
+        <dt className="text-muted-foreground">{t('detail.mileage.title')}</dt>
+        <dd><VehicleMileageSummary reading={vehicle.mileage_reading} /></dd>
       </div>
       <div className="sm:col-span-2">
         <dt className="text-muted-foreground">{t('list.columns.vin')}</dt>
