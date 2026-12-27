@@ -28999,6 +28999,47 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/undo": {
+      "post": {
+        "operationId": "MechanicController_undoTaskAction",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoTaskActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Undo the last start or completion of a task",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/pause": {
       "post": {
         "operationId": "MechanicController_pauseTask",
@@ -93727,6 +93768,22 @@
         },
         "required": [
           "previousPauseReason"
+        ]
+      },
+      "UndoTaskActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "START",
+              "COMPLETE"
+            ],
+            "description": "The action to take back: START covers a switch, COMPLETE a completion."
+          }
+        },
+        "required": [
+          "action"
         ]
       },
       "PauseTaskDto": {

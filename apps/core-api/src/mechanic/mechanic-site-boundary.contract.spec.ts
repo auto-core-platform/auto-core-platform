@@ -189,6 +189,7 @@ const CALLS: Record<string, (c: MechanicController) => Promise<unknown>> = {
     c.switchTask(TASK_ID, { previousPauseReason: 'BREAK' } as never),
   pauseTask: (c) => c.pauseTask(TASK_ID, { pauseReason: 'BREAK' } as never),
   completeTask: (c) => c.completeTask(TASK_ID),
+  undoTaskAction: (c) => c.undoTaskAction(TASK_ID, { action: 'START' }),
   saveDiagnostics: (c) => c.saveDiagnostics(TASK_ID, {}),
   submitFinding: (c) => c.submitFinding(TASK_ID, {}),
   suggestParts: (c) => c.suggestParts(TASK_ID, 'brake pad'),

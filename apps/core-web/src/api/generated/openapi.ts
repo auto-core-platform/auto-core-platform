@@ -9224,6 +9224,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mechanic/tasks/{taskId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the last start or completion of a task */
+        post: operations["MechanicController_undoTaskAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mechanic/tasks/{taskId}/pause": {
         parameters: {
             query?: never;
@@ -29467,6 +29484,13 @@ export interface components {
              * @enum {string}
              */
             previousPauseReason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "SWITCHED_TO_HIGHER_PRIORITY";
+        };
+        UndoTaskActionDto: {
+            /**
+             * @description The action to take back: START covers a switch, COMPLETE a completion.
+             * @enum {string}
+             */
+            action: "START" | "COMPLETE";
         };
         PauseTaskDto: {
             /**
@@ -55203,6 +55227,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SwitchTaskDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicTaskDetailDto"];
+                };
+            };
+        };
+    };
+    MechanicController_undoTaskAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoTaskActionDto"];
             };
         };
         responses: {
