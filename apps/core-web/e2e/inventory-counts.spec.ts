@@ -10,6 +10,7 @@ import { createMockInventoryCount, createMockInventoryCountLine, createMockInven
 import { inventoryHistoryPage } from './helpers/inventory-history-page'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import type { InventoryCountPostingPreview } from '../src/api/inventory-counts'
 
 // Pages next to the counts that some tests open; a mock in the test wins.
 test.beforeEach(async ({ page }) => {
@@ -59,8 +60,9 @@ type Mock = {
   completeBodies: unknown[]
   blockPost: boolean | string
   forceUncounted: boolean
-  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[] } | 'fail'
+  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[]; blocked?: InventoryCountPostingPreview['blocked']; blockedValue?: string } | 'fail'
   recounts: string[][]
+  postBodies: unknown[]
   cancelBodies: unknown[]
 }
 
@@ -106,6 +108,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     preview: options.preview ?? { positionCount: 2, totalValue: '122', effectiveDate: '2026-12-05', movementsSinceEffectiveDate: 0 },
     recounts: [],
     cancelBodies: [],
+    postBodies: [],
   }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   await ensureDefaultScopeContextHandshake(page)
@@ -130,7 +133,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     }
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
     if (key === `GET /${COUNT_ID}/posting-preview`) {
-      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], alreadyBooked: [], ...mock.preview }))
+      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], alreadyBooked: [], blocked: [], blockedValue: '0', ...mock.preview }))
     }
     if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
     else if (key === `POST /${COUNT_ID}/complete`) {
@@ -158,6 +161,9 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
         return route.fulfill(json({ code: 'INVENTORY_COUNT_POSTING_BELOW_RESERVED', sku: 'FILTER-01', locationCode: 'BIN-A1', blockedLines }, 422))
       }
       mock.count = countIn('POSTED', { postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin' })
+      const body = request.postDataJSON() as { recountLineIds?: string[] } | null
+      mock.postBodies.push(body)
+      if (body?.recountLineIds?.length) return route.fulfill(json({ ...mock.count, recountCount: { id: 'count-2', countNumber: 'IV-2026-0002' } }))
     } else if (key === `POST /${COUNT_ID}/cancel`) {
       const body = request.postDataJSON() as { reason?: string } | null
       mock.cancelBodies.push(body)
@@ -481,6 +487,37 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await page.getByRole('dialog').getByRole('button', { name: T.actions.post, exact: true }).click()
     await expect(page.getByText(DE_STATUS.POSTED, { exact: true }).first()).toBeVisible()
     await expect(page.getByRole('button', { name: T.actions.post, exact: true })).toHaveCount(0)
+  })
+
+  test('AUT-3152: a line below reserved is named with its order before booking and the others are booked at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    const mock = await mockCounts(page, countIn('COMPLETED'), {
+      preview: {
+        positionCount: 1,
+        totalValue: '-5',
+        effectiveDate: '2026-12-05',
+        movementsSinceEffectiveDate: 0,
+        blockedValue: '-92',
+        blocked: [{ lineId: 'count-line-2', sku: 'BRAKE-02', locationCode: 'BIN-B2', reservedQuantity: '4', quantityAfterPosting: '2', orders: [{ kind: 'WORKSHOP', orderId: 'wo-1', orderNumber: 'WO-2026-0070', quantity: '4' }] }],
+      },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+
+    const dialog = page.getByRole('dialog')
+    const panel = dialog.getByTestId('inventory-count-reserved-blocked')
+    await expect(panel).toContainText('BRAKE-02 @ BIN-B2')
+    await expect(panel.getByRole('link', { name: /WO-2026-0070/ })).toHaveAttribute('href', '/workshop/orders/wo-1')
+    expect(await controlsShorterThan44(panel)).toEqual([])
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await attach(page, testInfo, 'inventory-count-post-reserved-blocked-de-375')
+
+    await dialog.getByRole('button', { name: deInventory.inventoryCounts.post.postOthers, exact: true }).click()
+    await expect(page.getByText(/IV-2026-0002/)).toBeVisible()
+    expect(mock.postBodies).toEqual([{ recountLineIds: ['count-line-2'] }])
+    expect(errors).toEqual([])
   })
 
   test('AUT-2113: line and dialog show the same booked value with its source', async ({ page }, testInfo) => {

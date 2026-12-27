@@ -549,7 +549,8 @@
       "sorts": {
         "default": "Standard",
         "value": "Differenzwert"
-      }
+      },
+      "recountSkippedBadge": "Nicht gebucht – Nachzählung"
     },
     "post": {
       "success_one": "{{count}} Korrektur gebucht.",
@@ -572,7 +573,17 @@
       "shortage_other": "Minder ({{count}} Pos.)",
       "topDeviations": "Größte Abweichungen",
       "postingAction": "Wird gebucht…",
-      "postingProgress": "Differenzen werden gebucht…"
+      "postingProgress": "Differenzen werden gebucht…",
+      "reservedBlocked_one": "{{count}} Position unter Reserviert, wird nachgezählt.",
+      "reservedBlocked_other": "{{count}} Positionen unter Reserviert, werden nachgezählt.",
+      "reservedDifference_one": "{{total}} Differenzen, davon {{count}} gesperrt ({{value}}, nicht im Saldo).",
+      "reservedDifference_other": "{{total}} Differenzen, davon {{count}} gesperrt ({{value}}, nicht im Saldo).",
+      "reservedLine": "Reserviert {{reserved}}, nach Buchung {{after}}",
+      "orderWorkshop": "Werkstattauftrag {{number}} ({{quantity}})",
+      "orderSales": "Kundenauftrag {{number}} ({{quantity}})",
+      "postOthers": "Übrige buchen",
+      "recountCreated": "Nachzählung {{number}} angelegt.",
+      "openRecount": "Öffnen"
     },
     "finish": {
       "title": "Zählung fertig melden?",

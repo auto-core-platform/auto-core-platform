@@ -343,3 +343,9 @@ describe('uncountedStagedLines (AUT-3153)', () => {
     expect(uncountedStagedLines(lines).map((l) => l.id)).toEqual(['tote-open'])
   })
 })
+
+describe('lineDifference for lines left out of posting (AUT-3152)', () => {
+  it('shows no difference for a line sent to a recount without a server figure', () => {
+    expect(lineDifference({ countedQty: '2', expectedQtySnapshot: '6', bookingDifference: null, recountRequested: true })).toBeNull()
+  })
+})

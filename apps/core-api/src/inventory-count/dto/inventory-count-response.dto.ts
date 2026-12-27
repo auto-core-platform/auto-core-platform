@@ -157,6 +157,20 @@ export class InventoryCountResponseDto {
   lines!: InventoryCountLineResponseDto[];
 }
 
+export class InventoryCountRecountRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() countNumber!: string;
+}
+
+export class InventoryCountPostResponseDto extends InventoryCountResponseDto {
+  @ApiPropertyOptional({
+    type: () => InventoryCountRecountRefDto,
+    nullable: true,
+    description: 'New count created for the lines posting left out.',
+  })
+  recountCount?: InventoryCountRecountRefDto | null;
+}
+
 export class InventoryCountCursorPageResponseDto {
   @ApiProperty({ type: [InventoryCountResponseDto] })
   data!: InventoryCountResponseDto[];
@@ -188,6 +202,26 @@ export class InventoryCountPostingBlockedLineDto {
   bookedByCountNumber!: string;
 }
 
+export class InventoryCountBlockingOrderDto {
+  @ApiProperty({ enum: ['WORKSHOP', 'SALES'] }) kind!: 'WORKSHOP' | 'SALES';
+  @ApiProperty() orderId!: string;
+  @ApiProperty() orderNumber!: string;
+  @ApiProperty({ description: 'Quantity this order holds in the bin.' })
+  quantity!: string;
+}
+
+export class InventoryCountReservedBlockedLineDto {
+  @ApiProperty() lineId!: string;
+  @ApiProperty() sku!: string;
+  @ApiProperty() locationCode!: string;
+  @ApiProperty({ description: 'Reserved plus staged quantity of the bin.' })
+  reservedQuantity!: string;
+  @ApiProperty({ description: 'Stock the bin would have after posting.' })
+  quantityAfterPosting!: string;
+  @ApiProperty({ type: () => [InventoryCountBlockingOrderDto] })
+  orders!: InventoryCountBlockingOrderDto[];
+}
+
 export class InventoryCountPostingPreviewDto {
   @ApiProperty({ description: 'Lines posting would book an adjustment for.' })
   positionCount!: number;
@@ -216,6 +250,16 @@ export class InventoryCountPostingPreviewDto {
       'Lines another stocktake already booked after they were counted; posting is refused until they are counted again.',
   })
   alreadyBooked!: InventoryCountPostingBlockedLineDto[];
+  @ApiProperty({
+    type: () => [InventoryCountReservedBlockedLineDto],
+    description:
+      'Lines whose shortage would fall below reserved; they are not part of the counts and values above.',
+  })
+  blocked!: InventoryCountReservedBlockedLineDto[];
+  @ApiProperty({
+    description: 'Value of the differences of the blocked lines.',
+  })
+  blockedValue!: string;
   @ApiProperty({
     type: () => [InventoryCountPostingDeviationDto],
     description: 'Up to five lines with the largest absolute value.',

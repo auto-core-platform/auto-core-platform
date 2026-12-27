@@ -348,7 +348,7 @@ function LineCard({ line, actions, valued, active, onEntered, selection }: { lin
       ) : null}
       {line.recountRequested ? (
         <p className="text-sm font-medium text-warning" data-testid="inventory-count-recount-badge">
-          {t('inventoryCounts.detail.recountBadge')}
+          {t(actions.count.status === 'POSTED' ? 'inventoryCounts.detail.recountSkippedBadge' : 'inventoryCounts.detail.recountBadge')}
         </p>
       ) : null}
       <ImplausibleNotice implausible={line.implausible} canEnter={actions.canEnter} />

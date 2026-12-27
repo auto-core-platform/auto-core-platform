@@ -32453,6 +32453,24 @@ export interface components {
             /** @description Other stocktake that already booked this bin. */
             bookedByCountNumber: string;
         };
+        InventoryCountBlockingOrderDto: {
+            /** @enum {string} */
+            kind: "WORKSHOP" | "SALES";
+            orderId: string;
+            orderNumber: string;
+            /** @description Quantity this order holds in the bin. */
+            quantity: string;
+        };
+        InventoryCountReservedBlockedLineDto: {
+            lineId: string;
+            sku: string;
+            locationCode: string;
+            /** @description Reserved plus staged quantity of the bin. */
+            reservedQuantity: string;
+            /** @description Stock the bin would have after posting. */
+            quantityAfterPosting: string;
+            orders: components["schemas"]["InventoryCountBlockingOrderDto"][];
+        };
         InventoryCountPostingDeviationDto: {
             /** @description Count line the posting books a difference for. */
             lineId: string;
@@ -32480,8 +32498,53 @@ export interface components {
             shortageValue: string;
             /** @description Lines another stocktake already booked after they were counted; posting is refused until they are counted again. */
             alreadyBooked: components["schemas"]["InventoryCountPostingBlockedLineDto"][];
+            /** @description Lines whose shortage would fall below reserved; they are not part of the counts and values above. */
+            blocked: components["schemas"]["InventoryCountReservedBlockedLineDto"][];
+            /** @description Value of the differences of the blocked lines. */
+            blockedValue: string;
             /** @description Up to five lines with the largest absolute value. */
             topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
+        };
+        PostInventoryCountDto: {
+            /** @description Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused. */
+            recountLineIds?: string[];
+        };
+        InventoryCountRecountRefDto: {
+            id: string;
+            countNumber: string;
+        };
+        InventoryCountPostResponseDto: {
+            id: string;
+            countNumber: string;
+            siteId: string;
+            description?: string | null;
+            /** @enum {string} */
+            scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
+            rootLocationId?: string | null;
+            rootLocationCode?: string | null;
+            itemIds: string[];
+            effectiveDate: string;
+            blindCount: boolean;
+            /** @enum {string} */
+            status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
+            version: number;
+            finishedCounterIds: string[];
+            openedAt?: string | null;
+            completedAt?: string | null;
+            postedAt?: string | null;
+            cancelledAt?: string | null;
+            cancelReason?: string | null;
+            createdAt: string;
+            createdByName?: string | null;
+            openedByName?: string | null;
+            completedByName?: string | null;
+            postedByName?: string | null;
+            cancelledByName?: string | null;
+            lineCount: number;
+            countedLineCount: number;
+            lines: components["schemas"]["InventoryCountLineResponseDto"][];
+            /** @description New count created for the lines posting left out. */
+            recountCount?: components["schemas"]["InventoryCountRecountRefDto"] | null;
         };
         CancelInventoryCountDto: {
             /** @description Why the count is cancelled; kept on the count and in the audit trail. */
@@ -59540,14 +59603,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostInventoryCountDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                    "application/json": components["schemas"]["InventoryCountPostResponseDto"];
                 };
             };
         };

@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview, type InventoryCountStatus } from '@/api/inventory-counts'
+import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview, type InventoryCountPostResult, type InventoryCountStatus } from '@/api/inventory-counts'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -11,13 +12,15 @@ import { getErrorBody, getErrorMessage, getErrorCode, getErrorStatus } from '@/l
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 import { viennaToday } from '@/lib/remaining-days'
 import { formatSignedCurrency } from './InventoryCountDifferenceSummary'
+import { InventoryCountPostBlockedLines } from './InventoryCountPostBlockedLines'
 import { parseBlockedLines, uncountedLineCount, unvaluedDifferingLines } from './inventory-count-logic'
 
 type PostDialogProps = {
   count: InventoryCount
   open: boolean
   onOpenChange: (open: boolean) => void
-  onPost: () => Promise<unknown>
+  /** `recountLineIds`: blocked lines that are not booked and go into a new count. */
+  onPost: (recountLineIds: string[]) => Promise<unknown>
   /** Reads the count again; undefined when that fails. */
   onRefetchStatus: () => Promise<InventoryCountStatus | undefined>
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
@@ -123,13 +126,21 @@ type PostBodyProps = {
   shownCode: BlockedCode
   preview: UseQueryResult<InventoryCountPostingPreview>
   count: InventoryCount
+  reserved: InventoryCountPostingPreview['blocked']
 }
 
 /** Already posted by another count, blocked server-side, or the summary; in that order. */
-function PostBody({ alreadyBooked, recount, shownBlocked, shownCode, preview, count }: PostBodyProps) {
+function PostBody({ alreadyBooked, recount, shownBlocked, shownCode, preview, count, reserved }: PostBodyProps) {
   const { t } = useTranslation('inventory')
   if (alreadyBooked.length > 0) return <AlreadyBookedBlock lines={alreadyBooked} onRecount={recount.run} pending={recount.pending} />
-  if (shownBlocked.length === 0) return <PostSummary preview={preview} count={count} />
+  if (shownBlocked.length === 0) {
+    return (
+      <>
+        <PostSummary preview={preview} count={count} />
+        {preview.data && reserved.length > 0 ? <InventoryCountPostBlockedLines data={preview.data} /> : null}
+      </>
+    )
+  }
   return (
     <div role="alert" className="space-y-2" data-testid="inventory-count-blocked">
       <p className="text-sm font-medium text-destructive">
@@ -144,8 +155,8 @@ function PostBody({ alreadyBooked, recount, shownBlocked, shownCode, preview, co
   )
 }
 
-/** Gives the already-posted lines back to counting, then closes the dialog; a failure stays a toast. */
-function useRecountAlreadyBooked(lines: InventoryCountPostingPreview['alreadyBooked'], onRequestRecount: (lineIds: string[]) => Promise<unknown>, onDone: () => void) {
+/** Gives the blocked lines back to counting, then closes the dialog; a failure stays a toast. */
+function useRecountLines(lines: readonly { lineId: string }[], onRequestRecount: (lineIds: string[]) => Promise<unknown>, onDone: () => void) {
   const { t } = useTranslation('inventory')
   const [pending, setPending] = useState(false)
   const run = () => {
@@ -201,6 +212,20 @@ async function resolvePostFailure(
   return message === messages.aborted && countStatus !== 'COMPLETED' ? messages.unknownOutcome : message
 }
 
+/** Success toast; with a recount for the blocked lines it names the new count and opens it. */
+function useAnnouncePosted() {
+  const { t } = useTranslation('inventory')
+  const navigate = useNavigate()
+  return (booked: number, result: unknown) => {
+    const recount = (result as InventoryCountPostResult | undefined)?.recountCount
+    const message = t('inventoryCounts.post.success', { count: booked })
+    if (!recount) return void toast.success(message)
+    toast.success(`${message} ${t('inventoryCounts.post.recountCreated', { number: recount.countNumber })}`, {
+      action: { label: t('inventoryCounts.post.openRecount'), onClick: () => navigate(`/inventory-counts/${recount.id}`) },
+    })
+  }
+}
+
 /** Posts the count; when the server names blocked lines they replace the summary and nothing is posted. */
 function usePostCount(
   preview: UseQueryResult<InventoryCountPostingPreview>,
@@ -211,6 +236,7 @@ function usePostCount(
   const [blockedCode, setBlockedCode] = useState<BlockedCode>('INVENTORY_COUNT_POSTING_BELOW_RESERVED')
   const [postError, setPostError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const announce = useAnnouncePosted()
 
   const close = (next: boolean) => {
     if (pending && !next) return
@@ -225,19 +251,20 @@ function usePostCount(
     setPending(true)
     setPostError(null)
     const booked = preview.data?.positionCount ?? 0
-    const finish = () => {
+    const finish = (result?: unknown) => {
       setBlocked([])
       onOpenChange(false)
-      toast.success(t('inventoryCounts.post.success', { count: booked }))
+      announce(booked, result)
     }
     try {
-      await onPost()
-      finish()
+      finish(await onPost((preview.data?.blocked ?? []).map((line) => line.lineId)))
     } catch (error: unknown) {
       const block = parsePostingBlock(error)
       if (block) {
         setBlockedCode(block.code)
         setBlocked(block.lines)
+        // Fresh preview: lines reserved meanwhile show up with their orders.
+        void preview.refetch?.()
         return
       }
       const message = await resolvePostFailure(error, onRefetchStatus, {
@@ -289,12 +316,18 @@ function PostStatusMessages({
 
 function PostDialogFooter({
   hasBlock,
+  withRecount,
+  recountOnly,
   pending,
   canPost,
   onClose,
   onPost,
 }: {
   hasBlock: boolean
+  /** Blocked lines stay out and go to a recount; the button says so. */
+  withRecount: boolean
+  /** Set when nothing can be booked: the primary action is the recount instead. */
+  recountOnly: { run: () => void; pending: boolean } | null
   pending: boolean
   canPost: boolean
   onClose: () => void
@@ -306,7 +339,12 @@ function PostDialogFooter({
       <Button variant="outline" className="max-sm:min-h-11" disabled={pending} onClick={onClose}>
         {hasBlock ? t('common:actions.close') : t('common:actions.cancel')}
       </Button>
-      {hasBlock ? null : (
+      {recountOnly ? (
+        <Button className="max-sm:min-h-11" disabled={recountOnly.pending} onClick={recountOnly.run} data-action-id={ENTITY_ACTION_IDS.inventoryCountLineRecount} data-testid="inventory-count-recount-blocked">
+          {t('inventory:inventoryCounts.detail.requestRecount')}
+        </Button>
+      ) : null}
+      {hasBlock || recountOnly ? null : (
         <Button className="max-sm:min-h-11" disabled={pending || !canPost} aria-busy={pending} onClick={onPost}>
           {pending ? (
             <>
@@ -314,7 +352,7 @@ function PostDialogFooter({
               {t('inventory:inventoryCounts.post.postingAction')}
             </>
           ) : (
-            t('inventory:inventoryCounts.actions.post')
+            t(withRecount ? 'inventory:inventoryCounts.post.postOthers' : 'inventory:inventoryCounts.actions.post')
           )}
         </Button>
       )}
@@ -325,16 +363,22 @@ function PostDialogFooter({
 /** Confirms posting; when the server refuses because stock would fall below reserved, names the blocked lines. Nothing is posted then. */
 export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRefetchStatus, onRequestRecount }: PostDialogProps) {
   const { t } = useTranslation('inventory')
-  const unvalued = unvaluedDifferingLines(count.lines).map((line) => `${line.sku} @ ${line.locationCode}`)
   const preview = useInventoryCountPostingPreview(count.id, open)
+  const reserved = preview.data?.blocked ?? []
+  // Blocked lines are not booked, so a missing valuation on them does not matter.
+  const reservedIds = new Set(reserved.map((line) => line.lineId))
+  const unvalued = unvaluedDifferingLines(count.lines).filter((line) => !reservedIds.has(line.id)).map((line) => `${line.sku} @ ${line.locationCode}`)
   const { blocked, blockedCode, postError, pending, post, close } = usePostCount(preview, { onPost, onRefetchStatus, onOpenChange })
 
   const alreadyBooked = preview.data?.alreadyBooked ?? []
-  const recount = useRecountAlreadyBooked(alreadyBooked, onRequestRecount, () => close(false))
+  const recount = useRecountLines(alreadyBooked.length > 0 ? alreadyBooked : reserved, onRequestRecount, () => close(false))
 
-  const hasServerBlock = blocked.length > 0
+  // The preview's blocked list, with orders and a way out, replaces the server's bare names.
+  const hasServerBlock = blocked.length > 0 && (reserved.length === 0 || blockedCode !== 'INVENTORY_COUNT_POSTING_BELOW_RESERVED')
   const shownBlocked = hasServerBlock ? blocked : unvalued
   const hasBlock = shownBlocked.length > 0 || alreadyBooked.length > 0
+  // Nothing left to book: the only way forward is to count the blocked lines again.
+  const onlyReserved = !hasBlock && reserved.length > 0 && preview.data?.positionCount === 0
   const shownCode: BlockedCode = hasServerBlock ? blockedCode : 'INVENTORY_COUNT_POSTING_NO_VALUATION'
 
   return (
@@ -350,6 +394,7 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, on
           shownCode={shownCode}
           preview={preview}
           count={count}
+          reserved={reserved}
         />
         <PostStatusMessages
           uncountedCount={uncountedLineCount(count.lines)}
@@ -359,6 +404,8 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, on
         />
         <PostDialogFooter
           hasBlock={hasBlock}
+          withRecount={reserved.length > 0}
+          recountOnly={onlyReserved ? recount : null}
           pending={pending}
           canPost={Boolean(preview.data)}
           onClose={() => close(false)}

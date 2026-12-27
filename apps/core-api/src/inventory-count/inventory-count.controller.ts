@@ -27,6 +27,7 @@ import {
   CancelInventoryCountDto,
   CompleteInventoryCountDto,
   CreateInventoryCountDto,
+  PostInventoryCountDto,
   RequestInventoryRecountDto,
   WriteInventoryCountEntryDto,
 } from './dto/inventory-count.dto.js';
@@ -34,6 +35,7 @@ import { InventoryCountListQueryDto } from './dto/inventory-count-list-query.dto
 import {
   InventoryCountCursorPageResponseDto,
   InventoryCountPostingPreviewDto,
+  InventoryCountPostResponseDto,
   InventoryCountResponseDto,
 } from './dto/inventory-count-response.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
@@ -188,9 +190,9 @@ export class InventoryCountController {
   @ApiOperation({
     summary: 'Post differences as INVENTORY_COUNT adjustments, dated now',
   })
-  @ApiOkResponse({ type: InventoryCountResponseDto })
-  post(@Param('id') id: string) {
-    return this.service.post(id);
+  @ApiOkResponse({ type: InventoryCountPostResponseDto })
+  post(@Param('id') id: string, @Body() dto: PostInventoryCountDto) {
+    return this.service.post(id, dto);
   }
 
   @Post(':id/cancel')
