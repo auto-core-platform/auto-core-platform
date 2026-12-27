@@ -38,8 +38,55 @@ const OUTCOME_NONE = 'NONE'
 const PHONE_CONSENT_TEXT_VERSION = 'pickerl-phone-v1'
 const CONTACT_BAN_REASON_ID = 'pickerl-contact-ban-reason'
 
-function requiresConsentReason(channel: Channel, hasConsent: boolean): boolean {
-  return channel === 'PHONE' && !hasConsent
+/** What the form asks for and whether it may be saved; a contact ban (`banReason`) rules out all of it. */
+function contactGate(p: {
+  banReason: string | null
+  channel: Channel
+  phoneConsentAllowed: boolean
+  grantConsent: boolean
+  noConsentReason: NoConsentReason | ''
+  isPending: boolean
+}) {
+  const allowed = !p.banReason
+  const needsConsentReason = allowed && p.channel === 'PHONE' && !p.phoneConsentAllowed && !p.grantConsent
+  return {
+    needsConsentReason,
+    offerGrant: allowed && !p.phoneConsentAllowed,
+    canSubmit: allowed && !p.isPending && (!needsConsentReason || Boolean(p.noConsentReason)),
+  }
+}
+
+function ContactDialogFooter({
+  isPending,
+  canSubmit,
+  banReason,
+  onCancel,
+}: {
+  isPending: boolean
+  canSubmit: boolean
+  banReason: string | null
+  onCancel: () => void
+}) {
+  const { t } = useTranslation('common')
+  return (
+    <>
+      <DialogFooter>
+        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={onCancel}>
+          {t('actions.cancel')}
+        </Button>
+        <Button
+          type="submit"
+          className="max-sm:min-h-11"
+          disabled={!canSubmit}
+          aria-describedby={disabledReasonDescribedBy(CONTACT_BAN_REASON_ID, banReason)}
+        >
+          {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {isPending ? t('documentSave.saving') : t('actions.save')}
+        </Button>
+      </DialogFooter>
+      <DisabledReason id={CONTACT_BAN_REASON_ID} reason={banReason} className="text-right" />
+    </>
+  )
 }
 
 function grantConsentFields(
@@ -163,9 +210,14 @@ export function RecordPickerlContactDialog({
 
   const recordMutation = useRecordPickerlContact()
   const banReason = customerHint?.do_not_contact ? t('vehicles:pickerlDue.contactDialog.contactBanned') : null
-  const needsConsentReason = !banReason && requiresConsentReason(channel, phoneConsentAllowed || grantConsent)
-  const saveLabel = recordMutation.isPending ? t('common:documentSave.saving') : t('common:actions.save')
-  const canSubmit = !banReason && !recordMutation.isPending && (!needsConsentReason || Boolean(noConsentReason))
+  const { needsConsentReason, offerGrant, canSubmit } = contactGate({
+    banReason,
+    channel,
+    phoneConsentAllowed,
+    grantConsent,
+    noConsentReason,
+    isPending: recordMutation.isPending,
+  })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -254,7 +306,7 @@ export function RecordPickerlContactDialog({
           )}
 
           <GrantConsentField
-            visible={!phoneConsentAllowed && !banReason}
+            visible={offerGrant}
             checked={grantConsent}
             onCheckedChange={setGrantConsent}
           />
@@ -265,26 +317,12 @@ export function RecordPickerlContactDialog({
             onCheckedChange={setRevokeConsent}
           />
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              className="max-sm:min-h-11"
-              onClick={() => onOpenChange(false)}
-            >
-              {t('common:actions.cancel')}
-            </Button>
-            <Button
-              type="submit"
-              className="max-sm:min-h-11"
-              disabled={!canSubmit}
-              aria-describedby={disabledReasonDescribedBy(CONTACT_BAN_REASON_ID, banReason)}
-            >
-              {recordMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {saveLabel}
-            </Button>
-          </DialogFooter>
-          <DisabledReason id={CONTACT_BAN_REASON_ID} reason={banReason} className="text-right" />
+          <ContactDialogFooter
+            isPending={recordMutation.isPending}
+            canSubmit={canSubmit}
+            banReason={banReason}
+            onCancel={() => onOpenChange(false)}
+          />
         </form>
       </DialogContent>
     </Dialog>
