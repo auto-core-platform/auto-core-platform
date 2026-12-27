@@ -493,6 +493,17 @@
       "actualValueHintAria": "About the actual value",
       "actualValueHint": "Change only if the trade-in is worth less than the allowance. The customer pays the same; margin VAT uses this value.",
       "actualValueInvalid": "Actual value: more than 0, at most the allowance.",
+      "validation": {
+        "allowanceRequired": "Enter a trade-in allowance greater than zero.",
+        "allowanceDecimals": "The allowance can have at most two decimal places.",
+        "allowanceAbovePrice": "The allowance cannot exceed the sale price.",
+        "vinInvalid": "The VIN must have 17 characters and no I, O or Q.",
+        "makeModelRequired": "Enter the make and model of the trade-in vehicle.",
+        "yearInvalid": "Enter a valid model year.",
+        "mileageInvalid": "Mileage must be a whole number of zero or more.",
+        "firstRegistrationFuture": "First registration cannot be in the future."
+      },
+      "finalizeBlocked": "Trade-in incomplete: fix or remove it.",
       "vin": "VIN",
       "make": "Make",
       "model": "Model",
@@ -512,18 +523,7 @@
         "error": "Save failed"
       },
       "agreedCondition": "Agreed condition (optional)",
-      "validUntil": "Valuation valid until (optional)",
-      "incompleteTitle": "Trade-in incomplete",
-      "invalid": {
-        "allowance": "Allowance: enter an amount above 0.",
-        "allowanceDecimals": "Allowance: at most two decimal places.",
-        "allowanceAbovePrice": "Allowance: enter at most the sale price.",
-        "vin": "VIN: enter 17 characters without I, O or Q.",
-        "makeModel": "Enter the make and model of the trade-in.",
-        "year": "Model year: enter a valid year.",
-        "mileage": "Mileage: enter a whole number of 0 or more.",
-        "firstRegistration": "First registration: cannot be in the future."
-      }
+      "validUntil": "Valuation valid until (optional)"
     },
     "confirm": {
       "title": "Issue invoice?",

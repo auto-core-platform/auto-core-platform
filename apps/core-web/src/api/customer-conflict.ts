@@ -67,11 +67,13 @@ const fieldsOf = (body: CustomerValues) =>
         key === 'custom_fields' ? Object.keys(customOf(body)).map((custom) => CUSTOM_PREFIX + custom) : [key],
     )
 
+const NUMERIC_FIELDS = new Set(['credit_limit', 'parts_discount_percent'])
+
 /** Blank is empty, a stored amount may come as text, an unset payment mode is "on account" (as the server compares). */
 function plain(field: string, value: unknown): unknown {
     if (field === 'payment_mode' && (value ?? null) === null) return 'ON_ACCOUNT'
     if (value === undefined || value === null || value === '') return null
-    return field === 'credit_limit' ? Number(value) : value
+    return NUMERIC_FIELDS.has(field) ? Number(value) : value
 }
 
 const same = (field: string, left: unknown, right: unknown) =>

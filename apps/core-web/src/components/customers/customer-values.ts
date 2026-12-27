@@ -15,6 +15,7 @@ const CODE_TEXT: Readonly<Record<string, (value: string, t: CustomerT, language:
     block_level: (value, t) => t(`block.levels.${value as 'NONE' | 'INVOICING' | 'ALL'}`),
     address_country: (value, _t, language) => formatCountryName(value, language),
     credit_limit: (value) => formatCurrency(Number(value)),
+    parts_discount_percent: (value) => `${Number(value)} %`,
 }
 
 /** A customer value as people read it, in the conflict question and in the history. */

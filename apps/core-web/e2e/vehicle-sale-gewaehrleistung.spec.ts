@@ -409,12 +409,13 @@ test.describe('Vehicle sale errors name the field (AUT-3585)', () => {
     const tradeIn = page.getByRole('region', { name: deVehicleStock.sale.tradeIn.title });
     await tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.allowanceLabel }).fill('5000');
     await tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.vin }).fill('TRDNB0000000000O1');
-    await page.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice }).click();
-
-    await expect(page.getByRole('alertdialog')).toHaveCount(0);
-    await expect(tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.vin })).toBeFocused();
-    await expect(tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.vin })).toBeInViewport();
-    await expect(page.getByText(deVehicleStock.sale.tradeIn.incompleteTitle)).toBeVisible();
+    const issue = page.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice });
+    await expect(issue).toBeDisabled();
+    await expect(issue).toHaveAccessibleDescription(deVehicleStock.sale.tradeIn.finalizeBlocked);
+    const vin = tradeIn.getByRole('textbox', { name: deVehicleStock.sale.tradeIn.vin });
+    await expect(vin).toHaveAttribute('aria-invalid', 'true');
+    await expect(vin).toHaveAccessibleDescription(deVehicleStock.sale.tradeIn.validation.vinInvalid);
+    await vin.scrollIntoViewIfNeeded();
     await testInfo.attach('sale-trade-in-incomplete-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 
     await page.getByRole('button', { name: deVehicleStock.sale.downloadKaufvertrag }).click();

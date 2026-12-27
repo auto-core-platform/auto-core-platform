@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import type { UseFormSetError } from 'react-hook-form'
 import { getBadRequestFields, getErrorMessage, normalizeApiError } from '@/api/api-error'
 import type { Customer } from '@/api/types'
-import { toCreditLimit, toPaymentTermsDays, toPaymentTermsText } from './customer-payment-terms'
+import { toCreditLimit, toDiscountPercent, toPaymentTermsDays, toPaymentTermsText } from './customer-payment-terms'
 
 /**
  * The body to send for the customer form. The e-mail is optional: a blank field means no address (null clears it on an
@@ -19,6 +19,10 @@ export function buildCustomerPayload(formData: Partial<Customer>, existing?: Cus
     // AUT-4520: no choice on a new customer means the company setting applies.
     payment_mode: formData.payment_mode || undefined,
     credit_limit: toCreditLimit(formData.credit_limit, !!existing) as unknown as string | null | undefined,
+    parts_discount_percent: toDiscountPercent(formData.parts_discount_percent, !!existing) as unknown as
+      | string
+      | null
+      | undefined,
   }
   delete payload.legacy_ids
   // A company has no personal salutation: switching a person to a company clears what the hidden fields still hold.
@@ -35,6 +39,7 @@ export function withoutPaymentTerms(payload: Partial<Customer>): Partial<Custome
   delete rest.payment_terms_text
   delete rest.payment_mode
   delete rest.credit_limit
+  delete rest.parts_discount_percent
   return rest
 }
 

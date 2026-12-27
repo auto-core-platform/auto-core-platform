@@ -13,6 +13,10 @@ Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, 
 
 From **CONFIRMED** on, the order reserves the free stock of its parts at its site; a draft reserves nothing. Elsewhere you then see, for example, **0 available** and **1 reserved for** with the order number. Cancelling, deleting a line or lowering a quantity frees the stock, and the invoice deducts it once. Missing stock does not block confirmation; goods that arrive later are not reserved automatically, except parts ordered for this order.
 
+## Parts discount
+
+If the customer has a **Parts discount (%)**, every new stock line gets it and it stays editable per line. **Discount on all lines (%)** with **Apply** puts the same value on all lines. When you change the customer on a new order and that changes a price or discount, **Adjust discounts?** asks you to **Adjust** (the new customer’s prices and discounts) or **Keep**. Lines changed by hand keep their price; only the discount is adjusted. Stored orders do not change when the customer's discount changes. A matching rule of the parts price group applies instead of the customer discount. The parts discount also applies to new part lines on workshop orders and to accessories in vehicle sales. Changing the customer of a stored order keeps its prices and discounts.
+
 ## Walk-in sales
 
 Small parts sales need no customer record. On the new order page, tick **Walk-in customer**.
@@ -22,6 +26,7 @@ Small parts sales need no customer record. On the new order page, tick **Walk-in
 - The invoice names no recipient. If a business needs to deduct input VAT, choose **Invoice with company data** and record the customer.
 - **Cash in Austria:** a receipt from the cash register is always mandatory, even for €1. ACP does not replace it.
 - Tax-free EU supplies and reverse charge need a recorded customer.
+
 ## Invoicing someone else
 
 If the car or the customer has a different bill-to stored (leasing company, firm), a new sales order takes it over like a workshop order does. The detail page shows it under **Bill to**; **Change recipient** (also via Ctrl+K) works until there is an invoice. Payment terms, blocks and the credit limit apply to the recipient. The invoice draft also shows **for** with the name of the ordering customer.

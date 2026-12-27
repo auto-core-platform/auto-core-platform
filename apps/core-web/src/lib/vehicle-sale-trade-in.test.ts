@@ -1,6 +1,5 @@
-import { deVehicleStock } from '@/test/de-vehicleStock'
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   EMPTY_TRADE_IN_DRAFT,
   buildTradeInInput,
@@ -8,6 +7,8 @@ import {
   tradeInDraftFromPurchase,
   type TradeInDraft,
 } from './vehicle-sale-trade-in'
+import source from './vehicle-sale-trade-in.ts?raw'
+import { changeUiLanguage, ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 
 const TODAY = new Date('2026-10-09T12:00:00Z')
 
@@ -25,7 +26,11 @@ const validDraft: TradeInDraft = {
   color: ' ',
 }
 
-const invalid = deVehicleStock.sale.tradeIn.invalid
+// The expected messages below are the English ones; the shared setup goes back to German after each test.
+beforeEach(async () => {
+  await changeUiLanguage('en')
+  await ensureNamespaceLoaded('vehicleStock')
+})
 
 describe('buildTradeInInput', () => {
   it('reports an untouched form as empty so nothing is saved', () => {
@@ -58,10 +63,10 @@ describe('buildTradeInInput', () => {
   })
 
   it.each([
-    ['zero', '0', invalid.allowance],
-    ['negative', '-250', invalid.allowance],
-    ['more than two decimals', '15000.005', invalid.allowanceDecimals],
-    ['above the sale price', '20000.01', invalid.allowanceAbovePrice],
+    ['zero', '0', 'Enter a trade-in allowance greater than zero.'],
+    ['negative', '-250', 'Enter a trade-in allowance greater than zero.'],
+    ['more than two decimals', '15000.005', 'The allowance can have at most two decimal places.'],
+    ['above the sale price', '20000.01', 'The allowance cannot exceed the sale price.'],
   ])('rejects an allowance that is %s', (_label, allowance, message) => {
     expect(buildTradeInInput({ ...validDraft, allowance }, 20000, TODAY)).toEqual({
       status: 'invalid',
@@ -83,7 +88,7 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, vin }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'vin',
-      message: invalid.vin,
+      message: 'The VIN must have 17 characters and no I, O or Q.',
     })
   })
 
@@ -91,7 +96,7 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, model: '  ' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'model',
-      message: invalid.makeModel,
+      message: 'Enter the make and model of the trade-in vehicle.',
     })
   })
 
@@ -99,7 +104,7 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, make: '' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'make',
-      message: invalid.makeModel,
+      message: 'Enter the make and model of the trade-in vehicle.',
     })
   })
 
@@ -107,12 +112,12 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, year: '1850' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'year',
-      message: invalid.year,
+      message: 'Enter a valid model year.',
     })
   })
 
   it('rejects negative or fractional mileage', () => {
-    const message = invalid.mileage
+    const message = 'Mileage must be a whole number of zero or more.'
     expect(buildTradeInInput({ ...validDraft, mileage: '-1' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'mileage',
@@ -129,7 +134,7 @@ describe('buildTradeInInput', () => {
     expect(buildTradeInInput({ ...validDraft, firstRegistrationDate: '2027-01-01' }, 20000, TODAY)).toEqual({
       status: 'invalid',
       field: 'firstRegistrationDate',
-      message: invalid.firstRegistration,
+      message: 'First registration cannot be in the future.',
     })
   })
 })
@@ -189,5 +194,31 @@ describe('tradeInCredit (AUT-4601)', () => {
     [15000, null, 15000],
   ])('takes %s with a loan of %s off the price as %s', (allowance, bank, credit) => {
     expect(tradeInCredit(allowance, bank)).toBe(credit)
+  })
+})
+
+describe('the messages of the trade-in form (AUT-3584)', () => {
+  const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+
+  it('holds no sentence in the code: every message comes from the translation files', () => {
+    const literals = [...code.matchAll(/(['"`])((?:(?!\1)[^\\\n])*)\1/g)].map((match) => match[2])
+    expect(literals.filter((literal) => /\s/.test(literal ?? ''))).toEqual([])
+    // Every refusal goes through `invalid(field, …)`, and its text is a translation call.
+    const refusals = [...code.matchAll(/return invalid\([^,]+, (.*)/g)].map((match) => match[1] ?? '')
+    expect(refusals.length).toBe(9)
+    expect(refusals.filter((text) => !text.startsWith('i18n.t('))).toEqual([])
+  })
+
+  it.each(['de', 'en'])('has every referenced key in %s', (lng) => {
+    const keys = [...code.matchAll(/i18n\.t\('([^']+)'/g)].map((match) => match[1] ?? '')
+    expect(keys.length).toBeGreaterThanOrEqual(9)
+    expect(keys.filter((key) => !i18n.exists(key, { ns: 'vehicleStock', lng, fallbackLng: [] }))).toEqual([])
+  })
+
+  it('answers in German when the app is German', async () => {
+    await changeUiLanguage('de')
+    expect(buildTradeInInput({ ...validDraft, vin: 'ABC' }, 20000, TODAY)).toMatchObject({
+      message: 'Die FIN braucht 17 Zeichen, ohne I, O oder Q.',
+    })
   })
 })

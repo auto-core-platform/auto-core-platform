@@ -60,24 +60,55 @@ export type TradeInDraftResult =
   | { status: 'invalid'; field: TradeInField; message: string }
   | { status: 'valid'; input: VehicleSaleTradeInInput }
 
-type TradeInInvalidKey =
-  | 'allowance'
-  | 'allowanceDecimals'
-  | 'allowanceAbovePrice'
-  | 'vin'
-  | 'makeModel'
-  | 'year'
-  | 'mileage'
-  | 'firstRegistration'
-
-const invalidText = (key: TradeInInvalidKey) => i18n.t(`sale.tradeIn.invalid.${key}`, { ns: 'vehicleStock' })
-
 /** What the contract says about the car's state and how long the valuation counts; both optional. */
 function contractFacts(draft: TradeInDraft) {
   return {
     agreed_condition: draft.agreedCondition.trim() || undefined,
     valid_until: draft.validUntil.trim() || undefined,
   }
+}
+
+type TradeInProblem = Extract<TradeInDraftResult, { status: 'invalid' }>
+
+function invalid(field: TradeInField, message: string): TradeInProblem {
+  return { status: 'invalid', field, message }
+}
+
+function checkAllowance(text: string, salePrice: number): TradeInProblem | null {
+  const allowance = Number(text)
+  if (!text || !Number.isFinite(allowance) || allowance <= 0) {
+    return invalid('allowance', i18n.t('sale.tradeIn.validation.allowanceRequired', { ns: 'vehicleStock' }))
+  }
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) {
+    return invalid('allowance', i18n.t('sale.tradeIn.validation.allowanceDecimals', { ns: 'vehicleStock' }))
+  }
+  if (Number.isFinite(salePrice) && salePrice > 0 && allowance > salePrice) {
+    return invalid('allowance', i18n.t('sale.tradeIn.validation.allowanceAbovePrice', { ns: 'vehicleStock' }))
+  }
+  return null
+}
+
+function checkIdentity(vin: string, make: string, model: string, year: number): TradeInProblem | null {
+  if (!TRADE_IN_VIN_PATTERN.test(vin)) {
+    return invalid('vin', i18n.t('sale.tradeIn.validation.vinInvalid', { ns: 'vehicleStock' }))
+  }
+  if (!make || !model) {
+    return invalid(make ? 'model' : 'make', i18n.t('sale.tradeIn.validation.makeModelRequired', { ns: 'vehicleStock' }))
+  }
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+    return invalid('year', i18n.t('sale.tradeIn.validation.yearInvalid', { ns: 'vehicleStock' }))
+  }
+  return null
+}
+
+function checkUsage(mileage: number | undefined, firstRegistration: string, today: Date): TradeInProblem | null {
+  if (mileage !== undefined && (!Number.isInteger(mileage) || mileage < 0)) {
+    return invalid('mileage', i18n.t('sale.tradeIn.validation.mileageInvalid', { ns: 'vehicleStock' }))
+  }
+  if (firstRegistration && new Date(firstRegistration).getTime() > today.getTime()) {
+    return invalid('firstRegistrationDate', i18n.t('sale.tradeIn.validation.firstRegistrationFuture', { ns: 'vehicleStock' }))
+  }
+  return null
 }
 
 /**
@@ -96,54 +127,24 @@ export function buildTradeInInput(
 
   const allowanceText = draft.allowance.trim()
   const allowance = Number(allowanceText)
-  if (!allowanceText || !Number.isFinite(allowance) || allowance <= 0) {
-    return { status: 'invalid', field: 'allowance', message: invalidText('allowance') }
-  }
-  if (!/^\d+(\.\d{1,2})?$/.test(allowanceText)) {
-    return { status: 'invalid', field: 'allowance', message: invalidText('allowanceDecimals') }
-  }
-  if (Number.isFinite(salePrice) && salePrice > 0 && allowance > salePrice) {
-    return { status: 'invalid', field: 'allowance', message: invalidText('allowanceAbovePrice') }
-  }
-
+  const allowanceProblem = checkAllowance(allowanceText, salePrice)
+  if (allowanceProblem) return allowanceProblem
   if (actualValueApplies && !isActualValueValid(draft.actualValue, allowance)) {
-    return {
-      status: 'invalid',
-      field: 'actualValue',
-      message: i18n.t('sale.tradeIn.actualValueInvalid', { ns: 'vehicleStock' }),
-    }
+    return invalid('actualValue', i18n.t('sale.tradeIn.actualValueInvalid', { ns: 'vehicleStock' }))
   }
 
   const vin = draft.vin.trim().toUpperCase()
-  if (!TRADE_IN_VIN_PATTERN.test(vin)) {
-    return { status: 'invalid', field: 'vin', message: invalidText('vin') }
-  }
-
   const make = draft.make.trim()
   const model = draft.model.trim()
-  if (!make || !model) {
-    return {
-      status: 'invalid',
-      field: make ? 'model' : 'make',
-      message: invalidText('makeModel'),
-    }
-  }
-
   const year = Number(draft.year)
-  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-    return { status: 'invalid', field: 'year', message: invalidText('year') }
-  }
+  const identityProblem = checkIdentity(vin, make, model, year)
+  if (identityProblem) return identityProblem
 
   const mileageText = draft.mileage.trim()
   const mileage = mileageText === '' ? undefined : Number(mileageText)
-  if (mileage !== undefined && (!Number.isInteger(mileage) || mileage < 0)) {
-    return { status: 'invalid', field: 'mileage', message: invalidText('mileage') }
-  }
-
   const firstRegistration = draft.firstRegistrationDate.trim()
-  if (firstRegistration && new Date(firstRegistration).getTime() > today.getTime()) {
-    return { status: 'invalid', field: 'firstRegistrationDate', message: invalidText('firstRegistration') }
-  }
+  const usageProblem = checkUsage(mileage, firstRegistration, today)
+  if (usageProblem) return usageProblem
 
   return {
     status: 'valid',

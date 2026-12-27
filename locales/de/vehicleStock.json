@@ -493,6 +493,17 @@
       "actualValueHintAria": "Hinweis zum tatsächlichen Wert",
       "actualValueHint": "Nur ändern, wenn der Gebrauchte weniger wert ist als die Anrechnung. Der Kunde zahlt gleich viel; die Differenz-USt rechnet mit diesem Wert.",
       "actualValueInvalid": "Tatsächlicher Wert: mehr als 0, höchstens die Anrechnung.",
+      "validation": {
+        "allowanceRequired": "Anrechnung größer als 0 eingeben.",
+        "allowanceDecimals": "Anrechnung: höchstens zwei Nachkommastellen.",
+        "allowanceAbovePrice": "Die Anrechnung darf den Verkaufspreis nicht übersteigen.",
+        "vinInvalid": "Die FIN braucht 17 Zeichen, ohne I, O oder Q.",
+        "makeModelRequired": "Marke und Modell der Inzahlungnahme eingeben.",
+        "yearInvalid": "Gültiges Baujahr eingeben.",
+        "mileageInvalid": "Kilometerstand: ganze Zahl ab 0 eingeben.",
+        "firstRegistrationFuture": "Die Erstzulassung darf nicht in der Zukunft liegen."
+      },
+      "finalizeBlocked": "Inzahlungnahme unvollständig: korrigieren oder entfernen.",
       "vin": "FIN",
       "make": "Marke",
       "model": "Modell",
@@ -512,18 +523,7 @@
         "error": "Speichern fehlgeschlagen"
       },
       "agreedCondition": "Vereinbarter Zustand (optional)",
-      "validUntil": "Bewertung gültig bis (optional)",
-      "incompleteTitle": "Inzahlungnahme unvollständig",
-      "invalid": {
-        "allowance": "Anrechnung: einen Betrag größer als 0 eingeben.",
-        "allowanceDecimals": "Anrechnung: höchstens zwei Nachkommastellen.",
-        "allowanceAbovePrice": "Anrechnung: höchstens den Verkaufspreis eingeben.",
-        "vin": "FIN: 17 Zeichen ohne I, O oder Q eingeben.",
-        "makeModel": "Marke und Modell der Inzahlungnahme eingeben.",
-        "year": "Baujahr: ein gültiges Jahr eingeben.",
-        "mileage": "Kilometerstand: ganze Zahl ab 0 eingeben.",
-        "firstRegistration": "Erstzulassung: darf nicht in der Zukunft liegen."
-      }
+      "validUntil": "Bewertung gültig bis (optional)"
     },
     "confirm": {
       "title": "Rechnung ausstellen?",

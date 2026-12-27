@@ -41,7 +41,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith({
         id: 'cust-1',
-        data: { payment_terms_days: 14, payment_terms_text: 'Netto 14', payment_mode: 'ON_ACCOUNT', credit_limit: null },
+        data: { payment_terms_days: 14, payment_terms_text: 'Netto 14', payment_mode: 'ON_ACCOUNT', credit_limit: null, parts_discount_percent: null },
         seen: expect.any(Object),
       }),
     )
@@ -56,7 +56,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     await waitFor(() =>
       expect(update).toHaveBeenCalledWith({
         id: 'cust-1',
-        data: { payment_terms_days: null, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null },
+        data: { payment_terms_days: null, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null, parts_discount_percent: null },
         seen: expect.any(Object),
       }),
     )
@@ -86,7 +86,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     await waitFor(() => expect(update).toHaveBeenCalledTimes(2))
     expect(update).toHaveBeenLastCalledWith({
       id: 'cust-1',
-      data: { payment_terms_days: 400, payment_terms_text: null, payment_mode: 'IMMEDIATE', credit_limit: null },
+      data: { payment_terms_days: 400, payment_terms_text: null, payment_mode: 'IMMEDIATE', credit_limit: null, parts_discount_percent: null },
       seen: expect.any(Object),
     })
   })
@@ -98,7 +98,7 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     fireEvent.click(screen.getByRole('button', { name: T.save }))
 
     await waitFor(() =>
-      expect(update).toHaveBeenCalledWith({ id: 'cust-1', data: { payment_terms_days: 30, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null }, seen: expect.any(Object) }),
+      expect(update).toHaveBeenCalledWith({ id: 'cust-1', data: { payment_terms_days: 30, payment_terms_text: null, payment_mode: 'ON_ACCOUNT', credit_limit: null, parts_discount_percent: null }, seen: expect.any(Object) }),
     )
   })
 
@@ -138,6 +138,33 @@ describe('CustomerPaymentTermsEditorSection (detail page)', () => {
     session.role = 'SALES'
     render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} />)
 
-    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual([T.mode.ON_ACCOUNT, T.daysPlaceholder, T.noLimit, '—'])
+    expect(screen.getAllByRole('definition').map((value) => value.textContent)).toEqual([T.mode.ON_ACCOUNT, T.daysPlaceholder, T.noLimit, '—', '—'])
+  })
+
+  it('saves the parts discount with a decimal comma and refuses more than 100', async () => {
+    session.role = 'ADMIN'
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} partsDiscount="15" />)
+    const input = screen.getByLabelText(T.partsDiscount)
+
+    fireEvent.change(input, { target: { value: '101' } })
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+    expect(screen.getByRole('alert').textContent).toBe(T.errors.percent)
+    expect(update).not.toHaveBeenCalled()
+
+    fireEvent.change(input, { target: { value: '12,5' } })
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ parts_discount_percent: 12.5 }) }),
+      ),
+    )
+  })
+
+  it('shows SALES the parts discount without an input', () => {
+    session.role = 'SALES'
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} partsDiscount="15" />)
+
+    expect(screen.getByText('15 %')).toBeTruthy()
+    expect(screen.queryByRole('textbox')).toBeNull()
   })
 })

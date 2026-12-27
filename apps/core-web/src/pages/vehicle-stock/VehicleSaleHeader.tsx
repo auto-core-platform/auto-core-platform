@@ -28,6 +28,8 @@ export type FinalizeBlockers = {
   openInternalOrder?: string
   /** The draft has no contract date (AUT-3582). */
   contractDateMissing?: boolean
+  /** The trade-in on the form is incomplete or invalid (AUT-3584). */
+  tradeInBlocked?: boolean
 }
 
 const SAVE_STATUS_CLASS: Record<Exclude<SaveStatus, 'idle'>, string> = {
@@ -123,7 +125,13 @@ function finalizeBlockReason(
   return taxBlock === 'unconfirmed' ? t('sale.blockedTaxUnconfirmed') : null
 }
 
-/** The missing contract date is named once nothing else blocks the invoice (AUT-3582). */
+/** What is still open on the form itself: the trade-in (AUT-3584), then the contract date (AUT-3582). */
+function draftFormReason(t: TFunction<'vehicleStock'>, { tradeInBlocked, contractDateMissing }: FinalizeBlockers) {
+  if (tradeInBlocked) return t('sale.tradeIn.finalizeBlocked')
+  return contractDateMissing ? t('sale.contractDateMissing') : null
+}
+
+/** The form's own gaps are named once nothing else blocks the invoice. */
 function invoiceButtonReason(
   t: TFunction<'vehicleStock'>,
   status: { isDraft: boolean; isCancelled: boolean },
@@ -131,7 +139,7 @@ function invoiceButtonReason(
 ) {
   const reason = finalizeBlockReason(t, status, blockers)
   if (reason) return reason
-  return status.isDraft && blockers.contractDateMissing ? t('sale.contractDateMissing') : null
+  return status.isDraft ? draftFormReason(t, blockers) : null
 }
 
 function SaveStatusLabel({ status }: { status: SaveStatus }) {
@@ -149,8 +157,7 @@ function useSaleActionRecord({
   isFinalizing,
   isDownloading,
   confirmSummary,
-  tradeInIncomplete,
-  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan, openInternalOrder, contractDateMissing },
+  blockers: { purchasePriceMissing, buyerBlocked, taxBlock, vehicleOnLoan, openInternalOrder, contractDateMissing, tradeInBlocked },
 }: {
   saleId: string
   saveStatus: SaveStatus
@@ -159,7 +166,6 @@ function useSaleActionRecord({
   isFinalizing: boolean
   isDownloading: boolean
   confirmSummary: string
-  tradeInIncomplete: boolean
   blockers: FinalizeBlockers
 }) {
   const taxBlocked = taxBlock !== null
@@ -174,15 +180,15 @@ function useSaleActionRecord({
       isDownloading,
       isSaving: saveStatus === 'saving',
       confirmSummary,
-      tradeInIncomplete,
       purchasePriceMissing,
       buyerBlocked,
       taxBlocked,
       vehicleOnLoan,
       internalOrderOpen,
       contractDateMissing,
+      tradeInBlocked,
     }),
-    [tradeInIncomplete, contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
+    [tradeInBlocked, contractDateMissing, buyerBlocked, internalOrderOpen, taxBlocked, vehicleOnLoan, confirmSummary, isCancelled, isDownloading, isDraft, isFinalizing, purchasePriceMissing, saleId, saveStatus],
   )
 }
 
@@ -198,12 +204,8 @@ export function VehicleSaleActions({
   blockers,
   onDownload,
   onFinalize,
-  tradeInIncomplete,
-  onTradeInIncomplete,
   onCancel,
 }: {
-  tradeInIncomplete: boolean
-  onTradeInIncomplete: () => void
   onCancel: () => void
   blockers: FinalizeBlockers
   saleId: string
@@ -228,12 +230,11 @@ export function VehicleSaleActions({
     isFinalizing,
     isDownloading,
     confirmSummary,
-    tradeInIncomplete,
     blockers,
   })
   const runContext = useMemo(
-    () => ({ navigate, onDownload, onFinalize, onTradeInIncomplete, onCancel }),
-    [navigate, onDownload, onFinalize, onTradeInIncomplete, onCancel],
+    () => ({ navigate, onDownload, onFinalize, onCancel }),
+    [navigate, onDownload, onFinalize, onCancel],
   )
   const reasonId = useId()
   const reason = invoiceButtonReason(t, { isDraft, isCancelled }, blockers)

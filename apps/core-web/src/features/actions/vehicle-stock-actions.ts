@@ -73,8 +73,6 @@ export type VehicleSaleActionRecord = {
   invoiceId?: string
   /** Pre-built summary lines for the finalize confirmation. */
   confirmSummary?: string
-  /** AUT-3585: the trade-in on the form is incomplete; invoicing shows the field instead of asking. */
-  tradeInIncomplete?: boolean
   /** The buyer is blocked for invoicing (AUT-3573). */
   buyerBlocked?: boolean
   /** The tax type is unanswered, or a trade-in sits on a standard-VAT sale (AUT-3579). */
@@ -85,13 +83,14 @@ export type VehicleSaleActionRecord = {
   internalOrderOpen?: boolean
   /** The draft has no contract date; it is required before invoicing (AUT-3582). */
   contractDateMissing?: boolean
+  /** The trade-in on the form is incomplete or invalid (AUT-3584). */
+  tradeInBlocked?: boolean
 }
 
 export type VehicleSaleActionContext = {
   navigate: NavigateFunction
   onDownload: () => void
   onFinalize: () => void
-  onTradeInIncomplete?: () => void
   onCancel?: () => void
 }
 
@@ -347,6 +346,7 @@ function hasInvoiceBlocker(record: VehicleSaleActionRecord): boolean {
     record.vehicleOnLoan,
     record.internalOrderOpen,
     record.contractDateMissing,
+    record.tradeInBlocked,
   ].some(Boolean)
 }
 
@@ -400,16 +400,12 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
       !record.isSaving &&
       !hasInvoiceBlocker(record),
     whenUnavailable: 'disable',
-    confirm: (record) =>
-      record.tradeInIncomplete
-        ? null
-        : {
-            title: t('sale.confirm.title'),
-            description: record.confirmSummary ?? t('sale.confirm.irreversible'),
-            confirmLabel: t('sale.confirm.confirmLabel'),
-          },
-    run: (record, { onFinalize, onTradeInIncomplete }) =>
-      record.tradeInIncomplete ? onTradeInIncomplete?.() : onFinalize(),
+    confirm: (record) => ({
+      title: t('sale.confirm.title'),
+      description: record.confirmSummary ?? t('sale.confirm.irreversible'),
+      confirmLabel: t('sale.confirm.confirmLabel'),
+    }),
+    run: (_record, { onFinalize }) => onFinalize(),
   }
 
   // AUT-4543: the dialog asks for the reason.

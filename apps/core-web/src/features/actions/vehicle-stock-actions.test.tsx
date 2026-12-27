@@ -287,29 +287,6 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
   })
 })
 
-describe('AUT-3585: invoicing with an incomplete trade-in', () => {
-  const record = {
-    id: 'sale-1',
-    vehicleId: 'veh-1',
-    isDraft: true,
-    isCancelled: false,
-    isFinalizing: false,
-    isDownloading: false,
-    isSaving: false,
-    tradeInIncomplete: true,
-  }
-
-  it('asks no confirmation and shows the field instead of invoicing, from the page and Strg+K', () => {
-    const { finalize } = createVehicleSaleActions(vehicleStockT)
-    const context = { navigate: vi.fn(), onDownload: vi.fn(), onFinalize: vi.fn(), onTradeInIncomplete: vi.fn() }
-
-    executeEntityAction(finalize, record, context)
-
-    expect(context.onTradeInIncomplete).toHaveBeenCalledOnce()
-    expect(context.onFinalize).not.toHaveBeenCalled()
-  })
-})
-
 describe('AUT-3585: Kaufvertrag without a contract date', () => {
   it.each([
     ['de', errorsDe],

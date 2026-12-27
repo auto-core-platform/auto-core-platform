@@ -130,6 +130,9 @@ export class CustomerMergeMasterDataDto {
   @ApiProperty({ type: String, nullable: true })
   credit_limit!: string | null;
 
+  @ApiProperty({ type: String, nullable: true })
+  parts_discount_percent!: string | null;
+
   @ApiProperty({
     enum: DisplayLanguage,
     enumName: 'DisplayLanguage',

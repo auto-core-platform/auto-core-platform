@@ -815,7 +815,7 @@ describe('VehicleSalePage trade-in', () => {
     fireEvent.change(screen.getByLabelText(ti.model), { target: { value: 'Octavia' } })
     fireEvent.change(screen.getByLabelText(ti.year), { target: { value: '2016' } })
 
-    expect(screen.getByText(ti.invalid.allowanceAbovePrice)).toBeInTheDocument()
+    expect(screen.getByText(ti.validation.allowanceAbovePrice)).toBeInTheDocument()
     await act(async () => {
       await vi.advanceTimersByTimeAsync(750)
     })
@@ -939,32 +939,32 @@ describe('VehicleSalePage trade-in', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
   })
 
-  it('AUT-3585: opens no invoice dialog for an incomplete trade-in, jumps to the field and names it', async () => {
+  it('AUT-3584: blocks issuing with the reason while the trade-in on the form is incomplete', () => {
     renderSalePage()
+    const issue = screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })
+    expect(issue).toBeEnabled()
 
     fireEvent.change(screen.getByLabelText(ti.allowanceLabel), { target: { value: '5000' } })
-    fireEvent.change(screen.getByLabelText(ti.vin), { target: { value: 'TRDNB0000000000O1' } })
-    openFinalizeConfirm()
 
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(screen.getByLabelText(ti.vin)).toHaveFocus()
-    expect(toast.error).toHaveBeenCalledWith(ti.incompleteTitle, { description: ti.invalid.vin })
-    expect(finalizeSale).not.toHaveBeenCalled()
+    expect(issue).toBeDisabled()
+    expect(issue).toHaveAccessibleDescription(ti.finalizeBlocked)
+    fireEvent.change(screen.getByLabelText(ti.allowanceLabel), { target: { value: '' } })
+    expect(issue).toBeEnabled()
+    expect(screen.queryByText(ti.finalizeBlocked)).not.toBeInTheDocument()
   })
 
-  it('AUT-3585: opens no invoice dialog when a stored trade-in was blanked on the form', () => {
+  it('AUT-3584: blocks issuing when the form of a stored trade-in is emptied', () => {
     asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
       data: { ...existingSale, trade_in_purchase: savedTradeIn, amount_due_preview: '7000.00' },
     })
     renderSalePage()
-    const section = screen.getByRole('region', { name: ti.title })
-    for (const input of section.querySelectorAll('input')) fireEvent.change(input, { target: { value: '' } })
 
-    openFinalizeConfirm()
+    for (const label of [ti.allowanceLabel, ti.vin, ti.make, ti.model, ti.year, ti.mileage, ti.firstRegistration]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: '' } })
+    }
 
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(toast.error).toHaveBeenCalledWith(ti.incompleteTitle, { description: expect.any(String) })
-    expect(finalizeSale).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: deVehicleStock.sale.finalizeInvoice })).toBeDisabled()
+    expect(screen.getByText(ti.finalizeBlocked)).toBeInTheDocument()
   })
 
   it('waits for an in-flight trade-in removal before finalizing, instead of saving the removed form', async () => {
@@ -1038,7 +1038,7 @@ describe('VehicleSalePage trade-in', () => {
     fireEvent.change(within(section).getByLabelText(ti.allowanceLabel), { target: { value: '13000' } })
 
     expect(within(section).getByRole('status')).toBeInTheDocument()
-    expect(within(section).getByText(ti.invalid.allowanceAbovePrice)).toHaveAttribute(
+    expect(within(section).getByText(ti.validation.allowanceAbovePrice)).toHaveAttribute(
       'aria-live',
       'polite',
     )
@@ -1051,7 +1051,7 @@ describe('VehicleSalePage trade-in', () => {
 
     fireEvent.change(allowance, { target: { value: '13000' } })
 
-    expectFieldErrorLinked(allowance, ti.invalid.allowanceAbovePrice)
+    expectFieldErrorLinked(allowance, ti.validation.allowanceAbovePrice)
     expectFieldValid(within(section).getByLabelText(ti.vin))
   })
 })
