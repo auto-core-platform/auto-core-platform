@@ -2576,6 +2576,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/free-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Empty invoice draft for a customer, no order */
+        post: operations["FreeInvoiceController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/workshop-orders/{orderId}/cost-bearers": {
         parameters: {
             query?: never;
@@ -20084,6 +20101,8 @@ export interface components {
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
+            /** @description Sales orders only: hidden carrier of an invoice without an order. */
+            invoice_only?: boolean;
         };
         /**
          * @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.
@@ -20459,6 +20478,17 @@ export interface components {
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        CreateFreeInvoiceDto: {
+            /** Format: uuid */
+            customerId: string;
+        };
+        FreeInvoiceDraftResponseDto: {
+            /**
+             * Format: uuid
+             * @description The new invoice draft.
+             */
+            id: string;
         };
         OrderCostBearerGroupDto: {
             cost_bearer: components["schemas"]["CostBearer"];
@@ -42975,6 +43005,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceAggregateResponseDto"];
+                };
+            };
+        };
+    };
+    FreeInvoiceController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFreeInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeInvoiceDraftResponseDto"];
                 };
             };
         };

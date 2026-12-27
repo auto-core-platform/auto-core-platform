@@ -52,6 +52,24 @@ describe('InvoiceDraftHeader', () => {
     ).toHaveAttribute('href', '/sales-orders/so-1')
   })
 
+  it('shows no order on a free invoice and goes back to the list (AUT-3333)', () => {
+    renderHeader({
+      invoice: {
+        id: 'inv-1',
+        status: 'DRAFT',
+        invoice_number: null,
+        draft_number: 'RE-D-14',
+        sales_order_id: 'so-1',
+        sales_order: { order_number: 'FREE-x', invoice_only: true },
+      },
+      salesOrderNumber: 'FREE-x',
+    })
+
+    expect(screen.getByRole('link', { name: deSales.invoices.draft.backToListAria })).toHaveAttribute('href', '/sales/invoices')
+    expect(screen.queryByText(/FREE-x/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: deSales.invoices.draft.backToOrderAria })).not.toBeInTheDocument()
+  })
+
   it('omits the order link while the sales order number is unknown', () => {
     renderHeader()
 

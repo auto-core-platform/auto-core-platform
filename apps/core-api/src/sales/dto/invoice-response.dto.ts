@@ -132,6 +132,12 @@ export class InvoicePaymentTermsDto {
 export class InvoiceOrderRefDto {
   @ApiProperty({ example: 'SO-2026-1001' })
   order_number!: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Sales orders only: hidden carrier of an invoice without an order.',
+  })
+  invoice_only?: boolean;
 }
 
 export class InvoiceSiteRefDto {

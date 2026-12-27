@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { draftTitlePattern } from './utils/invoice-draft'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
@@ -110,5 +111,68 @@ test.describe('Invoice order picker (AUT-1593)', () => {
 
     await expect(dialog.getByText(copy.invoices.picker.loadFailed)).toBeVisible()
     await testInfo.attach('invoice-order-picker-error-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a free invoice is created for a customer THEN it is issued and its PDF downloads (de, 375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const line = { id: 'line-1', description: 'Stellplatzmiete', quantity: '1', unit_price: '60', tax_rate: '20', line_total: '60' }
+    const free = {
+      ...draft,
+      id: 'inv-free',
+      draft_number: 'RE-D-9',
+      sales_order_id: 'so-hidden',
+      sales_order: { order_number: 'FREE-1', invoice_only: true },
+      allowed_tax_rates: [20, 0],
+      total_net: '0.00',
+      total_tax: '0.00',
+      total_gross: '0.00',
+    }
+    let stored: Record<string, unknown> = free
+    await mockScopeContextHandshake(page)
+    const { copy, dialog, problems } = await openList(page, 'de', [])
+    await mockJson(page, '/api/customers', { data: [customer], meta: { total: 1, page: 1, pageSize: 8, pageCount: 1 } })
+    await mockJson(page, '/api/sales/free-invoices', { id: 'inv-free' }, 'POST', 201)
+    await mockJson(page, '/api/sales-orders/so-hidden', { id: 'so-hidden', status: 'CONFIRMED', items: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-free'), (route) => {
+      if (route.request().method() === 'PATCH') {
+        stored = { ...free, items: [line], total_net: '60.00', total_tax: '12.00', total_gross: '72.00' }
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/inv-free/finalize'), (route) => {
+      stored = { ...stored, status: 'FINALIZED', invoice_number: 'RE-2026-0009' }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stored) })
+    })
+    await mockJson(page, '/api/invoices/inv-free/settlement', { invoiceId: 'inv-free', invoiceStatus: 'FINALIZED', rksvMode: 'OFF', payment: null })
+    await mockJson(page, '/api/invoices/inv-free/credit-notes', { originalInvoiceId: 'inv-free', coverageStatus: 'NONE', creditedGross: '0.00', remainingGross: '72.00', creditNotes: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-free/pdf'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4' }),
+    )
+
+    await dialog.getByRole('button', { name: copy.invoices.free.title }).click()
+    const freeDialog = page.getByRole('dialog', { name: copy.invoices.free.title })
+    const pick = freeDialog.getByRole('button', { name: 'Anna Pichler' })
+    await expect(pick).toBeVisible()
+    expect((await pick.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('free-invoice-customer-pick-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    // Third click: "+ Rechnung", "Freie Rechnung", the customer.
+    await pick.click()
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-free\/edit/)
+    await expect(page.getByRole('heading', { name: draftTitlePattern(copy, 'RE-D-9') })).toBeVisible()
+    await expect(page.getByText(/FREE-1/)).toHaveCount(0)
+
+    await page.getByRole('button', { name: deSales.invoiceEditor.lineItemsTable.addLine }).click()
+    await page.getByRole('textbox', { name: deSales.invoiceEditor.lineItemsTable.description }).fill('Stellplatzmiete')
+    await page.getByRole('button', { name: copy.invoices.draft.finalize }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
+
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-free$/)
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: copy.invoices.detail.downloadPdf }).click()
+    expect((await download).suggestedFilename()).toBe('invoice_re_2026_0009.pdf')
+    await expect(page.getByText(/FREE-1/)).toHaveCount(0)
+    await testInfo.attach('free-invoice-issued-pdf-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 })

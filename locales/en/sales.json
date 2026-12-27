@@ -77,6 +77,15 @@
       "workshopLink": "Open workshop orders",
       "openOrders": "Open sales orders"
     },
+    "free": {
+      "title": "Free invoice",
+      "search": "Search customer",
+      "create": "Create draft",
+      "loading": "Loading customers…",
+      "empty": "No customer found.",
+      "loadFailed": "Customers could not be loaded.",
+      "failed": "The draft could not be created."
+    },
     "detail": {
       "loading": "Loading invoice...",
       "notFound": "Invoice not found.",
@@ -163,6 +172,7 @@
       "viewInvoice": "View invoice",
       "notEditableTitle": "Invoice is not editable",
       "notEditableDescription": "Only draft invoices can be edited here.",
+      "backToListAria": "Back to invoices",
       "backToOrderAria": "Back to sales order",
       "title": "Draft {{number}}",
       "fromOrder": "from sales order {{orderNumber}}",

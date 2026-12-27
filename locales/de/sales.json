@@ -77,6 +77,15 @@
       "workshopLink": "Werkstattaufträge öffnen",
       "openOrders": "Kundenaufträge öffnen"
     },
+    "free": {
+      "title": "Freie Rechnung",
+      "search": "Kunde suchen",
+      "create": "Entwurf anlegen",
+      "loading": "Kunden werden geladen…",
+      "empty": "Kein Kunde gefunden.",
+      "loadFailed": "Kunden konnten nicht geladen werden.",
+      "failed": "Entwurf konnte nicht angelegt werden."
+    },
     "detail": {
       "loading": "Rechnung wird geladen…",
       "notFound": "Rechnung nicht gefunden.",
@@ -163,6 +172,7 @@
       "viewInvoice": "Rechnung anzeigen",
       "notEditableTitle": "Rechnung ist nicht bearbeitbar",
       "notEditableDescription": "Nur Rechnungsentwürfe können hier bearbeitet werden.",
+      "backToListAria": "Zurück zur Rechnungsliste",
       "backToOrderAria": "Zurück zum Kundenauftrag",
       "title": "Entwurf {{number}}",
       "fromOrder": "aus Kundenauftrag {{orderNumber}}",

@@ -37,11 +37,14 @@ import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 import { InvoiceDraftTotals } from "./InvoiceDraftTotals"
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard"
+import type { Invoice } from "@/api/types"
+import { isFreeInvoice } from "./free-invoice"
 import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state"
 
 /** AUT-3338: the paid down payments of the order are deducted when the draft is issued. */
-function DraftDownPayments({ invoice }: { invoice: { sales_order_id?: string | null; workshop_order_id?: string | null } }) {
-  const source = invoice.sales_order_id
+function DraftDownPayments({ invoice }: { invoice: Pick<Invoice, "sales_order" | "sales_order_id"> & { workshop_order_id?: string | null } }) {
+  // A free invoice has no order that could carry down payments (AUT-3333).
+  const source = invoice.sales_order_id && !isFreeInvoice(invoice)
     ? { salesOrderId: invoice.sales_order_id }
     : invoice.workshop_order_id
       ? { workshopOrderId: invoice.workshop_order_id }

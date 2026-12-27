@@ -66,7 +66,9 @@ function matchesVehicle(invoice: InvoiceListEntry, search: string) {
 }
 
 function matchesOrderOrAmount(invoice: InvoiceListEntry, search: string) {
-  const orders = [invoice.sales_order?.order_number, invoice.workshop_order?.order_number]
+  // The hidden order of a free invoice is not searchable (AUT-3333).
+  const salesOrderNumber = invoice.sales_order?.invoice_only ? undefined : invoice.sales_order?.order_number
+  const orders = [salesOrderNumber, invoice.workshop_order?.order_number]
   if (orders.some((number) => number?.toLowerCase().includes(search))) return true
   const amount = parseSearchAmount(search)
   return amount !== null && Number(invoice.total_gross) === Number(amount)

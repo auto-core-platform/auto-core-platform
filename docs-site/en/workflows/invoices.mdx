@@ -16,6 +16,9 @@ Top-right: **Download PDF**. That generates the PDF and downloads it. If the ser
   <Step title="From a completed job">
     On the workshop order, **Generate Invoice** / checkout. Issue the draft there. See [Workshop orders](/en/workflows/workshop-orders).
   </Step>
+  <Step title="Without an order (Free invoice)">
+    For rent, recharges or used parts: **New invoice → Free invoice**, tap the customer. The empty draft opens; add a line and issue it. Also on the customer page and in **Ctrl+K** (**Free invoice**), with the customer preselected. Numbering, tax and revenue account work as on other invoices; no sales order appears.
+  </Step>
   <Step title="Download the PDF">
     **Download PDF** on the invoice. Filename is based on the invoice number. Finalizing an invoice does not download anything, so this is the step that saves a copy.
   </Step>
@@ -29,7 +32,7 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
 
 <AccordionGroup>
   <Accordion title="Find a sales order to invoice from search">
-    **Ctrl+K → Find a sales order to invoice** opens the sales order list. Open an order and use **Create Invoice** to start a sourced draft, then edit and finalize from the draft editor. Standalone blank invoices are not supported.
+    **Ctrl+K → Find a sales order to invoice** opens the sales order list. Open an order and use **Create Invoice** to start a sourced draft, then edit and finalize from the draft editor.
   </Accordion>
   <Accordion title="VAT and payment terms">
     Invoice detail shows **Payment terms** and the **VAT breakdown** block. Each row reads like **20% VAT (net …)** — tax is the rate applied to the summed net for that rate, not rounded line taxes added up. If the [legal entity](/en/settings/legal-entities) has no payment terms, issuing fails with **No payment term is set for the customer or the business. Please add a payment term.**
