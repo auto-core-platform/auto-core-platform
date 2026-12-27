@@ -68,7 +68,7 @@
     "ATTENDANCE_SEQUENCE_INVALID": "„$t(enums:attendanceEventType.{{conflictingType}}) {{conflictingAt}}“ passt nicht zur Stempelfolge. Bitte Zeiten und Art prüfen.",
     "ATTENDANCE_SHIFT_INVALID": "Schicht prüfen: Gehen nach Kommen, Pausen innerhalb der Schicht.",
     "ATTENDANCE_SHIFT_TOO_LONG": "Eine Schicht darf höchstens 24 Stunden dauern.",
-    "AT_RECIPIENT_UID_REQUIRED": "Empfänger-UID ist erforderlich.",
+    "AT_RECIPIENT_UID_REQUIRED": "Ab € 10.000 brutto braucht die Rechnung die UID-Nummer der Firma.",
     "AUDIO_EMPTY": "Die Sprachaufnahme ist leer.",
     "AUDIO_TOO_LARGE": "Die Sprachaufnahme ist größer als 25 MB.",
     "AUDIO_UNSUPPORTED_TYPE": "Dieses Audioformat wird nicht unterstützt.",

@@ -62562,6 +62562,11 @@
               "type": "number"
             }
           },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
+          },
           "site_id": {
             "type": "string",
             "nullable": true,
@@ -63041,6 +63046,11 @@
             "items": {
               "type": "number"
             }
+          },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
           },
           "site_id": {
             "type": "string",
@@ -63548,6 +63558,11 @@
             "items": {
               "type": "number"
             }
+          },
+          "recipient_uid_threshold_gross": {
+            "type": "string",
+            "example": "10000.00",
+            "description": "Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response."
           },
           "site_id": {
             "type": "string",
