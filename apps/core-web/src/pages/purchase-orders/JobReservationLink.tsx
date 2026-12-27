@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { PurchaseOrderItem, PurchaseOrderJobReservation } from '@/api/types'
 import { formatDate } from '@/lib/format'
@@ -63,6 +64,16 @@ export function LineJobTarget({ item }: { item: PurchaseOrderItem }) {
   )
 }
 
+/** Where plain stock goes: the bin, else only the warehouse, else the call to choose one. */
+function stockTargetText(
+  t: TFunction<'finance'>,
+  { warehouseName, needsWarehouse, binCode }: { warehouseName: string | null; needsWarehouse: boolean; binCode?: string },
+) {
+  if (!warehouseName) return needsWarehouse ? t('purchaseOrders.detail.receiveDialog.chooseWarehouse') : null
+  if (!binCode) return t('purchaseOrders.detail.receiveDialog.toWarehouse', { warehouse: warehouseName })
+  return t('purchaseOrders.detail.receiveDialog.toBin', { code: binCode, warehouse: warehouseName })
+}
+
 export function ReceiveTarget({
   item,
   warehouseName,
@@ -79,16 +90,7 @@ export function ReceiveTarget({
   const { t } = useTranslation('finance')
   const target = receiveTargetOf(item)
   const tote = target.kind === 'tote' ? t('purchaseOrders.detail.receiveDialog.toTote', { code: target.code }) : null
-  const stock =
-    target.kind !== 'stock'
-      ? null
-      : binCode && warehouseName
-        ? t('purchaseOrders.detail.receiveDialog.toBin', { code: binCode, warehouse: warehouseName })
-        : warehouseName
-        ? t('purchaseOrders.detail.receiveDialog.toWarehouse', { warehouse: warehouseName })
-        : needsWarehouse
-          ? t('purchaseOrders.detail.receiveDialog.chooseWarehouse')
-          : null
+  const stock = target.kind === 'stock' ? stockTargetText(t, { warehouseName, needsWarehouse, binCode }) : null
   const text = tote ?? stock ?? (target.kind === 'no-tote' ? t('purchaseOrders.detail.receiveDialog.noTote') : null)
   if (!text) return null
   return (
