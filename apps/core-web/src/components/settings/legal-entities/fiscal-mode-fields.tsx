@@ -21,7 +21,9 @@ export function FiscalModeFields({ country, form, onModeChange, onTaxationChange
   return (
     <>
       <div className="grid gap-2 md:col-span-2">
-        <Label htmlFor="seller-rksv-mode">{t('legalEntities.seller.fields.rksvMode')}</Label>
+        <Label htmlFor="seller-rksv-mode">
+          {country === 'DE' ? t('legalEntities.seller.fields.rksvModeDe') : t('legalEntities.seller.fields.rksvMode')}
+        </Label>
         <Select value={form.rksvMode} onValueChange={(value) => onModeChange(value as LegalEntityRecord['rksv_mode'])}>
           <SelectTrigger id="seller-rksv-mode" className="max-sm:min-h-11">
             <SelectValue />

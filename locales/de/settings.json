@@ -66,7 +66,7 @@
     "voiceTranslation": "Sprache, Spracheingabe, Diktat, Übersetzung, Mikrofon",
     "revenueGroups": "Erlöskonto, Konto, Steuersatz, Umsatzsteuer, MwSt, Kontenrahmen",
     "brands": "Hersteller, Fahrzeugmarke, Teilemarke, Logo Marke",
-    "legalEntities": "Firma, Firmendaten, Firmenname, Adresse, IBAN, BIC, Bank, Bankverbindung, Logo, Briefkopf, Briefpapier, Fußzeile, UID, UID-Nummer, Firmenbuchnummer, Impressum, Rechnungsdaten",
+    "legalEntities": "Firma, Firmendaten, Firmenname, Adresse, IBAN, BIC, Bank, Bankverbindung, Logo, Briefkopf, Briefpapier, Fußzeile, UID, UID-Nummer, Firmenbuchnummer, Handelsregisternummer, Registergericht, Impressum, Rechnungsdaten",
     "sites": "Filiale, Werkstatt, Betriebsstätte, Adresse, Telefon, Standortadresse",
     "locations": "Lager, Regal, Fach, Lagerplatz, Lagerort",
     "employees": "Mechaniker, Werkstattpersonal, Personal, Zuweisung, Kürzel",
@@ -2223,17 +2223,23 @@
         "email": "E-Mail",
         "phone": "Telefon",
         "registrationNumber": "Firmenbuchnummer",
+        "registrationNumberDe": "Handelsregisternummer",
+        "registrationNumberDePlaceholder": "z. B. HRB 12345",
         "registrationCourt": "Firmenbuchgericht",
+        "registrationCourtDe": "Registergericht",
         "representatives": "Vertretungsberechtigte",
         "rksvMode": "Fiskalmodus (RKSV)",
+        "rksvModeDe": "Fiskalmodus",
         "paymentTermsDays": "Zahlungsziel (Tage)",
-        "paymentTermsText": "Zahlungsbedingungen (Text)"
+        "paymentTermsText": "Zahlungsbedingungen (Text)",
+        "smallAmountLimit": "Grenze ohne Kundendaten (€)"
       },
       "invalidFieldsNotSaved": "Ungültige Felder werden nicht gespeichert.",
       "errors": {
         "nameRequired": "Name eingeben.",
         "paymentTermsDaysRequired": "Zahlungsziel (Tage) ist erforderlich.",
-        "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein."
+        "paymentTermsDaysRange": "Bitte geben Sie eine ganze Zahl zwischen 0 und 365 ein.",
+        "smallAmountLimit": "Höchstens {{max}} €"
       },
       "rksv": {
         "off": "Aus",
@@ -2251,7 +2257,9 @@
         "refused": "Bei Ist-Versteuerung nicht möglich. Betriebsart nicht gespeichert.",
         "hintLabel": "Info zur Versteuerung",
         "info": "Die Zahlung an der ACP-Kasse wird ohne Umsatzsteuer erfasst. Das passt nur, wenn nach vereinbarten Entgelten versteuert wird. Bei Versteuerung nach vereinnahmten Entgelten (§ 20 UStG) kann ACP derzeit nicht die Kasse sein. In der Betriebsart „ACP mit TSE“ nimmt ACP noch keine Bar- oder Kartenzahlungen an."
-      }
+      },
+      "smallAmountLimitInfoAria": "Hinweis zur Grenze",
+      "smallAmountLimitInfo": "Bruttobetrag, bis zu dem eine Rechnung ohne Kundendaten geht. Leer gilt die gesetzliche Grenze von {{max}} €; senken ist möglich, erhöhen nicht."
     },
     "profile": {
       "title": "Buchhaltungsprofil",

@@ -83,7 +83,7 @@ describe('Legal entity fiscal mode ACP with TSE (AUT-4488)', () => {
 
   it('saves the mode for a German company once it says it is taxed on agreed amounts', async () => {
     open('DE')
-    await choose(seller.fields.rksvMode, seller.rksv.acpTse)
+    await choose(seller.fields.rksvModeDe, seller.rksv.acpTse)
 
     expect(screen.getByRole('alert').textContent).toBe(seller.taxation.required)
     expect(server.bodies).toEqual([])
@@ -96,7 +96,7 @@ describe('Legal entity fiscal mode ACP with TSE (AUT-4488)', () => {
 
   it('does not save the mode for a company taxed on received amounts', async () => {
     open('DE')
-    await choose(seller.fields.rksvMode, seller.rksv.acpTse)
+    await choose(seller.fields.rksvModeDe, seller.rksv.acpTse)
     await choose(taxation, seller.taxation.received)
 
     expect(screen.getByRole('alert').textContent).toBe(seller.taxation.refused)
@@ -109,5 +109,30 @@ describe('Legal entity fiscal mode ACP with TSE (AUT-4488)', () => {
 
     expect(screen.queryByRole('option', { name: seller.rksv.acpTse })).toBeNull()
     expect(screen.getByRole('option', { name: seller.rksv.acpRksv }).getAttribute('aria-disabled')).toBe('true')
+  })
+})
+
+describe('Legal entity register fields by country (AUT-3417)', () => {
+  afterEach(cleanup)
+  const { fields } = seller
+
+  it('names them Handelsregister for a German company and shows no RKSV', () => {
+    open('DE')
+
+    expect(screen.getByLabelText(fields.registrationNumberDe).getAttribute('placeholder')).toBe(
+      fields.registrationNumberDePlaceholder,
+    )
+    expect(screen.getByLabelText(fields.registrationCourtDe)).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: fields.rksvModeDe })).toBeTruthy()
+    expect(screen.queryByText(/Firmenbuch|\(RKSV\)/)).toBeNull()
+  })
+
+  it('names them Firmenbuch for an Austrian company and keeps the RKSV row', () => {
+    open('AT')
+
+    expect(screen.getByLabelText(fields.registrationNumber)).toBeTruthy()
+    expect(screen.getByLabelText(fields.registrationCourt)).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: fields.rksvMode })).toBeTruthy()
+    expect(screen.queryByText(fields.registrationNumberDe)).toBeNull()
   })
 })
