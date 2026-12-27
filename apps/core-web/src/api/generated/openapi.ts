@@ -34387,6 +34387,18 @@ export interface components {
             /** @description Opaque token that changes whenever the member authorization or the permission catalogue changes. */
             permissionsVersion: string;
         };
+        StockTransferJobReservationDto: {
+            workshopOrderId: string;
+            /** @example WO-1001 */
+            workshopOrderNumber: string;
+            /** @example 1 */
+            reservedQty: string;
+            /**
+             * @description Set when the order is cancelled or invoiced: nothing was reserved.
+             * @enum {string|null}
+             */
+            skipped: "CANCELLED" | "INVOICED" | null;
+        };
         StockTransferLineSourceBinDto: {
             locationId: string;
             /** @example A01 */
@@ -34487,6 +34499,8 @@ export interface components {
             workshopOrderId: string | null;
             /** @example WO-1001 */
             workshopOrderNumber: string | null;
+            /** @description Only in the answer of a receive: what was reserved for the workshop order of the transfer. */
+            jobReservation?: components["schemas"]["StockTransferJobReservationDto"] | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -63011,7 +63025,9 @@ export interface operations {
     };
     StockTransferController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                workshopOrderId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

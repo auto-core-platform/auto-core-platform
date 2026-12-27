@@ -4860,5 +4860,22 @@
       "cost": "Enter a cost for each line",
       "zero": "Confirm the 0.00"
     }
+  },
+  "orderTransfers": {
+    "title": "Stock transfers for this order",
+    "loadFailed": "Stock transfers could not be loaded.",
+    "neededBy": "Needed by {{date}}",
+    "status": {
+      "REQUESTED": "Requested from {{site}}",
+      "APPROVED": "Approved in {{site}}",
+      "SHIPPED": "On the way from {{site}}",
+      "ARRIVED": "Arrived, bin {{bin}}",
+      "NOTHING_ARRIVED": "Closed, nothing arrived",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled",
+      "PARTLY_ARRIVED": "Partly arrived, bin {{bin}}",
+      "CLARIFICATION": "Being clarified",
+      "RETURNING": "Going back to {{site}}"
+    }
   }
 }

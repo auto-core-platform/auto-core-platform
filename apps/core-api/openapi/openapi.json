@@ -39668,7 +39668,16 @@
     "/api/stock-transfers": {
       "get": {
         "operationId": "StockTransferController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "workshopOrderId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -109271,6 +109280,37 @@
           "permissionsVersion"
         ]
       },
+      "StockTransferJobReservationDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "workshopOrderNumber": {
+            "type": "string",
+            "example": "WO-1001"
+          },
+          "reservedQty": {
+            "type": "string",
+            "example": "1"
+          },
+          "skipped": {
+            "type": "string",
+            "enum": [
+              "CANCELLED",
+              "INVOICED"
+            ],
+            "nullable": true,
+            "description": "Set when the order is cancelled or invoiced: nothing was reserved."
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "workshopOrderNumber",
+          "reservedQty",
+          "skipped"
+        ]
+      },
       "StockTransferLineSourceBinDto": {
         "type": "object",
         "properties": {
@@ -109558,6 +109598,16 @@
             "type": "string",
             "nullable": true,
             "example": "WO-1001"
+          },
+          "jobReservation": {
+            "nullable": true,
+            "description": "Only in the answer of a receive: what was reserved for the workshop order of the transfer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockTransferJobReservationDto"
+              }
+            ]
           },
           "createdAt": {
             "type": "string",
