@@ -2,6 +2,7 @@
   "tenants": {
     "pageTitle": "Tenants",
     "pageDescription": "Manage platform tenants and onboarding state.",
+    "ownerMissing": "Owner missing",
     "createButton": "+ Tenant",
     "statusFilter": {
       "label": "Status",
@@ -25,7 +26,7 @@
       "title": "Create tenant",
       "slugPlaceholder": "autohaus-gruber",
       "submit": "Create tenant",
-      "adminEmail": "First admin (email, optional)"
+      "adminEmail": "Owner (email)"
     },
     "similar": {
       "title": "Similar tenant exists",
@@ -67,7 +68,7 @@
     },
     "invite": {
       "title": "Invite admin",
-      "emptyHint": "Next step: invite the first admin.",
+      "emptyHint": "Next step: invite the owner.",
       "email": "Email",
       "role": "Role",
       "roleAdmin": "Admin",

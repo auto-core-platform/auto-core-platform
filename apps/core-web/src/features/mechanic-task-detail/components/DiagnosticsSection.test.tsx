@@ -106,7 +106,43 @@ describe('DiagnosticsSection without network (AUT-3198)', () => {
   })
 })
 
+describe('DiagnosticsSection safety defect mark (AUT-3197)', () => {
+  const props = {
+    disabled: false,
+    saveState: 'idle' as const,
+    notesValue: 'Traggelenk ausgeschlagen',
+    onNotesChange: vi.fn(),
+    onRetrySave: vi.fn(),
+    voiceNoteState: 'idle' as const,
+    voiceDraftValue: '',
+    voiceNoteError: '',
+    onStartVoiceNote: vi.fn(),
+    onStopVoiceNote: vi.fn(),
+    onVoiceDraftChange: vi.fn(),
+    onAcceptVoiceDraft: vi.fn(),
+    onDiscardVoiceDraft: vi.fn(),
+  }
+
+  it.each([
+    ['de', deWorkshop, false],
+    ['en', enWorkshop, true],
+  ] as const)('toggles with one tap (%s)', async (language, texts, pressed) => {
+    await changeUiLanguage(language)
+    const onChange = vi.fn()
+    const finding = { canSubmit: true, pending: false, sent: null, onSubmit: vi.fn(), safety: { marked: pressed, onChange } }
+    render(<DiagnosticsSection {...props} finding={finding} />)
+
+    const toggle = screen.getByRole('button', { name: texts.mechanic.taskDetail.diagnostics.safetyDefect })
+    expect(toggle).toHaveAttribute('aria-pressed', String(pressed))
+    expect(toggle).toHaveClass('min-h-11')
+    fireEvent.click(toggle)
+
+    expect(onChange).toHaveBeenCalledWith(!pressed)
+  })
+})
+
 describe('DiagnosticsSection send reason (AUT-3208)', () => {
+  const send = { canSubmit: true, pending: false, sent: null, onSubmit: vi.fn() }
   const props = {
     disabled: false,
     saveState: 'idle' as const,
@@ -121,7 +157,6 @@ describe('DiagnosticsSection send reason (AUT-3208)', () => {
     onVoiceDraftChange: vi.fn(),
     onAcceptVoiceDraft: vi.fn(),
     onDiscardVoiceDraft: vi.fn(),
-    onSubmitFinding: vi.fn(),
   }
 
   it.each([
@@ -129,7 +164,7 @@ describe('DiagnosticsSection send reason (AUT-3208)', () => {
     ['en', enWorkshop.mechanic.taskDetail],
   ] as const)('shows the reason under the disabled send button (%s)', async (language, texts) => {
     await changeUiLanguage(language)
-    render(<DiagnosticsSection {...props} sendBlockedReason="textForPhotos" />)
+    render(<DiagnosticsSection {...props} finding={{ ...send, canSubmit: false, blockedReason: 'textForPhotos' }} />)
 
     const reason = texts.finding.blocked.textForPhotos
     expect(screen.getByRole('button', { name: texts.diagnostics.sendFinding })).toHaveAccessibleDescription(reason)
@@ -138,7 +173,7 @@ describe('DiagnosticsSection send reason (AUT-3208)', () => {
 
   it('shows no reason while sending is possible', async () => {
     await changeUiLanguage('en')
-    render(<DiagnosticsSection {...props} />)
+    render(<DiagnosticsSection {...props} finding={send} />)
 
     expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
   })

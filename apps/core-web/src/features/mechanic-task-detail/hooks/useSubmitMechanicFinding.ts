@@ -88,15 +88,17 @@ export function useSubmitMechanicFinding({
   const commandIdRef = useRef<string | null>(null)
 
   const [sent, setSent] = useState<SentFinding | null>(null)
+  const [safetyDefect, setSafetyDefect] = useState(false)
 
   const current = pickCurrentFinding(sent, serverFinding)
   const unchangedSinceSent =
     current !== null && current.text === notesValue.trim()
+  // Marking an already sent finding as a safety defect can be sent again (AUT-3197).
   const blockedReason = findingBlockedReason({
     disabled,
     uploading,
     hasNotes,
-    unchanged: unchangedSinceSent,
+    unchanged: unchangedSinceSent && !safetyDefect,
     hasPhotos: attachedIds.length > 0,
   })
   const canSubmit = blockedReason === null && !mutation.isPending
@@ -128,10 +130,12 @@ export function useSubmitMechanicFinding({
           command_id: commandId,
           // Omitted: the server attaches all authorized task media; an empty list attaches none.
           ...(mediaIds === undefined ? {} : { media_ids: mediaIds }),
+          ...(safetyDefect ? { safety_defect: true } : {}),
         },
       })
       commandIdRef.current = null
       setSent(toSentFinding(text, response))
+      setSafetyDefect(false)
       onSent?.(sentIds)
       toast.success(t('mechanic.taskDetail.finding.toast.sentToAdvisor'))
       void refetchTask?.()
@@ -170,5 +174,16 @@ export function useSubmitMechanicFinding({
         }
       : null,
     submitFindingError: mutation.error,
+    // None on a finished task: it has no safety mark to set (AUT-3197).
+    safety: disabled
+      ? undefined
+      : {
+          marked: safetyDefect,
+          onChange: (value: boolean) => {
+            // Another payload needs another command id: a retry with the old one is refused.
+            commandIdRef.current = null
+            setSafetyDefect(value)
+          },
+        },
   }
 }

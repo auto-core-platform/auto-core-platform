@@ -102,6 +102,8 @@ function buildFindingPayload(input: {
     site_id: siteId,
     command_id: dto.command_id ?? null,
     mechanic_employee_id: mechanicId,
+    // Only set when marked, so fingerprints of unmarked findings stay as before.
+    ...(dto.safety_defect ? { safety_defect: true } : {}),
     finding: {
       text: findingText,
       text_sha256: createHash('sha256')
@@ -225,7 +227,23 @@ export class MechanicFindingService {
       dto.command_id,
       argsFingerprint,
     );
+    // AUT-3197: also on a replay, so a resend with the mark (or after a failed first write) records it.
+    const recordSafetyDefect = async (
+      response: SubmitMechanicFindingResponseDto,
+    ) => {
+      if (!dto.safety_defect) return;
+      await this.recordSafetyDefect({
+        tenantId,
+        proposalId: response.proposalId,
+        orderId: task.workshop_order_id,
+        taskId,
+        mechanicId,
+        findingText,
+      });
+    };
     if (existing) {
+      await recordSafetyDefect(existing);
+      if (dto.safety_defect) this.emitTaskUpdated(tenantId, taskId, siteId);
       return existing;
     }
 
@@ -265,21 +283,54 @@ export class MechanicFindingService {
           argsFingerprint,
         );
         if (replay) {
+          await recordSafetyDefect(replay);
           return replay;
         }
       }
       throw error;
     }
 
+    await recordSafetyDefect(response);
     // Outside the try so an emit error is never mistaken for a persist/unique-constraint error.
     // Payload is type/action/entityId/siteId only: no finding text, no proposal id, no TECH recipients (AUT-2645).
+    this.emitTaskUpdated(tenantId, taskId, siteId);
+    return response;
+  }
+
+  private emitTaskUpdated(tenantId: string, taskId: string, siteId: string) {
     this.realtime.emitEntityUpdated(tenantId, {
       type: 'WORKSHOP_TASK',
       action: 'UPDATED',
       entityId: taskId,
       siteId,
     });
-    return response;
+  }
+
+  private async recordSafetyDefect(input: {
+    tenantId: string;
+    proposalId: string;
+    orderId: string;
+    taskId: string;
+    mechanicId: string;
+    findingText: string;
+  }): Promise<void> {
+    await this.prisma.workshopSafetyDefect.upsert({
+      where: {
+        tenant_id_proposal_id: {
+          tenant_id: input.tenantId,
+          proposal_id: input.proposalId,
+        },
+      },
+      create: {
+        tenant_id: input.tenantId,
+        proposal_id: input.proposalId,
+        workshop_order_id: input.orderId,
+        workshop_task_id: input.taskId,
+        reported_by_employee_id: input.mechanicId,
+        finding_text: input.findingText,
+      },
+      update: {},
+    });
   }
 
   private async findIdempotentProposal(

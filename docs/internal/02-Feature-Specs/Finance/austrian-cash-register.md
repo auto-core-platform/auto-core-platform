@@ -74,6 +74,7 @@ Source: [decree of the Ministry of Finance, BMF-AV 175/2026 of 29 September 2026
 - `register_outages` also gets the kind `PROVIDER`.
 - End of use: only when no receipt waits for signing. ACP sets the register to `DECOMMISSIONED`, stores the final receipt and a last data export.
 - Registers, movements and closings use the common tables of the German spec. `cash_registers` and `cash_movements` get a country. The old tables `fiscal_registers` and `fiscal_receipts` stay readable; new payments no longer use them once slice AT 2 is switched on.
+- Count and daily closing follow [slice 5 of the German spec](german-cash-register.md#slice-5-count-and-daily-closing) (AUT-4491). The difference movement is `NOT_REQUIRED`, and `NOT_REQUIRED` never counts as unsigned. "Zahlart berichtigen" is not offered yet. After a database restore the lost receipts are entered again as described [there](german-cash-register.md#after-a-database-restore), with the data log of the provider as the list.
 
 ## Slice AT 2: Take a Payment
 

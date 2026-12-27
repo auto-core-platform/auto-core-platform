@@ -16,6 +16,9 @@ import { CashRegisterSettingsService } from './cash-register-settings.service.js
 import { CashRegisterSiteService } from './cash-register-site.service.js';
 import { CashRegisterController } from './cash-register.controller.js';
 import { CashRegisterService } from './cash-register.service.js';
+import { CashClosingController } from './closing/cash-closing.controller.js';
+import { CashClosingService } from './closing/cash-closing.service.js';
+import { PaymentMethodCorrectionService } from './closing/payment-method-correction.service.js';
 import { GermanRegisterService } from './germany/german-register.service.js';
 import { GermanTaxReportService } from './germany/german-tax-report.service.js';
 import { GermanTseUnitService } from './germany/german-tse-unit.service.js';
@@ -43,6 +46,7 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     CashRegisterActionsController,
     RegisterPaymentController,
     CashMovementController,
+    CashClosingController,
   ],
   providers: [
     CashRegisterService,
@@ -68,6 +72,8 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     OldDocumentService,
     RegisterBookingService,
     RegisterPayoutService,
+    CashClosingService,
+    PaymentMethodCorrectionService,
     {
       provide: AUSTRIAN_SETUP_PROVIDER,
       useFactory: () => new FiskalyAtSetupAdapter(),

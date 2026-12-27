@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
-import { type PlatformTenant, usePlatformTenants } from '@/api/platform-tenants'
+import { type PlatformTenant, usePlatformTenantMembers, usePlatformTenants } from '@/api/platform-tenants'
 import deErrors from '../../../../../locales/de/errors.json'
 import dePlatform from '../../../../../locales/de/platform.json'
 import PlatformTenantsPage from './PlatformTenantsPage'
@@ -23,6 +23,7 @@ const platformTenantsResult = {
         slug: 'north-branch',
         isActive: true,
         memberCount: 7,
+        hasOwner: true,
         onboarding: {
           steps: { adminInvited: true, legalEntity: true, site: false, financeSettings: false, firstData: false },
           doneCount: 2,
@@ -329,13 +330,23 @@ describe('PlatformTenantsPage', () => {
       name: 'South Branch',
       slug: 'south-branch',
       memberCount: 0,
+      hasOwner: false,
     })
-    inviteMutateAsync.mockResolvedValue({
-      tenantId: 'tenant-2',
-      email: 'chef@example.com',
-      invitationStatus: 'INVITED',
-      emailSent: false,
-      inviteLink: 'https://auth.example/set-password',
+    // The new tenant is not on the loaded list page; only its member list refetches after the invite.
+    const listMembers = vi.mocked(usePlatformTenantMembers).getMockImplementation()!
+    let members: unknown[] = []
+    vi.mocked(usePlatformTenantMembers).mockImplementation(
+      () => ({ data: members, isLoading: false, isError: false }) as ReturnType<typeof usePlatformTenantMembers>,
+    )
+    inviteMutateAsync.mockImplementation(async () => {
+      members = [{ id: 'm2', userId: 'u2', email: 'chef@example.com', displayName: null, role: 'OWNER', isActive: true, createdAt: '2026-04-23T10:00:00.000Z' }]
+      return {
+        tenantId: 'tenant-2',
+        email: 'chef@example.com',
+        invitationStatus: 'INVITED',
+        emailSent: false,
+        inviteLink: 'https://auth.example/set-password',
+      }
     })
 
     render(
@@ -358,7 +369,7 @@ describe('PlatformTenantsPage', () => {
     await waitFor(() =>
       expect(inviteMutateAsync).toHaveBeenCalledWith({
         id: 'tenant-2',
-        data: { email: 'chef@example.com', role: 'ADMIN' },
+        data: { email: 'chef@example.com', role: 'OWNER' },
       }),
     )
     expect(await screen.findByText(dePlatform.tenants.editSheet.title)).toBeInTheDocument()
@@ -369,6 +380,12 @@ describe('PlatformTenantsPage', () => {
     expect(toast.warning).toHaveBeenCalledWith(
       dePlatform.tenants.inviteResult.notSent.replace('{{email}}', 'chef@example.com'),
     )
+    expect(screen.queryByTestId('platform-tenant-owner-missing')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('platform-tenant-invite-empty')).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: dePlatform.tenants.invite.role })).toHaveTextContent(
+      dePlatform.tenants.invite.roleAdmin,
+    )
+    vi.mocked(usePlatformTenantMembers).mockImplementation(listMembers)
   })
 
   it('shows one toast naming tenant created and failed invitation when the invite fails', async () => {
@@ -465,6 +482,37 @@ describe('PlatformTenantsPage', () => {
     const deactivate = screen.getByRole('button', { name: dePlatform.tenants.deactivate.button })
     if (locked) expect(deactivate).toBeDisabled()
     else expect(deactivate).toBeEnabled()
+  })
+})
+
+describe('owner missing hint (AUT-3230)', () => {
+  const ownerless = {
+    ...platformTenantsResult,
+    data: { ...platformTenantsResult.data, data: [{ ...platformTenantsResult.data.data[0], hasOwner: false }] },
+  }
+  afterEach(() => {
+    vi.mocked(usePlatformTenants).mockReturnValue(platformTenantsResult as unknown as ReturnType<typeof usePlatformTenants>)
+  })
+
+  it('shows Inhaber fehlt in the list and the detail of a tenant without an owner', () => {
+    vi.mocked(usePlatformTenants).mockReturnValue(ownerless as unknown as ReturnType<typeof usePlatformTenants>)
+    renderAsSuperAdmin()
+    expect(screen.getByText(dePlatform.tenants.ownerMissing)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('North Branch'))
+    const sheet = screen.getByRole('dialog')
+    expect(within(sheet).getByText(dePlatform.tenants.ownerMissing)).toBeInTheDocument()
+    expect(within(sheet).getByRole('combobox', { name: dePlatform.tenants.invite.role })).toHaveTextContent(
+      dePlatform.tenants.invite.roleOwner,
+    )
+  })
+
+  it('shows no hint and preselects Admin once the tenant has an owner', () => {
+    renderAsSuperAdmin()
+    fireEvent.click(screen.getByText('North Branch'))
+    expect(screen.queryByText(dePlatform.tenants.ownerMissing)).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: dePlatform.tenants.invite.role })).toHaveTextContent(
+      dePlatform.tenants.invite.roleAdmin,
+    )
   })
 })
 

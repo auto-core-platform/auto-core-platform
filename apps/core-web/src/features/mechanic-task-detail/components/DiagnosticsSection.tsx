@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AlertTriangle } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -15,6 +16,20 @@ import { Textarea } from '@/components/ui/textarea'
 const FINDING_NOTES_TITLE_ID = 'finding-notes-title'
 const SEND_REASON_ID = 'finding-send-reason'
 
+/** The "Sicherheitsmangel" toggle of the finding to send (AUT-3197). */
+type SafetyMark = { marked: boolean; onChange: (marked: boolean) => void }
+
+/** Sending the notes to the advisor as a finding. */
+type FindingSend = {
+  canSubmit: boolean
+  /** Shown under the disabled send button (AUT-3208). */
+  blockedReason?: FindingBlockedReason | null
+  pending: boolean
+  sent: FindingNoteValue | null
+  onSubmit: () => void
+  safety?: SafetyMark
+}
+
 type DiagnosticsSectionProps = {
   notesValue: string
   saveState: SaveState
@@ -29,10 +44,7 @@ type DiagnosticsSectionProps = {
   onVoiceDraftChange: (value: string) => void
   onAcceptVoiceDraft: () => void
   onDiscardVoiceDraft: () => void
-  sendBlockedReason?: FindingBlockedReason | null
-  submitFindingPending?: boolean
-  sentFinding?: FindingNoteValue | null
-  onSubmitFinding?: () => void
+  finding?: FindingSend
   mediaSlot?: ReactNode
 }
 
@@ -51,33 +63,38 @@ function NotesSaveFailed({ state, onRetry }: { state: SaveState; onRetry: () => 
   )
 }
 
-function FindingSubmitRow({
-  blockedReason = null,
-  pending,
-  sentFinding,
-  onSubmit,
-}: {
-  blockedReason?: FindingBlockedReason | null
-  pending: boolean
-  sentFinding: FindingNoteValue | null
-  onSubmit?: () => void
-}) {
+function FindingSubmitRow({ finding }: { finding?: FindingSend }) {
   const { t } = useTranslation('workshop')
-  if (!onSubmit) return null
+  if (!finding) return null
+  const { canSubmit, blockedReason, pending, sent, onSubmit, safety } = finding
   let label = t('mechanic.taskDetail.diagnostics.sendFinding')
   if (pending) label = t('mechanic.taskDetail.diagnostics.sending')
-  else if (sentFinding) label = t('mechanic.taskDetail.diagnostics.sendAddition')
+  else if (sent) label = t('mechanic.taskDetail.diagnostics.sendAddition')
 
   const reason = blockedReason ? t(`mechanic.taskDetail.finding.blocked.${blockedReason}`) : null
 
   return (
     <div className="mt-4 flex flex-wrap items-start justify-end gap-3">
-      {sentFinding && <SentFindingNote sentFinding={sentFinding} />}
+      {sent && <SentFindingNote sentFinding={sent} />}
+      {safety && (
+        <Button
+          type="button"
+          variant={safety.marked ? 'destructive' : 'outline'}
+          className="min-h-11"
+          aria-pressed={safety.marked}
+          disabled={pending}
+          data-action-exempt="ui-state"
+          onClick={() => safety.onChange(!safety.marked)}
+        >
+          <AlertTriangle className="mr-2 h-4 w-4" aria-hidden />
+          {t('mechanic.taskDetail.diagnostics.safetyDefect')}
+        </Button>
+      )}
       <div className="flex flex-col items-end gap-1">
         <Button
           type="button"
           className="min-h-11"
-          disabled={blockedReason !== null || pending}
+          disabled={!canSubmit || pending}
           aria-describedby={disabledReasonDescribedBy(SEND_REASON_ID, reason)}
           onClick={onSubmit}
         >
@@ -103,10 +120,7 @@ export function DiagnosticsSection({
   onVoiceDraftChange,
   onAcceptVoiceDraft,
   onDiscardVoiceDraft,
-  sendBlockedReason,
-  submitFindingPending = false,
-  sentFinding = null,
-  onSubmitFinding,
+  finding,
   mediaSlot = null,
 }: DiagnosticsSectionProps) {
   const { t } = useTranslation('workshop')
@@ -143,12 +157,7 @@ export function DiagnosticsSection({
         />
         <NotesSaveFailed state={saveState} onRetry={onRetrySave} />
         <div className="mt-4 empty:hidden">{mediaSlot}</div>
-        <FindingSubmitRow
-          blockedReason={sendBlockedReason}
-          pending={submitFindingPending}
-          sentFinding={sentFinding}
-          onSubmit={onSubmitFinding}
-        />
+        <FindingSubmitRow finding={finding} />
       </CardContent>
     </Card>
   )

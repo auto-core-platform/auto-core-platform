@@ -625,6 +625,34 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(await countPendingFindings(dedupTaskId)).toBe(1);
   });
 
+  it('POST /tasks/:taskId/findings with safety_defect records one open defect (AUT-3197)', async () => {
+    const safetyTaskId = await createFindingTask(
+      'Safety defect',
+      'Ball joint on the left is worn out',
+    );
+    const send = (commandId: string) =>
+      request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${safetyTaskId}/findings`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ command_id: commandId, safety_defect: true })
+        .expect(201);
+
+    const first = await send('51500000-0000-4000-8000-0000000a3197');
+    await send('51500000-0000-4000-8000-0000000b3197');
+
+    const rows = await prisma.workshopSafetyDefect.findMany({
+      where: { tenant_id: tenantId, workshop_task_id: safetyTaskId },
+    });
+    expect(rows).toEqual([
+      expect.objectContaining({
+        proposal_id: first.body.proposalId,
+        workshop_order_id: orderId,
+        finding_text: 'Ball joint on the left is worn out',
+        customer_informed: null,
+      }),
+    ]);
+  });
+
   it('POST /tasks/:taskId/findings with changed notes creates a new proposal', async () => {
     const changedTaskId = await createFindingTask(
       'Dedup changed text',

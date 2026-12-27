@@ -404,6 +404,7 @@
         "title": "Diagnose & Notizen",
         "placeholder": "Befunde, Messwerte oder Notizen hier festhalten…",
         "sending": "Wird gesendet …",
+        "safetyDefect": "Sicherheitsmangel",
         "sendFinding": "Befund an Berater senden",
         "sendAddition": "Ergänzung senden"
       },
@@ -424,6 +425,9 @@
         "startNext": "Jetzt starten",
         "toQueue": "Zur Warteschlange",
         "noMoreTasks": "Keine weiteren Aufgaben für Sie an diesem Fahrzeug"
+      },
+      "stickyBar": {
+        "aria": "Aktuelle Aufgabe"
       },
       "header": {
         "backAria": "Zurück zur Warteschlange",
@@ -1901,6 +1905,20 @@
       "notSent": "Nicht gesendet"
     },
     "loadFailed": "Befunde und Fotos nicht geladen. Seite neu laden."
+  },
+  "safetyDefect": {
+    "badge": "Sicherheitsmangel",
+    "title_one": "Sicherheitsmangel",
+    "title_other": "{{count}} Sicherheitsmängel",
+    "question": "Kunde informiert?",
+    "yes": "Ja",
+    "no": "Nein",
+    "nameLabel": "Informierte Person",
+    "choiceRequired": "Bitte Ja oder Nein wählen",
+    "nameRequired": "Bitte Namen eintragen",
+    "notInformed": "Kunde nicht informiert",
+    "handoverTitle": "Fahrzeug übergeben?",
+    "handoverConfirm": "Übergeben"
   },
   "openFindings": {
     "banner": {

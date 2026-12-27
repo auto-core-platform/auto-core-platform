@@ -19,6 +19,7 @@ import { RequestPartDialog } from "./components/RequestPartDialog";
 import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
 import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
+import { TaskStickyBar } from "./components/TaskStickyBar";
 import { TaskTyreLink } from "./components/TaskTyreLink";
 import { WorkshopNote } from "./components/WorkshopNote";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
@@ -101,6 +102,13 @@ export function MechanicTaskDetailView({
     finishTask: lifecycle.handleComplete,
   });
 
+  const actionState = buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts, hasStagedBlocker(task.lineItems));
+  const actionHandlers = {
+    onStart: () => void lifecycle.handleStart(),
+    onOpenPause: () => lifecycle.setPauseDialogOpen(true),
+    onComplete: () => lifecycle.setCompleteDialogOpen(true),
+  };
+
   const hasChecklist = hasInspectionChecklist(task);
 
   const laborItems = task.lineItems.filter(
@@ -111,17 +119,14 @@ export function MechanicTaskDetailView({
   );
 
   return (
-    <div className="w-full max-w-3xl mx-auto p-4 sm:p-6 space-y-6">
+    // The bottom padding keeps the last controls clear of the sticky task bar (AUT-3211).
+    <div className="w-full max-w-3xl mx-auto p-4 pb-20 sm:p-6 sm:pb-20 space-y-6">
       <TaskHeader
         task={task}
         isDone={capabilities.isDone}
         onBack={() => guardedNavigation(() => navigate("/mechanic/queue"))}
-        actionState={buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts, hasStagedBlocker(task.lineItems))}
-        actionHandlers={{
-          onStart: () => void lifecycle.handleStart(),
-          onOpenPause: () => lifecycle.setPauseDialogOpen(true),
-          onComplete: () => lifecycle.setCompleteDialogOpen(true),
-        }}
+        actionState={actionState}
+        actionHandlers={actionHandlers}
       />
 
       <TaskFollowUp
@@ -194,10 +199,14 @@ export function MechanicTaskDetailView({
         onVoiceDraftChange={voiceNote.setVoiceDraftValue}
         onAcceptVoiceDraft={voiceNote.handleAcceptVoiceDraft}
         onDiscardVoiceDraft={voiceNote.handleDiscardVoiceDraft}
-        sendBlockedReason={submitFinding.blockedReason}
-        submitFindingPending={submitFinding.submitFindingPending}
-        sentFinding={submitFinding.sentFinding}
-        onSubmitFinding={() => void submitFinding.submitFinding()}
+        finding={{
+          canSubmit: submitFinding.canSubmitFinding,
+          blockedReason: submitFinding.blockedReason,
+          pending: submitFinding.submitFindingPending,
+          sent: submitFinding.sentFinding,
+          onSubmit: () => void submitFinding.submitFinding(),
+          safety: submitFinding.safety,
+        }}
       />
 
       <NotesConflictDialog
@@ -277,6 +286,13 @@ export function MechanicTaskDetailView({
         savingNotes={lifecycle.savingNotes}
         onOpenChange={lifecycle.setPauseDialogOpen}
         onConfirm={(reason, note) => void lifecycle.handlePauseConfirm(reason, note)}
+      />
+
+      <TaskStickyBar
+        task={task}
+        isDone={capabilities.isDone}
+        actionState={actionState}
+        actionHandlers={actionHandlers}
       />
 
       <RequestPartDialog
