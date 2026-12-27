@@ -1519,5 +1519,15 @@
     "deleted": "Part deleted",
     "skuInactive": "{{sku}} is inactive.",
     "heading": "Part"
+  },
+  "labels": {
+    "print": "Print label",
+    "title": "Print label",
+    "count": "Count",
+    "countReason": "Enter a count from 1 to {{max}}",
+    "submit": "Print",
+    "bin": "Storage bin",
+    "noBarcode": "No barcode (special characters)",
+    "paletteDescription": "Barcode label for this article"
   }
 }

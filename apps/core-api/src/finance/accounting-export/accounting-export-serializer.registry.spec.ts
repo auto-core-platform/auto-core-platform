@@ -10,7 +10,7 @@ const rzlSerializeInput = {
   profile: {
     version: 1,
     profileCode: 'ACP-RZL-AT-EUR-1',
-    formatVersion: 'RZL-FIBU-IMPORT-ACP-DRAFT-1',
+    formatVersion: 'RZL-FIBU-IMPORT-EURO-1',
     chart: 'UGB',
     accountLength: 4,
     advisorNumber: null,
@@ -80,7 +80,7 @@ describe('accounting-export-serializer.registry', () => {
     const result = serializer.serialize(rzlSerializeInput);
 
     expect(result.rowCount).toBe(0);
-    expect(result.bytes.subarray(0, 2).toString('latin1')).toBe('K;');
+    expect(result.byteLength).toBe(0);
   });
 
   it('falls back to legacy DATEV filenames for unknown snapshot profile codes', () => {

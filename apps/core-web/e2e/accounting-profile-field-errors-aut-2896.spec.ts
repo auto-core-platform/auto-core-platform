@@ -23,7 +23,7 @@ async function openProfile(page: Page, settingsTab: string, options: { reject?: 
   let profile = createMockAccountingProfile({
     legal_entity_id: ENTITY.id,
     profile_code: 'ACP-RZL-AT-EUR-1',
-    format_version: 'RZL-FIBU-IMPORT-ACP-DRAFT-1',
+    format_version: 'RZL-FIBU-IMPORT-EURO-1',
     serializer_params: { purchaseExpenseAccount: '5000' },
   })
   const mocks: Array<[string, unknown]> = [

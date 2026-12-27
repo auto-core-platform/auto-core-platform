@@ -1519,5 +1519,15 @@
     "deleted": "Artikel gelöscht",
     "skuInactive": "{{sku}} ist stillgelegt.",
     "heading": "Artikel"
+  },
+  "labels": {
+    "print": "Etikett drucken",
+    "title": "Etikett drucken",
+    "count": "Anzahl",
+    "countReason": "Anzahl zwischen 1 und {{max}} eingeben",
+    "submit": "Drucken",
+    "bin": "Lagerplatz",
+    "noBarcode": "Ohne Strichcode (Sonderzeichen)",
+    "paletteDescription": "Strichcode-Etikett für diesen Artikel"
   }
 }

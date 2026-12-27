@@ -31,6 +31,10 @@ Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price*
 **Deactivate** (row menu or stock ledger, OWNER/ADMIN) removes a part without stock from search and pickers. With stock left it stays sellable as **Discontinued** but cannot be ordered. **Show inactive** in the list brings deactivated parts back, **Reactivate** undoes it. **Delete** only works for parts without bookings, document lines or orders.
 </Note>
 
+## Part labels
+
+**Print label** on the article, or in the message after receiving, prints A6 labels with part number, name, storage bin and barcode, without prices. After receiving, the count is preset to the booked quantity (at most 200). Scanning a label into the parts list search opens the article.
+
 ## Parts list
 
 The **Available** column shows free quantity (**… pcs**). After a stock posting the row updates. The **Storage location** filter (**All storage locations**) lists warehouses; the quantity includes the bins under the chosen warehouse. A correction past on-hand reports **Only … pcs at …**. A new article replaces the placeholder row once creation is confirmed (toast **Inventory item created**). Until then the row shows only the name.

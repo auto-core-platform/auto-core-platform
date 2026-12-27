@@ -61,4 +61,21 @@ describe('BinPicker', () => {
     expect(screen.queryByRole('option', { name: /A01/ })).not.toBeInTheDocument()
     expect(screen.getByRole('option', { name: /A02/ })).toBeInTheDocument()
   })
+
+  it('AUT-3144: a scanned bin code with Enter selects that bin, not the first partial match', () => {
+    const scanLocations = [loc('long', 'R1-10', 'Fach R1-1 alt', 'bin'), loc('exact', 'R1-1', 'Fach', 'bin')]
+    function ScanHarness() {
+      const [value, setValue] = useState('')
+      return <BinPicker ariaLabel="Lagerplatz" placeholder="wählen" value={value} onChange={setValue} locations={scanLocations} />
+    }
+    render(<ScanHarness />)
+    fireEvent.click(screen.getByRole('combobox', { name: 'Lagerplatz' }))
+    const input = screen.getAllByRole('combobox').find((element) => element.tagName === 'INPUT')!
+    fireEvent.change(input, { target: { value: 'r1-1' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Lagerplatz' })).toHaveTextContent('R1-1')
+    expect(screen.getByRole('combobox', { name: 'Lagerplatz' })).not.toHaveTextContent('R1-10')
+  })
 })

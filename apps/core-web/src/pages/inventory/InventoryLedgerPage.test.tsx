@@ -188,10 +188,29 @@ describe('InventoryLedgerPage', () => {
 
   it('publishes Umlagern to Cmd+K for the open article and opens the dialog', () => {
     renderPage()
-    const move = () => getSelectionPaletteSections().flatMap((section) => section.items)
-    expect(move().map((entry) => entry.label)).toContain(deInventory.moveStock.action)
-    act(() => move().find((entry) => entry.label === deInventory.moveStock.action)?.onSelect())
+    const entries = () => getSelectionPaletteSections().flatMap((section) => section.items)
+    expect(entries().map((entry) => entry.label)).toEqual(expect.arrayContaining([deInventory.moveStock.action, deInventory.labels.print]))
+    act(() => entries().find((entry) => entry.label === deInventory.moveStock.action)?.onSelect())
     expect(screen.getByRole('dialog', { name: deInventory.moveStock.title })).toBeVisible()
+  })
+
+  it.each(['ADMIN', 'SALES'] as const)('AUT-3144: %s opens the label of the article from the header', (current) => {
+    role.current = current
+    onTestFinished(() => {
+      role.current = 'ADMIN'
+    })
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deInventory.labels.print }))
+    const dialog = screen.getByRole('dialog', { name: deInventory.labels.title })
+    expect(within(dialog).getByText('DEMO-SKU')).toBeVisible()
+    expect(within(dialog).getByLabelText(deInventory.labels.count)).toHaveValue('1')
+  })
+
+  it('AUT-3144: the Strg+K entry opens the label dialog', () => {
+    renderPage()
+    const entries = getSelectionPaletteSections().flatMap((section) => section.items)
+    act(() => entries.find((entry) => entry.label === deInventory.labels.print)?.onSelect())
+    expect(screen.getByRole('dialog', { name: deInventory.labels.title })).toBeVisible()
   })
 
   it('offers only Umlagern to sales, who hold stock.move but not item management', () => {

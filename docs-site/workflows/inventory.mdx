@@ -31,6 +31,10 @@ Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleis
 **Stilllegen** (Zeilenmenü oder Bestandsbuch, OWNER/ADMIN) nimmt ein Teil ohne Bestand aus Suche und Auswahl. Mit Restbestand bleibt es als **Auslaufteil** verkäuflich, aber nicht bestellbar. **Stillgelegte anzeigen** in der Liste holt stillgelegte Teile zurück, **Aktivieren** hebt die Stilllegung auf. **Löschen** geht nur für Artikel ohne Buchungen, Positionen und Bestellungen.
 </Note>
 
+## Artikeletiketten
+
+**Etikett drucken** im Artikel oder in der Meldung nach dem Einbuchen druckt A6-Etiketten mit Teilenummer, Bezeichnung, Lagerplatz und Strichcode, ohne Preise. Nach dem Einbuchen ist die gebuchte Menge als Anzahl vorbelegt (höchstens 200). Ein Scan im Suchfeld der Teileliste öffnet den Artikel.
+
 ## Teileliste
 
 Die Spalte **Verfügbar** zeigt die freie Menge (**… Stk.**). Nach einer Lagerbuchung aktualisiert sich die Zeile. Der Filter **Lagerort** (**Alle Lagerorte**) listet die Lager; die Menge umfasst die Fächer darunter. Eine Korrektur über den vorhandenen Bestand meldet **Am Platz … liegen nur … Stk.** Ein neuer Artikel ersetzt die Platzhalterzeile, sobald die Anlage bestätigt ist (Toast **Lagerartikel angelegt**). Bis dahin zeigt die Zeile nur den Namen.

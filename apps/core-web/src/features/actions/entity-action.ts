@@ -418,6 +418,8 @@ export const ENTITY_ACTION_IDS = {
   inventoryItemDeactivate: 'inventoryItem.deactivate',
   inventoryItemReactivate: 'inventoryItem.reactivate',
   inventoryItemDelete: 'inventoryItem.delete',
+  inventoryItemPrintLabel: 'inventoryItem.printLabel',
+  storageLocationPrintLabel: 'storageLocation.printLabel',
   inventoryTransactionReverse: 'inventoryTransaction.reverse',
   salesOrderDelete: 'salesOrder.delete',
   counterPartOrder: 'counterPart.order',
