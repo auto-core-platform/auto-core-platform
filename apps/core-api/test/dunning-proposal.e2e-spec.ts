@@ -11,6 +11,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { findOrCreateWalkInCustomer } from '../src/customer/walk-in-customer.js';
 import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
@@ -19,6 +20,7 @@ import {
   addDays,
   viennaToday,
 } from '../src/finance/receivables/receivables-bucket.js';
+import { customerIdsWithOverdueInvoice } from '../src/finance/receivables/receivables-items.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
@@ -290,6 +292,16 @@ describe('Dunning proposal (e2e)', () => {
     const proposal = await body();
     expect(positionOf(proposal, blockedInvoice.id)).toBeUndefined();
     expect(positionOf(proposal, viaCustomer.id)).toBeUndefined();
+  });
+
+  it('never proposes or flags an overdue counter sale of the walk-in customer (AUT-3368)', async () => {
+    const walkIn = await findOrCreateWalkInCustomer(prisma, tenantId);
+    const sale = await invoice({ overdue: 50, customerId: walkIn.id });
+
+    expect(positionOf(await body(), sale.id)).toBeUndefined();
+    expect(
+      await customerIdsWithOverdueInvoice(prisma, tenantId, [walkIn.id], today),
+    ).toEqual([]);
   });
 
   it('never proposes a legacy open item', async () => {

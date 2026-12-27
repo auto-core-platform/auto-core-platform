@@ -28,6 +28,7 @@ import {
 import {
   createSalesOrderLinePickAction,
   createSalesOrderLineReleasePicksAction,
+  createSalesOrderReturnAction,
   createSalesOrderRowActions,
 } from '../sales-order-row-actions'
 import { createSalesOrderPrintActions } from '../sales-order-print-actions'
@@ -50,6 +51,7 @@ export const registeredSalesActions = () => [
   createSalesOrderFinishAction(t),
   createSalesOrderLinePickAction(t),
   createSalesOrderLineReleasePicksAction(t),
+  createSalesOrderReturnAction(t),
   createSalesOrderRemoveLineAction(t),
   createSalesOrderRetrySaveAction(t),
   ...createSalesOrderRowActions(t),

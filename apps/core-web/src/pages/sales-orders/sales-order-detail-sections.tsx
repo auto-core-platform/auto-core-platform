@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { LaborLineMark } from './LaborLineMark'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
@@ -12,9 +12,6 @@ import {
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { isSalesOrderIssued } from '@/features/actions/action-role-predicates'
 import { formatDate } from '@/lib/format'
-import { formatInvoiceNumber } from '@/lib/format/display'
-import { StatusBadge } from '@/components/status/StatusBadge'
-import { openInvoiceLabelKey, salesOrderInvoiceHref } from './sales-order-invoice-link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -32,29 +29,6 @@ import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_8rem_5.5rem_3.5rem_6rem]'
 /** Once the invoice is issued the parts are handed over: no picked column. */
 const ISSUED_ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_5.5rem_3.5rem_6rem]'
-
-export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesOrder['invoice']> }) {
-  const { t } = useTranslation('sales')
-
-  return (
-    <Card data-testid="sales-order-invoice-card">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
-          <StatusBadge status={invoice.status} />
-        </div>
-        <Button variant="link" className="px-0 max-sm:min-h-11" asChild>
-          <Link to={salesOrderInvoiceHref(invoice)}>
-            {t(openInvoiceLabelKey(invoice))}
-          </Link>
-        </Button>
-      </CardContent>
-    </Card>
-  )
-}
 
 /** Why and when a cancelled order ended. */
 export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
@@ -76,7 +50,36 @@ export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
   )
 }
 
-export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
+function CustomerContact({ customer }: { customer: SalesOrder['customer'] }) {
+  const { t } = useTranslation('sales')
+  return (
+    <>
+      <div className="text-sm text-muted-foreground mt-2">
+        <div>{customer.email}</div>
+        <div>{customer.phone}</div>
+      </div>
+      <div className="mt-4 pt-4 border-t text-sm">
+        <div>{customer.address_street}</div>
+        <div>
+          {customer.address_zip} {customer.address_city}
+        </div>
+        <div>{customer.address_country}</div>
+      </div>
+      <Button variant="link" className="px-0 mt-2" asChild>
+        <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
+      </Button>
+    </>
+  )
+}
+
+export function SalesOrderCustomerCard({
+  customer,
+  children,
+}: {
+  customer: SalesOrder['customer']
+  /** Shown for the walk-in customer instead of contact data. */
+  children?: ReactNode
+}) {
   const { t } = useTranslation('sales')
 
   return (
@@ -90,20 +93,8 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
         </div>
         <OverdueInvoicesHint customerId={customer.id} />
         <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
-        <div className="text-sm text-muted-foreground mt-2">
-          <div>{customer.email}</div>
-          <div>{customer.phone}</div>
-        </div>
-        <div className="mt-4 pt-4 border-t text-sm">
-          <div>{customer.address_street}</div>
-          <div>
-            {customer.address_zip} {customer.address_city}
-          </div>
-          <div>{customer.address_country}</div>
-        </div>
-        <Button variant="link" className="px-0 mt-2" asChild>
-          <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
-        </Button>
+        {/* AUT-3368: the walk-in customer has no contact data and no profile. */}
+        {customer.is_walk_in ? children : <CustomerContact customer={customer} />}
       </CardContent>
     </Card>
   )

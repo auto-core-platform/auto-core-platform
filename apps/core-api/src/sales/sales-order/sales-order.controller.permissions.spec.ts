@@ -11,6 +11,11 @@ type Route = { handler: string; method: string; path: string };
 
 const WRITES: Route[] = [
   { handler: 'create', method: 'POST', path: '/api/sales-orders' },
+  {
+    handler: 'walkInSale',
+    method: 'POST',
+    path: '/api/sales-orders/walk-in-customer',
+  },
   { handler: 'update', method: 'PATCH', path: '/api/sales-orders/o1' },
   { handler: 'remove', method: 'DELETE', path: '/api/sales-orders/o1' },
   { handler: 'cancel', method: 'POST', path: '/api/sales-orders/o1/cancel' },
@@ -96,6 +101,16 @@ describe('SalesOrderController permissions (AUT-1614)', () => {
   it('denies TECH on pick with 403 (AUT-3372)', async () => {
     const pick = WRITES.find((route) => route.handler === 'pick')!;
     await expect(canActivate('TECH', pick)).rejects.toThrow(ForbiddenException);
+  });
+
+  it('denies TECH the walk-in customer with 403 (AUT-3368)', async () => {
+    await expect(
+      canActivate('TECH', {
+        handler: 'walkInSale',
+        method: 'POST',
+        path: '/api/sales-orders/walk-in-customer',
+      }),
+    ).rejects.toThrow(ForbiddenException);
   });
 
   it.each(['ACCOUNTING', 'TECH'])(

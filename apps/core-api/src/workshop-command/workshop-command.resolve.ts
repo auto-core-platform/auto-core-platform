@@ -688,6 +688,7 @@ export class WorkshopCommandResolver {
     const customers = await this.prisma.customer.findMany({
       where: {
         tenant_id: tenantId,
+        is_walk_in: false,
         OR: [
           { last_name: { equals: surname, mode: 'insensitive' } },
           { company_name: { equals: surname, mode: 'insensitive' } },

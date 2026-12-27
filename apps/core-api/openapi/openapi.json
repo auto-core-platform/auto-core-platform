@@ -5629,6 +5629,134 @@
         ]
       }
     },
+    "/api/purchase-deliveries/vendors": {
+      "get": {
+        "operationId": "PurchaseDeliveryController_listVendors",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryVendorDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suppliers with open purchase orders",
+        "tags": [
+          "PurchaseDelivery"
+        ]
+      }
+    },
+    "/api/purchase-deliveries/open": {
+      "get": {
+        "operationId": "PurchaseDeliveryController_openDelivery",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenDeliveryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open orders of one supplier with target bins",
+        "tags": [
+          "PurchaseDelivery"
+        ]
+      }
+    },
+    "/api/purchase-deliveries/targets": {
+      "get": {
+        "operationId": "PurchaseDeliveryController_orderTargets",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTargetsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Target bins of the lines of one purchase order",
+        "tags": [
+          "PurchaseDelivery"
+        ]
+      }
+    },
+    "/api/purchase-deliveries": {
+      "post": {
+        "operationId": "PurchaseDeliveryController_receive",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivedDeliveryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Receive one delivery across several orders of one supplier",
+        "tags": [
+          "PurchaseDelivery"
+        ]
+      }
+    },
     "/api/parts-reservations": {
       "post": {
         "operationId": "PartsRequisitionController_createReservation",
@@ -16190,6 +16318,28 @@
             }
           }
         },
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
+    "/api/sales-orders/walk-in-customer": {
+      "post": {
+        "operationId": "SalesOrderController_walkInSale",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalkInSaleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The walk-in customer and the gross limit for a sale without customer data",
         "tags": [
           "SalesOrder"
         ]
@@ -52877,6 +53027,10 @@
           "unit": {
             "type": "string"
           },
+          "ean": {
+            "type": "string",
+            "nullable": true
+          },
           "brand_id": {
             "type": "number",
             "nullable": true
@@ -54098,6 +54252,10 @@
           },
           "unit": {
             "type": "string"
+          },
+          "ean": {
+            "type": "string",
+            "nullable": true
           },
           "brand_id": {
             "type": "number",
@@ -59341,6 +59499,190 @@
           "reason"
         ]
       },
+      "DeliveryVendorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "openOrders": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "openOrders"
+        ]
+      },
+      "DeliveryWarehouseDto": {
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "string"
+          },
+          "generalBinCode": {
+            "type": "string",
+            "description": "Bin that takes articles without a default bin."
+          }
+        },
+        "required": [
+          "warehouseId",
+          "generalBinCode"
+        ]
+      },
+      "DeliveryBinDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "warehouseId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "warehouseId",
+          "locationId",
+          "code"
+        ]
+      },
+      "DeliveryTargetsDto": {
+        "type": "object",
+        "properties": {
+          "warehouses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryWarehouseDto"
+            }
+          },
+          "bins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryBinDto"
+            }
+          }
+        },
+        "required": [
+          "warehouses",
+          "bins"
+        ]
+      },
+      "OpenDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+            }
+          },
+          "targets": {
+            "$ref": "#/components/schemas/DeliveryTargetsDto"
+          }
+        },
+        "required": [
+          "orders",
+          "targets"
+        ]
+      },
+      "DeliveryOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiveItemDto"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "items"
+        ]
+      },
+      "ReceiveDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Supplier of every order."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryOrderDto"
+            }
+          },
+          "warehouseRootId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryNoteNumber": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "confirmDuplicateDeliveryNote": {
+            "type": "boolean"
+          },
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-12-09"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "vendorId",
+          "orders"
+        ]
+      },
+      "ReceivedDeliveryOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_number"
+        ]
+      },
+      "ReceivedDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivedDeliveryOrderDto"
+            }
+          }
+        },
+        "required": [
+          "orders"
+        ]
+      },
       "CreatePartsReservationDto": {
         "type": "object",
         "properties": {
@@ -60118,6 +60460,10 @@
             "type": "string",
             "nullable": true
           },
+          "small_amount_invoice_limit": {
+            "type": "string",
+            "nullable": true
+          },
           "shop_supplies_revenue_group": {
             "type": "string",
             "nullable": true
@@ -60888,6 +61234,11 @@
             "minimum": 12,
             "maximum": 36,
             "description": "Months loaner driver data is kept after the return; null = country default (AT 13, DE 12)."
+          },
+          "smallAmountInvoiceLimit": {
+            "type": "number",
+            "nullable": true,
+            "description": "Own gross limit for invoices without customer data; at most the statutory one (AT 400, DE 250), null = statutory."
           },
           "atCoreValueTaxation": {
             "type": "boolean",
@@ -63053,6 +63404,10 @@
           "email": {
             "type": "string",
             "nullable": true
+          },
+          "is_walk_in": {
+            "type": "boolean",
+            "description": "System customer for sales without customer data."
           },
           "contact_email_ok": {
             "type": "boolean"
@@ -75907,6 +76262,38 @@
           "createdAt"
         ]
       },
+      "LegalEntityCountry": {
+        "type": "string",
+        "enum": [
+          "AT",
+          "DE"
+        ]
+      },
+      "WalkInSaleResponseDto": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/CustomerResponseDto"
+          },
+          "limitGross": {
+            "type": "string",
+            "description": "Highest gross total of an invoice without customer data, two decimals.",
+            "example": "400.00"
+          },
+          "countryIso": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegalEntityCountry"
+              }
+            ]
+          }
+        },
+        "required": [
+          "customer",
+          "limitGross",
+          "countryIso"
+        ]
+      },
       "SalesOrderPaginatedResponseDto": {
         "type": "object",
         "properties": {
@@ -79978,6 +80365,10 @@
           "email": {
             "type": "string",
             "nullable": true
+          },
+          "is_walk_in": {
+            "type": "boolean",
+            "description": "System customer for sales without customer data."
           },
           "contact_email_ok": {
             "type": "boolean"

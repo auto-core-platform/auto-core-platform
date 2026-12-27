@@ -1,7 +1,7 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ListChecksIcon } from "lucide-react";
-import type { PurchaseOrderItem } from "@/api/types";
+import type { DeliveryTargets, PurchaseOrderItem } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -27,6 +27,8 @@ import {
   type ReceiveTexts,
 } from "./receive-quantities";
 import { formatQuantity, formatQuantityInput } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { isFullLine, targetBinOf } from "./receive-scan";
 
 /** Same breakpoint as the dialog's full-screen mode (`sm`). */
 const PHONE_BREAKPOINT = 640;
@@ -42,21 +44,42 @@ export interface ReceiveLinesProps {
   needsWarehouse: boolean;
   /** The next confirm repeats a request whose answer was lost: there is nothing to decide. */
   isRetry: boolean;
+  /** Target bins of the lines; absent while unknown. */
+  targets?: DeliveryTargets;
+  warehouseId?: string;
+  /** Order number of a line, for a delivery across several orders. */
+  orderNumberOf?: (itemId: string) => string | undefined;
+  /** Line of the last scan: scrolled into view and highlighted. */
+  scanned?: { id: string; count: number } | null;
   onQuantity: (itemId: string, text: string) => void;
   onPrice: (itemId: string, text: string) => void;
   onDecision: (itemId: string, decision: OverDeliveryDecision) => void;
-  /** "Of which complained" under a line. */
-  renderComplaint: (item: PurchaseOrderItem, full: boolean) => ReactNode;
+  /** "Of which complained" under a line; a delivery across orders takes no complaints. */
+  renderComplaint?: (item: PurchaseOrderItem, full: boolean) => ReactNode;
 }
 
 /** SKU (never broken mid-token), name, job link and receive target of one line. No link to the part here. */
-function ReceiveLineInfo({ item, full, quantity, warehouseName, needsWarehouse }: Pick<ReceiveLinesProps, "warehouseName" | "needsWarehouse"> & { item: PurchaseOrderItem; full: boolean; quantity: number | undefined }) {
+function ReceiveLineInfo({ item, full, ...props }: ReceiveLinesProps & { item: PurchaseOrderItem; full: boolean }) {
+  const { t } = useTranslation("finance");
+  const orderNumber = props.orderNumberOf?.(item.id);
   return (
     <>
       <div className="whitespace-nowrap font-medium">{item.catalog_item?.sku}</div>
       <div className="text-sm text-muted-foreground">{item.catalog_item?.name}</div>
+      {orderNumber ? (
+        <div className="text-xs text-muted-foreground">
+          {t("purchaseOrders.incoming.order", { number: orderNumber })}
+        </div>
+      ) : null}
       <LineJobTarget item={item} />
-      <ReceiveTarget item={item} surplusOnly={full} quantity={quantity} warehouseName={warehouseName} needsWarehouse={needsWarehouse} />
+      <ReceiveTarget
+        item={item}
+        surplusOnly={full}
+        quantity={props.quantities[item.id]}
+        warehouseName={props.warehouseName}
+        needsWarehouse={props.needsWarehouse}
+        binCode={targetBinOf(item, props.targets, props.warehouseId ?? "")?.code}
+      />
     </>
   );
 }
@@ -84,11 +107,6 @@ function TakeRestButton({ remaining, itemId, onQuantity }: { remaining: number; 
       <span className="sr-only">{t("purchaseOrders.detail.receiveDialog.takeRest")}</span>
     </ReceiveQuantityButton>
   );
-}
-
-/** Something arrived and nothing is open: only a surplus delivery can still be booked on it (AUT-3292). */
-function isFullLine(item: PurchaseOrderItem): boolean {
-  return item.quantity_received > 0 && openRemainder(item) <= 0;
 }
 
 /** The open lines, plus the full ones when asked for or already filled in. */
@@ -153,9 +171,9 @@ function ReceiveLineTable(props: ReceiveLinesProps & { showFull: boolean }) {
       <TableBody>
         {shownLines(props).map((line) => { const { item, full, remaining, excess } = line; return (
           <Fragment key={item.id}>
-            <TableRow>
+            <TableRow id={lineRowId(item.id)} className={cn(props.scanned?.id === item.id && "bg-accent")}>
               <TableCell>
-                <ReceiveLineInfo item={item} full={full} quantity={props.quantities[item.id]} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
+                <ReceiveLineInfo {...props} item={item} full={full} />
               </TableCell>
               <TableCell className="text-right">{formatQuantity(remaining)}</TableCell>
               <TableCell>
@@ -168,11 +186,13 @@ function ReceiveLineTable(props: ReceiveLinesProps & { showFull: boolean }) {
                 {!full && <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />}
               </TableCell>
             </TableRow>
-            <TableRow>
-              <TableCell colSpan={5} className="py-1">
-                {props.renderComplaint(item, full)}
-              </TableCell>
-            </TableRow>
+            {props.renderComplaint && (
+              <TableRow>
+                <TableCell colSpan={5} className="py-1">
+                  {props.renderComplaint(item, full)}
+                </TableCell>
+              </TableRow>
+            )}
             {excess > 0 && !props.isRetry && (
               <TableRow>
                 <TableCell colSpan={5}>
@@ -194,8 +214,12 @@ function ReceiveLineCards(props: ReceiveLinesProps & { showFull: boolean }) {
   return (
     <ul data-testid="receive-line-cards" className="divide-y rounded-md border">
       {shownLines(props).map((line) => { const { item, full, remaining, excess } = line; return (
-        <li key={item.id} className="space-y-2 p-3">
-          <ReceiveLineInfo item={item} full={full} quantity={props.quantities[item.id]} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
+        <li
+          key={item.id}
+          id={lineRowId(item.id)}
+          className={cn("space-y-2 p-3", props.scanned?.id === item.id && "bg-accent")}
+        >
+          <ReceiveLineInfo {...props} item={item} full={full} />
           <div className="text-sm text-muted-foreground">
             {t("columns.remaining")}: <span className="font-medium text-foreground">{formatQuantity(remaining)}</span>
           </div>
@@ -207,7 +231,7 @@ function ReceiveLineCards(props: ReceiveLinesProps & { showFull: boolean }) {
             <span aria-hidden="true">{t("purchaseOrders.detail.receiveDialog.price")}</span>
             <ReceivePriceInput item={item} text={props.prices[item.id]} onChange={props.onPrice} />
           </div>
-          {props.renderComplaint(item, full)}
+          {props.renderComplaint?.(item, full)}
           {excess > 0 && !props.isRetry && (
             <LineOverDelivery line={line} decisions={props.decisions} onDecision={props.onDecision} />
           )}
@@ -217,12 +241,19 @@ function ReceiveLineCards(props: ReceiveLinesProps & { showFull: boolean }) {
   );
 }
 
+const lineRowId = (itemId: string) => `receive-line-${itemId}`;
+
 export function ReceiveLines(props: ReceiveLinesProps) {
   const { t } = useTranslation("finance");
   const isPhone = useIsBelowWidth(PHONE_BREAKPOINT);
   const [showFull, setShowFull] = useState(false);
   const hasOpen = props.items.some((item) => openRemainder(item) > 0);
   const canToggle = hasOpen && props.items.some(isFullLine);
+  const scannedId = props.scanned?.id;
+  const scanCount = props.scanned?.count;
+  useEffect(() => {
+    if (scannedId) document.getElementById(lineRowId(scannedId))?.scrollIntoView?.({ block: "center" });
+  }, [scannedId, scanCount]);
   const Lines = isPhone ? ReceiveLineCards : ReceiveLineTable;
   return (
     <div className="space-y-2">
