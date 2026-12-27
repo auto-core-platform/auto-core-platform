@@ -23,6 +23,8 @@ export type InventoryCountLine = components['schemas']['InventoryCountLineRespon
 export type InventoryCountEntry = components['schemas']['InventoryCountEntryResponseDto']
 export type CreateInventoryCountPayload = components['schemas']['CreateInventoryCountDto']
 export type InventoryCountPostingPreview = components['schemas']['InventoryCountPostingPreviewDto']
+export type InventoryCountProtocol = components['schemas']['InventoryCountProtocolDto']
+export type InventoryCountProtocolLine = components['schemas']['InventoryCountProtocolLineDto']
 export type InventoryCountPostResult = components['schemas']['InventoryCountPostResponseDto']
 export type InventoryCountStatus = InventoryCount['status']
 export type InventoryCountScope = InventoryCount['scope']
@@ -47,6 +49,13 @@ export async function readEntryAnswer(response: Response, fallback: string): Pro
     if (name === 'TimeoutError' || name === 'AbortError') throw new RequestTimeoutError({ cause: error })
     throw error
   }
+}
+
+/** AUT-3164: the protocol of a completed or posted count; fetched on demand, never cached. */
+export async function fetchInventoryCountProtocol(countId: string): Promise<InventoryCountProtocol> {
+  const response = await fetchWithAuth(`${INVENTORY_COUNT_API}/${countId}/protocol`)
+  if (!response.ok) throw await parseHttpError(response, i18n.t('inventory:inventoryCounts.errors.protocolFailed'))
+  return (await response.json()) as InventoryCountProtocol
 }
 
 export function inventoryCountDetailQueryOptions(countId: string) {

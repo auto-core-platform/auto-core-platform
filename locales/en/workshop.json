@@ -342,6 +342,7 @@
       "runningSince": "Running since {{time}}",
       "resume": "Resume",
       "resumeFailed": "Resume failed",
+      "findingAnswered": "Finding answered",
       "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
@@ -594,14 +595,16 @@
           "sendFailed": "Could not send finding"
         },
         "sentAt": "Finding sent at {{time}}",
+        "sentOn": "Finding sent on {{dateTime}}",
         "status": {
-          "PENDING": "waiting for advisor",
-          "APPROVED": "approved",
-          "REJECTED": "rejected",
-          "EXPIRED": "expired",
-          "EXECUTED": "done",
-          "FAILED": "failed"
-        }
+            "PENDING": "waiting for advisor",
+            "ACCEPTED": "Accepted by the advisor – wait for customer approval",
+            "CUSTOMER_APPROVED": "Approved – work can start",
+            "REJECTED": "rejected",
+            "REJECTED_REASON": "Rejected: {{reason}}",
+            "EXPIRED": "expired",
+            "FAILED": "failed"
+          }
       },
       "mediaToast": {
         "unsupportedType": "Unsupported file type. Use JPEG, PNG, WebP, MP4, or MOV.",
@@ -1809,6 +1812,7 @@
       "hint": "Editable starter checklist, not a legal checklist.",
       "ok": "OK",
       "defect": "Defect",
+      "unset": "Not checked",
       "okAria": "OK: {{label}}",
       "defectAria": "Defect: {{label}}",
       "noteAria": "Note: {{label}}",
@@ -1853,7 +1857,7 @@
   },
   "mechanicFinding": {
     "title": "Mechanic findings",
-    "description": "Evidence from the bay. Map local labor and parts lines, then apply through approvals.",
+    "description": "Answered findings and photos from the workshop.",
     "openMedia": "Open {{mimeType}}",
     "lines": {
       "title": "Proposed lines",
@@ -1875,6 +1879,28 @@
     "loadFailed": "Findings and photos not loaded. Reload the page."
   },
   "openFindings": {
+    "banner": {
+      "heading": "Open findings",
+      "accept": "Add to estimate",
+      "call": "Call customer",
+      "reject": "Reject",
+      "rejectTitle": "Reject finding",
+      "rejectDescription": "The finding then counts as answered.",
+      "reasonLabel": "Reason (optional)",
+      "cancel": "Cancel",
+      "rejectConfirm": "Reject",
+      "accepted": "Finding accepted",
+      "rejected": "Finding rejected",
+      "acceptFailed": "Finding not accepted",
+      "rejectFailed": "Finding not rejected",
+      "closed": "The estimate is closed",
+      "linesFailed": "Finding accepted, lines not added",
+      "taskGone": "The task no longer exists",
+      "taskDone": "The task is already done",
+      "linesBlocked": "Lines cannot be added here",
+      "acceptChoice": "Accept finding: {{task}}",
+      "rejectChoice": "Reject finding: {{task}}"
+    },
     "heading": "Open findings",
     "loadFailed": "Findings not checked. Please reload."
   },

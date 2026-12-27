@@ -686,6 +686,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/parts-replenishment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock articles below their minimum at the active site, with quantity and vendor hints */
+        get: operations["PurchaseReplenishmentController_findProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders": {
         parameters: {
             query?: never;
@@ -10533,6 +10550,40 @@ export interface paths {
         patch: operations["VehiclePartyController_end"];
         trace?: never;
     };
+    "/api/vehicle-old-payers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List cars whose payer started before the present owner */
+        get: operations["VehicleOldPayerController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-old-payers/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the chosen old payers on the day the present owner started */
+        post: operations["VehicleOldPayerController_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-notices/open/makes": {
         parameters: {
             query?: never;
@@ -12596,6 +12647,23 @@ export interface paths {
         };
         /** Preview what posting would book now (read-only) */
         get: operations["InventoryCountController_postingPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/protocol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Protocol of a completed or posted stocktake; values only with the right to purchase prices */
+        get: operations["InventoryCountController_protocol"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16656,6 +16724,10 @@ export interface components {
              * @description Successor article that replaces this one. Omitted keeps the value, null clears it.
              */
             superseded_by_id?: string | null;
+            /** @description Minimum stock at the active site. Omitted keeps the value, null clears it. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site; needs a minimum and must not be below it. */
+            refill_to?: number | null;
             /** @description Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values. */
             revision?: number;
         };
@@ -16845,6 +16917,10 @@ export interface components {
             warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
+            /** @description Minimum stock at the active site. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site. */
+            refill_to?: number | null;
             /** Format: int64 */
             revision: number;
             /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
@@ -16961,6 +17037,10 @@ export interface components {
             warehouse_location_more?: number;
             default_location?: string | null;
             default_locations?: components["schemas"]["InventoryDefaultLocationDto"][];
+            /** @description Minimum stock at the active site. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site. */
+            refill_to?: number | null;
             /** Format: int64 */
             revision: number;
             /** @description Open quantity on order or in transit to this site (sent purchase orders, shipped transfers) */
@@ -16992,6 +17072,10 @@ export interface components {
             superseded_by_id?: string | null;
             /** @description Create although an item of the same brand has a number that differs only in separators. */
             confirm_similar_sku?: boolean;
+            /** @description Minimum stock at the active site. Omitted keeps the value, null clears it. */
+            min_stock?: number | null;
+            /** @description Stock to refill up to at the active site; needs a minimum and must not be below it. */
+            refill_to?: number | null;
         };
         CatalogItemLifecycleDto: {
             inactive: boolean;
@@ -17181,6 +17265,44 @@ export interface components {
         DirectReceiptResponseDto: {
             /** @description Orders that received goods; the new one (if any) is first. */
             orders: components["schemas"]["DirectReceiptOrderDto"][];
+        };
+        ShortageVendorCostDto: {
+            /** Format: uuid */
+            vendorId: string;
+            /** @example 11.90 */
+            unitCost: string;
+        };
+        ShortageVendorUseDto: {
+            /** Format: uuid */
+            vendorId: string;
+            /** @example Teile Nord */
+            vendorName: string;
+            /** @description Brands the vendor carries. */
+            brandIds: number[];
+            /** Format: date-time */
+            lastOrderedAt: string;
+        };
+        ReplenishmentLineDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            sku: string;
+            name: string;
+            unit: string;
+            brandId: number | null;
+            brandName: string | null;
+            /** @description Available stock at the active site. */
+            available: number;
+            /** @description Ordered (drafts included) or in transit and not claimed by a counter order or workshop job. */
+            onOrder: number;
+            minStock: number;
+            refillTo: number | null;
+            /** @description Proposed order quantity. */
+            quantity: number;
+            suggestedUnitCost: string | null;
+            vendorCosts: components["schemas"]["ShortageVendorCostDto"][];
+            vendorHistory: components["schemas"]["ShortageVendorUseDto"][];
+            /** @description An active vendor carries the article brand. */
+            brandHasVendor: boolean;
         };
         PurchaseOrderItemDto: {
             /**
@@ -18290,22 +18412,6 @@ export interface components {
             /** Format: uuid */
             returnLocationId?: string;
         };
-        ShortageVendorCostDto: {
-            /** Format: uuid */
-            vendorId: string;
-            /** @example 11.90 */
-            unitCost: string;
-        };
-        ShortageVendorUseDto: {
-            /** Format: uuid */
-            vendorId: string;
-            /** @example Teile Nord */
-            vendorName: string;
-            /** @description Brands the vendor carries. */
-            brandIds: number[];
-            /** Format: date-time */
-            lastOrderedAt: string;
-        };
         ShortageOpenOrderDto: {
             /** Format: uuid */
             purchaseOrderId: string;
@@ -19075,7 +19181,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY" | "WORKSHOP_FINDING_DECIDED";
         PushPreferencesResponseDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -25632,6 +25738,8 @@ export interface components {
             /** Format: uuid */
             workshop_task_id: string;
             finding_text: string;
+            /** @description Name of the mechanic who sent the finding. */
+            mechanic_name: string | null;
             media: components["schemas"]["WorkshopMechanicFindingMediaDto"][];
             summary: string | null;
             /** @description Lines the mechanic proposed with the finding. Approving the proposal does not add them to the task. */
@@ -26935,6 +27043,8 @@ export interface components {
         ReceiveVehiclePurchaseDto: {
             /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
             confirm_stock_data_overwrite?: boolean;
+            /** @description Payer, leasing and driver rows that stay on the known car. All others end with the stock intake. */
+            keep_party_ids?: string[];
         };
         VehicleBankPaymentDto: {
             bank: string;
@@ -27630,6 +27740,8 @@ export interface components {
         FinalizeVehicleSaleDto: {
             /** @description What the user confirmed. A draft that differs is refused with VEHICLE_SALE_DRAFT_CHANGED. */
             confirmed?: components["schemas"]["ConfirmedVehicleSaleDto"];
+            /** @description Payer, leasing and driver rows that stay when the car changes hands. All others end that day. */
+            keep_party_ids?: string[];
         };
         CancelVehicleSaleDto: {
             /** @description Why the sale draft is cancelled (mandatory). */
@@ -28195,6 +28307,8 @@ export interface components {
         OwnershipCorrectionDto: {
             expectedCustomerId?: Record<string, never> | null;
             nextCustomerId: string;
+            /** @description Payer, leasing and driver rows that stay with the corrected holder. All others end that day. */
+            keepPartyIds?: string[];
         };
         ApplyRegistrationIntakeDto: {
             vin?: Record<string, never> | null;
@@ -28625,6 +28739,8 @@ export interface components {
             lastPause?: components["schemas"]["MechanicLastPauseDto"] | null;
             /** Format: date-time */
             updatedAt: string;
+            /** @description True once the advisor answered the newest finding. */
+            findingAnswered?: boolean;
         };
         MechanicPlannedOrderDto: {
             orderId: string;
@@ -28699,6 +28815,10 @@ export interface components {
             createdAt: string;
             /** @description Trimmed finding text that was sent. */
             text: string;
+            /** @description The advisor's rejection reason; null unless REJECTED. */
+            reason: string | null;
+            /** @description True once work added after the finding is in an approved estimate. */
+            customerApproved: boolean;
         };
         MechanicTaskDetailDto: {
             taskId: string;
@@ -30617,6 +30737,8 @@ export interface components {
              * @description Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future.
              */
             owner_valid_from?: string;
+            /** @description Payer, leasing and driver rows that stay when the car changes hands. All others end that day. */
+            keep_party_ids?: string[];
             expected_values?: components["schemas"]["VehicleExpectedValuesDto"];
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
@@ -30697,6 +30819,32 @@ export interface components {
              * @description Exclusive end day. Defaults to today.
              */
             valid_to?: string;
+        };
+        VehicleOldPayerDto: {
+            party_id: string;
+            vehicle_id: string;
+            plate: string | null;
+            make: string;
+            model: string;
+            role: components["schemas"]["VehiclePartyRole"];
+            payer: components["schemas"]["VehiclePartyCustomerDto"];
+            /** Format: date */
+            payer_since: string | null;
+            owner: components["schemas"]["VehiclePartyCustomerDto"];
+            /** Format: date */
+            owner_since: string;
+        };
+        VehicleOldPayersResponseDto: {
+            data: components["schemas"]["VehicleOldPayerDto"][];
+            total: number;
+            page: number;
+            limit: number;
+        };
+        EndVehicleOldPayersDto: {
+            party_ids: string[];
+        };
+        EndVehicleOldPayersResponseDto: {
+            ended: number;
         };
         OpenVehicleNoticeMakeDto: {
             /** @description Accent-insensitive make key (filter value). */
@@ -33075,6 +33223,64 @@ export interface components {
             /** @description Up to five lines with the largest absolute value. */
             topDeviations: components["schemas"]["InventoryCountPostingDeviationDto"][];
         };
+        InventoryCountProtocolLineDto: {
+            lineId: string;
+            locationCode: string;
+            sku: string;
+            itemName: string;
+            unit: string;
+            expectedQty?: string | null;
+            countedQty?: string | null;
+            difference?: string | null;
+            unitValue?: string | null;
+            /** @enum {string|null} */
+            valueSource?: "AVG" | "LAST_EK" | "MANUAL" | null;
+            stockValue?: string | null;
+            differenceValue?: string | null;
+            /** @enum {string} */
+            countKind: "COUNTED" | "ASSUMED_ZERO" | "NOT_COUNTED";
+            /** @enum {string} */
+            recount: "NONE" | "DONE" | "MISSING" | "NOT_BOOKED";
+            countedByName?: string | null;
+            countedAt?: string | null;
+        };
+        InventoryCountProtocolTotalsDto: {
+            stockValue?: string | null;
+            surplusValue: string;
+            shortageValue: string;
+            balanceValue: string;
+        };
+        InventoryCountProtocolDto: {
+            countNumber: string;
+            description?: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
+            companyName: string;
+            siteName: string;
+            /** @enum {string} */
+            scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
+            rootLocationCode?: string | null;
+            itemCount: number;
+            effectiveDate: string;
+            openedAt?: string | null;
+            openedByName?: string | null;
+            completedAt?: string | null;
+            completedByName?: string | null;
+            postedAt?: string | null;
+            postedByName?: string | null;
+            counterNames: string[];
+            /** @enum {string} */
+            valuation: "FIXED" | "PROVISIONAL" | "NOT_RECORDED";
+            /** @description False without the right to purchase prices: no values. */
+            valuesVisible: boolean;
+            lines: components["schemas"]["InventoryCountProtocolLineDto"][];
+            totals?: components["schemas"]["InventoryCountProtocolTotalsDto"] | null;
+            unvaluedCount: number;
+            uncountedCount: number;
+            assumedZeroCount: number;
+            recountMissingCount: number;
+            notBookedCount: number;
+        };
         PostInventoryCountDto: {
             /** @description Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused. */
             recountLineIds?: string[];
@@ -33703,6 +33909,8 @@ export interface components {
         ImportVehicleStockTotalsDto: {
             groups: components["schemas"]["ImportVehicleStockGroupDto"][];
             cars_without_price: components["schemas"]["ImportVehicleStockCarDto"][];
+            /** @description Payer, leasing and driver rows of these cars that end with the import. */
+            ended_parties?: number;
         };
         ImportOpenItemsComparisonDto: {
             current_count: number;
@@ -38193,6 +38401,8 @@ export interface operations {
     InventoryController_cappedCount: {
         parameters: {
             query: {
+                /** @description Only parts below their minimum stock at the active site. */
+                belowMin?: boolean;
                 brand: string;
                 brandId: string;
                 includeInactive?: boolean;
@@ -38531,6 +38741,8 @@ export interface operations {
     InventoryController_findAll: {
         parameters: {
             query?: {
+                /** @description Only parts below their minimum stock at the active site. */
+                belowMin?: boolean;
                 brand?: string;
                 brandId?: number;
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
@@ -38801,6 +39013,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DirectReceiptResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseReplenishmentController_findProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplenishmentLineDto"][];
                 };
             };
         };
@@ -57058,6 +57289,51 @@ export interface operations {
             };
         };
     };
+    VehicleOldPayerController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOldPayersResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleOldPayerController_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndVehicleOldPayersDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EndVehicleOldPayersResponseDto"];
+                };
+            };
+        };
+    };
     VehicleNoticeController_listOpenMakes: {
         parameters: {
             query?: never;
@@ -60620,6 +60896,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InventoryCountPostingPreviewDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_protocol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountProtocolDto"];
                 };
             };
         };

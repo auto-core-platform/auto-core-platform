@@ -23,6 +23,7 @@ import { ChevronDown } from 'lucide-react'
 import { findCo2Errors, hasVehicleExtraDetails, type Co2Errors } from './vehicle-extra-details'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { NewHolderParties } from '@/pages/vehicles/NewHolderParties'
 import { normalizeVin, validateVin } from './vehicle-vin'
 import { VehicleVinCount } from './VehicleVinCount'
 import { useVehicleDialogSubmit, type VinRefusal } from './use-vehicle-dialog-submit'
@@ -131,6 +132,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const [open, setOpen] = useState(false)
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(vehicle?.customer || resetCustomer)
     const isEdit = !!vehicle
+    const [keepIds, setKeepIds] = useState<string[]>([])
     const [co2Errors, setCo2Errors] = useState<Co2Errors>({})
     const [regulatoryValues, setRegulatoryValues] = useState<VehicleRegulatoryValues>(
         () => regulatoryFromVehicle(vehicle),
@@ -179,7 +181,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         const errors = findCo2Errors(regulatoryValues)
         setCo2Errors(errors)
         if (Object.keys(errors).length > 0) return
-        return submit(buildVehiclePayload(data, regulatoryValues, selectedCustomer))
+        return submit(buildVehiclePayload(data, regulatoryValues, selectedCustomer), keepIds)
     }
     const onInvalid = () => setCo2Errors(findCo2Errors(regulatoryValues))
 
@@ -190,6 +192,8 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         const initial = initialExtras(vehicle, resetCustomer)
         setSelectedCustomer(initial.owner)
         setRegulatoryValues(initial.regulatory)
+        // Keeps the empty array, so the effect below does not loop.
+        setKeepIds((current) => (current.length > 0 ? [] : current))
     }, [vehicle, resetCustomer, form])
 
     // Never while open: a refetch of the vehicle would discard what is being typed.
@@ -239,6 +243,9 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             value={selectedCustomer}
                             onChange={setSelectedCustomer}
                         />
+                        {vehicle && !vehicle.customer && selectedCustomer && (
+                            <NewHolderParties vehicleId={vehicle.id} keepIds={keepIds} onKeepChange={setKeepIds} />
+                        )}
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <VehiclePlateField control={form.control} onLeave={plateConflict.check} onType={plateConflict.clear} />

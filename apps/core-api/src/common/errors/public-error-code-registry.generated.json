@@ -3464,6 +3464,10 @@
       "public": true,
       "params": []
     },
+    "INVENTORY_STOCK_LEVEL_INVALID": {
+      "public": true,
+      "params": []
+    },
     "INVENTORY_UNIT_INVALID": {
       "public": true,
       "params": []
@@ -4297,6 +4301,10 @@
       "params": []
     },
     "MECHANIC_ATTENDANCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_ORDER_CLOSED": {
       "public": true,
       "params": []
     },

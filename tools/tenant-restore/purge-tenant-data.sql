@@ -136,6 +136,7 @@ VALUES
   ('bank_transactions'),
   ('bays'),
   ('cash_registers'),
+  ('catalog_item_stock_levels'),
   ('cost_bearer_payers'),
   ('customer_communication_states'),
   ('customer_consent_unsubscribe_tokens'),
@@ -213,6 +214,7 @@ VALUES
   ('cash_movements'),
   ('inspection_exchange_imports'),
   ('inspection_report_identities'),
+  ('inventory_count_item_values'),
   ('inventory_count_lines'),
   ('legacy_documents'),
   ('loaner_vehicles'),
@@ -438,6 +440,9 @@ VALUES
   ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
   ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,warehouse_root_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
   ('catalog_item_default_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_stock_levels', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('catalog_item_stock_levels', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('catalog_item_stock_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('catalog_items', 'brands', 'brand_id', 'id', 'SET NULL', 'CASCADE'),
   ('catalog_items', 'catalog_items', 'superseded_by_id', 'id', 'NO ACTION', 'CASCADE'),
   ('catalog_items', 'parts_groups', 'tenant_id,parts_group_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -671,6 +676,8 @@ VALUES
   ('inventory_count_entries', 'inventory_count_lines', 'tenant_id,line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('inventory_count_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_count_entries', 'users', 'counted_by_user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_item_values', 'inventory_counts', 'tenant_id,count_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('inventory_count_item_values', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_count_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('inventory_count_lines', 'inventory_counts', 'tenant_id,count_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('inventory_count_lines', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
@@ -1770,6 +1777,8 @@ DELETE FROM public."legacy_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_count_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_count_item_values"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_report_identities"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_imports"
@@ -1923,6 +1932,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_communication_states"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cost_bearer_payers"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."catalog_item_stock_levels"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cash_registers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

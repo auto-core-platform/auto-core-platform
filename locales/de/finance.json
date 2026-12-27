@@ -2573,7 +2573,19 @@
     "transferAlreadyOpen": "Umlagerung schon offen:",
     "transferRequested": "Umlagerung {{number}} angefordert",
     "transferFailed": "Umlagerung konnte nicht angefordert werden.",
-    "otherBrandVendors": "Andere Marken"
+    "otherBrandVendors": "Andere Marken",
+    "tabDemand": "Auftragsbedarf",
+    "refill": {
+      "tab": "Lager auffüllen",
+      "empty": "Kein Teil unter Mindestbestand.",
+      "loadFailed": "Vorschläge nicht geladen.",
+      "stock": "Verfügbar {{available}} · Bestellt {{onOrder}} · Mindest {{min}}",
+      "cost": "EK {{price}}",
+      "costMissing": "EK fehlt",
+      "quantity": "Menge",
+      "quantityLine": "Menge {{item}}",
+      "quantityReason": "Menge eingeben"
+    }
   },
   "vendorCredit": {
     "title": "Gutschriften",

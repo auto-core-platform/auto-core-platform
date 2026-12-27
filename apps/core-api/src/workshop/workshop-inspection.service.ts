@@ -11,6 +11,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import type { UpdateWorkshopInspectionDto } from './dto/update-workshop-inspection.dto.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
+import { assertTaskRecordOpen } from '../mechanic/mechanic-task-access.js';
 import { assertCheckInDraftForMutation } from './workshop-check-in-immutability.js';
 import { toWorkshopInspectionResponse } from './workshop-inspection.mapper.js';
 import type { WorkshopInspectionResponseDto } from './dto/workshop-inspection-response.dto.js';
@@ -37,6 +38,12 @@ const orderInspectionInclude = {
     },
   },
 };
+
+/** Extra check inside the write transaction; the mechanic path refuses finished work (AUT-3203). */
+type InspectionWriteGuard = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+) => Promise<void>;
 
 @Injectable()
 export class WorkshopInspectionService {
@@ -130,7 +137,13 @@ export class WorkshopInspectionService {
       this.tenantContext,
       'Updating task checklist',
     );
-    return this.applyTaskChecklistUpdate(orderId, taskId, dto, orderSiteId);
+    return this.applyTaskChecklistUpdate(
+      orderId,
+      taskId,
+      dto,
+      orderSiteId,
+      (tx, tenantId) => assertTaskRecordOpen(tx, tenantId, taskId),
+    );
   }
 
   private async applyTaskChecklistUpdate(
@@ -138,6 +151,7 @@ export class WorkshopInspectionService {
     taskId: string,
     dto: UpdateWorkshopInspectionDto,
     siteId: string,
+    guard?: InspectionWriteGuard,
   ) {
     const inspection = await this.findTaskChecklist(orderId, taskId, siteId);
     await this.applyInspectionItemUpdates(
@@ -146,6 +160,8 @@ export class WorkshopInspectionService {
       inspection.id,
       dto,
       siteId,
+      this.prisma,
+      guard,
     );
     return this.findTaskChecklist(orderId, taskId, siteId);
   }
@@ -278,6 +294,7 @@ export class WorkshopInspectionService {
     dto: UpdateWorkshopInspectionDto,
     siteId: string,
     prisma: PrismaService | Prisma.TransactionClient = this.prisma,
+    guard?: InspectionWriteGuard,
   ) {
     const itemIds = dto.items.map((item) => item.id);
     if (new Set(itemIds).size !== itemIds.length) {
@@ -296,6 +313,7 @@ export class WorkshopInspectionService {
     }
 
     const runUpdates = async (tx: Prisma.TransactionClient) => {
+      await guard?.(tx, tenantId);
       const siteOrder = await tx.workshopOrder.findFirst({
         where: { id: orderId, tenant_id: tenantId, site_id: siteId },
         select: { id: true },

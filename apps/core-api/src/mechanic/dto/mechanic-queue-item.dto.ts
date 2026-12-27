@@ -162,6 +162,12 @@ export class MechanicQueueItemDto {
 
   @ApiProperty()
   updatedAt!: Date;
+
+  @ApiProperty({
+    required: false,
+    description: 'True once the advisor answered the newest finding.',
+  })
+  findingAnswered?: boolean;
 }
 
 export class MechanicPlannedOrderDto {

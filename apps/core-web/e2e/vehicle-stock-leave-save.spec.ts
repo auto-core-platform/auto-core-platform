@@ -115,6 +115,7 @@ async function openSale(page: Page, { refuse = false, tradeIn = false } = {}) {
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => fulfill(route, stockVehicle));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => fulfill(route, {}));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) => route.fulfill({ json: { data: [], suggested_bill_to: null } }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
     fulfill(route, { data: [], open_count: 0 }),
   );

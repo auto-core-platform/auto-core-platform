@@ -16,7 +16,10 @@ import { AuditService } from '../audit/audit.service.js';
 import { chunkArray } from '../common/utils/promise.util.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
-import { InventoryCountCostService } from './inventory-count-cost.service.js';
+import {
+  InventoryCountCostService,
+  type CountUnitCost,
+} from './inventory-count-cost.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   onHandAtLedgerSeq,
@@ -304,6 +307,32 @@ async function assertFourEyes(
   }
 }
 
+/** Rows per INSERT when posting writes the unit values. */
+const FREEZE_BATCH_SIZE = 2_000;
+
+/**
+ * AUT-3164: keeps the unit value of every counted item with the count. Inserted in chunks: average
+ * costs have four decimals, so one update per distinct value would be one statement per item.
+ */
+async function freezeItemValues(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  countId: string,
+  costs: ReadonlyMap<string, CountUnitCost>,
+): Promise<void> {
+  for (const chunk of chunkArray([...costs], FREEZE_BATCH_SIZE)) {
+    await tx.inventoryCountItemValue.createMany({
+      data: chunk.map(([itemId, cost]) => ({
+        tenant_id: tenantId,
+        count_id: countId,
+        catalog_item_id: itemId,
+        unit_value: cost.unitCost,
+        value_source: cost.valueSource,
+      })),
+    });
+  }
+}
+
 const INVENTORY_COUNT_REASON = StockAdjustmentReason.INVENTORY_COUNT;
 
 @Injectable()
@@ -377,11 +406,12 @@ export class InventoryCountPostingService {
       );
       const plan = planInventoryCountPosting(inputs);
       assertPostable(count.count_number, plan, recountLineIds);
+      // Every counted line, not only the differing ones: the protocol fixes the value of the whole stock.
       const costs = await this.costs.resolve(
         tx,
         tenantId,
         count.site_id,
-        plan.rows.map((row) => row.itemId),
+        inputs.map((input) => input.itemId),
       );
       const unvalued = plan.rows.filter((row) => !costs.has(row.itemId));
       if (unvalued.length > 0) {
@@ -395,6 +425,7 @@ export class InventoryCountPostingService {
           })),
         );
       }
+      await freezeItemValues(tx, tenantId, countId, costs);
       await this.ledger.recordTransactions(
         plan.rows.map((row) => {
           const cost = costs.get(row.itemId)!;

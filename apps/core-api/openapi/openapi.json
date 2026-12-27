@@ -733,6 +733,15 @@
         "operationId": "InventoryController_cappedCount",
         "parameters": [
           {
+            "name": "belowMin",
+            "required": false,
+            "in": "query",
+            "description": "Only parts below their minimum stock at the active site.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "brand",
             "required": true,
             "in": "query",
@@ -1299,6 +1308,15 @@
       "get": {
         "operationId": "InventoryController_findAll",
         "parameters": [
+          {
+            "name": "belowMin",
+            "required": false,
+            "in": "query",
+            "description": "Only parts below their minimum stock at the active site.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
           {
             "name": "brand",
             "required": false,
@@ -1868,6 +1886,31 @@
         "summary": "Goods receipt without a purchase order",
         "tags": [
           "DirectReceipt"
+        ]
+      }
+    },
+    "/api/parts-replenishment": {
+      "get": {
+        "operationId": "PurchaseReplenishmentController_findProposals",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReplenishmentLineDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stock articles below their minimum at the active site, with quantity and vendor hints",
+        "tags": [
+          "PurchaseReplenishment"
         ]
       }
     },
@@ -33436,6 +33479,83 @@
         ]
       }
     },
+    "/api/vehicle-old-payers": {
+      "get": {
+        "operationId": "VehicleOldPayerController_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOldPayersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List cars whose payer started before the present owner",
+        "tags": [
+          "VehicleOldPayer"
+        ]
+      }
+    },
+    "/api/vehicle-old-payers/end": {
+      "post": {
+        "operationId": "VehicleOldPayerController_end",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndVehicleOldPayersDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndVehicleOldPayersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "End the chosen old payers on the day the present owner started",
+        "tags": [
+          "VehicleOldPayer"
+        ]
+      }
+    },
     "/api/vehicle-notices/open/makes": {
       "get": {
         "operationId": "VehicleNoticeController_listOpenMakes",
@@ -39198,6 +39318,37 @@
           }
         },
         "summary": "Preview what posting would book now (read-only)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/protocol": {
+      "get": {
+        "operationId": "InventoryCountController_protocol",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountProtocolDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Protocol of a completed or posted stocktake; values only with the right to purchase prices",
         "tags": [
           "inventory-counts"
         ]
@@ -51034,6 +51185,16 @@
             "nullable": true,
             "description": "Successor article that replaces this one. Omitted keeps the value, null clears it."
           },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site. Omitted keeps the value, null clears it."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site; needs a minimum and must not be below it."
+          },
           "revision": {
             "type": "integer",
             "description": "Item revision the edit is based on. An outdated one is refused with 409 CATALOG_ITEM_CHANGED and nothing is written. Omitted skips the check: the body overwrites the current values."
@@ -51731,6 +51892,16 @@
               "$ref": "#/components/schemas/InventoryDefaultLocationDto"
             }
           },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site."
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -52149,6 +52320,16 @@
               "$ref": "#/components/schemas/InventoryDefaultLocationDto"
             }
           },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site."
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -52235,6 +52416,16 @@
           "confirm_similar_sku": {
             "type": "boolean",
             "description": "Create although an item of the same brand has a number that differs only in separators."
+          },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the active site. Omitted keeps the value, null clears it."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Stock to refill up to at the active site; needs a minimum and must not be below it."
           }
         }
       },
@@ -52733,6 +52924,135 @@
         },
         "required": [
           "orders"
+        ]
+      },
+      "ShortageVendorCostDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitCost": {
+            "type": "string",
+            "example": "11.90"
+          }
+        },
+        "required": [
+          "vendorId",
+          "unitCost"
+        ]
+      },
+      "ShortageVendorUseDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vendorName": {
+            "type": "string",
+            "example": "Teile Nord"
+          },
+          "brandIds": {
+            "description": "Brands the vendor carries.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "lastOrderedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "vendorName",
+          "brandIds",
+          "lastOrderedAt"
+        ]
+      },
+      "ReplenishmentLineDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "brandName": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "number",
+            "description": "Available stock at the active site."
+          },
+          "onOrder": {
+            "type": "number",
+            "description": "Ordered (drafts included) or in transit and not claimed by a counter order or workshop job."
+          },
+          "minStock": {
+            "type": "number"
+          },
+          "refillTo": {
+            "type": "number",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Proposed order quantity."
+          },
+          "suggestedUnitCost": {
+            "type": "string",
+            "nullable": true
+          },
+          "vendorCosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageVendorCostDto"
+            }
+          },
+          "vendorHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortageVendorUseDto"
+            }
+          },
+          "brandHasVendor": {
+            "type": "boolean",
+            "description": "An active vendor carries the article brand."
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "sku",
+          "name",
+          "unit",
+          "brandId",
+          "brandName",
+          "available",
+          "onOrder",
+          "minStock",
+          "refillTo",
+          "quantity",
+          "suggestedUnitCost",
+          "vendorCosts",
+          "vendorHistory",
+          "brandHasVendor"
         ]
       },
       "PurchaseOrderItemDto": {
@@ -56315,53 +56635,6 @@
           }
         }
       },
-      "ShortageVendorCostDto": {
-        "type": "object",
-        "properties": {
-          "vendorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "unitCost": {
-            "type": "string",
-            "example": "11.90"
-          }
-        },
-        "required": [
-          "vendorId",
-          "unitCost"
-        ]
-      },
-      "ShortageVendorUseDto": {
-        "type": "object",
-        "properties": {
-          "vendorId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "vendorName": {
-            "type": "string",
-            "example": "Teile Nord"
-          },
-          "brandIds": {
-            "description": "Brands the vendor carries.",
-            "type": "array",
-            "items": {
-              "type": "number"
-            }
-          },
-          "lastOrderedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "vendorId",
-          "vendorName",
-          "brandIds",
-          "lastOrderedAt"
-        ]
-      },
       "ShortageOpenOrderDto": {
         "type": "object",
         "properties": {
@@ -58962,7 +59235,8 @@
           "WORKSHOP_TASK_WAITING_CUSTOMER",
           "WORKSHOP_ORDER_READY",
           "WORKSHOP_PART_REQUESTED",
-          "WORKSHOP_PARTS_READY"
+          "WORKSHOP_PARTS_READY",
+          "WORKSHOP_FINDING_DECIDED"
         ],
         "description": "Events this user wants as push. Empty by default."
       },
@@ -80422,6 +80696,11 @@
           "finding_text": {
             "type": "string"
           },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the mechanic who sent the finding."
+          },
           "media": {
             "type": "array",
             "items": {
@@ -80449,6 +80728,7 @@
           "status",
           "workshop_task_id",
           "finding_text",
+          "mechanic_name",
           "media",
           "summary",
           "proposed_line_items",
@@ -84948,6 +85228,14 @@
           "confirm_stock_data_overwrite": {
             "type": "boolean",
             "description": "Confirms that year, make and model of the known vehicle are overwritten by the purchase data."
+          },
+          "keep_party_ids": {
+            "description": "Payer, leasing and driver rows that stay on the known car. All others end with the stock intake.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -87342,6 +87630,14 @@
                 "$ref": "#/components/schemas/ConfirmedVehicleSaleDto"
               }
             ]
+          },
+          "keep_party_ids": {
+            "description": "Payer, leasing and driver rows that stay when the car changes hands. All others end that day.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -89450,6 +89746,14 @@
           },
           "nextCustomerId": {
             "type": "string"
+          },
+          "keepPartyIds": {
+            "description": "Payer, leasing and driver rows that stay with the corrected holder. All others end that day.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
@@ -91048,6 +91352,10 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "findingAnswered": {
+            "type": "boolean",
+            "description": "True once the advisor answered the newest finding."
           }
         },
         "required": [
@@ -91330,13 +91638,24 @@
           "text": {
             "type": "string",
             "description": "Trimmed finding text that was sent."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The advisor's rejection reason; null unless REJECTED."
+          },
+          "customerApproved": {
+            "type": "boolean",
+            "description": "True once work added after the finding is in an approved estimate."
           }
         },
         "required": [
           "proposalId",
           "status",
           "createdAt",
-          "text"
+          "text",
+          "reason",
+          "customerApproved"
         ]
       },
       "MechanicTaskDetailDto": {
@@ -97729,6 +98048,14 @@
             "format": "date",
             "description": "Day (YYYY-MM-DD) the new owner starts when customer_id changes. Defaults to today; not before the current owner started and not in the future."
           },
+          "keep_party_ids": {
+            "description": "Payer, leasing and driver rows that stay when the car changes hands. All others end that day.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "expected_values": {
             "$ref": "#/components/schemas/VehicleExpectedValuesDto"
           },
@@ -98001,6 +98328,113 @@
             "description": "Exclusive end day. Defaults to today."
           }
         }
+      },
+      "VehicleOldPayerDto": {
+        "type": "object",
+        "properties": {
+          "party_id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePartyRole"
+              }
+            ]
+          },
+          "payer": {
+            "$ref": "#/components/schemas/VehiclePartyCustomerDto"
+          },
+          "payer_since": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "owner": {
+            "$ref": "#/components/schemas/VehiclePartyCustomerDto"
+          },
+          "owner_since": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "party_id",
+          "vehicle_id",
+          "plate",
+          "make",
+          "model",
+          "role",
+          "payer",
+          "payer_since",
+          "owner",
+          "owner_since"
+        ]
+      },
+      "VehicleOldPayersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOldPayerDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "EndVehicleOldPayersDto": {
+        "type": "object",
+        "properties": {
+          "party_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "party_ids"
+        ]
+      },
+      "EndVehicleOldPayersResponseDto": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ended"
+        ]
       },
       "OpenVehicleNoticeMakeDto": {
         "type": "object",
@@ -105684,6 +106118,254 @@
           "topDeviations"
         ]
       },
+      "InventoryCountProtocolLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "expectedQty": {
+            "type": "string",
+            "nullable": true
+          },
+          "countedQty": {
+            "type": "string",
+            "nullable": true
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true
+          },
+          "unitValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "valueSource": {
+            "type": "string",
+            "enum": [
+              "AVG",
+              "LAST_EK",
+              "MANUAL"
+            ],
+            "nullable": true
+          },
+          "stockValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "differenceValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "countKind": {
+            "type": "string",
+            "enum": [
+              "COUNTED",
+              "ASSUMED_ZERO",
+              "NOT_COUNTED"
+            ]
+          },
+          "recount": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "DONE",
+              "MISSING",
+              "NOT_BOOKED"
+            ]
+          },
+          "countedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "countedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lineId",
+          "locationCode",
+          "sku",
+          "itemName",
+          "unit",
+          "countKind",
+          "recount"
+        ]
+      },
+      "InventoryCountProtocolTotalsDto": {
+        "type": "object",
+        "properties": {
+          "stockValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "surplusValue": {
+            "type": "string"
+          },
+          "shortageValue": {
+            "type": "string"
+          },
+          "balanceValue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "surplusValue",
+          "shortageValue",
+          "balanceValue"
+        ]
+      },
+      "InventoryCountProtocolDto": {
+        "type": "object",
+        "properties": {
+          "countNumber": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "OPEN",
+              "COUNTING",
+              "COMPLETED",
+              "POSTED",
+              "CANCELLED"
+            ]
+          },
+          "companyName": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemCount": {
+            "type": "number"
+          },
+          "effectiveDate": {
+            "type": "string"
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "counterNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "valuation": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PROVISIONAL",
+              "NOT_RECORDED"
+            ]
+          },
+          "valuesVisible": {
+            "type": "boolean",
+            "description": "False without the right to purchase prices: no values."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountProtocolLineDto"
+            }
+          },
+          "totals": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryCountProtocolTotalsDto"
+              }
+            ]
+          },
+          "unvaluedCount": {
+            "type": "number"
+          },
+          "uncountedCount": {
+            "type": "number"
+          },
+          "assumedZeroCount": {
+            "type": "number"
+          },
+          "recountMissingCount": {
+            "type": "number"
+          },
+          "notBookedCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "countNumber",
+          "status",
+          "companyName",
+          "siteName",
+          "scope",
+          "itemCount",
+          "effectiveDate",
+          "counterNames",
+          "valuation",
+          "valuesVisible",
+          "lines",
+          "unvaluedCount",
+          "uncountedCount",
+          "assumedZeroCount",
+          "recountMissingCount",
+          "notBookedCount"
+        ]
+      },
       "PostInventoryCountDto": {
         "type": "object",
         "properties": {
@@ -107714,6 +108396,10 @@
             "items": {
               "$ref": "#/components/schemas/ImportVehicleStockCarDto"
             }
+          },
+          "ended_parties": {
+            "type": "number",
+            "description": "Payer, leasing and driver rows of these cars that end with the import."
           }
         },
         "required": [
