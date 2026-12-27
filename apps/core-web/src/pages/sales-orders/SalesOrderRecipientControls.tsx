@@ -8,7 +8,7 @@ import type { SalesOrder } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { createSalesOrderChangeCustomerAction } from '@/features/actions/page-control-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -17,10 +17,9 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
 import { flushOrderEdits } from './sales-order-edit-flush'
-import { vehicleOptionLabel } from './sales-order-form'
+import { NO_VEHICLE } from './sales-order-form'
 import { isSalesOrderEditable } from './SalesOrderLinesEditor'
-
-const NO_VEHICLE = '_none'
+import { SalesOrderVehicleOptions } from './SalesOrderVehicleField'
 
 type RecipientPatch = { customer_id?: string; vehicle_id?: string | null }
 
@@ -115,14 +114,7 @@ function VehicleChange({ order, change, pending }: { order: SalesOrder } & Chang
         <SelectTrigger aria-labelledby={labelId} className="min-h-11 w-full">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={NO_VEHICLE}>{t('orders.create.vehicleNone')}</SelectItem>
-          {vehicles.map((vehicle) => (
-            <SelectItem key={vehicle.id} value={vehicle.id}>
-              {vehicleOptionLabel(vehicle)}
-            </SelectItem>
-          ))}
-        </SelectContent>
+        <SalesOrderVehicleOptions vehicles={vehicles} />
       </Select>
     </div>
   )

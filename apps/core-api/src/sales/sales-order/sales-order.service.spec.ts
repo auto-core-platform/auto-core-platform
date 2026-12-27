@@ -493,13 +493,30 @@ describe('SalesOrderService', () => {
   });
 
   it.each([
-    ['clears the vehicle on a customer change', { customer_id: 'cust-2' }, null],
-    ['keeps a vehicle named with the new customer', { customer_id: 'cust-2', vehicle_id: 'veh-2' }, 'veh-2'],
-    ['leaves the vehicle of the same customer', { customer_id: 'cust-1' }, undefined],
+    [
+      'clears the vehicle on a customer change',
+      { customer_id: 'cust-2' },
+      null,
+    ],
+    [
+      'keeps a vehicle named with the new customer',
+      { customer_id: 'cust-2', vehicle_id: 'veh-2' },
+      'veh-2',
+    ],
+    [
+      'leaves the vehicle of the same customer',
+      { customer_id: 'cust-1' },
+      undefined,
+    ],
     ['leaves the vehicle on a notes change', { notes: 'x' }, undefined],
   ])('%s (AUT-3376)', (_name, dto, expected) => {
-    expect(vehicleAfterUpdate('cust-1', dto)).toBe(expected)
-  })
+    expect(
+      vehicleAfterUpdate(
+        'cust-1',
+        dto as Parameters<typeof vehicleAfterUpdate>[1],
+      ),
+    ).toBe(expected);
+  });
 
   it.each([
     ['items', { items: [] }],
