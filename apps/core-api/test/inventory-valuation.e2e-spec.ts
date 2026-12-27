@@ -1117,11 +1117,14 @@ describe('Inventory Valuation (e2e)', () => {
 
     it('keeps the last purchase when a receipt is booked without a price', async () => {
       const item = await createItem('SKU-COST-NOPRICE', 10);
-      await receive(item.id, 2, 30);
+      // Average 25 differs from the last price 30: the receipt without a price is valued at 25.
+      await receive(item.id, 1, 20);
+      await receive(item.id, 1, 30);
       await postReceipt(item.id);
 
       const res = await itemDetail(item.id).expect(200);
 
+      expect(res.body.cost_summary.average_unit_cost).toBe('25.0000');
       expect(res.body.cost_summary.valued_quantity).toBe('3.000');
       expect(res.body.cost_summary.last_purchase.unit_cost).toBe('30.0000');
     });
