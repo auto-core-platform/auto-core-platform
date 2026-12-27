@@ -5,6 +5,7 @@ import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-documen
 import { i18n } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { hasMissingUnitCost, hasUnreadableAmount } from '../bill-utils'
+import { autoUploadPages } from '../document-file'
 import { signedLineErrorKey } from '../bill-line-signs'
 import { validatePurchaseBillForm } from './usePurchaseBillForm'
 import type { PurchaseBillFormModel } from '../form-model'
@@ -43,9 +44,9 @@ export function usePurchaseBillAutoCreate(form: PurchaseBillFormModel) {
   const access = useAccess()
   const allowed = can(access, 'purchase.invoice.create') && can(access, 'purchase.invoice.update')
   const key = billKey(form)
-  const ready = allowed && form.canAutoCreate && !form.isEdit && !form.isCreating && isCompleteBill(form)
+  const ready = allowed && form.canAutoCreate && !form.isEdit && !form.isCreating && !form.documentBusy && isCompleteBill(form)
   const latest = useRef(form)
-  const sent = useRef<{ key: string; file: File | null } | null>(null)
+  const sent = useRef<{ key: string; pages: File[] } | null>(null)
   const attempted = useRef<string | null>(null)
 
   useEffect(() => {
@@ -62,7 +63,7 @@ export function usePurchaseBillAutoCreate(form: PurchaseBillFormModel) {
         return
       }
       attempted.current = key
-      sent.current = { key, file: latest.current.documentFile }
+      sent.current = { key, pages: latest.current.documentFiles }
       void latest.current.handleAutoCreate()
     }
     let timer = setTimeout(run, AUTO_CREATE_DELAY_MS)
@@ -76,10 +77,13 @@ export function usePurchaseBillAutoCreate(form: PurchaseBillFormModel) {
     if (!request || !draftId) return
     sent.current = null
     if (billKey(form) !== request.key) form.queueSave({}, true)
-    if (form.documentFile && form.documentFile !== request.file) {
-      void uploadNewPurchaseInvoiceDocument(draftId, form.documentFile).catch(() => {
-        toast.error(i18n.t('purchaseBills.document.toast.uploadFailed', { ns: 'finance' }))
-      })
+    const added = request.pages.length ? [] : autoUploadPages(form.documentFiles)
+    if (added.length) {
+      void uploadNewPurchaseInvoiceDocument(draftId, added)
+        .then(() => form.setDocumentFiles((current) => (current === added ? [] : current)))
+        .catch(() => {
+          toast.error(i18n.t('purchaseBills.document.toast.uploadFailed', { ns: 'finance' }))
+        })
     }
   })
 }

@@ -102,8 +102,8 @@ test('AUT-4579: WHEN the ordering tab of a supplier is opened THEN settings and 
     route.fulfill({ json: createMockListResponse([]) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill({ json: vendor }))
-  for (const part of ['bank-history', 'articles']) {
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/${part}`), (route) => route.fulfill({ json: [] }))
+  for (const path of [`vendors/${VENDOR_ID}/bank-history`, `vendors/${VENDOR_ID}/articles`, 'supplier-returns/rules']) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/${path}`), (route) => route.fulfill({ json: [] }))
   }
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/payables`), (route) =>
     route.fulfill({ json: { open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 } }),

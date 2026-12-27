@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchJsonWithAuth } from './api-error'
 import { eInvoiceKeys } from './e-invoice'
+import { purchaseOrderKeys } from './purchase-orders'
 import { siteAdminKeys, useCreateSite, useUpdateLegalEntity, useUpdateSite } from './site-admin'
 import { siteKeys } from './sites'
 
@@ -61,6 +62,8 @@ describe('site admin mutations', () => {
     await result.current.mutateAsync({ id: 'site-1', isActive: false })
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: siteKeys.me() }))
+    // AUT-3299: a fixed site address clears the warning in the purchase order send dialog.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: purchaseOrderKeys.all })
     expect(fetchJsonWithAuth).toHaveBeenCalledWith(
       '/api/sites/site-1',
       expect.any(String),

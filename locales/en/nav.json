@@ -102,6 +102,7 @@
     "stockTransfers": "Transfers",
     "vendors": "Vendors",
     "purchaseOrders": "Purchase Orders",
+    "supplierReturns": "Supplier returns",
     "creditNotes": "Credit Notes",
     "accountingExportReadiness": "Export Readiness",
     "bankReconciliation": "Bank reconciliation",

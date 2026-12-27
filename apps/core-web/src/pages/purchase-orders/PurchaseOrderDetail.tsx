@@ -32,10 +32,6 @@ import {
   purchaseOrderReplacePartActionId,
 } from "@/features/actions/purchasing-vendor-actions";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
-import {
-  hasInvalidQuantity,
-  hasReceiveQuantity,
-} from "./receive-quantities";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { MissingCostNotice } from "./MissingCostNotice";
 import { OrderFilesCard } from "./order-files/OrderFilesCard";
@@ -72,6 +68,8 @@ import {
   usePurchaseOrderQuickAdd,
 } from "./usePurchaseOrderQuickAdd";
 import { useReceiveSubmit } from "./useReceiveSubmit";
+import { useReceiveComplaints } from "./useReceiveComplaints";
+import { ReceiveComplaintFields, ReceiveWrongParts } from "./ReceiveComplaintFields";
 import { BookedDeliveryNoteWarning } from "@/components/inventory/BookedDeliveryNoteWarning";
 import { ReplacementDialog } from "./ReplacementDialog";
 import {
@@ -402,15 +400,17 @@ function ReceiveGoodsDialog({
     warehouses.find((warehouse) => warehouse.id === warehouseId) ??
     (warehouses.length === 1 ? warehouses[0] : undefined);
 
-  const hasQuantity = hasReceiveQuantity(entry.quantities);
-  const undecided = hasUndecidedExcess(po.items, entry.quantities, entry.decisions);
+  // Complained units are booked apart, so the rest of the dialog works with the good units.
+  const complaints = useReceiveComplaints(po.items, entry.quantities);
+  const { hasQuantity } = complaints;
+  const undecided = hasUndecidedExcess(po.items, complaints.good, entry.decisions);
   const receipt = useReceiveSubmit({
     open,
-    input: JSON.stringify([entry.texts, entry.prices.texts, entry.decisions, warehouseId, receiveDocument.payload]),
+    input: JSON.stringify([entry.texts, entry.prices.texts, entry.decisions, warehouseId, receiveDocument.payload, complaints.payload]),
     invalidReason: receiveBlockedReason(t, {
       needsWarehouse,
       warehouseId,
-      invalid: hasInvalidQuantity(entry.quantities),
+      invalid: complaints.invalid,
       invalidPrice: entry.prices.invalid(entry.quantities),
       hasQuantity,
       undecided,
@@ -420,7 +420,7 @@ function ReceiveGoodsDialog({
     submitLabel: t("actions.confirmReceipt"),
   });
   const hasExcess = po.items.some(
-    (item) => overDeliveryExcess(item, entry.quantities[item.id] ?? 0) > 0,
+    (item) => overDeliveryExcess(item, complaints.good[item.id] ?? 0) > 0,
   );
 
   // Every close empties the dialog, so an unbooked input never reaches the next delivery.
@@ -428,6 +428,7 @@ function ReceiveGoodsDialog({
     if (!next) {
       entry.reset();
       receiveDocument.reset();
+      complaints.reset();
     }
     onOpenChange(next);
   };
@@ -436,7 +437,8 @@ function ReceiveGoodsDialog({
     receipt.submit(
       {
         orderId: po.id,
-        items: receiptLines(po.items, entry, targets, warehouseId),
+        items: receiptLines(po.items, { ...entry, quantities: complaints.good }, targets, warehouseId),
+        ...complaints.pricedPayload(entry.prices.priceFields),
         ...receiveDocument.payload,
         ...(needsWarehouse ? { warehouseRootId: warehouseId } : {}),
       },
@@ -469,7 +471,10 @@ function ReceiveGoodsDialog({
     <DiscardGuardDialog
       isOpen={open}
       // Entered quantities: Escape, a click outside and the close button ask first.
-      extras={() => [entry.texts, {}]}
+      extras={() => [
+        [entry.texts, complaints.complaints, complaints.wrongParts],
+        [{}, {}, []],
+      ]}
       onOpenChange={handleOpenChange}
       fullScreenOnPhone
       className="max-w-3xl"
@@ -495,7 +500,7 @@ function ReceiveGoodsDialog({
         <ReceiveLines
           items={entry.visibleItems}
           texts={entry.texts}
-          quantities={entry.quantities}
+          quantities={complaints.good}
           decisions={entry.decisions}
           prices={entry.prices.texts}
           onPrice={entry.prices.setPrice}
@@ -507,8 +512,19 @@ function ReceiveGoodsDialog({
           isRetry={receipt.isRetry}
           onQuantity={entry.setQuantity}
           onDecision={entry.setDecision}
+          renderComplaint={(item, full) => (
+            <ReceiveComplaintFields
+              item={item}
+              surplusOnly={full}
+              draft={complaints.complaints[item.id]}
+              delivered={entry.quantities}
+              onChange={complaints.setComplaint}
+            />
+          )}
         />
       </div>
+
+      <ReceiveWrongParts drafts={complaints.wrongParts} onChange={complaints.setWrongParts} />
 
       {hasExcess && !receipt.isRetry && (
         <OverDeliveryHint undecided={undecided} />

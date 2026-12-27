@@ -83,6 +83,7 @@ export class PurchaseReceiptReversalService {
           message: 'This goods receipt cannot be reversed.',
         });
       }
+      await this.assertNoReturn(tx, tenantId, receiptId);
       await this.markReversed(tx, tenantId, receiptId, {
         reason,
         userId: user?.id ?? null,
@@ -148,6 +149,24 @@ export class PurchaseReceiptReversalService {
       posted.flatMap((row) => row.parts_reservation_id ?? []),
     );
     return this.loadOrder(tx, scope, orderId);
+  }
+
+  /** A complaint moved goods of this receipt into the held stock and a return (AUT-3298). */
+  private async assertNoReturn(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    receiptId: string,
+  ): Promise<void> {
+    const complaint = await tx.supplierReturn.findFirst({
+      where: { tenant_id: tenantId, purchase_receipt_id: receiptId },
+      select: { id: true },
+    });
+    if (complaint) {
+      throw new ConflictException({
+        code: 'PURCHASE_RECEIPT_HAS_RETURN',
+        message: 'This receipt has a complaint and cannot be reversed.',
+      });
+    }
   }
 
   /** Guards against a second reversal of the same receipt (double click, repeated request). */

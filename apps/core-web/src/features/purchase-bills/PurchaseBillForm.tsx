@@ -10,7 +10,7 @@ import { PurchaseBillLineItemEditor } from './components/PurchaseBillLineItemEdi
 import { PurchaseBillPageHeader } from './components/PurchaseBillPageHeader'
 import { PurchaseBillReceiptPicker } from './components/PurchaseBillReceiptPicker'
 import { PurchaseBillSimilarDialog } from './components/PurchaseBillSimilar'
-import { PurchaseBillLeaveGuard } from './components/PurchaseBillLeaveGuard'
+import { BillDocumentLeaveGuard, PurchaseBillLeaveGuard } from './components/PurchaseBillLeaveGuard'
 import { usePurchaseBillAutoCreate } from './hooks/usePurchaseBillAutoCreate'
 import { useInitialBillFocus } from './hooks/useBillKeyboardFlow'
 import { usePurchaseBillForm } from './hooks/usePurchaseBillForm'
@@ -24,7 +24,11 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
 
   return (
     <div className="space-y-6">
-      {!form.isEdit && <PurchaseBillLeaveGuard form={form} />}
+      {form.isEdit ? (
+        <BillDocumentLeaveGuard waiting={form.documentFiles.length > 0 || form.documentBusy} />
+      ) : (
+        <PurchaseBillLeaveGuard form={form} />
+      )}
       {form.conflict?.kind === 'stale' && <PurchaseBillConflictNotice conflict={form.conflict} onReload={props.onReload} />}
       {/* Nothing typed into an outdated form can be saved (AUT-3259). */}
       <div className="space-y-6 inert:opacity-50" inert={Boolean(form.conflict)}>
@@ -44,9 +48,12 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
           </div>
           <aside className="xl:sticky xl:top-4 xl:self-start">
             {form.initialData ? (
-              <PurchaseBillDocumentPanel invoice={form.initialData} editable />
+              <PurchaseBillDocumentPanel
+                invoice={form.initialData}
+                draft={{ pages: form.documentFiles, onPagesChange: form.setDocumentFiles, busy: form.documentBusy, onBusyChange: form.setDocumentBusy }}
+              />
             ) : (
-              <PurchaseBillStagedDocument file={form.documentFile} onChange={form.setDocumentFile} />
+              <PurchaseBillStagedDocument pages={form.documentFiles} onChange={form.setDocumentFiles} onBusyChange={form.setDocumentBusy} />
             )}
           </aside>
         </div>

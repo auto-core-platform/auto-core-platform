@@ -207,6 +207,8 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.vendors} element={<RequirePermission anyOf={['vendor.read']}><Lazy.VendorList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.vendorDetail} element={<RequirePermission anyOf={['vendor.read']}><Lazy.VendorDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrders} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.PurchaseOrderList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.supplierReturns} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.SupplierReturnList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.supplierReturnDetail} element={<RequirePermission anyOf={['purchase.order.read']}><Lazy.SupplierReturnDetail /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderNew} element={<RequirePermission anyOf={['purchase.order.create']}><Lazy.PurchaseOrderCreate /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderWithoutOrder} element={<RequirePermission anyOf={['purchase.order.create']}><RequirePermission anyOf={['purchase.order.receive']}><Lazy.DirectReceiptPage /></RequirePermission></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.purchaseOrderDelivery} element={<RequirePermission anyOf={['purchase.order.receive']}><Lazy.DeliveryReceiptPage /></RequirePermission>} />

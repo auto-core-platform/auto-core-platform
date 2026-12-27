@@ -135,6 +135,15 @@ export async function executeFindOnePurchaseOrder(
     where: { id, tenant_id: tenantId, site_id: { in: authorizedSiteIds } },
     include: {
       vendor: { include: { supportedBrands: true } },
+      // AUT-3299: the send dialog warns when the delivery address is incomplete.
+      site: {
+        select: {
+          name: true,
+          address_street: true,
+          address_zip: true,
+          address_city: true,
+        },
+      },
       items: PURCHASE_ORDER_DETAIL_ITEMS,
     },
   });

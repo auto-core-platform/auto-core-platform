@@ -85,6 +85,9 @@ export interface CreateInvoicePayload {
         unitPrice: number
         taxRate: number
     }[]
+    /** AUT-3341: discount on the whole invoice; omitted keeps the stored one. */
+    globalDiscountType?: 'PERCENTAGE' | 'FLAT_AMOUNT' | null
+    globalDiscountValue?: number | null
     notes?: string
     internalNotes?: string
     /** Supply date (period start) as yyyy-MM-dd; null clears it. */

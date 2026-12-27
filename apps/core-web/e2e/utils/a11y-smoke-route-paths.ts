@@ -55,6 +55,8 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'mechanic times': '/mechanic/times',
   'vehicle arrival check': '/vehicle-stock/arrival',
   'transport damages': '/vehicle-stock/transport-damages',
+  'supplier returns list': '/supplier-returns',
+  'supplier return detail': '/supplier-returns/return-a11y-1',
 } as const;
 
 export const A11Y_SMOKE_ROUTE_PATHS: readonly string[] = Object.values(A11Y_SMOKE_PATHS_BY_NAME);

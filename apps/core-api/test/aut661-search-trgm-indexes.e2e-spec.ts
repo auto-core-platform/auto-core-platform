@@ -31,6 +31,7 @@ const EXPECTED_TRGM_INDEXES = [
   'purchase_orders_order_number_search_trgm_idx',
   'purchase_invoice_lines_description_trgm_idx',
   'sales_orders_order_number_trgm_idx',
+  'sales_orders_order_number_search_trgm_idx',
   'catalog_items_name_trgm_idx',
   'catalog_items_sku_trgm_idx',
   'catalog_items_sku_search_trgm_idx',
