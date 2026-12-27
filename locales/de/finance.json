@@ -1143,6 +1143,12 @@
     "locked": "Dieser Tag ist gesperrt"
   },
   "purchaseBills": {
+    "leave": {
+      "title": "Rechnung verwerfen?",
+      "message": "Die Eingaben sind noch nicht gespeichert.",
+      "stay": "Weiter bearbeiten",
+      "discard": "Verwerfen"
+    },
     "list": {
       "title": "Eingangsrechnungen",
       "subtitle": "Lieferantenrechnungen und Zahlungsstatus verwalten",

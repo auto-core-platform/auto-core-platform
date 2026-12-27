@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { getLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { getLegalEntityChoice, setLegalEntityChoice, useLegalEntityChoice } from '../legal-entity-choice'
 import { usePostingLock } from '@/api/usePostingLock'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
@@ -57,6 +57,8 @@ export type PurchaseBillFormProps = {
   initialReceiptId?: string
   onSuccess: (invoice: PurchaseInvoice) => void
   onCancel: () => void
+  /** AUT-3262: a complete new bill is saved as a draft by itself; without this the form never does that. */
+  onDraftCreated?: (invoice: PurchaseInvoice) => void
 }
 
 function resolveInitialVendorId(savedVendorId?: string, presetVendorId?: string) {
@@ -764,6 +766,7 @@ export function useBillPaymentTerms(params: {
   return {
     dueDate: manualDueDate ?? computeDueDate(params.invoiceDate, params.vendor),
     setDueDate,
+    isDueDateTyped: manualDueDate !== null,
     skonto: billFormSkonto(params.savedSkonto, params, params.vendor, params.grossTotal),
   }
 }
@@ -881,6 +884,7 @@ type SubmitParams = {
   clearPendingSave: () => void
   onSuccess: Parameters<typeof executePostPurchaseBill>[0]['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
+  onDraftCreated: (invoice: PurchaseInvoice) => void
 }
 
 type QueuedBillFieldsAll = Required<QueuedBillFields>
@@ -892,18 +896,33 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   const { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation } = params.mutations
   const similarBill = useSimilarBillConfirm({ ...params.fields, lines: params.lines })
 
-  const handleCreateDraft = () =>
-    executeCreatePurchaseBillDraft({
+  // One lock for the button and the automatic draft, so only one bill is ever created (AUT-3262).
+  const createLock = useRef(false)
+  const createDraft = async (
+    confirmSimilar: () => Promise<boolean>,
+    onCreated: (invoice: PurchaseInvoice) => void,
+  ) => {
+    if (createLock.current) return
+    createLock.current = true
+    let created = false
+    await executeCreatePurchaseBillDraft({
       ...params.fields,
       onInvalid: params.onInvalid,
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
       createMutation,
       documentFile: params.documentFile,
-      onSuccess: params.onSuccess,
+      onSuccess: (invoice) => {
+        created = true
+        onCreated(invoice)
+      },
       setIsCreating,
-      confirmSimilar: similarBill.confirm,
+      confirmSimilar,
     })
+    if (!created) createLock.current = false
+  }
+  const handleCreateDraft = () => createDraft(similarBill.confirm, params.onSuccess)
+  const handleAutoCreate = () => createDraft(similarBill.isUnique, params.onDraftCreated)
 
   const handleReturn = (reason: string) => {
     if (!params.initialId || isPosting) return
@@ -948,7 +967,7 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   ].some(Boolean)
   const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
 
-  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill }
+  return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handleAutoCreate, handlePost, handleReturn, similarBill }
 }
 
 /** The server's totals of the saved bill and their difference to the paper total. */
@@ -957,7 +976,7 @@ function useServerTotals(serverInvoice: PurchaseInvoice | undefined, documentTot
   return { totals, totalDifference: totals ? calculateTotalDifference(documentTotal, totals.grandTotal) : null }
 }
 
-export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel }: PurchaseBillFormProps) {
+export function usePurchaseBillForm({ initialData, initialVendorId, initialReceiptId, onSuccess, onCancel, onDraftCreated }: PurchaseBillFormProps) {
   const isEdit = Boolean(initialData)
 
   const [initial] = useState(() => initialBillFields(initialData, initialVendorId))
@@ -1034,7 +1053,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   })
 
   const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
-  const { dueDate, setDueDate, skonto } = useBillPaymentTerms({
+  const { dueDate, setDueDate, isDueDateTyped, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
     savedSkonto: initial.savedSkonto,
     vendorId,
@@ -1052,7 +1071,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   const required = useRequiredFieldErrors(vendorId, vendorInvoiceNumber, linesManager.lines.length)
 
-  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handlePost, handleReturn, similarBill } = usePurchaseBillSubmit({
+  const { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handleAutoCreate, handlePost, handleReturn, similarBill } = usePurchaseBillSubmit({
     isEdit,
     initialId: initialData?.id,
     fields: { vendorId, vendorInvoiceNumber, invoiceDate, dueDate, postingDate: posting.choice, documentTotal },
@@ -1066,6 +1085,12 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     clearPendingSave,
     onSuccess,
     onInvalid: required.handleInvalid,
+    onDraftCreated: (invoice) => {
+      // The draft keeps its own legal entity from here on; the choice of the new form no longer applies.
+      setLegalEntityChoice('')
+      setServerInvoice(invoice)
+      onDraftCreated?.(invoice)
+    },
   })
 
   return {
@@ -1084,6 +1109,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     posting,
     dueDate,
     setDueDate,
+    isDueDateTyped,
     documentTotal,
     setDocumentTotal,
     documentFile,
@@ -1132,6 +1158,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     updateLine: linesManager.updateLine,
     removeLine: linesManager.removeLine,
     handleCreateDraft,
+    handleAutoCreate,
+    canAutoCreate: Boolean(onDraftCreated),
     handlePost,
     handleReturn,
     queueSave,

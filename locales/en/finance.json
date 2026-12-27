@@ -1143,6 +1143,12 @@
     "locked": "This day is locked"
   },
   "purchaseBills": {
+    "leave": {
+      "title": "Discard bill?",
+      "message": "Your entries are not saved yet.",
+      "stay": "Keep editing",
+      "discard": "Discard"
+    },
     "list": {
       "title": "Purchase bills",
       "subtitle": "Manage incoming vendor invoices and payment tracking",
