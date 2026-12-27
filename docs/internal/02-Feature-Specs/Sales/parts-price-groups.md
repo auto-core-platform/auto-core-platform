@@ -58,7 +58,7 @@ Rules: workshop lines accept only `PERCENTAGE` (`DiscountType`) in the first ver
 | `parts_price_rules` | `tenant_id`, `group_id`, `sequence` (unique per group), `name`, `brand_id?`, `parts_group_id?`, `revenue_group_id?`, `range_basis?` (`COST`, `SALES_PRICE`), `range_min?`, `range_max?`, `valid_from?`, `valid_to?`, `basis` (`SALES_PRICE`, `COST`, `PRICE_LIST`), `price_list_id?` (required for `PRICE_LIST`, otherwise empty), `markup_percent` (default 0), `discount_percent` (default 0), `is_active` |
 | `margin_rules` | `site_id?`, `parts_group_id?`, `price_list_id?`. Part group and price list are only allowed together with a site; rules without a site stay as today |
 | `catalog_item_site_prices` | `tenant_id`, `catalog_item_id`, `site_id`, `sales_price` (greater than 0); unique per part and site |
-| `customers` | `parts_price_group_id?`, `show_parts_discount` (default true) |
+| `customers` | `parts_price_group_id?`, `show_parts_discount` (default true), `parts_discount_percent?` (0–100, AUT-3381) |
 | `cost_bearer_payers` | `parts_price_group_id?`, for warranty and internal, next to the labor price group |
 | `sales_orders`, `workshop_orders`, `invoices` | `show_parts_discount?`, copied from the deciding customer |
 | `workshop_task_line_items` | `line_discount_type?`, `line_discount_value?`, same meaning as on sales order and invoice lines |

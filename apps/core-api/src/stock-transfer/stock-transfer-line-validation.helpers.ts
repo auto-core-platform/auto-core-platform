@@ -204,7 +204,7 @@ type LockedStockRow = {
   quantity_reserved: Decimal;
 };
 
-async function lockStockRows(
+export async function lockStockRows(
   tx: Prisma.TransactionClient,
   tenantId: string,
   sortedIds: string[],

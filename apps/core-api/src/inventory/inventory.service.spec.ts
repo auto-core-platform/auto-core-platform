@@ -54,6 +54,7 @@ describe('InventoryService', () => {
     },
     brand: { findFirst: jest.fn() },
     revenueGroup: { findFirst: jest.fn() },
+    stockTransferReservation: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryStock: { findMany: jest.fn(), findFirst: jest.fn() },
     storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
     site: { findFirst: jest.fn(), findMany: jest.fn() },
@@ -467,8 +468,26 @@ describe('InventoryService', () => {
         },
       ]);
 
+      mockPrismaService.stockTransferReservation.findMany.mockResolvedValueOnce(
+        ['0.5', '0.5'].map((quantity) => ({
+          location_id: 'loc-1',
+          transfer_id: 'transfer-1',
+          quantity: new Prisma.Decimal(quantity),
+          transfer: { transfer_number: 'TR-2026-0001' },
+        })),
+      );
+
       const result = await service.findStockByLocation('item-1');
 
+      expect(
+        mockPrismaService.stockTransferReservation.findMany.mock.calls[0][0]
+          .where,
+      ).toEqual({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        catalog_item_id: 'item-1',
+        released_at: null,
+      });
       expect(result).toEqual([
         {
           location_id: 'loc-1',
@@ -477,6 +496,13 @@ describe('InventoryService', () => {
           quantity_on_hand: 3,
           quantity_reserved: 1,
           last_movement_at: '2026-12-01T10:00:00.000Z',
+          transfer_reservations: [
+            {
+              transfer_id: 'transfer-1',
+              transfer_number: 'TR-2026-0001',
+              quantity: 1,
+            },
+          ],
         },
         {
           location_id: 'loc-2',
@@ -485,6 +511,7 @@ describe('InventoryService', () => {
           quantity_on_hand: 10,
           quantity_reserved: 0,
           last_movement_at: null,
+          transfer_reservations: [],
         },
       ]);
       expect(mockPrismaService.inventoryStock.findMany).toHaveBeenCalledTimes(

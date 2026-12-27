@@ -13,6 +13,10 @@ Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLO
 
 Ab **BESTÄTIGT** reserviert der Auftrag den freien Lagerbestand seiner Teile am Standort; ein Entwurf reserviert nichts. An anderer Stelle steht dann zum Beispiel **verfügbar 0** und **1 reserviert für** mit der Auftragsnummer. Storno, eine gelöschte Position oder eine kleinere Menge geben den Bestand frei, die Rechnung bucht ihn einmal ab. Fehlender Bestand verhindert das Bestätigen nicht; später eintreffende Ware wird nicht automatisch reserviert, außer Teile, die für diesen Auftrag bestellt wurden.
 
+## Teilerabatt
+
+Hat der Kunde einen **Teilerabatt (%)**, steht er auf jeder neuen Lagerzeile und bleibt je Zeile änderbar. **Rabatt auf alle Zeilen (%)** mit **Übernehmen** setzt denselben Wert auf alle Zeilen. Wechseln Sie im neuen Auftrag den Kunden und ändern sich dadurch Preis oder Rabatt, fragt **Rabatte anpassen?** nach **Anpassen** (Preise und Rabatte des neuen Kunden) oder **Behalten**. Bei von Hand geänderten Zeilen bleibt der Preis, nur der Rabatt wird angepasst. Gespeicherte Aufträge ändern sich nicht, wenn sich der Rabatt am Kunden ändert. Passt eine Regel der Teilepreisgruppe, gilt sie statt des Kundenrabatts. Der Teilerabatt gilt auch für neue Teilezeilen in Werkstattaufträgen und für Zubehör beim Fahrzeugverkauf. Wird der Kunde eines gespeicherten Auftrags geändert, bleiben Preise und Rabatte.
+
 ## Verkauf an Laufkundschaft
 
 Kleine Teileverkäufe brauchen keinen Kundenstammsatz. Auf **+ Neuer Auftrag** setzen Sie **Laufkundschaft**.
@@ -22,6 +26,7 @@ Kleine Teileverkäufe brauchen keinen Kundenstammsatz. Auf **+ Neuer Auftrag** s
 - Die Rechnung nennt keinen Empfänger. Braucht ein Betrieb den Vorsteuerabzug, wählen Sie **Rechnung mit Firmendaten** und erfassen den Kunden.
 - **Bar in Österreich:** Ein Beleg aus der Registrierkasse ist immer Pflicht, auch bei € 1. ACP ersetzt ihn nicht.
 - Steuerfreie EU-Lieferungen und Reverse Charge gibt es nur mit erfasstem Kunden.
+
 ## Rechnung an jemand anderen
 
 Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn unter **Rechnung an**; **Empfänger ändern** (auch über Strg+K) geht, solange es keine Rechnung gibt. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.

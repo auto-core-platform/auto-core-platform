@@ -41,7 +41,7 @@ export type CustomerApplyContext = {
   audit: ImportAuditWriter;
 };
 
-type CustomerSnapshotFields = {
+export type CustomerSnapshotFields = {
   type: string;
   company_name: string | null;
   first_name: string;
@@ -65,7 +65,7 @@ type CustomerSnapshotFields = {
   credit_limit: { toString(): string } | null;
 };
 
-function buildCustomerUpdateData(
+export function buildCustomerUpdateData(
   existing: CustomerSnapshotFields,
   payload: Record<string, unknown>,
   options: ImportJobOptions,

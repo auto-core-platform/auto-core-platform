@@ -48,6 +48,7 @@ describe('InventoryItemMutationsService', () => {
       findFirst: jest.fn(),
     },
     partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+    stockTransferReservation: { findMany: jest.fn().mockResolvedValue([]) },
     inventoryTransaction: {
       findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
@@ -453,6 +454,9 @@ describe('InventoryItemMutationsService', () => {
         },
       },
     ]);
+    tx.stockTransferReservation.findMany.mockResolvedValueOnce([
+      { transfer: { transfer_number: 'TR-2026-0001' } },
+    ]);
 
     const error = await service
       .adjustStock('item-1', {
@@ -469,7 +473,7 @@ describe('InventoryItemMutationsService', () => {
       message: 'Adjustment would take the bin below its reserved quantity.',
       locationName: 'Regal A, Fach 02',
       reserved: '2',
-      orderNumbers: 'WO-1001',
+      orderNumbers: 'WO-1001, TR-2026-0001',
       orderIds: 'wo-1',
     });
     expect(tx.partsReservation.findMany).toHaveBeenCalledWith(

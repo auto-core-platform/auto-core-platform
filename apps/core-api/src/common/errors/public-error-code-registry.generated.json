@@ -6522,6 +6522,15 @@
       "public": true,
       "params": []
     },
+    "STOCK_TRANSFER_RESERVED_ELSEWHERE": {
+      "public": true,
+      "params": [
+        "sku",
+        "transferNumber",
+        "available",
+        "requested"
+      ]
+    },
     "STOCK_TRANSFER_RETURN_EXCEEDS_UNRECEIVED": {
       "public": true,
       "params": [
@@ -6689,6 +6698,18 @@
     },
     "TRADE_IN_ACCOUNT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "TRADE_IN_ALLOWANCE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRADE_IN_FIRST_REGISTRATION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRADE_IN_VIN_IS_SOLD_VEHICLE": {
+      "public": true,
       "params": []
     },
     "TRANSCRIPT_EMPTY": {

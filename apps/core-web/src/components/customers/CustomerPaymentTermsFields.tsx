@@ -7,6 +7,7 @@ import {
   CUSTOMER_PAYMENT_TERMS_MAX_DAYS,
   CUSTOMER_PAYMENT_TERMS_TEXT_MAX_LENGTH,
   isValidCreditLimit,
+  isValidDiscountPercent,
   validatePaymentTermsDays,
 } from './customer-payment-terms'
 import { PaymentModeSelect } from './PaymentModeSelect'
@@ -85,6 +86,28 @@ export function CustomerPaymentTermsFields({ control, isEdit }: { control: Contr
               <Input
                 inputMode="decimal"
                 placeholder={t('dialog.paymentTerms.noLimit')}
+                name={field.name}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                onChange={field.onChange}
+                value={field.value ?? ''}
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={control}
+        name="parts_discount_percent"
+        rules={{ validate: (value) => isValidDiscountPercent(value) || t('dialog.paymentTerms.errors.percent') }}
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{t('dialog.paymentTerms.partsDiscount')}</FormLabel>
+            <FormControl>
+              <Input
+                inputMode="decimal"
+                className="max-sm:h-11"
                 name={field.name}
                 ref={field.ref}
                 onBlur={field.onBlur}

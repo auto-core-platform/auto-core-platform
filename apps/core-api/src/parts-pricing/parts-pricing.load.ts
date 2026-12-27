@@ -113,22 +113,34 @@ async function payerGroupId(
   return payer?.parts_price_group_id ?? null;
 }
 
-async function decidingGroupId(
+type DecidingTerms = {
+  groupId: string | null;
+  discountPercent: Prisma.Decimal | null;
+};
+
+const NO_TERMS: DecidingTerms = { groupId: null, discountPercent: null };
+
+/** The price group and fixed discount that decide: the customer's, or the payer's group for warranty and internal. */
+async function decidingTerms(
   db: PricingDb,
   tenantId: string,
   context: PricingContext,
-): Promise<string | null> {
+): Promise<DecidingTerms> {
   const bearer = context.costBearer;
-  if (bearer === CostBearer.GOODWILL) return null;
+  if (bearer === CostBearer.GOODWILL) return NO_TERMS;
   if (bearer === CostBearer.WARRANTY || bearer === CostBearer.INTERNAL) {
-    return payerGroupId(db, tenantId, context);
+    const groupId = await payerGroupId(db, tenantId, context);
+    return { groupId, discountPercent: null };
   }
-  if (!context.customerId) return null;
+  if (!context.customerId) return NO_TERMS;
   const customer = await db.customer.findFirst({
     where: { id: context.customerId, tenant_id: tenantId },
-    select: { parts_price_group_id: true },
+    select: { parts_price_group_id: true, parts_discount_percent: true },
   });
-  return customer?.parts_price_group_id ?? null;
+  return {
+    groupId: customer?.parts_price_group_id ?? null,
+    discountPercent: customer?.parts_discount_percent ?? null,
+  };
 }
 
 export async function loadPriceGroup(
@@ -224,9 +236,9 @@ export async function priceParts(
 ): Promise<Map<string, ResolvedPartsPrice>> {
   const ids = [...new Set(partIds)];
   if (ids.length === 0) return new Map();
-  const [day, groupId] = await Promise.all([
+  const [day, { groupId, discountPercent }] = await Promise.all([
     pricingDay(db, tenantId, context.siteId),
-    decidingGroupId(db, tenantId, context),
+    decidingTerms(db, tenantId, context),
   ]);
   const group = await loadPriceGroup(db, tenantId, groupId);
   const parts = await loadParts(db, tenantId, ids, group, day);
@@ -238,6 +250,7 @@ export async function priceParts(
         group,
         day,
         costBearer: context.costBearer,
+        customerDiscountPercent: discountPercent,
       }),
     ]),
   );
@@ -316,7 +329,7 @@ export async function withCustomerNetPrices<
   );
   return parts.map((part) => {
     const price = prices.get(part.id);
-    return price && price.source === 'GROUP_RULE'
+    return price && price.source !== 'COMMON_PRICE'
       ? {
           ...part,
           retail_price: price.unitPrice
