@@ -313,6 +313,51 @@ describe('InvoiceDraftEditPage autosave', () => {
     expect(updateMutation.mock.calls[0]![0].payload.items).toHaveLength(1)
   })
 
+  const priceField = () => document.querySelectorAll<HTMLInputElement>('input[id$="-price"]')[0]!
+  const lineCount = () => screen.getAllByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder).length
+
+  it.each([
+    {
+      edit: 'a price is changed and changed back',
+      reverse: () => {
+        fireEvent.change(priceField(), { target: { value: '1000' } })
+        fireEvent.change(priceField(), { target: { value: '100' } })
+      },
+    },
+    {
+      edit: 'a line is removed and restored',
+      reverse: () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: invoiceEditor.lineItemsTable.removeLineAria.replace('{{index}}', '2') }),
+        )
+        const undoToast = vi.mocked(toast.success).mock.calls[0]![1] as unknown as { action: { onClick: () => void } }
+        act(() => undoToast.action.onClick())
+      },
+    },
+  ])('WHEN $edit while the save for "Vorschau" runs THEN the draft stored last is the one in the editor (AUT-3336)', async ({ reverse }) => {
+    invoiceRef.current = { ...mockInvoice, items: [mockInvoice.items[0], { ...mockInvoice.items[0], id: 'line-2' }] }
+    const finishSaves: Array<() => void> = []
+    const updateMutation = vi.fn(
+      (_variables: { payload: { items: Array<{ unitPrice: number }> } }) =>
+        new Promise((resolve) => { finishSaves.push(() => resolve(mockInvoice)) }),
+    )
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    const { unmount } = renderPage()
+    fireEvent.change(priceField(), { target: { value: '100' } })
+
+    clickPreview()
+    expect(updateMutation).toHaveBeenCalledTimes(1)
+    reverse()
+    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 200))
+    expect(lineCount()).toBe(2)
+    // Leaving sends whatever is still waiting.
+    unmount()
+    await act(async () => finishSaves.forEach((finish) => finish()))
+
+    const stored = updateMutation.mock.calls.at(-1)![0].payload.items
+    expect(stored.map((item) => item.unitPrice)).toEqual([100, 1])
+  })
+
   it('WHEN the draft has a version conflict THEN "Vorschau" does not open and the user is told (AUT-3336)', async () => {
     const stale = { response: { status: 409, data: { code: 'INVOICE_DRAFT_VERSION_STALE' } } }
     const updateMutation = vi.fn(({ id }: { id: string }) =>

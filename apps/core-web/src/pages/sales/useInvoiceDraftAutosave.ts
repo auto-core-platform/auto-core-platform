@@ -86,7 +86,10 @@ export function useInvoiceDraftAutosave({
   const invalidDates = useInvalidDateFields(DRAFT_DATE_FIELDS)
   const blocked = invalidDates.hasInvalid
   const lastSavedRef = React.useRef<string | null>(null)
-  /** What `saveNow` is sending right now; autosave must not send it again, which would abort it. */
+  /**
+   * What `saveNow` is sending, while the editor has shown nothing else since: autosave must not send it
+   * again, which would abort it. After any other input, going back to it has to replace what waits.
+   */
   const sendingNowRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
   /** Inputs as loaded (payload plus the dates the payload does not carry); an invalid state only counts after they change. */
@@ -193,6 +196,14 @@ export function useInvoiceDraftAutosave({
     if (paused) markIdle()
   }, [paused, markIdle])
 
+  const forgetSendingUnlessShown = React.useCallback(
+    (payload: CreateInvoicePayload, input: { isValid: boolean; blocked: boolean; paused: boolean }) => {
+      const saveable = input.isValid && !input.blocked && !input.paused
+      if (!saveable || sendingNowRef.current !== JSON.stringify(payload)) sendingNowRef.current = null
+    },
+    [],
+  )
+
   const autoSave = React.useCallback(
     (payload: CreateInvoicePayload) => {
       // Sending it again would abort the running `saveNow` request.
@@ -204,6 +215,7 @@ export function useInvoiceDraftAutosave({
   React.useEffect(() => {
     const payload = buildPayload()
     if (!payload || !hydratedRef.current) return
+    forgetSendingUnlessShown(payload, { isValid, blocked, paused })
     const inputs = [payload, editor.dueDate]
     loadedInputsRef.current ??= JSON.stringify(inputs)
     if (blocked) {
@@ -227,7 +239,7 @@ export function useInvoiceDraftAutosave({
     // Valid inputs are saved next, so "nothing pending" from here on means "equal to the last saved state".
     loadedInputsRef.current = serializedInputs
     autoSave(payload)
-  }, [buildPayload, autoSave, holdSave, markInvalid, markIdle, isValid, paused, blocked, editor.dueDate])
+  }, [buildPayload, forgetSendingUnlessShown, autoSave, holdSave, markInvalid, markIdle, isValid, paused, blocked, editor.dueDate])
 
   /** Stores what the editor shows now; `false` when the server does not have it (bad input, failed save). */
   const saveNow = React.useCallback(async () => {
