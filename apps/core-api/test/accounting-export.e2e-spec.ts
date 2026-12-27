@@ -376,6 +376,27 @@ describe('Accounting export (e2e)', () => {
     return `"BV-${tx.seq}"`;
   }
 
+  /** AUT-4672: a period is only written again after its runs were taken back. */
+  async function takeBackRuns(month: string) {
+    const runs = await tenantPrisma.accountingExport.findMany({
+      where: {
+        tenant_id: tenantA.tenantId,
+        date_from: { gte: new Date(`${month}-01T00:00:00.000Z`) },
+        withdrawn_at: null,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    for (const run of runs.filter((row) =>
+      row.date_from.toISOString().startsWith(month),
+    )) {
+      await request(app.getHttpServer())
+        .post(`/api/finance/accounting-exports/${run.id}/withdraw`)
+        .set('Authorization', `Bearer ${authTokenA}`)
+        .send({ reason: 'NOT_IMPORTED' })
+        .expect(200);
+    }
+  }
+
   async function createDraftCredit(invoiceId: string, creditDate: string) {
     const draft = await request(app.getHttpServer())
       .post(`/api/invoices/${invoiceId}/credit-notes`)
@@ -616,17 +637,16 @@ describe('Accounting export (e2e)', () => {
     await openFinancePeriod();
     await finalizeSalesInvoice(1, 100, '2026-03-10');
     await closeFinancePeriod(prisma, tenantA.tenantId, '2026-03-31');
-    const preview = await previewExport({
+    const march = {
       legalEntityId: deEntityId,
       dateFrom: '2026-03-01',
       dateTo: '2026-03-31',
-    }).expect(200);
+    };
+    const preview = await previewExport(march).expect(200);
 
     const idempotencyKey = `export-${randomUUID()}`;
     const generated = await generateExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
+      ...march,
       previewHash: preview.body.previewHash,
       profileVersion: preview.body.profileVersion,
       idempotencyKey,
@@ -634,9 +654,7 @@ describe('Accounting export (e2e)', () => {
     }).expect(201);
 
     const replay = await generateExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
+      ...march,
       previewHash: preview.body.previewHash,
       profileVersion: preview.body.profileVersion,
       idempotencyKey,
@@ -645,12 +663,14 @@ describe('Accounting export (e2e)', () => {
 
     expect(replay.body.id).toBe(generated.body.id);
 
+    await openFinancePeriod();
+    await finalizeSalesInvoice(1, 20, '2026-03-11');
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2026-03-31');
+    const secondPreview = await previewExport(march).expect(200);
     const overlap = await generateExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
-      previewHash: preview.body.previewHash,
-      profileVersion: preview.body.profileVersion,
+      ...march,
+      previewHash: secondPreview.body.previewHash,
+      profileVersion: secondPreview.body.profileVersion,
       idempotencyKey: `other-${randomUUID()}`,
       acknowledgeOverlap: false,
     }).expect(422);
@@ -660,9 +680,7 @@ describe('Accounting export (e2e)', () => {
     );
 
     const idempotencyConflict = await generateExport({
-      legalEntityId: deEntityId,
-      dateFrom: '2026-03-01',
-      dateTo: '2026-03-31',
+      ...march,
       previewHash: 'different-preview-hash',
       profileVersion: preview.body.profileVersion,
       idempotencyKey,
@@ -692,13 +710,21 @@ describe('Accounting export (e2e)', () => {
       .get(`/api/finance/accounting-exports/${generated.body.id}`)
       .set('Authorization', `Bearer ${authTokenA}`)
       .expect(200);
+    // Something new, or the run would be empty (AUT-4672).
+    await openFinancePeriod();
+    await finalizeSalesInvoice(1, 15, '2026-03-12');
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2026-03-31');
+    const accountingPreview = await previewExport(
+      march,
+      accountingToken,
+    ).expect(200);
     const accountingRun = await generateExport(
       {
         legalEntityId: period.body.legalEntityId,
         dateFrom: period.body.dateFrom,
         dateTo: period.body.dateTo,
-        previewHash: preview.body.previewHash,
-        profileVersion: preview.body.profileVersion,
+        previewHash: accountingPreview.body.previewHash,
+        profileVersion: accountingPreview.body.profileVersion,
         idempotencyKey: `accounting-${randomUUID()}`,
         acknowledgeOverlap: true,
       },
@@ -919,6 +945,7 @@ describe('Accounting export (e2e)', () => {
     expect(grouped.amounts.sort()).toEqual(['357,00 "H"', '357,00 "S"']);
     expect(grouped.preview.rowCount).toBe(2);
     expect(grouped.lineCounts).toEqual([3, 3]);
+    await takeBackRuns(prefix);
 
     await request(app.getHttpServer())
       .patch(`/api/legal-entities/${deEntityId}/accounting-profile`)
@@ -1015,7 +1042,7 @@ describe('Accounting export (e2e)', () => {
     );
   });
 
-  it('AUT-1102 scenario 3: acknowledged overlap re-exports the same invoice rows and already-exported Bestandsveränderung rows', async () => {
+  it('AUT-4672: a second run of the same period finds nothing already delivered', async () => {
     await openFinancePeriod();
     const location = await tenantPrisma.storageLocation.findFirstOrThrow({
       where: { site_id: deSiteId },
@@ -1122,6 +1149,9 @@ describe('Accounting export (e2e)', () => {
       dateFrom: '2027-02-01',
       dateTo: '2027-02-28',
     }).expect(200);
+    expect(preview2.body.documentCount).toBe(0);
+    expect(preview2.body.rowCount).toBe(0);
+    expect(preview2.body.canGenerate).toBe(false);
 
     const gen2 = await generateExport({
       legalEntityId: deEntityId,
@@ -1129,30 +1159,10 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2027-02-28',
       previewHash: preview2.body.previewHash,
       profileVersion: preview2.body.profileVersion,
-      idempotencyKey: `aut1102-2-${randomUUID()}`,
+      idempotencyKey: `aut1049-2-${randomUUID()}`,
       acknowledgeOverlap: true,
-    }).expect(201);
-    expect(gen2.body.id).not.toBe(gen1.body.id);
-
-    const dl2 = await downloadExport(gen2.body.id);
-    const csv2 = decodeDatevCsv(dl2.body as Buffer);
-    const lines2 = csv2.trimEnd().split('\r\n').slice(2);
-    expect(lines2).toHaveLength(3);
-
-    const plusLine2 = lines2.find((line) => line.includes(bvNumber(plusTx)));
-    expect(plusLine2).toBe(plusLine);
-    expect(plusLine2!.split(';')[8]).toBe('');
-
-    const minusLine2 = lines2.find((line) => line.includes(bvNumber(minusTx)));
-    expect(minusLine2).toBe(minusLine);
-    expect(minusLine2!.split(';')[8]).toBe('');
-
-    const invoiceLine2 = lines2.find(
-      (line) =>
-        !line.includes(bvNumber(plusTx)) && !line.includes(bvNumber(minusTx)),
-    );
-    expect(invoiceLine2).toBe(invoiceLine1);
-    expect(csv2).not.toContain(bvNumber(unvaluedTx));
+    }).expect(422);
+    expect(gen2.body.code).toBe('EXPORT_EMPTY_PERIOD');
   });
 
   it('AUT-2893: ACCOUNTING sees creator name, file name, profile, documents and sum; other tenants see nothing', async () => {
@@ -1314,6 +1324,7 @@ describe('Accounting export (e2e)', () => {
     };
 
     const before = await exportFile();
+    await takeBackRuns(dateFrom.slice(0, 7));
     await approveDunningNotice(app, {
       authToken: authTokenA,
       legalEntityId: deEntityId,
@@ -1322,7 +1333,7 @@ describe('Accounting export (e2e)', () => {
     expect(await exportFile()).toBe(before);
   });
 
-  it('AUT-1102 scenario 1: overlapping preview counts include already-exported adjustments and lists the prior run', async () => {
+  it('AUT-1102 scenario 1: an overlapping preview writes no delivered row and lists the prior run', async () => {
     await openFinancePeriod();
     await finalizeSalesInvoice(1, 100, '2027-05-10');
     await bookValuedAdjustment({
@@ -1356,9 +1367,8 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2027-05-31',
     }).expect(200);
 
-    expect(preview2.body.documentCount).toBe(preview1.body.documentCount);
-    expect(preview2.body.rowCount).toBe(preview1.body.rowCount);
-    expect(preview2.body.totals).toEqual(preview1.body.totals);
+    expect(preview2.body.documentCount).toBe(0);
+    expect(preview2.body.rowCount).toBe(0);
     expect(preview2.body.overlaps).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: generated.body.id }),
@@ -1392,6 +1402,11 @@ describe('Accounting export (e2e)', () => {
       acknowledgeOverlap: true,
     }).expect(201);
 
+    await bookValuedAdjustment({
+      quantity: '1.000',
+      costBasis: '2.0000',
+      createdAt: '2027-06-12T10:00:00.000Z',
+    });
     const overlapPreview = await previewExport({
       legalEntityId: deEntityId,
       dateFrom: '2027-06-01',
@@ -1419,7 +1434,7 @@ describe('Accounting export (e2e)', () => {
     ).toBe(runsBefore);
   });
 
-  it('AUT-1102 scenario 4: acknowledged re-export includes old invoices, old BV rows and a later adjustment', async () => {
+  it('AUT-4672: an acknowledged second run holds only the later adjustment', async () => {
     await openFinancePeriod();
     await finalizeSalesInvoice(1, 40, '2027-08-10');
     const original = await bookValuedAdjustment({
@@ -1443,15 +1458,6 @@ describe('Accounting export (e2e)', () => {
       idempotencyKey: `aut1102-s4-a-${randomUUID()}`,
       acknowledgeOverlap: true,
     }).expect(201);
-    const firstCsv = decodeDatevCsv(
-      (await downloadExport(gen1.body.id)).body as Buffer,
-    );
-    const firstInvoiceLine = firstCsv
-      .trimEnd()
-      .split('\r\n')
-      .slice(2)
-      .find((line) => !line.includes(bvNumber(original)));
-
     const added = await bookValuedAdjustment({
       quantity: '4.000',
       costBasis: '2.5000',
@@ -1464,7 +1470,7 @@ describe('Accounting export (e2e)', () => {
       dateFrom: '2027-08-01',
       dateTo: '2027-08-31',
     }).expect(200);
-    expect(preview2.body.documentCount).toBe(3);
+    expect(preview2.body.documentCount).toBe(1);
 
     const gen2 = await generateExport({
       legalEntityId: deEntityId,
@@ -1481,18 +1487,11 @@ describe('Accounting export (e2e)', () => {
       (await downloadExport(gen2.body.id)).body as Buffer,
     );
     const lines2 = csv2.trimEnd().split('\r\n').slice(2);
-    expect(lines2).toHaveLength(3);
-    expect(csv2).toContain(bvNumber(original));
-    expect(csv2).toContain(bvNumber(added));
-    const addedLine = lines2.find((line) => line.includes(bvNumber(added)));
-    expect(addedLine!.split(';')[0]).toBe('10,00');
-    expect(addedLine!.split(';')[8]).toBe('');
-    expect(
-      lines2.find(
-        (line) =>
-          !line.includes(bvNumber(original)) && !line.includes(bvNumber(added)),
-      ),
-    ).toBe(firstInvoiceLine);
+    expect(lines2).toHaveLength(1);
+    expect(lines2[0]).toContain(bvNumber(added));
+    expect(lines2[0].split(';')[0]).toBe('10,00');
+    expect(lines2[0].split(';')[8]).toBe('');
+    expect(csv2).not.toContain(bvNumber(original));
   });
 
   it('returns EXPORT_PERIOD_NOT_CLOSED when the preview ends after the lock date', async () => {
@@ -1731,6 +1730,7 @@ describe('Accounting export (e2e)', () => {
 
     const open = await readiness({ exportStatus: 'NOT_EXPORTED' });
     expect(open.body.data.map((row: { id: string }) => row.id)).toEqual([
+      `${cancelled.id}:reversal`,
       added.id,
     ]);
     const done = await readiness({ exportStatus: 'EXPORTED' });

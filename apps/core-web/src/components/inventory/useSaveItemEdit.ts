@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { useReloadInventoryItem, useUpdateInventoryItem } from '@/api/inventory'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { trimInventoryTextFields } from './blank-field-errors'
+import { changedItemNumbers, eanConflictOf, type EanConflict } from './item-numbers'
 import { readCoreCharge } from './CorePartFields'
 import type { useEditItemForm } from './useEditItemForm'
 
@@ -19,6 +20,7 @@ export function useSaveItemEdit(
   const reloadItem = useReloadInventoryItem(itemId)
   const [reloading, setReloading] = React.useState(false)
   const [errors, setErrors] = React.useState<{ sku?: boolean; name?: boolean }>({})
+  const [eanConflict, setEanConflict] = React.useState<EanConflict | null>(null)
   const showFailure = (error: unknown) => toast.error(getErrorMessage(error, t('dialogs.editItem.failed')))
   const mounted = React.useRef(true)
   React.useEffect(() => {
@@ -29,6 +31,12 @@ export function useSaveItemEdit(
   }, [])
 
   const handleFailure = async (error: unknown) => {
+    // A taken EAN is told at its field, with a link to the article that holds it.
+    const conflict = eanConflictOf(error)
+    if (conflict && mounted.current) {
+      setEanConflict(conflict)
+      return
+    }
     // A dialog closed while saving has no place for the notice: the refusal still has to be told.
     if (getErrorCode(error) !== 'CATALOG_ITEM_CHANGED' || !mounted.current) {
       showFailure(error)
@@ -64,6 +72,7 @@ export function useSaveItemEdit(
         // Only a changed unit is sent: a stored unit outside the list must not be rewritten by an unrelated edit.
         ...(values.unit === base.unit ? {} : { unit: values.unit }),
         ...(values.revenueGroupId === base.revenueGroupId ? {} : { revenue_group_id: values.revenueGroupId }),
+        ...changedItemNumbers(base, values),
       })
       toast.success(t('dialogs.editItem.success'))
       onSaved()
@@ -72,5 +81,5 @@ export function useSaveItemEdit(
     }
   }
 
-  return { errors, pending: updateMutation.isPending || reloading, handleSubmit }
+  return { errors, eanConflict, pending: updateMutation.isPending || reloading, handleSubmit }
 }

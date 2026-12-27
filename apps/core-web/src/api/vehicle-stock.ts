@@ -327,6 +327,8 @@ export type VehicleReservationEntry = {
 
 export type DepositMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER'
 export type DepositResolution = 'PAID_BACK' | 'CUSTOMER_CREDIT'
+/** AUT-4688: how a deposit is paid back. */
+export type PayBackMethod = 'BANK_TRANSFER' | 'CASH'
 
 export type VehicleCostCategory = components['schemas']['CreateVehicleCostDto']['category']
 export type CreateVehicleCostInput = components['schemas']['CreateVehicleCostDto']
@@ -358,6 +360,8 @@ export type VehicleStockDetail = VehicleStockRow & {
   reservation_deposit_method?: DepositMethod | null
   reservation_deposit_received_on?: string | null
   reservation_deposit_receipt_number?: string | null
+  /** AUT-4688: ACP is the register of this site, so a new deposit comes by bank transfer only. */
+  reservation_deposit_acp_register?: boolean
   reserved_at?: string | null
   reservation_history?: VehicleReservationEntry[]
   location_id: string | null
@@ -628,6 +632,8 @@ export type PatchVehicleStockInput = {
   reservation_deposit_receipt_number?: string | null
   /** Required when a held deposit leaves the reservation. */
   reservation_deposit_resolution?: DepositResolution
+  /** Required when the resolution is PAID_BACK. */
+  reservation_deposit_payback_method?: PayBackMethod
   mileage?: number
   color?: string
   key_number?: string

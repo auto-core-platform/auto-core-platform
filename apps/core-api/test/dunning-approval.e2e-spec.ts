@@ -170,7 +170,27 @@ describe('Dunning approval (e2e)', () => {
     await approve([position]).expect(200);
   });
 
-  it('allows Owner/Admin only and validates the request', async () => {
+  it('lets only the accounting members the business chose approve', async () => {
+    const position = {
+      invoiceId: (await invoice(await customer())).id,
+      level: 1,
+    };
+    await approve([position], { auth: accounting }).expect(403);
+    const grant = (canApproveDunning: boolean) =>
+      prisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, role: 'ACCOUNTING' },
+        data: { can_approve_dunning: canApproveDunning },
+      });
+    await grant(true);
+    try {
+      await approve([position], { auth: sales }).expect(403);
+      await approve([position], { auth: accounting }).expect(200);
+    } finally {
+      await grant(false);
+    }
+  });
+
+  it('allows Owner/Admin only without the grant and validates the request', async () => {
     const position = { invoiceId: randomUUID(), level: 1 };
     await approve([position], { auth: accounting }).expect(403);
     await approve([position], { auth: sales }).expect(403);

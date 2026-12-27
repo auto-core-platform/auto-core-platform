@@ -27,6 +27,7 @@ import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
 import { isSameImportUnit } from './import-german-values.js';
 import { assignImportUpdateFields } from './import-update-data.util.js';
 import type { ImportJobOptions } from './import.types.js';
+import { writeSupplierLink } from './supplier-link.js';
 
 export type PartApplyContext = {
   tenantId: string;
@@ -95,27 +96,33 @@ async function upsertOptionalVendorArticle(
         )
       : null;
 
-  await tx.vendorArticle.upsert({
-    where: {
-      tenant_id_vendor_id_vendor_article_no: {
-        tenant_id: tenantId,
-        vendor_id: vendorId,
-        vendor_article_no: vendorPartNo,
-      },
-    },
-    create: {
-      tenant_id: tenantId,
-      vendor_id: vendorId,
-      catalog_item_id: catalogItemId,
-      vendor_article_no: vendorPartNo,
-      last_cost: lastCost,
-      last_rrp: lastRrp,
-    },
-    update: {
-      catalog_item_id: catalogItemId,
-      last_cost: lastCost,
-      last_rrp: lastRrp,
-    },
+  await linkPartToSupplier(tx, {
+    tenant_id: tenantId,
+    vendor_id: vendorId,
+    vendor_article_no: vendorPartNo,
+    catalogItemId,
+    last_cost: lastCost,
+    last_rrp: lastRrp,
+  });
+}
+
+/** The supplier's number is keyed by the part's brand. */
+async function linkPartToSupplier(
+  tx: Prisma.TransactionClient,
+  {
+    catalogItemId,
+    ...link
+  }: Omit<Parameters<typeof writeSupplierLink>[1], 'target'> & {
+    catalogItemId: string;
+  },
+): Promise<void> {
+  const part = await tx.catalogItem.findFirst({
+    where: { tenant_id: link.tenant_id, id: catalogItemId },
+    select: { brand_id: true },
+  });
+  await writeSupplierLink(tx, {
+    ...link,
+    target: { id: catalogItemId, brandId: part?.brand_id ?? null },
   });
 }
 

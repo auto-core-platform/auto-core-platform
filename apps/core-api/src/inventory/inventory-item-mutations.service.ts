@@ -26,6 +26,13 @@ import {
   skuTakenError,
 } from './catalog-item-sku.js';
 import {
+  assertItemNumbersAllowed,
+  itemNumbersData,
+  normalizeItemNumbers,
+  toOemNumberList,
+  type ItemNumbers,
+} from './catalog-item-numbers.js';
+import {
   AuditLogAction,
   PartsReservationKind,
   PartsReservationStatus,
@@ -77,12 +84,38 @@ import type {
   AdjustmentValuationResponseDto,
   InventoryTransactionResponseDto,
 } from './dto/inventory-response.dto.js';
+import { assertManualBookingLocation } from './picking-managed-location.js';
 
 import Decimal = Prisma.Decimal;
 
 const MANUAL_RECEIPT_REFERENCE = 'manual-receipt';
 
 const INVENTORY_RECEIPT_IDEMPOTENCY_SCOPE = 'inventory.receive';
+
+/** Unchanged values are not checked again, so an old duplicate or circle does not block other edits. */
+function changedItemNumbers(
+  existing: { ean: string | null; superseded_by_id: string | null },
+  numbers: ItemNumbers,
+): ItemNumbers {
+  return {
+    ...(numbers.ean === existing.ean ? {} : { ean: numbers.ean }),
+    ...(numbers.superseded_by_id === existing.superseded_by_id
+      ? {}
+      : { superseded_by_id: numbers.superseded_by_id }),
+  };
+}
+
+function auditItemNumbers(item: {
+  ean: string | null;
+  oem_numbers: Prisma.JsonValue;
+  superseded_by_id: string | null;
+}) {
+  return {
+    ean: item.ean,
+    oem_numbers: toOemNumberList(item.oem_numbers),
+    superseded_by_id: item.superseded_by_id,
+  };
+}
 
 @Injectable()
 export class InventoryItemMutationsService {
@@ -117,7 +150,15 @@ export class InventoryItemMutationsService {
       unit: itemData.unit,
       quantity: initialStock.quantity,
     });
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     return await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        initialStock.locationId,
+        authorizedSiteIds,
+      );
       const created = await this.inventoryService.createItem(itemData, tx);
       await this.ledgerService.recordTransactions(
         [
@@ -171,6 +212,12 @@ export class InventoryItemMutationsService {
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        dto.locationId,
+        authorizedSiteIds,
+      );
       const fresh = await this.claimAndGuardReceipt(tx, dto, {
         tenantId,
         itemId,
@@ -346,6 +393,12 @@ export class InventoryItemMutationsService {
     const createdByUserId = await this.resolveInternalUserId();
 
     await this.prisma.$transaction(async (tx) => {
+      await assertManualBookingLocation(
+        tx,
+        tenantId,
+        dto.locationId,
+        authorizedSiteIds,
+      );
       const legalEntityId = await this.resolveLegalEntityForLocation(
         tx,
         tenantId,
@@ -639,7 +692,9 @@ export class InventoryItemMutationsService {
       brand_id: existing.brand_id,
       revenue_group_id: existing.revenue_group_id,
       unit: existing.unit,
+      ...auditItemNumbers(existing),
     };
+    const numbers = normalizeItemNumbers(dto);
 
     return await this.prisma
       .$transaction(async (tx) => {
@@ -649,6 +704,12 @@ export class InventoryItemMutationsService {
           itemId,
           existing.unit,
           unit,
+        );
+        await assertItemNumbersAllowed(
+          tx,
+          tenantId,
+          itemId,
+          changedItemNumbers(existing, numbers),
         );
         const updated = await tx.catalogItem.update({
           where: {
@@ -669,6 +730,7 @@ export class InventoryItemMutationsService {
             is_exchange_part: dto.is_exchange_part,
             core_charge_net: dto.core_charge_net,
             is_starter_battery: dto.is_starter_battery,
+            ...itemNumbersData(numbers),
           },
         });
 
@@ -687,6 +749,7 @@ export class InventoryItemMutationsService {
               brand_id: updated.brand_id,
               revenue_group_id: updated.revenue_group_id,
               unit: updated.unit,
+              ...auditItemNumbers(updated),
             },
           },
           tx,

@@ -14,6 +14,9 @@ export type ReceivablesFilter = {
   customerType?: 'PRIVATE' | 'COMPANY';
   /** Invoice number, customer name or outstanding amount. */
   search?: string;
+  /** AUT-1085: only with dunning enabled; otherwise dropped. */
+  dunningLevel?: number;
+  dunningBlocked?: boolean;
 };
 
 /**

@@ -142,7 +142,7 @@
         "PARTS_ISSUE": "Teileausgang",
         "GOODS_RECEIPT": "Wareneingang und Retouren",
         "CUSTOMER_BANK_PAYMENT": "Kundenzahlung per Bank",
-        "CUSTOMER_CREDIT": "Guthaben ausgezahlt oder verrechnet",
+        "CUSTOMER_CREDIT": "Kundenguthaben ohne Rechnung",
         "SUPPLIER_PAYMENT": "Zahlung an Lieferant",
         "INTERNAL_WORK": "Interne Arbeit",
         "SALES_DOCUMENT_UNSUPPORTED": "Verkaufsbeleg nicht im Format",
@@ -1911,8 +1911,10 @@
         "noInvoice": "Keine Rechnung in ACP",
         "insuranceLeasing": "Versicherung/Leasing",
         "privateShareholder": "Privat/Gesellschafter",
-        "refundNeeded": "Rückerstattung nötig"
-      }
+        "refundNeeded": "Rückerstattung nötig",
+        "reimbursement": "Erstattung"
+      },
+      "remember": "Immer so behandeln (diese IBAN)"
     },
     "imports": {
       "title": "Kontoauszüge",
@@ -2086,6 +2088,66 @@
         "reason": "Bitte den Grund für den Rest angeben.",
         "note": "Bitte den Grund für das Skonto angeben."
       }
+    },
+    "money": {
+      "open": "Kundengeld",
+      "title": "Geld ohne Rechnung",
+      "info": "Ohne Auftrag wird der Betrag als Guthaben beim Kunden abgelegt, ohne Umsatzsteuer. Mit Auftrag oder Fahrzeug ist es eine Anzahlung: Die Steuer entsteht sofort und ACP erstellt die Anzahlungsrechnung.",
+      "customer": "Kunde",
+      "order": "Auftrag oder Fahrzeug",
+      "noOrder": "Keiner (Guthaben ohne Zweck)",
+      "orderKind": {
+        "SALES_ORDER": "Verkaufsauftrag",
+        "WORKSHOP_ORDER": "Werkstattauftrag",
+        "VEHICLE_SALE": "Fahrzeugverkauf"
+      },
+      "orderHint": "Der Zahlungstext nennt eine Anzahlung: Bitte den Auftrag wählen.",
+      "ordersFailed": "Aufträge konnten nicht geladen werden.",
+      "chooseCustomer": "Bitte zuerst einen Kunden wählen.",
+      "keepAsCredit": "Als Guthaben beim Kunden ablegen",
+      "bookDownPayment": "Anzahlung buchen",
+      "creditDone": "Als Kundenguthaben abgelegt.",
+      "downPaymentDone": "Anzahlung gebucht.",
+      "failed": "Speichern fehlgeschlagen.",
+      "filed": "Als Kundenguthaben abgelegt"
+    },
+    "bonus": {
+      "open": "Lieferantenbonus",
+      "title": "Lieferantenbonus",
+      "info": "Der Bonus mindert Einkauf und Vorsteuer im Monat des Belegs. Die Aufteilung nach Steuersätzen wird vom Beleg des Lieferanten übernommen, nicht geschätzt.",
+      "sum": "Erfasst {{sum}} von {{amount}}",
+      "existing": "Offene Gutschriften",
+      "number": "Belegnummer",
+      "date": "Belegdatum",
+      "document": "Beleg (PDF oder Foto)",
+      "rate": "USt. %",
+      "gross": "Brutto €",
+      "addRate": "Weiterer Steuersatz",
+      "removeRate": "Steuersatz entfernen",
+      "save": "Bonus buchen",
+      "done": "Lieferantenbonus gebucht.",
+      "filed": "Lieferantenbonus",
+      "reasons": {
+        "vendor": "Bitte einen Lieferanten wählen.",
+        "document": "Bitte den Beleg hochladen.",
+        "number": "Bitte die Belegnummer eingeben.",
+        "rate": "Bitte Steuersatz und Betrag prüfen.",
+        "rateRepeated": "Jeden Steuersatz nur einmal angeben.",
+        "sum": "Summe muss dem Zahlungsbetrag entsprechen."
+      }
+    },
+    "rules": {
+      "open": "Regeln",
+      "title": "Ignorierregeln",
+      "info": "Neue Zahlungen derselben IBAN werden beim Import mit diesem Grund ignoriert. Kundengeld und Boni werden nie automatisch abgelegt.",
+      "unknown": "Unbekannt",
+      "incoming": "Eingang",
+      "outgoing": "Ausgang",
+      "edit": "Grund für {{name}} ändern",
+      "delete": "Regel für {{name}} löschen",
+      "empty": "Keine Regeln angelegt.",
+      "loading": "Lädt …",
+      "loadFailed": "Regeln konnten nicht geladen werden."
     }
   },
   "legacyOpenItems": {
@@ -2332,7 +2394,10 @@
       "region": "Filter",
       "customerActive": "Kunde gewählt",
       "search": "Offene Posten durchsuchen",
-      "searchPlaceholder": "Nummer, Kunde oder Betrag"
+      "searchPlaceholder": "Nummer, Kunde oder Betrag",
+      "dunningLevel": "Mahnstufe",
+      "allLevels": "Alle Mahnstufen",
+      "dunningBlocked": "Mahnsperre"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2344,7 +2409,8 @@
       "overdueTotal": "Überfällig",
       "oldestDue": "Älteste Fälligkeit",
       "invoiceCount": "Rechnungen",
-      "bucket": "Alter"
+      "bucket": "Alter",
+      "dunning": "Mahnung"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",
@@ -2374,7 +2440,40 @@
         "CASH": "Bar",
         "CARD": "Karte",
         "BANK_TRANSFER": "Überweisung"
-      }
+      },
+      "outsideRegister": "Ohne Kassa",
+      "payBackMethod": "Wie zurückgezahlt?",
+      "payBackMethods": {
+        "BANK_TRANSFER": "Überweisung",
+        "CASH": "Kassa"
+      },
+      "payBackBlocked": "Wählen, wie zurückgezahlt wird."
+    },
+    "advances": {
+      "title": "Guthaben ohne Rechnung",
+      "summary_one": "{{count}} Zahlung · {{total}}",
+      "summary_other": "{{count}} Zahlungen · {{total}}",
+      "dueCount_one": "{{count}} zuordnen oder zurückzahlen",
+      "dueCount_other": "{{count}} zuordnen oder zurückzahlen",
+      "due": "Zuordnen oder zurückzahlen",
+      "empty": "Kein offenes Guthaben ohne Rechnung.",
+      "failed": "Guthaben konnten nicht geladen werden.",
+      "payBack": "Zurückzahlen",
+      "payBackPalette": "Kundenguthaben zurückzahlen",
+      "payBackTitle": "Guthaben zurückzahlen?",
+      "payBackDescription": "{{amount}} an {{name}} als zurückgezahlt buchen. Überweisen Sie den Betrag bitte in Ihrer Bank.",
+      "reference": "Bankreferenz *",
+      "cancel": "Abbrechen",
+      "paidBack": "Als zurückgezahlt gebucht.",
+      "payBackFailed": "Zurückzahlen fehlgeschlagen.",
+      "offerTitle": "Guthaben des Kunden",
+      "offset": "Verrechnen",
+      "offsetPalette": "Guthaben mit Rechnung verrechnen",
+      "offsetAmount": "{{amount}} verrechnen",
+      "offsetTitle": "Guthaben verrechnen?",
+      "offsetDescription": "{{amount}} Guthaben mit dieser Rechnung verrechnen.",
+      "offsetDone": "Guthaben verrechnet.",
+      "offsetFailed": "Verrechnen fehlgeschlagen."
     }
   },
   "customerCredit": {
@@ -3033,5 +3132,116 @@
     "correctHint": "Der ganze Beleg wird gegengebucht. Die Rechnungen sind danach wieder offen.",
     "reason": "Grund",
     "confirmCorrect": "Storno buchen"
+  },
+  "dunning": {
+    "title": "Mahnwesen",
+    "legalEntity": "Rechtsträger",
+    "retry": "Erneut versuchen",
+    "level": "Stufe {{level}}",
+    "history": "Mahnwesen",
+    "tabs": {
+      "proposal": "Vorschlag",
+      "notices": "Mahnungen"
+    },
+    "status": {
+      "APPROVED": "Freigegeben",
+      "SENT": "Versendet",
+      "CANCELLED": "Storniert"
+    },
+    "proposal": {
+      "create": "Mahnvorschlag erstellen",
+      "empty": "Keine Rechnungen zu mahnen.",
+      "loadFailed": "Mahnvorschlag nicht geladen",
+      "selectCustomer": "Alle Rechnungen von {{name}} auswählen",
+      "selectInvoice": "Rechnung {{number}} auswählen",
+      "sum": "Offen {{open}} · Spesen {{fee}}",
+      "hasCredit": "Kunde hat Guthaben",
+      "position": "fällig {{due}} · {{days}} Tage überfällig · Stufe {{level}}",
+      "termMissing_one": "{{count}} Rechnung ohne Zahlungsziel fehlt im Vorschlag.",
+      "termMissing_other": "{{count}} Rechnungen ohne Zahlungsziel fehlen im Vorschlag.",
+      "noLegalEntity": "Kein Rechtsträger hinterlegt"
+    },
+    "approve": {
+      "action": "Mahnungen freigeben",
+      "undo": "Freigabe rückgängig",
+      "undoReason": "Freigabe rückgängig gemacht",
+      "undone": "Freigabe zurückgenommen",
+      "undoFailed": "Freigabe nicht zurückgenommen",
+      "failed": "Freigabe fehlgeschlagen",
+      "confirmTitle": "Mahnungen freigeben?",
+      "confirmDescription_one": "{{count}} Mahnung über insgesamt {{total}} wird erstellt.",
+      "confirmDescription_other": "{{count}} Mahnungen über insgesamt {{total}} werden erstellt.",
+      "done_one": "{{count}} Mahnung freigegeben",
+      "done_other": "{{count}} Mahnungen freigegeben",
+      "dropped_one": "{{count}} Rechnung wurde nicht übernommen (inzwischen geändert).",
+      "dropped_other": "{{count}} Rechnungen wurden nicht übernommen (inzwischen geändert).",
+      "noneSelected": "Keine Rechnung ausgewählt",
+      "tooMany": "Höchstens 500 Rechnungen je Freigabe"
+    },
+    "notices": {
+      "empty": "Noch keine Mahnungen.",
+      "loadFailed": "Mahnungen nicht geladen",
+      "sendFailed": "Versand nicht gespeichert",
+      "cancelFailed": "Storno fehlgeschlagen",
+      "pdfFailed": "PDF nicht verfügbar",
+      "pdfPending": "PDF wird noch erstellt. Bitte gleich erneut versuchen.",
+      "openPdf": "PDF öffnen",
+      "downloadPdf": "PDF laden",
+      "markSent": "Als versendet markieren",
+      "markSentTitle": "Mahnung {{number}} versendet",
+      "channel": "Versandweg",
+      "sentToast": "Mahnung {{number}} als versendet markiert",
+      "sentVia": "Versendet am {{date}} · {{channel}}",
+      "cancel": "Stornieren",
+      "cancelTitle": "Mahnung {{number}} stornieren?",
+      "cancelDescription": "Die Rechnungen fallen auf die vorherige Mahnstufe zurück.",
+      "cancelReason": "Grund *",
+      "cancelledToast": "Mahnung {{number}} storniert",
+      "reason": "Stornogrund: {{reason}}"
+    },
+    "block": {
+      "set": "Mahnsperre setzen",
+      "clear": "Mahnsperre aufheben",
+      "none": "Keine Mahnsperre.",
+      "active": "Mahnsperre",
+      "reason": "Grund",
+      "until": "Gesperrt bis (optional)",
+      "untilDate": "bis {{date}}",
+      "saved": "Mahnsperre gespeichert",
+      "cleared": "Mahnsperre aufgehoben",
+      "loadFailed": "Mahnsperre nicht geladen",
+      "saveFailed": "Mahnsperre nicht gespeichert",
+      "reasons": {
+        "COMPLAINT": "Reklamation",
+        "INSTALMENT_AGREEMENT": "Ratenvereinbarung",
+        "OTHER": "Sonstiges"
+      }
+    },
+    "settings": {
+      "title": "Mahnwesen",
+      "info": "Ist das Mahnwesen aus, sind Seite, Menü und Spalten ausgeblendet.",
+      "enable": "Mahnwesen aktivieren",
+      "save": "Mahnstufen speichern",
+      "saved": "Mahnwesen gespeichert",
+      "loadFailed": "Mahnwesen-Einstellungen nicht geladen",
+      "saveFailed": "Mahnwesen-Einstellungen nicht gespeichert",
+      "invalid": "Bitte Zahlen und Beträge prüfen",
+      "daysOrder": "Stufe {{level}}: mehr Tage als die Stufe davor nötig",
+      "daysMax": "Stufe {{level}}: höchstens 365 Tage nach Fälligkeit",
+      "deadlineRange": "Stufe {{level}}: Zahlungsfrist 1 bis 90 Tage",
+      "reminder": "Zahlungserinnerung",
+      "reminderFree": "Zahlungserinnerung ist immer gebührenfrei",
+      "daysAfterDue": "Tage nach Fälligkeit",
+      "deadlineDays": "Neue Zahlungsfrist (Tage)",
+      "minAmount": "Mindestbetrag",
+      "postage": "Porto für Private (optional)",
+      "privateFee": "Gebühr für Private",
+      "agbNotice": "Eine Gebühr für Verbraucher ist nur zulässig, wenn sie in Ihren AGB vereinbart ist.",
+      "agbConfirm": "Die AGB-Vereinbarung besteht",
+      "textDe": "Brieftext (Deutsch)",
+      "textEn": "Brieftext (Englisch)",
+      "companies": "Unternehmen",
+      "b2bFlatFee": "40 € Pauschale (§ 458 UGB), einmal pro Rechnung"
+    }
   }
 }

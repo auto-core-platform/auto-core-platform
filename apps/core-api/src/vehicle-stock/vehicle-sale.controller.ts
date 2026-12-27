@@ -243,6 +243,7 @@ export class VehicleSaleController {
         dto.reason,
         dto.reservation_deposit_resolution,
         dto.internal_order_resolution,
+        dto.reservation_deposit_payback_method,
       ),
     );
   }

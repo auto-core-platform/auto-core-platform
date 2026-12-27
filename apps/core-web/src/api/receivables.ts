@@ -31,6 +31,8 @@ export const receivablesKeys = {
   customerOpen: (customerId: string, digest: string | undefined) =>
     [...receivablesKeys.all, 'customer-open', customerId, digest ?? 'default'] as const,
   oldestOpen: (limit: number, digest: string | undefined) => [...receivablesKeys.all, 'oldest-open', limit, digest ?? 'default'] as const,
+  openAdvances: () => [...receivablesKeys.all, 'advances'] as const,
+  advanceCandidates: (invoiceId: string) => [...receivablesKeys.all, 'advance-candidates', invoiceId] as const,
   openDeposits: (digest: string | undefined) => [...receivablesKeys.all, 'deposits', digest ?? 'default'] as const,
   /** Dunning notices due today: under the receivables root, so a recorded payment refreshes them. */
   dunningDue: (digest: string | undefined) => [...receivablesKeys.all, 'dunning-due', digest ?? 'default'] as const,
@@ -178,13 +180,19 @@ export function useOpenVehicleDeposits() {
   })
 }
 
+export type PayBackDepositInput = { depositId: string } & components['schemas']['PayBackVehicleDepositDto']
+
 /** Pays a deposit kept as customer credit back; the list is read anew afterwards. */
 export function usePayBackVehicleDeposit() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...receivablesKeys.all, 'deposits', 'pay-back'],
-    mutationFn: async (depositId: string) => {
-      const response = await fetchWithAuth(`${RECEIVABLES_API}/deposits/${depositId}/pay-back`, { method: 'POST' })
+    mutationFn: async ({ depositId, method }: PayBackDepositInput) => {
+      const response = await fetchWithAuth(`${RECEIVABLES_API}/deposits/${depositId}/pay-back`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ method }),
+      })
       if (!response.ok) {
         await throwHttpError(response, i18n.t('finance:receivables.deposits.payBackFailed'))
       }

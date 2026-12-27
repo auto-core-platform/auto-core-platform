@@ -3,10 +3,10 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { GlobalExceptionFilter } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { startStockPrepOrder } from './helpers/stock-prep-order.js';
 import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
-  vin,
   type VehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
 import { createMemberBearer } from './tenant-test-utils.js';
@@ -81,30 +81,7 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
     return res.body.id as string;
   }
 
-  async function startPrep(tag: string) {
-    const { received } = await suite.createAndReceive({
-      vin: vin(tag),
-      sellerType: 'VENDOR',
-    });
-    const order = await api('post', '/api/workshop/orders')
-      .send({
-        vehicleId: received.vehicle_id,
-        purpose: 'STOCK_PREP',
-        odometer: 80000,
-      })
-      .expect(201);
-    const task = await api(
-      'post',
-      `/api/workshop/orders/${order.body.id}/tasks`,
-    )
-      .send({ title: 'Preparation' })
-      .expect(201);
-    return {
-      vehicleId: received.vehicle_id as string,
-      orderId: order.body.id as string,
-      taskId: task.body.id as string,
-    };
-  }
+  const startPrep = (tag: string) => startStockPrepOrder(suite, tag);
 
   const laborLine = (description: string, laborOperationId?: string) => ({
     type: 'LABOR',
@@ -234,16 +211,29 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
     const prep = await startPrep('HIDE4413');
     const saved = await saveLines(
       prep,
-      [laborLine('Sales line', operationId)],
+      [
+        laborLine('Sales line', operationId),
+        {
+          type: 'FEE',
+          itemNo: 'PAINT',
+          description: 'Paint job',
+          qty: 1,
+          unitPrice: 700,
+        },
+      ],
       sales,
     ).expect(200);
     expect(saved.body.tasks[0].lineItems[0]).not.toHaveProperty(
       'internalCostRate',
     );
     const stored = await prisma.workshopTaskLineItem.findFirstOrThrow({
-      where: { workshop_task_id: prep.taskId },
+      where: { workshop_task_id: prep.taskId, type: 'LABOR' },
     });
     expect(Number(stored.internal_cost_rate)).toBe(45);
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: prep.taskId, type: 'FEE' },
+      data: { stock_prep_cost: 600 },
+    });
 
     // Cost or margin would give the rate away: cost divided by the hours of the line.
     const url = `/api/workshop/orders/${prep.orderId}`;
@@ -270,10 +260,61 @@ describe('Stock preparation labor cost (AUT-4413 e2e)', () => {
       expect(body).toContain('Sales line');
       expect(body).not.toContain('internal_cost_rate');
       expect(body).not.toContain('internalCostRate');
+      expect(body).not.toContain('stock_prep_cost');
     }
     const ownerVehicle = await api('get', vehicleUrl).expect(200);
     for (const response of [ownerOrder, ownerVehicle]) {
       expect(JSON.stringify(response.body)).toContain('"internal_cost_rate"');
     }
+    expect(JSON.stringify(ownerVehicle.body)).toContain('"stock_prep_cost"');
+  });
+
+  it('AUT-4682: WHEN a fee line has no cost THEN finishing is refused, and the entered 600.00 raise the car cost by 600.00', async () => {
+    const prep = await startPrep('FEE4682');
+    await saveLines(prep, [
+      {
+        type: 'FEE',
+        itemNo: 'PAINT',
+        description: 'Paint job',
+        qty: 1,
+        unitPrice: 700,
+      },
+    ]).expect(200);
+    const carCost = async () =>
+      Number(
+        (
+          await prisma.vehicle.findFirstOrThrow({
+            where: { id: prep.vehicleId },
+          })
+        ).stock_cost_basis,
+      );
+    const before = await carCost();
+
+    const refused = await finish(prep).expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_STOCK_PREP_FEE_COST_MISSING');
+    expect(refused.body.params.lines).toBe('Paint job');
+
+    const url = `/api/workshop/orders/${prep.orderId}/fee-costs`;
+    const listed = await api('get', url).expect(200);
+    const [line] = listed.body.lines as Array<{ lineId: string }>;
+    await request(app.getHttpServer())
+      .put(url)
+      .set('Authorization', owner)
+      .send({ lines: [{ lineId: line.lineId, cost: 600 }] })
+      .expect(200, { lines: [] });
+    await finish(prep).expect(200);
+
+    expect(await carCost()).toBe(before + 600);
+    const entries = await prisma.vehicleLedgerEntry.findMany({
+      where: { workshop_order_id: prep.orderId },
+    });
+    expect(entries).toEqual([
+      expect.objectContaining({
+        entry_type: 'ADJUSTMENT',
+        cost_category: 'OTHER',
+        notes: 'Paint job',
+      }),
+    ]);
+    expect(Number(entries[0].amount)).toBe(600);
   });
 });

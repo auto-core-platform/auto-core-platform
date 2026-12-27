@@ -1073,6 +1073,11 @@ export class MechanicExecutionService {
       // Same task lock as issuing an invoice, so a request cannot slip past it.
       await lockRequisitionTask(tx, tenantId, taskId);
       await assertNewLineNotBilled(tx, tenantId, taskId);
+      // An editor still holding the old version must get the conflict, not drop the requested part.
+      await tx.workshopTask.updateMany({
+        where: { id: taskId, tenant_id: tenantId },
+        data: { line_items_version: { increment: 1 } },
+      });
       const created = await tx.workshopTaskLineItem.create({
         data: {
           tenant_id: tenantId,

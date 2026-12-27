@@ -80,13 +80,15 @@ function getBookingForCell(
   employeeId: string,
   date: string,
 ): LeaveRequest | undefined {
-  return leaveRequests.find(
+  const onDay = leaveRequests.filter(
     (request) =>
       request.employeeId === employeeId &&
       (request.status === 'BOOKED' || request.status === 'REQUESTED') &&
       request.startOn <= date &&
       request.endOn >= date,
   )
+  // Uncredited sick leave lies inside its vacation (AUT-3088): its days read sick.
+  return onDay.find((request) => request.leaveType === 'SICK') ?? onDay[0]
 }
 
 export function TeamLeaveMonthGrid({
@@ -193,7 +195,7 @@ export function TeamLeaveMonthGrid({
                 day={day}
                 today={today}
                 booking={getBooking(employee.id, day.date)}
-                bar={getBarForDay(getBooking(employee.id, day.date), days, day.date)}
+                bar={getBarForDay(getBooking(employee.id, day.date), days, day.date, (other) => getBooking(employee.id, other))}
                 canBook={canBook}
                 onEmptyCellClick={onEmptyCellClick}
                 onBookedCellClick={onBookedCellClick}

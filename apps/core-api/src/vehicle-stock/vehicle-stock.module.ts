@@ -21,6 +21,8 @@ import { VehicleArrivalController } from './arrival/vehicle-arrival.controller.j
 import { VehicleArrivalService } from './arrival/vehicle-arrival.service.js';
 import { VehicleTransportClaimService } from './arrival/vehicle-transport-claim.service.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
+import { StockPrepFeeCostController } from './stock-prep-fee-cost.controller.js';
+import { StockPrepFeeCostService } from './stock-prep-fee-cost.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { VehicleOrderController } from './orders/vehicle-order.controller.js';
 import { VehicleOrderService } from './orders/vehicle-order.service.js';
@@ -109,12 +111,14 @@ import {
     VehicleNovaStatusController,
     VehicleMediaController,
     VehicleArrivalController,
+    StockPrepFeeCostController,
   ],
   providers: [
     VehicleCostVisibility,
     { provide: APP_INTERCEPTOR, useClass: VehicleCostResponseInterceptor },
     VehicleLedgerService,
     VehicleCostService,
+    StockPrepFeeCostService,
     VehiclePurchaseService,
     VehicleOrderService,
     VehicleOrderCustomerService,

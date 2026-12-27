@@ -325,6 +325,11 @@
       "title": "Payment of new customers",
       "label": "New customers pay",
       "info": "Existing customers stay as they are."
+    },
+    "customerAdvanceDays": {
+      "title": "Credit without invoice",
+      "label": "Task after days",
+      "info": "Older customer money without invoice is shown in open items as “Assign or pay back”."
     }
   },
   "revenueGroups": {
@@ -2104,6 +2109,13 @@
         "infoAria": "About taking payments",
         "saved": "Payment right saved",
         "failed": "Payment right not saved"
+      },
+      "dunning": {
+        "label": "May approve dunning notices",
+        "info": "Approve, mark as sent and cancel.",
+        "infoAria": "About dunning approval",
+        "saved": "Dunning approval right saved",
+        "failed": "Could not save the dunning approval right"
       }
     },
     "toast": {
@@ -2589,6 +2601,24 @@
     }
   },
   "accountingExport": {
+    "withdraw": {
+      "action": "Take back run",
+      "title": "Take back export run",
+      "infoAria": "Show take back info",
+      "info": "Everything in this run goes into the next export. The file stays available.",
+      "reason": "Reason",
+      "reasonPlaceholder": "Select a reason",
+      "reasonMissing": "Select a reason.",
+      "reasons": {
+        "NOT_IMPORTED": "Not imported",
+        "DELETED_AT_TAX_ADVISER": "Deleted at the tax advisor"
+      },
+      "confirm": "Take back",
+      "success": "Run taken back",
+      "failed": "The run could not be taken back",
+      "badge": "Taken back",
+      "notice": "Taken back on {{at}} by {{name}}"
+    },
     "noAccess": {
       "title": "Accounting export",
       "description": "Only tenant OWNER and ADMIN users with complete site access can preview or download DATEV accounting exports."
@@ -2649,7 +2679,7 @@
     "overlap": {
       "title": "Overlapping export runs",
       "item": "{{from}} → {{to}} · {{documents}} docs · {{createdAt}}",
-      "warning": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown.",
+      "warning": "The new file holds only what was not delivered yet. Import the earlier files into {{system}} too. Import status is unknown.",
       "systems": {
         "datev": "DATEV",
         "rzl": "RZL",
@@ -2658,7 +2688,7 @@
       },
       "acknowledge": "Create new run despite overlap",
       "dialogTitle": "Confirm overlapping export",
-      "dialogDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown.",
+      "dialogDescription": "The new file holds only what was not delivered yet. Import the earlier files into {{system}} too. Import status is unknown.",
       "infoAria": "Show overlapping export info"
     },
     "history": {
@@ -2898,7 +2928,10 @@
         "includeReturnedHistory": "Returned sets (last 12 months)",
         "rrpBasis": "RRP in the file",
         "rrpGross": "RRP is gross",
-        "rrpNet": "RRP is net"
+        "rrpNet": "RRP is net",
+        "fileBrand": "Brand of the file",
+        "fileBrandNone": "Not specified",
+        "fileBrandReason": "Choose a brand or map the brand column"
       },
       "previewTitle": "Preview (first 20 rows)",
       "uploadProgress": "Uploading CSV… {{percent}}%",
@@ -2966,6 +2999,8 @@
         "title": "Mapped custom fields",
         "entry": "{{field}}: {{count}}"
       },
+      "confirmBrand": "Confirm brand for parts without one",
+      "confirmBrandCount": "Confirm brand ({{value}} parts without one)",
       "rerunRequired": "(Dry-run must be restarted)",
       "priceJumps": {
         "accept": "Accept price jumps",
@@ -4079,7 +4114,7 @@
     "blockedMode": "The legal entity's fiscal mode is not “ACP with TSE”.",
     "openLegalEntities": "Open legal entities",
     "hintLabel": "About cash registers",
-    "info": "A new register is not yet set up at the TSE and takes no payments. Test registers do not create valid receipts.",
+    "info": "A new register takes payments only after its setup. Test registers create no valid receipts.",
     "state": {
       "PENDING_SETUP": "Not set up",
       "ACTIVE": "Active",
@@ -4208,6 +4243,37 @@
       "saved": "Users saved",
       "saveFailed": "Could not save the users",
       "loadFailed": "Could not load the users"
+    },
+    "tse": {
+      "serial": "TSE serial number",
+      "running": "Setting up, please wait.",
+      "unfinished": "Setup interrupted: no payment possible.",
+      "continueSetup": "Continue setup",
+      "endPending": "TSE not ended yet.",
+      "continueEnd": "Finish ending",
+      "decommissionText": "The register takes no more payments. With the last register the TSE ends too, after its export. This cannot be undone."
+    },
+    "taxReport": {
+      "open": "Tax office data",
+      "title": "Tax office data",
+      "hintLabel": "About the notification",
+      "info": "Registers and TSE must be reported to the tax office within one month (§ 146a (4) AO). You file it yourself; ACP sends nothing.",
+      "loadFailed": "Could not load the data",
+      "company": "Company",
+      "taxNumber": "Tax number",
+      "vatId": "VAT ID",
+      "address": "Address",
+      "site": "Business premises",
+      "tse": "TSE",
+      "tseKind": "Type",
+      "tseKindValue": "Cloud TSE (fiskaly SIGN DE)",
+      "certification": "Certification ID",
+      "serial": "Serial number",
+      "acquired": "Acquired",
+      "ended": "Ended",
+      "registers": "Registers ({{count}})",
+      "registerKind": "Type: ACP software register",
+      "noTse": "No TSE set up yet."
     }
   },
   "purchaseContractText": {

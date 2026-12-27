@@ -27,7 +27,9 @@ import {
 import { createPaymentJournalExportAction } from '../payment-journal-actions'
 import { createGrossProfitExportAction } from '../gross-profit-actions'
 import { createVehicleDepositPayBackAction } from '../vehicle-deposit-actions'
+import { createAdvanceOffsetAction, createCustomerAdvancePayBackAction } from '../customer-advance-actions'
 import { createReceivablesExportAction } from '../receivables-actions'
+import { createDunningActions } from '../dunning-actions'
 import { createRecapitulativeStatementExportAction } from '../recapitulative-statement-actions'
 import { createRevenueExportAction } from '../revenue-actions'
 
@@ -52,7 +54,10 @@ export const registeredFinanceActions = () => [
   createLegacyOpenItemsExportAction(t),
   createPaymentJournalExportAction(t),
   createVehicleDepositPayBackAction(t),
+  createCustomerAdvancePayBackAction(t),
+  createAdvanceOffsetAction(t),
   createReceivablesExportAction(t),
+  ...Object.values(createDunningActions(t)),
   createRecapitulativeStatementExportAction(t),
   createRevenueExportAction(t),
   createGrossProfitExportAction(t),

@@ -93,6 +93,7 @@ export interface ImportTypeHandler {
     tenantId: string,
     sourceSystem: string,
     options: ImportJobOptions,
+    mapping: Record<string, string>,
   ): Promise<void>;
 
   /** Plans every parsed row against the tenant's current data. */

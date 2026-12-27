@@ -16,6 +16,7 @@ describe('HrLeaveService approval (AUT-1425)', () => {
   let service: HrLeaveService;
   const mockPrisma = {
     employee: { findFirst: jest.fn(), updateMany: jest.fn() },
+    employeeLeaveReminder: { findFirst: jest.fn() },
     employeeLeaveBalance: {
       findFirst: jest.fn(),
       upsert: jest.fn(),

@@ -11,6 +11,12 @@ const ownStart = isoDaysFromNow(14)
 const nextYear = Number(ownStart.slice(0, 4)) + 1
 const newYearEnd = `${nextYear}-01-05`
 const deDay = (iso: string) => iso.split('-').reverse().join('.')
+/** First Monday to Friday from `days` on: a booking of a single weekend day has no working day to save. */
+const weekdayFromNow = (days: number) => {
+  const iso = isoDaysFromNow(days)
+  const day = new Date(`${iso}T00:00:00Z`).getUTCDay()
+  return day === 6 || day === 0 ? isoDaysFromNow(days + (day === 6 ? 2 : 1)) : iso
+}
 
 const plannedOrder = (date: string) => ({
   orderId: 'order-49',
@@ -37,7 +43,7 @@ for (const [width, height] of [[1280, 800], [375, 812]] as const) {
     const errors = trackErrors(page)
     await openEdit(page, state)
 
-    const later = isoDaysFromNow(20)
+    const later = weekdayFromNow(20)
     await page.locator('#leave-edit-start').fill(later)
     await expect(page.locator('#leave-edit-end')).toHaveValue(deDay(later))
     await expect(page.getByText('Ende liegt vor Beginn.')).toHaveCount(0)

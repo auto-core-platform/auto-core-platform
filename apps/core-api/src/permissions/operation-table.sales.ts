@@ -425,6 +425,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'SettlementController.advanceCandidates': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'SettlementController.recordAdvanceOffset': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.reverseCreditMovement': op(
     'invoice.transfer.reverse',
     ADMINS_ACCOUNTING,
@@ -517,9 +529,14 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningApprovalController.undo': op(
+    'finance.dunning.approve',
+    ADMINS,
+    'tenant',
+  ),
   'DunningNoticeStatusController.history': op(
     'finance.dunning.run',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'DunningNoticeStatusController.send': op(
@@ -539,7 +556,7 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'DunningNoticePdfController.download': op(
     'finance.dunning.run',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'DunningProposalController.dueSummary': op(
@@ -550,7 +567,7 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'DunningProposalController.proposal': op(
     'finance.dunning.run',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'FinanceController.getRevenueGroups': op(
@@ -608,6 +625,18 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'site',
     ['document_site', 'business_state'],
+  ),
+  'ReceivablesController.advances': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'ReceivablesController.payBackAdvance': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['fiscal_lock', 'business_state'],
   ),
   'ReceivablesController.exportCsv': op(
     'finance.receivables.read',
@@ -703,6 +732,11 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'AccountingExportController.findOne': op(
     'accounting_export.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'AccountingExportController.withdraw': op(
+    'accounting_export.create',
     ADMINS_ACCOUNTING,
     'tenant',
   ),
@@ -1021,27 +1055,37 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'DunningBlockController.getCustomerBlock': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'DunningBlockController.getInvoiceBlock': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'DunningBlockController.setCustomerBlock': op(
     'finance.dunning.block.update',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'DunningBlockController.clearCustomerBlock': op(
     'finance.dunning.block.update',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'DunningBlockController.setInvoiceBlock': op(
     'finance.dunning.block.update',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
   'DunningBlockController.clearInvoiceBlock': op(
     'finance.dunning.block.update',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
   ),
@@ -1070,6 +1114,50 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
     ['business_state'],
+  ),
+  'BankReconciliationController.fileCustomerCredit': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.bookDownPayment': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['fiscal_lock', 'business_state'],
+  ),
+  'BankReconciliationController.listCustomerOrders': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.fileSupplierBonus': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['business_state'],
+  ),
+  'BankReconciliationController.fileSupplierBonusDocument': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
+  'BankReconciliationController.listIgnoreRules': op(
+    'bank_reconciliation.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.updateIgnoreRule': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'BankReconciliationController.deleteIgnoreRule': op(
+    'bank_reconciliation.manage',
+    ADMINS_ACCOUNTING,
+    'tenant',
   ),
   'BankReconciliationController.confirm': op(
     'bank_reconciliation.manage',

@@ -28,11 +28,12 @@ import {
 import { AccountingExportSettingsPanel } from "@/components/settings/accounting-export-settings-panel"
 import { DefaultRevenueGroupsSettings } from '@/components/settings/default-revenue-groups-settings'
 import { CustomerPaymentDefaultSettings } from '@/components/settings/customer-payment-default-settings'
+import { DunningSettingsCard } from '@/components/settings/dunning-settings'
 import { InventoryCountFourEyesSettings } from '@/components/settings/inventory-count-four-eyes-settings'
 import { SplitInvoicingSettings } from "@/components/settings/split-invoicing-settings"
 import { WarrantyBrandSettings } from "@/components/settings/warranty-brand-settings"
 import { EstimateOverrunSettings } from "@/components/settings/estimate-overrun-settings"
-import { WriteOffLimitSettings } from '@/components/settings/write-off-limit-settings'
+import { CustomerAdvanceDaysSetting, WriteOffLimitSettings } from '@/components/settings/write-off-limit-settings'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -344,6 +345,16 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
     )
 }
 
+/** Amount and age limits of open items. */
+function FinanceThresholdSettings() {
+    return (
+        <>
+            <WriteOffLimitSettings />
+            <CustomerAdvanceDaysSetting />
+        </>
+    )
+}
+
 const FISCAL_TAB_ACTIONS: readonly string[] = [
     ENTITY_ACTION_IDS.financePeriodUnlock,
     ENTITY_ACTION_IDS.financeEInvoiceActivation,
@@ -390,10 +401,11 @@ export function FinanceSettingsTab({
                 {canEdit ? <SplitInvoicingSettings /> : null}
                 <WarrantyBrandSettings canEdit={canEdit} />
                 {canEdit ? <EstimateOverrunSettings /> : null}
-                {canEdit ? <WriteOffLimitSettings /> : null}
+                {canEdit ? <FinanceThresholdSettings /> : null}
                 {canEdit ? <DefaultRevenueGroupsSettings /> : null}
                 {canEdit ? <InventoryCountFourEyesSettings /> : null}
                 {canEdit ? <CustomerPaymentDefaultSettings /> : null}
+                <DunningSettingsCard canEdit={canEdit} />
             </TabsContent>
             {canManageExports ? (
                 <TabsContent value="accounting-export" className="space-y-6">

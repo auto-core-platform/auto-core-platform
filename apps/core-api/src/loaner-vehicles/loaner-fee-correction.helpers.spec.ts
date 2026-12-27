@@ -6,7 +6,9 @@ const at = (day: number) => new Date(Date.UTC(2030, 0, day, 8));
 function setup(options: { rate: number | null; billedLine?: boolean }) {
   const bookingUpdate = jest.fn().mockResolvedValue({ count: 1 });
   const lineUpdate = jest.fn().mockResolvedValue({ count: 1 });
+  const taskUpdate = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
+    workshopTask: { updateMany: taskUpdate },
     loanerVehicle: {
       findFirst: jest
         .fn()
@@ -17,6 +19,7 @@ function setup(options: { rate: number | null; billedLine?: boolean }) {
       findFirst: jest.fn().mockResolvedValue({
         id: 'line-1',
         quantity: 3,
+        workshop_task_id: 'task-1',
         workshop_task: {
           workshop_order: { id: 'order-1', status: 'COMPLETED' },
         },
@@ -36,7 +39,7 @@ function setup(options: { rate: number | null; billedLine?: boolean }) {
     },
     invoice: { findMany: jest.fn().mockResolvedValue([]) },
   };
-  return { tx, bookingUpdate, lineUpdate };
+  return { tx, bookingUpdate, lineUpdate, taskUpdate };
 }
 
 /** A 3-day loan corrected to 1 day. */
@@ -88,7 +91,7 @@ describe('applyLoanerFeeCorrection (AUT-4628)', () => {
   });
 
   it('keeps a line that is on an issued invoice of an earlier billing round', async () => {
-    const { tx, bookingUpdate, lineUpdate } = setup({
+    const { tx, bookingUpdate, lineUpdate, taskUpdate } = setup({
       rate: 3900,
       billedLine: true,
     });
@@ -97,16 +100,22 @@ describe('applyLoanerFeeCorrection (AUT-4628)', () => {
     ).resolves.toMatchObject({ outcome: 'BILLED', newCents: 3900 });
     expect(bookingUpdate).not.toHaveBeenCalled();
     expect(lineUpdate).not.toHaveBeenCalled();
+    expect(taskUpdate).not.toHaveBeenCalled();
   });
 
   it('changes an open line together with the booking', async () => {
-    const { tx, lineUpdate } = setup({ rate: 3900 });
+    const { tx, lineUpdate, taskUpdate } = setup({ rate: 3900 });
     await expect(
       correct(tx, { quantity: 3, unit: 3900, lineId: 'line-1' }),
     ).resolves.toMatchObject({ outcome: 'UPDATED' });
     expect(lineUpdate).toHaveBeenCalledWith({
       where: { tenant_id: 't-1', id: 'line-1' },
       data: { quantity: 1 },
+    });
+    // AUT-4693: an order screen that is still open must get a conflict.
+    expect(taskUpdate).toHaveBeenCalledWith({
+      where: { id: 'task-1', tenant_id: 't-1' },
+      data: { line_items_version: { increment: 1 } },
     });
   });
 });

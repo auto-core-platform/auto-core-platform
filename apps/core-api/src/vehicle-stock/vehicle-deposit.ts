@@ -3,6 +3,7 @@ import {
   PaymentMethod,
   Prisma,
   VehicleDepositStatus,
+  type RksvMode,
   type VehicleDeposit,
 } from '@prisma/client';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
@@ -10,6 +11,7 @@ import {
   lockFinanceSettings,
   lockFinanceSettingsAndAssertOpen,
 } from '../finance/fiscal-lock.helpers.js';
+import { usesAcpRegister } from '../site/fiscal-mode.validation.js';
 
 /** AUT-4444: how a deposit can be paid. Credit and trade-in movements are no deposit. */
 export const DEPOSIT_METHODS = [
@@ -26,12 +28,26 @@ export const DEPOSIT_RESOLUTIONS = [
 ] as const;
 export type DepositResolution = (typeof DEPOSIT_RESOLUTIONS)[number];
 
+/** AUT-4688: how a deposit is paid back. */
+export const PAY_BACK_METHODS = [
+  PaymentMethod.BANK_TRANSFER,
+  PaymentMethod.CASH,
+] as const;
+export type PayBackMethod = (typeof PAY_BACK_METHODS)[number];
+
 export const RESERVATION_DEPOSIT_METHOD_REQUIRED =
   'RESERVATION_DEPOSIT_METHOD_REQUIRED';
 export const RESERVATION_DEPOSIT_RESOLUTION_REQUIRED =
   'RESERVATION_DEPOSIT_RESOLUTION_REQUIRED';
 export const RESERVATION_DEPOSIT_DATE_IN_FUTURE =
   'RESERVATION_DEPOSIT_DATE_IN_FUTURE';
+
+export const RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED =
+  'RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED';
+export const RESERVATION_DEPOSIT_RECEIPT_REQUIRED =
+  'RESERVATION_DEPOSIT_RECEIPT_REQUIRED';
+export const RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED =
+  'RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED';
 
 export function depositMethodRequired() {
   return new UnprocessableEntityException({
@@ -48,6 +64,7 @@ export type DepositIntent = {
   receivedOn?: string | null;
   receiptNumber?: string | null;
   resolution?: DepositResolution | null;
+  paybackMethod?: PayBackMethod | null;
 };
 
 type Scope = {
@@ -68,12 +85,19 @@ async function resolveHeld(
   tx: Prisma.TransactionClient,
   scope: Scope,
   held: VehicleDeposit,
-  resolution: DepositResolution | null | undefined,
+  { resolution, paybackMethod }: DepositIntent,
 ) {
   if (!resolution) {
     throw new UnprocessableEntityException({
       code: RESERVATION_DEPOSIT_RESOLUTION_REQUIRED,
       message: 'Say whether the deposit is paid back or kept as credit.',
+    });
+  }
+  const paidBack = resolution === VehicleDepositStatus.PAID_BACK;
+  if (paidBack && !paybackMethod) {
+    throw new UnprocessableEntityException({
+      code: RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED,
+      message: 'Say how the deposit is paid back.',
     });
   }
   await tx.vehicleDeposit.updateMany({
@@ -84,6 +108,7 @@ async function resolveHeld(
     },
     data: {
       status: resolution,
+      paid_back_method: paidBack ? paybackMethod : null,
       resolved_at: new Date(),
       resolved_by_user_id: scope.actorUserId ?? null,
     },
@@ -148,20 +173,50 @@ function completesUnknownType(
   );
 }
 
-/** The day the money came in decides the period lock (AUT-2907), like for every payment. */
-async function assertReceivedDayOpen(
+/**
+ * AUT-4688: cash and card money. A site with the ACP register takes none until deposits are taken at the
+ * register (AUT-4501); elsewhere the external register's receipt is named.
+ */
+function assertRegisterRules(
+  mode: RksvMode | undefined,
+  columns: ReturnType<typeof depositColumns>,
+) {
+  if (columns.method === PaymentMethod.BANK_TRANSFER) return;
+  if (usesAcpRegister(mode)) {
+    throw new UnprocessableEntityException({
+      code: RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED,
+      message: 'This site takes a deposit by bank transfer only.',
+    });
+  }
+  if (!columns.receipt_number) {
+    throw new UnprocessableEntityException({
+      code: RESERVATION_DEPOSIT_RECEIPT_REQUIRED,
+      message: 'Enter the receipt number of the cash register.',
+    });
+  }
+}
+
+/**
+ * Money recorded now: the register rules of the site, then the period lock of the day it came in (AUT-2907),
+ * like for every payment.
+ */
+async function assertMoneyCanBeRecorded(
   tx: Prisma.TransactionClient,
   scope: Scope,
-  receivedOn: Date,
+  columns: ReturnType<typeof depositColumns>,
 ) {
   const site = await tx.site.findFirst({
     where: { id: scope.siteId, tenant_id: scope.tenantId },
-    select: { legal_entity_id: true },
+    select: {
+      legal_entity_id: true,
+      legal_entity: { select: { rksv_mode: true } },
+    },
   });
+  assertRegisterRules(site?.legal_entity?.rksv_mode, columns);
   await lockFinanceSettingsAndAssertOpen(
     tx,
     scope.tenantId,
-    receivedOn,
+    columns.received_on,
     site?.legal_entity_id,
   );
 }
@@ -181,7 +236,7 @@ async function writeHeld(
     columns.receipt_number === held.receipt_number;
   if (unchanged) return;
   if (!completesUnknownType(held, columns)) {
-    await assertReceivedDayOpen(tx, scope, columns.received_on);
+    await assertMoneyCanBeRecorded(tx, scope, columns);
   }
   if (held) {
     await tx.vehicleDeposit.updateMany({
@@ -232,7 +287,7 @@ export async function syncReservationDeposit(
   let held = await findHeldDeposit(tx, scope.tenantId, scope.vehicleId);
   let resolved: DepositResolution | null = null;
   if (held && endsDeposit(held, intent)) {
-    await resolveHeld(tx, scope, held, intent.resolution);
+    await resolveHeld(tx, scope, held, intent);
     resolved = intent.resolution ?? null;
     held = null;
   }
@@ -250,6 +305,7 @@ type DepositPatch = {
   reservation_deposit_received_on?: string | null;
   reservation_deposit_receipt_number?: string | null;
   reservation_deposit_resolution?: DepositResolution;
+  reservation_deposit_payback_method?: PayBackMethod;
 };
 
 /** A patch that records money takes the finance lock first, like every payment write. */
@@ -275,7 +331,21 @@ export async function syncPatchDeposit(
     receivedOn: patch.reservation_deposit_received_on,
     receiptNumber: patch.reservation_deposit_receipt_number,
     resolution: patch.reservation_deposit_resolution,
+    paybackMethod: patch.reservation_deposit_payback_method,
   });
+}
+
+/** Whether the reservation dialog of this site may offer cash and card (AUT-4688). */
+export async function siteUsesAcpRegister(
+  client: Pick<Prisma.TransactionClient, 'site'>,
+  tenantId: string,
+  siteId: string,
+): Promise<boolean> {
+  const site = await client.site.findFirst({
+    where: { id: siteId, tenant_id: tenantId },
+    select: { legal_entity: { select: { rksv_mode: true } } },
+  });
+  return usesAcpRegister(site?.legal_entity?.rksv_mode);
 }
 
 /** What the reservation dialog needs to prefill beside the amount on the vehicle. */

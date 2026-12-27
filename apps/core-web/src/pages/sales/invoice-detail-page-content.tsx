@@ -10,6 +10,7 @@ import { CreateCreditNoteDialog } from '@/components/finance/create-credit-note-
 import { CreditNoteRequestDialog } from '@/components/finance/credit-note-request-dialog'
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import { InvoicePaymentsCard } from '@/components/finance/InvoicePaymentsCard'
+import { InvoiceAdvanceOffset } from '@/components/finance/invoice-advance-offset'
 import { InvoiceSettlementPanel } from '@/components/finance/InvoiceSettlementPanel'
 import { InvoiceRegisterReceipts } from '@/components/finance/register-payment/InvoiceRegisterReceipts'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
@@ -30,6 +31,7 @@ import { canCreateInvoiceCreditNote, canRequestCreditNote, invoicePdfConfig } fr
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { CreditNoteRequestsCard } from './CreditNoteRequestsCard'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
+import { InvoiceDunningSection } from '@/components/finance/dunning/record-section'
 import { InvoiceOtherSiteNotice } from './InvoiceOtherSiteNotice'
 import { useInvoiceSite, type InvoiceSiteState } from './use-invoice-site'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
@@ -214,6 +216,7 @@ function InvoiceSettlementSection({
             rksvMode={settlement?.rksvMode}
             siteTimezone={settlement?.siteTimezone}
           />
+          <InvoiceAdvanceOffset invoiceId={invoice.id} invoiceStatus={invoice.status} />
           <InvoiceRegisterReceipts settlement={settlement} siteId={site.siteId} invoiceId={invoice.id} />
           <InvoicePaymentsCard
             settlement={settlement}
@@ -286,6 +289,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           <InvoiceLineItemsCard invoice={invoice} remainingLines={creditNotes.context?.remainingLines} />
         </div>
       </div>
+
+      <InvoiceDunningSection invoice={invoice} />
 
       <RecordTasksCard type="invoice" id={invoice.id} />
     </div>

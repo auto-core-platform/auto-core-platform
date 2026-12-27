@@ -142,7 +142,7 @@
         "PARTS_ISSUE": "Parts issued",
         "GOODS_RECEIPT": "Goods received and returns",
         "CUSTOMER_BANK_PAYMENT": "Customer bank payment",
-        "CUSTOMER_CREDIT": "Credit refunded or offset",
+        "CUSTOMER_CREDIT": "Customer credit without invoice",
         "SUPPLIER_PAYMENT": "Supplier payment",
         "INTERNAL_WORK": "Internal work",
         "SALES_DOCUMENT_UNSUPPORTED": "Sales document not in format",
@@ -1911,8 +1911,10 @@
         "noInvoice": "No invoice in ACP",
         "insuranceLeasing": "Insurance/leasing",
         "privateShareholder": "Private/shareholder",
-        "refundNeeded": "Refund required"
-      }
+        "refundNeeded": "Refund required",
+        "reimbursement": "Reimbursement"
+      },
+      "remember": "Always handle like this (this IBAN)"
     },
     "imports": {
       "title": "Statements",
@@ -2086,6 +2088,66 @@
         "reason": "Enter the reason for the rest.",
         "note": "Enter the reason for the discount."
       }
+    },
+    "money": {
+      "open": "Customer money",
+      "title": "Money without invoice",
+      "info": "Without an order the amount is kept as customer credit, without VAT. With an order or vehicle it is a down payment: tax is due now and ACP creates the down payment invoice.",
+      "customer": "Customer",
+      "order": "Order or vehicle",
+      "noOrder": "None (credit without purpose)",
+      "orderKind": {
+        "SALES_ORDER": "Sales order",
+        "WORKSHOP_ORDER": "Workshop order",
+        "VEHICLE_SALE": "Vehicle sale"
+      },
+      "orderHint": "The payment text names a down payment: please pick the order.",
+      "ordersFailed": "Orders could not be loaded.",
+      "chooseCustomer": "Choose a customer first.",
+      "keepAsCredit": "Keep as customer credit",
+      "bookDownPayment": "Book down payment",
+      "creditDone": "Kept as customer credit.",
+      "downPaymentDone": "Down payment booked.",
+      "failed": "Could not save.",
+      "filed": "Kept as customer credit"
+    },
+    "bonus": {
+      "open": "Supplier bonus",
+      "title": "Supplier bonus",
+      "info": "The bonus reduces purchases and input VAT in the month of the document. The split by tax rate is taken from the supplier document, not estimated.",
+      "sum": "Entered {{sum}} of {{amount}}",
+      "existing": "Open credit notes",
+      "number": "Document number",
+      "date": "Document date",
+      "document": "Document (PDF or photo)",
+      "rate": "VAT %",
+      "gross": "Gross €",
+      "addRate": "Add tax rate",
+      "removeRate": "Remove tax rate",
+      "save": "Book bonus",
+      "done": "Supplier bonus booked.",
+      "filed": "Supplier bonus",
+      "reasons": {
+        "vendor": "Choose a supplier.",
+        "document": "Upload the document.",
+        "number": "Enter the document number.",
+        "rate": "Check tax rate and amount.",
+        "rateRepeated": "Enter each tax rate only once.",
+        "sum": "Total must match the payment amount."
+      }
+    },
+    "rules": {
+      "open": "Rules",
+      "title": "Ignore rules",
+      "info": "New payments from the same IBAN are ignored with this reason on import. Customer money and bonuses are never filed automatically.",
+      "unknown": "Unknown",
+      "incoming": "Incoming",
+      "outgoing": "Outgoing",
+      "edit": "Edit reason for {{name}}",
+      "delete": "Delete rule for {{name}}",
+      "empty": "No rules yet.",
+      "loading": "Loading …",
+      "loadFailed": "Rules could not be loaded."
     }
   },
   "legacyOpenItems": {
@@ -2332,7 +2394,10 @@
       "region": "Filters",
       "customerActive": "Customer selected",
       "search": "Search open items",
-      "searchPlaceholder": "Number, customer or amount"
+      "searchPlaceholder": "Number, customer or amount",
+      "dunningLevel": "Dunning level",
+      "allLevels": "All dunning levels",
+      "dunningBlocked": "Dunning block"
     },
     "columns": {
       "invoiceNumber": "Invoice",
@@ -2344,7 +2409,8 @@
       "overdueTotal": "Overdue",
       "oldestDue": "Oldest due date",
       "invoiceCount": "Invoices",
-      "bucket": "Age"
+      "bucket": "Age",
+      "dunning": "Dunning"
     },
     "flags": {
       "underReview": "Payment under review",
@@ -2374,7 +2440,40 @@
         "CASH": "Cash",
         "CARD": "Card",
         "BANK_TRANSFER": "Bank transfer"
-      }
+      },
+      "outsideRegister": "Outside register",
+      "payBackMethod": "Paid back how?",
+      "payBackMethods": {
+        "BANK_TRANSFER": "Bank transfer",
+        "CASH": "Register"
+      },
+      "payBackBlocked": "Choose how it is paid back."
+    },
+    "advances": {
+      "title": "Credit without invoice",
+      "summary_one": "{{count}} payment · {{total}}",
+      "summary_other": "{{count}} payments · {{total}}",
+      "dueCount_one": "{{count}} to assign or pay back",
+      "dueCount_other": "{{count}} to assign or pay back",
+      "due": "Assign or pay back",
+      "empty": "No open credit without invoice.",
+      "failed": "Credit could not be loaded.",
+      "payBack": "Pay back",
+      "payBackPalette": "Pay back customer credit",
+      "payBackTitle": "Pay back credit?",
+      "payBackDescription": "Book {{amount}} to {{name}} as paid back. Make the transfer in your bank.",
+      "reference": "Bank reference *",
+      "cancel": "Cancel",
+      "paidBack": "Booked as paid back.",
+      "payBackFailed": "Could not pay back.",
+      "offerTitle": "Customer credit",
+      "offset": "Offset",
+      "offsetPalette": "Offset credit against invoice",
+      "offsetAmount": "Offset {{amount}}",
+      "offsetTitle": "Offset credit?",
+      "offsetDescription": "Offset {{amount}} of credit against this invoice.",
+      "offsetDone": "Credit offset.",
+      "offsetFailed": "Could not offset."
     }
   },
   "customerCredit": {
@@ -3033,5 +3132,116 @@
     "correctHint": "The whole receipt is booked back. The invoices are open again afterwards.",
     "reason": "Reason",
     "confirmCorrect": "Book correction"
+  },
+  "dunning": {
+    "title": "Dunning",
+    "legalEntity": "Legal entity",
+    "retry": "Try again",
+    "level": "Level {{level}}",
+    "history": "Dunning",
+    "tabs": {
+      "proposal": "Proposal",
+      "notices": "Notices"
+    },
+    "status": {
+      "APPROVED": "Approved",
+      "SENT": "Sent",
+      "CANCELLED": "Cancelled"
+    },
+    "proposal": {
+      "create": "Create dunning proposal",
+      "empty": "No invoices to dun.",
+      "loadFailed": "Could not load the proposal",
+      "selectCustomer": "Select all invoices of {{name}}",
+      "selectInvoice": "Select invoice {{number}}",
+      "sum": "Open {{open}} · Fees {{fee}}",
+      "hasCredit": "Customer has credit",
+      "position": "due {{due}} · {{days}} days overdue · level {{level}}",
+      "termMissing_one": "{{count}} invoice without a payment term is not in the proposal.",
+      "termMissing_other": "{{count}} invoices without a payment term are not in the proposal.",
+      "noLegalEntity": "No legal entity set up"
+    },
+    "approve": {
+      "action": "Approve notices",
+      "undo": "Undo approval",
+      "undoReason": "Approval undone",
+      "undone": "Approval undone",
+      "undoFailed": "Could not undo the approval",
+      "failed": "Approval failed",
+      "confirmTitle": "Approve notices?",
+      "confirmDescription_one": "{{count}} notice totalling {{total}} will be created.",
+      "confirmDescription_other": "{{count}} notices totalling {{total}} will be created.",
+      "done_one": "{{count}} notice approved",
+      "done_other": "{{count}} notices approved",
+      "dropped_one": "{{count}} invoice was not included (changed meanwhile).",
+      "dropped_other": "{{count}} invoices were not included (changed meanwhile).",
+      "noneSelected": "No invoice selected",
+      "tooMany": "At most 500 invoices per approval"
+    },
+    "notices": {
+      "empty": "No notices yet.",
+      "loadFailed": "Could not load the notices",
+      "sendFailed": "Could not save the dispatch",
+      "cancelFailed": "Cancellation failed",
+      "pdfFailed": "PDF not available",
+      "pdfPending": "The PDF is still being created. Try again shortly.",
+      "openPdf": "Open PDF",
+      "downloadPdf": "Download PDF",
+      "markSent": "Mark as sent",
+      "markSentTitle": "Notice {{number}} sent",
+      "channel": "Channel",
+      "sentToast": "Notice {{number}} marked as sent",
+      "sentVia": "Sent on {{date}} · {{channel}}",
+      "cancel": "Cancel notice",
+      "cancelTitle": "Cancel notice {{number}}?",
+      "cancelDescription": "The invoices return to the previous dunning level.",
+      "cancelReason": "Reason *",
+      "cancelledToast": "Notice {{number}} cancelled",
+      "reason": "Cancel reason: {{reason}}"
+    },
+    "block": {
+      "set": "Set dunning block",
+      "clear": "Remove dunning block",
+      "none": "No dunning block.",
+      "active": "Dunning block",
+      "reason": "Reason",
+      "until": "Blocked until (optional)",
+      "untilDate": "until {{date}}",
+      "saved": "Dunning block saved",
+      "cleared": "Dunning block removed",
+      "loadFailed": "Could not load the dunning block",
+      "saveFailed": "Could not save the dunning block",
+      "reasons": {
+        "COMPLAINT": "Complaint",
+        "INSTALMENT_AGREEMENT": "Instalment agreement",
+        "OTHER": "Other"
+      }
+    },
+    "settings": {
+      "title": "Dunning",
+      "info": "While dunning is off, the page, menu entry and columns are hidden.",
+      "enable": "Enable dunning",
+      "save": "Save dunning levels",
+      "saved": "Dunning settings saved",
+      "loadFailed": "Could not load the dunning settings",
+      "saveFailed": "Could not save the dunning settings",
+      "invalid": "Check the numbers and amounts",
+      "daysOrder": "Level {{level}}: needs more days than the level before",
+      "daysMax": "Level {{level}}: at most 365 days after the due date",
+      "deadlineRange": "Level {{level}}: payment deadline 1 to 90 days",
+      "reminder": "Payment reminder",
+      "reminderFree": "The payment reminder is always free of charge",
+      "daysAfterDue": "Days after due date",
+      "deadlineDays": "New payment deadline (days)",
+      "minAmount": "Minimum amount",
+      "postage": "Postage for private customers (optional)",
+      "privateFee": "Fee for private customers",
+      "agbNotice": "A consumer fee is only allowed if it is agreed in your terms and conditions (AGB).",
+      "agbConfirm": "Our terms include this agreement",
+      "textDe": "Letter text (German)",
+      "textEn": "Letter text (English)",
+      "companies": "Companies",
+      "b2bFlatFee": "€40 flat fee (§ 458 UGB), once per invoice"
+    }
   }
 }

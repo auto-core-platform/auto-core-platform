@@ -82,6 +82,7 @@ export type ErasureBlockerPrismaClient = Pick<
   | 'legacyDocument'
   | 'vehicle'
   | 'vehicleDeposit'
+  | 'customerAdvance'
   | 'workshopOrder'
   | 'salesOrder'
   | 'vehicleSale'
@@ -192,6 +193,30 @@ async function checkLegacyOpenItemBlockers(
       legacy: true,
     };
   });
+}
+
+/** AUT-2925: credit without an invoice is still owed to the customer. */
+async function checkCustomerAdvanceBlockers(
+  client: ErasureBlockerPrismaClient,
+  tenantId: string,
+  customerId: string,
+): Promise<ErasureBlockerItem[]> {
+  const open = await client.customerAdvance.findMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      reversed_at: null,
+      remaining_amount: { gt: new Prisma.Decimal(0) },
+    },
+    select: { id: true, remaining_amount: true },
+  });
+  return open.map((advance) => ({
+    category: 'OPEN_CREDIT',
+    id: advance.id,
+    reference: advance.id,
+    amount: advance.remaining_amount.toFixed(2),
+    currency: TOTAL_CURRENCY,
+  }));
 }
 
 async function checkVehicleDepositBlockers(
@@ -530,6 +555,7 @@ export const ERASURE_BLOCKER_CHECKS: readonly ErasureBlockerCheck[] = [
   checkInvoiceAndCreditBlockers,
   checkLegacyOpenItemBlockers,
   checkVehicleDepositBlockers,
+  checkCustomerAdvanceBlockers,
   checkWorkshopOrderBlockers,
   checkSalesOrderBlockers,
   checkVehicleSaleBlockers,

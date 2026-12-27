@@ -121,6 +121,7 @@ function buildService(createImpl: Fn = async () => existingRow) {
     accountingExport: {
       create: jest.fn<Fn>(createImpl),
       aggregate: jest.fn<Fn>(async () => ({ _max: { file_sequence: 1 } })),
+      findMany: jest.fn<Fn>(async () => []),
     },
     $queryRaw: jest.fn<Fn>(async () => []),
     auditLog: { create: jest.fn<Fn>(async () => ({})) },
