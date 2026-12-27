@@ -7,26 +7,53 @@ const TEXT_ENTRY_SELECTOR =
 
 const heightOf = (selector: string) => Math.round(document.querySelector(selector)?.getBoundingClientRect().height ?? 0)
 
-/** True while any anchor (header actions, plate) is not fully visible between the shell header and the bottom nav. */
+/** Reports whether any anchor is not fully visible between the shell header and the bottom nav. */
+function observeAnchors(anchors: NodeListOf<Element>, onChange: (outOfView: boolean) => void) {
+  const hidden = new Set<Element>()
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.intersectionRatio < 0.99) hidden.add(entry.target)
+        else hidden.delete(entry.target)
+      }
+      onChange(hidden.size > 0)
+    },
+    { rootMargin: `-${heightOf('header')}px 0px -${heightOf('[data-phone-nav]')}px 0px`, threshold: [0, 0.99] },
+  )
+  anchors.forEach((anchor) => observer.observe(anchor))
+  return observer
+}
+
+/** Calls `onResize` when the shell header changes its height, e.g. when the offline notice appears. */
+function watchHeaderHeight(onResize: () => void) {
+  const header = document.querySelector('header')
+  if (!header || typeof ResizeObserver === 'undefined') return () => {}
+  let height = heightOf('header')
+  const observer = new ResizeObserver(() => {
+    if (heightOf('header') === height) return
+    height = heightOf('header')
+    onResize()
+  })
+  observer.observe(header)
+  return () => observer.disconnect()
+}
+
+/** True while any anchor (header actions, plate) is scrolled out of view. */
 function useAnchorOutOfView(layoutKey: string) {
   const [outOfView, setOutOfView] = useState(false)
 
   useEffect(() => {
     const anchors = document.querySelectorAll(ANCHOR_SELECTOR)
     if (anchors.length === 0 || typeof IntersectionObserver === 'undefined') return undefined
-    const hidden = new Set<Element>()
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.intersectionRatio < 0.99) hidden.add(entry.target)
-          else hidden.delete(entry.target)
-        }
-        setOutOfView(hidden.size > 0)
-      },
-      { rootMargin: `-${heightOf('header')}px 0px -${heightOf('[data-phone-nav]')}px 0px`, threshold: [0, 0.99] },
-    )
-    anchors.forEach((anchor) => observer.observe(anchor))
-    return () => observer.disconnect()
+    let observer = observeAnchors(anchors, setOutOfView)
+    const unwatchHeader = watchHeaderHeight(() => {
+      observer.disconnect()
+      observer = observeAnchors(anchors, setOutOfView)
+    })
+    return () => {
+      unwatchHeader()
+      observer.disconnect()
+    }
   }, [layoutKey])
 
   return outOfView

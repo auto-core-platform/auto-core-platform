@@ -10,6 +10,8 @@ import { useTaskBarVisible } from '../hooks/useTaskBarVisible'
 import { formatLaborActual, formatLaborHours, isLaborMinutesDisplay, laborTotalKey, plannedLaborHours } from '../labor-time'
 import type { TaskHeaderActionHandlers, TaskHeaderActionState } from '../task-capabilities'
 
+type LiveLabor = ReturnType<typeof useLiveLaborMinutes>
+
 type TaskStickyBarProps = {
   task: MechanicTaskDetail
   isDone: boolean
@@ -23,10 +25,12 @@ const BAR_HEIGHT = '4rem'
 /** AUT-3211: plate, title, time and the main action stay on screen once the page header is scrolled away. */
 export function TaskStickyBar(props: TaskStickyBarProps) {
   const visible = useTaskBarVisible(`${props.task.taskId}:${props.isDone}`)
-  return visible ? <TaskStickyBarContent {...props} /> : null
+  // Read here, not in the content: the clock starts with the task data, not when the bar appears.
+  const labor = useLiveLaborMinutes(props.task)
+  return visible ? <TaskStickyBarContent {...props} labor={labor} /> : null
 }
 
-function TaskStickyBarContent({ task, isDone, actionState, actionHandlers }: TaskStickyBarProps) {
+function TaskStickyBarContent({ task, isDone, actionState, actionHandlers, labor }: TaskStickyBarProps & { labor: LiveLabor }) {
   const { t } = useTranslation('workshop')
 
   const vehicleName = task.vehicle.plate || formatVehicleLabel(task.vehicle)
@@ -48,7 +52,7 @@ function TaskStickyBarContent({ task, isDone, actionState, actionHandlers }: Tas
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{vehicleName}</p>
           <p className="truncate text-xs">{task.taskTitle}</p>
-          <StickyBarTime task={task} />
+          <StickyBarTime task={task} labor={labor} />
         </div>
         {isDone ? null : <StickyBarActions vehicle={vehicleName} state={actionState} handlers={actionHandlers} />}
       </div>
@@ -56,9 +60,9 @@ function TaskStickyBarContent({ task, isDone, actionState, actionHandlers }: Tas
   )
 }
 
-function StickyBarTime({ task }: { task: MechanicTaskDetail }) {
+function StickyBarTime({ task, labor }: { task: MechanicTaskDetail; labor: LiveLabor }) {
   const { t, i18n } = useTranslation('workshop')
-  const { running, minutes } = useLiveLaborMinutes(task)
+  const { running, minutes } = labor
   if (!running && minutes === 0) return null
 
   const plannedHours = plannedLaborHours(task.lineItems)

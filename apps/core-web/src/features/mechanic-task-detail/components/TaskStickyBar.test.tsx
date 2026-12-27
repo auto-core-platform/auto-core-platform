@@ -10,14 +10,27 @@ registerGermanUiForTests()
 
 const header = deWorkshop.mechanic.taskDetail.header
 let report: (ratio: number) => void = () => {}
+let resizeHeader: () => void = () => {}
+let rootMargin: string | undefined
 
 beforeEach(() => {
   vi.stubGlobal(
     'IntersectionObserver',
     class {
-      constructor(callback: IntersectionObserverCallback) {
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        rootMargin = options?.rootMargin
         report = (ratio) =>
           act(() => callback([{ target: document.body, intersectionRatio: ratio } as unknown as IntersectionObserverEntry], this as never))
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resizeHeader = () => act(() => callback())
       }
       observe() {}
       disconnect() {}
@@ -27,6 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -51,14 +65,14 @@ const running: TaskHeaderActionState = {
   completePending: false,
 }
 
-function renderBar(state: Partial<TaskHeaderActionState> = {}, isDone = false) {
+function renderBar(state: Partial<TaskHeaderActionState> = {}, isDone = false, shown: MechanicTaskDetail = task) {
   const handlers = { onStart: vi.fn(), onOpenPause: vi.fn(), onComplete: vi.fn() }
   render(
     <>
       <div data-task-bar-anchor="" />
       <textarea aria-label="notes" />
       <button type="button">other</button>
-      <TaskStickyBar task={task} isDone={isDone} actionState={{ ...running, ...state }} actionHandlers={handlers} />
+      <TaskStickyBar task={shown} isDone={isDone} actionState={{ ...running, ...state }} actionHandlers={handlers} />
     </>,
   )
   return handlers
@@ -121,7 +135,6 @@ describe('TaskStickyBar (AUT-3211)', () => {
       vi.runAllTimers()
     })
     expect(bar()).not.toBeNull()
-    vi.useRealTimers()
   })
 
   it('stays away until the press on a button that takes the focus from a field is released', () => {
@@ -155,6 +168,34 @@ describe('TaskStickyBar (AUT-3211)', () => {
     expect(bar()).toBeNull()
     act(() => void vi.runAllTimers())
     expect(bar()).not.toBeNull()
-    vi.useRealTimers()
+  })
+
+  it('counts a running labor entry from the load of the task, not from when the bar appears', () => {
+    vi.useFakeTimers()
+    renderBar({}, false, { ...task, hasOpenLaborEntry: true, laborStartedAt: new Date().toISOString() })
+    report(1)
+    act(() => void vi.advanceTimersByTime(30 * 60_000))
+    report(0)
+    expect(bar()).toHaveTextContent('1,1')
+
+    const notes = screen.getByRole('textbox', { name: 'notes' })
+    act(() => notes.focus())
+    act(() => {
+      notes.blur()
+      vi.runOnlyPendingTimers()
+    })
+    expect(bar()).toHaveTextContent('1,1')
+  })
+
+  it('watches from below the shell header again once that grows (offline notice)', () => {
+    const shell = document.body.appendChild(document.createElement('header'))
+    let height = 69
+    shell.getBoundingClientRect = () => ({ height }) as DOMRect
+    renderBar()
+    expect(rootMargin).toBe('-69px 0px -0px 0px')
+    height = 120
+    resizeHeader()
+    expect(rootMargin).toBe('-120px 0px -0px 0px')
+    shell.remove()
   })
 })
