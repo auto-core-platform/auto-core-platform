@@ -93,6 +93,7 @@ import {
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
 } from './online-booking.constants.js';
+import { appointmentWorkMinutes } from '../workshop/workshop-planner.slot-data.js';
 import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 type HeldRequest = WorkshopBookingRequest & {
@@ -469,10 +470,7 @@ export class OnlineBookingDecisionService {
       siteId,
       held.map((row) => row.plate_normalized),
     );
-    const timeZone =
-      openOrders.size > 0
-        ? await resolveSiteTimeZone(this.prisma, tenantId, siteId)
-        : '';
+    const calendar = await this.loadCalendar(tenantId, siteId);
     return {
       items: held.map((row, index) => ({
         customerStatus: statuses[index].customerStatus,
@@ -488,17 +486,32 @@ export class OnlineBookingDecisionService {
         bayName: row.bay?.name ?? null,
         slotStartAt: row.scheduled_start_at.toISOString(),
         slotEndAt: row.scheduled_end_at.toISOString(),
+        workMinutes: appointmentWorkMinutes(
+          { start: row.scheduled_start_at, end: row.scheduled_end_at },
+          calendar,
+        ),
         holdExpiresAt: (
           row.hold_expires_at ?? row.scheduled_start_at
         ).toISOString(),
         openOrder: toOpenOrder(
           openOrders.get(row.plate_normalized),
           { start: row.scheduled_start_at, end: row.scheduled_end_at },
-          timeZone,
+          calendar.timeZone,
           now,
         ),
       })),
     };
+  }
+
+  /** Time zone, opening hours and holidays of the site, loaded once for the whole list. */
+  private async loadCalendar(tenantId: string, siteId: string) {
+    const where = { tenant_id: tenantId, site_id: siteId };
+    const [timeZone, openingHours, holidays] = await Promise.all([
+      resolveSiteTimeZone(this.prisma, tenantId, siteId),
+      this.prisma.workshopOpeningHour.findMany({ where }),
+      this.prisma.workshopHoliday.findMany({ where }),
+    ]);
+    return { timeZone, openingHours, holidays };
   }
 
   /** Live orders per requested plate at this site, earliest first, so staff see them before they decide. */

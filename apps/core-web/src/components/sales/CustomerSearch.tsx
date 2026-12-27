@@ -36,6 +36,8 @@ interface CustomerSearchProps {
     labelledBy?: string
     /** Takes the focus when it mounts and marks itself as the dialog's initial focus target (AUT-1163). */
     initialFocus?: boolean
+    /** Called when the list closes after a choice; true if the caller moved the focus, else it returns to the button. */
+    onSelectedFocus?: (customer: Customer) => boolean
     /**
      * Offers "create customer" below the hits (needs `customer.create`); the new customer is picked. Passed in so that
      * only the pages that offer it load the customer dialog: imported here, it grows the startup bundle (AUT-1025).
@@ -116,7 +118,8 @@ function QuickCreateSlot({ dialog: Dialog, ...props }: QuickCreateCustomerProps 
   return Dialog ? <Dialog {...props} /> : null
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false, quickCreate: QuickCreate }: CustomerSearchProps) {
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false, quickCreate: QuickCreate, onSelectedFocus }: CustomerSearchProps) {
+  const chosenRef = React.useRef<Customer | null>(null)
   const { t } = useTranslation('customers')
   const buttonId = React.useId()
   const triggerRef = React.useRef<HTMLButtonElement>(null)
@@ -173,6 +176,11 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
           input.focus()
           input.setSelectionRange(input.value.length, input.value.length)
         }}
+        onCloseAutoFocus={(event) => {
+          const chosen = chosenRef.current
+          chosenRef.current = null
+          if (chosen && onSelectedFocus?.(chosen)) event.preventDefault()
+        }}
       >
         <Command shouldFilter={false} {...firstHit}>
           <CommandInput placeholder={t('search.searchPlaceholder')} value={search} onValueChange={setSearch} />
@@ -186,6 +194,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
                   customer={customer}
                   selected={value?.id === customer.id}
                   onSelect={() => {
+                    chosenRef.current = customer
                     onChange(customer)
                     changeOpen(false)
                   }}

@@ -822,4 +822,31 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       expect(res.body.code).toBe('ONLINE_BOOKING_DAY_FULL');
     });
   });
+
+  it('AUT-3440: WHEN 5 hours are held at 08:00 with a 12-13 break THEN the hold ends at 14:00', async () => {
+    const long = await prisma.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Five hours',
+        default_duration_minutes: 300,
+        is_online_bookable: true,
+      },
+    });
+    await prisma.workshopOpeningHour.updateMany({
+      where: { tenant_id: tenantId, site_id: siteId, is_closed: false },
+      data: { break_start: '12:00', break_end: '13:00' },
+    });
+    // Five hours are more than the default online share of one bay's day.
+    await prisma.workshopOnlineBookingSettings.updateMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+      data: { online_share_percent: 100 },
+    });
+    const slot = slotAt(20, 8);
+    expect(await freeSlotStarts(slot, 300)).toContain(slot.getTime());
+
+    const id = await pendingRequest('long@example.com', 'W 901 AA', long.id);
+    const res = await verify(id, slot).expect(200);
+
+    expect(res.body.slotEndAt).toBe(slotAt(20, 14).toISOString());
+  });
 });

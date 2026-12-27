@@ -59,6 +59,10 @@ Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
 The **Picked** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
 
+## Partial delivery
+
+When a part is missing, the **Parts missing** notice offers **Invoice in-stock only** as long as at least one part is in stock. After you confirm, the order keeps only the quantities in stock (plus labor and free-text lines) and gets an invoice draft for them. The rest moves to a confirmed **follow-up order** with the same price and discount. The two orders link to each other (**Partial delivery** card); supplier orders for the missing parts move with them. If the down payment exceeds what is in stock, the order is not split.
+
 ## Printing documents
 
 On the order, **Print** (also in Ctrl+K) offers three PDFs:

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -6,11 +7,19 @@ import { salesHoldText } from './sales-order-hold-text'
 import { missingQuantity, useOpenSalesOrderStock } from './sales-order-stock'
 
 /** Names every part the order cannot cover, next to "confirm" and "create invoice". Gone once the order is invoiced or cancelled. */
-export function SalesOrderShortageAlert({ order }: { order: SalesOrder }) {
+export function SalesOrderShortageAlert({
+  order,
+  action,
+}: {
+  order: SalesOrder
+  /** Shown while at least one part of the order is in stock. */
+  action?: ReactNode
+}) {
   const { t, i18n } = useTranslation('sales')
   const stocks = useOpenSalesOrderStock(order)
   const short = [...stocks].filter(([, stock]) => missingQuantity(stock) > 0)
   if (short.length === 0) return null
+  const anyInStock = [...stocks.values()].some((stock) => stock.available > 0)
 
   const partName = (catalogItemId: string) => {
     const line = order.items.find((item) => item.catalog_item_id === catalogItemId)
@@ -37,6 +46,7 @@ export function SalesOrderShortageAlert({ order }: { order: SalesOrder }) {
             </li>
           ))}
         </ul>
+        {anyInStock && action}
       </AlertDescription>
     </Alert>
   )

@@ -16665,6 +16665,47 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/create-partial-invoice": {
+      "post": {
+        "operationId": "SalesOrderController_createPartialInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSalesOrderInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Draft an invoice for what is in stock; the rest moves to a follow-up order",
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
     "/api/sales-orders/{id}/document/{kind}": {
       "get": {
         "operationId": "SalesOrderDocumentController_document",
@@ -76138,6 +76179,21 @@
           "status"
         ]
       },
+      "SalesOrderLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "order_number"
+        ]
+      },
       "SalesOrderResponseDto": {
         "type": "object",
         "properties": {
@@ -76237,6 +76293,23 @@
                 "$ref": "#/components/schemas/SalesOrderInvoiceSummaryDto"
               }
             ]
+          },
+          "follow_up_of": {
+            "nullable": true,
+            "description": "The order this follow-up order took its quantities from.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesOrderLinkDto"
+              }
+            ]
+          },
+          "follow_ups": {
+            "description": "Follow-up orders with the quantities not delivered here.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesOrderLinkDto"
+            }
           },
           "createdAt": {
             "format": "date-time",
@@ -77967,7 +78040,12 @@
             "description": "Bookings that could not be re-charged"
           },
           "imported": {
-            "type": "number"
+            "type": "number",
+            "description": "Newly added public holidays"
+          },
+          "removed": {
+            "type": "number",
+            "description": "Future imported holidays of another country or region"
           },
           "skipped": {
             "type": "number"
@@ -77984,6 +78062,7 @@
           "refundedMinutes",
           "skippedLeaves",
           "imported",
+          "removed",
           "skipped",
           "yearFrom",
           "yearTo"
@@ -120710,6 +120789,10 @@
           "slotEndAt": {
             "type": "string"
           },
+          "workMinutes": {
+            "type": "number",
+            "description": "Work length of the reserved window in minutes, without the break it runs over."
+          },
           "holdExpiresAt": {
             "type": "string"
           },
@@ -120752,6 +120835,7 @@
           "bayName",
           "slotStartAt",
           "slotEndAt",
+          "workMinutes",
           "holdExpiresAt",
           "customerStatus",
           "vehicleStatus",

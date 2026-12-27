@@ -59,6 +59,10 @@ Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 
 Die Spalte **Kommissioniert** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
 
+## Teillieferung
+
+Fehlt ein Teil, bietet der Hinweis **Teile fehlen** **Nur Vorhandenes verrechnen** an, solange mindestens ein Teil lagernd ist. Nach der Bestätigung bleiben auf dem Auftrag nur die lagernden Mengen (samt Arbeit und freien Positionen) und es entsteht der Rechnungsentwurf dafür. Der Rest kommt mit gleichem Preis und Rabatt in einen bestätigten **Folgeauftrag**. Beide Aufträge verlinken aufeinander (Karte **Teillieferung**); offene Lieferantenbestellungen für fehlende Teile wandern mit. Ist die Anzahlung höher als der lagernde Teil, wird nicht geteilt.
+
 ## Belege drucken
 
 Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
