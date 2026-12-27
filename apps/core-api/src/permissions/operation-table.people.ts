@@ -242,6 +242,12 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     ['employee_identity', 'own_record'],
   ),
   'HrController.createEmployeeLeave': op('hr.leave.create', ADMINS, 'tenant'),
+  'HrController.createSickInterruption': op(
+    'hr.leave.create',
+    ADMINS,
+    'tenant',
+  ),
+  'HrController.undoSickInterruption': op('hr.leave.create', ADMINS, 'tenant'),
   'HrController.cancelLeave': op(
     'hr.leave.cancel',
     BACK_OFFICE_TECH,
@@ -288,6 +294,33 @@ export const PEOPLE_OPERATIONS: OperationTable = {
     'hr.leave_balance.update',
     ADMINS,
     'tenant',
+  ),
+  'HrLeaveYearEndController.getLeaveYearEnd': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+  ),
+  'HrLeaveYearEndController.applyLeaveCarryover': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+  ),
+  'HrLeaveYearEndController.sendLeaveReminder': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+  ),
+  'HrLeaveYearEndController.forfeitLeave': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'HrLeaveYearEndController.revertLeaveForfeiture': op(
+    'hr.leave_balance.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
   ),
   'HrController.getWorkSchedule': op('hr.schedule.read', ADMINS, 'site'),
   'HrController.createWorkSchedule': op('hr.schedule.create', ADMINS, 'site'),

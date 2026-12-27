@@ -187,8 +187,8 @@ describe('Dunning proposal (e2e)', () => {
     await propose().expect(200);
   });
 
-  it('allows Owner/Admin only (403 for ACCOUNTING and SALES, 404 for unknown entity)', async () => {
-    await propose({}, accounting).expect(403);
+  it('allows Owner/Admin/Accounting (403 for SALES, 404 for unknown entity)', async () => {
+    await propose({}, accounting).expect(200);
     await propose({}, sales).expect(403);
     await propose({ legalEntityId: randomUUID() }).expect(404);
     await propose({ legalEntityId: 'nope' }).expect(400);

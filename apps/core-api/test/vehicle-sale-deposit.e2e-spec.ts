@@ -421,14 +421,21 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
         (item) => item.id,
       );
     };
-    const payBack = (bearer: string) =>
+    const payBack = (bearer: string, body: object = { method: 'CASH' }) =>
       http()
         .post(`/api/finance/receivables/deposits/${kept.id}/pay-back`)
-        .set('Authorization', bearer);
+        .set('Authorization', bearer)
+        .send(body);
     expect(await blockerIds()).toContain(kept.id);
 
     await payBack(sales).expect(403);
+    // AUT-4688: how the money goes back is required and stored.
+    await payBack(accounting, {}).expect(400);
+    await payBack(accounting, { method: 'CARD' }).expect(400);
     await payBack(accounting).expect(204);
+    expect(
+      await prisma.vehicleDeposit.findFirstOrThrow({ where: { id: kept.id } }),
+    ).toMatchObject({ status: 'PAID_BACK', paid_back_method: 'CASH' });
     await payBack(accounting).expect(409);
 
     expect(await blockerIds()).not.toContain(kept.id);
@@ -460,6 +467,87 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
       method: 'CASH',
       status: 'SETTLED_EXTERNAL',
       external_receipt_number: 'BON-1',
+    });
+  });
+
+  /** Runs with the site's company in the given fiscal mode, then restores it. */
+  async function inFiscalMode(
+    mode: 'REQUIRED_ACP_TSE' | 'REQUIRED_EXTERNAL_KASSE',
+    run: () => Promise<void>,
+  ) {
+    const site = await prisma.site.findFirstOrThrow({
+      where: { id: await resolveTestMainSiteId(basePrisma, tenantId) },
+      include: { legal_entity: true },
+    });
+    const setMode = (rksv_mode: typeof site.legal_entity.rksv_mode) =>
+      prisma.legalEntity.update({
+        where: { id: site.legal_entity_id },
+        data: { rksv_mode },
+      });
+    await setMode(mode);
+    try {
+      await run();
+    } finally {
+      await setMode(site.legal_entity.rksv_mode);
+    }
+  }
+
+  it('AUT-4688: an ACP register site refuses cash and card and takes a bank transfer up to the invoice', async () => {
+    const vehicleId = await stockVehicle();
+
+    await inFiscalMode('REQUIRED_ACP_TSE', async () => {
+      for (const method of ['CASH', 'CARD']) {
+        const refused = await patch(vehicleId, {
+          reserved_for_customer_id: buyerId,
+          reservation_deposit: 2000,
+          reservation_deposit_method: method,
+          reservation_deposit_receipt_number: 'BON-2',
+        }).expect(422);
+        expect(refused.body.code).toBe(
+          'RESERVATION_DEPOSIT_REGISTER_UNSUPPORTED',
+        );
+      }
+      const vehicle = await prisma.vehicle.findFirstOrThrow({
+        where: { id: vehicleId },
+      });
+      expect(vehicle.reserved_for_customer_id).toBeNull();
+
+      const reserved = await reserve(vehicleId);
+      expect(reserved.body.reservation_deposit_acp_register).toBe(true);
+    });
+
+    const finalized = await sell(vehicleId);
+    expect(finalized.status).toBe(201);
+    expect(
+      (await openItem(finalized.body.invoice.id as string))?.outstanding,
+    ).toBe('6700.00');
+  });
+
+  it('AUT-4688: a stored cash deposit stays and is marked as outside the register', async () => {
+    const vehicleId = await stockVehicle();
+    await inFiscalMode('REQUIRED_EXTERNAL_KASSE', async () => {
+      const noReceipt = await patch(vehicleId, {
+        reserved_for_customer_id: buyerId,
+        reservation_deposit: 300,
+        reservation_deposit_method: 'CASH',
+      }).expect(422);
+      expect(noReceipt.body.code).toBe('RESERVATION_DEPOSIT_RECEIPT_REQUIRED');
+      await reserve(vehicleId, {
+        reservation_deposit_method: 'CASH',
+        reservation_deposit_receipt_number: 'BON-3',
+      });
+    });
+
+    await inFiscalMode('REQUIRED_ACP_TSE', async () => {
+      const resaved = await patchAsSeen(vehicleId, {
+        reserved_for_customer_id: buyerId,
+        reservation_deposit: 300,
+        reservation_note: 'still reserved',
+      });
+      expect(resaved.status).toBe(200);
+      expect(
+        (await deposits()).find((d) => d.vehicleId === vehicleId),
+      ).toMatchObject({ method: 'CASH', outsideRegister: true });
     });
   });
 
@@ -507,14 +595,26 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
     expect(refused.status).toBe(422);
     expect(refused.body.code).toBe('RESERVATION_DEPOSIT_RESOLUTION_REQUIRED');
 
+    const noWay = await release(vehicleId, {
+      reservation_deposit_resolution: 'PAID_BACK',
+    });
+    expect(noWay.status).toBe(422);
+    expect(noWay.body.code).toBe(
+      'RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED',
+    );
+
     const lifted = await release(vehicleId, {
       reservation_deposit_resolution: 'PAID_BACK',
+      reservation_deposit_payback_method: 'BANK_TRANSFER',
     });
     expect(lifted.status).toBe(200);
     const paidBack = await prisma.vehicleDeposit.findFirstOrThrow({
       where: { vehicle_id: vehicleId },
     });
-    expect(paidBack).toMatchObject({ status: 'PAID_BACK' });
+    expect(paidBack).toMatchObject({
+      status: 'PAID_BACK',
+      paid_back_method: 'BANK_TRANSFER',
+    });
     expect(paidBack.resolved_at).not.toBeNull();
     expect(paidBack.resolved_by_user_id).not.toBeNull();
     expect((await deposits()).some((d) => d.vehicleId === vehicleId)).toBe(

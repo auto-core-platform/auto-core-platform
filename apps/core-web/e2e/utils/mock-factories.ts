@@ -1138,6 +1138,9 @@ export const createMockAccountingExportRun = (
     createdByUserId: string | null;
     createdByName: string | null;
     profileCode: string | null;
+    withdrawnAt: string | null;
+    withdrawnReason: string | null;
+    withdrawnByName: string | null;
   }> = {},
 ) => ({
   id: 'export-run-1',
@@ -1152,6 +1155,9 @@ export const createMockAccountingExportRun = (
   leftOutCount: 0,
   leftOutGross: '0.00',
   createdAt: '2026-09-21T12:00:00.000Z',
+  withdrawnAt: null,
+  withdrawnReason: null,
+  withdrawnByName: null,
   createdByUserId: 'user-admin-1',
   createdByName: 'Ada Admin',
   profileCode: 'ACP-DATEV-DE-EUR-1',

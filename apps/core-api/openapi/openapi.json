@@ -10691,6 +10691,49 @@
         ]
       }
     },
+    "/api/finance/dunning/approvals/{approvalId}/undo": {
+      "post": {
+        "operationId": "DunningApprovalController_undo",
+        "parameters": [
+          {
+            "name": "approvalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelDunningNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DunningNoticeRecordDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/dunning/notices": {
       "get": {
         "operationId": "DunningNoticeStatusController_history",
@@ -10699,6 +10742,7 @@
             "name": "customerId",
             "required": false,
             "in": "query",
+            "description": "Without customerId, invoiceId or recent=true: 400.",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -10711,6 +10755,18 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "recent",
+            "required": false,
+            "in": "query",
+            "description": "Latest notices of all customers (work list of the page).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           }
         ],
@@ -10942,6 +10998,26 @@
             }
           },
           {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -11112,6 +11188,26 @@
             }
           },
           {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -11257,6 +11353,26 @@
             "schema": {
               "example": "2026-12-31",
               "type": "string"
+            }
+          },
+          {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
             }
           },
           {
@@ -11412,6 +11528,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayBackVehicleDepositDto"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": ""
@@ -11480,6 +11606,26 @@
             "schema": {
               "example": "2026-12-31",
               "type": "string"
+            }
+          },
+          {
+            "name": "dunningBlocked",
+            "required": false,
+            "in": "query",
+            "description": "Only blocked invoices; ignored while dunning is off.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "dunningLevel",
+            "required": false,
+            "in": "query",
+            "description": "Dunning level; ignored while dunning is off.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 5,
+              "type": "number"
             }
           },
           {
@@ -11987,6 +12133,46 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingExportDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "AccountingExport"
+        ]
+      }
+    },
+    "/api/finance/accounting-exports/{id}/withdraw": {
+      "post": {
+        "operationId": "AccountingExportController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawAccountingExportDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -14353,6 +14539,34 @@
       }
     },
     "/api/dunning/customers/{customerId}/block": {
+      "get": {
+        "operationId": "DunningBlockController_getCustomerBlock",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      },
       "put": {
         "operationId": "DunningBlockController_setCustomerBlock",
         "parameters": [
@@ -14421,6 +14635,34 @@
       }
     },
     "/api/dunning/invoices/{invoiceId}/block": {
+      "get": {
+        "operationId": "DunningBlockController_getInvoiceBlock",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningBlockStateDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "dunning"
+        ]
+      },
       "put": {
         "operationId": "DunningBlockController_setInvoiceBlock",
         "parameters": [
@@ -26023,6 +26265,76 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/fee-costs": {
+      "get": {
+        "operationId": "StockPrepFeeCostController_list",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPrepFeeCostListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Fee lines of a preparation order without a cost",
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "put": {
+        "operationId": "StockPrepFeeCostController_save",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStockPrepFeeCostsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPrepFeeCostListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Enter the cost of preparation fee lines",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
       "post": {
         "operationId": "Autoscout24DmsPushController_push",
@@ -35515,6 +35827,63 @@
         ]
       }
     },
+    "/api/hr/leave/sick-interruption": {
+      "post": {
+        "operationId": "HrController_createSickInterruption",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SickInterruptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SickInterruptionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Book sick leave during booked vacation in one step (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/sick-interruption/undo": {
+      "post": {
+        "operationId": "HrController_undoSickInterruption",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SickInterruptionUndoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Undo a sick interruption (OWNER/ADMIN only)",
+        "tags": [
+          "HR"
+        ]
+      }
+    },
     "/api/hr/leave/settings": {
       "get": {
         "operationId": "HrController_getLeaveSettings",
@@ -36372,6 +36741,152 @@
         "summary": "Own working time hints and week totals",
         "tags": [
           "HR"
+        ]
+      }
+    },
+    "/api/hr/leave/year-end": {
+      "get": {
+        "operationId": "HrLeaveYearEndController_getLeaveYearEnd",
+        "parameters": [
+          {
+            "name": "fromYear",
+            "required": false,
+            "in": "query",
+            "description": "Year to carry over from",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveYearEndResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Year-end overview: rest, carry-over state, expiry hints (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
+    "/api/hr/leave/year-end/carryover": {
+      "post": {
+        "operationId": "HrLeaveYearEndController_applyLeaveCarryover",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyLeaveCarryoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveYearEndResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Carry over the open leave of several employees (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
+    "/api/hr/leave/year-end/{employeeId}/reminder": {
+      "post": {
+        "operationId": "HrLeaveYearEndController_sendLeaveReminder",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Ask an employee to use up leave (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
+    "/api/hr/leave/year-end/{employeeId}/forfeit": {
+      "post": {
+        "operationId": "HrLeaveYearEndController_forfeitLeave",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLeaveForfeitureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Strike carried leave with a reason (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
+        ]
+      }
+    },
+    "/api/hr/leave/forfeitures/{id}/revert": {
+      "post": {
+        "operationId": "HrLeaveYearEndController_revertLeaveForfeiture",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Undo a strike (OWNER/ADMIN only)",
+        "tags": [
+          "hr"
         ]
       }
     },
@@ -43438,6 +43953,37 @@
         ]
       }
     },
+    "/api/sites/{siteId}/cash-registers/tax-report": {
+      "get": {
+        "operationId": "CashRegisterController_getTseTaxReport",
+        "parameters": [
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TseTaxReportDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Germany: data for the notification of TSE and registers to the tax office (OWNER/ADMIN)",
+        "tags": [
+          "cash-registers"
+        ]
+      }
+    },
     "/api/sites/{siteId}/cash-registers/{registerId}/setup": {
       "post": {
         "operationId": "CashRegisterController_setUpCashRegister",
@@ -43471,7 +44017,7 @@
             }
           }
         },
-        "summary": "Austria: set up the register at the provider and check the start receipt; safe to repeat (OWNER/ADMIN)",
+        "summary": "Set up the register at the signing provider (Austria: with the start receipt check; Germany: TSE and client); safe to repeat (OWNER/ADMIN)",
         "tags": [
           "cash-registers"
         ]
@@ -43510,7 +44056,7 @@
             }
           }
         },
-        "summary": "Austria: take a register out of use for good (OWNER/ADMIN)",
+        "summary": "Take a register out of use for good; safe to repeat (OWNER/ADMIN)",
         "tags": [
           "cash-registers"
         ]
@@ -65283,6 +65829,18 @@
           "dropped"
         ]
       },
+      "CancelDunningNoticeDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "DunningNoticeRecordDto": {
         "type": "object",
         "properties": {
@@ -65335,6 +65893,10 @@
               "$ref": "#/components/schemas/DunningNoticePositionDto"
             }
           },
+          "customerName": {
+            "type": "string",
+            "description": "As printed on the letter."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -65381,6 +65943,7 @@
           "fee",
           "total",
           "positions",
+          "customerName",
           "status",
           "sentAt",
           "sentChannel",
@@ -65403,18 +65966,6 @@
         },
         "required": [
           "channel"
-        ]
-      },
-      "CancelDunningNoticeDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 500
-          }
-        },
-        "required": [
-          "reason"
         ]
       },
       "DunningNoticePdfDto": {
@@ -65561,6 +66112,14 @@
             "type": "string",
             "example": "82.00",
             "description": "Customer credit of this invoice (paid beyond gross minus credit notes); 0.00 when none. Such a row is not an open item."
+          },
+          "dunningLevel": {
+            "type": "number",
+            "description": "Level of the last sent notice (0 = none); only while dunning is on."
+          },
+          "dunningBlocked": {
+            "type": "boolean",
+            "description": "Invoice or customer block is active; only while dunning is on."
           }
         },
         "required": [
@@ -65941,6 +66500,10 @@
               "PAID_BACK",
               "CUSTOMER_CREDIT"
             ]
+          },
+          "outsideRegister": {
+            "type": "boolean",
+            "description": "AUT-4688: cash or card money at a site whose register is ACP; it is in no register."
           }
         },
         "required": [
@@ -65953,7 +66516,8 @@
           "method",
           "receivedOn",
           "receivedByName",
-          "status"
+          "status",
+          "outsideRegister"
         ]
       },
       "OpenVehicleDepositsDto": {
@@ -65968,6 +66532,21 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "PayBackVehicleDepositDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH"
+            ]
+          }
+        },
+        "required": [
+          "method"
         ]
       },
       "DashboardRevenuePeriodDto": {
@@ -66819,6 +67398,23 @@
                 "$ref": "#/components/schemas/AccountingExportChangesDto"
               }
             ]
+          },
+          "withdrawnAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set when the run was taken back."
+          },
+          "withdrawnReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_IMPORTED",
+              "DELETED_AT_TAX_ADVISER"
+            ]
+          },
+          "withdrawnByName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -66837,7 +67433,10 @@
           "createdByUserId",
           "createdByName",
           "profileCode",
-          "changesSinceRun"
+          "changesSinceRun",
+          "withdrawnAt",
+          "withdrawnReason",
+          "withdrawnByName"
         ]
       },
       "AccountingExportRunDocumentDto": {
@@ -66951,6 +67550,23 @@
               }
             ]
           },
+          "withdrawnAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Set when the run was taken back."
+          },
+          "withdrawnReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "NOT_IMPORTED",
+              "DELETED_AT_TAX_ADVISER"
+            ]
+          },
+          "withdrawnByName": {
+            "type": "string",
+            "nullable": true
+          },
           "profileSnapshot": {
             "type": "object"
           },
@@ -66998,12 +67614,30 @@
           "createdByName",
           "profileCode",
           "changesSinceRun",
+          "withdrawnAt",
+          "withdrawnReason",
+          "withdrawnByName",
           "profileSnapshot",
           "documentManifest",
           "documents",
           "grossTotal",
           "leftOutDocuments",
           "siteIds"
+        ]
+      },
+      "WithdrawAccountingExportDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NOT_IMPORTED",
+              "DELETED_AT_TAX_ADVISER"
+            ]
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "AccountingExportDraftCountsDto": {
@@ -70166,23 +70800,6 @@
           "OTHER"
         ]
       },
-      "SetDunningBlockDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/DunningBlockReason"
-              }
-            ]
-          },
-          "blockUntil": {
-            "type": "object",
-            "description": "Block ends after this calendar day (YYYY-MM-DD).",
-            "nullable": true
-          }
-        }
-      },
       "DunningBlockStateDto": {
         "type": "object",
         "properties": {
@@ -70198,7 +70815,7 @@
             ]
           },
           "blockUntil": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "YYYY-MM-DD"
           }
@@ -70208,6 +70825,23 @@
           "reason",
           "blockUntil"
         ]
+      },
+      "SetDunningBlockDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DunningBlockReason"
+              }
+            ]
+          },
+          "blockUntil": {
+            "type": "string",
+            "description": "Block ends after this calendar day (YYYY-MM-DD).",
+            "nullable": true
+          }
+        }
       },
       "CreateBrandDto": {
         "type": "object",
@@ -85399,6 +86033,13 @@
               "CUSTOMER_CREDIT"
             ]
           },
+          "reservation_deposit_payback_method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH"
+            ]
+          },
           "internal_order_resolution": {
             "type": "string",
             "enum": [
@@ -86843,6 +87484,13 @@
               "CUSTOMER_CREDIT"
             ]
           },
+          "reservation_deposit_payback_method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "CASH"
+            ]
+          },
           "mileage": {
             "type": "number"
           },
@@ -87275,6 +87923,67 @@
         "required": [
           "amount",
           "received_on"
+        ]
+      },
+      "StockPrepFeeCostLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineId",
+          "description"
+        ]
+      },
+      "StockPrepFeeCostListDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "Fee lines that still need a cost.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockPrepFeeCostLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "StockPrepFeeCostEntryDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cost of the whole line."
+          }
+        },
+        "required": [
+          "lineId",
+          "cost"
+        ]
+      },
+      "SaveStockPrepFeeCostsDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockPrepFeeCostEntryDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       },
       "Autoscout24DmsPushActionDto": {
@@ -99742,6 +100451,31 @@
           "updatedAt"
         ]
       },
+      "MyLeaveReminderDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "number"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "expiresOn": {
+            "type": "string",
+            "nullable": true
+          },
+          "sentAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "year",
+          "minutes",
+          "expiresOn",
+          "sentAt"
+        ]
+      },
       "MyLeaveResponseDto": {
         "type": "object",
         "properties": {
@@ -99775,6 +100509,15 @@
             "items": {
               "$ref": "#/components/schemas/LeaveRequestResponseDto"
             }
+          },
+          "reminder": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MyLeaveReminderDto"
+              }
+            ]
           }
         },
         "required": [
@@ -99874,6 +100617,90 @@
           "startOn",
           "endOn",
           "employeeId"
+        ]
+      },
+      "SickInterruptionDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-29"
+          },
+          "endOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-30"
+          },
+          "creditVacation": {
+            "type": "boolean",
+            "description": "True: the sick days are given back and the vacation is split around them. False: the vacation stays charged."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "employeeId",
+          "startOn",
+          "endOn",
+          "creditVacation"
+        ]
+      },
+      "SickInterruptionUndoDto": {
+        "type": "object",
+        "properties": {
+          "sickLeaveIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "replacedLeaveIds": {
+            "description": "Vacations that were split",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdLeaveIds": {
+            "description": "Remaining vacation parts",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "sickLeaveIds",
+          "replacedLeaveIds",
+          "createdLeaveIds"
+        ]
+      },
+      "SickInterruptionResponseDto": {
+        "type": "object",
+        "properties": {
+          "sickLeave": {
+            "$ref": "#/components/schemas/LeaveRequestResponseDto"
+          },
+          "creditedMinutes": {
+            "type": "number",
+            "example": 1020,
+            "description": "Vacation minutes given back"
+          },
+          "undo": {
+            "$ref": "#/components/schemas/SickInterruptionUndoDto"
+          }
+        },
+        "required": [
+          "sickLeave",
+          "creditedMinutes",
+          "undo"
         ]
       },
       "LeaveSettingsDto": {
@@ -100695,6 +101522,226 @@
           "weeks"
         ]
       },
+      "LeaveYearEndLotDto": {
+        "type": "object",
+        "properties": {
+          "originYear": {
+            "type": "number"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "expiresOn": {
+            "type": "string",
+            "example": "2028-12-31"
+          },
+          "expiring": {
+            "type": "boolean",
+            "description": "Within six months of the expiry date"
+          },
+          "strikable": {
+            "type": "boolean",
+            "description": "Carried leave that may be struck"
+          }
+        },
+        "required": [
+          "originYear",
+          "minutes",
+          "expiresOn",
+          "expiring",
+          "strikable"
+        ]
+      },
+      "LeaveForfeitureDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "originYear": {
+            "type": "number"
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "originYear",
+          "minutes",
+          "reason",
+          "createdAt"
+        ]
+      },
+      "LeaveYearEndEmployeeDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "averageWorkdayMinutes": {
+            "type": "number"
+          },
+          "hasLogin": {
+            "type": "boolean",
+            "description": "Sees reminders in the app"
+          },
+          "restMinutes": {
+            "type": "number",
+            "description": "Rest of fromYear in minutes of the following working week, may be negative"
+          },
+          "proposedMinutes": {
+            "type": "number",
+            "description": "Open rest less strikes of the following year"
+          },
+          "carryoverMinutes": {
+            "type": "number",
+            "description": "Carryover stored in the following year"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "DONE",
+              "OUTDATED",
+              "MANUAL",
+              "NONE"
+            ],
+            "description": "MANUAL: a differing carryover was typed by hand"
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveYearEndLotDto"
+            }
+          },
+          "forfeitures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveForfeitureDto"
+            }
+          },
+          "lastReminderAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "employeeId",
+          "name",
+          "averageWorkdayMinutes",
+          "hasLogin",
+          "restMinutes",
+          "proposedMinutes",
+          "carryoverMinutes",
+          "status",
+          "lots",
+          "forfeitures",
+          "lastReminderAt"
+        ]
+      },
+      "LeaveYearEndResponseDto": {
+        "type": "object",
+        "properties": {
+          "fromYear": {
+            "type": "number"
+          },
+          "toYear": {
+            "type": "number"
+          },
+          "currentYear": {
+            "type": "number"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "employees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveYearEndEmployeeDto"
+            }
+          }
+        },
+        "required": [
+          "fromYear",
+          "toYear",
+          "currentYear",
+          "country",
+          "employees"
+        ]
+      },
+      "LeaveCarryoverItemDto": {
+        "type": "object",
+        "properties": {
+          "employeeId": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Changed value, net of strikes; without it the open rest is carried over"
+          }
+        },
+        "required": [
+          "employeeId"
+        ]
+      },
+      "ApplyLeaveCarryoverDto": {
+        "type": "object",
+        "properties": {
+          "fromYear": {
+            "type": "number",
+            "example": 2026
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaveCarryoverItemDto"
+            }
+          }
+        },
+        "required": [
+          "fromYear",
+          "items"
+        ]
+      },
+      "CreateLeaveForfeitureDto": {
+        "type": "object",
+        "properties": {
+          "originYear": {
+            "type": "number",
+            "example": 2025
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "originYear",
+          "minutes",
+          "reason"
+        ]
+      },
       "InspectorEvidenceRevisionResponseDto": {
         "type": "object",
         "properties": {
@@ -100994,6 +102041,9 @@
           "canCollectPayment": {
             "type": "boolean"
           },
+          "canApproveDunning": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -101020,6 +102070,7 @@
           "role",
           "isActive",
           "canCollectPayment",
+          "canApproveDunning",
           "invitationStatus",
           "createdAt",
           "updatedAt"
@@ -101131,6 +102182,9 @@
           "canCollectPayment": {
             "type": "boolean"
           },
+          "canApproveDunning": {
+            "type": "boolean"
+          },
           "invitationStatus": {
             "type": "string",
             "enum": [
@@ -101166,6 +102220,7 @@
           "role",
           "isActive",
           "canCollectPayment",
+          "canApproveDunning",
           "invitationStatus",
           "createdAt",
           "updatedAt",
@@ -101203,6 +102258,10 @@
           "canCollectPayment": {
             "type": "boolean",
             "description": "Right to collect cash and card payments; only kept for SALES members."
+          },
+          "canApproveDunning": {
+            "type": "boolean",
+            "description": "Right to approve dunning notices; only kept for ACCOUNTING members."
           }
         }
       },
@@ -104970,6 +106029,10 @@
           "supplier_offer_only": {
             "type": "number",
             "description": "Supplier price list dry run: updated rows that change only the supplier's article, not the part's price."
+          },
+          "brand_unconfirmed": {
+            "type": "number",
+            "description": "Supplier price list dry run: rows waiting until the brand of a part without one is confirmed."
           },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
@@ -109793,6 +110856,24 @@
           "exportFailedAt"
         ]
       },
+      "RegisterTseDto": {
+        "type": "object",
+        "properties": {
+          "serialNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Serial number of the TSE, null until it is initialized."
+          },
+          "endPending": {
+            "type": "boolean",
+            "description": "The register is out of use, but the TSE still has to be ended or its export stored."
+          }
+        },
+        "required": [
+          "serialNumber",
+          "endPending"
+        ]
+      },
       "CashRegisterDto": {
         "type": "object",
         "properties": {
@@ -109844,6 +110925,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/RegisterDutiesDto"
+              }
+            ]
+          },
+          "tse": {
+            "description": "Germany: present once the setup at the TSE has started.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RegisterTseDto"
               }
             ]
           }
@@ -109967,6 +111056,110 @@
         },
         "required": [
           "verifiedAt"
+        ]
+      },
+      "TseTaxReportUnitDto": {
+        "type": "object",
+        "properties": {
+          "serialNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "certificationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "acquiredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "serialNumber",
+          "certificationId",
+          "acquiredAt",
+          "endedAt"
+        ]
+      },
+      "TseTaxReportRegisterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "acquiredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "serialNumber",
+          "acquiredAt",
+          "endedAt"
+        ]
+      },
+      "TseTaxReportDto": {
+        "type": "object",
+        "properties": {
+          "companyName": {
+            "type": "string"
+          },
+          "taxNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "vatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "companyAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "siteAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TseTaxReportUnitDto"
+            }
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TseTaxReportRegisterDto"
+            }
+          }
+        },
+        "required": [
+          "companyName",
+          "taxNumber",
+          "vatId",
+          "companyAddress",
+          "siteName",
+          "siteAddress",
+          "units",
+          "registers"
         ]
       },
       "RegisterReceiptDto": {

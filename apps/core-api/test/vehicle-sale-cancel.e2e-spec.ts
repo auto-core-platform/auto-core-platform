@@ -174,9 +174,17 @@ describe('Vehicle sale draft cancel (e2e)', () => {
       trade_in_purchase_id: tradeInId,
     });
 
+    // AUT-4688: paying back needs the way the money goes.
+    const noWay = await cancel(saleId, admin, {
+      reason: 'Customer changed their mind',
+      reservation_deposit_resolution: 'PAID_BACK',
+    }).expect(422);
+    expect(noWay.body.code).toBe('RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED');
+
     const res = await cancel(saleId, admin, {
       reason: 'Customer changed their mind',
       reservation_deposit_resolution: 'PAID_BACK',
+      reservation_deposit_payback_method: 'BANK_TRANSFER',
     }).expect(201);
 
     expect(res.body).toMatchObject({

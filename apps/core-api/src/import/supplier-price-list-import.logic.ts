@@ -15,6 +15,23 @@ import {
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import { assessImportPrices } from './import-price-check.js';
 import {
+  brandToAssign,
+  unconfirmedBrandRow,
+  withBrandFields,
+} from './supplier-price-list-brand-confirm.js';
+import {
+  claimFileNumber,
+  claimFilePart,
+  duplicateInFileIssue,
+  unknownBrandPartIssue,
+  matchSupplierRow,
+  missingBrandIssue,
+  newPartSku,
+  resolveRowBrand,
+  type RowBrand,
+  type SupplierRowMatch,
+} from './supplier-price-list-brand.js';
+import {
   PART_SCOPE,
   planSupplierOfferRow,
   setsPartPrice,
@@ -41,7 +58,8 @@ export type SupplierPriceListCatalogItem = {
 
 export type SupplierPriceListMatchContext = {
   catalogItemByEan: Map<string, SupplierPriceListCatalogItem>;
-  catalogItemByVendorArticleNo: Map<string, SupplierPriceListCatalogItem>;
+  /** Parts by the upper-cased supplier article number; two brands may share a number. */
+  catalogItemsByVendorArticleNo: Map<string, SupplierPriceListCatalogItem[]>;
   catalogItemBySku: Map<string, SupplierPriceListCatalogItem>;
   catalogItemById?: Map<string, SupplierPriceListCatalogItem>;
   brandByName?: Map<string, { id: number; name: string }>;
@@ -50,6 +68,16 @@ export type SupplierPriceListMatchContext = {
   taxRateFor?: TaxRateResolver;
   priceJumpThresholdPercent?: number;
   articleNoSeenInFile?: Map<string, number>;
+  /** Brand chosen for a file without a brand column. */
+  fileBrandId?: number | null;
+  /** The supplier delivers several brands, so every row needs one. */
+  requireBrand?: boolean;
+  /** Own numbers that earlier rows of the file create. */
+  plannedSkus?: Set<string>;
+  /** Parts without a brand that an earlier row of the file gives one. */
+  claimedBrandByItemId?: Map<string, number>;
+  /** Brand of the first new part planned with each EAN. */
+  plannedEanBrands?: Map<string, RowBrand>;
   /** Brands whose parts have another main supplier than the importing one. */
   otherSupplierBrandIds?: Set<number>;
   offerByVendorArticleNo?: Map<string, SupplierOffer>;
@@ -93,21 +121,63 @@ function unreadableValueWarnings(
   return warnings;
 }
 
-function resolveBrandId(
-  brand: string | null,
+function unknownBrandWarning(
+  brand: RowBrand,
   context: SupplierPriceListMatchContext,
-  matchedBrandId: number | null,
   warnings: ImportRowIssue[],
-): number | null {
-  if (!brand || !context.brandByName) return matchedBrandId;
-  const entry = context.brandByName.get(brand.trim().toLowerCase());
-  if (entry) return entry.id;
+): void {
+  if (brand.name === null || brand.id !== null || !context.brandByName) return;
   warnings.push({
     code: IMPORT_ERROR_CODES.UNKNOWN_BRAND,
-    message: `Unbekannte Marke '${brand}'`,
+    message: `Unbekannte Marke '${brand.name}'`,
     field: 'brand',
   });
-  return matchedBrandId;
+}
+
+function errorRow(
+  rowNo: number,
+  externalId: string | null,
+  issue: ImportRowIssue,
+  warnings: ImportRowIssue[],
+): DryRunRowResult {
+  return {
+    row_no: rowNo,
+    external_id: externalId,
+    action: ImportRowAction.ERROR,
+    entity_id: null,
+    errors: [issue],
+    warnings,
+    normalized: null,
+  };
+}
+
+/** Brand check, duplicate check and part match of one row. */
+function identifyPart(
+  rowNo: number,
+  row: NormalizedSupplierPriceListRow,
+  context: SupplierPriceListMatchContext,
+):
+  | { issue: ImportRowIssue }
+  | {
+      brand: RowBrand;
+      match: Exclude<SupplierRowMatch, { kind: 'error' }>;
+    } {
+  const brand = resolveRowBrand(row, context);
+  const missing = missingBrandIssue(brand, context);
+  if (missing) return { issue: missing };
+
+  const priorRow =
+    context.articleNoSeenInFile &&
+    claimFileNumber(
+      brand,
+      row.supplier_article_no,
+      context.articleNoSeenInFile,
+      rowNo,
+    );
+  if (priorRow !== undefined) return { issue: duplicateInFileIssue(priorRow) };
+
+  const match = matchSupplierRow(row, brand, context);
+  return match.kind === 'error' ? { issue: match.issue } : { brand, match };
 }
 
 export function normalizeSupplierPriceListRow(
@@ -257,78 +327,73 @@ export function planSupplierPriceListDryRunRow(
     };
   }
 
-  if (context.articleNoSeenInFile) {
-    const priorRow = context.articleNoSeenInFile.get(row.supplier_article_no);
-    if (priorRow !== undefined && priorRow !== rowNo) {
-      return {
-        row_no: rowNo,
-        external_id: row.supplier_article_no,
-        action: ImportRowAction.ERROR,
-        entity_id: null,
-        errors: [
-          {
-            code: IMPORT_ERROR_CODES.DUPLICATE_ARTICLE_NO_IN_FILE,
-            message: `Doppelte Artikelnummer in Datei (zuerst in Zeile ${priorRow})`,
-            field: 'supplier_article_no',
-          },
-        ],
-        warnings: rowWarnings,
-        normalized: null,
-      };
-    }
-    context.articleNoSeenInFile.set(row.supplier_article_no, rowNo);
-  }
-
-  // Match Order: (1) EAN -> (2) Vendor article mapping -> (3) SKU
-  let matchedItem: SupplierPriceListCatalogItem | null = null;
-  let matchMethod: 'EAN' | 'VENDOR_ARTICLE_NO' | 'SKU' | null = null;
-
-  if (row.ean && row.ean.trim().length > 0) {
-    const eanKey = row.ean.trim();
-    const item = context.catalogItemByEan.get(eanKey);
-    if (item) {
-      matchedItem = item;
-      matchMethod = 'EAN';
-    }
-  }
-
-  if (!matchedItem && row.supplier_article_no) {
-    const artKey = row.supplier_article_no.trim();
-    const item =
-      context.catalogItemByVendorArticleNo.get(artKey) ??
-      context.catalogItemByVendorArticleNo.get(artKey.toUpperCase());
-    if (item) {
-      matchedItem = item;
-      matchMethod = 'VENDOR_ARTICLE_NO';
-    }
-  }
-
-  if (!matchedItem && row.supplier_article_no) {
-    const skuKey = row.supplier_article_no.trim();
-    const item =
-      context.catalogItemBySku.get(skuKey) ??
-      context.catalogItemBySku.get(skuKey.toUpperCase());
-    if (item) {
-      matchedItem = item;
-      matchMethod = 'SKU';
-    }
-  }
-
-  if (matchedItem && !setsPartPrice(context, matchedItem.brand_id, options)) {
-    return planSupplierOfferRow(
-      { rowNo, row, item: matchedItem, matchMethod },
-      context,
+  const identified = identifyPart(rowNo, row, context);
+  if ('issue' in identified) {
+    return errorRow(
+      rowNo,
+      row.supplier_article_no,
+      identified.issue,
       rowWarnings,
-      options,
+    );
+  }
+  const { brand, match } = identified;
+  const matchedItem = match.kind === 'match' ? match.item : null;
+  const matchMethod = match.kind === 'match' ? match.method : null;
+  unknownBrandWarning(brand, context, rowWarnings);
+  const unknownBrand = unknownBrandPartIssue(matchedItem, brand, context);
+  if (unknownBrand) {
+    return errorRow(rowNo, row.supplier_article_no, unknownBrand, rowWarnings);
+  }
+
+  const assignBrandId = brandToAssign(matchedItem, brand, context);
+  if (assignBrandId !== null && options?.confirm_unbranded_brand !== true) {
+    return unconfirmedBrandRow(rowNo, row, matchedItem!, brand, rowWarnings);
+  }
+  if (assignBrandId !== null) {
+    context.claimedBrandByItemId?.set(matchedItem!.id, assignBrandId);
+  }
+  const priorPartRow =
+    matchedItem &&
+    context.articleNoSeenInFile &&
+    claimFilePart(
+      matchedItem,
+      row.supplier_article_no,
+      context.articleNoSeenInFile,
+      rowNo,
+    );
+  if (typeof priorPartRow === 'number') {
+    const issue = duplicateInFileIssue(priorPartRow);
+    return errorRow(rowNo, row.supplier_article_no, issue, rowWarnings);
+  }
+
+  const brandId = matchedItem?.brand_id ?? brand.id;
+
+  if (matchedItem && !setsPartPrice(context, brandId, options)) {
+    return withBrandFields(
+      planSupplierOfferRow(
+        { rowNo, row, item: matchedItem, matchMethod },
+        context,
+        rowWarnings,
+        options,
+      ),
+      brand,
+      assignBrandId,
     );
   }
 
-  const brandId = resolveBrandId(
-    row.brand,
-    context,
-    matchedItem?.brand_id ?? null,
-    rowWarnings,
-  );
+  const newPart =
+    match.kind === 'none'
+      ? newPartSku(
+          row,
+          brand,
+          match.takenBy,
+          context,
+          options?.create_new_catalog_items === true,
+        )
+      : { sku: null };
+  if ('issue' in newPart) {
+    return errorRow(rowNo, row.supplier_article_no, newPart.issue, rowWarnings);
+  }
 
   const revenueGroupId = matchedItem?.revenue_group_id ?? null;
 
@@ -484,13 +549,20 @@ export function planSupplierPriceListDryRunRow(
     price_check: priceAssessment.check,
   };
 
-  return {
-    row_no: rowNo,
-    external_id: row.supplier_article_no,
-    action,
-    entity_id: entityId,
-    errors: rowErrors,
-    warnings: rowWarnings,
-    normalized,
-  };
+  return withBrandFields(
+    {
+      row_no: rowNo,
+      external_id: row.supplier_article_no,
+      action,
+      entity_id: entityId,
+      errors: rowErrors,
+      warnings: rowWarnings,
+      normalized: {
+        ...normalized,
+        ...(newPart.sku === null ? {} : { sku: newPart.sku }),
+      },
+    },
+    brand,
+    assignBrandId,
+  );
 }

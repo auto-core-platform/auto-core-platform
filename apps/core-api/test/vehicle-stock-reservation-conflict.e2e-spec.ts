@@ -119,6 +119,7 @@ describe('Vehicle reservation conflict (AUT-3574 e2e)', () => {
       expected_reserved_for_customer_id: suite.buyerId,
       expected_reserved_at: first.reserved_at,
       reservation_deposit_resolution: 'PAID_BACK',
+      reservation_deposit_payback_method: 'BANK_TRANSFER',
     }).expect(200);
 
     const after = await read(vehicleId);

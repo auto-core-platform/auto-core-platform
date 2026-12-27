@@ -25,7 +25,7 @@ function context(
 ): SupplierPriceListMatchContext {
   return {
     catalogItemByEan: new Map(),
-    catalogItemByVendorArticleNo: new Map(),
+    catalogItemsByVendorArticleNo: new Map(),
     catalogItemBySku: new Map([['ART-1', ITEM]]),
     otherSupplierBrandIds: new Set([7]),
     ...overrides,
@@ -115,8 +115,8 @@ describe('supplier price list: main supplier of a part', () => {
       },
       catalogPriceHistory: { create: fn() },
       vendorArticle: {
-        findFirst: fn().mockResolvedValue(null),
-        upsert: fn(),
+        findMany: fn().mockResolvedValue([]),
+        create: fn(),
       },
       importJobRow: { update: fn() },
     };
@@ -142,6 +142,6 @@ describe('supplier price list: main supplier of a part', () => {
     expect(tx.catalogPriceHistory.create).toHaveBeenCalledWith({
       data: { tenant_id: 't', catalog_item_id: 'item-1', import_job_id: 'j' },
     });
-    expect(tx.vendorArticle.upsert).toHaveBeenCalled();
+    expect(tx.vendorArticle.create).toHaveBeenCalled();
   });
 });

@@ -51,6 +51,12 @@
     "de": "Der Artikel wurde nicht gefunden. Bitte prüfen Sie die Artikelnummer oder erlauben Sie die Neuanlage.",
     "public": true
   },
+  "IMPORT_ARTICLE_NO_AMBIGUOUS": {
+    "en": "The item number fits several parts: {{parts}}. Choose the brand or correct the parts.",
+    "de": "Die Artikelnummer passt zu mehreren Teilen: {{parts}}. Bitte Marke wählen oder Teile korrigieren.",
+    "public": true,
+    "params": ["parts"]
+  },
   "IMPORT_COLUMN_NOT_IMPORTED": {
     "en": "Not imported: {{columns}}",
     "de": "Nicht importiert: {{columns}}",
@@ -245,6 +251,16 @@
   "IMPORT_EXTERNAL_ID_REQUIRED": {
     "en": "The external ID is missing. Enter an ID for this row.",
     "de": "Die externe Nummer fehlt. Bitte ergänzen Sie die Nummer in dieser Zeile.",
+    "public": true
+  },
+  "IMPORT_FILE_BRAND_NOT_FOUND": {
+    "en": "The chosen brand was not found.",
+    "de": "Die gewählte Marke wurde nicht gefunden.",
+    "public": true
+  },
+  "IMPORT_FILE_BRAND_REQUIRED": {
+    "en": "The supplier delivers several brands. Map the brand column or choose a brand.",
+    "de": "Der Lieferant liefert mehrere Marken. Bitte Markenspalte zuordnen oder Marke wählen.",
     "public": true
   },
   "IMPORT_FILE_TOO_LARGE": {
@@ -509,6 +525,17 @@
     "de": "Der Gültigkeitszeitraum überschneidet sich mit einer anderen Version dieses Pakets. Bitte prüfen Sie die Datumswerte.",
     "public": true
   },
+  "IMPORT_PART_BRAND_UNCONFIRMED": {
+    "en": "The part has no brand. Confirm the brand in the preview.",
+    "de": "Das Teil hat keine Marke. Bitte bestätigen Sie die Marke in der Vorschau.",
+    "public": true
+  },
+  "IMPORT_PART_BRAND_UNKNOWN": {
+    "en": "The part has no brand and the brand {{brand}} is unknown. Create the brand or correct it in the file.",
+    "de": "Das Teil hat keine Marke und die Marke {{brand}} ist unbekannt. Bitte legen Sie die Marke an oder korrigieren Sie sie in der Datei.",
+    "public": true,
+    "params": ["brand"]
+  },
   "IMPORT_PART_NAME_REQUIRED": {
     "en": "The item name is missing. Enter a name for this row.",
     "de": "Die Bezeichnung fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
@@ -519,6 +546,18 @@
     "de": "Die Bezeichnung ist zu lang (max. 200 Zeichen). Bitte kürzen Sie sie in dieser Zeile.",
     "public": true,
     "note": "AUT-2417: part number / name over the item limits (64 / 200) in part and supplier price list imports."
+  },
+  "IMPORT_PART_NUMBER_TAKEN": {
+    "en": "Part number {{sku}} is already taken.",
+    "de": "Teilenummer {{sku}} ist bereits vergeben.",
+    "public": true,
+    "params": ["sku"]
+  },
+  "IMPORT_PART_OTHER_BRAND": {
+    "en": "The part belongs to brand {{brand}}. Nothing was changed.",
+    "de": "Teil gehört zu Marke {{brand}}. Es wurde nichts geändert.",
+    "public": true,
+    "params": ["brand"]
   },
   "IMPORT_POSSIBLE_DUPLICATE": {
     "en": "A record with this name may already exist. Check for duplicates.",
@@ -556,6 +595,11 @@
       "quantity"
     ],
     "note": "AUT-4305: the opening stock row with a fraction on a piece-counted item."
+  },
+  "IMPORT_ROW_BRAND_MISSING": {
+    "en": "The row has no brand. The supplier delivers several brands.",
+    "de": "In der Zeile fehlt die Marke. Der Lieferant liefert mehrere Marken.",
+    "public": true
   },
   "IMPORT_ROW_LIMIT_EXCEEDED": {
     "en": "The file contains too many rows. Split it into smaller files.",

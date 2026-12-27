@@ -292,7 +292,13 @@ export class VehicleTransportClaimService {
       where: {
         tenant_id: tenantId,
         workshop_order_id: { in: orderIds },
-        entry_type: VehicleLedgerEntryType.WORKSHOP_COST,
+        // Fee lines of the repair order are booked as external cost (AUT-4682).
+        entry_type: {
+          in: [
+            VehicleLedgerEntryType.WORKSHOP_COST,
+            VehicleLedgerEntryType.ADJUSTMENT,
+          ],
+        },
       },
       _sum: { amount: true },
     });

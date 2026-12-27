@@ -216,12 +216,72 @@ describe('reservation deposit as received money (AUT-4444)', () => {
     expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(t.blocked.resolution)
 
     fireEvent.click(within(dialog).getByRole('radio', { name: t.resolutions.PAID_BACK }))
+    expect(save(dialog)).toBeDisabled()
+    expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(t.blocked.payBackMethod)
+    fireEvent.click(within(dialog).getByRole('radio', { name: t.payBackMethods.BANK_TRANSFER }))
     fireEvent.click(save(dialog))
 
     expect(reserve).toHaveBeenLastCalledWith(
-      expect.objectContaining({ reservation_deposit: null, reservation_deposit_resolution: 'PAID_BACK' }),
+      expect.objectContaining({
+        reservation_deposit: null,
+        reservation_deposit_resolution: 'PAID_BACK',
+        reservation_deposit_payback_method: 'BANK_TRANSFER',
+      }),
       expect.any(Function),
     )
+  })
+
+  const reserveNew = async (vehicle: typeof base) => {
+    const reserve = renderPanel(vehicle)
+    fireEvent.click(screen.getByRole('button', { name: t.reserve }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('combobox'))
+    fireEvent.click(await screen.findByText('Pilot Customer'))
+    fireEvent.change(within(dialog).getByLabelText(t.deposit), { target: { value: '2000' } })
+    return { dialog, reserve }
+  }
+
+  it('WHEN ACP is the register of the site THEN only bank transfer is offered and the dialog says why (AUT-4688)', async () => {
+    const { dialog, reserve } = await reserveNew({ ...base, reservation_deposit_acp_register: true })
+    expect(within(dialog).queryByRole('radio', { name: t.methods.CASH })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('radio', { name: t.methods.CARD })).not.toBeInTheDocument()
+    expect(within(dialog).getByText(t.bankOnly)).toBeInTheDocument()
+
+    fireEvent.click(within(dialog).getByRole('radio', { name: t.methods.BANK_TRANSFER }))
+    fireEvent.click(save(dialog))
+
+    expect(reserve).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reservation_deposit: 2000, reservation_deposit_method: 'BANK_TRANSFER' }),
+      expect.any(Function),
+    )
+  })
+
+  it('WHEN a site has no ACP register THEN cash needs the receipt number of the register (AUT-4688)', async () => {
+    const { dialog } = await reserveNew(base)
+    fireEvent.click(within(dialog).getByRole('radio', { name: t.methods.CASH }))
+
+    expect(save(dialog)).toBeDisabled()
+    expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(t.blocked.receipt)
+    expect(within(dialog).getByLabelText(t.receiptNumber)).toHaveAttribute('aria-required', 'true')
+    fireEvent.change(within(dialog).getByLabelText(t.receiptNumber), { target: { value: 'B-1' } })
+    expect(save(dialog)).toBeEnabled()
+  })
+
+  it('WHEN a stored cash deposit sits on an ACP register site THEN it saves unchanged but takes no new amount (AUT-4688)', async () => {
+    renderPanel({
+      ...reservedVehicle,
+      reservation_deposit_method: 'CASH',
+      reservation_deposit_receipt_number: null,
+      reservation_deposit_acp_register: true,
+    })
+    const dialog = await openChange()
+    expect(within(dialog).getByRole('radio', { name: t.methods.CASH })).toBeChecked()
+    expect(save(dialog)).toBeEnabled()
+
+    fireEvent.change(within(dialog).getByLabelText(t.deposit), { target: { value: '5000' } })
+
+    expect(save(dialog)).toBeDisabled()
+    expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(t.blocked.bankOnly)
   })
 
   it('WHEN a reservation with a deposit is lifted THEN the answer is required and sent', async () => {

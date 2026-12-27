@@ -5,9 +5,9 @@ import {
   diffExportManifest,
   loadAccountingExportChanges,
   type AccountingExportRunForChanges,
-  readManifest,
   withOverlapChanges,
 } from './accounting-export-changes.js';
+import { readManifest } from './accounting-export-manifest.js';
 import { loadExportedDocuments } from './accounting-export-exported-documents.js';
 import type { AccountingExportCandidate } from './accounting-export.types.js';
 
@@ -72,6 +72,24 @@ describe('AUT-2888: diffExportManifest', () => {
     expect(ids(changes.added)).toEqual(['fresh']);
     expect(ids(changes.changed)).toEqual(['edited']);
     expect(ids(changes.cancelled)).toEqual(['cancelled-invoice', 'gone']);
+  });
+
+  it('AUT-4672: names a cancellation once, until its counter booking is in a file', () => {
+    const cancelled = candidate('1', {
+      blockers: [{ code: 'CANCELLED_DOCUMENT', message: 'x' }],
+    });
+    const counter = candidate('1:reversal');
+
+    const open = diffExportManifest([entry('1')], [cancelled, counter], SITES);
+    const booked = diffExportManifest(
+      [entry('1')],
+      [cancelled, { ...counter, alreadyExported: true }],
+      SITES,
+    );
+
+    expect(ids(open.cancelled)).toEqual(['1']);
+    expect(open.added).toEqual([]);
+    expect(booked).toEqual({ added: [], changed: [], cancelled: [] });
   });
 
   it('does not count left-out documents or other sites as new', () => {
@@ -166,6 +184,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
       site: table(),
       vehiclePurchase: table(),
       vehiclePurchasePayment: table(),
+      accountingExport: table(),
       vehicleTradeInRevaluation: table(),
       vehicleLedgerEntry: table(),
       payment: table(),
@@ -256,6 +275,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
       vehiclePurchase: table(),
       vehiclePurchasePayment: table(),
       vehicleLedgerEntry: table(),
+      accountingExport: table(),
       vehicleTradeInRevaluation: table(),
       payment: table(),
     };
