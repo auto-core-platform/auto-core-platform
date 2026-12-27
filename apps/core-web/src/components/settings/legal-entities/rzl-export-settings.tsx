@@ -1,4 +1,3 @@
-import { RzlDraftFormatNotice } from '@/components/settings/rzl-draft-format-notice'
 import { useTranslation } from 'react-i18next'
 import type { AccountingProfileRecord } from '@/api/site-admin'
 import { Button } from '@/components/ui/button'
@@ -45,7 +44,6 @@ export function RzlExportSettings({
             {t('legalEntities.profile.rzl.useSuggested')}
           </Button>
         </div>
-        <RzlDraftFormatNotice />
         <div className="grid gap-4 md:grid-cols-4">
           <div className="grid gap-2">
             <Label htmlFor="profile-rzl-firm-number">{t('legalEntities.profile.rzl.firmNumber')}</Label>

@@ -651,6 +651,11 @@
       "note": "Notiz",
       "type": "Art"
     },
+    "loadError": {
+      "team": "Teamurlaub konnte nicht geladen werden",
+      "pending": "Offene Anträge konnten nicht geladen werden",
+      "own": "Mein Urlaub konnte nicht geladen werden"
+    },
     "missingEmployee": {
       "title": "Kein Mitarbeiterdatensatz verknüpft",
       "description": "Bitten Sie einen Inhaber oder Administrator, Ihr Konto mit einem Mitarbeiterdatensatz zu verknüpfen.",

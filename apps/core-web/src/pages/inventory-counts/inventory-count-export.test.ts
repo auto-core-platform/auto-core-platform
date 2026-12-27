@@ -6,7 +6,7 @@ const labels = { header: ['Platz', 'SKU'], plus: 'Plus', minus: 'Minus', balance
 
 function line(overrides: Partial<InventoryCountLine>): InventoryCountLine {
   return {
-    id: 'l', catalogItemId: 'c', sku: 'S', itemName: 'Item', locationId: 'x', locationCode: 'A1',
+    id: 'l', catalogItemId: 'c', sku: 'S', itemName: 'Item', unit: 'pcs', locationId: 'x', locationCode: 'A1',
     expectedQtySnapshot: '10', countedQty: '12', unitCost: '5.5', unitCostSource: 'AVG', bookingDifference: null,
     addedOnScanner: false, addedOnWeb: false, recountRequested: false, implausible: false, entries: [],
     ...overrides,

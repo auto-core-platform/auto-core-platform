@@ -13,6 +13,8 @@ type InventoryScannerScopeProps = {
     children: React.ReactNode
 }
 
+const isScannedSku = (item: InventoryItem, term: string) => item.sku.toLowerCase() === term.toLowerCase()
+
 /** AUT-1448: Enter in the parts search box opens the only hit once the list for the scanned code has loaded. */
 export function InventoryScannerScope({ list, columnFilters, queryParams, onOpen, children }: InventoryScannerScopeProps) {
     const props = list.tableProps as { isLoading?: boolean; isFetching?: boolean; isPlaceholderData?: boolean }
@@ -23,6 +25,7 @@ export function InventoryScannerScope({ list, columnFilters, queryParams, onOpen
         rows: list.rows,
         isBusy: Boolean(props.isLoading || props.isFetching || props.isPlaceholderData),
         onOpen,
+        isExact: isScannedSku,
     })
     return <div onKeyDownCapture={onKeyDownCapture}>{children}</div>
 }
