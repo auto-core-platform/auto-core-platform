@@ -79,7 +79,7 @@ export class ReplacementPartDto {
 
   @ApiPropertyOptional({ description: 'Purchase price from the supplier.' })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   @Max(MAX_PRICE)
   unitCost?: number;

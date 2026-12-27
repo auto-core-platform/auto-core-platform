@@ -14,11 +14,12 @@ import { formatCurrency } from '@/lib/utils'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
 import { EmptyRow, LINK_CLASS, MissingValue, toNumber } from './vendor-detail-tabs'
+import { lineNetCents } from '@/lib/unit-price'
 
 const ALL_SITES = '_all'
 
 function orderTotal(order: VendorOpenOrder) {
-  return order.items.reduce((sum, item) => sum + toNumber(item.quantity) * toNumber(item.unit_cost), 0)
+  return order.items.reduce((sum, item) => sum + lineNetCents(toNumber(item.quantity), toNumber(item.unit_cost)) / 100, 0)
 }
 
 function OrderRow({ order }: { order: VendorOpenOrder }) {

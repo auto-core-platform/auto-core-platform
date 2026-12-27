@@ -121,6 +121,27 @@ for (const width of [375, 1280]) {
   })
 }
 
+test('375px: 500 x "0,034" is 17,00 net and a 5th decimal marks the field (AUT-3264)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const errors = trackFlowErrors(page)
+  const { patches } = await openDraft(page)
+
+  await page.getByRole('textbox', { name: DE_FINANCE.columns.quantity, disabled: false }).fill('500')
+  await unitCost(page).fill('0,034')
+  await expect.poll(() => patches.at(-1)?.items[0]?.unitPrice).toBe(0.034)
+  await expect(unitCost(page)).toHaveValue('0,034')
+  await expect(page.getByText(/17,00/).first()).toBeVisible()
+  await expectNoPageScroll(page)
+  await center(unitCost(page))
+  await attach(page, testInfo, 'bill-unit-price-4-decimals-de-375')
+
+  await unitCost(page).fill('0,03456')
+  await expect(unitCost(page)).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText(deCommon.inputErrors.unitPriceDecimals)).toBeVisible()
+  expect(errors.failedResponses).toEqual([])
+  expect(errors.consoleErrors).toEqual([])
+})
+
 test('EN: an empty document total is no error and an unreadable one is', async ({ page }, testInfo) => {
   await page.addInitScript(([k, v]) => window.localStorage.setItem(k, v), [UI_LANGUAGE_STORAGE_KEY, 'en'] as const)
   await openDraft(page)

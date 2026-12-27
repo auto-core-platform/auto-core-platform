@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import type { PurchaseBillFormModel } from '../form-model'
+import { isPlainEnter, useNewLineCostFocus } from './useBillKeyboardFlow'
 
 export const FREE_TEXT_OPTION = 'free-text-line'
 
@@ -22,6 +23,7 @@ export function stepOption(options: string[], current: string, step: 1 | -1): st
 
 /** Arrow keys move the highlighted suggestion, Enter takes it (first one by default). */
 export function useSuggestionKeyboard(form: PurchaseBillFormModel, open: boolean, onStaged: () => void) {
+  const focusNewLineCost = useNewLineCostFocus(form.lines)
   const options = open ? getSuggestionOptions(form) : []
   const optionsKey = options.join('|')
   const [active, setActive] = useState('')
@@ -35,12 +37,13 @@ export function useSuggestionKeyboard(form: PurchaseBillFormModel, open: boolean
       setActive(stepOption(options, current, event.key === 'ArrowDown' ? 1 : -1))
       return
     }
-    if (event.key !== 'Enter') return
+    if (!isPlainEnter(event)) return
     event.preventDefault()
     // A stale list would stage the article of an earlier search text.
     if (!isSearchSettled(form)) return
     if (current === FREE_TEXT_OPTION && form.freeTextCandidate) {
       form.addFreeTextLine(form.freeTextCandidate)
+      focusNewLineCost()
       return
     }
     const item = [...form.filteredInventory, ...form.otherInventory].find((part) => part.id === current)

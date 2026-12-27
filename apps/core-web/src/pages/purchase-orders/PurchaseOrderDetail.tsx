@@ -66,6 +66,7 @@ import {
 import { PickupLabels } from "@/features/counter-parts/PickupLabels";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { ReceiveAllButton, ReceiveLines } from "./ReceiveGoodsLines";
+import { useReceivePrices } from "./receive-prices";
 import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import {
   useMergeFeedback,
@@ -92,6 +93,7 @@ function receiveBlockedReason(
     needsWarehouse: boolean;
     warehouseId: string;
     invalid: boolean;
+    invalidPrice: boolean;
     hasQuantity: boolean;
     undecided: boolean;
   },
@@ -100,6 +102,8 @@ function receiveBlockedReason(
     return t("purchaseOrders.detail.receiveDialog.warehouseRequired");
   if (state.invalid)
     return t("purchaseOrders.detail.receiveDialog.quantityCheck");
+  if (state.invalidPrice)
+    return t("purchaseOrders.detail.receiveDialog.priceCheck");
   if (!state.hasQuantity)
     return t("purchaseOrders.detail.receiveDialog.quantityRequired");
   return state.undecided
@@ -430,16 +434,18 @@ function ReceiveGoodsDialog({
   };
 
   const receiveQuantities = readReceiveQuantities(po.items, receiveTexts);
+  const prices = useReceivePrices(po.items);
 
   const hasQuantity = hasReceiveQuantity(receiveQuantities);
   const undecided = hasUndecidedExcess(po.items, receiveQuantities, decisions);
   const receipt = useReceiveSubmit({
     open,
-    input: JSON.stringify([receiveTexts, decisions, warehouseId, receiveDocument.payload]),
+    input: JSON.stringify([receiveTexts, prices.texts, decisions, warehouseId, receiveDocument.payload]),
     invalidReason: receiveBlockedReason(t, {
       needsWarehouse,
       warehouseId,
       invalid: hasInvalidQuantity(receiveQuantities),
+      invalidPrice: prices.invalid(receiveQuantities),
       hasQuantity,
       undecided,
     }),
@@ -463,6 +469,7 @@ function ReceiveGoodsDialog({
         return {
           itemId,
           quantity,
+          ...prices.priceFields(itemId),
           ...(decision ? { overDelivery: decision } : {}),
         };
       });
@@ -487,6 +494,7 @@ function ReceiveGoodsDialog({
           });
           onOpenChange(false);
           setReceiveTexts({});
+          prices.reset();
           receiveDocument.reset();
           setDecisions({});
         },
@@ -526,6 +534,8 @@ function ReceiveGoodsDialog({
             items={po.items}
             texts={receiveTexts}
             quantities={receiveQuantities}
+            prices={prices.texts}
+            onPrice={prices.setPrice}
             decisions={decisions}
             warehouseName={targetWarehouse?.name ?? null}
             needsWarehouse={needsWarehouse}
@@ -541,7 +551,7 @@ function ReceiveGoodsDialog({
           <OverDeliveryHint undecided={undecided} />
         )}
 
-        <MissingCostNotice items={po.items} context="receive" />
+        <MissingCostNotice items={prices.priced()} context="receive" />
 
         <ReceiveDocumentFields
           values={receiveDocument.values}

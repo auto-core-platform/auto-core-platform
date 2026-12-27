@@ -36,6 +36,11 @@ import {
   assertVendorDeliveryNoteNotBooked,
   lockDeliveryNote,
 } from '../inventory/delivery-note-duplicate.js';
+import {
+  deliveryUnitCost,
+  recordDeliveryPrices,
+  stagedToteCost,
+} from './purchase-receipt-cost.helpers.js';
 import { claimReceiptKey } from './purchase-receipt-idempotency.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
@@ -85,6 +90,8 @@ const RECEIPT_PO_INCLUDE = {
           detached_at: true,
           quantity: true,
           quantity_received: true,
+          quantity_staged: true,
+          tote_cost_basis: true,
           workshop_task_line_item: {
             select: {
               id: true,
@@ -541,6 +548,7 @@ export class PurchaseReceiptService {
       pending.map((p) => p.entry),
       tx,
     );
+    await recordDeliveryPrices(tx, validatedItems);
     await this.markLinesStaged(tx, tenantId, stagedLineIds);
     await this.reserveReceivedStock(tx, tenantId, siteId, pending);
     await this.reserveForCounterOrders(tx, { tenantId, siteId }, pending);
@@ -589,10 +597,11 @@ export class PurchaseReceiptService {
     items: ReceiptPoItem[],
     receivedItems: IncomingReceiptItem[],
   ): Promise<void> {
-    for (const { itemId, unitCostIfMissing } of receivedItems) {
+    for (const { itemId, unitCostIfMissing, unitCost } of receivedItems) {
       const item = items.find((candidate) => candidate.id === itemId);
-      if (unitCostIfMissing === undefined || item?.unit_cost !== null) continue;
-      item.unit_cost = new Decimal(unitCostIfMissing);
+      const cost = unitCostIfMissing ?? unitCost;
+      if (cost === undefined || item?.unit_cost !== null) continue;
+      item.unit_cost = new Decimal(cost);
       await tx.purchaseOrderItem.updateMany({
         where: { id: itemId, tenant_id: tenantId },
         data: { unit_cost: item.unit_cost },
@@ -670,6 +679,10 @@ export class PurchaseReceiptService {
         );
       }
 
+      const cost = deliveryUnitCost(
+        poItem.unit_cost,
+        validatedItem.received.unitCost,
+      );
       await this.incrementReceivedQuantity(
         tx,
         params.tenantId,
@@ -687,6 +700,7 @@ export class PurchaseReceiptService {
           poItem,
           reservation,
           quantity: reserved,
+          unitCost: cost,
         });
         pending.push(posted.pending);
         affectedTaskIds.add(
@@ -700,6 +714,7 @@ export class PurchaseReceiptService {
             poItem,
             received: validatedItem.received,
             quantity: free,
+            unitCost: cost,
           }),
         );
       }
@@ -720,6 +735,8 @@ export class PurchaseReceiptService {
       poItem: ReceiptPoItem;
       reservation: ReceiptReservation;
       quantity: Decimal;
+      /** Price of this delivery (AUT-3291). */
+      unitCost: Decimal | null;
     },
   ): Promise<{ pending: PendingReceiptEntry; stagedLineId?: string }> {
     const { poItem, reservation, quantity } = line;
@@ -731,7 +748,7 @@ export class PurchaseReceiptService {
       quantity,
       type: TransactionType.PURCHASE_RECEIPT,
       referenceId: params.orderNumber,
-      costBasis: poItem.unit_cost,
+      costBasis: line.unitCost,
     };
     if (!toteId) {
       // No free tote: the goods go to the general bin as an ON_HAND reservation of the order (AUT-2759).
@@ -760,8 +777,7 @@ export class PurchaseReceiptService {
       tenantId: params.tenantId,
       reservation,
       quantity,
-      unitCost:
-        poItem.unit_cost === null ? null : new Decimal(poItem.unit_cost),
+      unitCost: line.unitCost,
       toteId,
     });
     return {
@@ -787,6 +803,7 @@ export class PurchaseReceiptService {
       poItem: ReceiptPoItem;
       received: IncomingReceiptItem;
       quantity: Decimal;
+      unitCost: Decimal | null;
     },
   ): Promise<PendingReceiptEntry> {
     const { poItem } = line;
@@ -808,7 +825,7 @@ export class PurchaseReceiptService {
         quantity: line.quantity,
         type: TransactionType.PURCHASE_RECEIPT,
         referenceId: params.orderNumber,
-        costBasis: poItem.unit_cost,
+        costBasis: line.unitCost,
       },
     };
   }
@@ -955,11 +972,20 @@ export class PurchaseReceiptService {
       status: nextStatus,
       location_id: params.toteId,
     };
-    if (
-      params.unitCost !== null &&
-      new Decimal(params.reservation.quantity_received).eq(0)
-    ) {
-      data.tote_cost_basis = params.unitCost;
+    const { unitCost, reservation, quantity } = params;
+    if (unitCost !== null) {
+      if (new Decimal(reservation.quantity_received).eq(0)) {
+        data.tote_cost_basis = unitCost;
+      } else if (reservation.tote_cost_basis != null) {
+        data.tote_cost_basis = stagedToteCost(
+          {
+            quantity: reservation.quantity_staged,
+            cost: reservation.tote_cost_basis,
+          },
+          quantity,
+          unitCost,
+        );
+      }
     }
 
     const updateResult = await tx.partsReservation.updateMany({

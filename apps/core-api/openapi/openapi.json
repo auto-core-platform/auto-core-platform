@@ -29406,6 +29406,67 @@
         "tags": [
           "mechanic"
         ]
+      },
+      "get": {
+        "operationId": "MechanicController_listTaskMedia",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicTaskMediaListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Photos and videos of the task with short-lived read URLs",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/media/{mediaId}": {
+      "delete": {
+        "operationId": "MechanicController_removeTaskMedia",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Remove a task photo that was not sent yet",
+        "tags": [
+          "mechanic"
+        ]
       }
     },
     "/api/mechanic/tasks/{taskId}/voice-notes": {
@@ -54316,6 +54377,13 @@
             "minimum": 0.001,
             "multipleOf": 0.001
           },
+          "unitCost": {
+            "type": "number",
+            "description": "Net price of this delivery, if it differs from the order line. Earlier deliveries keep their price; a line without a price takes this one.",
+            "example": 12.5,
+            "minimum": 0,
+            "maximum": 99999.99
+          },
           "locationId": {
             "type": "string",
             "format": "uuid",
@@ -54615,6 +54683,7 @@
           "ITEM_REMOVED",
           "QUANTITY_CHANGED",
           "PRICE_CHANGED",
+          "DELIVERY_PRICE_CHANGED",
           "GOODS_RECEIVED",
           "GOODS_RECEIPT_REVERSED",
           "RECEIPT_DELIVERY_NOTE_CORRECTED",
@@ -93390,14 +93459,14 @@
             "description": "True for a §57a task (flag, not title); without a checklist the page offers to add it."
           },
           "mediaIds": {
-            "description": "Ids of the media this mechanic uploaded for the task that no finding carries yet.",
+            "description": "Ids of the task media (of any uploader) that no finding carries yet.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "sentMediaIds": {
-            "description": "Ids of the mechanic media that an earlier finding of this task already carries.",
+            "description": "Ids of the task media that an earlier finding of this task already carries.",
             "type": "array",
             "items": {
               "type": "string"
@@ -93937,6 +94006,46 @@
           "sizeBytes",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "MechanicTaskMediaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "Short-lived signed read URL, or null when none could be created."
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "True when a finding of the task already carries it."
+          }
+        },
+        "required": [
+          "id",
+          "mimeType",
+          "url",
+          "sent"
+        ]
+      },
+      "MechanicTaskMediaListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicTaskMediaDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "VoiceNoteDraftResponseDto": {

@@ -4,8 +4,8 @@ const uuidSchema = z.string().uuid();
 const unitCostNetSchema = z
   .string()
   .regex(
-    /^\d+\.\d{2}$/,
-    'unit_cost_net must be a EUR decimal string with two places',
+    /^\d+\.\d{2,4}$/,
+    'unit_cost_net must be a EUR decimal string with two to four places',
   );
 
 export const purchaseCostBasisInputSchema = z

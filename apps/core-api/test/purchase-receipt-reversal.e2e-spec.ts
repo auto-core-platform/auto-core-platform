@@ -12,6 +12,7 @@ import {
 } from './helpers/scanner-accepting-fixtures.js';
 import {
   cleanupTestTenantGraph,
+  createSiteMemberBearer,
   createTestAuthToken,
   createTestTenant,
   type TestTenantResult,
@@ -429,5 +430,124 @@ describe('goods receipt reversal and correction (e2e, AUT-3287)', () => {
       .set('Authorization', `Bearer ${foreign}`)
       .send({ note: 'x' })
       .expect(404);
+  });
+
+  const costsOf = async (itemId: string) =>
+    (
+      await world.tp().inventoryTransaction.findMany({
+        where: { item_id: itemId },
+        orderBy: { seq: 'asc' },
+      })
+    ).map((row) => row.cost_basis?.toString() ?? null);
+
+  const patchCost = (orderId: string, lineId: string, unitCost: number) =>
+    api()
+      .patch(`/api/purchase-orders/${orderId}/items/${lineId}`)
+      .set(auth())
+      .send({ unitCost });
+
+  it('AUT-3291: books a later delivery at its own price and keeps the earlier one', async () => {
+    const { part, order, lineId } = await received(4, 10);
+
+    await receive(order.id, [{ itemId: lineId, quantity: 6, unitCost: 12.5 }]);
+
+    expect(await costsOf(part.id)).toEqual(['10', '12.5']);
+    expect((await lineOf(lineId)).unit_cost?.toString()).toBe('10');
+    const event = (await historyOf(order.id)).find(
+      (e) => e.type === 'DELIVERY_PRICE_CHANGED',
+    );
+    expect(event).toMatchObject({ from: '10', to: '12.5', itemId: lineId });
+    await patchCost(order.id, lineId, 11).expect(409);
+  });
+
+  it('AUT-3291: adds a missing price with a later delivery or on the line', async () => {
+    const part = await seedArticle(world);
+    const other = await seedArticle(world);
+    const order = await seedPurchaseOrder(world, [
+      { itemId: part.id, quantity: 10 },
+      { itemId: other.id, quantity: 10 },
+    ]);
+    const [first, second] = order.itemIds;
+    // The shared fixture prices every line: take the price away.
+    await world.tp().purchaseOrderItem.updateMany({
+      where: { purchase_order_id: order.id },
+      data: { unit_cost: null },
+    });
+    await receive(order.id, [
+      { itemId: first, quantity: 4 },
+      { itemId: second, quantity: 4 },
+    ]);
+
+    await receive(order.id, [{ itemId: first, quantity: 2, unitCost: 7 }]);
+    await patchCost(order.id, second, 8).expect(200);
+
+    expect((await lineOf(first)).unit_cost?.toString()).toBe('7');
+    expect((await lineOf(second)).unit_cost?.toString()).toBe('8');
+    expect(await costsOf(part.id)).toEqual([null, '7']);
+    const changes = (await historyOf(order.id)).filter(
+      (e) => e.type === 'PRICE_CHANGED',
+    );
+    // The setup's own price removal is in the history too (to: null).
+    expect(changes.flatMap((e) => e.to ?? []).sort()).toEqual(['7', '8']);
+    await patchCost(order.id, second, 9).expect(409);
+  });
+
+  it('AUT-3291: averages the job tote cost and restores it on reversal', async () => {
+    const part = await seedArticle(world);
+    const order = await seedPurchaseOrder(world, [
+      { itemId: part.id, quantity: 10, unitCost: 10 },
+    ]);
+    const { reservation } = await seedReservedLine(world, {
+      partId: part.id,
+      sku: part.sku,
+      orderItemId: order.itemIds[0],
+      quantity: 10,
+    });
+    const toteCost = async () =>
+      (
+        await world.tp().partsReservation.findFirstOrThrow({
+          where: { id: reservation.id },
+        })
+      ).tote_cost_basis?.toString();
+    const lineId = order.itemIds[0];
+    await receive(order.id, [{ itemId: lineId, quantity: 4 }]);
+    await receive(order.id, [{ itemId: lineId, quantity: 6, unitCost: 12 }]);
+    expect(await toteCost()).toBe('11.2');
+
+    const receipts = await receiptsOf(order.id);
+    await reverse(order.id, receipts[1].id).expect(204);
+
+    expect(await toteCost()).toBe('10');
+    expect(await costsOf(part.id)).toEqual(['10', '12', '12']);
+  });
+
+  it('AUT-3291: refuses a negative, too precise or too large delivery price', async () => {
+    const { order, lineId } = await received(4, 10);
+    for (const unitCost of [-1, 1.234, 100000]) {
+      await api()
+        .post(`/api/purchase-orders/${order.id}/receive`)
+        .set(auth())
+        .send({ items: [{ itemId: lineId, quantity: 1, unitCost }] })
+        .expect(400);
+    }
+    expect(Number((await lineOf(lineId)).quantity_received)).toBe(4);
+  });
+
+  it('AUT-3291: refuses a delivery price from a role that cannot receive goods', async () => {
+    const { order, lineId } = await received(4, 10);
+    const tech = await createSiteMemberBearer(
+      prisma,
+      app.get(AuthService),
+      world.tenant,
+      'TECH',
+      world.siteId,
+    );
+
+    await api()
+      .post(`/api/purchase-orders/${order.id}/receive`)
+      .set({ Authorization: tech })
+      .send({ items: [{ itemId: lineId, quantity: 1, unitCost: 12 }] })
+      .expect(403);
+    expect(Number((await lineOf(lineId)).quantity_received)).toBe(4);
   });
 });

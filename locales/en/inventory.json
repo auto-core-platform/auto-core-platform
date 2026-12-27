@@ -331,6 +331,7 @@
     "open": "Open",
     "editAgain": "Edit again",
     "errors": {
+      "tooPrecise": "At most 4 decimal places",
       "required": "Required",
       "priceMin": "Must be 0 or more",
       "skuTaken": "SKU already exists",

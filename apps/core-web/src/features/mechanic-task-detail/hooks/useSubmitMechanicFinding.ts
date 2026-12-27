@@ -29,6 +29,29 @@ export type SentFinding = {
   customerApproved?: boolean
 }
 
+export type FindingBlockedReason =
+  | 'done'
+  | 'uploading'
+  | 'noText'
+  | 'textForPhotos'
+  | 'unchanged'
+  | 'additionForPhotos'
+
+/** Why the send button is off; the server needs new text with every finding, also for new photos (AUT-3208). */
+function findingBlockedReason(state: {
+  disabled: boolean
+  uploading: boolean
+  hasNotes: boolean
+  unchanged: boolean
+  hasPhotos: boolean
+}): FindingBlockedReason | null {
+  if (state.disabled) return 'done'
+  if (state.uploading) return 'uploading'
+  if (!state.hasNotes) return state.hasPhotos ? 'textForPhotos' : 'noText'
+  if (state.unchanged) return state.hasPhotos ? 'additionForPhotos' : 'unchanged'
+  return null
+}
+
 /** The newer of the just-sent finding and the one the server reports. */
 function pickCurrentFinding(
   local: SentFinding | null,
@@ -71,8 +94,14 @@ export function useSubmitMechanicFinding({
   const unchangedSinceSent =
     current !== null && current.text === notesValue.trim()
   // Marking an already sent finding as a safety defect can be sent again (AUT-3197).
-  const canSubmit =
-    !disabled && hasNotes && !uploading && !mutation.isPending && (!unchangedSinceSent || safetyDefect)
+  const blockedReason = findingBlockedReason({
+    disabled,
+    uploading,
+    hasNotes,
+    unchanged: unchangedSinceSent && !safetyDefect,
+    hasPhotos: attachedIds.length > 0,
+  })
+  const canSubmit = blockedReason === null && !mutation.isPending
 
   const saveNotes = async (replacement?: string): Promise<boolean> => {
     try {
@@ -135,6 +164,7 @@ export function useSubmitMechanicFinding({
     submitFinding: submit,
     submitFindingPending: mutation.isPending,
     canSubmitFinding: canSubmit,
+    blockedReason: mutation.isPending ? null : blockedReason,
     sentFinding: current
       ? {
           sentAt: current.sentAt,

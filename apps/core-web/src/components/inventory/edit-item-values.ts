@@ -1,6 +1,7 @@
 import type { InventoryItemDetail } from '@/api/inventory'
 import type { SuccessorRef } from './item-numbers'
 import { formatQuantityInput } from '@/lib/format'
+import { storedUnitPriceText } from '@/lib/unit-price'
 
 /** The fields of the edit dialog, as typed. */
 export type EditItemValues = {
@@ -32,7 +33,7 @@ export function editItemValues(item: InventoryItemDetail): EditItemValues {
     name: item.name,
     brandId: item.brand_id ?? undefined,
     unit: item.unit,
-    cost: String(item.cost_price),
+    cost: storedUnitPriceText(item.cost_price),
     retail: String(item.price),
     revenueGroupId: item.revenue_group_id ?? null,
     ean: item.ean ?? '',

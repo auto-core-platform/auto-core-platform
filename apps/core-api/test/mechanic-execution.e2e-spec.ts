@@ -2648,6 +2648,118 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(404);
   });
 
+  describe('task photos after a handover (AUT-3208)', () => {
+    let photoTaskId: string;
+    let unsentId: string;
+    let sentId: string;
+
+    const photos = (id: string) => `/api/mechanic/tasks/${id}/media`;
+    const asMechanic = (method: 'get' | 'delete', path: string) =>
+      request(app.getHttpServer())
+        [method](path)
+        .set('Authorization', `Bearer ${authToken}`);
+
+    beforeAll(async () => {
+      mockMediaStorage.generateSignedReadUrl = jest
+        .fn()
+        .mockResolvedValue('https://storage.test/read');
+      mockMediaStorage.deleteObjectIfExists = jest
+        .fn()
+        .mockResolvedValue(undefined);
+      await runWithTenantContext(tenantId, async () => {
+        const predecessor = await basePrisma.employee.create({
+          data: {
+            tenant_id: tenantId,
+            name: 'E2E Predecessor',
+            role: 'MECHANIC',
+            is_active: true,
+          },
+        });
+        const task = await basePrisma.workshopTask.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: orderId,
+            title: 'Handover photos',
+            sequence: 90,
+            status: 'NOT_STARTED',
+            mechanic_id: mechanicId,
+          },
+        });
+        photoTaskId = task.id;
+        const createPhoto = (name: string) =>
+          basePrisma.workshopMedia.create({
+            data: {
+              tenant_id: tenantId,
+              workshop_order_id: orderId,
+              workshop_task_id: photoTaskId,
+              uploaded_by_employee_id: predecessor.id,
+              storage_bucket: 'test-workshop-media-bucket',
+              storage_key: `tenants/${tenantId}/orders/${orderId}/tasks/${photoTaskId}/${name}.jpg`,
+              url_strategy: 'SIGNED',
+              mime_type: 'image/jpeg',
+              size_bytes: 1024,
+            },
+          });
+        sentId = (await createPhoto('sent')).id;
+        unsentId = (await createPhoto('unsent')).id;
+      });
+      await request(app.getHttpServer())
+        .patch(`/api/mechanic/tasks/${photoTaskId}/diagnostics`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ mechanicNotes: 'Scratch on the sill.' })
+        .expect(200);
+      await request(app.getHttpServer())
+        .post(`/api/mechanic/tasks/${photoTaskId}/findings`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ media_ids: [sentId] })
+        .expect(201);
+    });
+
+    it('lists the predecessor photos for the assigned successor', async () => {
+      const list = await asMechanic('get', photos(photoTaskId)).expect(200);
+      expect(list.body.data).toEqual([
+        expect.objectContaining({ id: sentId, sent: true }),
+        expect.objectContaining({ id: unsentId, sent: false }),
+      ]);
+      const detail = await asMechanic(
+        'get',
+        `/api/mechanic/tasks/${photoTaskId}`,
+      ).expect(200);
+      expect(detail.body.mediaIds).toEqual([unsentId]);
+    });
+
+    it('rejects non-TECH tokens with 403 on list and remove', async () => {
+      const adminToken = createTestAuthToken(
+        app.get(AuthService),
+        fixtureTenant,
+      );
+      await request(app.getHttpServer())
+        .get(photos(photoTaskId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(403);
+      await request(app.getHttpServer())
+        .delete(`${photos(photoTaskId)}/${unsentId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(403);
+    });
+
+    it('keeps a sent photo (409) and removes an unsent one', async () => {
+      const refused = await asMechanic(
+        'delete',
+        `${photos(photoTaskId)}/${sentId}`,
+      ).expect(409);
+      expect(refused.body.code).toBe('MECHANIC_MEDIA_NOT_REMOVABLE');
+
+      await asMechanic('delete', `${photos(photoTaskId)}/${unsentId}`).expect(
+        204,
+      );
+      const list = await asMechanic('get', photos(photoTaskId)).expect(200);
+      expect((list.body.data as { id: string }[]).map((row) => row.id)).toEqual(
+        [sentId],
+      );
+    });
+  });
+
   describe('site boundary (AUT-2705, ADR-0022)', () => {
     let otherSiteId: string;
     let otherSiteTaskId: string;

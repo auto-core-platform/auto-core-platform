@@ -682,6 +682,18 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByTestId('over-delivery-note-item-1')).not.toBeInTheDocument()
     })
 
+    it.each([
+      [null, true],
+      ['10.00', false],
+    ])('AUT-3291: a partly received line with price %s can be priced: %s', (unitCost, editable) => {
+      setPo({
+        ...draftPurchaseOrder,
+        items: [{ ...draftPurchaseOrder.items[0], quantity: 3, quantity_received: 1, unit_cost: unitCost }],
+      })
+      renderPage()
+      expect(screen.queryAllByRole('button', { name: new RegExp(`^${detail.editCost}:`) }).length > 0).toBe(editable)
+    })
+
     it('shows no delete icon on a received line', () => {
       setPo({
         ...draftPurchaseOrder,
@@ -1501,13 +1513,13 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(dialog.queryByText('OF-100')).not.toBeInTheDocument()
 
         fireEvent.click(dialog.getByRole('button', { name: detail.receiveDialog.showFull }))
-        fireEvent.change(dialog.getByRole('textbox', { name: /OF-100/ }), { target: { value: '2' } })
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ }), { target: { value: '2' } })
         // Nothing is open on the line, so there is nothing a return could book.
         expect(dialog.queryByRole('radio', { name: detail.receiveDialog.overDelivery.reject })).not.toBeInTheDocument()
         fireEvent.click(acceptOption())
         // A filled line stays in sight when the full lines are hidden again.
         fireEvent.click(dialog.getByRole('button', { name: detail.receiveDialog.hideFull }))
-        expect(dialog.getByRole('textbox', { name: /OF-100/ })).toHaveValue('2')
+        expect(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ })).toHaveValue('2')
         fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
         expect(receiveMutate.mock.calls[0][0].items).toEqual([{ itemId: 'item-full', quantity: 2, overDelivery: 'ACCEPT' }])
@@ -1517,7 +1529,7 @@ describe('PurchaseOrderDetail behavior', () => {
         setPo({ ...draftPurchaseOrder, status: 'COMPLETED', items: [{ ...full, job_reservation: job }] })
         const dialog = openDialog()
 
-        expect(dialog.getByRole('textbox', { name: /OF-100/ })).toBeInTheDocument()
+        expect(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ })).toBeInTheDocument()
         expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Teilelager')
         expect(dialog.queryByRole('button', { name: detail.receiveDialog.showFull })).not.toBeInTheDocument()
         expect(dialog.queryByRole('button', { name: detail.receiveDialog.receiveAll })).not.toBeInTheDocument()
@@ -1527,7 +1539,7 @@ describe('PurchaseOrderDetail behavior', () => {
       it('WHEN a job line gets more than ordered and it is accepted THEN the dialog says the extra goes to free stock', () => {
         setPo({ ...draftPurchaseOrder, status: 'SENT', items: [{ ...full, quantity_received: 0, job_reservation: job }] })
         const dialog = openDialog()
-        fireEvent.change(dialog.getByRole('textbox', { name: /OF-100/ }), { target: { value: '5' } })
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ }), { target: { value: '5' } })
         expect(dialog.queryByText(detail.receiveDialog.overDelivery.toStock)).not.toBeInTheDocument()
 
         fireEvent.click(acceptOption())
@@ -1683,6 +1695,57 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(receiveMutate.mock.calls[0][0]).not.toHaveProperty('confirmDuplicateDeliveryNote')
         expect(receiveMutate.mock.calls[1][0]).toMatchObject({ deliveryNoteNumber: 'LS-1', confirmDuplicateDeliveryNote: true })
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+    })
+
+    describe('AUT-3291: price per delivery', () => {
+      const enterQuantity = (dialog: ReturnType<typeof openDialog>) =>
+        fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge/ }), { target: { value: '1' } })
+      const priceField = (dialog: ReturnType<typeof openDialog>) => dialog.getByRole('textbox', { name: /^EK / })
+      const confirm = (dialog: ReturnType<typeof openDialog>) =>
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+      const sentLine = () => receiveMutate.mock.calls[0][0].items[0]
+
+      it('WHEN the price of the delivery is changed THEN it is sent with the line', () => {
+        const dialog = openDialog()
+        enterQuantity(dialog)
+        fireEvent.change(priceField(dialog), { target: { value: '12,50' } })
+        confirm(dialog)
+        expect(sentLine()).toEqual({ itemId: 'item-1', quantity: 1, unitCost: 12.5 })
+      })
+
+      it('WHEN the price field is emptied THEN the order price applies and none is sent', () => {
+        const dialog = openDialog()
+        enterQuantity(dialog)
+        fireEvent.change(priceField(dialog), { target: { value: '' } })
+        confirm(dialog)
+        expect(sentLine()).toEqual({ itemId: 'item-1', quantity: 1 })
+      })
+
+      it('WHEN the price is unreadable THEN the receipt is blocked with a reason', () => {
+        const dialog = openDialog()
+        enterQuantity(dialog)
+        fireEvent.change(priceField(dialog), { target: { value: '1,234' } })
+        confirm(dialog)
+        expect(receiveMutate).not.toHaveBeenCalled()
+        expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(detail.receiveDialog.priceCheck)
+        expect(priceField(dialog)).toHaveAttribute('aria-invalid', 'true')
+      })
+
+      it('WHEN the line has no price THEN the field is empty and an entered one is sent', () => {
+        setPo({
+          ...draftPurchaseOrder,
+          status: 'PARTIAL',
+          items: [{ ...draftPurchaseOrder.items[0], quantity: 3, quantity_received: 1, unit_cost: null }],
+        })
+        const dialog = openDialog()
+        expect(priceField(dialog)).toHaveValue('')
+        expect(dialog.getByTestId('po-missing-cost-receive')).toBeInTheDocument()
+        enterQuantity(dialog)
+        fireEvent.change(priceField(dialog), { target: { value: '7' } })
+        expect(dialog.queryByTestId('po-missing-cost-receive')).not.toBeInTheDocument()
+        confirm(dialog)
+        expect(sentLine()).toEqual({ itemId: 'item-1', quantity: 1, unitCost: 7 })
       })
     })
 
