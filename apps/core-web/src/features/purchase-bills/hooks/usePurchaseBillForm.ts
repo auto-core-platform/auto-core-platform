@@ -571,10 +571,13 @@ export function usePurchaseBillVendorData(
   initialDataId: string | undefined,
   debouncedSearchQuery: string,
   receiptFilter: string,
+  savedVendorId = '',
 ) {
   const receipts = useBillReceipts(vendorId, initialDataId, receiptFilter)
   const { data: selectedVendor } = useVendor(vendorId || '')
   const loadVendorTerms = useVendorTermsLoader(selectedVendor)
+  // The supplier the bill was saved with tells whether its due date was typed (AUT-3260).
+  const { data: savedVendor } = useVendor(savedVendorId)
   const vendorBrandNames = useMemo(
     () => selectedVendor?.supportedBrands?.map((brand) => brand.name) ?? [],
     [selectedVendor?.supportedBrands],
@@ -596,6 +599,7 @@ export function usePurchaseBillVendorData(
 
   return {
     selectedVendor,
+    savedVendor,
     loadVendorTerms,
     ...receipts,
     filteredInventory,
@@ -778,6 +782,7 @@ function initialBillFields(initialData: PurchaseInvoice | undefined, initialVend
     vendorInvoiceNumber: initialData?.vendor_invoice_number ?? '',
     invoiceDate: formatDateField(initialData?.invoice_date, () => format(new Date(), 'yyyy-MM-dd')),
     documentTotal: formatDocumentTotalInput(initialData?.document_total),
+    savedVendorId: initialData?.vendor_id ?? '',
   }
   return { ...fields, savedSkonto: initialSavedSkonto(initialData, fields) }
 }
@@ -982,6 +987,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     initialData?.id,
     quickEntry.debouncedSearchQuery,
     receiptFilter,
+    initial.savedVendorId,
   )
 
   const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
@@ -1041,11 +1047,10 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   })
 
   const { totals, totalDifference } = useServerTotals(serverInvoice, documentTotal)
-  const { data: savedVendor } = useVendor(initialData?.vendor_id ?? '')
   const { dueDate, setDueDate, dueSuggestion, queuedDueDate, skonto } = useBillPaymentTerms({
     savedDueDate: initialData?.due_date,
     savedInvoiceDate: initial.invoiceDate,
-    savedVendor,
+    savedVendor: vendorData.savedVendor,
     savedSkonto: initial.savedSkonto,
     vendorId,
     invoiceDate,
