@@ -66,6 +66,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
     section: 'registration_documents',
   },
   'SalesOrder.customer_id': { section: 'sales_orders' },
+  'SalesOrder.bill_to_customer_id': { section: 'sales_orders_billed_to' },
   'SignatureRequest.customer_id': { section: 'signature_requests' },
   'SupervisionTriageAck.entity_id': {
     leftOut:

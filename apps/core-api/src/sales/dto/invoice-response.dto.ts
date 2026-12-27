@@ -6,6 +6,7 @@ import {
   InvoiceStatus,
   InvoiceTaxMode,
   InvoiceTaxCase,
+  CustomerType,
 } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import {
@@ -148,6 +149,31 @@ export class InvoiceOrderRefDto {
   invoice_only?: boolean;
 }
 
+export class InvoiceOrderingCustomerDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: CustomerType, enumName: 'CustomerType' })
+  type!: CustomerType;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  company_name?: string | null;
+
+  @ApiProperty()
+  first_name!: string;
+
+  @ApiProperty()
+  last_name!: string;
+}
+
+export class InvoiceSalesOrderRefDto extends InvoiceOrderRefDto {
+  @ApiPropertyOptional({
+    type: () => InvoiceOrderingCustomerDto,
+    description: 'Ordering customer of the sales order (detail only).',
+  })
+  customer?: InvoiceOrderingCustomerDto;
+}
+
 export class InvoiceSiteRefDto {
   @ApiProperty({ example: 'Graz' })
   name!: string;
@@ -241,12 +267,12 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   vehicle_sale_id?: string | null;
 
   @ApiProperty({
-    type: () => InvoiceOrderRefDto,
+    type: () => InvoiceSalesOrderRefDto,
     required: false,
     nullable: true,
     description: 'Origin sales order number, searchable in the list.',
   })
-  sales_order?: InvoiceOrderRefDto | null;
+  sales_order?: InvoiceSalesOrderRefDto | null;
 
   @ApiProperty({
     type: () => InvoiceOrderRefDto,
@@ -441,7 +467,13 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 /** A row of the offset list: the invoice without its line items, which only the detail view carries (AUT-2538). */
 export class InvoiceListEntryResponseDto extends OmitType(InvoiceResponseDto, [
   'items',
-] as const) {}
+] as const) {
+  @ApiPropertyOptional({
+    description:
+      'Unpaged list only: issued, neither e-mailed nor handed over (`UNSENT`).',
+  })
+  is_unsent?: boolean;
+}
 
 export class InvoiceCursorPageResponseDto {
   @ApiProperty({ type: () => [InvoiceResponseDto] })

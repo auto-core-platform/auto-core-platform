@@ -6,6 +6,10 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import {
+  invoiceDeliveryInclude,
+  withUnsentFlag,
+} from './invoice-list-cursor.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
@@ -282,12 +286,15 @@ export class SalesService {
         site: { select: { name: true } },
         sales_order: { select: { order_number: true, invoice_only: true } },
         workshop_order: { select: { order_number: true } },
+        ...invoiceDeliveryInclude(tenantId),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
       skip: (page - 1) * limit,
     });
-    return invoices.map((invoice) => omitInvoiceSnapshot(invoice));
+    return invoices.map((invoice) =>
+      withUnsentFlag(omitInvoiceSnapshot(invoice)),
+    );
   }
 
   async findOne(id: string) {
@@ -305,7 +312,22 @@ export class SalesService {
         },
         vehicle: true,
         site: { select: { name: true } },
-        sales_order: { select: { order_number: true, invoice_only: true } },
+        // AUT-3337: the draft names the ordering customer when someone else is billed.
+        sales_order: {
+          select: {
+            order_number: true,
+            invoice_only: true,
+            customer: {
+              select: {
+                id: true,
+                type: true,
+                company_name: true,
+                first_name: true,
+                last_name: true,
+              },
+            },
+          },
+        },
         workshop_order: { select: { order_number: true } },
         eInvoiceDocument: { select: { id: true } },
         credit_notes,
