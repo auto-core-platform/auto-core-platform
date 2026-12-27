@@ -6944,6 +6944,8 @@ model PurchaseInvoiceLine {
   line_total      Decimal         @db.Decimal(10, 2)
   /// AUT-3274: null books on the default purchase expense account.
   cost_type       PurchaseCostType?
+  /// AUT-3265: rounds the bill to the total on the paper document; no VAT, books on the rounding account.
+  is_rounding     Boolean           @default(false)
 
   /// AUT-4594: billed above the delivered quantity when the bill was posted, and what the poster chose for it.
   shortage_quantity Decimal                 @default(0) @db.Decimal(10, 3)

@@ -36,6 +36,7 @@ type PurchaseInvoiceLineFacts = {
   export_tax_rate?: Prisma.Decimal | null;
   line_total: Prisma.Decimal;
   cost_type?: PurchaseCostType | null;
+  is_rounding?: boolean;
   purchase_order_item: {
     purchase_order: {
       site_id: string | null;
@@ -136,6 +137,7 @@ export async function loadOwnedPurchaseInvoices(
             export_tax_rate: true,
             line_total: true,
             cost_type: true,
+            is_rounding: true,
             purchase_order_item: {
               select: {
                 purchase_order: {
@@ -378,6 +380,36 @@ function withPostingDate(
   };
 }
 
+/** AT files also need the Steuercode without VAT. */
+function hasRoundingMapping(rules: AccountingExportAllocationRules): boolean {
+  return Boolean(
+    rules.roundingAccount &&
+    (rules.countryIso !== 'AT' || rules.roundingSteuercode),
+  );
+}
+
+/** AUT-3265: the rounding line books on the rounding account, without VAT and without a tax key. */
+function resolvePurchaseLineTarget(
+  line: PurchaseInvoiceLineFacts,
+  rules: AccountingExportAllocationRules,
+): { expenseAccount: string; buKey: string | null; groupRate: string } {
+  const rate = line.tax_rate.toFixed(2);
+  if (line.is_rounding) {
+    return {
+      expenseAccount: rules.roundingAccount ?? '',
+      buKey: null,
+      groupRate: 'rounding',
+    };
+  }
+  return rules.countryIso === 'DE'
+    ? resolveDatevPurchaseLineTarget(line, rules)
+    : {
+        expenseAccount: lineExpenseAccount(line, rules),
+        buKey: null,
+        groupRate: rate,
+      };
+}
+
 /**
  * Blockers of one incoming bill. A bill the profile cannot carry is shown as
  * blocked with its reason, never left out silently (AUT-2430).
@@ -397,7 +429,7 @@ export function collectBlockersForPurchaseInvoice(
     );
   } else if (rules.countryIso === 'DE') {
     const seen = new Set<string>();
-    for (const line of invoice.lines) {
+    for (const line of invoice.lines.filter((l) => !l.is_rounding)) {
       const target = resolveDatevPurchaseLineTarget(line, rules);
       if (!target.blocker) continue;
       if (seen.has(target.blocker.code)) continue;
@@ -408,7 +440,11 @@ export function collectBlockersForPurchaseInvoice(
     }
   } else {
     const rates = [
-      ...new Set(invoice.lines.map((line) => line.tax_rate.toFixed(2))),
+      ...new Set(
+        invoice.lines
+          .filter((line) => !line.is_rounding)
+          .map((line) => line.tax_rate.toFixed(2)),
+      ),
     ].filter((rate) => !rules.purchaseTaxRateSupported(rate));
     if (rates.length > 0) {
       blockers.push(
@@ -419,6 +455,18 @@ export function collectBlockersForPurchaseInvoice(
         ),
       );
     }
+  }
+  if (
+    invoice.lines.some((line) => line.is_rounding) &&
+    !hasRoundingMapping(rules)
+  ) {
+    blockers.push(
+      blocker(
+        invoice,
+        'ROUNDING_ACCOUNT_MISSING',
+        'The export profile is missing a non-VAT rounding mapping.',
+      ),
+    );
   }
   if (
     !ACCOUNT_NUMBER_PATTERN.test((invoice.vendor.account_number ?? '').trim())
@@ -471,18 +519,12 @@ export function buildPurchaseInvoiceRows(
       net: Prisma.Decimal;
       gross: Prisma.Decimal;
       lineId: string;
+      rounding: boolean;
     }
   >();
   for (const line of invoice.lines) {
     const rate = line.tax_rate.toFixed(2);
-    const target =
-      rules.countryIso === 'DE'
-        ? resolveDatevPurchaseLineTarget(line, rules)
-        : {
-            expenseAccount: lineExpenseAccount(line, rules),
-            buKey: null,
-            groupRate: rate,
-          };
+    const target = resolvePurchaseLineTarget(line, rules);
     const key = `${rate}|${line.tax_code}|${target.groupRate}|${target.expenseAccount}|${target.buKey ?? ''}`;
     const bucket = buckets.get(key) ?? {
       rate,
@@ -492,6 +534,7 @@ export function buildPurchaseInvoiceRows(
       net: new Prisma.Decimal(0),
       gross: new Prisma.Decimal(0),
       lineId: line.id,
+      rounding: Boolean(line.is_rounding),
     };
     buckets.set(key, {
       ...bucket,
@@ -521,6 +564,9 @@ export function buildPurchaseInvoiceRows(
         debtorAccount: (invoice.vendor.account_number ?? '').trim(),
         revenueAccount: bucket.expenseAccount,
         buKey: bucket.buKey,
+        ...(bucket.rounding && rules.roundingSteuercode
+          ? { roundingSteuercode: rules.roundingSteuercode }
+          : {}),
         bookingText: purchaseBookingText(
           invoice.vendor_invoice_number,
           bucket.taxCode,
@@ -566,6 +612,7 @@ export function buildPurchaseInvoiceCandidate(
           : {}),
         // Only when set, so bills without one keep the hash they were exported with.
         ...(line.cost_type ? { costType: line.cost_type } : {}),
+        ...(line.is_rounding ? { rounding: true } : {}),
         gross: line.line_total.toFixed(2),
       })),
     }),

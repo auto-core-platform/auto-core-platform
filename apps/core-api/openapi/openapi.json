@@ -54540,6 +54540,10 @@
             "type": "string",
             "example": "10.00"
           },
+          "is_rounding": {
+            "type": "boolean",
+            "description": "Rounding to the total on the document; no VAT."
+          },
           "missing_quantity": {
             "type": "string",
             "example": "4",
@@ -55120,6 +55124,10 @@
           "acknowledgeTotalDifference": {
             "type": "boolean",
             "description": "Confirms posting although the bill total differs from the document total."
+          },
+          "roundToDocumentTotal": {
+            "type": "boolean",
+            "description": "Adds a rounding line so the total equals the document total (difference up to 0.05)."
           },
           "differences": {
             "type": "array",

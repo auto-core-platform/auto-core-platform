@@ -95,6 +95,12 @@ export class PurchaseInvoiceLineResponseDto {
   line_total!: string;
 
   @ApiProperty({
+    required: false,
+    description: 'Rounding to the total on the document; no VAT.',
+  })
+  is_rounding?: boolean;
+
+  @ApiProperty({
     type: String,
     required: false,
     example: '4',
