@@ -69,6 +69,14 @@ describe('LegalEntitySellerForm invoice fields (AUT-3404)', () => {
     expect(screen.getByPlaceholderText(standard)).toHaveValue('')
   })
 
+  it('uses the singular in the hint for one day', async () => {
+    await i18n.changeLanguage('de')
+    await ensureNamespaceLoaded('settings')
+    renderForm({ payment_terms_text: 'Zahlbar in 1 Tag.' })
+
+    expect(screen.getByText('Text nennt 1 Tag, Zahlungsziel ist 14.')).toBeInTheDocument()
+  })
+
   it('hints when an own text names other days than the payment term', async () => {
     await i18n.changeLanguage('de')
     renderForm({ payment_terms_text: 'Zahlbar in 14 Tagen.' })

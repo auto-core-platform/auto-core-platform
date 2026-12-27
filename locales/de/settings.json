@@ -2259,7 +2259,8 @@
         "standard_one": "Zahlbar innerhalb von {{count}} Tag ohne Abzug.",
         "standard_other": "Zahlbar innerhalb von {{count}} Tagen ohne Abzug.",
         "standardImmediate": "Zahlbar sofort ohne Abzug.",
-        "conflict": "Text nennt {{named}} Tage, Zahlungsziel ist {{term}}."
+        "conflict_one": "Text nennt {{count}} Tag, Zahlungsziel ist {{term}}.",
+        "conflict_other": "Text nennt {{count}} Tage, Zahlungsziel ist {{term}}."
       },
       "oneTaxIdentifier": "Eine der beiden Angaben genügt.",
       "smallAmountLimitInfoAria": "Hinweis zur Grenze",

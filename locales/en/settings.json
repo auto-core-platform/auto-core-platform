@@ -2259,7 +2259,8 @@
         "standard_one": "Payable within {{count}} day without deduction.",
         "standard_other": "Payable within {{count}} days without deduction.",
         "standardImmediate": "Payable immediately without deduction.",
-        "conflict": "Text says {{named}} days, payment term is {{term}}."
+        "conflict_one": "Text says {{count}} day, payment term is {{term}}.",
+        "conflict_other": "Text says {{count}} days, payment term is {{term}}."
       },
       "oneTaxIdentifier": "One of the two is enough.",
       "smallAmountLimitInfoAria": "About this limit",

@@ -45,7 +45,7 @@ export function SellerPaymentTermsTextField({
       />
       {named === null ? null : (
         <p id="seller-payment-text-conflict" role="status" className="text-xs text-destructive">
-          {t('legalEntities.seller.paymentText.conflict', { named, term: Number(termDays) })}
+          {t('legalEntities.seller.paymentText.conflict', { count: named, term: Number(termDays) })}
         </p>
       )}
     </div>
