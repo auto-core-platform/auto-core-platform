@@ -178,6 +178,16 @@ describe('Credit note total discount (e2e, AUT-2950)', () => {
     const invoice = await createInvoice();
     const other = await setupAccountingInvoiceSuite('aut2950-other');
     try {
+      // AUT-3380: the sales order card reads these two for the order's invoice.
+      for (const url of [
+        `/api/sales/invoices/${invoice.id}`,
+        `/api/invoices/${invoice.id}/credit-notes`,
+      ]) {
+        await request(other.app.getHttpServer())
+          .get(url)
+          .set(bearer(other.authToken))
+          .expect(404);
+      }
       await request(other.app.getHttpServer())
         .post(`/api/invoices/${invoice.id}/credit-notes/distribution`)
         .set(bearer(other.authToken))

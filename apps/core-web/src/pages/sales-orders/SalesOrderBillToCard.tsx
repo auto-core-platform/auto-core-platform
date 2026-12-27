@@ -71,7 +71,10 @@ function BillToSummary({ billTo, name }: { billTo: SalesOrder['bill_to_customer'
  * AUT-3337: who gets the invoice of the order. Changeable until there is an invoice; the draft has its own
  * recipient field.
  */
-export function SalesOrderBillToCard({ order, editable }: { order: SalesOrder; editable: boolean }) {
+export function SalesOrderBillToCard(props: { order: SalesOrder; editable: boolean }) {
+  const { order } = props
+  // AUT-3368: a counter sale changes its recipient with "Rechnung mit Firmendaten", not here.
+  const editable = props.editable && !order.customer?.is_walk_in
   const { t } = useTranslation('sales')
   const [editing, setEditing] = useState(false)
   const access = useActionAccess()

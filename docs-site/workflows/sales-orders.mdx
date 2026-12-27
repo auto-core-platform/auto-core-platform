@@ -11,6 +11,15 @@ Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). So
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
+## Verkauf an Laufkundschaft
+
+Kleine Teileverkäufe brauchen keinen Kundenstammsatz. Auf **+ Neuer Auftrag** setzen Sie **Laufkundschaft**.
+
+- Möglich bis **€ 400 brutto** (Österreich) bzw. **€ 250 brutto** (Deutschland), jeweils einschließlich. Maßgeblich ist das Land der verkaufenden Firma. Darüber wählen Sie einen Kunden mit Name und Adresse.
+- Beim [Rechtsträger](/settings/legal-entities) können **OWNER** und **ADMIN** die Grenze senken, aber nicht anheben.
+- Die Rechnung nennt keinen Empfänger. Braucht ein Betrieb den Vorsteuerabzug, wählen Sie **Rechnung mit Firmendaten** und erfassen den Kunden.
+- **Bar in Österreich:** Ein Beleg aus der Registrierkasse ist immer Pflicht, auch bei € 1. ACP ersetzt ihn nicht.
+- Steuerfreie EU-Lieferungen und Reverse Charge gibt es nur mit erfasstem Kunden.
 ## Rechnung an jemand anderen
 
 Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn unter **Rechnung an**; **Empfänger ändern** (auch über Strg+K) geht, solange es keine Rechnung gibt. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
@@ -30,7 +39,7 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
     **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist.
   </Step>
   <Step title="Entwurf bearbeiten">
-    Detail zeigt Kundenkarte und Positionen. Bei komplexen Belegen greift Auto-Speichern. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
+    Detail zeigt Kundenkarte und Positionen. Bei komplexen Belegen greift Auto-Speichern. Der Papierkorb entfernt eine Position sofort, **Rückgängig** in der Meldung holt sie für einige Sekunden zurück. Bei kommissionierten Teilen fragt die Seite vorher, weil sie ins Fach zurückgehen. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
   </Step>
   <Step title="Rechnungsentwurf anlegen">
     Oben rechts **Rechnung erstellen**, dann bestätigen. Aus **ENTWURF** wird der Kundenauftrag bestätigt und ein verknüpfter Entwurf erzeugt. Aus späteren Status entsteht der verknüpfte Entwurf ohne Ausstellung. Der Entwurfs-Editor öffnet unter `/sales/invoices/:id/edit`.
@@ -57,6 +66,10 @@ Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
 - **Auftragsbestätigung**: mit Preisen und Summen.
 
 Interne Notizen stehen auf keinem dieser Belege. Ein stornierter Auftrag lässt sich nicht drucken. Sobald es eine Rechnung gibt, auch als Entwurf, entfällt der Kommissionierschein. Das Drucken bucht nichts.
+
+## Zahlungsstand und Rückgabe
+
+Die Karte **Rechnung** im Auftrag zeigt denselben Zahlungsstand wie die Rechnung (offen, teilweise bezahlt, bezahlt, gutgeschrieben), den offenen Betrag und die zugehörigen Gutschriften. **Rückgabe** (auch über Strg+K) öffnet die Gutschrift zur Rechnung. Gutschriften stellen Inhaber, Admin oder Buchhaltung aus. Ware buchen Sie über die [Gutschrift](/workflows/invoices) zurück ins Lager.
 
 ## Anzahlung verlangen
 

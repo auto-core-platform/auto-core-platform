@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { LaborLineMark } from './LaborLineMark'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
@@ -8,9 +8,6 @@ import { useAccess } from '@/access/use-access'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { formatDate } from '@/lib/format'
-import { formatInvoiceNumber } from '@/lib/format/display'
-import { StatusBadge } from '@/components/status/StatusBadge'
-import { openInvoiceLabelKey, salesOrderInvoiceHref } from './sales-order-invoice-link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -26,29 +23,6 @@ import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
 const ITEM_COLUMNS = '@xl:grid-cols-[minmax(0,1fr)_3.5rem_7rem_5.5rem_3.5rem_6rem]'
-
-export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesOrder['invoice']> }) {
-  const { t } = useTranslation('sales')
-
-  return (
-    <Card data-testid="sales-order-invoice-card">
-      <CardHeader className="px-4 pb-1 pt-3">
-        <CardTitle className="text-sm font-semibold">{t('orders.detail.invoiceCardTitle')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-1 px-4 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
-          <StatusBadge status={invoice.status} />
-        </div>
-        <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal px-0 text-left max-sm:min-h-11" asChild>
-          <Link to={salesOrderInvoiceHref(invoice)}>
-            {t(openInvoiceLabelKey(invoice))}
-          </Link>
-        </Button>
-      </CardContent>
-    </Card>
-  )
-}
 
 /** Why and when a cancelled order ended. */
 export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
@@ -70,7 +44,30 @@ export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
   )
 }
 
-export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
+function CustomerContact({ customer }: { customer: SalesOrder['customer'] }) {
+  return (
+    <>
+      <div className="flex flex-wrap gap-x-3 break-all text-muted-foreground">
+        <span>{customer.email}</span>
+        <span>{customer.phone}</span>
+      </div>
+      <div>
+        {[customer.address_street, [customer.address_zip, customer.address_city].filter(Boolean).join(' '), customer.address_country]
+          .filter(Boolean)
+          .join(', ')}
+      </div>
+    </>
+  )
+}
+
+export function SalesOrderCustomerCard({
+  customer,
+  children,
+}: {
+  customer: SalesOrder['customer']
+  /** Shown for the walk-in customer instead of contact data. */
+  children?: ReactNode
+}) {
   const { t } = useTranslation('sales')
 
   return (
@@ -83,21 +80,16 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
           <span className="text-base font-medium">
             {customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`}
           </span>
-          <Button variant="link" className="h-auto px-0 max-sm:min-h-11" asChild>
-            <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
-          </Button>
+          {!customer.is_walk_in && (
+            <Button variant="link" className="h-auto px-0 max-sm:min-h-11" asChild>
+              <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
+            </Button>
+          )}
         </div>
         <OverdueInvoicesHint customerId={customer.id} />
         <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
-        <div className="flex flex-wrap gap-x-3 break-all text-muted-foreground">
-          <span>{customer.email}</span>
-          <span>{customer.phone}</span>
-        </div>
-        <div>
-          {[customer.address_street, [customer.address_zip, customer.address_city].filter(Boolean).join(' '), customer.address_country]
-            .filter(Boolean)
-            .join(', ')}
-        </div>
+        {/* AUT-3368: the walk-in customer has no contact data and no profile. */}
+        {customer.is_walk_in ? children : <CustomerContact customer={customer} />}
       </CardContent>
     </Card>
   )

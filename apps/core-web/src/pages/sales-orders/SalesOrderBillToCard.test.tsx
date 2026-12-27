@@ -85,6 +85,12 @@ describe('sales order invoice recipient (AUT-3337)', () => {
     expect(screen.getByTestId('sales-order-bill-to-value')).toHaveTextContent(billTo.self)
   })
 
+  it('WHEN the order is a counter sale of the walk-in customer THEN no recipient change is offered (AUT-3368)', () => {
+    card(order({ customer: { is_walk_in: true } }))
+
+    expect(screen.queryByRole('button', { name: billTo.change })).not.toBeInTheDocument()
+  })
+
   it('WHEN another recipient is picked THEN it is saved on the order', async () => {
     card(order())
 

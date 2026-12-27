@@ -1,3 +1,4 @@
+import { assertNotWalkInCustomer } from './walk-in-customer.js';
 import {
   BadRequestException,
   ConflictException,
@@ -210,6 +211,7 @@ export async function applyCustomerUpdateProposal(
 ): Promise<CustomerProposalOutcome> {
   const proposal = parseUpdatePayload(payload);
   const customer = await loadCustomer(context, proposal.customer_id);
+  assertNotWalkInCustomer(customer);
   assertProposalIsCurrent(customer, proposal);
   await assertVatIdIsFree(context, proposal.changes.vat_id, customer.id);
   if (proposal.changes.default_bill_to_customer_id) {
