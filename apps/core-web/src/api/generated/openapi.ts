@@ -3570,6 +3570,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/approvals/{approvalId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DunningApprovalController_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dunning/notices": {
         parameters: {
             query?: never;
@@ -21011,6 +21027,9 @@ export interface components {
             /** @description Approved positions left out because they changed meanwhile. */
             dropped: components["schemas"]["DunningDroppedPositionDto"][];
         };
+        CancelDunningNoticeDto: {
+            reason: string;
+        };
         DunningNoticeRecordDto: {
             id: string;
             /** @description MA-YYYY-NNNN. */
@@ -21045,14 +21064,6 @@ export interface components {
         SendDunningNoticeDto: {
             /** @enum {string} */
             channel: "POST" | "IN_PERSON" | "EXTERNAL_EMAIL" | "ACP_EMAIL";
-        };
-        CancelDunningNoticeDto: {
-            reason: string;
-            /**
-             * @description Undo of an approval: fails with 409 once the notice was marked sent.
-             * @enum {string}
-             */
-            expectedStatus?: "APPROVED";
         };
         DunningNoticePdfDto: {
             noticeId: string;
@@ -43077,6 +43088,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DunningApprovalDto"];
+                };
+            };
+        };
+    };
+    DunningApprovalController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelDunningNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningNoticeRecordDto"][];
                 };
             };
         };

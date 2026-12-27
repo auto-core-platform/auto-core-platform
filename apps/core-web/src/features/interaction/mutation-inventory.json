@@ -2350,7 +2350,7 @@
       "owningHook": "useUndoDunningApproval",
       "sourceFile": "api/dunning.ts",
       "classification": "server-confirmed",
-      "serverConfirmedReason": "The server refuses the undo once a notice was marked sent, so the result is only known after it answers."
+      "serverConfirmedReason": "The server takes back the whole approval or refuses it once a notice was marked sent, so the result is only known after it answers."
     },
     {
       "operationId": "finance.dunning.notice.send",

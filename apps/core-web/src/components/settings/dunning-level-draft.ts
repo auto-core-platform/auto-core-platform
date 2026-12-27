@@ -66,3 +66,16 @@ export function toSettingsInput(drafts: readonly LevelDraft[], b2bFlatFee: boole
   if (levels.some((level) => level === undefined)) return null
   return { b2b_flat_fee_enabled: b2bFlatFee, levels: levels as DunningSettingsInput['levels'] }
 }
+
+export type LevelProblem = { key: 'daysOrder' | 'daysMax' | 'deadlineRange'; level: number }
+
+/** The rules the server enforces on readable input, so the form can name the field before saving. */
+export function levelProblem({ levels }: DunningSettingsInput): LevelProblem | null {
+  for (const [index, entry] of levels.entries()) {
+    const { level, days_after_due: days, payment_deadline_days: deadline } = entry
+    if (days > 365) return { key: 'daysMax', level }
+    if (index > 0 && days <= levels[index - 1].days_after_due) return { key: 'daysOrder', level }
+    if (deadline < 1 || deadline > 90) return { key: 'deadlineRange', level }
+  }
+  return null
+}

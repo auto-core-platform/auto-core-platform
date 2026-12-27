@@ -13,6 +13,7 @@ import { forbiddenPermission } from './forbidden-permission.js';
  */
 const MEMBER_GRANTED_OPERATIONS: ReadonlySet<string> = new Set([
   'DunningApprovalController.approve',
+  'DunningApprovalController.undo',
   'DunningNoticeStatusController.send',
   'DunningNoticeStatusController.cancel',
   'DunningNoticePdfController.generate',

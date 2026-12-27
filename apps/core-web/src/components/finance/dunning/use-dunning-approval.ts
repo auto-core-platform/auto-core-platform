@@ -29,7 +29,7 @@ export function useDunningApproval(onApproved: () => void) {
   const undo = async (done: DunningApproval) => {
     try {
       await undoApproval.mutateAsync({
-        ids: done.notices.map((notice) => notice.id),
+        approvalId: done.approvalId,
         reason: t('dunning.approve.undoReason'),
       })
       setResult(null)

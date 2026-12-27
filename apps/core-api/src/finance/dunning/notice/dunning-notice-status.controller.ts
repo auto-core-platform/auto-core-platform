@@ -53,6 +53,6 @@ export class DunningNoticeStatusController {
     @Param('id', ResourceIdPipe) id: string,
     @Body() dto: CancelDunningNoticeDto,
   ): Promise<DunningNoticeRecordDto> {
-    return this.notices.cancel(id, dto.reason, dto.expectedStatus);
+    return this.notices.cancel(id, dto.reason);
   }
 }

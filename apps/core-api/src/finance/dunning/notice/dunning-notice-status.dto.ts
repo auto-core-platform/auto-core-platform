@@ -35,15 +35,6 @@ export class CancelDunningNoticeDto {
   @IsNotEmpty()
   @MaxLength(500)
   reason!: string;
-
-  @ApiPropertyOptional({
-    enum: ['APPROVED'],
-    description:
-      'Undo of an approval: fails with 409 once the notice was marked sent.',
-  })
-  @IsOptional()
-  @IsIn(['APPROVED'])
-  expectedStatus?: 'APPROVED';
 }
 
 /** History of one customer or one invoice, or the latest notices of the tenant. */

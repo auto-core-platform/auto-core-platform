@@ -87,6 +87,23 @@ describe('DunningLevelsForm', () => {
     expect(savedBody().levels[1]).toMatchObject({ fee_amount_private: 0, consumer_fee_agb_confirmed: false })
   })
 
+  it('names the level and the rule when the days do not rise, and saves nothing', () => {
+    renderForm()
+    const days = within(screen.getByTestId('dunning-level-0')).getByLabelText(t('daysAfterDue'), { exact: false })
+    fireEvent.change(days, { target: { value: '40' } })
+
+    const save = screen.getByRole('button', { name: t('save') }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    expect(screen.getByTestId('disabled-reason').textContent).toBe(
+      i18n.t('finance:dunning.settings.daysOrder', { level: 1 }),
+    )
+    fireEvent.click(save)
+    expect(fetchWithAuth).not.toHaveBeenCalled()
+
+    fireEvent.change(days, { target: { value: '7' } })
+    expect(save.disabled).toBe(false)
+  })
+
   it('offers companies only the one-time flat fee, and no interest or VAT fields', async () => {
     renderForm()
     expect(screen.getByRole('checkbox', { name: t('b2bFlatFee') })).toBeTruthy()

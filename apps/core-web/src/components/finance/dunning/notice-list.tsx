@@ -21,6 +21,7 @@ import { formatDateShort } from '@/lib/format'
 import { translateEnumWithGenericFallback } from '@/lib/i18n'
 import { formatCurrency } from '@/lib/utils'
 import { MarkSentDialog } from './mark-sent-dialog'
+import { useNoticeActions } from './use-notice-actions'
 
 const STATUS_VARIANT = { APPROVED: 'secondary', SENT: 'default', CANCELLED: 'outline' } as const
 
@@ -43,7 +44,7 @@ export function DunningNoticeList({ subject }: { subject?: DunningSubject }) {
     }
   }
 
-  const context = {
+  const context = useNoticeActions(query.data, {
     openPdf: (notice: { id: string; noticeNumber: string }) => void withPdf(notice, openBlobInNewTab),
     downloadPdf: (notice: { id: string; noticeNumber: string }) =>
       void withPdf(notice, (blob) => triggerBlobDownload(blob, `${notice.noticeNumber}.pdf`)),
@@ -56,7 +57,7 @@ export function DunningNoticeList({ subject }: { subject?: DunningSubject }) {
         toast.error(getErrorMessage(error, t('dunning.notices.cancelFailed')))
       }
     },
-  }
+  })
 
   if (query.isPending) return <Skeleton className='h-24 w-full' />
   if (query.isError) {

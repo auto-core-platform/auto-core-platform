@@ -202,16 +202,42 @@ describe('Dunning notice status and level progression (e2e)', () => {
     expect(listed.body[0].customerName).not.toBe('');
   });
 
-  it('refuses to undo an approval once the notice was marked sent', async () => {
-    const { invoiceId } = await dunnable();
-    const notice = await approve(invoiceId, 1);
-    await send(notice.id).expect(200);
-    const undo = await http()
-      .post(`/api/finance/dunning/notices/${notice.id}/cancel`)
-      .set('Authorization', admin)
-      .send({ reason: 'Undo', expectedStatus: 'APPROVED' })
-      .expect(409);
-    expect(undo.body.code).toBe('DUNNING_NOTICE_ALREADY_SENT');
+  it('undoes a whole approval or nothing of it, and can be repeated', async () => {
+    const first = await dunnable();
+    const second = await dunnable();
+    const approval = await runWithTenantContext(tenantId, () =>
+      app.get(DunningApprovalService).approve(
+        {
+          legalEntityId: fixture.ownership.legal_entity_id,
+          positions: [first, second].map(({ invoiceId }) => ({
+            invoiceId,
+            level: 1,
+          })),
+        },
+        randomUUID(),
+      ),
+    );
+    const [kept, sent] = approval.notices;
+    const undo = (auth = admin) =>
+      http()
+        .post(`/api/finance/dunning/approvals/${approval.approvalId}/undo`)
+        .set('Authorization', auth)
+        .send({ reason: 'Undo' });
+    const statusOf = async (id: string) =>
+      (await history({ recent: 'true' }).expect(200)).body.find(
+        (row: { id: string }) => row.id === id,
+      ).status;
+
+    await undo(accounting).expect(403);
+    await send(sent.id).expect(200);
+    const refused = await undo().expect(409);
+    expect(refused.body.code).toBe('DUNNING_NOTICE_ALREADY_SENT');
+    expect(await statusOf(kept.id)).toBe('APPROVED');
+
+    await cancel(sent.id).expect(200);
+    expect((await undo().expect(200)).body).toHaveLength(1);
+    expect(await statusOf(kept.id)).toBe('CANCELLED');
+    expect((await undo().expect(200)).body).toHaveLength(0);
   });
 
   it('shows level and block in the open items only while dunning is on', async () => {

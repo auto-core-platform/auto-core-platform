@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchWithAuth } from '@/api/client'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { DunningNoticeList } from './notice-list'
 
@@ -86,6 +87,31 @@ describe('DunningNoticeList', () => {
     expect(await screen.findByRole('button', { name: t('notices.openPdf') })).toBeTruthy()
     expect(screen.queryByRole('button', { name: t('notices.markSent') })).toBeNull()
     expect(screen.queryByRole('button', { name: t('notices.cancel') })).toBeNull()
+  })
+
+  it('offers every notice action in Cmd+K, one child per notice, with the gate of the row', async () => {
+    const sent = { ...notice, id: 'n2', noticeNumber: 'MA-2', status: 'SENT' }
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
+      const body = String(url).includes('recent=true') ? [notice, sent] : notice
+      return { ok: true, status: 200, json: async () => body } as Response
+    })
+    const palette = renderHook(() => useMountedPageActions())
+    renderList()
+    const entry = (key: string) => palette.result.current.find((item) => item.label === t(key))
+    await waitFor(() => expect(entry('notices.cancel')).toBeDefined())
+    const numbers = (key: string) => entry(key)?.children?.map((child) => child.label.split(' ')[0])
+    expect(numbers('notices.openPdf')).toEqual(['MA-1', 'MA-2'])
+    expect(numbers('notices.downloadPdf')).toEqual(['MA-1', 'MA-2'])
+    expect(numbers('notices.markSent')).toEqual(['MA-1'])
+    expect(numbers('notices.cancel')).toEqual(['MA-1', 'MA-2'])
+
+    act(() => entry('notices.cancel')!.children![1].onSelect())
+    const dialog = await screen.findByRole('alertdialog')
+    expect(posts()).toHaveLength(0)
+    fireEvent.change(dialog.querySelector('textarea, input')!, { target: { value: 'Doppelt' } })
+    fireEvent.click(screen.getAllByRole('button', { name: t('notices.cancel') }).at(-1)!)
+    await waitFor(() => expect(posts()).toHaveLength(1))
+    expect(String(posts()[0][0])).toContain('/notices/n2/cancel')
   })
 
   it('shows the empty state', async () => {

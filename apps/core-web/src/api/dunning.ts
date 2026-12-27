@@ -40,6 +40,7 @@ export const dunningKeys = {
 
 type FailureKey =
   | 'finance:dunning.approve.failed'
+  | 'finance:dunning.approve.undoFailed'
   | 'finance:dunning.block.loadFailed'
   | 'finance:dunning.block.saveFailed'
   | 'finance:dunning.notices.cancelFailed'
@@ -151,7 +152,7 @@ export function useSendDunningNotice() {
   })
 }
 
-export type CancelDunningInput = { id: string; reason: string; expectedStatus?: 'APPROVED' }
+export type CancelDunningInput = { id: string; reason: string }
 
 export function cancelDunningNotice({ id, ...body }: CancelDunningInput): Promise<DunningNotice> {
   return readJson(`${BASE}/notices/${id}/cancel`, json('POST', body), 'finance:dunning.notices.cancelFailed')
@@ -166,14 +167,17 @@ export function useCancelDunningNotice() {
   })
 }
 
-/** Undo of an approval: cancels its notices unless one was marked sent meanwhile. */
+/** Undo of an approval: the server cancels all of its notices, or none once one was sent. */
 export function useUndoDunningApproval() {
   const refresh = useDunningRefresh()
   return useMutation({
     mutationKey: [...dunningKeys.all, 'undo-approval'],
-    mutationFn: async ({ ids, reason }: { ids: readonly string[]; reason: string }) => {
-      for (const id of ids) await cancelDunningNotice({ id, reason, expectedStatus: 'APPROVED' })
-    },
+    mutationFn: ({ approvalId, reason }: { approvalId: string; reason: string }) =>
+      readJson<DunningNotice[]>(
+        `${BASE}/approvals/${approvalId}/undo`,
+        json('POST', { reason }),
+        'finance:dunning.approve.undoFailed',
+      ),
     onSettled: refresh,
   })
 }

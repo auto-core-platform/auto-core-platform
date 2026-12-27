@@ -10,7 +10,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createDunningActions } from '@/features/actions/dunning-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { DunningLevelFields } from './dunning-level-fields'
-import { toDraft, toSettingsInput, type LevelDraft } from './dunning-level-draft'
+import { levelProblem, toDraft, toSettingsInput, type LevelDraft } from './dunning-level-draft'
 
 export function DunningLevelsForm({ settings }: { settings: DunningSettings }) {
   const { t } = useTranslation('finance')
@@ -20,9 +20,13 @@ export function DunningLevelsForm({ settings }: { settings: DunningSettings }) {
   const [drafts, setDrafts] = useState<LevelDraft[]>(() => settings.levels.map(toDraft))
   const [b2bFlatFee, setB2bFlatFee] = useState(settings.b2b_flat_fee_enabled)
   const input = toSettingsInput(drafts, b2bFlatFee)
+  const problem = input ? levelProblem(input) : null
+  const reason = input
+    ? problem && t(`dunning.settings.${problem.key}`, { level: problem.level })
+    : t('dunning.settings.invalid')
 
   const submit = async () => {
-    if (!input) return
+    if (!input || reason) return
     try {
       await save.mutateAsync(input)
       toast.success(t('dunning.settings.saved'))
@@ -61,10 +65,10 @@ export function DunningLevelsForm({ settings }: { settings: DunningSettings }) {
           runContext={{ save: () => void submit() }}
           access={access}
           loading={save.isPending}
-          disabled={!input}
-          aria-describedby={input ? undefined : 'dunning-settings-reason'}
+          disabled={Boolean(reason)}
+          aria-describedby={reason ? 'dunning-settings-reason' : undefined}
         />
-        <DisabledReason id='dunning-settings-reason' reason={input ? null : t('dunning.settings.invalid')} className='mt-1' />
+        <DisabledReason id='dunning-settings-reason' reason={reason} className='mt-1' />
       </div>
     </div>
   )

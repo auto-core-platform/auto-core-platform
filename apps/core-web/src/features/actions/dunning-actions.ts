@@ -2,7 +2,7 @@ import { Ban, Download, FileText, ListChecks, Save, Send, ShieldOff, Stamp, Undo
 import type { TFunction } from 'i18next'
 import { can, type Access } from '@/access/access'
 import type { DunningNotice } from '@/api/dunning'
-import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
+import { ENTITY_ACTION_IDS as ids, type EntityActionChild, type EntityActionDefinition } from './entity-action'
 
 const mayRun = (access: Access) => can(access, 'finance.dunning.run')
 const mayApprove = (access: Access) => can(access, 'finance.dunning.approve')
@@ -111,4 +111,47 @@ export function createDunningActions(t: TFunction<'finance'>) {
     run: (_record, context) => context.save(),
   }
   return { createProposal, approve, undoApproval, openPdf, downloadPdf, markSent, cancelNotice, setBlock, clearBlock, saveSettings }
+}
+
+export type NoticeContext = {
+  openPdf: (notice: NoticeRecord) => void
+  downloadPdf: (notice: NoticeRecord) => void
+  markSent: (notice: NoticeRecord) => void
+  cancel: (notice: NoticeRecord, reason: string) => void
+}
+type NoticeListRecord = { notices: readonly (NoticeRecord & { customerName: string })[] }
+
+/**
+ * The notice actions of a list for Cmd+K: one entry per action with a child per notice. Each child runs the
+ * definition of the row button, with its gate and confirmation.
+ */
+export function createDunningNoticeListActions(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<NoticeListRecord, NoticeContext>[] {
+  const actions = createDunningActions(t)
+  const rows: EntityActionDefinition<NoticeRecord, NoticeContext>[] = [
+    actions.openPdf,
+    actions.downloadPdf,
+    actions.markSent,
+    actions.cancelNotice,
+  ]
+  return rows.map((action) => ({
+    id: action.id,
+    kind: 'run',
+    label: action.label,
+    icon: action.icon,
+    isAllowed: action.isAllowed,
+    isEnabled: (record) => record.notices.some((notice) => action.isEnabled(notice)),
+    children: (record) =>
+      record.notices
+        .filter((notice) => action.isEnabled(notice))
+        .map((notice) => ({
+          id: `${action.id}.${notice.id}`,
+          label: `${notice.noticeNumber} · ${notice.customerName}`,
+          destructive: action.destructive,
+          confirm: typeof action.confirm === 'function' ? action.confirm(notice) : action.confirm,
+          run: (_record, context, input) => action.run(notice, context, input),
+        }) as EntityActionChild<NoticeListRecord, NoticeContext>),
+    run: () => undefined,
+  }))
 }

@@ -8,6 +8,8 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createDunningActions } from '@/features/actions/dunning-actions'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ApproveBar } from './approve-bar'
 import { ProposalList } from './proposal-list'
@@ -16,27 +18,38 @@ import { useProposalRun } from './use-proposal-run'
 
 const ENTITY_REASON_ID = 'dunning-entity-reason'
 
-/** What the last approval wrote, with the undo next to it. */
-function ApprovalResult({ approval }: { approval: ReturnType<typeof useDunningApproval> }) {
+/** Undo of the last approval, on the page and in Cmd+K as long as its result is shown. */
+function UndoButton({ approval }: { approval: ReturnType<typeof useDunningApproval> }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
   const actions = useMemo(() => createDunningActions(t), [t])
+  const definitions = useMemo(() => [actions.undoApproval], [actions])
+  const undo = useStableRun(approval.undo)
+  const context = useMemo(() => ({ undo }), [undo])
+  const record = useMemo(() => ({}), [])
+  usePublishPageActions(definitions, record, context, access)
+  return (
+    <RegistryActionButton
+      className='min-h-11'
+      action={actions.undoApproval}
+      record={record}
+      runContext={context}
+      access={access}
+      disabled={approval.busy}
+    />
+  )
+}
+
+/** What the last approval wrote, with the undo next to it. */
+function ApprovalResult({ approval }: { approval: ReturnType<typeof useDunningApproval> }) {
+  const { t } = useTranslation('finance')
   if (!approval.result) return null
   const { notices, dropped } = approval.result
   return (
     <div role='status' className='space-y-2 rounded-lg border p-3 text-sm'>
       <p>{t('dunning.approve.done', { count: notices.length })}</p>
       {dropped.length > 0 ? <p>{t('dunning.approve.dropped', { count: dropped.length })}</p> : null}
-      {notices.length > 0 ? (
-        <RegistryActionButton
-          className='min-h-11'
-          action={actions.undoApproval}
-          record={{}}
-          runContext={{ undo: approval.undo }}
-          access={access}
-          disabled={approval.busy}
-        />
-      ) : null}
+      {notices.length > 0 ? <UndoButton approval={approval} /> : null}
     </div>
   )
 }

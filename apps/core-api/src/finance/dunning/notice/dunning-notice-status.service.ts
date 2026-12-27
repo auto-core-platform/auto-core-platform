@@ -86,34 +86,63 @@ export class DunningNoticeStatusService {
   }
 
   /** The record stays; a sent notice gives its level back to the earlier ones. */
-  cancel(
-    id: string,
+  cancel(id: string, reason: string): Promise<DunningNoticeRecordDto> {
+    return this.change(id, (scope, notice) =>
+      this.cancelOne(scope, notice, reason),
+    );
+  }
+
+  /**
+   * Takes back a whole approval in one transaction: all of its notices or none. One that went out meanwhile
+   * refuses it; already cancelled ones are left alone, so a repeated call succeeds.
+   */
+  async undoApproval(
+    approvalId: string,
     reason: string,
-    expectedStatus?: 'APPROVED',
-  ): Promise<DunningNoticeRecordDto> {
-    return this.change(id, async (scope, notice) => {
-      // Undo of an approval must not take back a letter that has gone out meanwhile.
-      if (expectedStatus && notice.sent_at) {
+  ): Promise<DunningNoticeRecordDto[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.prisma.$transaction(async (tx) => {
+      await lockFinanceSettings(tx, tenantId);
+      const approval = await tx.dunningApproval.findFirst({
+        where: { tenant_id: tenantId, id: approvalId },
+        include: { notices: { orderBy: { notice_number: 'asc' } } },
+      });
+      if (!approval) throw new NotFoundException();
+      const open = approval.notices.filter((notice) => !notice.cancelled_at);
+      if (open.some((notice) => notice.sent_at)) {
         throw new ConflictException({
           code: 'DUNNING_NOTICE_ALREADY_SENT',
-          message: 'This dunning notice is already marked as sent.',
+          message: 'A dunning notice of this approval is marked as sent.',
         });
       }
-      await this.assertNoLaterNotice(scope, notice.id);
-      const cancelled = await scope.tx.dunningNotice.update({
-        where: { id: notice.id },
-        data: {
-          cancelled_at: new Date(),
-          cancel_reason: reason,
-          cancelled_by_user_id: this.userId(),
-        },
-      });
-      if (notice.sent_at) await this.lowerLevels(scope, notice.id);
-      await this.record(scope, DUNNING_CANCEL_SOURCE, notice, cancelled, {
-        reason,
-      });
+      const cancelled: DunningNoticeRecordDto[] = [];
+      for (const notice of open) {
+        const row = await this.cancelOne({ tx, tenantId }, notice, reason);
+        cancelled.push(toNoticeRecordDto(row));
+      }
       return cancelled;
+    }, LOCK_WAIT_OPTIONS);
+  }
+
+  private async cancelOne(
+    scope: Scope,
+    notice: DunningNotice,
+    reason: string,
+  ): Promise<DunningNotice> {
+    await this.assertNoLaterNotice(scope, notice.id);
+    const cancelled = await scope.tx.dunningNotice.update({
+      where: { id: notice.id },
+      data: {
+        cancelled_at: new Date(),
+        cancel_reason: reason,
+        cancelled_by_user_id: this.userId(),
+      },
     });
+    if (notice.sent_at) await this.lowerLevels(scope, notice.id);
+    await this.record(scope, DUNNING_CANCEL_SOURCE, notice, cancelled, {
+      reason,
+    });
+    return cancelled;
   }
 
   private async change(
