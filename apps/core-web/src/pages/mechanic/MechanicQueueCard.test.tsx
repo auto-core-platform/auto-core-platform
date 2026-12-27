@@ -40,3 +40,32 @@ describe('MechanicQueueCard resume (AUT-2319)', () => {
     expect(screen.queryByRole('button', { name: 'Fortsetzen' })).toBeNull()
   })
 })
+
+describe('MechanicQueueCard priority and pickup promise (AUT-3195)', () => {
+  const card = (extra: Partial<MechanicQueueItem>) =>
+    render(<MemoryRouter><MechanicQueueCard item={{ ...item('NOT_STARTED'), ...extra }} /></MemoryRouter>)
+
+  it.each([['URGENT', 'Dringend'], ['HIGH', 'Hoch']] as const)('shows %s as text', (priority, label) => {
+    card({ priority })
+    expect(screen.getByText(label)).toBeTruthy()
+  })
+
+  it.each(['NORMAL', null] as const)('shows no badge for %s', (priority) => {
+    card({ priority })
+    expect(screen.queryByText(/Dringend|Hoch/)).toBeNull()
+  })
+
+  it('shows the promised pickup as "Fertig bis", not the appointment end', () => {
+    // Relative to the real clock: the card compares with "now".
+    const promised = new Date(Date.now() + 3 * 86_400_000)
+    const appointmentEnd = new Date(Date.now() + 6 * 86_400_000)
+    card({ pickupPromisedAt: promised.toISOString(), orderScheduledEndAt: appointmentEnd.toISOString() })
+    const day = String(promised.getDate()).padStart(2, '0')
+    expect(screen.getByText(new RegExp(`^Fertig bis ${day}\\.`))).toBeTruthy()
+  })
+
+  it('marks a pickup promise of an earlier day as overdue', () => {
+    card({ pickupPromisedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() })
+    expect(screen.getByText(/^Fertig bis .* – überfällig$/)).toBeTruthy()
+  })
+})
