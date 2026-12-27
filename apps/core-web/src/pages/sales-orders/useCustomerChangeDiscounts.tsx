@@ -28,7 +28,7 @@ export function useCustomerChangeDiscounts(
   onApplied: (customer: Customer | null) => void,
 ) {
   const { t } = useTranslation('sales')
-  const [pending, setPending] = useState<Customer | null>(null)
+  const [pending, setPending] = useState<{ customer: Customer; onCancel?: () => void } | null>(null)
 
   const apply = (customer: Customer | null) => {
     onApplied(customer)
@@ -37,25 +37,30 @@ export function useCustomerChangeDiscounts(
     form.clearErrors('customer_id')
   }
 
-  const change = (next: Customer | null) => {
-    if (needsDiscountQuestion(form.getValues('items'), current, next)) setPending(next)
+  const change = (next: Customer | null, onCancel?: () => void) => {
+    if (next && needsDiscountQuestion(form.getValues('items'), current, next)) setPending({ customer: next, onCancel })
     else apply(next)
+  }
+
+  const cancel = () => {
+    pending?.onCancel?.()
+    setPending(null)
   }
 
   const answer = (choice: 'adjust' | 'keep') => {
     if (!pending) return
-    form.setValue('items', linesAfterCustomerChange(form.getValues('items'), choice, pending), { shouldDirty: true })
-    apply(pending)
+    form.setValue('items', linesAfterCustomerChange(form.getValues('items'), choice, pending.customer), { shouldDirty: true })
+    apply(pending.customer)
     setPending(null)
   }
 
   const dialog = (
-    <AlertDialog open={Boolean(pending)} onOpenChange={(open) => !open && setPending(null)}>
+    <AlertDialog open={Boolean(pending)} onOpenChange={(open) => !open && cancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('orders.discounts.changeTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t('orders.discounts.changeText', { percent: customerPartsDiscount(pending) })}
+            {t('orders.discounts.changeText', { percent: customerPartsDiscount(pending?.customer) })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2">

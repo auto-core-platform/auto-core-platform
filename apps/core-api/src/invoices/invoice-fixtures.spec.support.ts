@@ -20,6 +20,7 @@ export function customerRow(overrides: Partial<Customer> = {}): Customer {
     search_key: null,
     phonetic_codes: [],
     is_warranty_payer: false,
+    is_walk_in: false,
     vat_id: null,
     address_street: null,
     address_city: null,

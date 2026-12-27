@@ -309,8 +309,16 @@ export class ReceivablesService {
     );
     const after = decodeKeyset(query.cursor, binding, 'amount');
     const balances = await loadOpenBalances(this.prisma, context);
+    // AUT-3368: no per-customer figures for the walk-in customer; its invoices stay in the item list.
+    const walkIn = await this.prisma.customer.findFirst({
+      where: { tenant_id: scope.tenantId, is_walk_in: true },
+      select: { id: true },
+    });
     const rows = keysetPage(
-      aggregateByCustomer(balances, context.today),
+      aggregateByCustomer(
+        balances.filter((balance) => balance.customerId !== walkIn?.id),
+        context.today,
+      ),
       (row) => ({ value: money(row.openTotal), id: row.id }),
       'amount',
       direction,

@@ -70,6 +70,14 @@ describe('SalesOrderCreate customer discount (AUT-3381)', () => {
       mutateAsync: vi.fn().mockResolvedValue({ id: 'so-1', items: [] }),
     })
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(salesOrdersApi.useWalkInSale).mockReturnValue({
+      mutateAsync: vi.fn().mockResolvedValue({
+        customer: { id: 'walk-in', type: 'PRIVATE', first_name: 'Walk', last_name: 'In', is_walk_in: true },
+        countryIso: 'DE',
+        limitGross: '250.00',
+      }),
+      isPending: false,
+    })
     asMock(partsPricingApi.resolvePartsPrices).mockImplementation(async ({ customer_id }: { customer_id: string }) => [
       {
         catalog_item_id: 'part-1',
@@ -149,6 +157,17 @@ describe('SalesOrderCreate customer discount (AUT-3381)', () => {
     await renderWithLine()
     fireEvent.click(screen.getByRole('button', { name: 'Bob' }))
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
+    expect(screen.getByTestId('customer-search-value')).toHaveTextContent('Ada')
+    expect(discountOf(1)).toBe('15,00')
+  })
+
+  it('unticks "Laufkundschaft" when its discount question is cancelled', async () => {
+    await renderWithLine()
+    const walkIn = screen.getByRole('checkbox', { name: deSales.orders.walkIn.toggle })
+    fireEvent.click(walkIn)
+    fireEvent.click(await screen.findByRole('button', { name: deSales.shared.cancel }))
+
+    expect(screen.getByRole('checkbox', { name: deSales.orders.walkIn.toggle })).not.toBeChecked()
     expect(screen.getByTestId('customer-search-value')).toHaveTextContent('Ada')
     expect(discountOf(1)).toBe('15,00')
   })

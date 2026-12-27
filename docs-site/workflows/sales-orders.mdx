@@ -15,6 +15,16 @@ Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLO
 
 Hat der Kunde einen **Teilerabatt (%)**, steht er auf jeder neuen Lagerzeile und bleibt je Zeile änderbar. **Rabatt auf alle Zeilen (%)** mit **Übernehmen** setzt denselben Wert auf alle Zeilen. Wechseln Sie im neuen Auftrag den Kunden, fragt **Rabatte anpassen?** nach **Anpassen** oder **Behalten**. Gespeicherte Aufträge ändern sich nicht, wenn sich der Rabatt am Kunden ändert. Passt eine Regel der Teilepreisgruppe, gilt sie statt des Kundenrabatts.
 
+## Verkauf an Laufkundschaft
+
+Kleine Teileverkäufe brauchen keinen Kundenstammsatz. Auf **+ Neuer Auftrag** setzen Sie **Laufkundschaft**.
+
+- Möglich bis **€ 400 brutto** (Österreich) bzw. **€ 250 brutto** (Deutschland), jeweils einschließlich. Maßgeblich ist das Land der verkaufenden Firma. Darüber wählen Sie einen Kunden mit Name und Adresse.
+- Beim [Rechtsträger](/settings/legal-entities) können **OWNER** und **ADMIN** die Grenze senken, aber nicht anheben.
+- Die Rechnung nennt keinen Empfänger. Braucht ein Betrieb den Vorsteuerabzug, wählen Sie **Rechnung mit Firmendaten** und erfassen den Kunden.
+- **Bar in Österreich:** Ein Beleg aus der Registrierkasse ist immer Pflicht, auch bei € 1. ACP ersetzt ihn nicht.
+- Steuerfreie EU-Lieferungen und Reverse Charge gibt es nur mit erfasstem Kunden.
+
 ## Rechnung an jemand anderen
 
 Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn unter **Rechnung an**; **Empfänger ändern** (auch über Strg+K) geht, solange es keine Rechnung gibt. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
@@ -61,6 +71,10 @@ Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
 - **Auftragsbestätigung**: mit Preisen und Summen.
 
 Interne Notizen stehen auf keinem dieser Belege. Ein stornierter Auftrag lässt sich nicht drucken. Sobald es eine Rechnung gibt, auch als Entwurf, entfällt der Kommissionierschein. Das Drucken bucht nichts.
+
+## Zahlungsstand und Rückgabe
+
+Die Karte **Rechnung** im Auftrag zeigt denselben Zahlungsstand wie die Rechnung (offen, teilweise bezahlt, bezahlt, gutgeschrieben), den offenen Betrag und die zugehörigen Gutschriften. **Rückgabe** (auch über Strg+K) öffnet die Gutschrift zur Rechnung. Gutschriften stellen Inhaber, Admin oder Buchhaltung aus. Ware buchen Sie über die [Gutschrift](/workflows/invoices) zurück ins Lager.
 
 ## Anzahlung verlangen
 

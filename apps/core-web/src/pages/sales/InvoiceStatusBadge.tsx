@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { Invoice } from '@/api/types'
+import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { DataTableStatusFilterChips } from '@/components/data-table/data-table-status-filter-chips'
 import { StatusBadge } from '@/components/status/StatusBadge'
 
@@ -54,6 +55,33 @@ export function InvoiceStatusFilterChips({
       resolveLabel={(status) => (isIssued(status) ? t('invoices.paymentState.open') : undefined)}
       onRemoveStatus={onRemoveStatus}
     />
+  )
+}
+
+const COVERAGE_LABEL_KEYS = {
+  FULLY_CREDITED: 'invoices.detail.creditFully',
+  PARTIALLY_CREDITED: 'invoices.detail.creditPartially',
+} as const
+
+/** Every state badge of one invoice; the invoice page and the sales order card show the same set (AUT-3380). */
+export function InvoiceStateBadges({
+  invoice,
+  coverageStatus,
+}: {
+  invoice: InvoiceStatusFields
+  coverageStatus?: InvoiceCreditContextResponseDto['coverageStatus']
+}) {
+  const { t } = useTranslation('sales')
+  return (
+    <>
+      {showInvoiceStatusBadge(invoice) ? <InvoiceStatusBadge invoice={invoice} /> : null}
+      {isInvoicePartiallyPaid(invoice) ? (
+        <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
+      ) : null}
+      {coverageStatus && coverageStatus !== 'NONE' ? (
+        <StatusBadge status="PARTIAL" label={t(COVERAGE_LABEL_KEYS[coverageStatus])} />
+      ) : null}
+    </>
   )
 }
 

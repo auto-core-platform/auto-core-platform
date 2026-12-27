@@ -7,14 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
-import { CustomerSearch } from '@/components/sales/CustomerSearch'
-import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
+import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { InventoryItem, SalesOrderItem } from '@/api/types'
+import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
@@ -28,9 +27,6 @@ import {
   lineNetAmount,
   type SalesOrderForm,
 } from './sales-order-form'
-import { SalesOrderVehicleField } from './SalesOrderVehicleField'
-import { SalesOrderBulkDiscount } from './SalesOrderBulkDiscount'
-import { useSalesOrderCreateCustomer } from './useSalesOrderCreateCustomer'
 import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -52,9 +48,11 @@ import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButto
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
-import { SalesOrderCreatePayerBlock } from './SalesOrderCreatePayerBlock'
+import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
+import { useSalesOrderRecipient } from './useSalesOrderRecipient'
+import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
+import { SalesOrderBulkDiscount } from './SalesOrderBulkDiscount'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
 // The picked column makes the row wider than `@xl` can hold, so the detail editor only lays out as a table from `@3xl`.
@@ -479,6 +477,8 @@ export default function SalesOrderCreate() {
   const [searchParams] = useSearchParams()
   const preselectedCustomerId = searchParams.get('customerId')
   const legacyDocNo = searchParams.get('legacyDocNo')
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
+  const { data: preselectedCustomer } = useCustomer(preselectedCustomerId || '')
 
   const form = useForm<SalesOrderForm>({
     defaultValues: {
@@ -489,8 +489,7 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const customer = useSalesOrderCreateCustomer(form, preselectedCustomerId, toSalesOrderPayload)
-  const { hold } = customer
+  const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
   const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(
     form,
@@ -507,10 +506,18 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
+  const { chooseCustomer, discountDialog, walkIn, doneReason } = useSalesOrderRecipient(
+    form,
+    hold,
+    selectedCustomer,
+    setSelectedCustomer,
+    preselectedCustomer,
+  )
+
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
     if (hold.release()) void handleDone().finally(hold.hold)
-  }, !hold.reason)
+  }, !doneReason)
 
   return (
     <div className="space-y-6">
@@ -534,32 +541,16 @@ export default function SalesOrderCreate() {
             <CardHeader>
               <CardTitle>{t('orders.create.customerDetails')}</CardTitle>
             </CardHeader>
-            <CardContent>
-              <FormField
-                control={form.control}
-                name="customer_id"
-                render={() => (
-                  <FormItem className="flex flex-col">
-                    <FormLabel id="order-create-customer-label">
-                      {t('orders.create.selectCustomer')} <span className="text-destructive" aria-hidden="true">*</span>
-                    </FormLabel>
-                    <div ref={customerFieldRef}>
-                      <FormControl>
-                        <CustomerSearch
-                          labelledBy="order-create-customer-label"
-                          quickCreate={QuickCreateCustomer}
-                          value={customer.selected}
-                          onChange={customer.change}
-                        />
-                      </FormControl>
-                    </div>
-                    <FormMessage />
-                    <SalesOrderCreateCustomerBlock customer={customer.selected} block={block} />
-                  </FormItem>
-                )}
+            <CardContent className="space-y-4">
+              <SalesOrderRecipientFields
+                form={form}
+                walkIn={walkIn}
+                customer={selectedCustomer}
+                onChoose={chooseCustomer}
+                block={block}
+                payerBlock={payer.block}
+                customerFieldRef={customerFieldRef}
               />
-              <SalesOrderVehicleField form={form} />
-              <SalesOrderCreatePayerBlock customer={customer.selected} block={payer.block} />
               <div className="mt-4">
                 <FormField
                   control={form.control}
@@ -579,7 +570,7 @@ export default function SalesOrderCreate() {
           </Card>
 
           <SalesOrderLinesCard form={form} lines={lines} />
-          {customer.dialog}
+          {discountDialog}
 
           <div className="flex justify-end gap-4">
             <Button variant="outline" className="max-md:min-h-11" asChild>
@@ -606,9 +597,9 @@ export default function SalesOrderCreate() {
                 showIcon={false}
                 whenUnavailable="disable"
                 className="max-sm:min-h-11"
-                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', hold.reason)}
+                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', doneReason)}
               />
-              <DisabledReason id="sales-order-done-reason" reason={hold.reason} />
+              <DisabledReason id="sales-order-done-reason" reason={doneReason} />
             </div>
           </div>
         </form>

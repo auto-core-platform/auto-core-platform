@@ -323,5 +323,10 @@
     "de": "Für den Link per E-Mail wird eine E-Mail-Adresse benötigt.",
     "public": true,
     "note": "Privacy declaration signature requests (AUT-2734)."
+  },
+  "WALK_IN_CUSTOMER_PROTECTED": {
+    "en": "The walk-in customer cannot be changed.",
+    "de": "Die Laufkundschaft lässt sich nicht ändern.",
+    "public": true
   }
 }

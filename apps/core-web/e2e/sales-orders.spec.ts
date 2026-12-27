@@ -1,6 +1,13 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
+import {
+  createMockCreditNote,
+  createMockCustomer,
+  createMockInventoryItem,
+  createMockInvoiceCreditContext,
+  createMockListResponse,
+  createMockSalesOrder,
+} from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { pageOverflow } from './utils/phone-layout'
@@ -11,6 +18,7 @@ import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
@@ -856,6 +864,16 @@ function watchPageHealth(page: Page) {
   return { consoleErrors, pageErrors, failedResponses, createInvoiceRequests }
 }
 
+/** What the invoice card of an issued invoice reads (AUT-3380): the invoice and its credit notes. */
+async function mockOrderInvoice(page: Page, invoiceId: string, invoice: () => object, credit = () => createMockInvoiceCreditContext()) {
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${invoiceId}`), (route) =>
+    route.fulfill({ json: invoice() }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/credit-notes`), (route) =>
+    route.fulfill({ json: credit() }),
+  )
+}
+
 test.describe('Sales order free line (AUT-1623)', () => {
   test.use({ viewport: PHONE })
 
@@ -1099,6 +1117,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
       route.fulfill({ json: order }),
     )
+    await mockOrderInvoice(page, 'inv-disc-1', () => ({ id: 'inv-disc-1', status: 'ISSUED' }))
     await page.goto(`/sales-orders/${order.id}`)
     await expect(page.getByTestId('sales-order-discount-line-d1')).toContainText('10 %')
     await expect(page.getByTestId('sales-order-discount-summary')).toContainText('10,00')
@@ -1269,11 +1288,15 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
       route.fulfill({ json: order }),
     )
     await mockShellCalls(page)
+    await mockOrderInvoice(page, 'inv-issued-1', () => ({
+      id: 'inv-issued-1', status: 'ISSUED', paid_amount: '0.00', outstanding_amount: '232.80', credited_amount: '0.00',
+    }))
     const health = watchPageHealth(page)
     await page.goto(`/sales-orders/${order.id}`)
 
     const card = page.getByTestId('sales-order-invoice-card')
     await expect(card).toContainText('RE-2026-0012')
+    await expect(card).toContainText('232,80')
     expect(health.failedResponses).toEqual([])
     expect(health.pageErrors).toEqual([])
     expect(health.consoleErrors).toEqual([])
@@ -1283,6 +1306,69 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     await card.getByRole('link', { name: deSales.orders.detail.openInvoice }).click()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-issued-1$/)
     expect(health.createInvoiceRequests).toEqual([])
+  })
+
+  test('WHEN the order is returned by credit note THEN the order shows it as credited with a link at 375px (AUT-3380)', async ({ page }, testInfo) => {
+    await page.setViewportSize(PHONE)
+    const order = {
+      ...createMockSalesOrder({ id: 'so-return', status: 'INVOICED' }),
+      items: [],
+      invoice: { id: 'inv-ret-1', invoice_number: 'RE-2026-0085', draft_number: 'RE-D-85', status: 'FINALIZED' },
+    }
+    const note = createMockCreditNote({
+      id: 'cn-ret-1', originalInvoiceId: 'inv-ret-1', status: 'DRAFT', creditNumber: null, totalGross: '232.80',
+    })
+    let credited = false
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+      route.fulfill({ json: order }),
+    )
+    await mockShellCalls(page)
+    await mockOrderInvoice(
+      page,
+      'inv-ret-1',
+      () => ({
+        ...order.invoice,
+        date: '2026-01-15', total_net: '194.00', total_tax: '38.80', total_gross: '232.80', items: [], customer: order.customer,
+        paid_amount: '0.00',
+        outstanding_amount: credited ? '0.00' : '232.80',
+        credited_amount: credited ? '232.80' : '0.00',
+      }),
+      () =>
+        createMockInvoiceCreditContext(
+          credited ? { coverageStatus: 'FULLY_CREDITED', creditNotes: [{ ...note, status: 'FINALIZED', creditNumber: 'GS-2026-0007' }] } : {},
+        ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${note.id}`), (route) => route.fulfill({ json: note }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-ret-1/credit-notes'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      // Answers as after finalizing, which credit-notes.spec covers.
+      credited = true
+      await route.fulfill({ status: 201, json: note })
+    })
+    await page.goto(`/sales-orders/${order.id}`)
+
+    const card = page.getByTestId('sales-order-invoice-card')
+    await expect(card).toContainText(deSales.invoices.paymentState.open)
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('option').and(page.locator('[data-action-id="salesOrder.return"]'))).toBeVisible()
+    await page.keyboard.press('Escape')
+    await card.getByRole('button', { name: deSales.orders.detail.return }).click()
+
+    await expect(page).toHaveURL(/\/sales\/invoices\/inv-ret-1\?action=invoice\.createCreditNote/)
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(deFinance.columns.reason).fill('Teil zurück')
+    await dialog.getByRole('button', { name: deFinance.actions.createDraft }).click()
+    await expect(page).toHaveURL(/\/finance\/credit-notes\/cn-ret-1/)
+
+    await page.goBack()
+    await page.goBack()
+    await expect(page).toHaveURL(/\/sales-orders\/so-return$/)
+    await expect(card).toContainText(deSales.invoices.paymentState.credited)
+    await expect(card.getByRole('link', { name: 'GS-2026-0007' })).toHaveAttribute('href', '/finance/credit-notes/cn-ret-1')
+    await expect(card.getByRole('button', { name: deSales.orders.detail.return })).toHaveCount(0)
+    expect(await pageOverflow(page)).toBe(0)
+    await card.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('sales-order-invoice-credited-de-375', { body: await card.screenshot(), contentType: 'image/png' })
   })
 
   test('shows no invoice card while the order has no invoice', async ({ page }) => {
@@ -1589,6 +1675,55 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-line-out-of-stock-de-375', {
       body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
+test.describe('Sale without customer data (AUT-3368)', () => {
+  test.use({ viewport: PHONE })
+
+  test('WHEN a walk-in sale goes above the limit THEN the page asks for a customer at 375px', async ({ page }, testInfo) => {
+    const walkIn = createMockCustomer({ id: 'cust-walk-in', first_name: '', last_name: 'Laufkundschaft' })
+    const order = createMockSalesOrder({ id: 'so-walk-1', order_number: 'SO-2026-0910', status: 'DRAFT', customer: walkIn })
+    const saved: Array<{ customer_id?: string; items?: Array<{ unit_price: number }> }> = []
+    await ensureDefaultScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({
+        json: createMockListResponse([createMockInventoryItem({ id: 'part-walk-1', sku: 'WIPER-1', name: 'Wischerblatt', price: 20 })]),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/walk-in-customer'), (route) =>
+      route.fulfill({ json: { customer: walkIn, limitGross: '400.00', countryIso: 'AT' } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: createMockListResponse([]) })
+      saved.push(route.request().postDataJSON())
+      await route.fulfill({ status: 201, json: order })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-walk-1'), async (route) => {
+      if (route.request().method() === 'PATCH') saved.push(route.request().postDataJSON())
+      await route.fulfill({ json: order })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByTestId('walk-in-toggle').click()
+    const notice = page.getByTestId('walk-in-notice')
+    await expect(notice).toContainText(deSales.orders.walkIn.cashReceipt)
+
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /WIPER-1/ }).click()
+    const done = page.getByRole('button', { name: deSales.orders.create.done })
+    await expect(done).toBeEnabled()
+    await expect.poll(() => saved[0]?.customer_id).toBe('cust-walk-in')
+
+    // Above the Austrian limit on the net amount alone; the gross boundary is covered in walk-in-limit.test.ts.
+    await page.locator('input[inputmode="decimal"]').nth(1).fill('500')
+    await expect(done).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toContainText('400,00')
+    await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-walk-in-over-limit-de-375', {
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
   })

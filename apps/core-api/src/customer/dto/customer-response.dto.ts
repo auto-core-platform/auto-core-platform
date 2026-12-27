@@ -43,6 +43,13 @@ export class CustomerResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   email?: string | null;
 
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description: 'System customer for sales without customer data.',
+  })
+  is_walk_in?: boolean;
+
   @ApiProperty({ type: Boolean, required: false })
   contact_email_ok?: boolean;
 
