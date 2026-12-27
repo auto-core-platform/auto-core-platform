@@ -14,6 +14,7 @@ import {
   serializeStockTransfer,
   SerializedStockTransfer,
   StockTransferWithSitesAndLines,
+  TransferJobReservation,
 } from './stock-transfer-serializer.js';
 import {
   isUniqueConstraintError,
@@ -87,6 +88,7 @@ export class StockTransferCommandService {
     idempotencyKey: string,
     requestBody: unknown,
     announcement?: ReturnAnnouncement,
+    jobReservation?: TransferJobReservation | null,
   ): Promise<StockTransferWithSitesAndLines> {
     const transfer = await this.settleTransfer(
       tx,
@@ -94,6 +96,7 @@ export class StockTransferCommandService {
       transferId,
       siteIds,
     );
+    transfer.job_reservation = jobReservation;
     const serialized = serializeStockTransfer(transfer, {
       includeSourceBin: true,
     });

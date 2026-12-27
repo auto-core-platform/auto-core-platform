@@ -4,6 +4,7 @@ import {
   VehicleSaleStatus,
   WorkshopOrderStatus,
 } from '@prisma/client';
+import { SALES_ORDER_CLOSED_STATUSES } from '../sales/helpers/sales-order-cancel.helpers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DownPaymentsService } from '../down-payments/down-payments.service.js';
 import { ordersPaidByWhere } from '../invoices/payer/order-payer.js';
@@ -55,7 +56,7 @@ export class BankDownPaymentService {
           // AUT-3337: the down payment invoice goes to the payer, so the order is theirs.
           ...ordersPaidByWhere(customerId),
           status: {
-            notIn: [SalesOrderStatus.INVOICED, SalesOrderStatus.CANCELLED],
+            notIn: [...SALES_ORDER_CLOSED_STATUSES, SalesOrderStatus.QUOTE],
           },
         },
         select: { id: true, order_number: true },

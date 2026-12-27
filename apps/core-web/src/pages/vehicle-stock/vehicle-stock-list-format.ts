@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/format'
 import type { VehicleStockRow } from '@/api/vehicle-stock'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -25,4 +26,15 @@ export function reservedCustomerName(customer: VehicleStockRow['reserved_for_cus
   if (!customer) return null
   const person = [customer.first_name, customer.last_name].filter(Boolean).join(' ')
   return customer.company_name || person || null
+}
+
+/** Phone card line: "2020 · 80.000 km · Grau · W-123AB · …8995"; missing values are left out. */
+export function vehicleCardIdentity(row: Pick<VehicleStockRow, 'year' | 'mileage' | 'color' | 'plate' | 'vin'>): string {
+  return [
+    row.year,
+    row.mileage == null ? null : `${formatNumber(row.mileage)} km`,
+    row.color,
+    row.plate,
+    row.vin ? `…${row.vin.slice(-4)}` : null,
+  ].filter(Boolean).join(' · ')
 }

@@ -440,6 +440,85 @@ describe('Vehicle stock listing (e2e)', () => {
     await setActiveSiteId(mainSiteId);
   });
 
+  it('AUT-3594: records each price change with actor and time and names why a price must be confirmed', async () => {
+    const created = await suite.createAndReceive({
+      vin: vin('LST-HIST'),
+      sellerType: 'VENDOR',
+    });
+    const vehicleId = created.received.vehicle_id;
+    const listingId = randomUUID();
+    await createListing(vehicleId, {
+      id: listingId,
+      expected_stock_purchase_id: created.received.id,
+    });
+    await suite.basePrisma.user.update({
+      where: { firebaseUid: `e2e-user-${suite.tenantId}` },
+      data: { firstName: 'Berta', lastName: 'Beispiel' },
+    });
+    const api = () => request(suite.app.getHttpServer());
+    const base = `/api/vehicle-stock/${vehicleId}/listing`;
+    const bearer = { Authorization: `Bearer ${suite.authToken}` };
+    const check = (price: number) =>
+      api()
+        .get(`${base}/price-check?price_gross_eur=${price}`)
+        .set(bearer)
+        .expect(200);
+    const history = () =>
+      api().get(`${base}/price-history`).set(bearer).expect(200);
+
+    expect((await history()).body.items).toEqual([]);
+
+    for (const [revision, price] of [
+      [1, 15990],
+      [2, 14990],
+    ]) {
+      await api()
+        .patch(base)
+        .set(bearer)
+        .send({ expected_revision: revision, price_gross_eur: price })
+        .expect(200);
+    }
+    // A save that leaves the price as it is adds nothing.
+    await api()
+      .patch(base)
+      .set(bearer)
+      .send({ expected_revision: 3, price_gross_eur: 14990 })
+      .expect(200);
+
+    expect((await history()).body.items).toEqual([
+      {
+        changed_at: expect.any(String),
+        changed_by_name: 'Berta Beispiel',
+        old_price_gross_eur: '15990.00',
+        new_price_gross_eur: '14990.00',
+      },
+      {
+        changed_at: expect.any(String),
+        changed_by_name: 'Berta Beispiel',
+        old_price_gross_eur: null,
+        new_price_gross_eur: '15990.00',
+      },
+    ]);
+    const audit = await suite.prisma.auditLog.findMany({
+      where: { tenant_id: suite.tenantId, entity_id: listingId },
+    });
+    expect(audit.map((row) => row.entity_type)).toEqual([
+      'VehicleListing',
+      'VehicleListing',
+    ]);
+
+    expect((await check(14000)).body).toEqual({ warnings: [] });
+    const low = await check(500);
+    expect(low.body).toEqual({ warnings: ['LARGE_CHANGE', 'BELOW_COST'] });
+
+    for (const path of ['price-history', 'price-check?price_gross_eur=500']) {
+      await api()
+        .get(`${base}/${path}`)
+        .set('Authorization', `Bearer ${suite.otherAuthToken}`)
+        .expect(404);
+    }
+  });
+
   it('returns 404 for foreign tenant and 403 for TECH POST', async () => {
     const local = await suite.createAndReceive({
       vin: vin('LST-2'),

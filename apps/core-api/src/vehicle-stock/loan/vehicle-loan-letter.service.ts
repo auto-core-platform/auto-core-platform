@@ -43,7 +43,11 @@ export class VehicleLoanLetterService {
       },
       select: { loan: true },
     });
-    if (!purchase) throw new NotFoundException('Vehicle purchase not found');
+    if (!purchase)
+      throw new NotFoundException({
+        code: 'VEHICLE_PURCHASE_NOT_FOUND',
+        message: 'Vehicle purchase not found',
+      });
     if (!purchase.loan) {
       throw new BadRequestException({
         code: VEHICLE_LOAN_ERROR_CODES.MISSING,
@@ -105,7 +109,11 @@ export class VehicleLoanLetterService {
     purchaseId: string,
   ): Promise<{ stream: Readable; filename: string; contentType: string }> {
     const { loan } = await this.find(purchaseId);
-    if (!loan.letter_key) throw new NotFoundException('No letter stored');
+    if (!loan.letter_key)
+      throw new NotFoundException({
+        code: 'VEHICLE_LOAN_LETTER_NOT_FOUND',
+        message: 'No letter stored',
+      });
     const object = await this.storage.getPdfStream({
       bucket: loan.letter_bucket ?? undefined,
       key: loan.letter_key,

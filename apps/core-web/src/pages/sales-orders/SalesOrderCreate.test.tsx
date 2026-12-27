@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderCreate from './SalesOrderCreate'
 import { toast } from 'sonner'
+import { defaultQuoteValidUntil } from './sales-quote'
 import * as salesOrdersApi from '@/api/sales-orders'
 import * as inventoryApi from '@/api/inventory'
 import * as customersApi from '@/api/customers'
@@ -742,5 +743,84 @@ describe('SalesOrderCreate with a blocked invoice recipient (AUT-3337)', () => {
       expect.objectContaining({ overrideCustomerBlock: true, blockOverrideReason: 'Kulanz' }),
     )
     expect(createMutation.mock.calls.at(-1)?.[0]).not.toHaveProperty('billToCustomerId')
+  })
+})
+
+describe('SalesOrderCreate as a quote (AUT-3370)', () => {
+  const create = vi.fn()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    customerBlock.level = 'NONE'
+    create.mockResolvedValue({ id: 'so-1', order_number: 'SO-1', items: [{ id: 'line-1' }] })
+    asMock(inventoryApi.useInventoryStockAtSite).mockReturnValue({ data: [] })
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+    asMock(customersApi.useCustomer).mockReturnValue({ data: undefined, isLoading: false })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: create, isPending: false })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useWalkInSale).mockReturnValue({ mutateAsync: walkInSale, isPending: false })
+  })
+
+  afterEach(cleanup)
+
+  const renderQuote = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/new?quote=1']}>
+          <SalesOrderCreate />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+  const validity = () => screen.getByLabelText(new RegExp(deSales.orders.quote.validUntil))
+
+  const fill = async () => {
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
+  }
+
+  it('WHEN a quote is captured THEN it is saved with a validity 14 days ahead', async () => {
+    renderQuote()
+    expect(screen.getByRole('heading', { name: deSales.orders.quote.createTitle })).toBeInTheDocument()
+    expect(validity()).toHaveValue(defaultQuoteValidUntil().split('-').reverse().join('.'))
+
+    await fill()
+
+    await waitFor(
+      () => expect(create).toHaveBeenCalledWith(expect.objectContaining({ quote_valid_until: defaultQuoteValidUntil() })),
+      { timeout: 3000 },
+    )
+  })
+
+  it('WHEN the validity is empty THEN nothing is saved and the reason is shown', async () => {
+    renderQuote()
+    fireEvent.change(validity(), { target: { value: '' } })
+    await fill()
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+
+    expect(create).not.toHaveBeenCalled()
+    expect(screen.getAllByText(deSales.orders.quote.validityNeeded).length).toBeGreaterThan(0)
+  })
+
+  it('WHEN the saved quote is emptied and cancelled THEN it is deleted and the page is left', async () => {
+    const remove = vi.fn().mockResolvedValue({ id: 'so-1' })
+    asMock(salesOrdersApi.useDeleteSalesOrder).mockReturnValue({ mutateAsync: remove, isPending: false })
+    const update = vi.fn().mockResolvedValue({ id: 'so-1', items: [] })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: update, isPending: false })
+    renderQuote()
+    await fill()
+    await screen.findByText(deCommon.documentSave.saved, undefined, { timeout: 3000 })
+
+    fireEvent.click(screen.getByRole('button', { name: /^Position .* entfernen$/ }))
+    await waitFor(() => expect(update).toHaveBeenCalled(), { timeout: 3000 })
+    await screen.findByText(deCommon.documentSave.saved)
+    fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('so-1'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/sales-orders'))
   })
 })

@@ -185,7 +185,10 @@ export class VehicleSaleFinancingService {
       },
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${id} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${id} not found`,
+      });
     }
     if (
       sale.status !== VehicleSaleStatus.DRAFT &&
@@ -298,7 +301,10 @@ export class VehicleSaleFinancingService {
       where: { id: customerId, tenant_id: tenantId },
     });
     if (found === 0) {
-      throw new NotFoundException(`Customer ${customerId} not found`);
+      throw new NotFoundException({
+        code: 'CUSTOMER_NOT_FOUND',
+        message: `Customer ${customerId} not found`,
+      });
     }
   }
 
@@ -318,7 +324,10 @@ export class VehicleSaleFinancingService {
       data: { ...data, updatedAt: new Date() },
     });
     if (touched.count !== 1) {
-      throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_STATE_CHANGED',
+        message: SALE_STATE_CHANGED_MESSAGE,
+      });
     }
   }
 

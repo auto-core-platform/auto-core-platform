@@ -594,6 +594,29 @@ describe('VehicleStockQueryService', () => {
     });
   });
 
+  describe('accent-free search of purchase drafts (AUT-3591)', () => {
+    it('compares with the names stored on the drafts of this tenant and site', async () => {
+      prisma.vehiclePurchase.count.mockResolvedValue(1);
+      prisma.vehiclePurchase.findMany
+        .mockResolvedValueOnce([{ make: 'Škoda', model: 'Fabia', color: null }])
+        .mockResolvedValue([]);
+
+      await service.list({ search: 'Skoda', stock_status: 'PURCHASE_DRAFT' });
+
+      const [[values], [page]] = prisma.vehiclePurchase.findMany.mock.calls;
+      expect(values.where).toEqual({
+        tenant_id: tenantId,
+        site_id: 'site-1',
+        status: VehiclePurchaseStatus.DRAFT,
+        acquisition_kind: 'DIRECT',
+      });
+      expect(page.where.OR.at(-1).AND[0].OR).toContainEqual({
+        make: { in: ['Škoda'] },
+      });
+      expect(prisma.vehicle.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('standalone helpers', () => {
     it('buildVehicleListWhere builds correct filters with search and status', () => {
       const { vehicleWhere, draftWhere } = buildVehicleListWhere(
@@ -678,7 +701,9 @@ describe('VehicleStockQueryService', () => {
         ],
       });
       expect(vehicleWhere.OR).toContainEqual({
-        reserved_for_customer: { AND: [term('Eva'), term('Huber')] },
+        AND: ['Eva', 'Huber'].map((word) => ({
+          OR: expect.arrayContaining([{ reserved_for_customer: term(word) }]),
+        })),
       });
       expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
     });
@@ -794,7 +819,32 @@ describe('VehicleStockQueryService', () => {
         prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
       });
 
+      const dayFromNow = (days: number) =>
+        new Date(Date.now() + days * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10);
+
+      it('refuses a validity before today and writes nothing (AUT-3596)', async () => {
+        prisma.vehicle.findFirst.mockResolvedValue({
+          id: 'v-1',
+          inventory_role: VehicleInventoryRole.USED,
+          stock_status: VehicleStockStatus.IN_STOCK,
+          reserved_for_customer_id: null,
+        });
+
+        await expect(
+          service.patch('v-1', {
+            reserved_for_customer_id: 'cust-1',
+            reserved_until: dayFromNow(-2),
+          }),
+        ).rejects.toMatchObject({
+          response: { code: 'RESERVATION_UNTIL_IN_PAST' },
+        });
+        expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+      });
+
       it('stores validity, note, deposit and creator and journals the reservation', async () => {
+        const until = dayFromNow(30);
         prisma.vehicle.findFirst
           .mockResolvedValueOnce({
             id: 'v-1',
@@ -812,7 +862,7 @@ describe('VehicleStockQueryService', () => {
 
         await service.patch('v-1', {
           reserved_for_customer_id: 'cust-1',
-          reserved_until: '2026-12-12',
+          reserved_until: until,
           reservation_note: ' Finanzierung in Prüfung ',
           reservation_deposit: 500,
           reservation_deposit_method: 'BANK_TRANSFER',
@@ -831,7 +881,7 @@ describe('VehicleStockQueryService', () => {
           expect.objectContaining({
             data: expect.objectContaining({
               reserved_for_customer_id: 'cust-1',
-              reserved_until: new Date('2026-12-12T00:00:00.000Z'),
+              reserved_until: new Date(`${until}T00:00:00.000Z`),
               reservation_note: 'Finanzierung in Prüfung',
               reservation_deposit: 500,
               reserved_by_user_id: 'user-1',
@@ -847,7 +897,7 @@ describe('VehicleStockQueryService', () => {
             diff: { event: 'RESERVED', note_changed: true },
             after: {
               customer_id: 'cust-1',
-              reserved_until: '2026-12-12',
+              reserved_until: until,
               note: '[OMITTED]',
               deposit: '500.00',
             },

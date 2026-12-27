@@ -178,7 +178,11 @@ export class TradeInRevaluationService {
       },
     });
     const stored = row ? storedFile(row, file) : null;
-    if (!stored) throw new NotFoundException('File not found');
+    if (!stored)
+      throw new NotFoundException({
+        code: 'VEHICLE_TRADE_IN_FILE_NOT_FOUND',
+        message: 'File not found',
+      });
     const object = await this.storage.getPdfStream({
       bucket: stored.bucket,
       key: stored.key,

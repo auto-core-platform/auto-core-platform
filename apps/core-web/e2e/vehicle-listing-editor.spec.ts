@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockListResponse, createMockVehicleStockRow } from './utils/mock-factories';
+import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout';
 
 const VEHICLE_ID = 'listing-vehicle-001';
 const PURCHASE_ID = 'purchase-received-001';
@@ -146,6 +147,10 @@ test.describe('Vehicle listing editor', () => {
       }
       return route.fallback();
     });
+
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+      route.fulfill({ json: { items: [] } }),
+    );
 
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`),
@@ -416,6 +421,10 @@ test.describe('Vehicle listing editor', () => {
       return route.fallback();
     });
 
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+      route.fulfill({ json: { items: [] } }),
+    );
+
     await page.route(
       AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`),
       async (route) => {
@@ -558,6 +567,9 @@ async function mockEditorRoutes(page: Page, patches: string[][]) {
     }
     return route.fulfill({ json: mockListing({ photos: [{ media_id: 'ph-1', position: 0 }, { media_id: 'ph-2', position: 1 }] }) });
   });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`), (route) =>
     route.fulfill({ json: { channels: [] } }),
   );
@@ -631,3 +643,100 @@ for (const viewport of [
     });
   });
 }
+
+test.describe('Vehicle listing price', () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test('AUT-3594 WHEN the price is changed twice THEN the large cut asks first and the history lists both', async ({ page }, testInfo) => {
+    const changes: Array<Record<string, string | null>> = [];
+    let price = '15990.00';
+    let revision = 2;
+    await mockEditorRoutes(page, []);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => {
+      if (route.request().method() === 'PATCH') {
+        const next = (route.request().postDataJSON() as { price_gross_eur: number }).price_gross_eur.toFixed(2);
+        changes.unshift({
+          changed_at: new Date().toISOString(),
+          changed_by_name: 'Berta Beispiel',
+          old_price_gross_eur: price,
+          new_price_gross_eur: next,
+        });
+        price = next;
+        revision += 1;
+      }
+      return route.fulfill({ json: mockListing({ revision, price_display: { price_gross_eur: price } }) });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-history`), (route) =>
+      route.fulfill({ json: { items: changes } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/price-check`), (route) => {
+      const asked = Number(new URL(route.request().url()).searchParams.get('price_gross_eur'));
+      return route.fulfill({ json: { warnings: asked < 1000 ? ['LARGE_CHANGE', 'BELOW_FLOOR'] : [] } });
+    });
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}/listing`);
+
+    const field = page.locator('#listing-price');
+    await field.fill('14990');
+    await field.blur();
+    await expect(page.getByText(/Preis zuletzt geändert am .* von Berta Beispiel/)).toBeVisible();
+
+    await field.fill('500');
+    await field.blur();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('Preis unter der Untergrenze');
+    await expect.poll(async () => (await dialog.getByRole('button', { name: 'Preis speichern' }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await testInfo.attach('listing-price-confirm-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await dialog.getByRole('button', { name: 'Preis speichern' }).click();
+
+    await page.getByText('Preisverlauf').click();
+    const history = page.getByTestId('listing-price-history');
+    await expect(history.getByRole('listitem')).toHaveCount(2);
+    await expect(history).toContainText(/14\.990,00.*→.*500,00/);
+    await history.scrollIntoViewIfNeeded();
+    await testInfo.attach('listing-price-history-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Vehicle listing editor on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('AUT-3600 WHEN the listing with field errors is opened at 390px THEN nothing is wider than the screen', async ({ page }, testInfo) => {
+    await mockEditorRoutes(page, []);
+    const fields = ['listing.description', 'price_gross_eur', 'vat_display', 'portal_category', 'equipment_free_text', 'images', 'vehicle.mileage_km'];
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`), (route) =>
+      route.fulfill({
+        json: {
+          channels: [{
+            platform: 'MOBILE_DE',
+            serializer_profile: 'MOBILE_DE_REFERENCE_V1',
+            serializer_supported: true,
+            issues: fields.map((field) => ({ field, code: 'LISTING_VEHICLE_MILEAGE_REQUIRED', message: 'Mileage is required.' })),
+          }],
+        },
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-equipment-options'), (route) =>
+      route.fulfill({
+        json: {
+          data: ['Anhängerkupplung', 'Adaptiver Abstandsregeltempomat', 'Einparkhilfe mit Rückfahrkamera'].map((label, index) => ({
+            id: `opt-${index}`, code: `O${index}`, label_de: label, label_en: label, category: 'COMFORT', active: true,
+          })),
+        },
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) =>
+      route.fulfill({ json: mockListing({ description: 'Unfallfrei, Serviceheft: https://beispiel.example/fahrzeug/serviceheft-vollstaendig-und-lueckenlos-gefuehrt', photos: [{ media_id: 'ph-1', position: 0 }, { media_id: 'ph-2', position: 1 }] }) }),
+    );
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}/listing`);
+    await expect(page.locator('#listing-description')).toBeVisible();
+    await expect(page.locator('[data-action-id="vehicleListing.includePhoto.ph3"]')).toBeVisible();
+    await expect(page.getByRole('tabpanel')).toBeVisible();
+
+    await expectNoPageScroll(page);
+    expect(await controlsShorterThan44(page.locator('main'))).toEqual([]);
+    await testInfo.attach('aut3600-listing-editor-fits-de-390', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+  });
+});

@@ -48,7 +48,10 @@ export class VehicleSaleAccessoryService {
       select: { site_id: true, customer_id: true, vehicle_id: true },
     });
     if (!sale) {
-      throw new NotFoundException(`Vehicle sale ${saleId} not found`);
+      throw new NotFoundException({
+        code: 'VEHICLE_SALE_NOT_FOUND',
+        message: `Vehicle sale ${saleId} not found`,
+      });
     }
     const siteId = assertPersistedSiteId(
       sale.site_id,

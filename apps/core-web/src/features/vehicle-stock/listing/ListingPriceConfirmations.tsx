@@ -20,7 +20,7 @@ export function ListingPriceConfirmations({ values, issues, onChange }: Props) {
   return (
     <div className="flex flex-col gap-2">
       <CapabilityGate capability="nova">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
           <Checkbox
             checked={values.nova_included_confirmed}
             onCheckedChange={(checked) => onChange({ nova_included_confirmed: checked === true })}
@@ -29,7 +29,7 @@ export function ListingPriceConfirmations({ values, issues, onChange }: Props) {
         </label>
         <ListingFieldErrors issues={issues} field="nova_included_confirmed" />
       </CapabilityGate>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
         <Checkbox
           checked={values.mandatory_fees_included_confirmed}
           onCheckedChange={(checked) => onChange({ mandatory_fees_included_confirmed: checked === true })}

@@ -2163,6 +2163,10 @@
       "public": true,
       "params": []
     },
+    "GARANTIE_TERMS_REQUIRE_DURATION": {
+      "public": true,
+      "params": []
+    },
     "GEWAEHRLEISTUNG_EXCLUSION_REQUIRES_BUSINESS": {
       "public": true,
       "params": []
@@ -3713,6 +3717,42 @@
       "params": []
     },
     "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_CONTRACT_DATE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_GEWAEHRLEISTUNG_SNAPSHOT_STALE": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_HANDOVER_DATE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_NOVA_LINE": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_SALE_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_SELLER_COUNTRY_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_SITE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_TOTAL_DIFFERS": {
+      "public": true,
+      "params": []
+    },
+    "KAUFVERTRAG_VIN_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -5831,6 +5871,10 @@
       "public": true,
       "params": []
     },
+    "RESERVATION_UNTIL_IN_PAST": {
+      "public": true,
+      "params": []
+    },
     "RESOURCE_AMBIGUOUS": {
       "public": true,
       "params": []
@@ -6001,6 +6045,34 @@
       "params": []
     },
     "SALES_PICK_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_NOT_ORDER": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_PDF_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_VALIDITY_PAST": {
       "public": true,
       "params": []
     },
@@ -7152,8 +7224,16 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_DEPOSIT_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_EXPECTED_LOCATION_REQUIRED": {
+      "public": true,
       "params": []
     },
     "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING": {
@@ -7184,6 +7264,10 @@
       ]
     },
     "VEHICLE_IDENTITY_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_KAUFVERTRAG_PDF_NOT_GENERATED": {
       "public": true,
       "params": []
     },
@@ -7242,6 +7326,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_LOAN_LETTER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_LOAN_MISSING": {
       "public": true,
       "params": []
@@ -7258,6 +7346,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_LOCATION_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_MAKE_REQUIRED": {
       "public": true,
       "params": []
@@ -7267,6 +7359,22 @@
       "params": []
     },
     "VEHICLE_MODEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MOVE_LOT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MOVE_MEMBERSHIP_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_MOVE_SAME_SITE": {
       "public": true,
       "params": []
     },
@@ -7298,6 +7406,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOT_DEALER_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NOVA_CLASS_INVALID": {
       "public": true,
       "params": []
@@ -7311,6 +7427,10 @@
       "params": []
     },
     "VEHICLE_NOVA_DOCUMENT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOVA_DOCUMENT_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -7366,11 +7486,19 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ORDER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ORDER_NOT_SIGNED": {
       "public": true,
       "params": []
     },
     "VEHICLE_ORDER_PRICE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_ORDER_SIGNED_DOCUMENT_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -7387,6 +7515,10 @@
       "params": []
     },
     "VEHICLE_ORDER_VENDOR_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PARKING_LOT_MISSING": {
       "public": true,
       "params": []
     },
@@ -7434,6 +7566,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PAYABLE_CONTRACT_MISSING": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PAYABLE_DATE_INVALID": {
       "public": true,
       "params": []
@@ -7446,6 +7582,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PAYABLE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PAYABLE_NOT_PAYABLE": {
       "public": true,
       "params": []
@@ -7454,7 +7594,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PAYABLE_OWNER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PAYABLE_PAYMENT_ALREADY_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PAYABLE_PAYMENT_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -7466,7 +7614,31 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PHOTO_FILE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PHOTO_HEIC_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_ORDER_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_ORDER_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_ORDER_FOREIGN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PHOTO_ORDER_INCOMPLETE": {
       "public": true,
       "params": []
     },
@@ -7497,11 +7669,63 @@
         "field_issues"
       ]
     },
+    "VEHICLE_PURCHASE_BILL_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_CANCEL_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_CONTRACT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_COST_PERMISSION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_CUSTOMER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_DELETE_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_HAS_LEDGER_ENTRIES": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_LOT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_LOT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_LOT_SITE_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_MAKE_REQUIRED": {
       "public": true,
       "params": []
     },
     "VEHICLE_PURCHASE_MODEL_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -7553,6 +7777,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_SITE_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_SITE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
       "public": true,
       "params": [
@@ -7583,6 +7815,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_TRADE_IN_MANAGED_BY_SALE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_VENDOR_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_PURCHASE_VIN_INVALID": {
       "public": true,
       "params": []
@@ -7599,6 +7839,22 @@
         "maxYear"
       ]
     },
+    "VEHICLE_REPORT_PAGE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_REPORT_PERIOD_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_REPORT_PERIOD_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_REPORT_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_RESERVATION_CHANGED": {
       "public": true,
       "params": [
@@ -7607,6 +7863,14 @@
         "reservedByName",
         "reservedAt"
       ]
+    },
+    "VEHICLE_SALE_BUYER_CHANGE_HAS_TRADE_IN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_CORRECTION_REASON_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_CUSTOMER_BLOCKED": {
       "public": true,
@@ -7638,6 +7902,10 @@
         "saleNumber",
         "customerName"
       ]
+    },
+    "VEHICLE_SALE_EDIT_NOT_DRAFT": {
+      "public": true,
+      "params": []
     },
     "VEHICLE_SALE_FINANCING_AMOUNT_TOO_HIGH": {
       "public": true,
@@ -7671,6 +7939,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_INVOICE_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_LINES_STANDARD_ONLY": {
       "public": true,
       "params": []
@@ -7695,6 +7967,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_NOT_MARGIN_SCHEME_STOCK": {
       "public": true,
       "params": []
@@ -7708,6 +7984,10 @@
       "params": []
     },
     "VEHICLE_SALE_NOVA_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_NOVA_LINE_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -7778,6 +8058,22 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_SELLER_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_SITE_CHANGE_HAS_TRADE_IN": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_STATE_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_STOCK_PREP_OPEN": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_TAX_BASIS_UNCONFIRMED": {
       "public": true,
       "params": [
@@ -7788,7 +8084,15 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_TRADE_IN_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SALE_TRADE_IN_CREDIT_USED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_TRADE_IN_INVALID": {
       "public": true,
       "params": []
     },
@@ -7796,8 +8100,24 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_SALE_TRADE_IN_RECEIVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_VEHICLE_NOT_SELLABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_SALE_VEHICLE_OTHER_SITE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_SELLER_ACCOUNT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_SOLD_NOT_MOVABLE": {
+      "public": true,
       "params": []
     },
     "VEHICLE_STALE_PROPOSAL": {
@@ -7808,8 +8128,40 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_STOCK_LOCATION_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_LOCATION_SITE_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_PREP_FEE_LINE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_PREP_ORDER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_STOCK_PURCHASE_REQUIRED": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_STOCK_SITE_ACCESS_DENIED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_SITE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_STATUS_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_VENDOR_NOT_FOUND": {
+      "public": true,
       "params": []
     },
     "VEHICLE_TRADE_IN_ACTUAL_VALUE_CAR_SOLD": {
@@ -7821,6 +8173,10 @@
       "params": []
     },
     "VEHICLE_TRADE_IN_CAR_SOLD": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TRADE_IN_FILE_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -7871,6 +8227,10 @@
       ]
     },
     "VEHICLE_VIN_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_WARRANTY_DUE_FILTER_INVALID": {
       "public": true,
       "params": []
     },

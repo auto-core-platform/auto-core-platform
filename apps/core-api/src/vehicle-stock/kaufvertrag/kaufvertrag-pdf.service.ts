@@ -194,7 +194,10 @@ export class VehicleSaleKaufvertragPdfService {
     const sha256 = sale.kaufvertrag_archive_sha256;
     const snapshotSha256 = sale.kaufvertrag_snapshot_sha256;
     if (!bucket || !key || !generation || !sha256 || !snapshotSha256) {
-      throw new NotFoundException('Kaufvertrag PDF is not generated yet');
+      throw new NotFoundException({
+        code: 'VEHICLE_KAUFVERTRAG_PDF_NOT_GENERATED',
+        message: 'Kaufvertrag PDF is not generated yet',
+      });
     }
 
     const templateVersion = await this.assertArchiveCurrent(
@@ -234,7 +237,10 @@ export class VehicleSaleKaufvertragPdfService {
       lockLogo: false,
     });
     if (current.snapshotSha256 !== snapshotSha256) {
-      throw new NotFoundException('Kaufvertrag PDF is not generated yet');
+      throw new NotFoundException({
+        code: 'VEHICLE_KAUFVERTRAG_PDF_NOT_GENERATED',
+        message: 'Kaufvertrag PDF is not generated yet',
+      });
     }
     return KAUFVERTRAG_TEMPLATE_VERSION;
   }

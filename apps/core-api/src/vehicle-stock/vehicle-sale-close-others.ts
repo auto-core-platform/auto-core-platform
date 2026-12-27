@@ -108,7 +108,10 @@ async function closeDraft(
     },
   });
   if (closed.count !== 1) {
-    throw new ConflictException(SALE_STATE_CHANGED_MESSAGE);
+    throw new ConflictException({
+      code: 'VEHICLE_SALE_STATE_CHANGED',
+      message: SALE_STATE_CHANGED_MESSAGE,
+    });
   }
   const { trade_in_purchase_id: tradeInId, site_id: siteId } = draft;
   const tradeIn =
