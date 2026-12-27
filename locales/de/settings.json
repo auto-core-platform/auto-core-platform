@@ -2111,6 +2111,13 @@
         "infoAria": "Info zum Kassieren",
         "saved": "Kassierrecht gespeichert",
         "failed": "Kassierrecht nicht gespeichert"
+      },
+      "dunning": {
+        "label": "Darf Mahnungen freigeben",
+        "info": "Freigeben, als versendet markieren und stornieren.",
+        "infoAria": "Info zur Mahnfreigabe",
+        "saved": "Mahnfreigabe gespeichert",
+        "failed": "Mahnfreigabe nicht gespeichert"
       }
     },
     "toast": {
