@@ -388,7 +388,7 @@ function LineCard({ line, actions, valued, active, flow, selection }: { line: In
 }
 
 /** Scanner flow: Enter picks the single match (or the arrow-selected one) and focuses its quantity field. */
-function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<HTMLUListElement | null>) {
+function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<HTMLUListElement | null>, searchRef: RefObject<HTMLInputElement | null>) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const scannedId = useRef<string | null>(null)
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -412,13 +412,18 @@ function useScanSearch(rows: readonly InventoryCountLine[], listRef: RefObject<H
     field?.focus()
     return !!field
   }
+  /** A scan that names exactly one line on screen goes to its field, anything else to the search field. */
+  const focusScanned = (found: readonly InventoryCountLine[]) => {
+    if (found.length === 1 && focusLine(found[0].id)) return
+    searchRef.current?.focus()
+  }
   /** True once, for the entry of the line the scan flow focused; entries made elsewhere in the list keep search, page and focus. */
   const consumeScan = (lineId: string) => {
     const scanned = scannedId.current === lineId
     scannedId.current = null
     return scanned
   }
-  return { activeId: rows.length > 1 ? activeId : null, resetActive: () => setActiveId(null), consumeScan, focusLine, onKeyDown }
+  return { activeId: rows.length > 1 ? activeId : null, resetActive: () => setActiveId(null), consumeScan, focusScanned, onKeyDown }
 }
 
 const SORTS: readonly LineSort[] = ['default', 'value']
@@ -588,6 +593,14 @@ function useSessionLineActions(actions: LineActions, countedAtInput: string): Li
   )
 }
 
+/** The page of lines on screen. A held line (its entry is still open) stays although the filter no longer matches it. */
+function useVisibleLines(lines: readonly InventoryCountLine[], { search, filter, sort, page }: { search: string; filter: LineFilter; sort: LineSort; page: number }) {
+  const [heldId, setHeldId] = useState<string | null>(null)
+  const matching = useMemo(() => sortLines(linesWithHeld(lines, search, filter, heldId), sort), [lines, search, filter, sort, heldId])
+  const view = useMemo(() => pageOfLines(matching, page), [matching, page])
+  return { view, setHeldId }
+}
+
 /** One page of lines at a time, with search and a differences / uncounted filter, so a site-wide count stays usable. */
 export function InventoryCountLines({
   lines,
@@ -608,13 +621,11 @@ export function InventoryCountLines({
   const [countedAtInput, setCountedAtInput] = useState('')
   const sessionActions = useSessionLineActions(actions, countedAtInput)
   const valued = valuationApplies(status)
-  const [heldId, setHeldId] = useState<string | null>(null)
-  const matching = useMemo(() => sortLines(linesWithHeld(lines, search, filter, heldId), sort), [lines, search, filter, sort, heldId])
-  const view = useMemo(() => pageOfLines(matching, page), [matching, page])
+  const { view, setHeldId } = useVisibleLines(lines, { search, filter, sort, page })
   usePublishRecountPaletteActions(view.rows, sessionActions)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  const scan = useScanSearch(view.rows, listRef)
+  const scan = useScanSearch(view.rows, listRef, searchRef)
   const selection = useRecountSelection(lines, status)
   const showSearch = (value: string) => {
     setSearch(value)
@@ -630,8 +641,7 @@ export function InventoryCountLines({
   const moveToScan = (code: string) => {
     // Rendered at once, so the position's field exists when it gets the focus.
     flushSync(() => showSearch(code))
-    const found = findScannedLines(lines, code)
-    if (found.length !== 1 || !scan.focusLine(found[0].id)) searchRef.current?.focus()
+    scan.focusScanned(findScannedLines(lines, code))
   }
   const entryFlow: EntryFlow = {
     onSubmitting: setHeldId,
