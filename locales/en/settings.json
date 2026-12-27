@@ -2173,6 +2173,10 @@
     "table": {
       "name": "Name",
       "country": "Country",
+      "invoiceDataMissing": "Invoice data missing",
+      "accountingMissing": "Accounting missing",
+      "accountingChecking": "Checking",
+      "accountingUnknown": "Not checked",
       "readyBadge": "Ready",
       "incompleteBadge_one": "Incomplete: {{count}} item missing",
       "incompleteBadge_other": "Incomplete: {{count}} items missing",
@@ -2355,6 +2359,11 @@
           "export": "Tax code export",
           "thirdCountryService": "Tax code third-country service"
         }
+      },
+      "unmappedRates": "No account for tax rate: {{rates}}",
+      "copy": {
+        "action": "Copy mappings from {{name}}",
+        "palette": "Copy mappings"
       },
       "mappings": {
         "title": "Source category mappings",
@@ -3014,7 +3023,6 @@
         "nextStep": "The new snapshot is only applied once all rows are valid. Download the error list, fix the file and import the whole file again.",
         "reason": "Faulty rows: fix the file and import it again"
       },
-      "maxErrors": "Max errors to allow apply",
       "rowFilter": "Row filter",
       "filter": {
         "all": "All",
@@ -3040,6 +3048,12 @@
       "nextPage": "Next page",
       "editMapping": "Edit mapping",
       "applyImport": "Apply import",
+      "importRows": "Import {{value}} of {{total}} rows",
+      "applyBlocked": {
+        "noValidRows": "No valid row: correct the file",
+        "rerun": "Run the dry run again",
+        "running": "Import is running"
+      },
       "offerOnlyBadge": "Offer only",
       "uploadAgain": "Upload again",
       "expired": {
@@ -3116,7 +3130,8 @@
       "create": "Create: {{value}}",
       "update": "Update: {{value}}",
       "skip": "Skip: {{value}}",
-      "errors": "Errors (skipped): {{value}}",
+      "skippedErrors_one": "{{value}} row with errors is left out.",
+      "skippedErrors_other": "{{value}} rows with errors are left out.",
       "priceJumps": "Price jumps accepted: {{value}}",
       "priceJumpsAll": "All",
       "priceJumpsRows": "{{rows}} rows",
@@ -3453,7 +3468,7 @@
     },
     "quietHours": {
       "title": "Quiet hours",
-      "info": "No push messages are sent during this time (local time of the site).",
+      "info": "No push messages during this time (local time of the site). One summary follows; finished items are left out.",
       "enabled": "Use quiet hours",
       "from": "From",
       "to": "To",

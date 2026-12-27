@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { formatNumber } from '@/lib/format'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
+import { totalsWithChoices } from './import-apply-button'
 import { priceLossCount } from './import-price-loss'
 
 export type DataImportApplyDialogProps = {
@@ -93,14 +94,15 @@ function ApplyDialogLosses(props: {
   )
 }
 
-/** Dry-run counts with the "same customer" rows moved out of the new ones. */
-function totalsWithChoices(job: ImportJob | null, moved: number) {
-  const updates = (job?.options as { update_existing?: boolean } | undefined)?.update_existing === true
-  return {
-    create: (job?.totals.create ?? 0) - moved,
-    update: (job?.totals.update ?? 0) + (updates ? moved : 0),
-    skip: (job?.totals.skip ?? 0) + (updates ? 0 : moved),
-  }
+function ApplyDialogSkippedErrors({ job }: { job: ImportJob | null }) {
+  const { t } = useTranslation('settings')
+  const errors = job?.totals.error ?? 0
+  if (errors === 0) return null
+  return (
+    <p className="font-medium">
+      {t('dataImport.confirm.skippedErrors', { count: errors, value: formatNumber(errors) })}
+    </p>
+  )
 }
 
 /** Confirmation dialog that applies the dry-run job to the tenant. */
@@ -122,7 +124,6 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
                 <li>{t('dataImport.confirm.create', { value: formatNumber(totals.create) })}</li>
                 <li>{t('dataImport.confirm.update', { value: formatNumber(totals.update) })}</li>
                 <li>{t('dataImport.confirm.skip', { value: formatNumber(totals.skip) })}</li>
-                <li>{t('dataImport.confirm.errors', { value: formatNumber(job?.totals.error ?? 0) })}</li>
                 {props.entityType === 'SUPPLIER_PRICE_LIST' ? (
                   <li>
                     {t('dataImport.confirm.priceJumps', {
@@ -136,6 +137,7 @@ export function DataImportApplyDialog(props: DataImportApplyDialogProps) {
                 ) : null}
                 <ApplyDialogLosses job={job} priceLosses={props.priceLosses} />
               </ul>
+              <ApplyDialogSkippedErrors job={job} />
               {props.olderSnapshotRequired ? (
                 <ApplyDialogConfirmation
                   hint={t('dataImport.confirm.olderSnapshotHint')}

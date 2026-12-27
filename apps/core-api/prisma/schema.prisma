@@ -8254,6 +8254,8 @@ enum NotificationEventType {
   VEHICLE_ARRIVAL_FINDING
   /// AUT-3196: the advisor accepted or rejected a mechanic finding; push to the mechanic who sent it.
   WORKSHOP_FINDING_DECIDED
+  /// AUT-3505: the one summary push of the messages a user's quiet hours held back.
+  PUSH_QUIET_DIGEST
 }
 
 enum NotificationChannel {

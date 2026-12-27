@@ -282,6 +282,11 @@
     "tooLarge": "Zahl zu groß"
   },
   "orders": {
+    "priceWarning": {
+      "zero": "Preis € 0,00",
+      "belowMinimum": "Preis unter Mindestpreis",
+      "check": "Preise prüfen:"
+    },
     "list": {
       "title": "Kundenaufträge",
       "description": "Kundenaufträge anlegen, verfolgen und verrechnen.",
@@ -634,7 +639,7 @@
     "autosaveError": "Ihre Änderungen konnten nicht automatisch gespeichert werden. Bitte speichern Sie erneut, bevor Sie die Rechnung ausstellen.",
     "notNumbered": "Die Rechnung wurde ohne Rechnungsnummer zurückgegeben. Bitte laden Sie die Seite neu.",
     "salesOrderBlocked": "Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.",
-    "mappingIncompleteLine": "Zeile {{line}}: Für den Steuersatz {{taxRate}} % fehlt die Buchhaltungszuordnung. Bitte Steuersatz der Zeile prüfen oder die Zuordnung in den Buchhaltungseinstellungen ergänzen."
+    "mappingIncompleteLine": "Zeile {{line}}: Für den Steuersatz {{taxRate}} fehlt die Buchhaltungszuordnung. Bitte Steuersatz der Zeile prüfen oder die Zuordnung in den Buchhaltungseinstellungen ergänzen."
   },
   "errors": {
     "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",

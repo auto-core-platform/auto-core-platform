@@ -55,6 +55,10 @@ A sales order has no mechanic planning and no time tracking. The import of open 
 A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Stock for catalog lines comes off the shelf when the invoice is finalized, through the inventory ledger — not a silent quantity edit.
 </Warning>
 
+## Price warning on a line
+
+A line shows **Price below minimum** when its value after discount is under the limit of the part, and **Price €0.00** when it costs nothing. **Create invoice** names these lines in its confirmation dialog. It is only a warning: free lines stay possible.
+
 Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
 The **Picked** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
