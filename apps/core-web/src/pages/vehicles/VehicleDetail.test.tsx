@@ -922,10 +922,10 @@ describe('VehicleDetail', () => {
       const firstCells = within(first).getAllByRole('cell')
       expect(firstCells[0]).toHaveTextContent('WO-2026-0001')
       expect(firstCells[1]).toHaveTextContent(formatDate('2026-01-05T10:00:00.000Z'))
-      expect(firstCells[5]).toHaveTextContent(formatCurrency(99.9))
+      expect(firstCells[4]).toHaveTextContent(formatCurrency(99.9))
       const secondCells = within(second).getAllByRole('cell')
       expect(secondCells[0]).toHaveTextContent('#wo-2')
-      expect(secondCells[5]).toHaveTextContent(formatCurrency(0))
+      expect(secondCells[4]).toHaveTextContent(formatCurrency(0))
     })
 
     it('links the order number to the workshop order', () => {

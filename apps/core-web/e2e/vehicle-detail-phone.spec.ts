@@ -272,7 +272,10 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       contentType: 'image/png',
     })
 
+    // AUT-3637: reload, so the sidebar is expanded as on a fresh desktop visit and the table is at its narrowest.
     await page.setViewportSize({ width: 1280, height: 800 })
+    await page.reload()
+    await page.getByRole('tab', { name: deVehicles.detail.tabs.serviceOrders }).click()
     const serviceOrderHeader = panel.getByRole('columnheader', { name: deVehicles.detail.tables.serviceOrderNumber })
     await expect(serviceOrderHeader).toBeVisible()
     await serviceOrderHeader.evaluate((el) => el.scrollIntoView({ block: 'center' }))

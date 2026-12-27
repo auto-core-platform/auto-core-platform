@@ -49,8 +49,10 @@ function ServiceOrderTableRow({ match, mark, revealed }: ServiceOrderProps) {
       to={`/workshop/orders/${order.id}`}
       ariaLabel={t('detail.aria.openServiceOrder', { number: order.order_number ?? order.id })}
       number={order.order_number ?? `#${order.id}`}
+      // The status sits here, not in its own column, so the total stays visible beside the sidebar.
       note={
         <>
+          <StatusBadge status={order.status} className='whitespace-nowrap' />
           <CustomerMarkLine mark={mark} />
           {order.odometer != null && <span className='block'>{odometerText(order.odometer)}</span>}
         </>
@@ -58,10 +60,9 @@ function ServiceOrderTableRow({ match, mark, revealed }: ServiceOrderProps) {
     >
       <TableCell>{formatDate(order.createdAt)}</TableCell>
       <TableCell>{formatDate(order.scheduled_start_at)}</TableCell>
-      <TableCell className='min-w-40 whitespace-normal'>
+      <TableCell className='min-w-36 whitespace-normal'>
         <OrderWork match={match} />
       </TableCell>
-      <TableCell><StatusBadge status={order.status} /></TableCell>
       <TableCell className='text-right'>
         <CustomerAmount mark={mark} revealed={revealed}>{formatCurrency(getWorkshopOrderTotal(order))}</CustomerAmount>
       </TableCell>
@@ -120,7 +121,6 @@ export function VehicleServiceOrders({
         t('detail.tables.createdAt'),
         t('detail.tables.scheduledAt'),
         t('detail.tables.work'),
-        t('detail.tables.status'),
         t('detail.tables.total'),
       ]}
       header={
