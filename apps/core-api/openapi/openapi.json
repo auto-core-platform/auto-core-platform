@@ -38909,13 +38909,23 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostInventoryCountDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                  "$ref": "#/components/schemas/InventoryCountPostResponseDto"
                 }
               }
             }
@@ -104101,6 +104111,70 @@
           "bookedByCountNumber"
         ]
       },
+      "InventoryCountBlockingOrderDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WORKSHOP",
+              "SALES"
+            ]
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Quantity this order holds in the bin."
+          }
+        },
+        "required": [
+          "kind",
+          "orderId",
+          "orderNumber",
+          "quantity"
+        ]
+      },
+      "InventoryCountReservedBlockedLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "reservedQuantity": {
+            "type": "string",
+            "description": "Reserved plus staged quantity of the bin."
+          },
+          "quantityAfterPosting": {
+            "type": "string",
+            "description": "Stock the bin would have after posting."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountBlockingOrderDto"
+            }
+          }
+        },
+        "required": [
+          "lineId",
+          "sku",
+          "locationCode",
+          "reservedQuantity",
+          "quantityAfterPosting",
+          "orders"
+        ]
+      },
       "InventoryCountPostingDeviationDto": {
         "type": "object",
         "properties": {
@@ -104165,6 +104239,17 @@
               "$ref": "#/components/schemas/InventoryCountPostingBlockedLineDto"
             }
           },
+          "blocked": {
+            "description": "Lines whose shortage would fall below reserved; they are not part of the counts and values above.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountReservedBlockedLineDto"
+            }
+          },
+          "blockedValue": {
+            "type": "string",
+            "description": "Value of the differences of the blocked lines."
+          },
           "topDeviations": {
             "description": "Up to five lines with the largest absolute value.",
             "type": "array",
@@ -104183,7 +104268,184 @@
           "shortageCount",
           "shortageValue",
           "alreadyBooked",
+          "blocked",
+          "blockedValue",
           "topDeviations"
+        ]
+      },
+      "PostInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "recountLineIds": {
+            "description": "Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "InventoryCountRecountRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "countNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "countNumber"
+        ]
+      },
+      "InventoryCountPostResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "countNumber": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "rootLocationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "rootLocationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectiveDate": {
+            "type": "string"
+          },
+          "blindCount": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "OPEN",
+              "COUNTING",
+              "COMPLETED",
+              "POSTED",
+              "CANCELLED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "finishedCounterIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "openedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "openedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "completedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "postedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lineCount": {
+            "type": "number"
+          },
+          "countedLineCount": {
+            "type": "number"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountLineResponseDto"
+            }
+          },
+          "recountCount": {
+            "nullable": true,
+            "description": "New count created for the lines posting left out.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryCountRecountRefDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "countNumber",
+          "siteId",
+          "scope",
+          "itemIds",
+          "effectiveDate",
+          "blindCount",
+          "status",
+          "version",
+          "finishedCounterIds",
+          "createdAt",
+          "lineCount",
+          "countedLineCount",
+          "lines"
         ]
       },
       "CancelInventoryCountDto": {
