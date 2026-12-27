@@ -263,6 +263,40 @@ describe('Stock value follows the supplier bill (e2e, AUT-3275)', () => {
     expect((await pool(part.catalogItemId)).average).toBe('5.0000');
   });
 
+  it('WHEN goods are used up between the receipts of a billed order THEN cancelling takes back only what is left', async () => {
+    const { orderId, lines } = await orderTwelve();
+    const [part] = lines;
+    const billId = await postBill([part.orderItemId], 9, undefined, true);
+    await receive(orderId, part.orderItemId, 5);
+    await consume(part.catalogItemId, 5);
+    await receive(orderId, part.orderItemId, 7);
+
+    await cancel(billId);
+
+    expect(await pool(part.catalogItemId)).toEqual({
+      average: '5.0000',
+      quantity: 7,
+    });
+  });
+
+  it('WHEN the billed goods arrive at the billed price THEN nothing is added twice', async () => {
+    const { orderId, lines } = await orderTwelve();
+    const [part] = lines;
+    const billId = await postBill([part.orderItemId], 9, undefined, true);
+
+    await auth(api().post(`/api/purchase-orders/${orderId}/receive`))
+      .send({
+        items: [{ itemId: part.orderItemId, quantity: 12, unitCost: 9 }],
+      })
+      .expect(201);
+
+    expect((await pool(part.catalogItemId)).average).toBe('9.0000');
+    expect(await bookings(billId)).toEqual([
+      ['0.00', '48.00'],
+      ['0.00', '-48.00'],
+    ]);
+  });
+
   it('WHEN a bill has packaging THEN it raises the stock value', async () => {
     const [part] = await receiveTwelve();
 

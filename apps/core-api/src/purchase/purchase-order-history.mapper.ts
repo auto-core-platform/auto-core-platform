@@ -134,6 +134,7 @@ function itemUpdateDrafts(row: PurchaseOrderAuditRow): Draft[] {
   const changes: [string, PurchaseOrderHistoryEventType][] = [
     ['quantity', 'QUANTITY_CHANGED'],
     ['unit_cost', 'PRICE_CHANGED'],
+    ['delivery_unit_cost', 'DELIVERY_PRICE_CHANGED'],
   ];
   for (const [field, type] of changes) {
     const change = fieldChange(diff, field);

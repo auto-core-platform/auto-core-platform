@@ -21,13 +21,13 @@ const build = (unitCost: unknown) =>
 
 describe('CreateRequisitionPurchaseOrderDto', () => {
   it('accepts numeric unit costs including zero', async () => {
-    for (const unitCost of [0, 10.5, 12]) {
+    for (const unitCost of [0, 10.5, 12, 0.034]) {
       await expect(validate(build(unitCost))).resolves.toEqual([]);
     }
   });
 
   it('rejects string, empty, null, negative and over-precision unit costs', async () => {
-    for (const unitCost of ['', ' ', '0', '10.50', null, -1, 10.001]) {
+    for (const unitCost of ['', ' ', '0', '10.50', null, -1, 10.00001]) {
       const messages = collectConstraintMessages(
         await validate(build(unitCost)),
       );

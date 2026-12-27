@@ -17,8 +17,9 @@ export type ImportPriceAssessment = {
   warnings: ImportRowIssue[];
 };
 
-function toCents(value: number): number {
-  return Math.round(value * 100);
+/** Compare in ten-thousandths: purchase prices have 4 decimals (AUT-3264). */
+function toUnits(value: number): number {
+  return Math.round(value * 10_000);
 }
 
 function priceCheckOf(
@@ -52,10 +53,10 @@ export function assessImportPrices(
   ruleApplied = false,
 ): ImportPriceAssessment {
   if (cost === null) return { check: null, warnings: [] };
-  const costCents = toCents(cost);
-  const check = priceCheckOf(costCents, toCents(retail), ruleApplied);
+  const costUnits = toUnits(cost);
+  const check = priceCheckOf(costUnits, toUnits(retail), ruleApplied);
   const warnings: ImportRowIssue[] = [];
-  if (costCents === 0) {
+  if (costUnits === 0) {
     warnings.push({
       code: IMPORT_ERROR_CODES.ZERO_COST,
       message: 'Einkaufspreis ist 0',

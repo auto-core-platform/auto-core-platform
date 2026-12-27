@@ -2,7 +2,11 @@ import { Prisma, TransactionType } from '@prisma/client';
 import { replayPoolsInBatches } from './inventory-value.calc.js';
 import { createRevaluationReplay } from './inventory-valuation-replay.js';
 import { applyRevaluation } from './inventory-valuation.math.js';
-import { splitReversal, splitRevaluation } from './inventory-revaluation.js';
+import {
+  reverseBillRevaluation,
+  splitReversal,
+  splitRevaluation,
+} from './inventory-revaluation.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -86,6 +90,74 @@ describe('supplier bill revaluation (AUT-3275)', () => {
       '0.00',
       '-48.00',
     ]);
+  });
+
+  /** 12 pieces billed before delivery: 5 arrived, were used up, then 7 arrived. */
+  it('takes a bill with several rows back from the remaining stock only once', async () => {
+    const row = (
+      id: string,
+      quantity: number,
+      stock: number,
+      rest: number,
+    ) => ({
+      id,
+      legal_entity_id: 'le-1',
+      catalog_item_id: 'item-1',
+      quantity: d(quantity),
+      stock_amount: d(stock),
+      price_difference_amount: d(rest),
+    });
+    const stored = {
+      id: 'pool-1',
+      legal_entity_id: 'le-1',
+      catalog_item_id: 'item-1',
+      average_unit_cost: d(9),
+      valued_quantity: d(7),
+      last_booking_seq: 3n,
+    };
+    const create = jest.fn().mockResolvedValue({});
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(0),
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      inventoryValuation: {
+        createMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findMany: jest.fn().mockResolvedValue([stored]),
+        updateMany,
+      },
+      inventoryRevaluation: {
+        // Newest first, as the reversal asks for them.
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            row('r7', 7, 28, -28),
+            row('r5', 5, 20, -20),
+            row('post', 0, 0, 48),
+          ]),
+        create,
+      },
+    };
+
+    await reverseBillRevaluation(
+      tx as unknown as Prisma.TransactionClient,
+      'tenant-1',
+      'bill-1',
+    );
+
+    expect(
+      create.mock.calls.map(([call]) => [
+        call.data.reverses_id,
+        call.data.stock_amount.toFixed(2),
+        call.data.price_difference_amount.toFixed(2),
+      ]),
+    ).toEqual([
+      ['r7', '-28.00', '28.00'],
+      ['r5', '0.00', '0.00'],
+      ['post', '0.00', '-48.00'],
+    ]);
+    expect(
+      updateMany.mock.calls.at(-1)![0].data.average_unit_cost.toFixed(4),
+    ).toBe('5.0000');
   });
 
   it('leaves a pool without average or quantity alone', () => {

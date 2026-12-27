@@ -16,6 +16,7 @@ export type BilledLine = {
   released_quantity: Decimal;
   unit_price: Decimal;
   price_choice: PurchasePriceChoice | null;
+  booked_unit_difference: Decimal | null;
   cost_type: PurchaseCostType | null;
 };
 
@@ -98,6 +99,17 @@ function sumByPool(
   return [...requests.values()];
 }
 
+/** The price difference per unit that posting books for each goods line. */
+export function bookedUnitDifferences(
+  lines: readonly (BilledLine & { id: string })[],
+  goods: ReadonlyMap<string, BilledGoods>,
+): Array<{ lineId: string; difference: Decimal }> {
+  return goodsLines(lines, goods).map(({ line, info }) => ({
+    lineId: line.id,
+    difference: priceDifference(line, info.receiptCost).toDecimalPlaces(4),
+  }));
+}
+
 /**
  * Per legal entity and article what the bill changes: the price difference of the billed units plus, where the
  * legal entity says so, its share of freight and packaging. Only delivered units can take it into stock; the rest
@@ -169,8 +181,13 @@ export function allocateReceivedUnits(
     const quantity = Decimal.min(left, open[index].minus(skipped));
     if (quantity.lte(0)) return;
     left = left.minus(quantity);
+    // Released complained units no longer count as missing.
+    const complained = Decimal.max(
+      line.complaint_quantity.minus(line.released_quantity),
+      0,
+    );
     const accepted = Decimal.max(
-      open[index].minus(line.complaint_quantity).minus(skipped),
+      open[index].minus(complained).minus(skipped),
       0,
     );
     taken.set(line.id, {
@@ -182,8 +199,9 @@ export function allocateReceivedUnits(
 }
 
 /**
- * What a receipt moves from the price difference into stock for one posted bill. Complained units were never
- * booked as price difference, so they add to the total.
+ * What a receipt changes for one posted bill: the received units take their price difference and freight share into
+ * stock, and what posting had booked for them as price difference is cleared. Complained units were never booked.
+ * Lines without a booked difference were posted without revaluation and stay as they are.
  */
 export function collectReceiptRevaluations(
   lines: readonly (BilledLine & { id: string })[],
@@ -192,22 +210,29 @@ export function collectReceiptRevaluations(
 ): RevaluationRequest[] {
   const parts = goodsLines(lines, goods).flatMap(({ line, info, share }) => {
     const units = taken.get(line.id);
-    if (!units) return [];
-    const price = priceDifference(line, info.receiptCost);
+    const booked = line.booked_unit_difference;
+    // Goods booked without a value leave the price difference where it is.
+    if (!units || booked === null || info.receiptCost === null) return [];
+    const stockable = priceDifference(line, info.receiptCost)
+      .mul(units.quantity)
+      .plus(share.mul(units.quantity).div(line.quantity));
+    const cleared = booked
+      .mul(units.quantity.minus(units.complained))
+      .plus(share.mul(units.quantity).div(line.quantity));
     return [
       {
         legalEntityId: info.legalEntityId,
         catalogItemId: info.catalogItemId,
         units: units.quantity,
-        stockableTotal: price
-          .mul(units.quantity)
-          .plus(share.mul(units.quantity).div(line.quantity)),
-        total: price.mul(units.complained),
+        stockableTotal: stockable,
+        total: stockable.minus(cleared),
       },
     ];
   });
   return sumByPool(parts).filter(
-    (request) => !request.stockableTotal.toDecimalPlaces(2).isZero(),
+    (request) =>
+      !request.stockableTotal.toDecimalPlaces(2).isZero() ||
+      !request.total.toDecimalPlaces(2).isZero(),
   );
 }
 
@@ -331,6 +356,16 @@ export async function revalueStockForBill(
     tenantId,
     orderItemIds,
     billLegalEntityId,
+  );
+  await chunkedPromiseAll(
+    bookedUnitDifferences(lines, goods),
+    async ({ lineId, difference }) => {
+      await tx.purchaseInvoiceLine.updateMany({
+        where: { id: lineId, tenant_id: tenantId },
+        data: { booked_unit_difference: difference },
+      });
+    },
+    1,
   );
   await bookBillRevaluation(
     tx,

@@ -2375,6 +2375,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_COST_PRICE_TOO_PRECISE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_CSV_COLUMN_COUNT": {
       "public": true,
       "params": [
@@ -2561,6 +2565,10 @@
       "params": []
     },
     "IMPORT_INVALID_MAPPING": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_PRICE_PER": {
       "public": true,
       "params": []
     },
@@ -4312,6 +4320,10 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_MEDIA_NOT_REMOVABLE": {
+      "public": true,
+      "params": []
+    },
     "MECHANIC_ORDER_CLOSED": {
       "public": true,
       "params": []
@@ -5007,6 +5019,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_COUNTER_ENTRY_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_DATE_OUT_OF_RANGE": {
       "public": true,
       "params": []
     },

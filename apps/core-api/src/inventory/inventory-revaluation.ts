@@ -51,14 +51,20 @@ export function splitRevaluation(
   };
 }
 
-/** Takes back the stored amounts; what is no longer in stock goes to the price difference. */
+/**
+ * Takes back the stored amounts; what is no longer in stock goes to the price difference. `available` is the stock
+ * that other rows of the same reversal have not taken yet.
+ */
 export function splitReversal(
   pool: ValuationState,
   booked: RevaluationSplit,
+  available: Decimal = pool.valuedQuantity,
 ): RevaluationSplit {
   const average = pool.averageUnitCost;
   const quantity =
-    average === null ? ZERO : Decimal.min(booked.quantity, pool.valuedQuantity);
+    average === null
+      ? ZERO
+      : Decimal.max(Decimal.min(booked.quantity, available), 0);
   const share = quantity.gt(0)
     ? money(booked.stockAmount.mul(quantity).div(booked.quantity))
     : ZERO;
@@ -165,7 +171,10 @@ export async function reverseBillRevaluation(
       reverses_id: null,
       reversed_by: { none: {} },
     },
+    // Newest first: what is left in stock came with the latest receipts.
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
+  const taken = new Map<string, Decimal>();
   await book(
     tx,
     tenantId,
@@ -174,12 +183,21 @@ export async function reverseBillRevaluation(
       legalEntityId: row.legal_entity_id,
       catalogItemId: row.catalog_item_id,
       reversesId: row.id,
-      split: (pool) =>
-        splitReversal(pool, {
-          quantity: row.quantity,
-          stockAmount: row.stock_amount,
-          priceDifference: row.price_difference_amount,
-        }),
+      split: (pool) => {
+        const key = `${row.legal_entity_id}:${row.catalog_item_id}`;
+        const used = taken.get(key) ?? ZERO;
+        const split = splitReversal(
+          pool,
+          {
+            quantity: row.quantity,
+            stockAmount: row.stock_amount,
+            priceDifference: row.price_difference_amount,
+          },
+          pool.valuedQuantity.minus(used),
+        );
+        taken.set(key, used.plus(split.quantity));
+        return split;
+      },
     })),
   );
 }

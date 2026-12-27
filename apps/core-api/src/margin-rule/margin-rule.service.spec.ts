@@ -197,9 +197,9 @@ describe('MarginRuleService', () => {
           rounding: MarginRoundingStrategy.NONE,
         },
       ]);
-      // 9.996 rounds to 10.00 (cost_max is exclusive), so rule B applies to name and price.
+      // 9.996 matches as 10.00 (cost_max is exclusive), so rule B applies; 9.996 x 1.30 = 12.99.
       const result = await service.suggestRetail({ cost_price: 9.996 });
-      expect(result).toEqual({ retail_price: 13, rule_name: 'B' });
+      expect(result).toEqual({ retail_price: 12.99, rule_name: 'B' });
     });
 
     it('returns no suggestion when no rule matches the cost', async () => {

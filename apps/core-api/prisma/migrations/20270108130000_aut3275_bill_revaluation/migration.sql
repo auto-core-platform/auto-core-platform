@@ -47,3 +47,6 @@ ALTER TABLE "inventory_revaluations" ADD CONSTRAINT "inventory_revaluations_tena
 
 -- Packaging goes into the cost price like freight.
 ALTER TYPE "PurchaseCostType" ADD VALUE 'PACKAGING' AFTER 'FREIGHT';
+
+-- What posting booked per unit, so that a later goods receipt can clear it.
+ALTER TABLE "purchase_invoice_lines" ADD COLUMN "booked_unit_difference" DECIMAL(12,4);

@@ -16,6 +16,7 @@ const line = (over: Partial<BilledLine> = {}): BilledLine => ({
   shortage_quantity: d(0),
   complaint_quantity: d(0),
   released_quantity: d(0),
+  booked_unit_difference: null,
   unit_price: d(9),
   price_choice: null,
   cost_type: null,
@@ -162,7 +163,10 @@ describe('cost lines and bills before the goods (AUT-3275)', () => {
   });
 
   it('moves price and packaging of the received units into stock', () => {
-    const lines = [missing('a'), { ...packaging, id: 'p' }];
+    const lines = [
+      missing('a', { booked_unit_difference: d(4) }),
+      { ...packaging, id: 'p' },
+    ];
     const [request] = collectReceiptRevaluations(
       lines,
       new Map([['poi-1', goods()]]),
@@ -170,5 +174,47 @@ describe('cost lines and bills before the goods (AUT-3275)', () => {
     );
     expect(request.stockableTotal.toFixed(2)).toBe('30.00');
     expect(request.total.toFixed(2)).toBe('0.00');
+  });
+
+  const received = (
+    over: Partial<BilledLine>,
+    cost: number | null,
+    complained = 0,
+  ) =>
+    collectReceiptRevaluations(
+      [missing('a', over)],
+      new Map([
+        ['poi-1', goods({ receiptCost: cost === null ? null : d(cost) })],
+      ]),
+      new Map([['a', { quantity: d(12), complained: d(complained) }]]),
+    ).map((request) => [
+      request.stockableTotal.toFixed(2),
+      request.total.toFixed(2),
+    ]);
+
+  it('clears the booked difference when the delivery costs the billed price', () => {
+    // Stock takes nothing: the receipt already booked 9.00.
+    expect(received({ booked_unit_difference: d(4) }, 9)).toEqual([
+      ['0.00', '-48.00'],
+    ]);
+  });
+
+  it('keeps only what the delivery price leaves open', () => {
+    expect(received({ booked_unit_difference: d(4) }, 7)).toEqual([
+      ['24.00', '-24.00'],
+    ]);
+  });
+
+  it('leaves a bill posted without revaluation and goods without a value alone', () => {
+    expect(received({ booked_unit_difference: null }, 5)).toEqual([]);
+    expect(received({ booked_unit_difference: d(4) }, null)).toEqual([]);
+  });
+
+  it('counts a released complaint only once', () => {
+    // 12 billed, 2 complained and released: all 10 that still arrive were accepted.
+    const lines = [
+      missing('a', { complaint_quantity: d(2), released_quantity: d(2) }),
+    ];
+    expect(taken(lines, 10)).toEqual([['a', 10, 0]]);
   });
 });

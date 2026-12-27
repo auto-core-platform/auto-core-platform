@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ArrowLeft, CircleDollarSign, Package, ReceiptText } from 'lucide-react'
@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { usePurchaseBillCreateDraftAction, usePurchaseBillPostAction } from '../hooks/usePurchaseBillFormActions'
+import { useBillSubmitShortcut, usePostDialogState } from '../hooks/useBillKeyboardFlow'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { formatCurrency } from '@/lib/utils'
 import { PurchaseBillDraftMenu } from './PurchaseBillDraftMenu'
@@ -34,10 +35,11 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
   const postBlockedReason = blocked.post
 
   const postReasonRef = disabledReasonDescribedBy('post-bill-disabled-reason', postBlockedReason)
-  const [postOpen, setPostOpen] = useState(false)
   const canPost = !isPostLocked && !postBlockedReason && !form.conflict
+  const [postOpen, setPostOpen] = usePostDialogState(canPost)
   const createDraft = usePurchaseBillCreateDraftAction(form)
   const post = usePurchaseBillPostAction(form, () => setPostOpen(true), canPost)
+  useBillSubmitShortcut({ isEdit, canPost, createDraft, post })
 
   return (
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -57,7 +59,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
       </div>
 
       <div className="flex w-full flex-col gap-3 xl:w-auto xl:items-end">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 xl:min-w-[560px]">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:min-w-[560px]">
           <div className="rounded-xl border bg-muted/40 px-3 py-2">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Package className="h-3.5 w-3.5" />

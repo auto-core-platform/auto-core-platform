@@ -497,10 +497,13 @@ describe('MechanicExecutionService', () => {
           where: expect.objectContaining({
             tenant_id: TENANT_ID,
             workshop_task_id: TASK_ID,
-            uploaded_by_employee_id: MECHANIC_ID,
           }),
         }),
       );
+      // AUT-3208: no uploader filter, so a successor keeps the predecessor's photos.
+      const [{ where }] = (mockPrisma.workshopMedia.findMany as jest.Mock).mock
+        .calls[0] as [{ where: Record<string, unknown> }];
+      expect(where).not.toHaveProperty('uploaded_by_employee_id');
     });
 
     it('keeps media already carried by a finding out of mediaIds (tenant-scoped)', async () => {

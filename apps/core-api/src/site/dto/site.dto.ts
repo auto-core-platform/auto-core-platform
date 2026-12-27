@@ -186,7 +186,7 @@ export class UpdateLegalEntityDto {
 
   @ApiPropertyOptional({
     description:
-      'Freight billed with goods is part of their stock value. Default on.',
+      'Freight and packaging billed with goods are part of their stock value. Default on.',
   })
   @IsOptional()
   @IsBoolean()

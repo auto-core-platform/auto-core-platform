@@ -305,6 +305,24 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
     expect(Number(booked.cost_basis)).toBe(9.5);
   });
 
+  it('WHEN 500 pieces are received at 0.034 THEN order line and stock booking keep 4 decimals (AUT-3264)', async () => {
+    const part = await createPart();
+
+    await receipt({
+      deliveryNoteNumber: 'LS-3264',
+      lines: [{ catalogItemId: part.id, quantity: 500, unitCost: 0.034 }],
+    }).expect(201);
+
+    const booked = await prisma.inventoryTransaction.findFirstOrThrow({
+      where: { tenant_id: tenantId, item_id: part.id },
+    });
+    expect(booked.cost_basis?.toString()).toBe('0.034');
+    const line = await prisma.purchaseOrderItem.findFirstOrThrow({
+      where: { tenant_id: tenantId, catalog_item_id: part.id },
+    });
+    expect(line.unit_cost?.toString()).toBe('0.034');
+  });
+
   it('WHEN an open order line is chosen for a job THEN its part is reserved for the job, a part delivery is not', async () => {
     const whole = await createPart();
     const partly = await createPart();

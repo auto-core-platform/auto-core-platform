@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { getErrorMessage } from '@/lib/error-utils'
 import { toast } from 'sonner'
@@ -7,7 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { ShortageVendorPicker } from '@/pages/purchase-orders/ShortageVendorPicker'
-import { parseEuroInput } from '@/lib/euro-input'
+import { hasTooManyPriceDecimals, parseUnitPrice } from '@/lib/unit-price'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { useCounterVendor } from './use-counter-vendor'
 import { useCounterTexts } from './use-counter-texts'
@@ -18,10 +19,11 @@ import { useOtherBrandConfirm } from '@/features/vendor-brand/use-other-brand-co
 /** Empty keeps the price open; anything unreadable is refused. */
 function readCost(raw: string): number | undefined | null {
   if (!raw.trim()) return undefined
-  return parseEuroInput(raw)
+  return parseUnitPrice(raw)
 }
 
 function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () => void }) {
+  const { t: tCommon } = useTranslation('common')
   const { t } = useCounterTexts()
   const quantityWithUnit = useQuantityWithUnit()
   const supplier = useCounterVendor(lines)
@@ -32,7 +34,9 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
   )
   const invalidCost = lines.some((line) => readCost(costs[line.salesOrderItemId] ?? '') === null)
   const vendorId = supplier.vendor?.id
-  const reason = !vendorId ? t('counterParts.chooseVendor') : invalidCost ? t('counterParts.invalidCost') : null
+  const tooPrecise = lines.some((line) => hasTooManyPriceDecimals(costs[line.salesOrderItemId] ?? ''))
+  const costReason = tooPrecise ? tCommon('inputErrors.unitPriceDecimals') : t('counterParts.invalidCost')
+  const reason = !vendorId ? t('counterParts.chooseVendor') : invalidCost ? costReason : null
 
   const submit = (confirmOtherBrands?: boolean) => {
     if (!vendorId) return
@@ -74,6 +78,7 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
               className="min-h-11 text-right"
               aria-label={t('counterParts.unitCostFor', { part: line.name })}
               placeholder={t('counterParts.unitCost')}
+              aria-invalid={readCost(costs[line.salesOrderItemId] ?? '') === null || undefined}
               value={costs[line.salesOrderItemId] ?? ''}
               onChange={(event) => setCosts((previous) => ({ ...previous, [line.salesOrderItemId]: event.target.value }))}
             />

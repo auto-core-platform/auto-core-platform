@@ -17,6 +17,7 @@ import { hashIdempotencyBody } from '../customer/customer-create-idempotency.ser
 import { PushNotifierService } from '../push/push-notifier.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
+import { siteDay } from '../common/i18n/vienna-date-time.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { AtpService } from '../inventory/atp.service.js';
@@ -672,7 +673,7 @@ describe('PurchaseReceiptService', () => {
       expect(data.note).toBeNull();
       expect(data.received_by_user_id).toBeNull();
       expect(data.received_on.toISOString().slice(0, 10)).toBe(
-        new Date().toISOString().slice(0, 10),
+        siteDay(new Date()),
       );
     });
 
