@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { formatLocalDateInZone } from '../src/lib/format/timezone.ts'
 import { E2E_FULLSTACK_API_PORT } from '../../core-api/test/e2e-fullstack/constants.ts'
 import { loadE2eFullstackFixture } from './fixture.ts'
 import { gotoWithReadySession } from './harness.ts'
@@ -8,6 +9,11 @@ const apiBase = `http://127.0.0.1:${E2E_FULLSTACK_API_PORT}/api`
 function germanDate(isoDate: string): string {
   const [year, month, day] = isoDate.slice(0, 10).split('-')
   return `${day}.${month}.${year}`
+}
+
+/** Today as the API validates it: the Vienna day, which is a day ahead of UTC late in the evening. */
+function viennaToday(): string {
+  return formatLocalDateInZone(new Date(), 'Europe/Vienna')
 }
 
 test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
@@ -41,7 +47,7 @@ test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
         label: `Sommerräder ${suffix}`,
         season: 'SUMMER',
         locationId: location.id,
-        plannedSwapOn: new Date().toISOString().slice(0, 10),
+        plannedSwapOn: viennaToday(),
       },
     })
     expect(createRes.ok(), `create tyre set: ${createRes.status()}`).toBeTruthy()
@@ -55,8 +61,7 @@ test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
     const checkedOut = (await checkOutRes.json()) as { status: string; plannedSwapOn: string | null }
     expect(checkedOut.status).toBe('ON_VEHICLE')
     expect(checkedOut.plannedSwapOn).not.toBeNull()
-    const todayIso = new Date().toISOString().slice(0, 10)
-    expect(checkedOut.plannedSwapOn!.slice(0, 10) >= todayIso).toBeTruthy()
+    expect(checkedOut.plannedSwapOn!.slice(0, 10) >= viennaToday()).toBeTruthy()
 
     await gotoWithReadySession(page, `/workshop/tyre-storage/${created.id}`)
     const planned = page.getByText(/Geplanter Wechsel:/)
