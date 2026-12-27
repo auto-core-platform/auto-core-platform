@@ -28,7 +28,7 @@ export function RejectFindingDialog({ onClose, onConfirm, isPending }: RejectFin
       <DialogContent fullScreenOnPhone className='sm:max-w-md'>
         <DialogHeader>
           <DialogTitle>{t('openFindings.banner.rejectTitle')}</DialogTitle>
-          <DialogDescription>{t('openFindings.banner.rejectDescription')}</DialogDescription>
+          <DialogDescription className='sr-only'>{t('openFindings.banner.rejectDescription')}</DialogDescription>
         </DialogHeader>
         <div className='space-y-2 py-3'>
           <Label htmlFor='finding-reject-reason'>{t('openFindings.banner.reasonLabel')}</Label>
