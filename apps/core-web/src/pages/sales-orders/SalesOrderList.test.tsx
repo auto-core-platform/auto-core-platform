@@ -9,6 +9,7 @@ import { accessForRole } from '@/access/test-access'
 import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 
 import { fetchWithAuth } from '@/api/client'
+import { fetchSearchGroups } from '@/api/search'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalidator'
@@ -20,6 +21,10 @@ import errorsDe from '../../../../../locales/de/errors.json'
 import SalesOrderList from './SalesOrderList'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
+vi.mock('@/api/search', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/search')>()),
+  fetchSearchGroups: vi.fn(),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
@@ -296,5 +301,50 @@ describe('SalesOrderList infinite mode', () => {
 
     expect(await screen.findByText(deCommon.dataTable.noResults)).toBeInTheDocument()
     expect(screen.getByTestId('sales-order-quick-filter-INVOICED')).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('SalesOrderList search suggestions (AUT-3365)', () => {
+  it('WHEN "Hubber" finds nothing THEN "Meinten Sie" offers the customer and a click searches the list for it', async () => {
+    orders = []
+    vi.mocked(fetchSearchGroups).mockImplementation(async function* () {
+      yield { type: 'customer', results: [{ type: 'customer', id: 'c-1', title: 'Johanna Huber', subtitle: null, href: '/customers/c-1', score: 0.3, fuzzy: true }] }
+    })
+
+    renderList('/sales-orders?search=Hubber')
+
+    const suggestions = await screen.findByTestId('list-suggestions')
+    expect(suggestions).toHaveTextContent(deCommon.dataTable.didYouMean)
+    expect(vi.mocked(fetchSearchGroups).mock.calls[0].slice(0, 2)).toEqual(['Hubber', ['customer']])
+    fireEvent.click(within(suggestions).getByRole('button', { name: 'Johanna Huber' }))
+
+    await waitFor(() => {
+      const request = new URL(salesOrderRequests().at(-1) ?? '', 'http://acp.test')
+      expect(request.searchParams.get('search')).toBe('Johanna Huber')
+    })
+  })
+
+  it('WHEN the only suggestion equals the search term THEN no suggestion is shown', async () => {
+    orders = []
+    vi.mocked(fetchSearchGroups).mockImplementation(async function* () {
+      yield { type: 'customer', results: [{ type: 'customer', id: 'c-1', title: 'Johanna Huber', subtitle: null, href: '/customers/c-1', score: 1 }] }
+    })
+
+    renderList('/sales-orders?search=johanna%20huber')
+
+    expect(await screen.findByText(deCommon.dataTable.noMatches.replace('{{term}}', 'johanna huber'))).toBeInTheDocument()
+    await waitFor(() => expect(fetchSearchGroups).toHaveBeenCalledWith('johanna huber', ['customer'], expect.anything()))
+    await act(async () => {})
+    expect(screen.queryByTestId('list-suggestions')).not.toBeInTheDocument()
+  })
+
+  it('WHEN nothing similar exists THEN only the empty state shows', async () => {
+    orders = []
+    vi.mocked(fetchSearchGroups).mockImplementation(async function* () {})
+
+    renderList('/sales-orders?search=%25%25')
+
+    expect(await screen.findByText(deCommon.dataTable.noMatches.replace('{{term}}', '%%'))).toBeInTheDocument()
+    expect(screen.queryByTestId('list-suggestions')).not.toBeInTheDocument()
   })
 })

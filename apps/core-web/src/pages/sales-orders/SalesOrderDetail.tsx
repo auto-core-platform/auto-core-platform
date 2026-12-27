@@ -4,6 +4,7 @@ import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError'
 import { useIsMutating } from '@tanstack/react-query'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { ADVANCE_STATUS_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
@@ -17,9 +18,11 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { SalesOrderBillToCard } from './SalesOrderBillToCard'
 import { SalesOrderCancelControl } from './SalesOrderCancelControl'
 import { SalesQuoteActions } from './SalesQuoteActions'
 import { isSalesQuoteStatus, salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
+import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
 import {
   SalesOrderCancelledCard,
   SalesOrderCustomerCard,
@@ -81,7 +84,8 @@ export function SalesOrderHeaderActions({
   }
 
   // The invoice draft stays possible; issuing it is what the block refuses (AUT-3361).
-  const blocked = isCustomerBlocked(order.customer.block_level)
+  // AUT-3337: issuing checks who pays.
+  const blocked = isCustomerBlocked((order.bill_to_customer ?? order.customer).block_level)
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -147,6 +151,12 @@ function hasReleasablePicks({ status }: SalesOrder): boolean {
 /** A cancelled order or a quote explains itself; the notice is for other locked orders. */
 function showsLockedNotice(order: SalesOrder): boolean {
   return !isSalesOrderEditable(order) && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status)
+}
+
+/** The recipient stays changeable until there is an invoice; a closed order or quote keeps it. */
+function canChangeBillTo({ invoice, status }: SalesOrder, access: Access): boolean {
+  const open = status !== 'INVOICED' && status !== 'CANCELLED' && status !== 'QUOTE_REJECTED'
+  return !invoice && open && canUpdateSalesOrder(access)
 }
 
 function useSalesOrderDescription(order: SalesOrder): string {
@@ -254,6 +264,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         description={description}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <SalesOrderPrintMenu order={order} />
             <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderCancelControl order={order} />
@@ -283,6 +294,10 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         <div className="space-y-6 lg:col-span-1">
           <SalesOrderCancelledCard order={order} />
           <SalesOrderCustomerCard customer={order.customer} />
+          <SalesOrderBillToCard
+            order={order}
+            editable={canChangeBillTo(order, access)}
+          />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
           {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
           {!isQuote && (

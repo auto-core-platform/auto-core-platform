@@ -7,6 +7,7 @@ import {
   salesOrderListFilterContext,
   salesOrderStatusWhere,
 } from './sales-order-list-cursor.js';
+import { salesOrderSearchConditions } from './sales-order-search-where.js';
 
 describe('sales order list cursor helpers', () => {
   it.each([
@@ -204,7 +205,7 @@ describe('sales order list cursor helpers', () => {
       resolveSalesOrderCursorRequest({ search: 'x', status: 'QUOTE,DRAFT' }),
     );
     expect(where.AND).toHaveLength(1);
-    expect(where.OR).toHaveLength(3);
+    expect(where.OR).toEqual(salesOrderSearchConditions('tenant-1', 'x'));
   });
 
   it('keeps whitespace-only search literal in both where and filterHashInput', () => {

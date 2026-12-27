@@ -7,6 +7,7 @@ import {
 import { SALES_ORDER_CLOSED_STATUSES } from '../sales/helpers/sales-order-cancel.helpers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DownPaymentsService } from '../down-payments/down-payments.service.js';
+import { ordersPaidByWhere } from '../invoices/payer/order-payer.js';
 import type { DownPaymentSourceDto } from '../down-payments/dto/down-payment.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BankAllocationService } from './bank-allocation.service.js';
@@ -52,7 +53,8 @@ export class BankDownPaymentService {
           invoice_only: false,
           tenant_id: tenantId,
           site_id: { in: siteIds },
-          customer_id: customerId,
+          // AUT-3337: the down payment invoice goes to the payer, so the order is theirs.
+          ...ordersPaidByWhere(customerId),
           status: {
             notIn: [...SALES_ORDER_CLOSED_STATUSES, SalesOrderStatus.QUOTE],
           },

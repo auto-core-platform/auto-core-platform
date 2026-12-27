@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
@@ -49,11 +50,12 @@ import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButto
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
+import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
 import { defaultQuoteValidUntil } from './sales-quote'
 import { SalesQuoteValidityField } from './SalesQuoteValidityField'
 import { useSalesQuoteDraft } from './useSalesQuoteDraft'
 import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
+import { SalesOrderCreatePayerBlock } from './SalesOrderCreatePayerBlock'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 
 const LINE_COLUMNS = '@xl:grid-cols-[2rem_minmax(0,1fr)_5.25rem_6.5rem_5.5rem_6rem_2.75rem]'
@@ -490,15 +492,18 @@ export default function SalesOrderCreate() {
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
-  const block = useSalesOrderCreateBlock(selectedCustomer)
-  const { overridePayload } = block
-  const toPayload = useCallback(
-    (data: SalesOrderForm) => ({ ...toSalesOrderPayload(data), ...overridePayload() }),
-    [overridePayload],
+  const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
+  const { block, payer } = hold
+  const quote = useSalesQuoteDraft(form, isQuote, hold.isHeld)
+  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(
+    form,
+    hold.toPayload,
+    undefined,
+    undefined,
+    quote.isHeld,
+    payer.onSaveError,
   )
-  const quote = useSalesQuoteDraft(form, isQuote, block.isHeld)
-  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, quote.isHeld)
-  const doneReason = block.reason ?? quote.reason
+  const doneReason = hold.reason ?? quote.reason
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -508,7 +513,7 @@ export default function SalesOrderCreate() {
 
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
-    if (block.release()) void handleDone().finally(block.hold)
+    if (hold.release()) void handleDone().finally(hold.hold)
   }, !doneReason)
 
   useEffect(() => {
@@ -531,7 +536,7 @@ export default function SalesOrderCreate() {
         }
         title={t(isQuote ? 'orders.quote.createTitle' : 'orders.create.title')}
         description={t(isQuote ? 'orders.quote.createDescription' : 'orders.create.description')}
-        actions={<SalesOrderSaveState status={saveStatus} canRetry={block.savesByItself} onRetry={() => void flush()} />}
+        actions={<SalesOrderSaveState status={saveStatus} canRetry={hold.savesByItself} onRetry={() => void flush()} />}
       />
 
       <Form {...form}>
@@ -553,6 +558,7 @@ export default function SalesOrderCreate() {
                       <FormControl>
                         <CustomerSearch
                           labelledBy="order-create-customer-label"
+                          quickCreate={QuickCreateCustomer}
                           value={selectedCustomer}
                           onChange={(customer) => {
                             setSelectedCustomer(customer)
@@ -571,6 +577,7 @@ export default function SalesOrderCreate() {
               />
               <SalesOrderVehicleField form={form} />
               {isQuote && <SalesQuoteValidityField form={form} error={quote.reason} />}
+              <SalesOrderCreatePayerBlock customer={selectedCustomer} block={payer.block} />
               <div className="mt-4">
                 <FormField
                   control={form.control}

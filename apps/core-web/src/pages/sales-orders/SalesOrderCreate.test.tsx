@@ -10,6 +10,7 @@ import * as customersApi from '@/api/customers'
 import type { Customer } from '@/api/types'
 import { deSales } from '@/test/de-sales'
 import { accessForRole } from '@/access/test-access'
+import { createHttpError } from '@/lib/error-utils'
 import deCommon from '../../../../../locales/de/common.json'
 import deCustomers from '../../../../../locales/de/customers.json'
 
@@ -536,6 +537,106 @@ describe('SalesOrderCreate autosave', () => {
     })
     expect(createMutation).not.toHaveBeenCalled()
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('SalesOrderCreate with a blocked invoice recipient (AUT-3337)', () => {
+  const refusal = createHttpError('The paying customer is blocked for new orders.', 400, {
+    code: 'CUSTOMER_PAYER_BLOCKED_ORDERS',
+    params: { name: 'Synthetic Bau GmbH', blockReason: 'Zahlungsverzug' },
+  })
+  const settle = () => act(() => vi.advanceTimersByTimeAsync(2000))
+  const done = () => screen.getByRole('button', { name: deSales.orders.create.done })
+  const payerTexts = deSales.orders.create.payerBlock
+
+  /** Picks a customer and a line; the first create is refused because of the stored recipient. */
+  const refusedOrder = async () => {
+    vi.clearAllMocks()
+    customerBlock.level = 'NONE'
+    asMock(inventoryApi.useInventoryStockAtSite).mockReturnValue({ data: [] })
+    asMock(customersApi.useCustomer).mockReturnValue({ data: undefined, isLoading: false })
+    asMock(customersApi.useCustomers).mockReturnValue({ data: { data: [] }, isLoading: false })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+    const createMutation = vi
+      .fn()
+      .mockRejectedValueOnce(refusal)
+      .mockResolvedValue({ id: 'so-1', items: [{ id: 'line-1', tax_rate: '20' }] })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    vi.useFakeTimers()
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <SalesOrderCreate />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(screen.getByText('OIL-1'))
+    await settle()
+    return createMutation
+  }
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('WHEN the stored recipient is blocked THEN the page offers the ways out and holds the draft', async () => {
+    const createMutation = await refusedOrder()
+
+    expect(screen.getByTestId('payer-block')).toBeInTheDocument()
+    expect(done()).toBeDisabled()
+    expect(screen.getByText(payerTexts.ownerReason)).toBeInTheDocument()
+    fireEvent.change(screen.getByDisplayValue('1'), { target: { value: '2' } })
+    await settle()
+    expect(createMutation).toHaveBeenCalledTimes(1)
+  })
+
+  it('WHEN another payer is chosen THEN "Done" creates the order with it', async () => {
+    const createMutation = await refusedOrder()
+
+    fireEvent.click(screen.getByRole('button', { name: payerTexts.customerPays }))
+    fireEvent.click(done())
+    await settle()
+
+    expect(createMutation).toHaveBeenLastCalledWith(expect.objectContaining({ billToCustomerId: 'cust-1' }))
+    expect(mockNavigate).toHaveBeenCalledWith('/sales-orders/so-1')
+  })
+
+  it('WHEN another customer is picked as payer THEN "Done" creates the order with that one', async () => {
+    const createMutation = await refusedOrder()
+    asMock(customersApi.useCustomers).mockReturnValue({
+      data: { data: [{ id: 'cust-2', type: 'COMPANY', company_name: 'Synthetic Leasing GmbH' }] },
+      isLoading: false,
+    })
+
+    fireEvent.click(within(screen.getByTestId('payer-block')).getByRole('combobox'))
+    fireEvent.click(screen.getByRole('option', { name: /Synthetic Leasing GmbH/ }))
+    fireEvent.click(done())
+    await settle()
+
+    expect(createMutation).toHaveBeenLastCalledWith(expect.objectContaining({ billToCustomerId: 'cust-2' }))
+  })
+
+  it('WHEN the owner gives a reason THEN "Done" sends the exception', async () => {
+    const createMutation = await refusedOrder()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.change(screen.getByPlaceholderText(deCustomers.block.overrideReasonPlaceholder), {
+      target: { value: 'Kulanz' },
+    })
+    fireEvent.click(done())
+    await settle()
+
+    expect(createMutation).toHaveBeenLastCalledWith(
+      expect.objectContaining({ overrideCustomerBlock: true, blockOverrideReason: 'Kulanz' }),
+    )
+    expect(createMutation.mock.calls.at(-1)?.[0]).not.toHaveProperty('billToCustomerId')
   })
 })
 

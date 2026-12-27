@@ -11,6 +11,7 @@ import {
   type KeysetSortDirection,
 } from '../../common/list-cursor/index.js';
 import { siteDayDate } from '../../common/i18n/vienna-date-time.js';
+import { salesOrderSearchConditions } from './sales-order-search-where.js';
 
 export const SALES_ORDER_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.salesOrders;
 
@@ -315,19 +316,7 @@ export function buildSalesOrderListWhere(
     Object.assign(where, status.OR ? { AND: [status] } : status);
   }
   if (resolved.search) {
-    where.OR = [
-      { order_number: { contains: resolved.search, mode: 'insensitive' } },
-      {
-        customer: {
-          last_name: { contains: resolved.search, mode: 'insensitive' },
-        },
-      },
-      {
-        customer: {
-          company_name: { contains: resolved.search, mode: 'insensitive' },
-        },
-      },
-    ];
+    where.OR = salesOrderSearchConditions(tenantId, resolved.search);
   }
   return where;
 }

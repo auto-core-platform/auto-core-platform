@@ -38,6 +38,7 @@ import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
 import { InvoiceHandoverCard } from './InvoiceHandoverCard'
 import { EInvoiceDocumentCard } from '@/components/e-invoice/EInvoiceDocumentCard'
+import { InvoiceDeliveryCard } from './InvoiceDeliveryCard'
 import { InvoiceWorkshopOrderCard } from './InvoiceWorkshopOrderCard'
 import { isWorkshopDraft } from '@/features/actions/invoice-actions'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
@@ -289,6 +290,8 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           <InvoiceLineItemsCard invoice={invoice} remainingLines={creditNotes.context?.remainingLines} />
         </div>
       </div>
+
+      <InvoiceDeliveryCard invoice={invoice} />
 
       <InvoiceDunningSection invoice={invoice} />
 

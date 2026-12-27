@@ -18,6 +18,7 @@ import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { deliverPurchaseEmail } from '../../purchase/purchase-email.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { checkPayerBlock } from '../../workshop/workshop-payer-block.helpers.js';
 import { DOCUMENT_LINE_ORDER } from '../helpers/document-line-order.js';
 import { assertSalesOrderCustomerAllowed } from '../helpers/sales-order-customer-block.helpers.js';
 import {
@@ -88,9 +89,19 @@ export class SalesQuoteService {
       dto,
       AuditLogAction.UPDATE,
     );
-    await this.leaveQuote(id, SalesOrderStatus.DRAFT, (tx) =>
-      recordBlockOverride(tx, id),
-    );
+    const recordPayerException = await checkPayerBlock({
+      db: this.prisma,
+      tenantId,
+      payerId: quote.bill_to_customer_id,
+      customerId: quote.customer_id,
+      override: dto,
+      entityType: 'SalesOrder',
+      getUser: () => this.tenantContext.getAuthenticatedUser(),
+    });
+    await this.leaveQuote(id, SalesOrderStatus.DRAFT, async (tx) => {
+      await recordBlockOverride(tx, id);
+      await recordPayerException({ orderId: id, auditService: this.audit, tx });
+    });
     return this.salesOrders.findOne(id);
   }
 

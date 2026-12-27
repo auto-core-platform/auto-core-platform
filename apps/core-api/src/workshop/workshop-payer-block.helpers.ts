@@ -30,6 +30,8 @@ export interface PayerBlockCheck {
   /** An order that already exists: an exception recorded for it is not asked again. */
   orderId?: string;
   override?: CustomerBlockOverrideDto;
+  /** What the exception is logged on; a workshop order unless said otherwise. */
+  entityType?: 'WorkshopOrder' | 'SalesOrder';
   /** Only called when the payer is blocked. */
   getUser?: () => PayerBlockUser | undefined;
 }
@@ -103,7 +105,7 @@ export async function checkPayerBlock(
   return async ({ orderId, auditService, tx, action }) => {
     await auditService?.recordTenantMutation(
       {
-        entityType: 'WorkshopOrder',
+        entityType: check.entityType ?? 'WorkshopOrder',
         entityId: orderId,
         action: action ?? AuditLogAction.UPDATE,
         actorUserId: user?.userId ?? null,

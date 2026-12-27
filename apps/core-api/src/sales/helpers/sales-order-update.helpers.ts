@@ -94,10 +94,21 @@ function invoicedLockedConflict(): ConflictException {
 
 /** True when the update changes items, customer or vehicle (the parts an invoice freezes). */
 export function touchesSalesOrderContent(
-  order: { customer_id: string; vehicle_id: string | null },
-  dto: { items?: unknown; customer_id?: string; vehicle_id?: string },
+  order: {
+    customer_id: string;
+    vehicle_id: string | null;
+    bill_to_customer_id?: string | null;
+  },
+  dto: {
+    items?: unknown;
+    customer_id?: string;
+    vehicle_id?: string;
+    billToCustomerId?: string | null;
+  },
 ): boolean {
   return (
+    (dto.billToCustomerId !== undefined &&
+      dto.billToCustomerId !== (order.bill_to_customer_id ?? null)) ||
     dto.items !== undefined ||
     (dto.customer_id !== undefined && dto.customer_id !== order.customer_id) ||
     (dto.vehicle_id !== undefined && dto.vehicle_id !== order.vehicle_id)
@@ -117,6 +128,7 @@ export function assertSalesOrderContentEditable(
     status: SalesOrderStatus;
     customer_id: string;
     vehicle_id: string | null;
+    bill_to_customer_id?: string | null;
     invoice?: { id: string } | null;
   },
   dto: {
@@ -661,6 +673,7 @@ export async function lockSalesOrderForUpdate(
       site_id: true,
       customer_id: true,
       vehicle_id: true,
+      bill_to_customer_id: true,
       invoice: { select: { id: true } },
     },
   });

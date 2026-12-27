@@ -30,10 +30,17 @@ const valid: Parameters<typeof invoiceFinalizeBlockReason>[0] = {
   supplyDateTo: null,
   items: [line()],
   allowedTaxRates: [20, 13, 10, 0],
+  globalDiscount: null,
+  discountBase: 100,
 }
 const reason = (overrides: Partial<typeof valid>) => invoiceFinalizeBlockReason({ ...valid, ...overrides }, t)
 
 describe("invoiceFinalizeBlockReason", () => {
+  it("names a line discount or an invoice discount that is too high", () => {
+    expect(reason({ items: [line({ line_discount_type: "PERCENTAGE", line_discount_value: 101 })] })).toBe("Rabatt in Position 1 zu hoch oder ungültig")
+    expect(reason({ globalDiscount: { type: "FLAT_AMOUNT", value: 100.01 } })).toBe("Rabatt auf die Rechnung zu hoch oder ungültig")
+  })
+
   it("is null for a valid draft", () => {
     expect(reason({})).toBeNull()
   })

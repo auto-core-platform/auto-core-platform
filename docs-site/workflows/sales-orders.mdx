@@ -11,6 +11,10 @@ Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). So
 
 Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 
+## Rechnung an jemand anderen
+
+Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn unter **Rechnung an**; **Empfänger ändern** (auch über Strg+K) geht, solange es keine Rechnung gibt. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
+
 ## Arbeit ohne Fahrzeug
 
 Ein Werkstattauftrag braucht immer ein Fahrzeug. Für Arbeit an einem losen Teil, etwa Rad, Motor oder Anhängerteil, nutzen Sie einen Kundenauftrag und lassen **Fahrzeug (optional)** leer.
@@ -43,6 +47,16 @@ Ein gesetztes [Fiskalsperrdatum](/settings/finance) blockiert rückdatierte Rech
 Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 
 Die Spalte **Kommissioniert** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
+
+## Belege drucken
+
+Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
+
+- **Kommissionierschein**: Lagerplatz, Teil, Menge und Scanner-Code, sortiert nach Lagerplatz.
+- **Lieferschein**: ohne Preise.
+- **Auftragsbestätigung**: mit Preisen und Summen.
+
+Interne Notizen stehen auf keinem dieser Belege. Ein stornierter Auftrag lässt sich nicht drucken. Sobald es eine Rechnung gibt, auch als Entwurf, entfällt der Kommissionierschein. Das Drucken bucht nichts.
 
 ## Anzahlung verlangen
 

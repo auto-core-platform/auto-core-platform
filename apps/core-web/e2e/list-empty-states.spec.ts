@@ -34,14 +34,20 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-async function mockVehicles(page: Page, rows: unknown[]) {
+/** An empty search asks for "Meinten Sie …" suggestions; these lists have none. */
+async function mockNoSuggestions(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
   )
+}
+
+async function mockVehicles(page: Page, rows: unknown[]) {
+  await mockNoSuggestions(page)
   await mockCursorList(page, { path: '/api/vehicles', rows, filterRows: SEARCHABLE })
 }
 
 async function mockSalesOrders(page: Page, rows: unknown[]) {
+  await mockNoSuggestions(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-1'), (route) =>
     route.fulfill({ json: createMockSalesOrder({ id: 'so-1', order_number: 'SO-2026-0001' }) }),
   )

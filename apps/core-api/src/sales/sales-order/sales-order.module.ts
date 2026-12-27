@@ -14,6 +14,9 @@ import { SalesOrderPartsService } from './sales-order-parts.service.js';
 import { NotificationSenderModule } from '../../notifications/notification-sender.module.js';
 import { SalesQuoteController } from './sales-quote.controller.js';
 import { SalesQuoteService } from './sales-quote.service.js';
+import { SalesOrderDocumentController } from './sales-order-document.controller.js';
+import { SalesOrderDocumentService } from './sales-order-document.service.js';
+import { DocumentBrandingModule } from '../../document-branding/document-branding.module.js';
 import { CommonModule } from '../../common/common.module.js';
 
 @Module({
@@ -26,14 +29,20 @@ import { CommonModule } from '../../common/common.module.js';
     SalesPickModule,
     CreditNotesModule,
     NotificationSenderModule,
+    DocumentBrandingModule,
     CommonModule,
   ],
-  controllers: [SalesOrderController, SalesQuoteController],
+  controllers: [
+    SalesOrderController,
+    SalesOrderDocumentController,
+    SalesQuoteController,
+  ],
   providers: [
     SalesOrderService,
     SalesOrderListService,
     SalesOrderPartsService,
     SalesQuoteService,
+    SalesOrderDocumentService,
     CustomerCreateIdempotencyService,
   ],
   exports: [SalesOrderService, SalesPickModule],

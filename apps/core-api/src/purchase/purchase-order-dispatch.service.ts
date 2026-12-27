@@ -23,6 +23,8 @@ import { EmailProviderResolver } from '../notifications/email/email-provider.res
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import { formatPersonName } from '../common/services/tenant-user-contact.util.js';
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import type { SendPurchaseOrderDto } from './dto/send-purchase-order.dto.js';
 import {
@@ -374,7 +376,12 @@ export class PurchaseOrderDispatchService {
       ...order,
       items: [...order.items, ...(notice?.removedItems ?? []).map(asLine)],
     });
-    return buildPurchaseOrderDocumentData(order, articleNumbers, notice);
+    return buildPurchaseOrderDocumentData(
+      order,
+      articleNumbers,
+      notice,
+      await this.loadContact(tenantId),
+    );
   }
 
   private async loadNotice(
@@ -426,6 +433,25 @@ export class PurchaseOrderDispatchService {
         (line) => byId.get(line.catalog_item_id) ?? [],
       ),
     };
+  }
+
+  /** AUT-3299: the signed-in person is the supplier's contact. `userId` is the Firebase uid. */
+  private async loadContact(tenantId: string) {
+    const userId = TenantContextStorage.getUser()?.userId;
+    if (!userId) return null;
+    const user = await this.prisma.user.findFirst({
+      where: {
+        firebaseUid: userId,
+        memberships: { some: { tenant_id: tenantId } },
+      },
+      select: { email: true, firstName: true, lastName: true },
+    });
+    return user
+      ? {
+          name: formatPersonName(user.firstName, user.lastName),
+          email: user.email,
+        }
+      : null;
   }
 
   private async renderDocument(

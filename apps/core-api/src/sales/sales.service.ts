@@ -6,12 +6,17 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import {
+  invoiceDeliveryInclude,
+  withUnsentFlag,
+} from './invoice-list-cursor.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { FinanceService } from '../finance/finance.service.js';
 import { loadDefaultRevenueGroups } from '../finance/default-revenue-groups.helpers.js';
 import type { FinalizeInvoiceDto } from './dto/finalize-invoice.dto.js';
 import { CreateInvoiceDto } from './dto/create-invoice.dto.js';
 import { UpdateInvoiceDraftDto } from './dto/update-invoice-draft.dto.js';
+import { draftGlobalDiscount } from './helpers/invoice-draft-global-discount.helpers.js';
 import { InvoiceStatus, type Prisma } from '@prisma/client';
 import {
   buildInvoiceListWhere,
@@ -131,15 +136,16 @@ export class SalesService {
         items,
         draft.items,
       );
+      const globalDiscount = draftGlobalDiscount(updateInvoiceDto, draft);
       const { formattedItems, totalNet, totalTax, totalGross } =
         await buildFormattedInvoiceItems(tx, tenantId, pricedItems, {
           existingItems: draft.items,
-          globalDiscountType: draft.global_discount_type,
-          globalDiscountValue: draft.global_discount_value,
+          ...globalDiscount.amounts,
           workshopOrderId: draft.workshop_order_id,
           defaultRevenueGroup: (await loadDefaultRevenueGroups(tx, tenantId))
             .manual,
         });
+      const discountColumns = globalDiscount.headerFor(formattedItems);
       assertInvoiceTotalNotNegative(totalGross);
 
       // AUT-3333: the hidden order of an invoice without an order follows its customer.
@@ -178,6 +184,7 @@ export class SalesService {
           total_net: totalNet,
           total_tax: totalTax,
           total_gross: totalGross,
+          ...discountColumns,
         },
         formattedItems,
         expectedUpdatedAt,
@@ -279,12 +286,15 @@ export class SalesService {
         site: { select: { name: true } },
         sales_order: { select: { order_number: true, invoice_only: true } },
         workshop_order: { select: { order_number: true } },
+        ...invoiceDeliveryInclude(tenantId),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
       skip: (page - 1) * limit,
     });
-    return invoices.map((invoice) => omitInvoiceSnapshot(invoice));
+    return invoices.map((invoice) =>
+      withUnsentFlag(omitInvoiceSnapshot(invoice)),
+    );
   }
 
   async findOne(id: string) {
@@ -302,7 +312,22 @@ export class SalesService {
         },
         vehicle: true,
         site: { select: { name: true } },
-        sales_order: { select: { order_number: true, invoice_only: true } },
+        // AUT-3337: the draft names the ordering customer when someone else is billed.
+        sales_order: {
+          select: {
+            order_number: true,
+            invoice_only: true,
+            customer: {
+              select: {
+                id: true,
+                type: true,
+                company_name: true,
+                first_name: true,
+                last_name: true,
+              },
+            },
+          },
+        },
         workshop_order: { select: { order_number: true } },
         eInvoiceDocument: { select: { id: true } },
         credit_notes,
