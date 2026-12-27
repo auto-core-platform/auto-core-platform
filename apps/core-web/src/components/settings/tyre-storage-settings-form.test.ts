@@ -21,6 +21,7 @@ const stored = {
   storageFeeCents: null,
   storageFeeDescription: null,
   storageFeeCurrentPeriod: null,
+  storageFeeGraceWeeks: 6,
 }
 
 describe('tyre storage settings form', () => {
@@ -37,8 +38,20 @@ describe('tyre storage settings form', () => {
       dueForSwapDays: 14,
       storageFeeCents: null,
       storageFeeDescription: null,
+      storageFeeGraceWeeks: 6,
     })
     expect(payload).not.toHaveProperty('tyreStorageReceiptEnabled')
+  })
+
+  it.each([
+    ['0', true],
+    ['26', true],
+    ['27', false],
+    ['', false],
+    ['1.5', false],
+  ])('AUT-4694: accepts a grace period of %j weeks: %s', (value, valid) => {
+    const draft = { ...toTyreSettingsDraft(stored), storageFeeGraceWeeks: value }
+    expect(buildTyreSettingsPayload(draft) !== null).toBe(valid)
   })
 
   it.each(['0', '11', '', '1.5', '-1', 'abc'])('rejects lead time %j', (value) => {
