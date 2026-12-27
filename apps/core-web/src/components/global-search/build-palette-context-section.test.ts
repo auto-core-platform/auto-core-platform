@@ -1463,6 +1463,18 @@ describe('customer privacy palette entry (AUT-2736)', () => {
   it.each(['SALES', 'ACCOUNTING', 'TECH'] as const)('offers no GDPR action to %s', (role) => {
     expect(customerSection(role).section?.items.some((item) => item.id.startsWith('customer.gdpr')) ?? false).toBe(false)
   })
+
+  it('offers "Freie Rechnung" with the customer preselected (AUT-3333)', () => {
+    const { section, navigate } = customerSection('SALES')
+    const item = section?.items.find((entry) => entry.id === 'customer.newFreeInvoice')
+    expect(item?.label).toBe('Freie Rechnung')
+    item!.onSelect()
+    expect(navigate).toHaveBeenCalledWith('/sales/invoices?customerId=customer-1&action=invoice.createFree')
+  })
+
+  it('offers no "Freie Rechnung" to ACCOUNTING (AUT-3333)', () => {
+    expect(customerSection('ACCOUNTING').section?.items.some((item) => item.id === 'customer.newFreeInvoice') ?? false).toBe(false)
+  })
 })
 
 describe('order file palette context (AUT-4579)', () => {

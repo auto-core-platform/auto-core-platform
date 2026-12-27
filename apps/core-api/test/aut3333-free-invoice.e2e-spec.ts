@@ -2,7 +2,9 @@ import { INestApplication } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { candidateSearch } from '../src/bank-reconciliation/bank-candidates.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { buildInvoiceListWhere } from '../src/sales/invoice-list-cursor.js';
 import {
   createSalesInvoiceSuite,
   disposeSalesInvoiceSuite,
@@ -132,6 +134,19 @@ describe('Free invoice without an order (e2e, AUT-3333)', () => {
     expect(JSON.stringify(stored.snapshot)).toContain('Stellplatzmiete');
     expect(JSON.stringify(stored.snapshot)).not.toContain(carrier.order_number);
     await auth(api().post(`/api/invoices/${invoiceId}/pdf`)).expect(201);
+  });
+
+  it('WHEN a part of the hidden order number is searched THEN the free invoice is not found', async () => {
+    const invoiceId = (await create().expect(201)).body.id as string;
+    const part = (await carrierOf(invoiceId)).order_number.slice(0, 13);
+    const bank = candidateSearch(part, tenantId).filter!;
+
+    for (const search of [
+      buildInvoiceListWhere(tenantId, { search: part }),
+      { tenant_id: tenantId, ...bank },
+    ]) {
+      expect(await prisma.invoice.count({ where: search })).toBe(0);
+    }
   });
 
   it('WHEN a free draft is discarded THEN its hidden order is gone too', async () => {

@@ -273,6 +273,8 @@ function invoiceReferenceMatches(
       sales_order: {
         is: {
           tenant_id: tenantId,
+          // AUT-3333: the hidden order of a free invoice is not searchable.
+          invoice_only: false,
           order_number: { contains: search, mode: 'insensitive' },
         },
       },

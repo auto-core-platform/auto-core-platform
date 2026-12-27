@@ -151,6 +151,7 @@ describe('invoice list cursor helpers', () => {
       sales_order: {
         is: {
           tenant_id: 'tenant-1',
+          invoice_only: false,
           order_number: { contains: 'SO-2026-6', mode: 'insensitive' },
         },
       },
