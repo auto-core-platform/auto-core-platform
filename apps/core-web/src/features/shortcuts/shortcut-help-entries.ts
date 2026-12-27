@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
 /** A key the mounted lists currently honour, so `?` can show effective keys for this page only. */
-export type ShortcutHelpEntry = { id: string; keys: string[]; label: string }
+/** `chord` entries (keys may hold `mod` for Ctrl/⌘) stay listed when single-key shortcuts are off. */
+export type ShortcutHelpEntry = { id: string; keys: string[]; label: string; chord?: boolean }
 
 const owners = new Map<symbol, ShortcutHelpEntry[]>()
 const listeners = new Set<() => void>()

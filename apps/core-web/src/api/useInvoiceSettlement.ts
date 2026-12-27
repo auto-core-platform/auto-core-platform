@@ -110,6 +110,8 @@ export type BankPaymentHistoryItem = {
 export type SettlementResponse = {
   invoiceId: string
   invoiceStatus: string
+  /** AUT-4499: money is taken in the register dialog (German TSE, or an Austrian register). */
+  usesCashRegister?: boolean
   rksvMode?: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV' | 'REQUIRED_ACP_TSE'
   siteTimezone?: string
   /** Why ACP's own register cannot take cash or card for this invoice (AUT-4344). GET only. */

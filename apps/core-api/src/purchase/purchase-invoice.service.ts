@@ -14,7 +14,10 @@ import { claimDraftRevision } from './purchase-invoice-draft-conflict.js';
 import { PurchaseInvoiceStatus, PurchaseTaxCode, Prisma } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
+import {
+  buildPurchaseInvoiceListWhere,
+  type PurchaseInvoiceDocumentFilter,
+} from './purchase-invoice-list-cursor.js';
 import { purchaseInvoiceOffsetOrderBy } from './purchase-invoice-offset-sort.js';
 import { SKONTO_DEADLINE_SORT } from './purchase-invoice-skonto-sort.js';
 import {
@@ -28,6 +31,7 @@ import {
   PurchaseInvoiceLifecycleService,
 } from './purchase-invoice-lifecycle.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
@@ -64,6 +68,7 @@ import {
   omitDocumentStorage,
   toDetailWithDocument,
 } from './purchase-invoice-document.helpers.js';
+import { withLateDocumentActor } from './purchase-invoice-late-document.js';
 
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 
@@ -134,6 +139,14 @@ function deliveryNoteNumbers(
     ),
   ];
 }
+
+/** Who did a step of the bill's history. */
+const HISTORY_USER_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+} as const;
 
 @Injectable()
 export class PurchaseInvoiceService {
@@ -536,6 +549,7 @@ export class PurchaseInvoiceService {
     );
     const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
+    const userId = await this.currentUserId(tenantId);
 
     const invoice = await this.prisma.$transaction(async (tx) => {
       await this.assertVendorInvoiceNumberUnique(
@@ -578,6 +592,7 @@ export class PurchaseInvoiceService {
           status: PurchaseInvoiceStatus.DRAFT,
           total_amount: totalAmount,
           document_total: data.documentTotal ?? null,
+          created_by_user_id: userId ?? null,
           lines: {
             create: linesData,
           },
@@ -586,6 +601,7 @@ export class PurchaseInvoiceService {
           lines: true,
         },
       });
+      await recordPurchaseCreateAudit(tx, 'PurchaseInvoice', [created]);
 
       const poItemsToUpdate = Array.from(poItemTotals.entries());
       await this.adjustPoItemInvoicedQuantities(
@@ -808,6 +824,15 @@ export class PurchaseInvoiceService {
     return this.findOne(id);
   }
 
+  private async currentUserId(tenantId: string): Promise<string | undefined> {
+    const user = await resolveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    return user?.id;
+  }
+
   async post(id: string, dto: PostPurchaseInvoiceDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
     await this.lifecycleService.post(
@@ -816,6 +841,7 @@ export class PurchaseInvoiceService {
       dto.acknowledgeTotalDifference === true,
       dto.differences,
       dto.roundToDocumentTotal === true,
+      await this.currentUserId(tenantId),
     );
 
     return this.findOne(id);
@@ -823,9 +849,7 @@ export class PurchaseInvoiceService {
 
   async cancel(id: string, reason: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = (
-      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
-    )?.id;
+    const userId = await this.currentUserId(tenantId);
     await this.lifecycleService.cancel(tenantId, userId, id, reason);
     return this.afterPaymentChange(tenantId, id);
   }
@@ -833,9 +857,7 @@ export class PurchaseInvoiceService {
   /** AUT-4594: a wrong draft goes back to the supplier with a reason. */
   async returnToVendor(id: string, reason: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = (
-      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
-    )?.id;
+    const userId = await this.currentUserId(tenantId);
     await this.lifecycleService.returnToVendor(tenantId, userId, id, reason);
     return this.findOne(id);
   }
@@ -851,6 +873,8 @@ export class PurchaseInvoiceService {
       id,
       dto.invoiceDate,
       dto.reason,
+      undefined,
+      await this.currentUserId(tenantId),
     );
     return this.findOne(created.id);
   }
@@ -924,9 +948,7 @@ export class PurchaseInvoiceService {
 
   async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = (
-      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
-    )?.id;
+    const userId = await this.currentUserId(tenantId);
     const role = this.tenantContext.getAuthenticatedUser()?.role;
     const canOverrideSkonto = legacyAccessOfRole(role).permissions.has(
       'purchase.invoice.skonto_override',
@@ -948,9 +970,7 @@ export class PurchaseInvoiceService {
     cancelledOn?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = (
-      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
-    )?.id;
+    const userId = await this.currentUserId(tenantId);
     await this.paymentService.cancel(
       tenantId,
       userId,
@@ -1019,6 +1039,7 @@ export class PurchaseInvoiceService {
     order: 'asc' | 'desc' = 'asc',
     search?: string,
     due?: PurchaseInvoiceDueFilter,
+    document?: PurchaseInvoiceDocumentFilter,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidPurchaseInvoiceDue(due);
@@ -1034,6 +1055,7 @@ export class PurchaseInvoiceService {
       status,
       search,
       due,
+      document,
     });
     const [data, total] = await fetchPurchaseInvoiceOffsetRows(this.prisma, {
       tenantId,
@@ -1065,9 +1087,9 @@ export class PurchaseInvoiceService {
       where: { id, tenant_id: tenantId },
       include: {
         vendor: true,
-        cancelled_by_user: {
-          select: { id: true, firstName: true, lastName: true, email: true },
-        },
+        created_by_user: { select: HISTORY_USER_SELECT },
+        posted_by_user: { select: HISTORY_USER_SELECT },
+        cancelled_by_user: { select: HISTORY_USER_SELECT },
         reverses_invoice: {
           select: {
             id: true,
@@ -1125,8 +1147,12 @@ export class PurchaseInvoiceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return toDetailWithDocument(
-      withPaymentSummary(toBilledGoodsDetail(invoice), invoice.payments),
+    return withLateDocumentActor(
+      this.prisma,
+      tenantId,
+      toDetailWithDocument(
+        withPaymentSummary(toBilledGoodsDetail(invoice), invoice.payments),
+      ),
     );
   }
 }

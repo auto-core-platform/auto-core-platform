@@ -3,7 +3,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_SETTINGS } from './helpers/de-settings'
 import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
-import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock-factories'
+import { createMockLegalEntity } from './utils/mock-factories'
+import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock'
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
@@ -12,12 +13,6 @@ async function mockSetupData(page: Page, opts: { complete: boolean }) {
     seller_readiness: opts.complete
       ? { is_ready: true, missing_fields: [] }
       : { is_ready: false, missing_fields: ['vat_id', 'iban'] },
-  })
-  const profile = createMockAccountingProfile({
-    legal_entity_id: entity.id,
-    tenant_id: entity.tenant_id,
-    is_enabled: opts.complete,
-    export_missing_fields: opts.complete ? [] : ['advisor_number'],
   })
   const site = {
     id: 'site-1',
@@ -29,10 +24,18 @@ async function mockSetupData(page: Page, opts: { complete: boolean }) {
     _count: { memberships: opts.complete ? 2 : 0, bays: 0, storageLocations: 0 },
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) => route.fulfill(json([entity])))
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/accounting-profile`), (route) =>
-    route.fulfill(json(profile)),
-  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([site])))
+  await routeSetupStatus(
+    page,
+    opts.complete
+      ? mockSetupStatus(SETUP_STEP_IDS)
+      : mockSetupStatus(['site'], {
+          incompleteLegalEntityIds: [entity.id],
+          unmappedLegalEntityIds: [entity.id],
+          unmappedTaxRates: ['13.00'],
+          sitesWithoutMembers: 1,
+        }),
+  )
   return entity
 }
 
@@ -55,8 +58,8 @@ test.describe('Settings overview setup status (AUT-1660)', () => {
       await expect(hint).toHaveText(language === 'de' ? '1 Rechtsträger unvollständig' : '1 legal entity incomplete')
       await expect(hint).toHaveAttribute('href', `/settings/legal-entities?entity=${entity.id}`)
       await expect(page.getByTestId('settings-hint-sitesWithoutMembers')).toBeVisible()
-      await expect(page.getByTestId('settings-hint-accountingInactive')).toBeVisible()
-      await expect(page.getByTestId('settings-setup-progress')).toContainText(language === 'de' ? 'Einrichtung: 1 von 4 erledigt' : 'Setup: 1 of 4 done')
+      await expect(page.getByTestId('settings-hint-accountingIncomplete')).toBeVisible()
+      await expect(page.getByTestId('settings-setup-progress')).toContainText(language === 'de' ? 'Einrichtung: 1 von 7 erledigt' : 'Setup: 1 of 7 done')
       await expect(page.getByText(copy.descriptions.legalEntities)).toBeVisible()
       await testInfo.attach(`settings-overview-incomplete-${language}-${width}`, {
         body: await page.screenshot({ fullPage: true }),

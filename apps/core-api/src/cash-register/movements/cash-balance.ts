@@ -10,6 +10,7 @@ export const BOOKED_STATES: CashMovementState[] = [
   CashMovementState.PENDING,
   CashMovementState.SIGNED,
   CashMovementState.UNSIGNED_TSE_FAILURE,
+  CashMovementState.UNSIGNED_REPLAY_PENDING,
   CashMovementState.NOT_REQUIRED,
 ];
 

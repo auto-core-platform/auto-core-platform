@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreditPayoutOptionsDto } from './dto/credit-payout-options.dto.js';
+import { usesCashRegister } from './settlement-register-gate.js';
 import type { RecordCreditPayoutDto } from './dto/transfer-payment.dto.js';
 
 type Scope = { tenantId: string; siteId: string };
@@ -34,7 +35,7 @@ export class CreditPayoutWayService {
     legalEntityId: string | null,
     invoiceId: string,
   ): Promise<CreditPayoutOptionsDto> {
-    const register = await this.registerKind(scope.tenantId, legalEntityId);
+    const register = await this.registerKind(scope, legalEntityId);
     const registers =
       register === 'ACP_REGISTER'
         ? await this.prisma.cashRegister.findMany({
@@ -74,7 +75,7 @@ export class CreditPayoutWayService {
       );
     }
     if (dto.payoutWay === PayoutWay.BANK_TRANSFER) return 'BANK';
-    const register = await this.registerKind(scope.tenantId, legalEntityId);
+    const register = await this.registerKind(scope, legalEntityId);
     if (register === 'NOT_AVAILABLE') {
       throw refuse(
         'CASH_PAYOUT_REGISTER_NOT_AVAILABLE',
@@ -96,17 +97,20 @@ export class CreditPayoutWayService {
     return register;
   }
 
-  /** Germany signs the refund; Austria cannot sign a refund before AUT-4499. */
+  /** ACP's register signs the refund; Austria has one once the site set it up (AUT-4499). */
   private async registerKind(
-    tenantId: string,
+    { tenantId, siteId }: Scope,
     legalEntityId: string | null,
   ): Promise<CreditPayoutOptionsDto['register']> {
     const entity = await this.prisma.legalEntity.findFirst({
       where: { tenant_id: tenantId, id: legalEntityId ?? '' },
       select: { rksv_mode: true },
     });
-    if (entity?.rksv_mode === RksvMode.REQUIRED_ACP_TSE) return 'ACP_REGISTER';
-    return entity?.rksv_mode === RksvMode.REQUIRED_ACP_RKSV
+    const mode = entity?.rksv_mode ?? RksvMode.OFF;
+    if (await usesCashRegister(this.prisma, { tenantId, siteId, mode })) {
+      return 'ACP_REGISTER';
+    }
+    return mode === RksvMode.REQUIRED_ACP_RKSV
       ? 'NOT_AVAILABLE'
       : 'OWN_REGISTER';
   }

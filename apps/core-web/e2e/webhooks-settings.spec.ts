@@ -5,6 +5,7 @@ import { clickOutsideExpectPrompt, goBackFromPrompt, pressEscapeExpectPrompt } f
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 import { trackErrors } from "./utils/track-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockSetupDone } from './utils/tenant-setup-mock';
 
 /** Webhook endpoints in Settings (AUT-1158): OWNER/ADMIN with public_api_write on; secret shown once. */
 
@@ -497,6 +498,7 @@ test.describe("Blueprint: webhook settings", () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await enableFlag(page, "ADMIN", false);
       const { calls } = await mockWebhooks(page, [seeded]);
+      await mockSetupDone(page);
       for (const overviewPath of ["/api/legal-entities", "/api/sites"]) {
         await page.route(AutoCorePage.apiRouteMatcher(overviewPath), (route) =>
           route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),

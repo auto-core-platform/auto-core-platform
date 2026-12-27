@@ -5,6 +5,7 @@ import { DE_COMMON } from './helpers/de-common';
 import { expectPaletteActions } from './utils/palette';
 import { DE_SHELL } from './helpers/de-shell';
 import { createMockInventoryItem, createMockSalesOrder, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories';
+import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock';
 
 /**
  * Blueprint Validation Suite — Dashboard Page
@@ -66,6 +67,11 @@ type MockWidget = {
   metricField?: string;
   createdAt: string;
 };
+
+// The setup checklist is not under test here: nothing left to do, so it stays away.
+test.beforeEach(async ({ page }) => {
+  await routeSetupStatus(page, mockSetupStatus(SETUP_STEP_IDS));
+});
 
 test.describe('Blueprint: Dashboard Page', () => {
 

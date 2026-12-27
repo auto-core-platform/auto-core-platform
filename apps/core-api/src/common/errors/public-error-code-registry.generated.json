@@ -4040,6 +4040,10 @@
       "public": true,
       "params": []
     },
+    "LIST_SORT_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "LIST_STATUS_INVALID": {
       "public": true,
       "params": []
@@ -4333,6 +4337,18 @@
       "params": [
         "parts"
       ]
+    },
+    "MECHANIC_UNDO_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_UNDO_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_UNDO_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
     },
     "MESSAGE_INCOMPLETE": {
       "public": false,
