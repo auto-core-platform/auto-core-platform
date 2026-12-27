@@ -285,6 +285,7 @@ export class CashBookEntryDto {
       'OLD_PAYMENT',
       'REFUND',
       'OLD_PAYOUT',
+      'ZERO_RECEIPT',
       'TRANSIT',
       'EXPENSE',
       'PRIVATE_DEPOSIT',

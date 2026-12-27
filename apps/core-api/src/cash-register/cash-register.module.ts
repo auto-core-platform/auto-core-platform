@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { CommonModule } from '../common/index.js';
 import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { AtSigningService } from './austria/at-signing.service.js';
+import { RegisterOutageService } from './austria/register-outage.service.js';
 import { AustrianRegisterService } from './austria/austrian-register.service.js';
 import { AUSTRIAN_SETUP_PROVIDER } from './austria/austrian-setup.types.js';
 import { FiscalProviderAccountService } from './austria/fiscal-provider-account.service.js';
@@ -63,6 +65,8 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
     CashActorService,
     CashAuthorizationService,
     AustrianRegisterService,
+    AtSigningService,
+    RegisterOutageService,
     FiscalProviderAccountService,
     GermanRegisterService,
     GermanTaxReportService,

@@ -881,6 +881,8 @@ VALUES
   ('purchase_invoices', 'purchase_invoices', 'tenant_id,reverses_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'users', 'cancelled_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('purchase_invoices', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('purchase_invoices', 'users', 'posted_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoices', 'vendors', 'vendor_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_order_files', 'purchase_orders', 'tenant_id,purchase_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('purchase_order_files', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),

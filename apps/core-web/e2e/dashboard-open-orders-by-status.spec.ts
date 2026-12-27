@@ -5,6 +5,7 @@ import { DE_COMMON } from './helpers/de-common'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
+import { mockSetupDone } from './utils/tenant-setup-mock'
 
 /** AUT-2863: "Aufträge nach Status" counts open orders only, shows the numbers and works by keyboard. */
 const WIDGET_STORAGE_KEY = 'acp:dashboard-widgets:e2e-test-user'
@@ -33,6 +34,7 @@ const STORED_DEFAULT = {
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function openDashboard(page: Page, rows: typeof ROWS = ROWS) {
+  await mockSetupDone(page)
   await page.addInitScript(([key]) => window.localStorage.setItem(`${key}:defaults`, '1'), [WIDGET_STORAGE_KEY])
   await page.route(/.*\/api\/dashboard-widgets(\?.*)?$/, (route) => route.fulfill(json({ data: [STORED_DEFAULT], defaultsOffered: true })))
   for (const path of ['/api/me/sites', '/api/saved-views', '/api/workshop/resources']) {

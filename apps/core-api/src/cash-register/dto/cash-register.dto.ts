@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, Max, Min, IsBoolean, IsOptional } from 'class-validator';
+import {
+  IsNumber,
+  Max,
+  Min,
+  IsBoolean,
+  IsOptional,
+  IsISO8601,
+} from 'class-validator';
 import {
   MASTER_DATA_TEXT_ERROR_CODES,
   TrimmedNonEmptyString,
@@ -77,6 +84,43 @@ export class RegisterTseDto {
   endPending!: boolean;
 }
 
+export class RegisterOutageDto {
+  @ApiProperty({ type: String, format: 'date-time' })
+  startedAt!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  endedAt!: string | null;
+
+  @ApiProperty({
+    description:
+      'Open for 24 hours and not reported yet: it must be reported before 48 hours are over.',
+  })
+  reportDue!: boolean;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  reportedAt!: string | null;
+
+  @ApiProperty({ type: Boolean, nullable: true })
+  reportedManually!: boolean | null;
+}
+
+export class RegisterOutageReportDto {
+  @ApiPropertyOptional({
+    description:
+      'When it was reported by hand in FinanzOnline. Without it ACP reports through the provider.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  reportedAt?: string;
+}
+
+export class RegisterOutageReportResultDto {
+  @ApiProperty({
+    description: 'False: the provider did not answer, report by hand.',
+  })
+  reported!: boolean;
+}
+
 export class CashRegisterDto {
   @ApiProperty()
   id!: string;
@@ -97,6 +141,12 @@ export class CashRegisterDto {
     enum: ['PENDING_SETUP', 'ACTIVE', 'OUTAGE', 'DECOMMISSIONED'],
   })
   state!: 'PENDING_SETUP' | 'ACTIVE' | 'OUTAGE' | 'DECOMMISSIONED';
+
+  @ApiPropertyOptional({
+    type: RegisterOutageDto,
+    description: 'Austria: the outage of the signing provider still to handle.',
+  })
+  outage?: RegisterOutageDto;
 
   @ApiProperty({
     enum: ['PENDING', 'OK', 'FAILED'],

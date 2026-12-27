@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { mockSetupDone } from './utils/tenant-setup-mock'
 
 const ORDERS = [
   { id: 'o1', order_number: 'WO-2026-0001', status: 'INTAKE', customer: { last_name: 'Huber' } },
@@ -27,6 +28,7 @@ const PICKERL_WIDGET = { id: 'a3', name: 'Pickerl Liste', sourceKey: 'pickerl-du
 const PICKERL_ROWS = [{ id: 'v1', plate: 'W-PK05', pickerl_due: { status: 'DUE_SOON', due_month: '2026-08' } }]
 
 async function openDashboardWithOrders(page: Page, options: { widgets?: unknown[]; pickerlRows?: unknown[] | ((url: URL) => unknown[]); billRows?: unknown[] | ((url: URL) => unknown[]); customerRows?: (url: URL) => unknown[]; salesOrderRows?: (url: URL) => unknown[]; orderRows?: unknown[]; invoiceRows?: unknown[] } = {}) {
+  await mockSetupDone(page)
   const errors = trackErrors(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: options.widgets ?? WIDGETS }) }),

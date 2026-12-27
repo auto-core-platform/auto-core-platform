@@ -1,3 +1,4 @@
+import { mockSetupStatus, routeSetupStatus } from './utils/tenant-setup-mock'
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
@@ -441,6 +442,7 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
 
   test('WHEN the dashboard renders at 1280px THEN its links keep their desktop size', async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE)
+    await routeSetupStatus(page, mockSetupStatus())
     await new AutoCorePage(page, '').navigate('/dashboard')
     const root = page.locator('div.space-y-8').filter({ has: page.getByRole('heading', { name: deCommon.dashboard.title }) })
     const report = root.getByRole('link', { name: deWorkshop.kpi.reportLink })
@@ -451,9 +453,9 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     await expect(report).toBeVisible()
     const desktopReport = await box(report)
     expect(desktopReport.height, 'KPI link stays a text link on desktop').toBeLessThan(44)
-    const openCustomers = root.getByRole('link', { name: deCommon.onboarding.steps.customers.action })
-    await expect(openCustomers).toBeVisible()
-    const desktopOpen = await box(openCustomers)
+    const openCompany = root.getByRole('link', { name: deCommon.onboarding.steps.company.action })
+    await expect(openCompany).toBeVisible()
+    const desktopOpen = await box(openCompany)
     expect(Math.round(desktopOpen.height), 'onboarding link desktop height').toBe(32)
     await shot(page, testInfo, 'dashboard-links-de-1280')
   })

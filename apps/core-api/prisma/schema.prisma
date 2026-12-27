@@ -545,6 +545,8 @@ model User {
   vehicle_nova_entries            VehicleNovaEntry[]            @relation("VehicleNovaEntryCreatedBy")
   purchasePaymentsCancelled         PurchaseInvoicePayment[]     @relation("PurchaseInvoicePaymentCancelledBy")
   purchaseInvoicesCancelled         PurchaseInvoice[]            @relation("PurchaseInvoiceCancelledBy")
+  purchaseInvoicesCreated           PurchaseInvoice[]            @relation("PurchaseInvoiceCreatedBy")
+  purchaseInvoicesPosted            PurchaseInvoice[]            @relation("PurchaseInvoicePostedBy")
   bankStatementImportsUploaded      BankStatementImport[]        @relation("BankStatementImportUploadedBy")
   bankExportsCreated                BankExportBatch[]            @relation("BankExportCreatedBy")
   landingDemoSignInGrants           LandingDemoSignInGrant[]
@@ -778,6 +780,8 @@ enum CashMovementState {
   PENDING
   SIGNED
   UNSIGNED_TSE_FAILURE
+  /// Austria only: the money is taken, the signature is added later with the same receipt id.
+  UNSIGNED_REPLAY_PENDING
   CANCELLED
   /// Austria only: cash movement that needs no signature.
   NOT_REQUIRED
@@ -1710,6 +1714,10 @@ model RegisterOutage {
   started_at  DateTime
   ended_at    DateTime?
   reason      String?
+  /// AUT-4499: when the outage was reported to FinanzOnline, by the provider or by hand, and its end.
+  reported_at       DateTime?
+  reported_manually Boolean?
+  end_reported_at   DateTime?
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
 
@@ -6860,6 +6868,12 @@ model PurchaseInvoice {
   cancelled_by_user_id             String?
   cancelled_by_user                User?                 @relation("PurchaseInvoiceCancelledBy", fields: [cancelled_by_user_id], references: [id], onDelete: SetNull)
   cancel_reason                    String?
+  /// AUT-3270 who created and who posted the bill. Null on bills saved before, or without a signed-in user.
+  created_by_user_id               String?
+  created_by_user                  User?                 @relation("PurchaseInvoiceCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  posted_at                        DateTime?
+  posted_by_user_id                String?
+  posted_by_user                   User?                 @relation("PurchaseInvoicePostedBy", fields: [posted_by_user_id], references: [id], onDelete: SetNull)
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
   /// AUT-2882 legal entity the bill belongs to (accounting export). Null = not assigned.

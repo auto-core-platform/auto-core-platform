@@ -51,6 +51,10 @@ Die Betriebsart **ACP RKSV** ist noch nicht allgemein wählbar. Ist sie beim Rec
 
 **Außer Betrieb nehmen** erstellt den Schlussbeleg und den Datenexport und lässt sich nicht rückgängig machen. Solange Belege auf die Signatur warten, geht das nicht. Eine Testkasse nimmt in einem Echtbetrieb keine Zahlungen an.
 
+### Ausfall der Sicherheitseinrichtung
+
+Ist der Signaturanbieter nicht erreichbar, zählt die Zahlung. Der Beleg sagt **Sicherheitseinrichtung ausgefallen** und wird später nachsigniert. Nach 24 Stunden zeigt die Kasse eine Warnung: Melden Sie den Ausfall vor Ablauf von 48 Stunden mit **Ausfall melden**. Ist der Anbieter nicht erreichbar, melden Sie selbst in FinanzOnline und speichern den Zeitpunkt in ACP.
+
 ## Privatinhaber
 
 Bei den Bargeld-Limits des Rechtsträgers setzen Sie **Privateinhaber**, wenn die Firma ein Einzelunternehmen oder eine Personengesellschaft ist. Nur dann bietet das [Kassenbuch](/workflows/cash-book) Privateinlage und Privatentnahme an.

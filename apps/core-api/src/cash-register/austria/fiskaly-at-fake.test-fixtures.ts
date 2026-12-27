@@ -29,6 +29,12 @@ export function createFakeFiskalyAt() {
     periodLagMs: 0,
     /** Every SIGN AT call fails, like a provider that cannot be reached. */
     unreachable: false,
+    /** Only signing and reading receipts fails; the register itself still answers. */
+    signingDown: false,
+    /** The provider signs with its substitute signature (`signed: false`). */
+    substituteSignature: false,
+    /** Refuses every receipt whose line text contains this, with a 400. */
+    rejectLineText: null as string | null,
     /** Refuses the FinanzOnline user with a message that repeats what was sent. */
     rejectFinanzOnline: false,
     keys: 0,
@@ -59,23 +65,41 @@ export function createFakeFiskalyAt() {
   };
 
   /** Like the provider: the first receipt of a new month or year closes the one before. */
+  function closePreviousPeriod(registerId: string) {
+    const last = receipts.get(registerId)?.at(-1);
+    if (!last || !state.createsCloses) return;
+    const before = new Date(
+      Number(last.time_signature) * 1000 - state.periodLagMs,
+    );
+    const now = new Date(Date.now() - state.periodLagMs);
+    if (now.getUTCFullYear() > before.getUTCFullYear()) {
+      addReceipt(registerId, 'YEARLY_CLOSE');
+    } else if (now.getUTCMonth() > before.getUTCMonth()) {
+      addReceipt(registerId, 'MONTHLY_CLOSE');
+    }
+  }
+
   function signRoute(registerId: string, id: string, body: Body) {
     const list = receipts.get(registerId) ?? [];
     const found = list.find((receipt) => receipt._id === id);
     if (found) return [200, found];
-    const last = list.at(-1);
-    if (last && state.createsCloses) {
-      const before = new Date(
-        Number(last.time_signature) * 1000 - state.periodLagMs,
-      );
-      const now = new Date(Date.now() - state.periodLagMs);
-      if (now.getUTCFullYear() > before.getUTCFullYear()) {
-        addReceipt(registerId, 'YEARLY_CLOSE');
-      } else if (now.getUTCMonth() > before.getUTCMonth()) {
-        addReceipt(registerId, 'MONTHLY_CLOSE');
-      }
+    closePreviousPeriod(registerId);
+    const rejected = state.rejectLineText;
+    if (rejected && JSON.stringify(body).includes(rejected)) {
+      return [400, { message: 'rejected' }];
     }
-    addReceipt(registerId, 'NORMAL', body, id);
+    const signed = !state.substituteSignature;
+    addReceipt(
+      registerId,
+      String(body.receipt_type),
+      {
+        ...body,
+        signed,
+        _env: 'TEST',
+        cash_register_serial_number: registers.get(registerId)?.serial_number,
+      },
+      id,
+    );
     return [200, receipts.get(registerId)!.at(-1)!];
   }
 
@@ -183,16 +207,26 @@ export function createFakeFiskalyAt() {
     body?: Body,
   ): [number, Body] {
     if (child === 'export') return dataLog(id, url);
-    return receiptId
-      ? (signRoute(id, receiptId, body!) as [number, Body])
-      : receiptList(id, url);
+    if (!receiptId) return receiptList(id, url);
+    if (body) return signRoute(id, receiptId, body) as [number, Body];
+    const found = receipts
+      .get(id)
+      ?.find((receipt) => receipt._id === receiptId);
+    return found ? [200, withCheck(found)] : [404, { message: 'not found' }];
+  }
+
+  /** Calls that do not reach the provider at all. */
+  function isDown(url: URL): boolean {
+    const { pathname } = url;
+    return (
+      (state.unreachable && pathname.includes('/cash-register/')) ||
+      (state.signingDown && pathname.includes('/receipt/'))
+    );
   }
 
   /** Whether this call's answer never arrives. */
   function answerIsLost(method: string, url: URL, body?: Body): boolean {
-    if (state.unreachable && url.pathname.includes('/cash-register/')) {
-      return true;
-    }
+    if (isDown(url)) return true;
     const lose = state.loseAnswerTo;
     if (
       !lose ||
@@ -225,7 +259,15 @@ export function createFakeFiskalyAt() {
     if (root === 'signature-creation-unit') {
       return unitRoute(method, id, body) as [number, Body];
     }
-    if (child) return registerChildRoute(id, child, url, receiptId, body);
+    if (child) {
+      return registerChildRoute(
+        id,
+        child,
+        url,
+        receiptId,
+        method === 'GET' ? undefined : body,
+      );
+    }
     return registerRoute(method, id, body) as [number, Body];
   }
 
@@ -236,10 +278,7 @@ export function createFakeFiskalyAt() {
       ? (JSON.parse(init.body as string) as Body)
       : undefined;
     calls.push({ method, path: url.pathname, body });
-    const [status, answer] =
-      state.unreachable && url.pathname.includes('/cash-register/')
-        ? [0, {}]
-        : route(method, url, body);
+    const [status, answer] = isDown(url) ? [0, {}] : route(method, url, body);
     if (answerIsLost(method, url, body)) {
       return Promise.reject(new TypeError('fetch failed'));
     }

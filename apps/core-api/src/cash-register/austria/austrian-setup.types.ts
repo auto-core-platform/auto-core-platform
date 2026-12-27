@@ -96,6 +96,28 @@ export interface AustrianSetupProvider {
     receiptId: string,
     month: string,
   ): Promise<void>;
+  /**
+   * Signs a receipt under the id ACP chose (AUT-4499). Sending the same id and body again never
+   * makes a second receipt. Gives the provider's answer as it is.
+   */
+  signReceipt(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    receiptId: string,
+    body: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
+  /** `null` when the provider does not know the receipt. */
+  retrieveReceipt(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    receiptId: string,
+  ): Promise<Record<string, unknown> | null>;
+  /** OUTAGE reports the outage to FinanzOnline; INITIALIZED ends it. */
+  setRegisterState(
+    credentials: AtAccountCredentials,
+    registerId: string,
+    state: 'OUTAGE' | 'INITIALIZED',
+  ): Promise<void>;
 }
 
 /**
