@@ -580,9 +580,13 @@ function assertProviderQueryContract(
         `Search provider "${p.type}" omitted tenant_id=${tenantId} in where clause`,
       );
     }
+    // AUT-3296: the purchase order search matches flat projections of the caller's sites in memory (words across
+    // order, lines, receipts and job), so it cannot cut in the database. Tenant and select still apply.
+    const wholeSetProjection = p.type === 'purchase_order';
     // AUT-1248: the similarity candidate query reads a bounded window, ranked and cut to the limit in memory.
     // AUT-2191: the searchable custom-field definition lookup is bounded by the per-entity field cap.
     if (
+      !wholeSetProjection &&
       call.args?.take !== limit &&
       !(
         call.model === 'customFieldDefinition' &&
@@ -743,6 +747,10 @@ describe('createSearchProviders (registry guards)', () => {
       for (const call of callsA.filter(
         (c) => c.model !== 'customFieldDefinition',
       )) {
+        // AUT-3296: only the order query of the purchase order search is ordered; lines etc. are joined by id.
+        if (p.type === 'purchase_order' && call.model !== fixture.model) {
+          continue;
+        }
         expect(call.model).toBe(fixture.model);
         expect(call.args.orderBy.at(-1)).toEqual({ id: 'asc' });
       }
@@ -2865,7 +2873,6 @@ describe('document numbers without prefix (AUT-2679)', () => {
     ['estimate', 'estimate_number', 'KV'],
     ['credit_note', 'credit_number', 'GS'],
     ['sales_order', 'order_number', 'SO'],
-    ['purchase_order', 'order_number', 'PO'],
     ['purchase_invoice', 'invoice_number', 'ER'],
     ['vehicle_sale', 'sale_number', 'VS'],
     ['stock_transfer', 'transfer_number', 'TR'],
@@ -2911,6 +2918,23 @@ describe('document numbers without prefix (AUT-2679)', () => {
           ),
         ).toBe(true);
       }
+    },
+  );
+
+  it.each(['2026-0106', '26-0106', 'PO 106'])(
+    'purchase_order: "%s" finds the order by its number',
+    async (q) => {
+      const { prisma } = createPrismaMock({
+        purchaseOrder: [
+          { id: 'po1', order_number: 'PO-2026-0106', site_id: 'site-a' },
+          { id: 'po2', order_number: 'PO-2026-0007', site_id: 'site-a' },
+        ],
+      });
+      const hits = await provider(
+        createSearchProviders(prisma),
+        'purchase_order',
+      ).search(ctx(q));
+      expect(hits.map((hit) => hit.id)).toEqual(['po1']);
     },
   );
 

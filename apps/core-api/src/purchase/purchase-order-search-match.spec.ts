@@ -1,0 +1,69 @@
+import {
+  compactSearchText,
+  matchFuzzy,
+  matchLiteral,
+  searchWords,
+} from './purchase-order-search-match.js';
+
+const FIELDS = [
+  { value: 'PO-2026-0002', visible: true },
+  { value: 'Mahle Parts', visible: true },
+  { value: 'VEND-MAH' },
+  { value: 'KD-77123' },
+  { value: 'OF-1007-MAH' },
+  { value: 'Oil Filter' },
+  { value: 'LS-4711' },
+  { value: 'WO-2026-0070' },
+  { value: 'W-123UA' },
+];
+
+describe('purchase order search rules (AUT-3296)', () => {
+  it.each([
+    ['PO-2026-0002', null],
+    ['PO 2026 0002', null],
+    ['PO20260002', null],
+    ['po-2026-0002', null],
+    ['Parts Mahle', null],
+    ['W-123UA', 'W-123UA'],
+    ['w123ua', 'W-123UA'],
+    ['WO-2026-0070', 'WO-2026-0070'],
+    ['LS-4711', 'LS-4711'],
+    ['ls 4711', 'LS-4711'],
+    ['Oil Filter', 'Oil Filter'],
+    ['VEND-MAH', 'VEND-MAH'],
+    ['KD-77123', 'KD-77123'],
+    ['OF1007MAH', 'OF-1007-MAH'],
+    ['mahle LS-4711', 'LS-4711'],
+  ])('WHEN "%s" is searched THEN it matches, why: %s', (query, reason) => {
+    expect(matchLiteral(query, FIELDS)?.reason).toBe(reason);
+  });
+
+  it('WHEN a typo is searched THEN only the similarity match finds it', () => {
+    expect(matchLiteral('Mahel', FIELDS)).toBeNull();
+    expect(matchFuzzy('Mahel', FIELDS)).toEqual({
+      tier: 'fuzzy',
+      reason: null,
+    });
+    expect(matchFuzzy('oil filtr', FIELDS)).not.toBeNull();
+  });
+
+  it.each(['PO-2026-0003', 'LS-4712', 'Bosch', 'Mahel 9999', 'Mxhxl', '-'])(
+    'WHEN "%s" is searched THEN neither literal nor similarity matching hits',
+    (query) => {
+      expect(matchLiteral(query, FIELDS)).toBeNull();
+      expect(matchFuzzy(query, FIELDS)).toBeNull();
+    },
+  );
+
+  it('WHEN hits differ THEN exact ranks over prefix, contains and word order', () => {
+    expect(matchLiteral('LS-4711', FIELDS)?.tier).toBe('exact');
+    expect(matchLiteral('PO-2026', FIELDS)?.tier).toBe('prefix');
+    expect(matchLiteral('4711', FIELDS)?.tier).toBe('contains');
+    expect(matchLiteral('parts mahle', FIELDS)?.tier).toBe('words');
+  });
+
+  it('folds umlauts and drops separators', () => {
+    expect(compactSearchText('Öl-Filter / GRÖSSER')).toBe('olfiltergrosser');
+    expect(searchWords('  PO  2026 - ')).toEqual(['po', '2026']);
+  });
+});

@@ -192,6 +192,12 @@ export class PurchaseOrderResponseDto {
   @ApiProperty()
   order_number!: string;
 
+  @ApiPropertyOptional({
+    description:
+      'List search only: why the order matches when neither number nor supplier name says so (e.g. delivery note).',
+  })
+  search_match?: string;
+
   @ApiProperty({ type: [PurchaseOrderItemResponseDto] })
   items!: PurchaseOrderItemResponseDto[];
 

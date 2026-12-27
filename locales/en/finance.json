@@ -792,6 +792,7 @@
       "title": "Purchase orders",
       "subtitle": "Manage your orders and track incoming deliveries.",
       "create": "Purchase order",
+      "searchMatch": "Match: {{value}}",
       "saveViewTitle": "Purchase orders",
       "searchPlaceholder": "Search orders…",
       "deleteConfirmTitle": "Delete purchase order",

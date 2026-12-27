@@ -17693,6 +17693,8 @@ export interface components {
             vendor: components["schemas"]["VendorResponseDto"];
             status: components["schemas"]["PurchaseOrderStatus"];
             order_number: string;
+            /** @description List search only: why the order matches when neither number nor supplier name says so (e.g. delivery note). */
+            search_match?: string;
             items: components["schemas"]["PurchaseOrderItemResponseDto"][];
             /** Format: date-time */
             createdAt: string;

@@ -58,6 +58,27 @@ describe('PurchaseOrderCreate vendor search', () => {
     expect(screen.getAllByRole('option')).toHaveLength(3)
   })
 
+  it.each([
+    ['Mahel', 'Mahle Filter'],
+    ['filter mahle', 'Mahle Filter'],
+    ['K 2002', 'Mahle Filter'],
+    ['k2002', 'Mahle Filter'],
+    ['Birnr', 'Birner'],
+    ['fiat', 'Mahle Filter'],
+  ])('AUT-3296: searching "%s" leaves only %s', (query, name) => {
+    renderPage()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Lieferant' }), { target: { value: query } })
+    const rows = screen.getAllByRole('option')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent(name)
+  })
+
+  it('AUT-3296: a search without a match says so', () => {
+    renderPage()
+    fireEvent.change(screen.getByRole('combobox', { name: 'Lieferant' }), { target: { value: 'K-2003' } })
+    expect(screen.queryAllByRole('option')).toHaveLength(0)
+  })
+
   it('lists recently used vendors first', () => {
     window.localStorage.setItem('purchase-order-recent-vendors', JSON.stringify(['vendor-3']))
     renderPage()

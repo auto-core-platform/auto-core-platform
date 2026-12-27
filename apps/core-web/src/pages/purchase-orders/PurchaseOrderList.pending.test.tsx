@@ -230,3 +230,16 @@ describe('PurchaseOrderList create behind a pending row (ADR-0036 R1)', () => {
     },
   )
 })
+
+describe('PurchaseOrderList search hit (AUT-3296)', () => {
+  it('names why a hit matches, and nothing on a row without a reason', async () => {
+    orders = [
+      { ...confirmed, search_match: 'LS-4711' },
+      { ...confirmed, id: 'po-2', order_number: 'PO-10' },
+    ] as (typeof confirmed)[]
+    renderList()
+
+    expect(await screen.findAllByText('Treffer: LS-4711', undefined, { timeout: 3000 })).not.toHaveLength(0)
+    expect(screen.getByRole('row', { name: /PO-10/ })).not.toHaveTextContent('Treffer:')
+  })
+})

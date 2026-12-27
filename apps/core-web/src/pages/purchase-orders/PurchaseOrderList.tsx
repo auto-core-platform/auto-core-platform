@@ -52,6 +52,13 @@ function OtherStatusHint({ count, onReset }: { count: number; onReset: () => voi
     )
 }
 
+/** AUT-3296: why a search hit matches when neither its number nor its supplier says so. */
+function SearchMatchHint({ match }: { match?: string }) {
+    const { t } = useTranslation('finance')
+    if (!match) return null
+    return <span className="basis-full text-xs font-normal break-all text-muted-foreground">{t('purchaseOrders.list.searchMatch', { value: match })}</span>
+}
+
 function OrderNumberCell({ order, onDismiss, onEdit }: { order: PurchaseOrder; onDismiss: (localId: string) => void; onEdit: (localId: string) => void }) {
     const { t } = useTranslation('common')
     if (!isDataTablePendingRow(order)) {
@@ -61,6 +68,7 @@ function OrderNumberCell({ order, onDismiss, onEdit }: { order: PurchaseOrder; o
                     {order.order_number}
                 </Link>
                 <WithoutOrderBadge withoutOrder={order.without_order} />
+                <SearchMatchHint match={order.search_match} />
             </span>
         )
     }

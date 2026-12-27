@@ -23,8 +23,6 @@ const SORT_WHITELIST = [
 
 const TOTAL_SORT_FIELD = 'total_amount';
 
-const SEARCH_FIELDS = ['order_number', 'vendor.name'] as const;
-
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 50;
 
@@ -56,15 +54,14 @@ export class PurchaseOrderQueryBuilder {
     return query.status;
   }
 
+  /** Without the search: it is applied on top of this query (`purchase-order-search-list.ts`). */
   static toPrismaQuery(
     query: FindPurchaseOrdersQueryDto,
   ): Prisma.PurchaseOrderFindManyArgs {
     const queryParams = this.toQueryParams(query);
-    const prismaQuery = QueryBuilder.buildPrismaQuery(
-      queryParams,
-      [...SORT_WHITELIST],
-      [...SEARCH_FIELDS],
-    );
+    const prismaQuery = QueryBuilder.buildPrismaQuery(queryParams, [
+      ...SORT_WHITELIST,
+    ]);
     if (query.status !== PURCHASE_ORDER_OVERDUE_FILTER) return prismaQuery;
     return {
       ...prismaQuery,
