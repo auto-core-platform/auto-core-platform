@@ -122,7 +122,6 @@ describe('Stock value at a Stichtag (e2e)', () => {
         legal_entity_id: legalEntityId,
         code,
         name: code,
-        country_iso: 'AT',
       },
     });
     const bin = await db.storageLocation.create({
