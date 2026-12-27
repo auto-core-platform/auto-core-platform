@@ -127,34 +127,34 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
 
   return (
     <KeyFiguresSection>
-        <Figure label={t('stockDetail.price')} testId="stock-figure-price">
-          <PriceValue vehicleId={vehicleId} price={price} eligible={listingEligible} isError={listing.isError} isLoading={listing.isLoading} />
-        </Figure>
-        <Figure label={t('stockDetail.standDays')} testId="stock-figure-days">
-          {days != null ? (
-            <>
-              {t('stockDetail.standDaysValue', { count: days })}
-              <span className="block text-xs font-normal text-muted-foreground">
-                {t('stockDetail.since', { date: formatDate(vehicle.stock_received_at, { timeZone: VIENNA }) })}
-              </span>
-            </>
-          ) : (
-            t('stockDetail.noReceivedAt')
-          )}
-        </Figure>
-        {vehicle.cost_basis != null && (
+      <Figure label={t('stockDetail.price')} testId="stock-figure-price">
+        <PriceValue vehicleId={vehicleId} price={price} eligible={listingEligible} isError={listing.isError} isLoading={listing.isLoading} />
+      </Figure>
+      <Figure label={t('stockDetail.standDays')} testId="stock-figure-days">
+        {days != null ? (
           <>
-            <Figure label={t('stockDetail.costBasis')} testId="stock-figure-cost">
-              {formatCurrency(vehicle.cost_basis)}
-            </Figure>
-            <Figure label={t('stockDetail.margin')} testId="stock-figure-margin">
-              {margin != null ? formatCurrency(margin) : '–'}
-            </Figure>
+            {t('stockDetail.standDaysValue', { count: days })}
+            <span className="block text-xs font-normal text-muted-foreground">
+              {t('stockDetail.since', { date: formatDate(vehicle.stock_received_at, { timeZone: VIENNA }) })}
+            </span>
           </>
+        ) : (
+          t('stockDetail.noReceivedAt')
         )}
-        <Figure label={t('stockDetail.location')} testId="stock-figure-location">
-          {vehicle.location?.name ?? t('stockDetail.noLocation')}
-        </Figure>
+      </Figure>
+      {vehicle.cost_basis != null && (
+        <>
+          <Figure label={t('stockDetail.costBasis')} testId="stock-figure-cost">
+            {formatCurrency(vehicle.cost_basis)}
+          </Figure>
+          <Figure label={t('stockDetail.margin')} testId="stock-figure-margin">
+            {margin != null ? formatCurrency(margin) : '–'}
+          </Figure>
+        </>
+      )}
+      <Figure label={t('stockDetail.location')} testId="stock-figure-location">
+        {vehicle.location?.name ?? t('stockDetail.noLocation')}
+      </Figure>
       <PlateAndKindFigures vehicle={vehicle} />
     </KeyFiguresSection>
   )

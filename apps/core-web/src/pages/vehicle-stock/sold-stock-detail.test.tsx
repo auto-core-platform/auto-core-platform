@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -25,6 +25,7 @@ const sale: VehicleSoldSale = {
 const vehicle = {
   id: 'veh-1', make: 'Audi', model: 'A4', year: 2020, vin: 'VIN1', plate: null, inventory_role: 'CUSTOMER',
   stock_status: null, purchases: [], sales: [], workshop_orders: [],
+  mileage: 21800, color: 'Schwarz', key_number: 'K-17', registration_certificate_no: 'ZB-4711',
 } as unknown as VehicleStockDetail
 
 function renderSold(overrides: Partial<VehicleSoldSale> = {}) {
@@ -69,6 +70,18 @@ describe('SoldStockDetail (AUT-3598)', () => {
     expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
       deVehicleStock.stockDetail.backAria,
     ])
+  })
+
+  it('WHEN the car is sold THEN mileage, colour, key number and ZB I number show read-only', () => {
+    renderSold()
+
+    const data = screen.getByTestId('stock-sold-data')
+    for (const value of ['21.800 km', 'Schwarz', 'K-17', 'ZB-4711']) {
+      expect(data).toHaveTextContent(value)
+    }
+    fireEvent.click(within(data).getByText('Schwarz'))
+    expect(within(data).queryByRole('textbox')).toBeNull()
+    expect(within(data).queryByRole('button')).toBeNull()
   })
 
   it('WHEN the API omits cost THEN neither cost nor gross profit shows but the price stays', () => {

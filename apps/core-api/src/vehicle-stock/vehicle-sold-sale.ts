@@ -1,4 +1,5 @@
 import {
+  CreditNoteStatus,
   VehicleLedgerEntryType,
   VehicleSaleStatus,
   type Prisma,
@@ -9,7 +10,12 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { customerDisplayName } from './vehicle-reservation.js';
 import { isDealerStock } from './vehicle-in-stock.js';
 import { calculateGrossMargin } from './vehicle-stock-reports.math.js';
-import { revenueNet } from './vehicle-stock-reports.credits.js';
+import {
+  marginCreditNoteSelect,
+  revenueNet,
+  toCreditEntry,
+  toReversalEntry,
+} from './vehicle-stock-reports.credits.js';
 
 type SoldSaleScope = {
   tenantId: string;
@@ -37,6 +43,39 @@ const SOLD_SALE_INCLUDE = {
     },
   },
 } satisfies Prisma.VehicleSaleInclude;
+
+/**
+ * The sale's result as the margin report's rows add up: the invoice, its credit notes and their
+ * reversals (AUT-3607, AUT-2954). `cost` already holds the late cost of this sale.
+ */
+async function grossMargin(
+  prisma: PrismaService,
+  { tenantId, siteId }: Pick<SoldSaleScope, 'tenantId' | 'siteId'>,
+  invoice: { id: string } & Parameters<typeof revenueNet>[0],
+  cost: Prisma.Decimal,
+) {
+  const notes = await prisma.creditNote.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      original_invoice_id: invoice.id,
+      status: {
+        in: [CreditNoteStatus.FINALIZED, CreditNoteStatus.REVERSED],
+      },
+    },
+    select: marginCreditNoteSelect(tenantId),
+  });
+  const entries = [
+    ...notes.map(toCreditEntry),
+    ...notes
+      .filter((note) => note.status === CreditNoteStatus.REVERSED)
+      .map(toReversalEntry),
+  ];
+  return entries.reduce(
+    (sum, entry) => sum.add(entry.net).sub(entry.cost ?? 0),
+    calculateGrossMargin(revenueNet(invoice), cost),
+  );
+}
 
 /**
  * AUT-3598: the invoiced sale of a car that left the stock; null while it is stock (again).
@@ -70,6 +109,9 @@ export async function findSoldSale(
       (sum, entry) => sum?.add(entry.amount) ?? null,
       sale.cost_basis_snapshot,
     );
+  const margin = cost
+    ? await grossMargin(prisma, { tenantId, siteId }, invoice, cost)
+    : null;
   return {
     id: sale.id,
     sale_number: sale.sale_number,
@@ -78,9 +120,7 @@ export async function findSoldSale(
     sale_price: sale.sale_price.toFixed(2),
     days_to_sell: sale.days_to_sell_snapshot,
     cost_basis_snapshot: cost?.toFixed(2) ?? null,
-    gross_margin_eur: cost
-      ? calculateGrossMargin(revenueNet(invoice), cost).toFixed(2)
-      : null,
+    gross_margin_eur: margin?.toFixed(2) ?? null,
     invoice: { id: invoice.id, invoice_number: invoice.invoice_number },
   };
 }

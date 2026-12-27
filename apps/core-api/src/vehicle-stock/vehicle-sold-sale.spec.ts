@@ -45,10 +45,43 @@ const saleRow = {
   },
 };
 
-function setup(row: unknown = saleRow) {
+/** A 20 000 € standard-taxed invoice (gross 24 000 €) with the given notes on it. */
+function creditNotes(
+  ...notes: { id: string; gross: number; net: number; reversed?: boolean }[]
+) {
+  const onInvoice = notes.map((note, index) => ({
+    id: note.id,
+    total_net: new Prisma.Decimal(note.net),
+    non_revenue_total: null,
+    total_gross: new Prisma.Decimal(note.gross),
+    reversed_at: note.reversed ? new Date(Date.UTC(2026, 1, 20)) : null,
+    finalized_at: new Date(Date.UTC(2026, 1, index + 1)),
+    snapshot: null,
+  }));
+  return onInvoice.map((note, index) => ({
+    ...note,
+    status: notes[index].reversed ? 'REVERSED' : 'FINALIZED',
+    date: note.finalized_at,
+    credit_number: note.id,
+    reversal_number: notes[index].reversed ? `${note.id}-R` : null,
+    reversal_date: note.reversed_at,
+    original_invoice: {
+      ...saleRow.invoice,
+      total_gross: new Prisma.Decimal(24000),
+      tax_mode: 'STANDARD',
+      credit_notes: onInvoice,
+      vehicle_sale: saleRow,
+    },
+  }));
+}
+
+function setup(row: unknown = saleRow, notes: unknown[] = []) {
   const findFirst = jest.fn<() => Promise<unknown>>().mockResolvedValue(row);
   const prisma = {
     vehicleSale: { findFirst },
+    creditNote: {
+      findMany: jest.fn<() => Promise<unknown>>().mockResolvedValue(notes),
+    },
   } as unknown as PrismaService;
   return { prisma, findFirst };
 }
@@ -93,6 +126,27 @@ describe('findSoldSale (AUT-3598)', () => {
     ).resolves.toMatchObject({
       cost_basis_snapshot: '15200.00',
       gross_margin_eur: '4800.00',
+    });
+  });
+
+  it.each([
+    ['a partial credit', [{ id: 'cn-1', gross: 360, net: 300 }], '4700.00'],
+    [
+      'a full credit before the car is taken back',
+      [{ id: 'cn-1', gross: 24000, net: 20000 }],
+      '0.00',
+    ],
+    [
+      'a reversed credit note',
+      [{ id: 'cn-1', gross: 360, net: 300, reversed: true }],
+      '5000.00',
+    ],
+  ])('reduces the gross margin by %s', async (_case, notes, margin) => {
+    const { prisma } = setup(saleRow, creditNotes(...notes));
+
+    await expect(findSoldSale(prisma, scope)).resolves.toMatchObject({
+      cost_basis_snapshot: '15000.00',
+      gross_margin_eur: margin,
     });
   });
 
