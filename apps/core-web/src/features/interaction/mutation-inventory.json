@@ -51,6 +51,13 @@
       "serverConfirmedReason": "The server renders and archives the contract version; there is nothing to show before it is stored."
     },
     {
+      "operationId": "vehicleStock.moveSite",
+      "owningHook": "useMoveVehicleSite",
+      "sourceFile": "api/vehicle-stock-move.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks draft sales and preparation under a lock and may refuse the move."
+    },
+    {
       "operationId": "vehiclePayable.recordPayment",
       "owningHook": "useRecordVehiclePayment",
       "sourceFile": "api/vehicle-payables.ts",

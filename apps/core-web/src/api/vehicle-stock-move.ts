@@ -9,7 +9,7 @@ export type MoveVehicleSiteInput = components['schemas']['MoveVehicleSiteDto']
 
 export function useVehicleMoveTargets(vehicleId: string, enabled: boolean) {
   return useQuery<VehicleMoveTargets>({
-    queryKey: [...vehicleStockKeys.all, 'move-targets', vehicleId],
+    queryKey: vehicleStockKeys.moveTargets(vehicleId),
     enabled,
     queryFn: () =>
       fetchJsonWithAuth<VehicleMoveTargets>(`/api/vehicle-stock/${vehicleId}/move-targets`, 'Failed to load sites'),
@@ -19,6 +19,7 @@ export function useVehicleMoveTargets(vehicleId: string, enabled: boolean) {
 export function useMoveVehicleSite(vehicleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...vehicleStockKeys.all, 'move-site'],
     mutationFn: (input: MoveVehicleSiteInput) =>
       fetchJsonWithAuth<unknown>(`/api/vehicle-stock/${vehicleId}/move-site`, 'Failed to move vehicle', {
         method: 'POST',

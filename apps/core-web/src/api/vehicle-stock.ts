@@ -57,6 +57,7 @@ export const vehicleStockKeys = {
   cappedCount: (filters: VehicleStockCursorFilters) =>
     [...vehicleStockKeys.all, 'capped-count', filters] as const,
   detail: (id: string) => [...vehicleStockKeys.all, 'detail', id] as const,
+  moveTargets: (id: string) => [...vehicleStockKeys.all, 'move-targets', id] as const,
   purchases: () => [...vehicleStockKeys.all, 'purchases'] as const,
   purchase: (id: string) => [...vehicleStockKeys.purchases(), id] as const,
   purchaseReversal: (id: string) => [...vehicleStockKeys.purchases(), id, 'reversal'] as const,
