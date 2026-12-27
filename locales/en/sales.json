@@ -37,7 +37,8 @@
         "draft": "Drafts",
         "open": "Open",
         "overdue": "Overdue",
-        "paid": "Paid"
+        "paid": "Paid",
+        "unsent": "Not sent"
       },
       "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "No., customer, plate, order, total",
@@ -76,6 +77,15 @@
       "openDraft": "Open draft",
       "workshopLink": "Open workshop orders",
       "openOrders": "Open sales orders"
+    },
+    "free": {
+      "title": "Free invoice",
+      "search": "Search customer",
+      "create": "Create draft",
+      "loading": "Loading customers…",
+      "empty": "No customer found.",
+      "loadFailed": "Customers could not be loaded.",
+      "failed": "The draft could not be created."
     },
     "detail": {
       "loading": "Loading invoice...",
@@ -166,6 +176,7 @@
       "viewInvoice": "View invoice",
       "notEditableTitle": "Invoice is not editable",
       "notEditableDescription": "Only draft invoices can be edited here.",
+      "backToListAria": "Back to invoices",
       "backToOrderAria": "Back to sales order",
       "title": "Draft {{number}}",
       "fromOrder": "from sales order {{orderNumber}}",
@@ -180,6 +191,13 @@
       "dueDateHint": "Leave empty: the payment term counts from the issue date.",
       "supplyDate": "Supply date",
       "supplyDateTo": "Supply end (optional)",
+      "supplyDateEnd": "Supply end",
+      "dateNotes": {
+        "outOfRange": "Check the year: 5 years back, 1 ahead at most",
+        "dueFar": "Due in more than 180 days",
+        "supplyFuture": "Supply date is in the future",
+        "supplyOld": "Older than 12 months"
+      },
       "supplyRangeInvalid": "End before start",
       "dueBeforeInvoiceDate": "Due date is before the issue date",
       "subtotal": "Subtotal",
@@ -203,6 +221,7 @@
         "reload": "Reload"
       },
       "noteConflict": "Conflict: {{note}}",
+      "previewUnsaved": "No preview: the draft is not saved.",
       "incompleteDraft": "Invoice draft is incomplete. Add a customer and line items before finalizing.",
       "finalizedSuccess": "Invoice finalized and number generated!",
       "finalizeFailed": "Failed to finalize invoice",
@@ -213,13 +232,48 @@
         "quantity": "Quantity in line {{position}} must be above 0",
         "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
+        "discount": "Discount in line {{position}} too high or invalid",
+        "globalDiscount": "Invoice discount too high or invalid",
         "totalNegative": "Total below 0 – use a credit note",
         "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
+        "dateRange": "A date is not possible – check the year",
         "dueBeforeDate": "Due date before issue date"
       },
+      "billedFor": "for {{name}}",
       "editCustomer": "Edit customer",
       "recipientUidHint": "Above €10,000 gross, the invoice needs the company's VAT ID."
+    },
+    "delivery": {
+      "send": "Send",
+      "resend": "Send again",
+      "sent": "Invoice sent",
+      "sendFailed": "Could not send the invoice",
+      "handedOverSaved": "Handover recorded",
+      "saveEmailFailed": "Address was not saved to the customer",
+      "dialog": {
+        "title": "Send invoice {{number}}",
+        "email": "E-mail",
+        "saveEmail": "Save to customer",
+        "message": "Message",
+        "attachment": "Attachment: {{name}}",
+        "handedOver": "Handed over on paper",
+        "emailMissing": "Enter a valid e-mail address",
+        "eInvoice": "Please send it as an e-invoice"
+      },
+      "history": {
+        "title": "Delivery",
+        "empty": "Not sent yet",
+        "loading": "Loading…",
+        "loadFailed": "Could not load the delivery history",
+        "retry": "Reload",
+        "sent": "Sent on {{date}}",
+        "handedOver": "Handed over on paper on {{date}}",
+        "sending": "Sending since {{date}}",
+        "unconfirmed": "Delivery unconfirmed on {{date}}",
+        "to": "to {{email}}",
+        "by": "by {{name}}"
+      }
     }
   },
   "lineNumber": {
@@ -261,6 +315,13 @@
       "loading": "Loading order...",
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
+      "print": {
+        "menu": "Print",
+        "pickList": "Print pick list",
+        "deliveryNote": "Print delivery note",
+        "orderConfirmation": "Print order confirmation",
+        "failed": "Printing failed"
+      },
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
       "site": "Site {{name}}",
@@ -365,9 +426,26 @@
         "priceMissing": "Price missing",
         "field": "{{field}}: {{reason}}",
         "saveFailed": "Saving failed"
+      },
+      "billTo": {
+        "title": "Bill to",
+        "self": "Customer",
+        "change": "Change recipient",
+        "search": "Search customer…",
+        "loading": "Loading…",
+        "empty": "No results",
+        "clear": "Remove recipient",
+        "saved": "Recipient saved",
+        "saveException": "Save with exception",
+        "blocked": "Recipient is blocked"
       }
     },
     "create": {
+      "payerBlock": {
+        "customerPays": "Customer pays",
+        "ownerReason": "Choose another payer or give an exception",
+        "otherReason": "Choose another payer to save"
+      },
       "backAria": "Go back",
       "title": "New Sales Order",
       "description": "Create a draft order for a customer.",
@@ -407,6 +485,8 @@
         "short_other": "{{available}} available, {{missing}} short",
         "location": "Bin {{location}}"
       },
+      "supersededBy": "Replaced by {{sku}},",
+      "takeOldPart": "Take old part {{sku}}",
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "fieldAria": "{{field}}: {{label}}",
@@ -460,8 +540,21 @@
     }
   },
   "invoiceEditor": {
+    "discountErrors": {
+      "deduction": "No discount on deductions",
+      "negative": "Not below 0",
+      "percent": "At most 100 %",
+      "amount": "At most {{max}}"
+    },
+    "globalDiscount": {
+      "label": "Invoice discount",
+      "typeAria": "Invoice discount type"
+    },
     "lineItemsTable": {
       "tableAria": "Line items",
+      "discount": "Discount",
+      "discountTypeAria": "Discount type line {{index}}",
+      "discountAria": "Discount line {{index}}",
       "description": "Item / description",
       "qty": "Qty",
       "price": "Price (€)",
@@ -485,6 +578,7 @@
     "finalizeDialog": {
       "title": "Finalize invoice?",
       "description": "This will lock the invoice, assign an official RE number, and deduct stock for catalog lines. You cannot edit the draft after this.",
+      "checkDates": "Unusual dates – please check:",
       "confirm": "Finalize",
       "finalizing": "Finalizing…",
       "unbilled": {

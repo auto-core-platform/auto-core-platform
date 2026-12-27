@@ -224,7 +224,7 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
     const state = await mockBill(page)
     await openBill(page, 1280)
     await page.getByTestId('purchase-bill-document-input').setInputFiles({ name: 'tabelle.xlsx', mimeType: 'application/vnd.ms-excel', buffer: Buffer.from('x') })
-    await expect(panel(page).getByRole('alert')).toHaveText(DOC.toast.invalidType)
+    await expect(panel(page).getByRole('alert')).toHaveText(DOC.toast.invalidTypeBill)
     expect(state.uploads).toBe(0)
     await shot(page, testInfo, 'document-invalid-type-de-1280')
   })
@@ -265,4 +265,54 @@ test.describe('Original supplier document on purchase bills (AUT-1538)', () => {
       expect(errors.failedResponses).toEqual([])
     })
   }
+})
+
+test.describe('Paper invoice photographed with a phone (AUT-3268)', () => {
+  test.use({ hasTouch: true })
+
+  test('375px DE: 2 JPG and 1 HEIC become one upload of 3 pages in the chosen order', async ({ page }, testInfo) => {
+    await mockBill(page)
+    const uploads: string[][] = []
+    // Registered last, so it wins over the mock's POST handling.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/document`), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const body = route.request().postDataBuffer()?.toString('latin1') ?? ''
+      uploads.push([...body.matchAll(new RegExp('name="file"; filename="([^"]+)"', 'g'))].map((match) => match[1]))
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ filename: 'seite-1.pdf', contentType: 'application/pdf', sizeBytes: 1, uploadedAt: new Date().toISOString() }),
+      })
+    })
+    await openBill(page, 375)
+
+    const camera = panel(page).getByText(DOC.takePhoto)
+    await expect(camera).toBeVisible()
+    await expect.poll(async () => Math.round((await camera.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    const chooser = page.waitForEvent('filechooser')
+    await camera.click()
+    await (await chooser).setFiles({ name: 'seite-1.jpg', mimeType: 'image/jpeg', buffer: PNG_BYTES })
+    await page.getByTestId('purchase-bill-document-input').setInputFiles([
+      { name: 'seite-2.jpg', mimeType: 'image/jpeg', buffer: PNG_BYTES },
+      { name: 'seite-3.heic', mimeType: 'image/heic', buffer: Buffer.from('heic-3') },
+    ])
+
+    const moveUp = panel(page).getByRole('button', { name: DOC.pages.up.replace('{{number}}', '3') })
+    await expect
+      .poll(async () => {
+        const box = await moveUp.boundingBox()
+        return Math.round(Math.min(box?.width ?? 0, box?.height ?? 0))
+      })
+      .toBeGreaterThanOrEqual(44)
+    await moveUp.click()
+    await expect(panel(page).getByRole('listitem')).toContainText(['seite-1.jpg', 'seite-3.heic', 'seite-2.jpg'])
+    await expectNoPageScroll(page)
+    await panel(page).scrollIntoViewIfNeeded()
+    await testInfo.attach('document-three-pages-reordered-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await panel(page).getByRole('button', { name: DOC.upload }).click()
+
+    await expect(panel(page).getByRole('list')).toHaveCount(0)
+    expect(uploads).toEqual([['seite-1.jpg', 'seite-3.heic', 'seite-2.jpg']])
+  })
 })

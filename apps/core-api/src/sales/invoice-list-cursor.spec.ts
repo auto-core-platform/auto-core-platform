@@ -1,11 +1,13 @@
 import {
   buildInvoiceListWhere,
+  findInvoiceIdsByCompactNumber,
   invoiceListFilterContext,
   parseInvoiceSearchAmount,
   invoiceListNeedsBalance,
   parseInvoiceStatusFilter,
   resolveInvoiceCursorLimit,
   resolveInvoiceCursorSort,
+  withUnsentFlag,
 } from './invoice-list-cursor.js';
 
 describe('invoice list cursor helpers', () => {
@@ -151,6 +153,7 @@ describe('invoice list cursor helpers', () => {
       sales_order: {
         is: {
           tenant_id: 'tenant-1',
+          invoice_only: false,
           order_number: { contains: 'SO-2026-6', mode: 'insensitive' },
         },
       },
@@ -371,5 +374,51 @@ describe('invoice list cursor helpers', () => {
       ['inv-77'],
     );
     expect(where.OR).toContainEqual({ id: { in: ['inv-77'] } });
+  });
+});
+
+describe('withUnsentFlag (AUT-3332)', () => {
+  const row = { status: 'ISSUED' as const, id: 'inv-1' };
+
+  it.each([
+    ['an issued invoice without a delivery', row, true],
+    ['a sent one', { ...row, deliveries: [{ id: 'd-1' }] }, false],
+    [
+      'one sent as e-invoice',
+      { ...row, eInvoiceDocument: { dispatches: [{ id: 'x' }] } },
+      false,
+    ],
+    ['a draft', { ...row, status: 'DRAFT' as const }, false],
+  ])('WHEN it is %s THEN is_unsent is %s', (_case, invoice, unsent) => {
+    expect(withUnsentFlag(invoice)).toEqual({
+      id: 'inv-1',
+      status: invoice.status,
+      is_unsent: unsent,
+    });
+  });
+});
+
+describe('findInvoiceIdsByCompactNumber (AUT-3333)', () => {
+  it('WHEN only the hidden order of a free invoice holds the number THEN the invoice is not found', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'free',
+        invoice_number: 'RE-2026-0001',
+        draft_number: null,
+        sales_order: { order_number: 'FREE-4a1b', invoice_only: true },
+        workshop_order: null,
+      },
+    ]);
+
+    await expect(
+      findInvoiceIdsByCompactNumber(
+        { invoice: { findMany } },
+        'tenant-1',
+        'free4a',
+      ),
+    ).resolves.toEqual([]);
+    expect(JSON.stringify(findMany.mock.calls[0])).toContain(
+      '"invoice_only":false',
+    );
   });
 });

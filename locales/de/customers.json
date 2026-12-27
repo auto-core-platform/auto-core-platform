@@ -61,7 +61,10 @@
   "search": {
     "selectPlaceholder": "Kunde wählen…",
     "searchPlaceholder": "Kunden suchen…",
-    "empty": "Kein Kunde gefunden."
+    "empty": "Kein Kunde gefunden.",
+    "similar": "Meinten Sie?",
+    "more": "{{shown}} von {{total}} – Suche verfeinern",
+    "create": "Kunde „{{name}}“ anlegen"
   },
   "block": {
     "label": "Sperrstatus",
@@ -175,6 +178,7 @@
     "contact": "Kontakt",
     "address": "Adresse",
     "startService": "Werkstattauftrag",
+    "freeInvoice": "Freie Rechnung",
     "newSalesOrder": "Kundenauftrag",
     "activeOrders": "Offene Aufträge",
     "orderHistory": "Auftragshistorie",

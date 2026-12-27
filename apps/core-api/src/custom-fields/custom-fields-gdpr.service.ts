@@ -304,6 +304,7 @@ export class CustomFieldsGdprService {
           odometer: true,
           reported_issue: true,
           notes: true,
+          abort_reason: true,
           workshop_note: true,
           scheduled_start_at: true,
           scheduled_end_at: true,
@@ -558,6 +559,15 @@ export class CustomFieldsGdprService {
             electronic_address_scheme: null,
             buyer_reference: null,
           },
+        });
+
+        // AUT-3332: the delivery history stays, the address it went to does not.
+        await tx.invoiceDelivery.updateMany({
+          where: {
+            tenant_id: tenantId,
+            invoice: { tenant_id: tenantId, customer_id: customerId },
+          },
+          data: { recipient_email: null },
         });
 
         await tx.customer.updateMany({

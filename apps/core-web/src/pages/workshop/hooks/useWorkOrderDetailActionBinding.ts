@@ -21,6 +21,12 @@ import type { WorkOrderDetailActionBinding } from '../components/WorkOrderDetail
 import { useSupplementaryBilling } from './useSupplementaryBilling'
 import type { useWorkshopCheckout } from './useWorkshopCheckout'
 
+/** Actions whose gate needs the loaded invoice status. */
+const INVOICE_QUERY_ACTION_IDS = new Set<string>([
+  ENTITY_ACTION_IDS.workOrderIssueInvoice,
+  ENTITY_ACTION_IDS.workOrderPreviewDraftInvoice,
+])
+
 type CheckoutState = Pick<
   ReturnType<typeof useWorkshopCheckout>,
   | 'tasks'
@@ -34,6 +40,8 @@ type CheckoutState = Pick<
   | 'handleRegenerateDraft'
   | 'handleDiscardDraft'
   | 'draftMaintenancePending'
+  | 'handlePreviewDraft'
+  | 'draftPreviewPending'
   | 'handleReopenTask'
 >
 
@@ -46,6 +54,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   openDeductionDialog: (taskId: string) => void
   requestDeleteTask: (taskId: string) => void
   requestCancel: () => void
+  requestAbort: () => void
 }
 
 /**
@@ -62,6 +71,7 @@ export function useWorkOrderDetailActionBinding({
   openDeductionDialog,
   requestDeleteTask,
   requestCancel,
+  requestAbort,
 }: UseWorkOrderDetailActionBindingOptions) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -103,6 +113,7 @@ export function useWorkOrderDetailActionBinding({
     requestIssueInvoice,
     handleRegenerateDraft,
     handleDiscardDraft,
+    handlePreviewDraft,
     handleReopenTask,
   } = checkout
   const linkRunContext = useMemo<WorkOrderDetailActionContext>(
@@ -135,8 +146,13 @@ export function useWorkOrderDetailActionBinding({
           setIsCheckoutOpen(true)
           void handleDiscardDraft()
         },
+        previewDraftInvoice: () => {
+          setIsCheckoutOpen(true)
+          void handlePreviewDraft()
+        },
         reopenTask: handleReopenTask,
         requestCancel,
+        requestAbort,
         requestSupplementaryBilling,
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
@@ -152,6 +168,7 @@ export function useWorkOrderDetailActionBinding({
       requestIssueInvoice,
       handleRegenerateDraft,
       handleDiscardDraft,
+      handlePreviewDraft,
       handleReopenTask,
       navigate,
       order,
@@ -160,26 +177,29 @@ export function useWorkOrderDetailActionBinding({
       openDeductionDialog,
       requestDeleteTask,
       requestCancel,
+      requestAbort,
       requestSupplementaryBilling,
       runAddNoticeTask,
       setIsCheckoutOpen,
     ],
   )
-  // Keep the issue link in the URL until the invoice query settles. Other actions can run immediately.
+  // Keep the issue and preview links in the URL until the invoice query settles. Other actions can run immediately.
   const linkDefinitions = checkout.activeInvoiceId && checkout.isInvoicePending
-    ? definitions.filter((action) => action.id !== ENTITY_ACTION_IDS.workOrderIssueInvoice)
+    ? definitions.filter((action) => !INVOICE_QUERY_ACTION_IDS.has(action.id))
     : definitions
   useRegistryActionParam(linkDefinitions, record, linkRunContext, access)
 
   const draft = useMemo(
     () => ({
       page: {
+        previewDraftInvoice: () => void handlePreviewDraft(),
         regenerateDraftInvoice: () => void handleRegenerateDraft(),
         discardDraftInvoice: () => void handleDiscardDraft(),
       },
       pending: checkout.draftMaintenancePending,
+      previewPending: checkout.draftPreviewPending,
     }),
-    [handleRegenerateDraft, handleDiscardDraft, checkout.draftMaintenancePending],
+    [handlePreviewDraft, handleRegenerateDraft, handleDiscardDraft, checkout.draftMaintenancePending, checkout.draftPreviewPending],
   )
   const actionBinding: WorkOrderDetailActionBinding = { definitions, record, access, draft }
   return { actionBinding, newTaskInputRef, supplementary }

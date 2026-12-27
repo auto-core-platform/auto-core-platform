@@ -166,6 +166,8 @@ function SalesOrderListContent() {
         {...list.tableProps}
         searchColumn="order_number"
         searchPlaceholder={t('orders.list.searchPlaceholder')}
+        suggestionType="customer"
+        suggestionsApplySearch
         toolbarFilters={
           <>
             <DataTableStatusQuickFilters

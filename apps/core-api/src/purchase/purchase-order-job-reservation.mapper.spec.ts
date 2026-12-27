@@ -1,4 +1,4 @@
-import { PartsReservationStatus } from '@prisma/client';
+import { PartsReservationStatus, Prisma } from '@prisma/client';
 import {
   toJobReservation,
   withJobReservations,
@@ -11,6 +11,8 @@ function reservationRow(
 ) {
   return {
     status: PartsReservationStatus.ORDERED,
+    quantity: new Prisma.Decimal(4),
+    quantity_received: new Prisma.Decimal(1),
     workshop_task_line_item: {
       workshop_task: {
         workshop_order: {
@@ -34,6 +36,7 @@ describe('purchase-order-job-reservation.mapper', () => {
       ),
     ).toEqual({
       status: PartsReservationStatus.ORDERED,
+      outstandingQuantity: 3,
       workshopOrderId: 'wo-1',
       workshopOrderNumber: 'WO-2026-0003',
       plate: 'W-7741UA',

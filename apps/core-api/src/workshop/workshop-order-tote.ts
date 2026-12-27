@@ -8,7 +8,7 @@ import {
 
 export const STAGING_TOTE_NONE_FREE_CODE = 'STAGING_TOTE_NONE_FREE';
 
-/** A cancelled order keeps its box until the parts desk confirms it went back to stock (AUT-4079). */
+/** A cancelled or stopped order keeps its box until the parts desk confirms it went back to stock (AUT-4079). */
 const RELEASABLE_STATUSES = TOTE_OCCUPYING_ORDER_STATUSES.filter(
   (status) => status !== WorkshopOrderStatus.CANCELLED,
 );

@@ -79,4 +79,19 @@ describe('useRemoveInvoiceLineWithUndo', () => {
     unmount()
     expect(toastDismiss).toHaveBeenCalledWith('toast-1')
   })
+
+  it('ends every open undo option: toasts dismissed, nothing restored, nothing pending', () => {
+    const restoreItem = vi.fn()
+    toastSuccessWithUndo.mockReturnValue('toast-1')
+    const { result } = renderHook(() =>
+      useRemoveInvoiceLineWithUndo({ items: [line('a'), line('b')], removeItem: vi.fn(), restoreItem }),
+    )
+    act(() => result.current.removeItemWithUndo(1))
+    act(() => result.current.endUndos())
+    act(() => (toastSuccessWithUndo.mock.calls[0][2] as () => void)())
+
+    expect(toastDismiss).toHaveBeenCalledWith('toast-1')
+    expect(restoreItem).not.toHaveBeenCalled()
+    expect(result.current.hasPendingUndo).toBe(false)
+  })
 })

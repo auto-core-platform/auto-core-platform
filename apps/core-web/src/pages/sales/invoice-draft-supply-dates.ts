@@ -2,6 +2,7 @@ import { format, isValid, parseISO } from "date-fns"
 
 import type { Invoice } from "@/api/types"
 import { formatIsoDateTimeInZone } from "@/lib/format"
+import { isDateOutOfRange } from "@/lib/invoice-date-plausibility"
 import { DEFAULT_TIME_ZONE } from "@/lib/i18n/constants"
 
 /** Calendar day of an API date (`2026-11-30T00:00:00.000Z` or `2026-11-30`) without timezone shifts. */
@@ -26,9 +27,9 @@ export function draftSupplyDates(invoice: Pick<Invoice, "date" | "supply_date_fr
   return { supplyDate: from, supplyDateTo: to && from && to.getTime() !== from.getTime() ? to : null }
 }
 
-/** Autosave payload part. An end without a start and an end before the start are never sent. */
+/** Autosave payload part. An end before the start and impossible years are never sent. */
 export function supplyDatePayload(supplyDate: Date | null, supplyDateTo: Date | null) {
-  if (supplyDateRangeError(supplyDate, supplyDateTo)) return {}
+  if (supplyDateRangeError(supplyDate, supplyDateTo) || isDateOutOfRange(supplyDate) || isDateOutOfRange(supplyDateTo)) return {}
   return {
     supplyDateFrom: supplyDate ? format(supplyDate, "yyyy-MM-dd") : null,
     supplyDateTo: supplyDate && supplyDateTo ? format(supplyDateTo, "yyyy-MM-dd") : null,

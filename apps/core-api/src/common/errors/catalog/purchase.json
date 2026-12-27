@@ -101,9 +101,19 @@
     "public": true,
     "note": "AUT-3305: stored only with confirmDeliveryDate."
   },
+  "PURCHASE_DOCUMENT_BILL_TYPE_UNSUPPORTED": {
+    "en": "Only PDF, JPG, PNG or HEIC.",
+    "de": "Nur PDF, JPG, PNG oder HEIC.",
+    "public": true
+  },
   "PURCHASE_DOCUMENT_LOCKED": {
     "en": "Document can only change on a draft; posted bills are locked.",
     "de": "Beleg nur im Entwurf änderbar – gebuchte Rechnung ist gesperrt.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_PDF_NOT_COMBINABLE": {
+    "en": "Attach a PDF on its own.",
+    "de": "Eine PDF bitte einzeln anhängen.",
     "public": true
   },
   "PURCHASE_DOCUMENT_REQUIRED": {
@@ -119,6 +129,16 @@
   "PURCHASE_DOCUMENT_TYPE_UNSUPPORTED": {
     "en": "Only PDF, JPG or PNG.",
     "de": "Nur PDF, JPG oder PNG.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_TOO_MANY_PAGES": {
+    "en": "At most 10 photos.",
+    "de": "Höchstens 10 Fotos.",
+    "public": true
+  },
+  "PURCHASE_DOCUMENT_UNREADABLE": {
+    "en": "Photo unreadable or too large.",
+    "de": "Foto nicht lesbar oder zu groß.",
     "public": true
   },
   "PURCHASE_FIELD_TOO_LONG": {
@@ -372,6 +392,25 @@
     "en": "Purchase order item not found.",
     "de": "Bestellposition nicht gefunden.",
     "public": true
+  },
+  "PURCHASE_ORDER_ITEM_RESERVED": {
+    "en": "Job {{orderNumber}} needs {{quantity}} of this part. The quantity cannot be lower.",
+    "de": "Auftrag {{orderNumber}} braucht {{quantity}} davon. Weniger geht nicht.",
+    "public": true,
+    "params": [
+      "orderNumber",
+      "quantity"
+    ],
+    "note": "AUT-3293: a line reserved for a workshop order."
+  },
+  "PURCHASE_ORDER_ITEM_RESERVED_SENT": {
+    "en": "This line was sent for job {{orderNumber}}. Use \"Cancel line\".",
+    "de": "Position ist für Auftrag {{orderNumber}} bestellt. Nutzen Sie „Position stornieren“.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-3293: a sent line reserved for a workshop order is cancelled with the supplier, not deleted."
   },
   "PURCHASE_ORDER_LAST_ITEM_USE_CANCEL": {
     "en": "The last line of a sent purchase order cannot be deleted. Cancel the order instead.",
@@ -659,6 +698,61 @@
   "PURCHASE_REPLACEMENT_UNDO_BLOCKED": {
     "en": "Received, picked or changed since. Reverse the receipt or undo later changes first.",
     "de": "Eingegangen, entnommen oder geändert. Zuerst stornieren bzw. spätere Änderung zurücknehmen.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_NOT_FOUND": {
+    "en": "Return not found.",
+    "de": "Rücksendung nicht gefunden.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_STATE_INVALID": {
+    "en": "Not possible for this return any more. Please reload.",
+    "de": "Für diese Rücksendung nicht mehr möglich. Bitte neu laden.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_QUANTITY_INVALID": {
+    "en": "The quantity does not fit.",
+    "de": "Die Menge passt nicht.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_STOCK_SHORT": {
+    "en": "Not enough free stock for this return.",
+    "de": "Nicht genug freier Bestand für diese Rücksendung.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_NOT_STOCKABLE": {
+    "en": "This part is not in the catalog, so it cannot go into stock.",
+    "de": "Ohne Katalogteil ist keine Lagerbuchung möglich.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_NOTHING_TO_SEND": {
+    "en": "Nothing is approved for sending.",
+    "de": "Keine Menge zum Versenden freigegeben.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_REASON_REQUIRED": {
+    "en": "Please state the reason.",
+    "de": "Bitte den Grund angeben.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_CREDIT_INVALID": {
+    "en": "The credit note does not fit this return.",
+    "de": "Die Gutschrift passt nicht zu dieser Rücksendung.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_EMAIL_MISSING": {
+    "en": "The supplier has no valid e-mail address.",
+    "de": "Der Lieferant hat keine gültige E-Mail-Adresse.",
+    "public": true
+  },
+  "SUPPLIER_RETURN_PORTAL_REFERENCE_REQUIRED": {
+    "en": "Enter the number from the portal.",
+    "de": "Bitte die Nummer aus dem Portal eingeben.",
+    "public": true
+  },
+  "PURCHASE_RECEIPT_HAS_RETURN": {
+    "en": "This receipt has a complaint and cannot be reversed.",
+    "de": "Zu diesem Wareneingang gibt es eine Reklamation; er ist nicht stornierbar.",
     "public": true
   },
   "PURCHASE_ORDER_NOTHING_TO_REPORT": {

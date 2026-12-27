@@ -230,6 +230,7 @@ async function readSitesAndWork(prisma: PrismaService, tenantId: string) {
     ? null
     : await prisma.salesOrder.findFirst({
         where: {
+          invoice_only: false,
           tenant_id: tenantId,
           OR: [{ site_id: { in: siteIds } }, { site_id: null }],
           status: { not: 'CANCELLED' },

@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ListChecksIcon } from "lucide-react";
 import type { PurchaseOrderItem } from "@/api/types";
@@ -45,16 +45,18 @@ export interface ReceiveLinesProps {
   onQuantity: (itemId: string, text: string) => void;
   onPrice: (itemId: string, text: string) => void;
   onDecision: (itemId: string, decision: OverDeliveryDecision) => void;
+  /** "Of which complained" under a line. */
+  renderComplaint: (item: PurchaseOrderItem, full: boolean) => ReactNode;
 }
 
 /** SKU (never broken mid-token), name, job link and receive target of one line. No link to the part here. */
-function ReceiveLineInfo({ item, full, warehouseName, needsWarehouse }: Pick<ReceiveLinesProps, "warehouseName" | "needsWarehouse"> & { item: PurchaseOrderItem; full: boolean }) {
+function ReceiveLineInfo({ item, full, quantity, warehouseName, needsWarehouse }: Pick<ReceiveLinesProps, "warehouseName" | "needsWarehouse"> & { item: PurchaseOrderItem; full: boolean; quantity: number | undefined }) {
   return (
     <>
       <div className="whitespace-nowrap font-medium">{item.catalog_item?.sku}</div>
       <div className="text-sm text-muted-foreground">{item.catalog_item?.name}</div>
       <LineJobTarget item={item} />
-      <ReceiveTarget item={item} surplusOnly={full} warehouseName={warehouseName} needsWarehouse={needsWarehouse} />
+      <ReceiveTarget item={item} surplusOnly={full} quantity={quantity} warehouseName={warehouseName} needsWarehouse={needsWarehouse} />
     </>
   );
 }
@@ -153,7 +155,7 @@ function ReceiveLineTable(props: ReceiveLinesProps & { showFull: boolean }) {
           <Fragment key={item.id}>
             <TableRow>
               <TableCell>
-                <ReceiveLineInfo item={item} full={full} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
+                <ReceiveLineInfo item={item} full={full} quantity={props.quantities[item.id]} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
               </TableCell>
               <TableCell className="text-right">{formatQuantity(remaining)}</TableCell>
               <TableCell>
@@ -164,6 +166,11 @@ function ReceiveLineTable(props: ReceiveLinesProps & { showFull: boolean }) {
               </TableCell>
               <TableCell>
                 {!full && <TakeRestButton remaining={remaining} itemId={item.id} onQuantity={onQuantity} />}
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell colSpan={5} className="py-1">
+                {props.renderComplaint(item, full)}
               </TableCell>
             </TableRow>
             {excess > 0 && !props.isRetry && (
@@ -188,7 +195,7 @@ function ReceiveLineCards(props: ReceiveLinesProps & { showFull: boolean }) {
     <ul data-testid="receive-line-cards" className="divide-y rounded-md border">
       {shownLines(props).map((line) => { const { item, full, remaining, excess } = line; return (
         <li key={item.id} className="space-y-2 p-3">
-          <ReceiveLineInfo item={item} full={full} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
+          <ReceiveLineInfo item={item} full={full} quantity={props.quantities[item.id]} warehouseName={props.warehouseName} needsWarehouse={props.needsWarehouse} />
           <div className="text-sm text-muted-foreground">
             {t("columns.remaining")}: <span className="font-medium text-foreground">{formatQuantity(remaining)}</span>
           </div>
@@ -200,6 +207,7 @@ function ReceiveLineCards(props: ReceiveLinesProps & { showFull: boolean }) {
             <span aria-hidden="true">{t("purchaseOrders.detail.receiveDialog.price")}</span>
             <ReceivePriceInput item={item} text={props.prices[item.id]} onChange={props.onPrice} />
           </div>
+          {props.renderComplaint(item, full)}
           {excess > 0 && !props.isRetry && (
             <LineOverDelivery line={line} decisions={props.decisions} onDecision={props.onDecision} />
           )}

@@ -2,6 +2,7 @@ import * as React from "react"
 import { isLegacyOwner } from '@/access/legacy-roles'
 import { useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
 import { useAccess } from "@/access/use-access"
 
 import { useInvoice, useUpdateInvoice } from "@/api/sales"
@@ -25,24 +26,30 @@ import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
 import { InvoiceEInvoiceCard } from "@/components/e-invoice/InvoiceEInvoiceCard"
 import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
+import { InvoicePreviewDialog } from "./InvoicePreviewDialog"
+import { useInvoiceDraftPreview } from "./useInvoiceDraftPreview"
 import { InvoiceInternalNote, invoiceCustomerNote, invoiceInternalNote } from "./InvoiceInternalNote"
-import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
+import { globalDiscountPayload, invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 import { useRemoveInvoiceLineWithUndo } from "./useRemoveInvoiceLineWithUndo"
 import { useInvoiceFinalize } from "./useInvoiceFinalize"
 import { invoiceFinalizeBlockReason } from "./invoice-draft-finalize-block"
+import { unusualInvoiceDates } from "@/lib/invoice-date-plausibility"
 import { dueDatePayload } from "@/lib/invoice-due-date"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
 import { InvoiceDraftTotals } from "./InvoiceDraftTotals"
 import { RecipientUidHint } from "@/components/sales/RecipientUidHint"
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard"
+import type { Invoice } from "@/api/types"
+import { isFreeInvoice } from "./free-invoice"
 import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state"
 
 /** AUT-3338: the paid down payments of the order are deducted when the draft is issued. */
-function DraftDownPayments({ invoice }: { invoice: { sales_order_id?: string | null; workshop_order_id?: string | null } }) {
-  const source = invoice.sales_order_id
+function DraftDownPayments({ invoice }: { invoice: Pick<Invoice, "sales_order" | "sales_order_id"> & { workshop_order_id?: string | null } }) {
+  // A free invoice has no order that could carry down payments (AUT-3333).
+  const source = invoice.sales_order_id && !isFreeInvoice(invoice)
     ? { salesOrderId: invoice.sales_order_id }
     : invoice.workshop_order_id
       ? { workshopOrderId: invoice.workshop_order_id }
@@ -72,7 +79,7 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
   }
 }
 
-type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "supplyDate" | "supplyDateTo" | "dueDate" | "dueDateManual">
+type DraftEditor = Pick<ReturnType<typeof useInvoiceDraftRecord>["editor"], "customer" | "items" | "globalDiscount" | "supplyDate" | "supplyDateTo" | "dueDate" | "dueDateManual">
 
 // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
 function draftPayload(editor: DraftEditor, notes: string | undefined, internalNotes: string | undefined) {
@@ -83,6 +90,7 @@ function draftPayload(editor: DraftEditor, notes: string | undefined, internalNo
       ...invoiceEditorLineToPayloadItem(item),
       taxRate: item.tax_rate,
     })),
+    ...globalDiscountPayload(editor.globalDiscount),
     ...supplyDatePayload(editor.supplyDate, editor.supplyDateTo),
     ...dueDatePayload(editor.dueDateManual, editor.dueDate),
     notes,
@@ -109,10 +117,10 @@ function useInvoiceDraftPayload(editor: DraftEditor, invoice: Parameters<typeof 
     internalNotesRef.current = invoiceInternalNote(invoice)
   })
   // CI's Contract Guard greps this file for the taxRate mapping, so the payload stays here.
-  const { customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual } = editor
+  const { customer, items, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual } = editor
   const buildPayload = React.useCallback(
-    () => draftPayload({ customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
-    [customer, items, supplyDate, supplyDateTo, dueDate, dueDateManual],
+    () => draftPayload({ customer, items, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual }, draftNotesRef.current, internalNotesRef.current),
+    [customer, items, globalDiscount, supplyDate, supplyDateTo, dueDate, dueDateManual],
   )
   return { draftNotesRef, buildPayload }
 }
@@ -164,7 +172,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
   const access = useAccess()
   const readOnly = !canEditInvoiceDraft(access)
   const { draftNotesRef, buildPayload } = useInvoiceDraftPayload(editor, record.invoice)
-  const { removeItemWithUndo, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
+  const { removeItemWithUndo, endUndos, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
     invoice: record.invoice,
@@ -173,15 +181,20 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
     buildPayload,
     draftNotesRef,
     paused: hasPendingUndo,
+    endPause: endUndos,
     readOnly,
   })
+  const unusualDates = unusualInvoiceDates(editor)
   const finalize = useInvoiceFinalize({
+    confirmUnusualDates: unusualDates.length > 0,
     invoiceId,
     customer: editor.customer,
     autosave,
     buildPayload,
     updateInvoiceMutation,
   })
+  const refusePreview = React.useCallback(() => toast.error(t("invoices.draft.previewUnsaved")), [t])
+  const preview = useInvoiceDraftPreview(invoiceId, autosave.saveNow, refusePreview)
   const partSearch = useInvoicePartSearch(
     editor.updateItem,
     editor.items,
@@ -219,11 +232,13 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         blockReason={invoiceFinalizeBlockReason({ ...editor, hasInvalidDate: autosave.invalidDates.hasInvalid }, t)}
         isFinalizeBusy={finalize.isFinalizeBusy}
         onFinalize={() => finalizeParam.onOpenChange(true)}
+        onPreview={() => void preview.openPreview()}
+        isPreviewBusy={preview.saving}
         onBeforeDiscard={autosave.clearPendingSave}
       />
 
       <DraftEditorFrame readOnly={readOnly}>
-        <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} />
+        <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} orderedBy={draft.invoice.sales_order?.customer} />
 
         <RecipientUidHint invoice={draft.invoice} customer={editor.customer} totals={editor.totals} />
 
@@ -264,8 +279,16 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
           coverUnsaved={autosave.coverUnsaved}
         />
 
-        <InvoiceDraftTotals invoice={draft.invoice} totals={editor.totals} />
+        <InvoiceDraftTotals
+          invoice={draft.invoice}
+          totals={editor.totals}
+          globalDiscount={editor.globalDiscount}
+          discountBase={editor.discountBase}
+          onGlobalDiscountChange={editor.setGlobalDiscount}
+        />
       </DraftEditorFrame>
+
+      <InvoicePreviewDialog {...preview.dialogProps} />
 
       <InvoiceFinalizeDialog
         open={finalize.open}
@@ -276,6 +299,7 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         customerFixPath={finalize.customerFixPath}
         onConfirm={finalize.confirm}
         unbilledLines={finalize.unbilledLines}
+        unusualDates={unusualDates}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}
         isOwner={isLegacyOwner(activeRole)}

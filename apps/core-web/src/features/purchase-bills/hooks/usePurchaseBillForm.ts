@@ -44,6 +44,8 @@ import { invoiceDateIssue } from '../date-plausibility'
 import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
 import { billPostFlags } from '../post-rounding'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
+import { autoUploadPages } from '../document-file'
+import { useBillDocumentDraft } from './useBillDocumentDraft'
 import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
@@ -437,7 +439,9 @@ export async function executeCreatePurchaseBillDraft(params: {
   loadVendorTerms?: LoadVendorTerms
   createMutation: { mutateAsync: (payload: CreatePurchaseInvoiceDto) => Promise<PurchaseInvoice> }
   /** Original document staged on the new-bill form; uploaded right after the draft exists. */
-  documentFile?: File | null
+  documentFiles?: File[]
+  /** Called instead of `onSuccess` when the draft exists but its document upload failed. */
+  onDocumentFailed?: (invoice: PurchaseInvoice) => void
   onSuccess: (invoice: PurchaseInvoice) => void
   setIsCreating: (val: boolean) => void
   onInvalid?: () => void
@@ -464,13 +468,15 @@ export async function executeCreatePurchaseBillDraft(params: {
       ),
     )
     toast.success(i18n.t('purchaseBills.form.toast.billCreated', { ns: 'finance' }))
-    if (params.documentFile) {
-      await uploadNewPurchaseInvoiceDocument(result.id, params.documentFile).catch((error: unknown) => {
+    let done = params.onSuccess
+    if (params.documentFiles?.length) {
+      await uploadNewPurchaseInvoiceDocument(result.id, params.documentFiles).catch((error: unknown) => {
         const generic = i18n.t('purchaseBills.document.toast.uploadFailed', { ns: 'finance' })
         toast.error(getErrorCode(error)?.startsWith('PURCHASE_DOCUMENT_') ? getErrorMessage(error, generic) : generic)
+        done = params.onDocumentFailed ?? done
       })
     }
-    params.onSuccess(result)
+    done(result)
   } catch (error: unknown) {
     toast.error(i18n.t('purchaseBills.form.toast.createFailed', { ns: 'finance' }), {
       description: getErrorMessage(
@@ -914,7 +920,7 @@ type SubmitParams = {
   lines: BillLine[]
   loadVendorTerms: LoadVendorTerms
   savedSkonto: SavedBillSkonto | undefined
-  documentFile: File | null
+  documentFiles: File[]
   totalDifference: number | null
   mutations: {
     createMutation: ReturnType<typeof useCreatePurchaseInvoice>
@@ -928,7 +934,7 @@ type SubmitParams = {
   clearPendingSave: () => void
   onSuccess: PurchaseBillFormProps['onSuccess']
   onInvalid: Parameters<typeof executePostPurchaseBill>[0]['onInvalid']
-  onDraftCreated: (invoice: PurchaseInvoice) => void
+  onDraftCreated: (invoice: PurchaseInvoice, uploaded: File[]) => void
 }
 
 type QueuedBillFieldsAll = Required<QueuedBillFields>
@@ -946,7 +952,9 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   const createLock = useRef(false)
   const createDraft = async (
     confirmSimilar: () => Promise<boolean>,
+    documentFiles: File[],
     onCreated: (invoice: PurchaseInvoice) => void,
+    onDocumentFailed: (invoice: PurchaseInvoice) => void,
   ) => {
     if (createLock.current) return
     createLock.current = true
@@ -957,18 +965,32 @@ function usePurchaseBillSubmit(params: SubmitParams) {
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
       createMutation,
-      documentFile: params.documentFile,
+      documentFiles,
       onSuccess: (invoice) => {
         created = true
         onCreated(invoice)
+      },
+      onDocumentFailed: (invoice) => {
+        created = true
+        onDocumentFailed(invoice)
       },
       setIsCreating,
       confirmSimilar,
     })
     if (!created) createLock.current = false
   }
-  const handleCreateDraft = (after?: 'post') => createDraft(similarBill.confirm, successThen(after))
-  const handleAutoCreate = () => createDraft(similarBill.isUnique, params.onDraftCreated)
+  // Never open the post dialog on a draft whose photos did not arrive: posting locks the document (AUT-3268).
+  const handleCreateDraft = (after?: 'post') =>
+    createDraft(similarBill.confirm, params.documentFiles, successThen(after), params.onSuccess)
+  const handleAutoCreate = () => {
+    const sent = autoUploadPages(params.documentFiles)
+    return createDraft(
+      similarBill.isUnique,
+      sent,
+      (invoice) => params.onDraftCreated(invoice, sent),
+      (invoice) => params.onDraftCreated(invoice, []),
+    )
+  }
 
   const handleReturn = (reason: string) => {
     if (!params.initialId || isPosting) return
@@ -1034,7 +1056,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   // The saved bill, refreshed after every autosave: its amounts replace the browser's own (AUT-2570, AUT-3273).
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
-  const [documentFile, setDocumentFile] = useState<File | null>(null)
+  const documentDraft = useBillDocumentDraft()
 
   const quickEntry = usePurchaseBillQuickEntry()
   const vendorData = usePurchaseBillVendorData(
@@ -1128,7 +1150,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     lines: linesManager.lines,
     loadVendorTerms: vendorData.loadVendorTerms,
     savedSkonto: initial.savedSkonto,
-    documentFile,
+    documentFiles: documentDraft.documentFiles,
     totalDifference,
     mutations: { createMutation, updateMutation, postMutation, returnMutation, deleteLineMutation },
     flush,
@@ -1136,7 +1158,9 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     clearPendingSave,
     onSuccess,
     onInvalid: required.handleInvalid,
-    onDraftCreated: (invoice) => {
+    onDraftCreated: (invoice, uploaded) => {
+      // The form stays open: what arrived leaves the card, pages chosen meanwhile stay.
+      if (uploaded.length) documentDraft.setDocumentFiles((current) => (current === uploaded ? [] : current))
       // The draft keeps its own legal entity from here on; the choice of the new form no longer applies.
       setLegalEntityChoice('')
       adoptRevision(invoice)
@@ -1166,8 +1190,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     dueSuggestion,
     documentTotal,
     setDocumentTotal,
-    documentFile,
-    setDocumentFile,
+    ...documentDraft,
     invalidDates,
     totalDifference,
     receiptFilter,

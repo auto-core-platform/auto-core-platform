@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "supplier-return.manage",
+      "owningHook": "useReturnMutation",
+      "sourceFile": "api/supplier-returns.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Every supplier return write books stock or credit; quantities, status and amounts are checked and decided by the server."
+    },
+    {
       "operationId": "workshop.order.line.core",
       "owningHook": "useCoreLineMutation",
       "sourceFile": "api/workshop-core-lines.ts",
@@ -303,11 +310,25 @@
       "serverConfirmedReason": "Purchase-order creation assigns the order number and stores line prices. Numbering and prices stay server-confirmed, and there is no deduplication contract. The list shows a pending row without an order number, price or status until the server answers."
     },
     {
+      "operationId": "invoice.send",
+      "owningHook": "useCreateInvoiceDelivery",
+      "sourceFile": "api/invoice-deliveries.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Sending e-mails the invoice PDF to the customer or records a handover. The mail cannot be undone and delivery can fail."
+    },
+    {
       "operationId": "purchase-order.send",
       "owningHook": "useSendPurchaseOrder",
       "sourceFile": "api/purchase-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Sending e-mails the order PDF to the vendor and then marks it sent. The mail cannot be undone and delivery can fail."
+    },
+    {
+      "operationId": "purchase-order.update-note",
+      "owningHook": "useUpdatePurchaseOrderNote",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The remark must be stored before the order PDF is rendered or e-mailed, and the server refuses it once the order is no draft."
     },
     {
       "operationId": "purchase-order.supplier-informed",
@@ -931,6 +952,13 @@
       "sourceFile": "api/invoices.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Reopening an invoiced order decides which lines are billed again. The server checks the status and closes the billing round."
+    },
+    {
+      "operationId": "invoice.draft.create-free",
+      "owningHook": "useCreateFreeInvoice",
+      "sourceFile": "api/invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server assigns the draft identity. There is no deduplication contract."
     },
     {
       "operationId": "invoice.discount.update",

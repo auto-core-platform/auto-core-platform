@@ -11,6 +11,7 @@ import { normalizeVendorInvoiceNumber } from '../src/purchase/purchase-invoice.h
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { createCompanyPayer } from './bill-to-test-utils.js';
 
 const RECEIVING_IBAN = 'AT611904300234573201';
 const PAYER_IBAN = 'AT483200000012345864';
@@ -319,6 +320,28 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
       'post',
       `/bank-reconciliation/transactions/${transfer.id}/down-payment`,
     ).send({ expectedVersion: transfer.version, salesOrderId });
+
+  it('WHEN a sales order has another invoice recipient THEN only the recipient is offered it', async () => {
+    const payer = await createCompanyPayer(
+      suite.tenantPrisma,
+      suite.tenant.tenantId,
+      'Bau',
+    );
+    const orderId = await salesOrder();
+    await call('patch', `/sales-orders/${orderId}`, suite.authToken)
+      .send({ billToCustomerId: payer.id })
+      .expect(200);
+    const offeredTo = async (customerId: string) =>
+      (
+        await call(
+          'get',
+          `/bank-reconciliation/customers/${customerId}/orders`,
+        ).expect(200)
+      ).body.items.map((item: { id: string }) => item.id);
+
+    expect(await offeredTo(payer.id)).toContain(orderId);
+    expect(await offeredTo(suite.customerId)).not.toContain(orderId);
+  });
 
   it('issues no down payment invoice when the booking day is locked', async () => {
     const orderId = await salesOrder();

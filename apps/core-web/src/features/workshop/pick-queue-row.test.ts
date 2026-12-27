@@ -19,8 +19,13 @@ describe('toPickQueueRow', () => {
       mechanic: '',
       stage: null,
       stagingLocationId: null,
-      cancelled: true,
+      boxToReturn: true,
     })
+  })
+
+  it.each(['COMPLETED', 'INVOICED'])('marks the box of a stopped %s order as to be returned (AUT-3202)', (status) => {
+    const stopped = { ...order, status, aborted_at: '2026-01-01T00:00:00Z' }
+    expect(toPickQueueRow(stopped as typeof order)).toMatchObject({ boxToReturn: true })
   })
 
   it('keeps the order number and pick stage', () => {
@@ -28,7 +33,7 @@ describe('toPickQueueRow', () => {
     expect(toPickQueueRow(planned as typeof order)).toMatchObject({
       orderNo: 'WA-7',
       stage: 'PLANNED',
-      cancelled: false,
+      boxToReturn: false,
     })
   })
 })

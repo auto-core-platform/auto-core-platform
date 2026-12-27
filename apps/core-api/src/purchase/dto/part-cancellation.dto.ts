@@ -63,6 +63,12 @@ export class RequestPartCancellationDto extends CancellationCostDto {
   @IsEnum(PartCancellationChannel)
   channel!: PartCancellationChannel;
 
+  @ApiPropertyOptional({ description: 'Why the line is cancelled.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+
   @ApiPropertyOptional({ description: 'Who was called (channel PHONE).' })
   @IsOptional()
   @IsString()
@@ -177,6 +183,8 @@ export class PartCancellationDto {
   costAmount!: string | null;
   @ApiProperty({ type: String, nullable: true })
   costNote!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  reason!: string | null;
 }
 
 export class WaitingJobDto {

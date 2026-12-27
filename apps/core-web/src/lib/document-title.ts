@@ -67,6 +67,8 @@ export const ROUTE_SECTION_TITLES: Record<RoutePattern, RouteTitleKey> = {
   [APP_ROUTE_PATHS.purchaseOrderWithoutOrder]: 'routeTitles.purchaseOrderWithoutOrder',
   [APP_ROUTE_PATHS.purchaseOrderShortages]: 'routeTitles.partsDemand',
   [APP_ROUTE_PATHS.purchaseOrderDetail]: 'modules.purchaseOrders',
+  [APP_ROUTE_PATHS.supplierReturns]: 'modules.supplierReturns',
+  [APP_ROUTE_PATHS.supplierReturnDetail]: 'modules.supplierReturns',
   [APP_ROUTE_PATHS.inventoryValue]: 'modules.inventoryValue',
   [APP_ROUTE_PATHS.inventoryCounts]: 'modules.inventoryCounts',
   [APP_ROUTE_PATHS.inventoryCountDetail]: 'modules.inventoryCounts',
