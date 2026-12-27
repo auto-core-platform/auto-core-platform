@@ -250,6 +250,7 @@ VALUES
   ('warranty_approval_requests'),
   ('workshop_estimates'),
   ('workshop_order_visits'),
+  ('workshop_safety_defects'),
   ('inspection_measurement_imports'),
   ('purchase_order_items'),
   ('registration_intake_byte_purges'),
@@ -1292,6 +1293,8 @@ VALUES
   ('workshop_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'vehicles', 'vehicle_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'workshop_booking_requests', 'tenant_id,online_booking_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_safety_defects', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_safety_defects', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_task_line_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'labor_categories', 'labor_category_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_task_line_items', 'labor_operations', 'labor_operation_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1688,6 +1691,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurement_imports"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_safety_defects"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_order_visits"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

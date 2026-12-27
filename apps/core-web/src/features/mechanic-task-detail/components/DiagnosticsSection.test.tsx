@@ -86,8 +86,6 @@ describe('DiagnosticsSection safety defect mark (AUT-3197)', () => {
     onVoiceDraftChange: vi.fn(),
     onAcceptVoiceDraft: vi.fn(),
     onDiscardVoiceDraft: vi.fn(),
-    onSubmitFinding: vi.fn(),
-    canSubmitFinding: true,
   }
 
   it.each([
@@ -95,14 +93,15 @@ describe('DiagnosticsSection safety defect mark (AUT-3197)', () => {
     ['en', enWorkshop, true],
   ] as const)('toggles with one tap (%s)', async (language, texts, pressed) => {
     await changeUiLanguage(language)
-    const onSafetyDefectChange = vi.fn()
-    render(<DiagnosticsSection {...props} safetyDefect={pressed} onSafetyDefectChange={onSafetyDefectChange} />)
+    const onChange = vi.fn()
+    const finding = { canSubmit: true, pending: false, sent: null, onSubmit: vi.fn(), safety: { marked: pressed, onChange } }
+    render(<DiagnosticsSection {...props} finding={finding} />)
 
     const toggle = screen.getByRole('button', { name: texts.mechanic.taskDetail.diagnostics.safetyDefect })
     expect(toggle).toHaveAttribute('aria-pressed', String(pressed))
     expect(toggle).toHaveClass('min-h-11')
     fireEvent.click(toggle)
 
-    expect(onSafetyDefectChange).toHaveBeenCalledWith(!pressed)
+    expect(onChange).toHaveBeenCalledWith(!pressed)
   })
 })

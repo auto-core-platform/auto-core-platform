@@ -131,11 +131,16 @@ export function useSubmitMechanicFinding({
     canSubmitFinding: canSubmit,
     sentFinding: current ? { sentAt: current.sentAt, status: current.status } : null,
     submitFindingError: mutation.error,
-    safetyDefect,
-    setSafetyDefect: (value: boolean) => {
-      // Another payload needs another command id: a retry with the old one is refused.
-      commandIdRef.current = null
-      setSafetyDefect(value)
-    },
+    // None on a finished task: it has no safety mark to set (AUT-3197).
+    safety: disabled
+      ? undefined
+      : {
+          marked: safetyDefect,
+          onChange: (value: boolean) => {
+            // Another payload needs another command id: a retry with the old one is refused.
+            commandIdRef.current = null
+            setSafetyDefect(value)
+          },
+        },
   }
 }

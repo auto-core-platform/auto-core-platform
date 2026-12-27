@@ -255,10 +255,14 @@ function FinishSafetySection({
   )
 }
 
-function SafetyGapReason({ gap }: { gap: 'choice' | 'name' | null }) {
+/** The one visible line under the locked confirm button; `reasonId` comes from `confirmDisabledReasonId`. */
+function FinishDisabledReason({ reasonId, safetyGap }: { reasonId: string | null; safetyGap: 'choice' | 'name' | null }) {
   const { t } = useTranslation('workshop')
-  const reason = gap ? t(gap === 'choice' ? 'safetyDefect.choiceRequired' : 'safetyDefect.nameRequired') : null
-  return <DisabledReason id='finish-order-safety-required' reason={reason} className='text-right' />
+  if (!reasonId) return null
+  if (reasonId === 'finish-order-blocked-reason') return <FinishBlockedReason />
+  const safetyReason = safetyGap === 'choice' ? t('safetyDefect.choiceRequired') : t('safetyDefect.nameRequired')
+  const reason = reasonId === 'finish-order-reason-required' ? t('orderDetail.finishOrder.reasonRequired') : safetyReason
+  return <DisabledReason id={reasonId} reason={reason} className='text-right' />
 }
 
 /** Announces that checking off the last open task finishes the whole order, before anything is sent. */
@@ -309,15 +313,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
             }
           />
         </AlertDialogFooter>
-        {blockers.length > 0 ? <FinishBlockedReason /> : null}
-        {blockers.length === 0 ? (
-          <DisabledReason
-            id='finish-order-reason-required'
-            reason={reasonMissing ? t('orderDetail.finishOrder.reasonRequired') : null}
-            className='text-right'
-          />
-        ) : null}
-        {disabledReasonId === 'finish-order-safety-required' ? <SafetyGapReason gap={safety.gap} /> : null}
+        <FinishDisabledReason reasonId={disabledReasonId} safetyGap={safety.gap} />
       </AlertDialogContent>
     </AlertDialog>
   )
