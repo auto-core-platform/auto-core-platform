@@ -3585,6 +3585,8 @@ model PurchaseOrder {
   vendor       Vendor              @relation(fields: [vendor_id], references: [id])
   status       PurchaseOrderStatus @default(DRAFT)
   order_number String
+  /// AUT-3272 generated: order number without separators.
+  order_number_search String?          @default(dbgenerated())
   items        PurchaseOrderItem[]
   receipts     PurchaseReceipt[]
   replacements PurchaseOrderReplacement[]
@@ -3615,6 +3617,7 @@ model PurchaseOrder {
   @@index([tenant_id, site_id, createdAt, id])
   @@index([tenant_id, site_id, status, expected_delivery_date], map: "purchase_orders_open_delivery_idx")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
+  @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_search_trgm_idx")
   @@map("purchase_orders")
 }
 
@@ -6767,6 +6770,8 @@ model PurchaseInvoice {
   vendor_invoice_number            String
   /// Lower case, no whitespace: duplicate check per vendor (AUT-1524).
   vendor_invoice_number_normalized String?
+  /// AUT-3272 generated: bill and internal number without separators.
+  number_search                    String?               @default(dbgenerated())
   status                           PurchaseInvoiceStatus @default(DRAFT)
   invoice_date                     DateTime
   /// AUT-4613 day the bill is booked (lock date, export). Null = the bill date. Never before it.
@@ -6816,6 +6821,7 @@ model PurchaseInvoice {
   @@index([tenant_id, legal_entity_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
+  @@index([number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_number_search_trgm_idx")
   @@map("purchase_invoices")
 }
 
@@ -6963,6 +6969,7 @@ model PurchaseInvoiceLine {
 
   @@index([tenant_id])
   @@index([tenant_id, purchase_order_item_id])
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoice_lines_description_trgm_idx")
   @@map("purchase_invoice_lines")
 }
 
