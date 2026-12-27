@@ -124,6 +124,8 @@ export type VehicleStockAgeBucket = Exclude<VehicleStockAgeReportRow['age_bucket
 export type VehicleStockAgeReportFilters = {
   inventory_role?: string
   stock_status?: string
+  /** Stichtag (`YYYY-MM-DD`); omitted = today. */
+  asOf?: string
   bucket?: VehicleStockAgeBucket
   /** Site UUID or ALL; omitted = active site. */
   siteId?: string
@@ -162,8 +164,9 @@ function reportQuery(filters: Record<string, string | number | undefined>): stri
   return params.toString()
 }
 
-export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters = {}, options: CardRequestOptions = {}) {
+export function useVehicleStockAgeReport(filters: VehicleStockAgeReportFilters = {}, { enabled = true, ...options }: CardRequestOptions & { enabled?: boolean } = {}) {
   return useQuery<VehicleStockAgeReportResponse>({
+    enabled,
     queryKey: vehicleStockKeys.stockAgeReport(filters),
     queryFn: async ({ signal }) => {
       const query = reportQuery(filters)
@@ -368,6 +371,8 @@ export type VehicleStockDetail = VehicleStockRow & {
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date?: string | null
+  /** AUT-3604: §57a state computed from the vehicle's inspection records (stock detail only). */
+  pickerl_due?: { due_month: string | null; status: string }
   co2_wltp_g_km?: number | null
   co2_nedc_g_km?: number | null
   typenschein_no?: string | null
@@ -422,6 +427,7 @@ export type VehiclePurchase = {
   key_number: string | null
   registration_certificate_no: string | null
   first_registration_date: string | null
+  pickerl_valid_until?: string | null
   fuel_type: string | null
   power_kw: number | null
   /** Absent without `vehicle_stock.cost.read` once the purchase is no longer a draft. */
@@ -615,6 +621,7 @@ export type CreateVehiclePurchaseInput = {
   key_number?: string
   registration_certificate_no?: string
   first_registration_date?: string
+  pickerl_valid_until?: string | null
   fuel_type?: string
   power_kw?: number
   purchase_price: number

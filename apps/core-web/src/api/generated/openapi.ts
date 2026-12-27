@@ -28834,6 +28834,8 @@ export interface components {
             registration_certificate_no?: string;
             /** Format: date */
             first_registration_date?: string;
+            /** @description AUT-3604: §57a sticker month as YYYY-MM. */
+            pickerl_valid_until?: string | null;
             fuel_type?: string;
             power_kw?: number;
             purchase_price: number;
@@ -28870,6 +28872,8 @@ export interface components {
             registration_certificate_no?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description AUT-3604: §57a sticker month as YYYY-MM. */
+            pickerl_valid_until?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             purchase_price?: number;
@@ -29874,6 +29878,8 @@ export interface components {
             by_company?: components["schemas"]["VehicleStockAgeCompanyTotalsDto"][];
         };
         VehicleStockAgeReportResponseDto: {
+            /** Format: date */
+            as_of: string;
             data: components["schemas"]["VehicleStockAgeReportRowDto"][];
             meta: components["schemas"]["VehicleStockReportPaginationMetaDto"];
             summary: components["schemas"]["VehicleStockAgeReportSummaryDto"];
@@ -55923,6 +55929,8 @@ export interface operations {
     VehicleStockController_stockAgeReport: {
         parameters: {
             query?: {
+                /** @description Report day (Europe/Vienna), not in the future. Default: today. */
+                asOf?: string;
                 bucket?: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | "over_90" | "missing_date";
                 inventory_role?: "USED" | "NEW" | "DEMO";
                 /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */

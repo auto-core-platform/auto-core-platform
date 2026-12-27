@@ -115,7 +115,7 @@ describe('VehicleStockReportsPage with two companies (AUT-3623)', () => {
     chooseScope('Alle Standorte von Auto Wien GmbH')
 
     expect(screen.getByTestId('reports-site-scope')).toHaveTextContent('Firma: Auto Wien GmbH')
-    expect(vehicleStockApi.useVehicleStockAgeReport).toHaveBeenLastCalledWith(expect.objectContaining({ siteId: 'ALL', legalEntityId: 'a' }))
+    expect(vehicleStockApi.useVehicleStockAgeReport).toHaveBeenLastCalledWith(expect.objectContaining({ siteId: 'ALL', legalEntityId: 'a' }), { enabled: true })
     expect(vehicleStockApi.useVehicleStockMarginReport).toHaveBeenLastCalledWith(expect.objectContaining({ siteId: 'ALL', legalEntityId: 'a' }), expect.anything())
   })
 
@@ -141,7 +141,8 @@ describe('VehicleStockReportsPage with two companies (AUT-3623)', () => {
 
     const csv = await exportedCsv()
     expect(csv).toContain(header)
-    expect(csv.trimEnd().endsWith(';Auto Graz GmbH')).toBe(true)
+    // The age CSV ends with its total row, so the last car is the line before it.
+    expect(csv.trimEnd().split('\n').at(tab === 'age' ? -2 : -1)?.trimEnd()).toMatch(/;Auto Graz GmbH$/)
   })
 
   it('WHEN the language is English THEN the company texts are English', async () => {

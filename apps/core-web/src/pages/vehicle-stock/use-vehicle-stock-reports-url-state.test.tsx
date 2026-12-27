@@ -13,7 +13,7 @@ describe('useVehicleStockReportsUrlState', () => {
   it('reads tab, date range and filters from the URL on first render', () => {
     const { result } = setup('/r?tab=margin&from=2026-10-01&to=2026-12-31&bucket=over_90&inventory_role=USED&stock_status=RESERVED&page=3&sort=cost_basis:desc&q=W-1&seller=e1e1e1e1-0000-4000-8000-000000000001')
     expect(result.current.url.state).toEqual({
-      tab: 'margin', from: '2026-10-01', to: '2026-12-31', bucket: 'over_90', inventoryRole: 'USED', stockStatus: 'RESERVED', page: 3, sort: 'cost_basis:desc', q: 'W-1', seller: 'e1e1e1e1-0000-4000-8000-000000000001',
+      tab: 'margin', from: '2026-10-01', to: '2026-12-31', bucket: 'over_90', inventoryRole: 'USED', stockStatus: 'RESERVED', asOf: '', page: 3, sort: 'cost_basis:desc', q: 'W-1', seller: 'e1e1e1e1-0000-4000-8000-000000000001',
     })
   })
 

@@ -2,6 +2,7 @@ import {
   actorLabel,
   resolveAuditActors,
 } from '../audit/audit-actor.resolver.js';
+import { withStockPickerl } from './vehicle-stock-pickerl.js';
 import {
   BadRequestException,
   ConflictException,
@@ -725,6 +726,7 @@ export class VehicleStockQueryService {
           take: 10,
         },
         arrivalChecks: VEHICLE_LIST_INCLUDE.arrivalChecks,
+        inspection_records: { where: { tenant_id: tenantId } },
       },
     });
     if (!vehicle) {
@@ -784,7 +786,7 @@ export class VehicleStockQueryService {
       const name = customerDisplayName(customer);
       if (name) customerNames.set(customer.id, name);
     }
-    const { arrivalChecks, ...row } = vehicle;
+    const { arrivalChecks, ...row } = withStockPickerl(vehicle, new Date());
     return {
       ...stripVehicleIdentityResolutionState(row),
       ...notDeliverableFlag(arrivalChecks),

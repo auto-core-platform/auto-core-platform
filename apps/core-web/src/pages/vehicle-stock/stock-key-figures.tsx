@@ -5,6 +5,7 @@ import { useVehicleListing } from '@/api/vehicle-listing'
 import { ListingPriceHistory } from '@/features/vehicle-stock/listing/ListingPriceHistory'
 import type { VehicleStockDetail } from '@/api/vehicle-stock'
 import { formatCurrency, formatDate, formatLocalDateInZone } from '@/lib/format'
+import { PickerlFigure } from './VehiclePickerlStatus'
 
 const VIENNA = 'Europe/Vienna'
 const DAY_MS = 86_400_000
@@ -158,6 +159,7 @@ export function StockKeyFigures({ vehicle, vehicleId }: { vehicle: VehicleStockD
         {vehicle.location?.name ?? t('stockDetail.noLocation')}
       </Figure>
       <PlateAndKindFigures vehicle={vehicle} />
+      <PickerlFigure due={vehicle.pickerl_due} />
     </KeyFiguresSection>
   )
 }
