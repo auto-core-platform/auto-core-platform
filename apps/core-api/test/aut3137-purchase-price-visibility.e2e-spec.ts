@@ -30,6 +30,8 @@ describe('Parts purchase price visibility (AUT-3137 e2e)', () => {
   let binId: string;
   let countId: string;
   let orderId: string;
+  let customerId: string;
+  let vendorId: string;
 
   const COST_KEYS =
     /"(cost_price|vendor_costs|cost_basis|extended_value|unitCost|unitCostSource)"/;
@@ -149,6 +151,20 @@ describe('Parts purchase price visibility (AUT-3137 e2e)', () => {
       ],
     }).expect(201);
     orderId = order.body.id as string;
+    customerId = customer.id;
+    const vendor = await db.vendor.create({
+      data: { tenant_id: tenantId, name: 'Teile Nord' },
+    });
+    vendorId = vendor.id;
+    await db.vendorArticle.create({
+      data: {
+        tenant_id: tenantId,
+        vendor_id: vendorId,
+        catalog_item_id: itemId,
+        vendor_article_no: 'TN-3137',
+        last_cost: 29.9,
+      },
+    });
     sales = await member('SALES', siteId);
     accounting = await member('ACCOUNTING', siteId);
   });
@@ -215,6 +231,114 @@ describe('Parts purchase price visibility (AUT-3137 e2e)', () => {
         items: [{ type: 'LABOR', internalCostRate: 40 }],
       })
       .expect(403);
+  });
+
+  it('WHEN a sales member without the Teiledienst function orders a part THEN the supplier price is on the order line', async () => {
+    const created = await post(
+      '/api/purchase-orders',
+      { vendorId, items: [] },
+      sales,
+    ).expect(201);
+    const purchaseOrderId = created.body.id as string;
+
+    // The source of the quick entry on the order page.
+    const costs = await get(
+      `/api/purchase-order-part-costs?itemIds=${itemId}`,
+      sales,
+    ).expect(200);
+    expect(costs.body).toEqual([
+      {
+        catalogItemId: itemId,
+        cost_price: 33.5,
+        vendor_costs: [{ vendor_id: vendorId, last_cost: 29.9 }],
+      },
+    ]);
+    const unitCost = costs.body[0].vendor_costs[0].last_cost as number;
+    await post(
+      `/api/purchase-orders/${purchaseOrderId}/items`,
+      { items: [{ catalogItemId: itemId, quantity: 2, unitCost }] },
+      sales,
+    ).expect(201);
+
+    const ordered = await get(
+      `/api/purchase-orders/${purchaseOrderId}`,
+      sales,
+    ).expect(200);
+    expect(Number(ordered.body.items[0].unit_cost)).toBe(29.9);
+
+    // The source of the supplier bill entry.
+    const billing = await get(
+      `/api/purchase-invoice-part-costs?itemIds=${itemId}`,
+      sales,
+    ).expect(200);
+    expect(billing.body[0].cost_price).toBe(33.5);
+  });
+
+  it('WHEN a sales member reads the parts demand THEN it still carries the unit cost', async () => {
+    const db = createTenantAwarePrisma(prisma, tenantId);
+    const vehicle = await db.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2019,
+        vin: `VIN-3137-${tenantId}`,
+        customer_id: customerId,
+      },
+    });
+    const workshopOrder = await post('/api/workshop/orders', {
+      customerId,
+      vehicleId: vehicle.id,
+      odometer: 1000,
+      fuelLevel: 50,
+    }).expect(201);
+    const workshopOrderId = workshopOrder.body.id as string;
+    const task = await post(`/api/workshop/orders/${workshopOrderId}/tasks`, {
+      title: 'Oil service',
+    }).expect(201);
+    await request(app.getHttpServer())
+      .patch(
+        `/api/workshop/orders/${workshopOrderId}/tasks/${task.body.id}/line-items`,
+      )
+      .set('Authorization', owner)
+      .send({
+        expectedLineItemsVersion: 0,
+        items: [
+          {
+            type: 'PART',
+            itemNo: 'OF-3137',
+            description: 'Oil filter',
+            qty: 20,
+            unitPrice: 74.9,
+            catalogItemId: itemId,
+          },
+        ],
+      })
+      .expect(200);
+
+    const demand = await get(
+      `/api/parts-requisitions/shortages?workshopOrderId=${workshopOrderId}`,
+      sales,
+    ).expect(200);
+    expect(Number(demand.body.data[0].suggestedUnitCost)).toBe(33.5);
+  });
+
+  it('WHEN a mechanic login asks for part costs THEN the answer is 403', async () => {
+    const tenant = await prisma.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+    });
+    const tech = await createMemberBearer(
+      prisma,
+      app.get(AuthService),
+      { tenantId, tenantName: tenant.name } as never,
+      'TECH',
+    );
+    for (const url of [
+      `/api/purchase-order-part-costs?itemIds=${itemId}`,
+      `/api/purchase-invoice-part-costs?itemIds=${itemId}`,
+    ]) {
+      await get(url, tech).expect(403);
+    }
   });
 
   it('WHEN the sales member has the Teiledienst function THEN the prices show, and a function in another tenant does not count', async () => {

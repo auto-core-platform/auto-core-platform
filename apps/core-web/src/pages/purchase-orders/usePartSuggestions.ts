@@ -1,4 +1,5 @@
 import { useInventory } from "@/api/inventory";
+import { usePartsWithCosts } from "@/api/purchase-part-costs";
 import type { InventoryItem } from "./usePurchaseOrderQuickAdd";
 
 const SUGGESTION_PAGE_SIZE = 20;
@@ -24,15 +25,19 @@ export function usePartSuggestions(search: string, vendorId: string | undefined,
     { search, pageSize: OTHER_BRAND_PAGE_SIZE, notVendorId: vendorId },
     { enabled: enabled && restricted },
   );
-  const otherBrandSuggestions: OtherBrandSuggestion[] = ((restricted ? otherInventory?.data : undefined) ?? []).map(
-    (item: InventoryItem) => ({
-      item,
-      vendorNames: (item.brand_vendors ?? []).map((vendor) => vendor.name),
-    }),
-  );
+  const own = (inventory?.data ?? []) as InventoryItem[];
+  const other = ((restricted ? otherInventory?.data : undefined) ?? []) as InventoryItem[];
+  // One price request for both groups.
+  const { parts } = usePartsWithCosts("order", [...own, ...other]);
+  const ownIds = new Set(own.map((item) => item.id));
 
   return {
-    filteredInventory: (inventory?.data ?? []) as InventoryItem[],
-    otherBrandSuggestions,
+    filteredInventory: parts.filter((item) => ownIds.has(item.id)),
+    otherBrandSuggestions: parts
+      .filter((item) => !ownIds.has(item.id))
+      .map((item): OtherBrandSuggestion => ({
+        item,
+        vendorNames: (item.brand_vendors ?? []).map((vendor) => vendor.name),
+      })),
   };
 }

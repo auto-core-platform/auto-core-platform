@@ -7,6 +7,7 @@ import { generateId } from '@/lib/id'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useInventory } from '@/api/inventory'
+import { usePartsWithCosts } from '@/api/purchase-part-costs'
 import type { CreatePurchaseInvoiceDto, InventoryItem, PurchaseInvoice } from '@/api/types'
 import {
   useCreatePurchaseInvoice,
@@ -329,6 +330,8 @@ export function getFreeTextCandidate(params: {
   return text === params.debouncedSearchQuery ? text : null
 }
 
+const NO_PARTS: InventoryItem[] = []
+
 export function usePurchaseBillQuickEntry() {
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
@@ -588,9 +591,13 @@ export function usePurchaseBillVendorData(
     { enabled: shouldSearchInventory },
   )
 
+  const { parts: hits, isLoading: isCostLoading } = usePartsWithCosts(
+    'invoice',
+    (shouldSearchInventory ? inventoryResponse?.data : undefined) ?? NO_PARTS,
+  )
   const { vendorBrandItems: filteredInventory, otherItems: otherInventory } = useMemo(
-    () => splitInventoryByBrand(shouldSearchInventory ? inventoryResponse?.data ?? [] : [], vendorBrandNames),
-    [inventoryResponse?.data, shouldSearchInventory, vendorBrandNames],
+    () => splitInventoryByBrand(hits, vendorBrandNames),
+    [hits, vendorBrandNames],
   )
 
   return {
@@ -599,7 +606,7 @@ export function usePurchaseBillVendorData(
     ...receipts,
     filteredInventory,
     otherInventory,
-    isInventoryFetching: shouldSearchInventory && isInventoryFetching,
+    isInventoryFetching: shouldSearchInventory && (isInventoryFetching || isCostLoading),
   }
 }
 

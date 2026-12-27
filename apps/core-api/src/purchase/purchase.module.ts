@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PurchaseController } from './purchase.controller.js';
+import { PurchasePartCostController } from './purchase-part-cost.controller.js';
+import { PurchasePartCostService } from './purchase-part-cost.service.js';
 import { SalesPickModule } from '../sales/sales-order/sales-pick.module.js';
 import { PurchaseService } from './purchase.service.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
@@ -57,6 +59,7 @@ import { PartCancellationService } from './part-cancellation/part-cancellation.s
   controllers: [
     DirectReceiptController,
     PurchaseController,
+    PurchasePartCostController,
     PurchaseReplacementController,
     PurchaseInvoiceController,
     VendorUnbilledController,
@@ -67,6 +70,7 @@ import { PartCancellationService } from './part-cancellation/part-cancellation.s
   ],
   providers: [
     PurchaseService,
+    PurchasePartCostService,
     PurchaseOrderDispatchService,
     PurchaseReceiptService,
     DirectReceiptService,
