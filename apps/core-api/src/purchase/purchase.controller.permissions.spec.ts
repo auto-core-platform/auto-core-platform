@@ -23,6 +23,10 @@ const HANDLERS = {
   markAsSent: { method: 'POST', path: '/api/purchase-orders/p1/mark-as-sent' },
   cancel: { method: 'POST', path: '/api/purchase-orders/p1/cancel' },
   send: { method: 'POST', path: '/api/purchase-orders/p1/send' },
+  supplierInformed: {
+    method: 'POST',
+    path: '/api/purchase-orders/p1/supplier-informed',
+  },
   getPdf: { method: 'GET', path: '/api/purchase-orders/p1/pdf' },
   cappedCount: { method: 'GET', path: '/api/purchase-orders/capped-count' },
   findAll: { method: 'GET', path: '/api/purchase-orders' },

@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { summarizeInvoiceDiscount } from './invoice-discount-summary.js';
 import { presentPassThrough } from './invoice-pass-through.js';
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
@@ -41,7 +42,10 @@ function printedPrice(
 }
 
 export type InvoiceRenderOptions = {
-  /** AUT-4354: prints price and discount even if hidden. A hybrid e-invoice PDF must match its XML. */
+  /**
+   * A hybrid e-invoice PDF must match its XML: price and discount are printed even if hidden (AUT-4354), and the
+   * line totals include the invoice discount, as the XML lines do (AUT-3334).
+   */
   showDiscount?: boolean;
 };
 
@@ -56,6 +60,9 @@ export function toRenderableInvoiceSnapshot(
   }
 
   const localeFields = readDocumentSnapshotLocaleFields(snapshot);
+  const discount = showDiscount
+    ? undefined
+    : summarizeInvoiceDiscount(snapshot.items);
 
   return {
     id: invoiceId,
@@ -68,6 +75,7 @@ export function toRenderableInvoiceSnapshot(
     ...(snapshot.rounding_amount
       ? { rounding_amount: snapshot.rounding_amount }
       : {}),
+    ...(discount ? { invoice_discount: discount } : {}),
     notes: snapshot.notes,
     tax_mode: snapshot.tax_mode,
     ...(snapshot.in_kind_offset
@@ -87,20 +95,28 @@ export function toRenderableInvoiceSnapshot(
       : {}),
     ...pickDocumentReferences(snapshot),
     vehicle: snapshot.vehicle,
-    items: snapshot.items.map((item) => ({
-      description: descriptionWithTaxReason(item.description, item.tax_reason),
-      quantity: item.quantity,
-      ...printedPrice(
-        item,
-        !showDiscount && snapshot.hide_parts_discount === true,
-      ),
-      tax_rate: item.tax_rate,
-      line_total: item.net,
-      revenue_group_name: item.revenue_group_name,
-      ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
-      ...pickLineReferences(item),
-      ...(item.nova_details ? { nova_details: item.nova_details } : {}),
-    })),
+    items: snapshot.items.map((item) => {
+      const net = discount
+        ? (item.net_before_invoice_discount ?? item.net)
+        : item.net;
+      return {
+        description: descriptionWithTaxReason(
+          item.description,
+          item.tax_reason,
+        ),
+        quantity: item.quantity,
+        ...printedPrice(
+          { ...item, net },
+          !showDiscount && snapshot.hide_parts_discount === true,
+        ),
+        tax_rate: item.tax_rate,
+        line_total: net,
+        revenue_group_name: item.revenue_group_name,
+        ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
+        ...pickLineReferences(item),
+        ...(item.nova_details ? { nova_details: item.nova_details } : {}),
+      };
+    }),
     snapshot_created_at: snapshot.snapshot_created_at,
     schema_version: 2,
     template_version: snapshot.template_version,

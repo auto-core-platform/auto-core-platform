@@ -32,8 +32,8 @@ const line = (id: string, sku: string) => ({
 })
 const delivery = {
   orders: [
-    { id: 'po-1', order_number: 'PO-2026-0001', items: [line('i1', 'AAA-1')] },
-    { id: 'po-2', order_number: 'PO-2026-0002', items: [line('i2', 'BBB-2'), line('i3', 'CCC-3')] },
+    { id: 'po-1', order_number: 'PO-2026-0001', createdAt: '2026-01-05T09:00:00.000Z', items: [line('i1', 'AAA-1')] },
+    { id: 'po-2', order_number: 'PO-2026-0002', createdAt: '2026-01-07T09:00:00.000Z', items: [line('i2', 'BBB-2'), line('i3', 'CCC-3')] },
   ],
   targets: { warehouses: [], bins: [] },
 }
@@ -114,6 +114,18 @@ describe('AUT-3300: Lieferung einbuchen', () => {
     scan('AAA-1')
     fireEvent.click(confirm())
     expect(sentKeys()[2]).not.toBe(sentKeys()[0])
+  })
+
+  it('WHEN the delivery date is before the newest order with goods THEN the page says so', () => {
+    renderPage()
+    scan('AAA-1')
+    fireEvent.change(screen.getByLabelText(deFinance.purchaseOrders.detail.receiveDialog.receivedOn), {
+      target: { value: '06.01.2026' },
+    })
+    fireEvent.blur(screen.getByLabelText(deFinance.purchaseOrders.detail.receiveDialog.receivedOn))
+    expect(screen.queryByText(/Vor dem Bestelldatum/)).not.toBeInTheDocument()
+    scan('BBB-2')
+    expect(screen.getByText('Vor dem Bestelldatum (07.01.2026)')).toBeInTheDocument()
   })
 
   it('WHEN booking fails THEN the error is shown and the quantities stay', () => {

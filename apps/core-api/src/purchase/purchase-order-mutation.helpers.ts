@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { assertDeliveryDayPlausibleForOrder } from './purchase-order-delivery-date.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import {
@@ -48,6 +49,7 @@ import {
   toPurchaseOrderItemNestedCreateData,
 } from './purchase-order-guards.helpers.js';
 import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
+import { markSupplierOutdated } from './purchase-order-supplier-change.js';
 import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
@@ -284,6 +286,7 @@ export async function executeAddItemsToPurchaseOrder(
       );
     }
     await recordPurchaseCreateAudit(tx, 'PurchaseOrderItem', created);
+    await markSupplierOutdated(tx, tenantId, po);
 
     return syncPurchaseOrderStatusAndFetch(
       tx,
@@ -481,6 +484,7 @@ export async function executeDeleteItemFromPurchaseOrder(
   tenantId: string,
   siteId: string,
   complaintForBilledGoods = false,
+  { supplierAlreadyInformed = false } = {},
 ) {
   await lockPurchaseOrderHeader(tx, tenantId, orderId);
   await lockPurchaseOrderItems(tx, tenantId, [itemId]);
@@ -532,6 +536,9 @@ export async function executeDeleteItemFromPurchaseOrder(
   if (deleteResult.count === 0) {
     throw new NotFoundException('Purchase order item not found');
   }
+  if (!supplierAlreadyInformed) {
+    await markSupplierOutdated(tx, tenantId, po);
+  }
 
   const updated = await syncPurchaseOrderStatusAndFetch(
     tx,
@@ -546,6 +553,26 @@ export async function executeDeleteItemFromPurchaseOrder(
   }
 
   return updated;
+}
+
+/** A save that repeats the stored values tells the supplier nothing new. */
+function changesSupplierLine(
+  item: {
+    quantity: Prisma.Decimal;
+    unit_cost: Prisma.Decimal | null;
+    replaces?: unknown[];
+  },
+  updates: { quantity?: number; unitCost?: number },
+): boolean {
+  // A replacement line is not on the order the supplier got (AUT-4581).
+  if (item.replaces?.length) return false;
+  const differs = (stored: Prisma.Decimal | null, next?: number) =>
+    next !== undefined &&
+    (stored === null || !new Prisma.Decimal(stored).eq(next));
+  return (
+    differs(item.quantity, updates.quantity) ||
+    differs(item.unit_cost, updates.unitCost)
+  );
 }
 
 export async function executeUpdatePurchaseOrderItem(
@@ -642,6 +669,10 @@ export async function executeUpdatePurchaseOrderItem(
       );
     }
     throw new NotFoundException('Purchase order item not found');
+  }
+
+  if (changesSupplierLine(poItem, updates)) {
+    await markSupplierOutdated(tx, tenantId, po);
   }
 
   return syncPurchaseOrderStatusAndFetch(
@@ -751,6 +782,7 @@ export async function executeUpdatePurchaseOrder(
       tenantId,
       existing,
       dto.expectedDeliveryDate,
+      dto.confirmDeliveryDate,
     );
   }
 
@@ -777,11 +809,23 @@ function parseDeliveryDay(value: string): Date {
 async function updateExpectedDeliveryDate(
   prisma: PrismaService,
   tenantId: string,
-  existing: { id: string; site_id: string | null; status: PurchaseOrderStatus },
+  existing: {
+    id: string;
+    site_id: string | null;
+    status: PurchaseOrderStatus;
+    createdAt: Date;
+    expected_delivery_date: Date | null;
+  },
   value: string | null,
+  confirmed: boolean | undefined,
 ) {
   assertPurchaseOrderIsNotCompleted(existing.status);
   const day = value === null ? null : parseDeliveryDay(value);
+  const isUnchanged =
+    day?.getTime() === existing.expected_delivery_date?.getTime();
+  if (value !== null && !confirmed && !isUnchanged) {
+    await assertDeliveryDayPlausibleForOrder(prisma, tenantId, existing, value);
+  }
   const result = await prisma.purchaseOrder.updateMany({
     where: {
       id: existing.id,

@@ -23,3 +23,12 @@ export function purchaseInvoiceDueFilter(query: FilterSource): PurchaseInvoiceDu
   const value = query.filters.find((filter) => filter.field === 'due')?.value
   return PURCHASE_INVOICE_DUE_FILTERS.find((due) => due === value)
 }
+
+export const PURCHASE_INVOICE_DOCUMENT_FILTERS = ['missing'] as const
+export type PurchaseInvoiceDocumentFilter = (typeof PURCHASE_INVOICE_DOCUMENT_FILTERS)[number]
+
+/** "Ohne Beleg" filter (`filter_document`): bills without an original document; any other value is ignored. */
+export function purchaseInvoiceDocumentFilter(query: FilterSource): PurchaseInvoiceDocumentFilter | undefined {
+  const value = query.filters.find((filter) => filter.field === 'document')?.value
+  return PURCHASE_INVOICE_DOCUMENT_FILTERS.find((document) => document === value)
+}

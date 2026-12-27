@@ -2,6 +2,11 @@ import type { DeliveryTargets, PurchaseOrderItem } from "@/api/types";
 import { openRemainder } from "./ReceiveQuantityInput";
 import type { ReceiveQuantities } from "./receive-quantities";
 
+/** Something arrived and nothing is open: only a surplus delivery can still be booked on it (AUT-3292). */
+export function isFullLine(item: PurchaseOrderItem): boolean {
+  return item.quantity_received > 0 && openRemainder(item) <= 0;
+}
+
 /** Part numbers without separators: "04E-115 561" is "04E115561". */
 export function normalizeCode(code: string): string {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, "");

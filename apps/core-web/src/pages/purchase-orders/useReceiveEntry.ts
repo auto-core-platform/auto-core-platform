@@ -2,7 +2,6 @@ import { useDeferredValue, useState } from "react";
 import type { PurchaseOrderItem } from "@/api/types";
 import { formatQuantityInput } from "@/lib/format";
 import type { OverDeliveryDecision } from "./ReceiveOverDelivery";
-import { openRemainder } from "./ReceiveQuantityInput";
 import {
   lineQuantityName,
   readReceiveQuantities,
@@ -39,7 +38,7 @@ export function useReceiveEntry(items: PurchaseOrderItem[]) {
     if (matches.length === 0) {
       if (!code.trim()) return;
       // A typed search that shows lines keeps its filter; else every line shows again.
-      if (!items.some((item) => openRemainder(item) > 0 && matchesQuery(item, code))) setQuery("");
+      if (!items.some((item) => matchesQuery(item, code))) setQuery("");
       setFeedback({ kind: "unknown", code: code.trim() });
       return;
     }

@@ -329,6 +329,34 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
       },
     );
 
+    it('AUT-3292: takes a surplus on a completed order by ACCEPT only, never on a cancelled one', async () => {
+      const poResponse = await createPurchaseOrder([
+        { catalogItemId, quantity: 5, unitCost: 10 },
+      ]);
+      const itemId = poItemIdFor(poResponse, catalogItemId);
+      const receive = (quantity: number, overDelivery?: 'ACCEPT') =>
+        request(app.getHttpServer())
+          .post(`/api/purchase-orders/${poResponse.body.id}/receive`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ items: [{ itemId, quantity, overDelivery }] });
+      await receive(5).expect(201);
+
+      await receive(2).expect(400);
+      const surplus = await receive(2, 'ACCEPT').expect(201);
+      expect(surplus.body.status).toBe('COMPLETED');
+      const item = await prisma.purchaseOrderItem.findFirstOrThrow({
+        where: { id: itemId },
+      });
+      expect(Number(item.quantity_received)).toBe(7);
+      expect(Number(item.quantity_over_accepted)).toBe(2);
+
+      await prisma.purchaseOrder.updateMany({
+        where: { id: poResponse.body.id },
+        data: { status: 'CANCELLED' },
+      });
+      await receive(1, 'ACCEPT').expect(409);
+    });
+
     it('should rollback transaction on ledger failure', async () => {
       // This test verifies that if ledger transaction fails,
       // the PO item updates are rolled back

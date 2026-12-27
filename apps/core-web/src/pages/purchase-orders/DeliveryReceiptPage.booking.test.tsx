@@ -20,7 +20,7 @@ vi.mock('@/api/client', () => ({
     if (url.endsWith('/vendors')) return json([{ id: 'v1', name: 'Nordstern', openOrders: 1 }])
     const item = { id: 'i1', catalog_item_id: 'c1', catalog_item: { sku: 'AAA-1', name: 'Teil' }, quantity: 1, quantity_received: 0, unit_cost: '1.00' }
     return json({
-      orders: server.booked ? [] : [{ id: 'po-1', order_number: 'PO-2026-0001', items: [item] }],
+      orders: server.booked ? [] : [{ id: 'po-1', order_number: 'PO-2026-0001', createdAt: '2026-01-05T09:00:00.000Z', items: [item] }],
       targets: { warehouses: [], bins: [] },
     })
   }),

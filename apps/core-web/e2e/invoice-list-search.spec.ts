@@ -6,7 +6,8 @@ import { mockCursorList } from './utils/cursor-list-mock';
 
 /**
  * AUT-1590: the invoice search also finds plate, origin order number and gross amount.
- * The customer sort uses the unpaged list, so the browser filters the mocked rows; the cursor request carries the term.
+ * The API searches, for the unpaged list (customer sort) and the cursor list alike (AUT-3331); the matching itself is
+ * covered by `apps/core-api/test/invoice-list-search.e2e-spec.ts`. The mock answers each term as the API does.
  */
 const customer = { id: 'cust-1', type: 'COMPANY', company_name: 'Moser Gerhard', first_name: 'Gerhard', last_name: 'Moser' };
 const baseRow = {
@@ -24,6 +25,15 @@ const invoiceRows = [
   { ...baseRow, id: 'inv-7', invoice_number: 'RE-2026-0007', total_gross: '1068.00', workshop_order: { order_number: 'WO-2026-0006' }, vehicle: null },
   { ...baseRow, id: 'inv-8', invoice_number: 'RE-2026-0008', total_gross: '55.00' },
 ];
+
+const API_MATCHES: Record<string, string[]> = {
+  w12345ab: ['inv-6'],
+  'W-12345AB': ['inv-6'],
+  'SO-2026-6': ['inv-6'],
+  'WO-2026-0006': ['inv-7'],
+  '1.068,00': ['inv-7'],
+  'XY-99999ZZ': [],
+};
 
 /** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
 function watchForErrors(page: Page) {
@@ -45,12 +55,24 @@ async function mockShellRequests(page: Page) {
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
   }
+  // An empty result asks for "Meinten Sie"; there is no similar customer here.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+    route.fulfill({ contentType: 'application/x-ndjson', body: '' }),
+  );
 }
 
 async function openSearch(page: Page, search: string) {
   const problems = watchForErrors(page);
   await mockShellRequests(page);
-  await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows, unpaged: 'array' });
+  await mockCursorList(page, {
+    path: '/api/sales/invoices',
+    rows: invoiceRows,
+    unpaged: 'array',
+    filterRows: (rows, params) => {
+      const term = params.get('search');
+      return term === null ? rows : rows.filter((row) => API_MATCHES[term]?.includes(row.id));
+    },
+  });
   await new AutoCorePage(page, DE_SALES.invoices.list.newInvoice).navigate(
     `/sales/invoices?sortField=customer&sortDirection=asc&search=${encodeURIComponent(search)}`,
   );

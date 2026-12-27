@@ -118,6 +118,48 @@ export async function completeNoticesForOrder(
   return closed;
 }
 
+/** The notices planned on an order, kept by the mechanic completion so that its undo can restore them. */
+export async function plannedNoticeIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<string[]> {
+  const planned = await plannedNotices(tx, tenantId, orderId);
+  return planned.map((notice) => notice.id);
+}
+
+/** AUT-3209: the order is open again, so the notices its completion closed or released are planned again. */
+export async function reopenNoticesAfterCompletionUndo(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  noticeIds: string[],
+): Promise<void> {
+  if (noticeIds.length === 0) return;
+  const notices = await tx.vehicleNotice.findMany({
+    where: { tenant_id: tenantId, id: { in: noticeIds } },
+  });
+  const data = {
+    status: VehicleNoticeStatus.OPEN,
+    resolved_at: null,
+    resolved_by_user_id: null,
+    resolved_workshop_order_id: orderId,
+  };
+  for (const before of notices) {
+    await tx.vehicleNotice.updateMany({
+      where: { id: before.id, tenant_id: tenantId },
+      data,
+    });
+    await writeNoticeAudit(tx, {
+      tenantId,
+      noticeId: before.id,
+      action: AuditLogAction.UPDATE,
+      before,
+      after: { ...before, ...data },
+    });
+  }
+}
+
 /** Releases the notices planned by a campaign task that is being deleted, so they can be planned again. */
 export async function releaseNoticesForDeletedTask(
   tx: Prisma.TransactionClient,

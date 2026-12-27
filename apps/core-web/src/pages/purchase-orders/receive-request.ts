@@ -3,7 +3,7 @@ import type { DeliveryTargets, PurchaseOrderItem } from "@/api/types";
 import { receiveTargetOf } from "./JobReservationLink";
 import { overDeliveryExcess, type OverDeliveryDecision } from "./ReceiveOverDelivery";
 import type { useReceivePrices } from "./receive-prices";
-import { targetBinOf } from "./receive-scan";
+import { isFullLine, targetBinOf } from "./receive-scan";
 import type { ReceiveQuantities } from "./receive-quantities";
 
 interface ReceiveInput {
@@ -24,8 +24,9 @@ export function receiptLines(
     .map((item) => {
       const quantity = quantities[item.id];
       const decision = overDeliveryExcess(item, quantity) > 0 ? decisions[item.id] : undefined;
-      const locationId =
-        receiveTargetOf(item).kind === "stock" ? targetBinOf(item, targets, warehouseId)?.locationId : undefined;
+      // A surplus on a full line is plain stock, whatever job the line was bought for.
+      const toStock = isFullLine(item) || receiveTargetOf(item).kind === "stock";
+      const locationId = toStock ? targetBinOf(item, targets, warehouseId)?.locationId : undefined;
       return {
         itemId: item.id,
         quantity,

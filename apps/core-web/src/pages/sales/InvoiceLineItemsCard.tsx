@@ -191,8 +191,47 @@ function InvoiceBalanceTotals({ invoice }: { invoice: Invoice }) {
   )
 }
 
-function InvoiceTaxBreakdownSection({ taxBreakdown }: { taxBreakdown: NonNullable<Invoice['tax_breakdown']> }) {
+/** AUT-3334: subtotal and invoice discount above the VAT table, as on the PDF. */
+function InvoiceDiscountRows({ discount }: { discount: Invoice['invoice_discount'] }) {
   const { t } = useTranslation('sales')
+  if (!discount) return null
+  return (
+    <div className="space-y-2 border-b pb-2">
+      <div className="flex justify-between gap-4">
+        <span className="text-muted-foreground">{t('invoices.detail.totals.subtotal')}</span>
+        <span className="tabular-nums shrink-0">{formatCurrency(toNumber(discount.subtotal))}</span>
+      </div>
+      <div className="flex justify-between gap-4">
+        <span className="text-muted-foreground">{t('invoices.detail.totals.invoiceDiscount')}</span>
+        <span className="tabular-nums shrink-0">{formatCurrency(-toNumber(discount.amount))}</span>
+      </div>
+    </div>
+  )
+}
+
+function InvoiceTaxBreakdownSection({
+  taxBreakdown,
+  discount,
+}: {
+  taxBreakdown: NonNullable<Invoice['tax_breakdown']>
+  discount: Invoice['invoice_discount']
+}) {
+  const { t } = useTranslation('sales')
+  // With more than one rate, each VAT row names its share of the invoice discount.
+  const shares = discount && discount.rates.length > 1 ? discount.rates : []
+  const label = (bucket: NonNullable<Invoice['tax_breakdown']>[number]) => {
+    const values = {
+      rate: formatNumber(toNumber(bucket.rate)),
+      net: formatCurrency(toNumber(bucket.net)),
+    }
+    const share = shares.find((entry) => toNumber(entry.rate) === toNumber(bucket.rate))
+    return share
+      ? t('invoices.detail.totals.taxRateRowDiscounted', {
+          ...values,
+          discount: formatCurrency(-toNumber(share.amount)),
+        })
+      : t('invoices.detail.totals.taxRateRow', values)
+  }
   if (taxBreakdown.length === 0) return null
 
   return (
@@ -202,12 +241,7 @@ function InvoiceTaxBreakdownSection({ taxBreakdown }: { taxBreakdown: NonNullabl
       </div>
       {taxBreakdown.map((bucket) => (
         <div key={bucket.rate} className="flex justify-between gap-4">
-          <span className="text-muted-foreground">
-            {t('invoices.detail.totals.taxRateRow', {
-              rate: formatNumber(toNumber(bucket.rate)),
-              net: formatCurrency(toNumber(bucket.net)),
-            })}
-          </span>
+          <span className="text-muted-foreground">{label(bucket)}</span>
           <span className="tabular-nums shrink-0">{formatCurrency(toNumber(bucket.tax))}</span>
         </div>
       ))}
@@ -261,7 +295,8 @@ function InvoiceTotals({ invoice, totalSavings }: { invoice: Invoice; totalSavin
 
   return (
     <>
-      <InvoiceTaxBreakdownSection taxBreakdown={invoice.tax_breakdown ?? []} />
+      <InvoiceDiscountRows discount={invoice.invoice_discount} />
+      <InvoiceTaxBreakdownSection taxBreakdown={invoice.tax_breakdown ?? []} discount={invoice.invoice_discount} />
       <div className="flex justify-between">
         <span className="text-muted-foreground">{t('invoices.detail.totals.net')}</span>
         <span>{formatCurrency(Number(invoice.total_net) - Number(invoice.pass_through_total ?? 0) - Number(invoice.nova_total ?? 0))}</span>

@@ -253,7 +253,7 @@
       ]
     },
     "AT_RECIPIENT_UID_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "AUDIO_EMPTY": {
@@ -822,6 +822,10 @@
       "params": []
     },
     "CASH_REFUND_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "CASH_REGISTER_CLOSINGS_NOT_TRANSFERRED": {
       "public": true,
       "params": []
     },
@@ -4338,6 +4342,18 @@
         "parts"
       ]
     },
+    "MECHANIC_UNDO_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_UNDO_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "MECHANIC_UNDO_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
     "MESSAGE_INCOMPLETE": {
       "public": false,
       "params": []
@@ -4728,6 +4744,13 @@
       "public": false,
       "params": []
     },
+    "PAYMENT_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "paymentWarnings"
+      ]
+    },
     "PAYMENT_JOURNAL_TOO_LARGE": {
       "public": true,
       "params": []
@@ -4983,6 +5006,14 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DELIVERY_BEFORE_ORDER_DATE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DELIVERY_TOO_FAR_AHEAD": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_LOCKED": {
       "public": true,
       "params": []
@@ -5194,6 +5225,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_NOTHING_TO_REPORT": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_NOT_FOUND": {
       "public": true,
       "params": []
@@ -5219,6 +5254,10 @@
       ]
     },
     "PURCHASE_ORDER_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_ORDER_RESEND_NOT_ALLOWED": {
       "public": true,
       "params": []
     },
@@ -5294,10 +5333,6 @@
     },
     "PURCHASE_RATED_LINE_NOT_EXPORTABLE": {
       "public": false,
-      "params": []
-    },
-    "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
-      "public": true,
       "params": []
     },
     "PURCHASE_RECEIPT_ALREADY_REVERSED": {
@@ -5986,6 +6021,20 @@
       "public": true,
       "params": []
     },
+    "SETTLEMENT_RECEIPT_DATE_IN_FUTURE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
+    "SETTLEMENT_RECEIPT_NUMBER_REQUIRED": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "SHORTAGE_ALREADY_ORDERED": {
       "public": true,
       "params": [
@@ -6475,7 +6524,10 @@
     },
     "TRANSFER_DATE_IN_FUTURE": {
       "public": true,
-      "params": []
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
     },
     "TRANSFER_PAYMENT_NOT_REVERSIBLE": {
       "public": true,

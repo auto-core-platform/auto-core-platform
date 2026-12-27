@@ -200,8 +200,8 @@ test("WHEN the API refuses the accepted over-delivery THEN the German error is s
     await json(
       {
         statusCode: 409,
-        code: "PURCHASE_RECEIPT_ACCEPT_RESERVED",
-        message: "Cannot raise the quantity of a purchase order item linked to a parts reservation.",
+        code: "PURCHASE_ORDER_NOT_RECEIVABLE",
+        message: "Purchase order cannot receive items in its current status.",
       },
       409,
     )(route);
@@ -211,7 +211,7 @@ test("WHEN the API refuses the accepted over-delivery THEN the German error is s
   await ctx.dialog.getByRole("radio", { name: overDelivery.accept }).click();
   await ctx.dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt }).click();
 
-  await expect(page.getByText(deErrorCode("PURCHASE_RECEIPT_ACCEPT_RESERVED"))).toBeVisible();
+  await expect(page.getByText(deErrorCode("PURCHASE_ORDER_NOT_RECEIVABLE"))).toBeVisible();
   await expect(ctx.dialog).toBeVisible();
   await testInfo.attach("over-delivery-accept-refused-de-1280", {
     body: await page.screenshot(),

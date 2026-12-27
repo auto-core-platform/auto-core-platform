@@ -94,6 +94,14 @@ export class InvoiceItemResponseDto {
   })
   net_amount?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    example: '144.50',
+    description:
+      'Line net after the line discount only (AUT-3334); set where the invoice discount reduced the line.',
+  })
+  net_before_invoice_discount?: string;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   revenue_group_name?: string | null;
 
@@ -139,6 +147,25 @@ export class InvoiceSiteRefDto {
   name!: string;
 }
 
+export class InvoiceDiscountShareDto {
+  @ApiProperty({ type: String, example: '20.00' })
+  rate!: string;
+
+  @ApiProperty({ type: String, example: '33.33' })
+  amount!: string;
+}
+
+export class InvoiceDiscountSummaryDto {
+  @ApiProperty({ type: String, example: '521.04' })
+  subtotal!: string;
+
+  @ApiProperty({ type: String, example: '33.34' })
+  amount!: string;
+
+  @ApiProperty({ type: [InvoiceDiscountShareDto] })
+  rates!: InvoiceDiscountShareDto[];
+}
+
 export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   id!: string;
@@ -171,6 +198,15 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'VAT rates a line of this invoice may carry (legal entity country, AUT-1607). Set on the detail response.',
   })
   allowed_tax_rates?: number[];
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '10000.00',
+    description:
+      'Draft of an Austrian seller: above this gross, a business recipient needs a UID to be issued. Set on the detail response.',
+  })
+  recipient_uid_threshold_gross?: string;
 
   @ApiProperty({
     type: String,
@@ -317,6 +353,13 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'Frozen rounding adjustment included in the issued gross total.',
   })
   rounding_amount?: string;
+
+  @ApiPropertyOptional({
+    type: () => InvoiceDiscountSummaryDto,
+    description:
+      'Discount on the whole invoice, shown as its own row (AUT-3334).',
+  })
+  invoice_discount?: InvoiceDiscountSummaryDto;
 
   @ApiPropertyOptional({ type: [InvoiceTaxBucketDto] })
   tax_breakdown?: InvoiceTaxBucketDto[];

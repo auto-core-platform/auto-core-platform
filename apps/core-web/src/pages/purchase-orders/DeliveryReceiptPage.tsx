@@ -20,12 +20,11 @@ import { PHONE_TOUCH_CONTROLS } from "@/lib/touch-targets";
 import { cn } from "@/lib/utils";
 import { MissingCostNotice } from "./MissingCostNotice";
 import { ReceiveDocumentFields, useReceiveDocument } from "./ReceiveDocumentFields";
-import { ReceiveLines } from "./ReceiveGoodsLines";
+import { ReceiveAllButton, ReceiveLines } from "./ReceiveGoodsLines";
 import { OverDeliveryHint, hasUndecidedExcess, overDeliveryExcess } from "./ReceiveOverDelivery";
-import { ReceiveQuantityButton } from "./ReceiveQuantityButton";
 import { ReceiveScanField } from "./ReceiveScanField";
 import { ReceiveWarehouseSelect } from "./ReceiveWarehouseSelect";
-import { allRemaining, hasInvalidQuantity, hasReceiveQuantity, quantityTexts } from "./receive-quantities";
+import { hasInvalidQuantity, hasReceiveQuantity } from "./receive-quantities";
 import { receiptLines, receiveBlockedReason } from "./receive-request";
 import { useReceiveWarehouse } from "./receive-warehouse";
 import { useReceiveEntry } from "./useReceiveEntry";
@@ -52,6 +51,14 @@ function VendorSelect({ vendors, value, onChange }: { vendors: DeliveryVendor[];
       </Select>
     </div>
   );
+}
+
+/** The delivery date hint (AUT-3305) compares with the newest order that gets goods. */
+function newestOrderDate(orders: OpenDelivery["orders"], quantities: Record<string, number>): string {
+  const receiving = orders.filter((order) => order.items.some((item) => (quantities[item.id] ?? 0) > 0));
+  return (receiving.length > 0 ? receiving : orders)
+    .map((order) => order.createdAt)
+    .reduce((newest, createdAt) => (createdAt > newest ? createdAt : newest));
 }
 
 /** Lines of every open order of one supplier, booked together with one delivery note. */
@@ -124,15 +131,7 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
     <div className="space-y-4">
       <ReceiveScanField entry={entry} />
       <ReceiveWarehouseSelect warehouses={warehouses} value={warehouseId} onChange={setWarehouseId} />
-      <div className="flex justify-end">
-        <ReceiveQuantityButton
-          variant="secondary"
-          data-action-exempt="ui-state"
-          onClick={() => entry.setTexts(quantityTexts(allRemaining(items)))}
-        >
-          {t("purchaseOrders.detail.receiveDialog.receiveAll")}
-        </ReceiveQuantityButton>
-      </div>
+      <ReceiveAllButton items={items} onFill={entry.setTexts} />
       <ReceiveLines
         items={entry.visibleItems}
         texts={entry.texts}
@@ -146,12 +145,17 @@ function DeliveryForm({ vendorId, delivery }: { vendorId: string; delivery: Open
         warehouseId={warehouseId}
         orderNumberOf={(itemId) => orderNumbers.get(itemId)}
         scanned={entry.scanned}
+        isRetry={receipt.isRetry}
         onQuantity={entry.setQuantity}
         onDecision={entry.setDecision}
       />
       {hasExcess && !receipt.isRetry && <OverDeliveryHint undecided={undecided} />}
       <MissingCostNotice items={entry.prices.priced()} context="receive" />
-      <ReceiveDocumentFields values={receiveDocument.values} onChange={receiveDocument.setValues} />
+      <ReceiveDocumentFields
+        values={receiveDocument.values}
+        orderedAt={newestOrderDate(delivery.orders, entry.quantities)}
+        onChange={receiveDocument.setValues}
+      />
       <BookedDeliveryNoteWarning booked={receipt.booked} />
       <div className="grid gap-1">
         <SubmitButtonPending

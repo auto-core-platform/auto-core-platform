@@ -392,6 +392,20 @@ export function useCompleteTask() {
   });
 }
 
+export type MechanicUndoAction = components["schemas"]["UndoTaskActionDto"]["action"];
+
+/** AUT-3209: takes back the last start (or switch) or completion of a task. */
+export async function undoMechanicTaskAction(taskId: string, action: MechanicUndoAction): Promise<void> {
+  const response = await fetchMechanicWrite(`/api/mechanic/tasks/${encodeURIComponent(taskId)}/undo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action }),
+  });
+  if (!response.ok) {
+    await throwHttpError(response, i18n.t("workshop:mechanic.taskDetail.lifecycle.toast.undoFailed"));
+  }
+}
+
 /** AUT-4382: the notes on the server now, also written into the cached task. */
 export function useFetchLatestMechanicNotes() {
   const queryClient = useQueryClient();

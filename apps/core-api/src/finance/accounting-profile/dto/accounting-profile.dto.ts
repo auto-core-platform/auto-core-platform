@@ -270,6 +270,12 @@ export class PurchaseCostTypeAccountsDto {
   @IsOptional()
   @IsString()
   @Matches(/^[0-9]{1,9}$/)
+  PACKAGING?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
   RENT?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
