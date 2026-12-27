@@ -185,7 +185,7 @@
     "contactedNo": "Kontaktiert: Nein",
     "contactedOlderThan": "Vor mehr als N Tagen",
     "contactedNoAnswer": "Nicht erreicht",
-    "contactedDeclined": "Abgelehnt",
+    "contactedDeclined": "Kein Interesse",
     "contactedDaysAria": "Tage seit letztem Kontakt",
     "noPhoneConsentHint": "Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen",
     "noConsentBadge": "Keine Einwilligung",
@@ -221,8 +221,6 @@
     "contactDialog": {
       "title": "Kontakt erfassen",
       "channel": "Kanal",
-      "outcome": "Ergebnis",
-      "outcomeNone": "Kein Ergebnis",
       "noConsentReason": "Grund (ohne Telefon-Einwilligung)",
       "noConsentReasonPlaceholder": "Grund auswählen",
       "marketingWithoutConsentWarning": "Achtung: Ein Werbeanruf ohne Einwilligung wird im Audit-Log für Administratoren protokolliert.",
@@ -240,12 +238,6 @@
         "IN_PERSON": "Vor Ort",
         "POST": "Post"
       },
-      "outcomes": {
-        "REACHED": "Erreicht",
-        "NO_ANSWER": "Keine Antwort",
-        "APPOINTMENT_BOOKED": "Termin vereinbart",
-        "DECLINED": "Abgelehnt"
-      },
       "reasons": {
         "CUSTOMER_CALLED": "Kunde hat angerufen / um Rückruf gebeten",
         "ACTIVE_ORDER": "Laufender Auftrag",
@@ -256,7 +248,8 @@
       "followUp": "Wiedervorlage am",
       "followUpTomorrow": "Morgen",
       "followUpWeek": "In 1 Woche",
-      "followUpClear": "Entfernen"
+      "followUpClear": "Entfernen",
+      "noConsentReasonRequired": "Bitte Grund auswählen."
     },
     "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
     "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
@@ -752,7 +745,8 @@
       "loading": "Verlauf wird geladen.",
       "error": "Verlauf konnte nicht geladen werden.",
       "empty": "Noch kein Eintrag."
-    }
+    },
+    "outcomeRequired": "Bitte Ergebnis wählen."
   },
   "customerContact": {
     "noCall": "Nicht anrufen"

@@ -174,8 +174,8 @@ async function attach(testInfo: TestInfo, name: string, page: Page) {
 async function recordAppointmentContact(page: Page) {
   await plannedRow(page).getByRole('button', { name: deVehicles.pickerlDue.recordContact }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('combobox', { name: deVehicles.pickerlDue.contactDialog.outcome }).click()
-  await page.getByRole('option', { name: deVehicles.pickerlDue.contactDialog.outcomes.APPOINTMENT_BOOKED }).click()
+  await dialog.getByRole('combobox', { name: deVehicles.followUp.outcome }).click()
+  await page.getByRole('option', { name: deVehicles.followUp.outcomes.APPOINTMENT_BOOKED }).click()
   await dialog.getByRole('button', { name: 'Speichern' }).click()
 }
 

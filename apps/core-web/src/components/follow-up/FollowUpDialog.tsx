@@ -6,9 +6,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
-  FOLLOW_UP_OUTCOMES,
   useFollowUpHistory,
   useRecordFollowUp,
   type FollowUpOutcome,
@@ -18,7 +16,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { isBeforeDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateTime, formatDateUtcMedium } from '@/lib/format'
 import { FollowUpHistory } from './FollowUpHistory'
-import { useFollowUpLabels } from './follow-up-labels'
+import { FollowUpOutcomeField } from './FollowUpOutcomeField'
+import { useRequiredFields } from './required-fields'
 import { Textarea } from '@/components/ui/textarea'
 
 const NOTE_MAX_LENGTH = 500
@@ -42,7 +41,7 @@ type FollowUpDialogProps = {
  */
 export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
-  const labels = useFollowUpLabels()
+  const required = useRequiredFields()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
   const [note, setNote] = useState('')
   const [followUpOn, setFollowUpOn] = useState('')
@@ -50,11 +49,15 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
   const record = useRecordFollowUp()
   const history = useFollowUpHistory(subjectType, subjectId, open)
   const dayInvalid = isBeforeDateInput(followUpOn, today)
-  const canSubmit = outcome !== '' && !dayInvalid && !record.isPending
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!canSubmit) return
+    if (record.isPending) return
+    const complete = required.check([
+      { id: 'follow-up-outcome', missing: outcome === '' },
+      { id: 'follow-up-on', missing: dayInvalid },
+    ])
+    if (!complete || outcome === '') return
     try {
       await record.mutateAsync({
         subject_type: subjectType,
@@ -79,21 +82,12 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="follow-up-outcome">{t('vehicles:followUp.outcome')}</Label>
-            <Select value={outcome} onValueChange={(value) => setOutcome(value as FollowUpOutcome)}>
-              <SelectTrigger id="follow-up-outcome" className="max-sm:min-h-11">
-                <SelectValue placeholder={t('vehicles:followUp.outcomePlaceholder')} />
-              </SelectTrigger>
-              <SelectContent>
-                {FOLLOW_UP_OUTCOMES.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {labels.outcome(value)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <FollowUpOutcomeField
+            id="follow-up-outcome"
+            value={outcome}
+            onChange={setOutcome}
+            invalid={required.attempted && outcome === ''}
+          />
           <div className="space-y-2">
             <Label htmlFor="follow-up-note">{t('vehicles:followUp.note')}</Label>
             <Textarea
@@ -132,7 +126,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
             <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
               {t('common:actions.cancel')}
             </Button>
-            <Button type="submit" className="max-sm:min-h-11" disabled={!canSubmit}>
+            <Button type="submit" className="max-sm:min-h-11" disabled={record.isPending}>
               {record.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               {record.isPending ? t('common:documentSave.saving') : t('common:actions.save')}
             </Button>

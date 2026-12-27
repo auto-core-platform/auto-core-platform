@@ -19,6 +19,11 @@ const ROW = {
   follow_up_on: null,
 }
 
+async function chooseResult(page: Page) {
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Ergebnis' }).click()
+  await page.getByRole('option', { name: 'Erreicht', exact: true }).click()
+}
+
 /** Mocks the list (honouring `followUp=due` like the API: day <= today) and the contact POST. */
 async function mockPickerl(page: Page, opts: { today: string; postStatus?: number }) {
   const state = { today: opts.today, row: { ...ROW } as Record<string, unknown>, bodies: [] as ContactBody[], followUpParams: [] as Array<string | null> }
@@ -76,6 +81,7 @@ for (const viewport of [
 
       await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
       await expect(page.getByRole('dialog')).toBeVisible()
+      await chooseResult(page)
       await page.getByLabel('Notiz').fill('  Kunde ruft nach dem Urlaub zurück  ')
       await page.getByTestId('pickerl-follow-up-tomorrow').click()
       await expect(page.getByLabel('Wiedervorlage am')).toHaveValue('10.12.2026')
@@ -83,7 +89,7 @@ for (const viewport of [
 
       await page.getByRole('button', { name: 'Speichern' }).click()
       await expect(page.getByRole('dialog')).toBeHidden()
-      expect(state.bodies).toEqual([{ channel: 'PHONE', note: 'Kunde ruft nach dem Urlaub zurück', follow_up_on: '2026-12-10' }])
+      expect(state.bodies).toEqual([{ channel: 'PHONE', outcome: 'REACHED', note: 'Kunde ruft nach dem Urlaub zurück', follow_up_on: '2026-12-10' }])
       await expect(page.getByTestId('pickerl-contact-note').first()).toHaveText('Kunde ruft nach dem Urlaub zurück')
       await expect(page.getByTestId('pickerl-contact-follow-up').first()).toHaveText('Wiedervorlage 10.12.2026')
       // The success toast would cover the card at 375px: wait until it is gone, then bring the row into view.
@@ -116,10 +122,11 @@ for (const viewport of [
         await page.goto('/vehicles/pickerl-due')
         await page.waitForLoadState('networkidle')
         await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+        await chooseResult(page)
         await page.getByLabel('Notiz').fill('   ')
         await page.getByRole('button', { name: 'Speichern' }).click()
         await expect(page.getByRole('dialog')).toBeHidden()
-        expect(state.bodies).toEqual([{ channel: 'PHONE' }])
+        expect(state.bodies).toEqual([{ channel: 'PHONE', outcome: 'REACHED' }])
         await expect(page.getByTestId('pickerl-contact-note')).toHaveCount(0)
         await expect(page.getByTestId('pickerl-contact-follow-up')).toHaveCount(0)
         await testInfo.attach(`pickerl-contact-no-note-no-follow-up-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -133,6 +140,7 @@ for (const viewport of [
         await page.goto('/vehicles/pickerl-due')
         await page.waitForLoadState('networkidle')
         await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+        await chooseResult(page)
         await page.getByTestId('pickerl-follow-up-week').click()
         await page.getByRole('button', { name: 'Speichern' }).click()
         await expect(page.getByText('Das Wiedervorlage-Datum muss ein gültiges Datum ab heute sein.')).toBeVisible()

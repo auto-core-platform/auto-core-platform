@@ -7,6 +7,11 @@ import AxeBuilder from '@axe-core/playwright'
 import { createMockListResponse } from './utils/mock-factories'
 import { clickPickerlRowAction } from './helpers/pickerl-card-action'
 
+async function chooseResult(page: Page, result = 'Erreicht') {
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Ergebnis' }).click()
+  await page.getByRole('option', { name: result, exact: true }).click()
+}
+
 /**
  * Collects console errors, page errors and failed Pickerl list/export responses (status >= 400) of the search flow
  * (AUT-1804). "Failed to load resource" console lines are covered by the response check, scoped to the Pickerl API,
@@ -427,8 +432,8 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     await page.goto('/vehicles/pickerl-due')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.locator('tr', { hasText: 'W-NA-1' }).getByText('Keine Antwort')).toBeVisible()
-    await expect(page.locator('tr', { hasText: 'W-DC-1' }).getByText('Abgelehnt')).toBeVisible()
+    await expect(page.locator('tr', { hasText: 'W-NA-1' }).getByText('Nicht erreicht')).toBeVisible()
+    await expect(page.locator('tr', { hasText: 'W-DC-1' }).getByText('Kein Interesse')).toBeVisible()
     await expect(page.locator('tr', { hasText: 'W-AB-1' }).getByText('Termin vereinbart')).toBeVisible()
     await testInfo.attach('pickerl-due-outcome-badge-de', {
       body: await page.screenshot(),
@@ -533,6 +538,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     const consentedRow = page.locator('tr', { hasText: 'W-CALL-1' })
     await consentedRow.getByRole('button', { name: 'Kontakt erfassen' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
+    await chooseResult(page)
     await page.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(
@@ -560,6 +566,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     // Scenario 6b: revoke consent on consented row
     await consentedRow.getByRole('button', { name: 'Kontakt erfassen' }).click()
     await page.getByLabel('Kunde widerruft Einwilligung').click()
+    await chooseResult(page)
     await page.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByRole('dialog')).toBeHidden()
     await expect(
@@ -781,10 +788,20 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
     await row.getByRole('button', { name: 'Kontakt erfassen' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
 
-    // Granting replaces the reason requirement: save is blocked without either.
-    await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    // Result and reason are missing: "Speichern" names both and focuses the first one.
+    await page.getByRole('button', { name: 'Speichern' }).click()
+    await expect(page.getByText('Bitte Ergebnis wählen.')).toBeVisible()
+    await expect(page.getByText('Bitte Grund auswählen.')).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Ergebnis' })).toBeFocused()
+    expect(posted).toBeNull()
+    await testInfo.attach('pickerl-contact-missing-fields-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    // Granting replaces the reason requirement.
     await page.getByLabel('Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)').click()
     await expect(page.getByLabel('Grund (ohne Telefon-Einwilligung)')).toHaveCount(0)
+    await chooseResult(page)
     await testInfo.attach('pickerl-contact-grant-consent-dialog-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -834,6 +851,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
     await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
     const checkbox = page.getByLabel('Kunde willigt in Telefon-Erinnerungen ein (Pickerl/Service)')
     await checkbox.click()
+    await chooseResult(page)
     await page.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByText('Verarbeitung eingeschränkt oder Kunde hat widersprochen.')).toBeVisible()
     await expect(page.locator('[data-sonner-toast][data-mounted="true"][data-visible="true"]')).toBeVisible()

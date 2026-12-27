@@ -1,6 +1,8 @@
 import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
+import { RequiredFieldError } from '@/components/follow-up/RequiredFieldError'
 import {
   Select,
   SelectContent,
@@ -12,25 +14,35 @@ import type { RecordPickerlContactInput } from '@/api/vehicles'
 
 type NoConsentReason = NonNullable<RecordPickerlContactInput['no_consent_reason']>
 
+const ERROR_ID = 'pickerl-contact-no-consent-reason-error'
+
 /** Reason for a phone contact without phone consent, with the marketing-call warning. */
 export function NoConsentReasonField({
   value,
   onChange,
+  invalid,
 }: {
   value: NoConsentReason | ''
   onChange: (value: NoConsentReason) => void
+  invalid: boolean
 }) {
   const { t } = useTranslation('vehicles')
   return (
     <div className="space-y-2">
-      <Label htmlFor="pickerl-contact-no-consent-reason">
+      <Label htmlFor="pickerl-contact-no-consent-reason" className={REQUIRED_LABEL_CLASS}>
         {t('pickerlDue.contactDialog.noConsentReason')}
       </Label>
       <Select
         value={value}
         onValueChange={(v) => onChange(v as NoConsentReason)}
       >
-        <SelectTrigger id="pickerl-contact-no-consent-reason" className="max-sm:min-h-11">
+        <SelectTrigger
+          id="pickerl-contact-no-consent-reason"
+          aria-required
+          aria-invalid={invalid}
+          aria-describedby={invalid ? ERROR_ID : undefined}
+          className="max-sm:min-h-11 aria-invalid:border-destructive"
+        >
           <SelectValue
             placeholder={t('pickerlDue.contactDialog.noConsentReasonPlaceholder')}
           />
@@ -47,6 +59,10 @@ export function NoConsentReasonField({
           </SelectItem>
         </SelectContent>
       </Select>
+      <RequiredFieldError
+        id={ERROR_ID}
+        message={invalid ? t('pickerlDue.contactDialog.noConsentReasonRequired') : undefined}
+      />
 
       {value === 'MARKETING_CALL_WITHOUT_CONSENT' && (
         <div

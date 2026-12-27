@@ -35,9 +35,12 @@ const chooseOutcome = async (label: string) => {
 }
 
 describe('FollowUpDialog', () => {
-  it('needs a result before it can be saved and shows the empty history', () => {
+  it('names the missing result, focuses it and saves nothing; shows the empty history', () => {
     renderDialog()
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(deVehicles.followUp.outcomeRequired)
+    expect(screen.getByRole('combobox', { name: deVehicles.followUp.outcome })).toHaveFocus()
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
     expect(screen.getByText(deVehicles.followUp.history.empty)).toBeInTheDocument()
   })
 
@@ -79,7 +82,9 @@ describe('FollowUpDialog', () => {
     await chooseOutcome(deVehicles.followUp.outcomes.REACHED)
     fireEvent.change(screen.getByLabelText(deVehicles.followUp.followUpOn), { target: { value: '2000-01-01' } })
     expect(screen.getByRole('alert')).toHaveTextContent(deVehicles.followUp.followUpOnPast)
-    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    // The date field's own validity blocks the submit, so nothing is sent.
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    expect(mocks.mutateAsync).not.toHaveBeenCalled()
   })
 
   it('lists earlier entries with who and when', () => {
