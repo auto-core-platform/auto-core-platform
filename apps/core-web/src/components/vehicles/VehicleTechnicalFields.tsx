@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import type { VehicleFormValues } from './vehicle-dialog-values'
-import { COLOR_MAX_LENGTH, NATIONAL_CODE_MAX_LENGTH, hasEngine, isPowerKwInput } from './vehicle-technical'
+import { COLOR_MAX_LENGTH, NATIONAL_CODE_MAX_LENGTH, hasEngine } from './vehicle-technical'
 import { VehicleTechnicalSelect } from './VehicleTechnicalSelect'
 
 /** Vehicle type, motor data, colour and national code of the vehicle dialog. A trailer shows no motor fields. */
@@ -54,7 +54,6 @@ export function VehicleTechnicalFields({ control }: { control: Control<VehicleFo
           <FormField
             control={control}
             name="power_kw"
-            rules={{ validate: (value) => isPowerKwInput(value) || t('technical.powerRange') }}
             render={({ field }) => (
               <FormItem>
                 <FormLabel>{t('technical.powerKw')}</FormLabel>

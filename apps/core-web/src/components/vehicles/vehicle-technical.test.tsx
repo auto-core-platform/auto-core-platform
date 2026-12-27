@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fetchWithAuth } from '@/api/client'
 import type { Vehicle } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deCommon from '../../../../../locales/de/common.json'
@@ -11,6 +12,11 @@ import { buildVehicleEdit, buildVehiclePayload } from './vehicle-edit-payload'
 import { powertrainOf } from './vehicle-technical'
 import { VehicleDialog } from './VehicleDialog'
 import { VehicleKindBadges } from './VehicleKindBadges'
+
+vi.mock('@/api/client', () => ({
+  API_BASE_URL: 'http://127.0.0.1:3000',
+  fetchWithAuth: vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: [] }) })),
+}))
 
 registerGermanUiForTests()
 afterEach(cleanup)
@@ -76,6 +82,21 @@ describe('VehicleDialog technical fields (AUT-3639)', () => {
     fireEvent.change(screen.getByLabelText(deVehicles.technical.powerKw), { target: { value: '12,5' } })
     fireEvent.click(screen.getByRole('button', { name: deVehicles.dialog.saveChanges }))
     await waitFor(() => expect(screen.getByText(deVehicles.technical.powerRange)).toBeInTheDocument())
+  })
+})
+
+describe('VehicleDialog invalid power with "Weitere Angaben" closed (AUT-3639)', () => {
+  it.each(['12,5', '110 PS'])('sends nothing for %s, opens the section and shows the range message', async (typed) => {
+    renderDialog(stored)
+    fireEvent.change(screen.getByLabelText(deVehicles.technical.powerKw), { target: { value: typed } })
+    fireEvent.click(screen.getByTestId('vehicle-dialog-more-details'))
+    expect(screen.queryByLabelText(deVehicles.technical.powerKw)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.dialog.saveChanges }))
+
+    await waitFor(() => expect(screen.getByText(deVehicles.technical.powerRange)).toBeInTheDocument())
+    expect(screen.getByLabelText(deVehicles.technical.powerKw)).toHaveValue(typed)
+    expect(fetchWithAuth).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'PATCH' }))
   })
 })
 

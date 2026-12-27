@@ -1,4 +1,5 @@
 import type { VehicleRegulatoryValues } from './VehicleRegulatorySection'
+import { hasEngine, isPowerKwInput } from './vehicle-technical'
 
 type ExtraDetailFields = {
     engine_code?: string | null
@@ -49,4 +50,19 @@ export function findCo2Errors(values: VehicleRegulatoryValues): Co2Errors {
         }
     }
     return errors
+}
+
+export type DetailErrors = Co2Errors & { power_kw?: true }
+
+/**
+ * Checks everything under "Weitere Angaben" on save. Field rules do not run while the section is closed,
+ * so an invalid power value would otherwise be sent as empty.
+ */
+export function findDetailErrors(
+  values: VehicleRegulatoryValues,
+  motor: { vehicle_type: string; power_kw: string },
+): DetailErrors {
+  const errors: DetailErrors = findCo2Errors(values)
+  if (hasEngine(motor.vehicle_type) && !isPowerKwInput(motor.power_kw)) errors.power_kw = true
+  return errors
 }
