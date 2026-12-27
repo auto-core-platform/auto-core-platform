@@ -236,7 +236,7 @@ export function useBulkLaborRate() {
       return (await res.json()) as BulkLaborRateResult
     },
     onSuccess: (_result, variables) => {
-      if (!variables.dryRun) void queryClient.invalidateQueries({ queryKey: laborKeys.operations() })
+      if (!variables.dryRun) void queryClient.invalidateQueries({ queryKey: laborKeys.all })
     },
   })
 }

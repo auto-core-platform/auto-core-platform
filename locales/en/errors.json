@@ -856,6 +856,8 @@
     "INVOICE_TAX_CASE_VIES_UNCONFIRMED": "Enter the VIES check or confirm issuing without it.",
     "INVOICE_TOTAL_NEGATIVE": "An invoice total cannot be negative. Use a credit note for corrections.",
     "INVOICE_WORKSHOP_DRAFT_USE_WORKSHOP_FLOW": "Workshop invoice drafts are changed in the workshop invoice flow.",
+    "LABOR_BULK_RATE_DATE_PAST": "The start date must be today or later.",
+    "LABOR_BULK_RATE_NOT_POSITIVE": "The change would give an hourly rate of zero or less.",
     "LABOR_CATEGORY_UNKNOWN": "The labor category was not found. Check the category; the row is imported without it.",
     "LABOR_ENTRY_ALREADY_OPEN": "You are already working on a task.",
     "LABOR_ENTRY_NOT_FOUND": "No running time entry for this task.",

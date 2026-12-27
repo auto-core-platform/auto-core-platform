@@ -98570,10 +98570,43 @@
       "BulkLaborOperationRateDto": {
         "type": "object",
         "properties": {
+          "mode": {
+            "type": "string",
+            "description": "How the new rate is built; default SET",
+            "enum": [
+              "SET",
+              "PERCENT",
+              "AMOUNT"
+            ]
+          },
           "hourlyRate": {
             "type": "number",
-            "description": "New hourly rate (> 0)",
+            "description": "New hourly rate (> 0); required for SET",
             "minimum": 0.01
+          },
+          "percent": {
+            "type": "number",
+            "description": "Change in percent; required for PERCENT"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Change in EUR; required for AMOUNT"
+          },
+          "includeRates": {
+            "description": "Current rates to change. Omitted: only the most frequent (standard) rate",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day of the new rate (YYYY-MM-DD); default today"
+          },
+          "includeCategories": {
+            "type": "boolean",
+            "description": "Also change the selling rate of the labor categories",
+            "default": false
           },
           "categoryId": {
             "type": "string",
@@ -98589,9 +98622,34 @@
             "description": "When true, only count the affected operations",
             "default": false
           }
+        }
+      },
+      "BulkLaborRateGroupDto": {
+        "type": "object",
+        "properties": {
+          "oldRate": {
+            "type": "number"
+          },
+          "newRate": {
+            "type": "number"
+          },
+          "operationCount": {
+            "type": "number"
+          },
+          "categoryCount": {
+            "type": "number"
+          },
+          "selected": {
+            "type": "boolean",
+            "description": "Whether this rate is part of the change"
+          }
         },
         "required": [
-          "hourlyRate"
+          "oldRate",
+          "newRate",
+          "operationCount",
+          "categoryCount",
+          "selected"
         ]
       },
       "BulkLaborOperationRateResponseDto": {
@@ -98603,11 +98661,29 @@
           },
           "changedCount": {
             "type": "number",
-            "description": "Operations whose rate differs from the new rate"
+            "description": "Selected operations whose rate changes"
           },
           "skippedFixedPriceCount": {
             "type": "number",
             "description": "Matched operations with a fixed price; they are left alone"
+          },
+          "categoryCount": {
+            "type": "number",
+            "description": "Selected categories whose rate changes"
+          },
+          "validFrom": {
+            "type": "string",
+            "description": "First day of the new rate (YYYY-MM-DD)"
+          },
+          "standardRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkLaborRateGroupDto"
+            }
           },
           "applied": {
             "type": "boolean",
@@ -98618,6 +98694,10 @@
           "count",
           "changedCount",
           "skippedFixedPriceCount",
+          "categoryCount",
+          "validFrom",
+          "standardRate",
+          "groups",
           "applied"
         ]
       },

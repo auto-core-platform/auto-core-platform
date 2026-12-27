@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { siteDay } from '../common/i18n/vienna-date-time.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { LaborService } from './labor.service.js';
@@ -32,6 +33,14 @@ const mockPrisma = {
   laborCategory: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
+    findMany: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  laborRateChange: {
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    deleteMany: jest.fn(),
+    createMany: jest.fn(),
   },
   workshopOrder: {
     findUnique: jest.fn(),
@@ -433,78 +442,124 @@ describe('LaborService', () => {
   });
 
   describe('bulkUpdateRate', () => {
-    it('previews the count without writing (tenant-scoped, active only)', async () => {
-      mockPrisma.laborOperation.count
-        .mockResolvedValueOnce(143)
-        .mockResolvedValueOnce(5)
-        .mockResolvedValueOnce(135);
+    const rows = [
+      { id: 'a', hourly_rate: new Prisma.Decimal(95) },
+      { id: 'b', hourly_rate: new Prisma.Decimal(95) },
+      { id: 'c', hourly_rate: new Prisma.Decimal(120) },
+    ];
+    const dayFromNow = (days: number) =>
+      siteDay(new Date(Date.now() + days * 86_400_000));
 
+    beforeEach(() => {
+      mockPrisma.laborOperation.count.mockResolvedValue(4);
+      mockPrisma.laborOperation.findMany.mockResolvedValue(rows);
+      mockPrisma.laborCategory.findMany.mockResolvedValue([
+        { id: 'cat-1', default_hourly_rate: new Prisma.Decimal(95) },
+      ]);
+    });
+
+    it('previews the standard rate only and writes nothing (tenant-scoped, active only)', async () => {
       const result = await service.bulkUpdateRate({
         hourlyRate: 105,
         categoryId: 'cat-1',
+        includeCategories: true,
         dryRun: true,
       });
 
       expect(result).toEqual({
-        count: 143,
-        changedCount: 135,
-        skippedFixedPriceCount: 5,
+        count: 4,
+        changedCount: 2,
+        skippedFixedPriceCount: 1,
+        categoryCount: 1,
+        validFrom: dayFromNow(0),
+        standardRate: 95,
+        groups: [
+          { oldRate: 95, newRate: 105, operationCount: 2, categoryCount: 1, selected: true },
+          { oldRate: 120, newRate: 105, operationCount: 1, categoryCount: 0, selected: false },
+        ],
         applied: false,
       });
-      expect(mockPrisma.laborOperation.count).toHaveBeenCalledWith({
-        where: expect.objectContaining({ fixed_price_net: { not: null } }),
-      });
-      expect(mockPrisma.laborOperation.updateMany).not.toHaveBeenCalled();
-      expect(mockPrisma.laborOperation.count).toHaveBeenCalledWith({
-        where: expect.objectContaining({
-          tenant_id: 'tenant-1',
-          is_active: true,
-          category_id: 'cat-1',
+      expect(mockPrisma.laborOperation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            is_active: true,
+            category_id: 'cat-1',
+            fixed_price_net: null,
+          }),
         }),
-      });
+      );
+      expect(mockPrisma.laborCategory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 'tenant-1', id: 'cat-1' }),
+        }),
+      );
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('applies the rate to the filtered operations of the tenant', async () => {
-      mockPrisma.laborOperation.count
-        .mockResolvedValueOnce(3)
-        .mockResolvedValueOnce(1)
-        .mockResolvedValueOnce(2);
-      mockPrisma.laborOperation.updateMany.mockResolvedValue({ count: 2 });
-
-      const result = await service.bulkUpdateRate({
-        hourlyRate: 105,
+    it('applies today to the selected rates of operations and categories', async () => {
+      await service.bulkUpdateRate({
+        mode: 'PERCENT',
+        percent: 10,
+        includeRates: [95, 120],
+        includeCategories: true,
         search: 'BRK',
       });
 
-      expect(result).toEqual({
-        count: 3,
-        changedCount: 2,
-        skippedFixedPriceCount: 1,
-        applied: true,
-      });
       expect(mockPrisma.laborOperation.updateMany).toHaveBeenCalledWith({
-        where: expect.objectContaining({
-          tenant_id: 'tenant-1',
-          is_active: true,
-          OR: expect.any(Array),
-          fixed_price_net: null,
-          hourly_rate: { not: 105 },
-        }),
-        data: { hourly_rate: 105 },
+        where: { id: 'c', tenant_id: 'tenant-1' },
+        data: { hourly_rate: new Prisma.Decimal(132) },
       });
+      expect(mockPrisma.laborOperation.updateMany).toHaveBeenCalledTimes(3);
+      expect(mockPrisma.laborCategory.updateMany).toHaveBeenCalledWith({
+        where: { id: 'cat-1', tenant_id: 'tenant-1' },
+        data: { default_hourly_rate: new Prisma.Decimal(104.5) },
+      });
+      expect(mockPrisma.laborRateChange.createMany).not.toHaveBeenCalled();
+    });
+
+    it('plans a later start and leaves the current rates alone', async () => {
+      const validFrom = dayFromNow(5);
+
+      const result = await service.bulkUpdateRate({
+        mode: 'AMOUNT',
+        amount: 10,
+        validFrom,
+      });
+
+      expect(result).toMatchObject({ changedCount: 2, validFrom, applied: true });
+      expect(mockPrisma.laborOperation.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.laborRateChange.createMany).toHaveBeenCalledWith({
+        data: ['a', 'b'].map((id) => ({
+          tenant_id: 'tenant-1',
+          labor_operation_id: id,
+          hourly_rate: new Prisma.Decimal(105),
+          valid_from: new Date(`${validFrom}T00:00:00.000Z`),
+        })),
+      });
+    });
+
+    it.each([
+      ['a start in the past', { hourlyRate: 105, validFrom: dayFromNow(-1) }, 'LABOR_BULK_RATE_DATE_PAST'],
+      ['a result of zero or less', { mode: 'AMOUNT' as const, amount: -95 }, 'LABOR_BULK_RATE_NOT_POSITIVE'],
+    ])('rejects %s', async (_name, dto, code) => {
+      await expect(service.bulkUpdateRate(dto)).rejects.toMatchObject({
+        response: { code },
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('reports zero operations without error', async () => {
       mockPrisma.laborOperation.count.mockResolvedValue(0);
-      mockPrisma.laborOperation.updateMany.mockResolvedValue({ count: 0 });
+      mockPrisma.laborOperation.findMany.mockResolvedValue([]);
 
       await expect(
         service.bulkUpdateRate({ hourlyRate: 105 }),
-      ).resolves.toEqual({
+      ).resolves.toMatchObject({
         count: 0,
         changedCount: 0,
-        skippedFixedPriceCount: 0,
-        applied: true,
+        standardRate: null,
+        groups: [],
       });
     });
   });

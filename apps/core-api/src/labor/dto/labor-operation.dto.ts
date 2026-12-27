@@ -12,7 +12,14 @@ import {
   IsInt,
   IsIn,
   Matches,
+  ArrayMaxSize,
+  IsDateString,
+  ValidateIf,
 } from 'class-validator';
+import {
+  LABOR_BULK_RATE_MODES,
+  type LaborBulkRateMode,
+} from '../labor-bulk-rate.helpers.js';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
 import {
@@ -212,10 +219,66 @@ export class ListLaborOperationsQueryDto {
 }
 
 export class BulkLaborOperationRateDto {
-  @ApiProperty({ description: 'New hourly rate (> 0)', minimum: 0.01 })
+  @ApiPropertyOptional({
+    description: 'How the new rate is built; default SET',
+    enum: LABOR_BULK_RATE_MODES,
+  })
+  @IsOptional()
+  @IsIn(LABOR_BULK_RATE_MODES)
+  mode?: LaborBulkRateMode;
+
+  @ApiPropertyOptional({
+    description: 'New hourly rate (> 0); required for SET',
+    minimum: 0.01,
+  })
+  @ValidateIf((dto: BulkLaborOperationRateDto) => (dto.mode ?? 'SET') === 'SET')
   @IsNumber()
   @Min(0.01)
-  hourlyRate!: number;
+  hourlyRate?: number;
+
+  @ApiPropertyOptional({
+    description: 'Change in percent; required for PERCENT',
+  })
+  @ValidateIf((dto: BulkLaborOperationRateDto) => dto.mode === 'PERCENT')
+  @IsNumber()
+  @Min(-99)
+  @Max(1000)
+  percent?: number;
+
+  @ApiPropertyOptional({ description: 'Change in EUR; required for AMOUNT' })
+  @ValidateIf((dto: BulkLaborOperationRateDto) => dto.mode === 'AMOUNT')
+  @IsNumber()
+  @Min(-100000)
+  @Max(100000)
+  amount?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Current rates to change. Omitted: only the most frequent (standard) rate',
+    type: [Number],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsNumber({}, { each: true })
+  @Max(100_000_000, { each: true })
+  includeRates?: number[];
+
+  @ApiPropertyOptional({
+    description: 'First day of the new rate (YYYY-MM-DD); default today',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString()
+  validFrom?: string;
+
+  @ApiPropertyOptional({
+    description: 'Also change the selling rate of the labor categories',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  includeCategories?: boolean;
 
   @ApiPropertyOptional({
     description: 'Only active operations of this category',
@@ -242,12 +305,29 @@ export class BulkLaborOperationRateDto {
   dryRun?: boolean;
 }
 
+export class BulkLaborRateGroupDto {
+  @ApiProperty()
+  oldRate!: number;
+
+  @ApiProperty()
+  newRate!: number;
+
+  @ApiProperty()
+  operationCount!: number;
+
+  @ApiProperty()
+  categoryCount!: number;
+
+  @ApiProperty({ description: 'Whether this rate is part of the change' })
+  selected!: boolean;
+}
+
 export class BulkLaborOperationRateResponseDto {
   @ApiProperty({ description: 'Operations matched by the filter' })
   count!: number;
 
   @ApiProperty({
-    description: 'Operations whose rate differs from the new rate',
+    description: 'Selected operations whose rate changes',
   })
   changedCount!: number;
 
@@ -255,6 +335,18 @@ export class BulkLaborOperationRateResponseDto {
     description: 'Matched operations with a fixed price; they are left alone',
   })
   skippedFixedPriceCount!: number;
+
+  @ApiProperty({ description: 'Selected categories whose rate changes' })
+  categoryCount!: number;
+
+  @ApiProperty({ description: 'First day of the new rate (YYYY-MM-DD)' })
+  validFrom!: string;
+
+  @ApiProperty({ type: Number, nullable: true })
+  standardRate!: number | null;
+
+  @ApiProperty({ type: [BulkLaborRateGroupDto] })
+  groups!: BulkLaborRateGroupDto[];
 
   @ApiProperty({ description: 'False for a preview' })
   applied!: boolean;

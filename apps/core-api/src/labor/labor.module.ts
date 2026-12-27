@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { InventoryModule } from '../inventory/inventory.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WorkshopPackageLineService } from '../workshop/workshop-package-line.service.js';
 import { WorkshopPackageLineController } from './workshop-package-line.controller.js';
+import { LaborRateChangeInterceptor } from './labor-rate-change.interceptor.js';
+import { LaborCategoryAccess } from './labor-category-access.js';
 import { LaborController } from './labor.controller.js';
 import { LaborService } from './labor.service.js';
 import { LaborPackageController } from './labor-package.controller.js';
@@ -27,6 +30,8 @@ import { VehicleCostVisibility } from '../vehicle-stock/vehicle-cost-visibility.
     LaborPriceGroupService,
     VehicleCostVisibility,
     LaborCostRateAccess,
+    LaborCategoryAccess,
+    { provide: APP_INTERCEPTOR, useClass: LaborRateChangeInterceptor },
   ],
 })
 export class LaborModule {}

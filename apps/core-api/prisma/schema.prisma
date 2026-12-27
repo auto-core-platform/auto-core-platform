@@ -211,6 +211,7 @@ model Tenant {
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
   laborPriceGroupRates             LaborPriceGroupRate[]
+  laborRateChanges                 LaborRateChange[]
   laborPackages                    LaborPackage[]
   laborPackageVersions             LaborPackageVersion[]
   laborPackageItems                LaborPackageItem[]
@@ -9656,6 +9657,26 @@ model LaborPriceGroupRate {
   @@map("labor_price_group_rates")
 }
 
+/// AUT-3443: a planned hourly rate of one operation or category. Applied to its rate column on
+/// `valid_from` and then deleted, so every reader keeps using that column.
+model LaborRateChange {
+  id                 String          @id @default(uuid()) @db.Uuid
+  tenant_id          String
+  tenant             Tenant          @relation(fields: [tenant_id], references: [id])
+  labor_operation_id String?         @db.Uuid
+  labor_operation    LaborOperation? @relation(fields: [tenant_id, labor_operation_id], references: [tenant_id, id], onDelete: Cascade)
+  labor_category_id  String?         @db.Uuid
+  labor_category     LaborCategory?  @relation(fields: [tenant_id, labor_category_id], references: [tenant_id, id], onDelete: Cascade)
+  hourly_rate        Decimal         @db.Decimal(10, 2)
+  valid_from         DateTime        @db.Date
+  created_at         DateTime        @default(now())
+
+  @@unique([tenant_id, labor_operation_id, valid_from])
+  @@unique([tenant_id, labor_category_id, valid_from])
+  @@index([tenant_id, valid_from])
+  @@map("labor_rate_changes")
+}
+
 model LaborCategory {
   id                         String          @id @default(uuid()) @db.Uuid
   tenant_id                  String
@@ -9671,12 +9692,14 @@ model LaborCategory {
   default_internal_cost_rate Decimal?        @db.Decimal(10, 2)
 
   labor_operations         LaborOperation[]
+  rate_changes             LaborRateChange[]
   catalogProviderSettings  CatalogProviderSettings[]
   workshop_task_line_items WorkshopTaskLineItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@unique([tenant_id, name]) // tenant-scoped
   @@index([tenant_id])
   @@index([parent_id])
@@ -9747,6 +9770,7 @@ model LaborOperation {
   fitments        LaborFitment[]
   task_line_items WorkshopTaskLineItem[]
   package_items   LaborPackageItem[]
+  rate_changes    LaborRateChange[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

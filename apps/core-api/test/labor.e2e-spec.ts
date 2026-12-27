@@ -1,3 +1,4 @@
+import { siteDay } from '../src/common/i18n/vienna-date-time.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { INestApplication } from '@nestjs/common';
@@ -610,7 +611,7 @@ describe('Labor Module (e2e)', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .send({ ...body, dryRun: true })
         .expect(201);
-      expect(preview.body).toEqual({
+      expect(preview.body).toMatchObject({
         count: 1,
         changedCount: 1,
         skippedFixedPriceCount: 0,
@@ -690,7 +691,7 @@ describe('Labor Module (e2e)', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .send({ hourlyRate: 130, search: `${PREFIX}fixed-` })
         .expect(201);
-      expect(bulk.body).toEqual({
+      expect(bulk.body).toMatchObject({
         count: 2,
         changedCount: 0,
         skippedFixedPriceCount: 2,
@@ -703,6 +704,106 @@ describe('Labor Module (e2e)', () => {
         .send({ fixedPriceNet: null })
         .expect(200);
       expect(removed.body).toMatchObject({ fixedPriceNet: null });
+    });
+
+    it('AUT-3443: keeps special rates, and a later start changes operations and categories only from that day', async () => {
+      const post = (path: string, body: object) =>
+        request(app.getHttpServer())
+          .post(path)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body);
+      const category = await post('/api/labor/categories', {
+        name: `${PREFIX}planned`,
+        default_hourly_rate: 95,
+      }).expect(201);
+      const categoryId = (category.body as { id: string }).id;
+      const create = async (suffix: string, hourlyRate: number) => {
+        const res = await post('/api/labor/operations', {
+          code: `${PREFIX}plan-${suffix}`,
+          description: 'Planned',
+          standardAw: 1,
+          hourlyRate,
+          categoryId,
+        }).expect(201);
+        return (res.body as { id: string }).id;
+      };
+      const standard = [await create('a', 95), await create('b', 95)];
+      const special = await create('special', 140);
+      const rateOf = async (id: string) =>
+        (
+          await request(app.getHttpServer())
+            .get(`/api/labor/operations/${id}`)
+            .set('Authorization', `Bearer ${authToken}`)
+            .expect(200)
+        ).body.hourlyRate as number;
+      const categoryRate = async () =>
+        Number(
+          (
+            await prisma.laborCategory.findFirstOrThrow({
+              where: { id: categoryId },
+            })
+          ).default_hourly_rate,
+        );
+      const validFrom = siteDay(new Date(Date.now() + 10 * 86_400_000));
+
+      const planned = await post('/api/labor/operations/bulk-rate', {
+        hourlyRate: 105,
+        categoryId,
+        includeCategories: true,
+        validFrom,
+      }).expect(201);
+      expect(planned.body).toMatchObject({
+        standardRate: 95,
+        changedCount: 2,
+        categoryCount: 1,
+        validFrom,
+      });
+      const foreignTenant = await createTestTenant(
+        app.get<PrismaService>(PrismaService),
+      );
+      const foreign = await request(app.getHttpServer())
+        .post('/api/labor/operations/bulk-rate')
+        .set(
+          'Authorization',
+          `Bearer ${createTestAuthToken(app.get(AuthService), foreignTenant)}`,
+        )
+        .send({ hourlyRate: 1, includeCategories: true, categoryId })
+        .expect(201);
+      expect(foreign.body).toMatchObject({
+        count: 0,
+        changedCount: 0,
+        categoryCount: 0,
+      });
+      // Before the cutover day the old rate applies, a date on or after it shows the new one.
+      expect(await rateOf(standard[0])).toBe(95);
+      expect(await categoryRate()).toBe(95);
+      const resolved = await request(app.getHttpServer())
+        .get(`/api/labor/operations/${standard[0]}/resolved?date=${validFrom}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect((resolved.body as { hourlyRate: number }).hourlyRate).toBe(105);
+
+      // The cutover day arrives: move the planned day to today.
+      await prisma.laborRateChange.updateMany({
+        where: { tenant_id: tenantId },
+        data: { valid_from: new Date(`${siteDay(new Date())}T00:00:00.000Z`) },
+      });
+      expect(await rateOf(standard[0])).toBe(105);
+      expect(await rateOf(standard[1])).toBe(105);
+      expect(await rateOf(special)).toBe(140);
+      expect(await categoryRate()).toBe(105);
+      expect(
+        await prisma.laborRateChange.count({ where: { tenant_id: tenantId } }),
+      ).toBe(0);
+
+      await post('/api/labor/operations/bulk-rate', {
+        hourlyRate: 105,
+        validFrom: siteDay(new Date(Date.now() - 86_400_000)),
+      })
+        .expect(400)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({ code: 'LABOR_BULK_RATE_DATE_PAST' }),
+        );
     });
 
     it('rejects a non-positive rate', async () => {
