@@ -1298,5 +1298,15 @@
     "en": "The warranty data is outdated. Save the sale again.",
     "de": "Die Gewährleistungsdaten sind veraltet. Bitte den Verkauf erneut speichern.",
     "public": true
+  },
+  "VEHICLE_STOCK_AS_OF_INVALID": {
+    "en": "The reporting date is not a valid date.",
+    "de": "Der Stichtag ist kein gültiges Datum.",
+    "public": true
+  },
+  "VEHICLE_STOCK_AS_OF_IN_FUTURE": {
+    "en": "The reporting date must not be in the future.",
+    "de": "Der Stichtag darf nicht in der Zukunft liegen.",
+    "public": true
   }
 }

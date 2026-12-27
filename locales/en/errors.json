@@ -1872,6 +1872,8 @@
     "VEHICLE_SOLD_NOT_MOVABLE": "Sold vehicles cannot be moved.",
     "VEHICLE_STALE_PROPOSAL": "Vehicle stale proposal.",
     "VEHICLE_STOCK_ACCOUNT_MISSING": "The vehicle stock account is missing in the export profile.",
+    "VEHICLE_STOCK_AS_OF_INVALID": "The reporting date is not a valid date.",
+    "VEHICLE_STOCK_AS_OF_IN_FUTURE": "The reporting date must not be in the future.",
     "VEHICLE_STOCK_LOCATION_NOT_FOUND": "Location not found. Choose another location.",
     "VEHICLE_STOCK_LOCATION_SITE_MISMATCH": "The location belongs to another site. Switch the site or choose another location.",
     "VEHICLE_STOCK_PREP_FEE_LINE_NOT_FOUND": "Fee line not found. Reload the order.",

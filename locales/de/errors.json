@@ -1872,6 +1872,8 @@
     "VEHICLE_SOLD_NOT_MOVABLE": "Verkaufte Fahrzeuge lassen sich nicht umsetzen.",
     "VEHICLE_STALE_PROPOSAL": "Die Fahrzeugdaten wurden seit der Erstellung dieses Vorschlags geändert. Bitte neu laden und erneut vorschlagen.",
     "VEHICLE_STOCK_ACCOUNT_MISSING": "Das Fahrzeugbestandskonto fehlt im Exportprofil.",
+    "VEHICLE_STOCK_AS_OF_INVALID": "Der Stichtag ist kein gültiges Datum.",
+    "VEHICLE_STOCK_AS_OF_IN_FUTURE": "Der Stichtag darf nicht in der Zukunft liegen.",
     "VEHICLE_STOCK_LOCATION_NOT_FOUND": "Der Lagerort wurde nicht gefunden. Bitte einen anderen wählen.",
     "VEHICLE_STOCK_LOCATION_SITE_MISMATCH": "Der Lagerort gehört zu einem anderen Standort. Bitte Standort wechseln oder anderen Ort wählen.",
     "VEHICLE_STOCK_PREP_FEE_LINE_NOT_FOUND": "Die Pauschalenposition wurde nicht gefunden. Bitte den Auftrag neu laden.",

@@ -172,10 +172,16 @@ function reportAsOf(asOf: string | undefined): { day: string; past: boolean } {
     Number.isNaN(date.valueOf()) ||
     date.toISOString().slice(0, 10) !== asOf
   ) {
-    throw new BadRequestException('asOf must be a valid ISO date');
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_AS_OF_INVALID',
+      message: 'asOf must be a valid ISO date',
+    });
   }
   if (asOf > today) {
-    throw new BadRequestException('asOf must not be in the future');
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_AS_OF_IN_FUTURE',
+      message: 'asOf must not be in the future',
+    });
   }
   return { day: asOf, past: asOf < today };
 }
