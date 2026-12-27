@@ -115,7 +115,7 @@ test('WHEN one part is missing THEN the phone view offers to invoice the rest an
   await page.goto(`/sales-orders/${ORDER_ID}`)
   const partial = page.getByRole('button', { name: deSales.orders.detail.partial.action })
   await expect(partial).toBeVisible()
-  expect((await partial.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await partial.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   await attach(page, testInfo, 'sales-order-partial-delivery-action-de-375')
 
