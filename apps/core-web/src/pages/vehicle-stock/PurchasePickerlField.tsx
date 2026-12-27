@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVehicleInspectionRecords } from '@/api/vehicle-inspection-records'
 import { Input } from '@/components/ui/input'
-import { formatPickerlMonth, isInvalidPickerlInput } from '@/features/vehicle-stock/pickerl-month'
+import { autoPickerlInput, formatPickerlMonth, isInvalidPickerlInput } from '@/features/vehicle-stock/pickerl-month'
 
 /** The month the vehicle record already holds for a known car, so it is not typed (or stored) a second time. */
 function RecordedPickerlHint({ vehicleId }: { vehicleId: string }) {
@@ -44,7 +44,7 @@ export function PurchasePickerlField({
           aria-invalid={invalid}
           aria-describedby={invalid ? 'purchase-pickerl-invalid' : undefined}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => onChange(autoPickerlInput(event.target.value, value))}
           onBlur={() => setLeft(true)}
         />
       </label>

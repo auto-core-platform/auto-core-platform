@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatPickerlMonth, parsePickerlInput } from '@/features/vehicle-stock/pickerl-month'
+import { autoPickerlInput, formatPickerlMonth, parsePickerlInput } from '@/features/vehicle-stock/pickerl-month'
 import { PurchasePickerlField } from './PurchasePickerlField'
 import { emptyRegistration, registrationToPayload } from './PurchaseRegistrationFields'
 import { hasInvalidPurchaseNumber } from './purchase-validation'
@@ -26,6 +26,20 @@ describe('Pickerl at the purchase (AUT-3604)', () => {
     expect(payload('')).toBeNull()
     expect(parsePickerlInput('5.2027')).toBe('2027-05')
     expect(formatPickerlMonth('2027-05')).toBe('05/2027')
+  })
+
+  it('WHEN 052027 is typed on a digits-only keypad THEN the separator is inserted and 2027-05 is sent', () => {
+    render(<Field />)
+    const input = screen.getByLabelText<HTMLInputElement>('Pickerl bis (MM/JJJJ)')
+    for (const digit of '052027') fireEvent.change(input, { target: { value: input.value + digit } })
+    expect(input).toHaveValue('05/2027')
+    expect(registrationToPayload({ ...emptyRegistration, pickerl_valid_until: input.value }).pickerl_valid_until).toBe('2027-05')
+  })
+
+  it('WHEN a separator is typed or deleted by hand THEN it is not doubled or forced back', () => {
+    expect(autoPickerlInput('05//', '05/')).toBe('05/')
+    expect(autoPickerlInput('5/', '5')).toBe('5/')
+    expect(autoPickerlInput('05', '05/')).toBe('05')
   })
 
   it('WHEN the month is unreadable THEN an inline error shows and the purchase is not saved', () => {

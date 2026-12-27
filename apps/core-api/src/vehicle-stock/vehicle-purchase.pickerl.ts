@@ -39,6 +39,7 @@ export async function recordPurchasePickerl(params: {
   tenantId: string;
   vehicleId: string;
   stickerMonth: string;
+  purchaseId: string;
   purchaseNumber: string;
   receivedAt: Date;
   userId?: string;
@@ -72,7 +73,25 @@ export async function recordPurchasePickerl(params: {
       plaketten_valid_until_month: month,
       source: VehicleInspectionRecordSource.MANUAL,
       notes: params.purchaseNumber,
+      vehicle_purchase_id: params.purchaseId,
       created_by_user_id: params.userId ?? null,
+    },
+  });
+}
+
+/**
+ * A cancelled purchase takes its record back, so a corrected purchase does not contradict it.
+ * Records from any other source stay.
+ */
+export async function removePurchasePickerl(params: {
+  tx: Prisma.TransactionClient;
+  tenantId: string;
+  purchaseId: string;
+}): Promise<void> {
+  await params.tx.vehicleInspectionRecord.deleteMany({
+    where: {
+      tenant_id: params.tenantId,
+      vehicle_purchase_id: params.purchaseId,
     },
   });
 }

@@ -4,6 +4,7 @@ import {
   PICKERL_MONTH_PATTERN,
   purchasePickerlInspectedOn,
   recordPurchasePickerl,
+  removePurchasePickerl,
 } from './vehicle-purchase.pickerl.js';
 
 const RECEIVED = new Date('2026-05-10T12:00:00.000Z');
@@ -31,6 +32,7 @@ const params = {
   tenantId: 'tenant-1',
   vehicleId: 'vehicle-1',
   stickerMonth: '2027-05',
+  purchaseId: 'purchase-1',
   purchaseNumber: 'VP-0001',
   receivedAt: RECEIVED,
 };
@@ -54,6 +56,7 @@ describe('recordPurchasePickerl', () => {
         plaketten_valid_until_year: 2027,
         plaketten_valid_until_month: 5,
         notes: 'VP-0001',
+        vehicle_purchase_id: 'purchase-1',
       }),
     });
   });
@@ -84,5 +87,24 @@ describe('recordPurchasePickerl', () => {
     expect(PICKERL_MONTH_PATTERN.test('2027-05')).toBe(true);
     expect(PICKERL_MONTH_PATTERN.test('2027-13')).toBe(false);
     expect(PICKERL_MONTH_PATTERN.test('05/2027')).toBe(false);
+  });
+});
+
+describe('removePurchasePickerl', () => {
+  it('removes only the records of that purchase inside the tenant', async () => {
+    const deleteMany = jest.fn<(args: unknown) => Promise<unknown>>();
+    const tx = {
+      vehicleInspectionRecord: { deleteMany },
+    } as unknown as Prisma.TransactionClient;
+
+    await removePurchasePickerl({
+      tx,
+      tenantId: 'tenant-1',
+      purchaseId: 'purchase-1',
+    });
+
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', vehicle_purchase_id: 'purchase-1' },
+    });
   });
 });

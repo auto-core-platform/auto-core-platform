@@ -153,6 +153,7 @@ export class VehiclePurchaseService {
           tenantId,
           vehicleId: received.vehicle_id,
           stickerMonth: received.pickerl_valid_until,
+          purchaseId: received.id,
           purchaseNumber: received.purchase_number,
           receivedAt: new Date(),
           userId: this.tenantContext.getAuthenticatedUser()?.userId,
