@@ -168,6 +168,11 @@ export class VehicleService {
     );
   }
 
+  async findPickerlContacts(vehicleId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    return this.pickerlDue.listContacts(vehicleId, tenantId);
+  }
+
   async recordPickerlContact(
     vehicleId: string,
     dto: import('./dto/pickerl-contact.dto.js').RecordPickerlContactDto,

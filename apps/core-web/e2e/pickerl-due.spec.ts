@@ -494,6 +494,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     })
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-email-only/pickerl-contacts'), async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], open_follow_up_on: null } })
       await route.fulfill({
         status: 201,
         contentType: 'application/json',
@@ -502,6 +503,7 @@ test.describe('Pickerl due list and dashboard widgets', () => {
     })
 
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-consented/pickerl-contacts'), async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], open_follow_up_on: null } })
       const body = route.request().postDataJSON() as { revoke_phone_consent?: boolean }
       if (body.revoke_phone_consent) {
         phoneConsent = false
@@ -765,6 +767,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
     let posted: GrantBody | null = null
     await mockList(page, () => consent)
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-grant/pickerl-contacts'), async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], open_follow_up_on: null } })
       posted = route.request().postDataJSON() as GrantBody
       consent = Boolean(posted.grant_phone_consent)
       await route.fulfill({
@@ -819,6 +822,7 @@ test.describe('Pickerl contact dialog: grant phone consent (AUT-1814)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockList(page, () => false)
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-grant/pickerl-contacts'), async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], open_follow_up_on: null } })
       await route.fulfill({
         status: 400,
         contentType: 'application/json',

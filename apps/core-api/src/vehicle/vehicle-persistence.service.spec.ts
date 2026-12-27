@@ -344,6 +344,22 @@ describe('VehiclePersistenceService', () => {
     });
   });
 
+  it('finds the contacts with former keepers of the tenant (AUT-3671)', async () => {
+    const vehicle = { customer_id: 'keeper-new' };
+    prisma.pickerlContactLog.findMany.mockResolvedValue([
+      { id: 'current', customer_id: 'keeper-new', vehicle },
+      { id: 'former', customer_id: 'keeper-old', vehicle },
+      { id: 'erased', customer_id: null, vehicle },
+    ]);
+
+    await expect(
+      service.findPickerlFormerKeeperLogIds(tenantId),
+    ).resolves.toEqual(['former', 'erased']);
+    expect(prisma.pickerlContactLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tenant_id: tenantId } }),
+    );
+  });
+
   it('finds the vehicles whose latest contact carries the asked outcome', async () => {
     prisma.pickerlContactLog.findMany
       .mockResolvedValueOnce([{ vehicle_id: 'v-1' }, { vehicle_id: 'v-2' }])

@@ -31,6 +31,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'VehiclePickerlDueController.findPickerlContacts': op(
+    'vehicle.pickerl.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehiclePickerlDueController.recordPickerlContact': op(
     'vehicle.update',
     BACK_OFFICE_DEMO,

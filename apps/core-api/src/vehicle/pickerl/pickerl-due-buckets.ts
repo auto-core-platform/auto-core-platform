@@ -40,6 +40,8 @@ export interface PickerlDueBucketFilter {
   search?: Prisma.VehicleWhereInput | null;
   /** Due months ('YYYY-MM') that carry contact logs of the tenant; only read with `contacted`. */
   contactedDueMonths?: readonly string[];
+  /** Contacts of former keepers; they do not count with `contacted` (AUT-3671). */
+  formerKeeperLogIds?: readonly string[];
   /**
    * Vehicle/due month pairs whose latest contact carries the asked outcome (`no_answer`, `declined`);
    * only read with those filters.
@@ -279,12 +281,16 @@ function contactWhere(
   if (!filter.contacted) {
     return null;
   }
+  const formerKeeper = filter.formerKeeperLogIds?.length
+    ? { id: { notIn: [...filter.formerKeeperLogIds] } }
+    : {};
   const matching = (recentFrom?: Date): Prisma.VehicleWhereInput =>
     nullDue
       ? {
           pickerl_contact_logs: {
             some: {
               due_month: null,
+              ...formerKeeper,
               ...(recentFrom ? { contacted_at: { gte: recentFrom } } : {}),
             },
           },
@@ -295,6 +301,7 @@ function contactWhere(
             pickerl_contact_logs: {
               some: {
                 due_month: dueMonth,
+                ...formerKeeper,
                 ...(recentFrom ? { contacted_at: { gte: recentFrom } } : {}),
               },
             },

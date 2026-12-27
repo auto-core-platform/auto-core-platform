@@ -10979,7 +10979,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["VehicleController_findPickerlContacts"];
         put?: never;
         post: operations["VehicleController_recordPickerlContact"];
         delete?: never;
@@ -22001,7 +22001,7 @@ export interface components {
             /** @description Stable item identifier within its source */
             id: string;
             /** @enum {string} */
-            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "task" | "dunning_notice" | "audit";
+            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "task" | "dunning_notice" | "audit" | "pickerl_contact" | "warranty_follow_up";
             /** Format: date-time */
             occurred_at: string;
             title: string;
@@ -32207,6 +32207,22 @@ export interface components {
             data: components["schemas"]["VehicleResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
         };
+        PickerlContactHistoryEntryDto: {
+            id: string;
+            contacted_at: string;
+            /** @enum {string} */
+            channel: "PHONE" | "EMAIL" | "SMS" | "IN_PERSON" | "POST";
+            /** @enum {string|null} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            note: string | null;
+            follow_up_on: string | null;
+            actor_name: string | null;
+        };
+        PickerlContactHistoryResponseDto: {
+            data: components["schemas"]["PickerlContactHistoryEntryDto"][];
+            /** @description Follow-up day of the current due month that is still open. */
+            open_follow_up_on: string | null;
+        };
         RecordPickerlContactDto: {
             /**
              * @default PHONE
@@ -32240,10 +32256,10 @@ export interface components {
             /** @description Free-text note (trimmed; empty counts as none). */
             note?: string;
             /**
-             * @description Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.
+             * @description Follow-up day (YYYY-MM-DD, Vienna calendar). Left out keeps the open follow-up, null removes it. A new day must not be in the past.
              * @example 2026-12-15
              */
-            follow_up_on?: string;
+            follow_up_on?: string | null;
         };
         PickerlContactLogResponseDto: {
             id: string;
@@ -59664,6 +59680,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleController_findPickerlContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerlContactHistoryResponseDto"];
+                };
             };
         };
     };

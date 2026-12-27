@@ -14,6 +14,7 @@ import { projectVehicleListOperationalFields } from '../common/projections/vehic
 import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
+  PickerlContactHistoryResponseDto,
   PickerlContactLogResponseDto,
   RecordPickerlContactDto,
 } from './dto/pickerl-contact.dto.js';
@@ -93,10 +94,15 @@ export class VehiclePickerlDueService {
         : query.contacted === 'declined'
           ? 'DECLINED'
           : null;
+    const formerKeeperLogIds =
+      query.contacted || query.followUp === 'due'
+        ? await this.persistence.findPickerlFormerKeeperLogIds(scope.tenantId)
+        : undefined;
     const contactedOutcomeMatches = outcome
       ? await this.persistence.findPickerlLatestOutcomeMatches(
           scope.tenantId,
           outcome,
+          formerKeeperLogIds,
         )
       : undefined;
     const followUpDueMatches =
@@ -104,6 +110,7 @@ export class VehiclePickerlDueService {
         ? await this.persistence.findPickerlFollowUpDueMatches(
             scope.tenantId,
             toViennaDayString(today),
+            formerKeeperLogIds,
           )
         : undefined;
     const phoneConsentVehicleIds = await this.findPhoneConsentVehicleIds(
@@ -127,6 +134,7 @@ export class VehiclePickerlDueService {
         contactedDays: query.contactedDays,
         search: VehiclePickerlQueryBuilder.buildSearchWhere(query.search),
         contactedDueMonths,
+        formerKeeperLogIds,
         contactedOutcomeMatches,
         followUpDue: query.followUp === 'due' ? true : undefined,
         followUpDueMatches,
@@ -240,7 +248,9 @@ export class VehiclePickerlDueService {
       const dueMonth = vehicle.pickerl_due.due_month ?? null;
       const latestContact = contactLogs.find(
         (log) =>
-          log.vehicle_id === vehicle.id && (log.due_month ?? null) === dueMonth,
+          log.vehicle_id === vehicle.id &&
+          log.customer_id === vehicle.customer_id &&
+          (log.due_month ?? null) === dueMonth,
       );
       const hidden = hiddenByVehicle.get(vehicle.id);
       return {
@@ -310,7 +320,11 @@ export class VehiclePickerlDueService {
     const dueMonth =
       dto.due_month !== undefined ? dto.due_month : currentDueMonth;
 
-    assertFollowUpDay(dto.follow_up_on, now);
+    const followUpOn = await this.resolveFollowUpDay(
+      dto.follow_up_on,
+      { tenantId: scope.tenantId, vehicle, dueMonth },
+      now,
+    );
 
     const [actorMember, hasPhoneConsent] = await Promise.all([
       this.resolveActorMember(scope.tenantId, scope.userId),
@@ -330,7 +344,7 @@ export class VehiclePickerlDueService {
 
     const created = await this.prisma.$transaction((tx) =>
       this.persistContact(tx, {
-        dto,
+        dto: { ...dto, follow_up_on: followUpOn },
         scope,
         vehicle,
         channel,
@@ -355,6 +369,68 @@ export class VehiclePickerlDueService {
       actor_name: formatActorName(actorMember?.user),
       phone_consent_allowed: resolvePhoneConsentAfter(dto, hasPhoneConsent),
     };
+  }
+
+  /** Contacts with the current keeper, newest first, and the follow-up that is still open (AUT-3671). */
+  async listContacts(
+    vehicleId: string,
+    tenantId: string,
+  ): Promise<PickerlContactHistoryResponseDto> {
+    const vehicle = await this.findVehicleForContact(vehicleId, tenantId);
+    const dueMonth =
+      attachPickerlDue(vehicle, new Date()).pickerl_due.due_month ?? null;
+    const logs = (
+      await this.persistence.findPickerlContactLogs(tenantId, [vehicleId])
+    ).filter((log) => log.customer_id === vehicle.customer_id);
+    const latest = logs.find((log) => (log.due_month ?? null) === dueMonth);
+    return {
+      data: logs.map((log) => ({
+        id: log.id,
+        contacted_at: log.contacted_at.toISOString(),
+        channel: log.channel,
+        outcome: log.outcome,
+        note: log.note,
+        follow_up_on: formatFollowUpDay(log.follow_up_on),
+        actor_name: formatActorName(log.actor_member?.user),
+      })),
+      open_follow_up_on: formatFollowUpDay(latest?.follow_up_on),
+    };
+  }
+
+  /**
+   * An open follow-up stays until someone changes or removes it (AUT-3671): left out keeps it, `null`
+   * removes it. A kept day may lie in the past, a new one may not.
+   */
+  private async resolveFollowUpDay(
+    requested: string | null | undefined,
+    subject: {
+      tenantId: string;
+      vehicle: { id: string; customer_id: string | null };
+      dueMonth: string | null;
+    },
+    now: Date,
+  ): Promise<string | undefined> {
+    if (requested === null) {
+      return undefined;
+    }
+    const logs = await this.persistence.findPickerlContactLogs(
+      subject.tenantId,
+      [subject.vehicle.id],
+    );
+    const open = formatFollowUpDay(
+      logs.find(
+        (log) =>
+          log.customer_id === subject.vehicle.customer_id &&
+          (log.due_month ?? null) === subject.dueMonth,
+      )?.follow_up_on,
+    );
+    if (requested === undefined) {
+      return open ?? undefined;
+    }
+    if (requested !== open) {
+      assertFollowUpDay(requested, now);
+    }
+    return requested;
   }
 
   async hideVehicle(
@@ -456,7 +532,7 @@ export class VehiclePickerlDueService {
         outcome: dto.outcome ?? null,
         no_consent_reason: dto.no_consent_reason ?? null,
         note: dto.note ?? null,
-        follow_up_on: parseFollowUpDay(dto.follow_up_on),
+        follow_up_on: parseFollowUpDay(dto.follow_up_on ?? undefined),
         actor_member_id: p.actorMemberId,
       },
     });
@@ -642,10 +718,7 @@ function mapLatestContact(latestContact: LatestPickerlContact | undefined) {
   };
 }
 
-function assertFollowUpDay(day: string | undefined, now: Date): void {
-  if (!day) {
-    return;
-  }
+function assertFollowUpDay(day: string, now: Date): void {
   const parsed = parseFollowUpDay(day);
   const isRealDate = !Number.isNaN(parsed?.getTime());
   if (

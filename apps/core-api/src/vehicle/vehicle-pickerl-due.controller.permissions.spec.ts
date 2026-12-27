@@ -18,6 +18,10 @@ const HANDLERS = {
     method: 'GET',
     path: '/api/vehicles/veh-1/pickerl-open-order',
   },
+  findPickerlContacts: {
+    method: 'GET',
+    path: '/api/vehicles/veh-1/pickerl-contacts',
+  },
   recordPickerlContact: {
     method: 'POST',
     path: '/api/vehicles/veh-1/pickerl-contacts',
