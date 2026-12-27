@@ -98,6 +98,11 @@ async function releaseOrderQuantities(
   );
 }
 
+/** AUT-3270: who posted the bill and when. */
+function postedStamp(userId: string | undefined, now: Date) {
+  return { posted_at: now, posted_by_user_id: userId ?? null };
+}
+
 /** AUT-4594: stores per bill line what is missing or too expensive and what was chosen for it. */
 async function storeDifferenceChoices(
   tx: Prisma.TransactionClient,
@@ -199,8 +204,7 @@ export class PurchaseInvoiceLifecycleService {
           status: PurchaseInvoiceStatus.POSTED,
           invoice_number: invoiceNumber,
           posting_date: postingDate,
-          posted_at: now,
-          posted_by_user_id: userId ?? null,
+          ...postedStamp(userId, now),
         },
       });
 
@@ -476,8 +480,7 @@ export class PurchaseInvoiceLifecycleService {
           cancel_reason: trimmedReason,
           // A counter-entry is created and posted in one step.
           created_by_user_id: userId ?? null,
-          posted_at: now,
-          posted_by_user_id: userId ?? null,
+          ...postedStamp(userId, now),
           lines: {
             create: original.lines.map((line) => ({
               tenant_id: tenantId,
