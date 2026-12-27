@@ -228,6 +228,23 @@ describe('SalesService', () => {
 
   const PRICED = { quantity: '1', unit_price: '10.00', tax_rate: '20' };
 
+  it('AUT-3329: findOne names the UID threshold for a draft of an AT seller', async () => {
+    mockPrisma.invoice.findFirst.mockResolvedValue({
+      id: 'invoice-1',
+      status: 'DRAFT',
+      legal_entity_id: 'le-1',
+      vehicle: null,
+      items: [],
+    });
+    mockPrisma.legalEntity.findFirst.mockResolvedValueOnce({
+      country_iso: 'AT',
+    });
+
+    const result = await service.findOne('invoice-1');
+
+    expect(result).toMatchObject({ recipient_uid_threshold_gross: '10000.00' });
+  });
+
   it('AUT-1629: findOne loads invoice lines in document order and returns them unchanged', async () => {
     const lines = ['E', 'D', 'C', 'B', 'A'].map((id, position) => ({
       id,

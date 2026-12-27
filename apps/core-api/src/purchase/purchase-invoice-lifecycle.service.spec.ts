@@ -35,6 +35,7 @@ describe('PurchaseInvoiceLifecycleService', () => {
       purchaseOrderItem: {
         updateMany: jest.fn(),
       },
+      inventoryRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
       legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-1' }) },
       legalEntityFinanceSettings: {

@@ -128,15 +128,21 @@ export function summarizeInvoiceLine(item: InvoiceItem): InvoiceLineSummary {
   const lineDiscountAmount = roundMoney(
     calculateDiscountAmount(baseNet, item.line_discount_type, moneyLine.discountValue),
   )
+  // AUT-3334: the invoice discount has its own row, so the line shows its net without it.
+  const serverNet = item.net_before_invoice_discount ?? item.net_amount
   const netAfterDiscount =
-    item.net_amount !== undefined && item.net_amount !== null
-      ? toNumber(item.net_amount)
+    serverNet !== undefined && serverNet !== null
+      ? toNumber(serverNet)
       : roundMoney(lineNetBeforeGlobalDiscount(moneyLine))
   return { item, discountAmount: lineDiscountAmount, netAfterDiscount }
 }
 
-/** Line discounts plus the global discount (what the lines lost beyond their own discounts). */
+/**
+ * Line discounts plus the global discount (what the lines lost beyond their own discounts). None when the invoice
+ * discount has its own row: a second discount figure below the net would read as another deduction.
+ */
 export function calculateTotalSavings(invoice: Invoice, lineSummaries: InvoiceLineSummary[]) {
+  if (invoice.invoice_discount) return 0
   const lineDiscountTotal = lineSummaries.reduce((sum, line) => sum + line.discountAmount, 0)
   if (!invoice.global_discount_type) return lineDiscountTotal
   const beforeGlobal = lineSummaries.reduce(

@@ -18,6 +18,7 @@ import type {
 } from './invoice-snapshot-v2.js';
 
 import type { NovaDetails } from './invoice-nova.js';
+import type { InvoiceDiscountSummary } from './invoice-discount-summary.js';
 
 export type InvoiceSnapshot = {
   id: string;
@@ -29,6 +30,8 @@ export type InvoiceSnapshot = {
   total_tax: string;
   total_gross: string;
   rounding_amount?: string;
+  /** AUT-3334: with it, `line_total` is before the invoice discount. */
+  invoice_discount?: InvoiceDiscountSummary;
   /** AUT-4354: the customer sees net unit prices only; e-invoice data keeps price and discount. */
   hide_parts_discount?: true;
   /** AUT-3330: mandatory wording of a tax-free or not taxable document. */

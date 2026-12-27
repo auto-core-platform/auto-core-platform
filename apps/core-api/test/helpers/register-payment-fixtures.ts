@@ -8,6 +8,9 @@ import type { TestingModuleBuilder } from '@nestjs/testing';
 import { createFakeSignDe } from '../../src/cash-register/germany/fiskaly-sign-de-fake.test-fixtures.js';
 import { FiskalySignDeAdapter } from '../../src/cash-register/germany/fiskaly-sign-de.adapter.js';
 import { GERMAN_TSE_PROVIDER } from '../../src/cash-register/germany/german-tse.types.js';
+import { GERMAN_DSFINVK_PROVIDER } from '../../src/cash-register/germany/export/dsfinvk.types.js';
+import { createFakeDsfinvk } from '../../src/cash-register/germany/export/fiskaly-dsfinvk-fake.test-fixtures.js';
+import { FiskalyDsfinvkAdapter } from '../../src/cash-register/germany/export/fiskaly-dsfinvk.adapter.js';
 
 /** The real SIGN DE adapter on recorded answers, with a switch that takes the TSE off the network. */
 export function createRegisterTse() {
@@ -25,11 +28,22 @@ export function createRegisterTse() {
       FISKALY_SIGN_DE_LIVE_ENABLED: 'true',
     },
   );
+  const dsfinvk = createFakeDsfinvk();
+  const dsfinvkAdapter = new FiskalyDsfinvkAdapter(
+    () => Promise.resolve({ apiKey: 'fake-api-key', apiSecret: 'fake-secret' }),
+    dsfinvk.fetchImpl,
+    { FISKALY_SIGN_DE_ENABLED: 'true' },
+  );
   return {
     fake,
     network,
+    dsfinvk,
     configure: (builder: TestingModuleBuilder) =>
-      builder.overrideProvider(GERMAN_TSE_PROVIDER).useValue(adapter),
+      builder
+        .overrideProvider(GERMAN_TSE_PROVIDER)
+        .useValue(adapter)
+        .overrideProvider(GERMAN_DSFINVK_PROVIDER)
+        .useValue(dsfinvkAdapter),
     /** Requests that signed a payment: the end of a transaction. */
     signatures: () =>
       fake
@@ -65,6 +79,7 @@ export function deleteRegisterData(prisma: PrismaClient, tenantId: string) {
   return runWithTenantContext(tenantId, () =>
     prisma.$transaction(async (tx) => {
       await enableLegacyMigrationPurgeFlag(tx);
+      await tx.germanRegisterArchive.deleteMany({ where });
       await tx.cashReceiptEvent.deleteMany({ where });
       await tx.cashSafeEntry.deleteMany({ where });
       await tx.payment.deleteMany({ where });

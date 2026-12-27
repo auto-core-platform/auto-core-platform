@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsDateString,
   IsIn,
   IsOptional,
@@ -29,8 +31,11 @@ export class RecordSettlementDto {
   @Matches(/^\d{1,8}(\.\d{1,2})?$/)
   amount?: string;
 
-  @ApiPropertyOptional({ maxLength: 40 })
+  @ApiPropertyOptional({ maxLength: 40, description: 'Trimmed, not blank.' })
   @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @MaxLength(40)
   externalReceiptNumber?: string;
@@ -40,6 +45,14 @@ export class RecordSettlementDto {
   @ValidateIf((_, value) => value != null && value !== '')
   @IsDateString()
   externalReceiptDate?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Book although the receipt date or number raised PAYMENT_CONFIRMATION_REQUIRED.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmWarnings?: boolean;
 }
 
 export class ReconcileSettlementDto {

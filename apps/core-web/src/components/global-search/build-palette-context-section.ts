@@ -692,9 +692,10 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.translations.finance,
     purchaseOrder.unbilledCount,
     purchaseOrder.status,
+    purchaseOrder.supplier_change_pending,
   )
   return mapRegistryActionsToPalette(
-    [actions.markAsSent, actions.send, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.reverseReceipt, actions.correctReceipt, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove, ...orderFilePaletteActions(purchaseOrder.id)],
+    [actions.markAsSent, actions.send, actions.resend, actions.cancel, actions.viewPdf, actions.createBill, actions.receive, actions.reverseReceipt, actions.correctReceipt, actions.quickAdd, actions.edit, actions.deleteItem, actions.remove, ...orderFilePaletteActions(purchaseOrder.id)],
     input.access,
     purchaseOrder,
     runContext,

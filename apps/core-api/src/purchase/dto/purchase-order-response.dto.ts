@@ -209,6 +209,12 @@ export class PurchaseOrderResponseDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   sent_at!: Date | null;
 
+  @ApiPropertyOptional({
+    description:
+      'Changed or cancelled after sending and the vendor was not told yet.',
+  })
+  supplier_change_pending?: boolean;
+
   @ApiProperty({
     type: [PurchaseOrderInvoiceRefDto],
     required: false,

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { RksvMode } from '@prisma/client';
 import request from 'supertest';
+import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { invoiceText } from '../src/invoices/invoice-pdf.spec.support.js';
 import { toRenderableInvoiceSnapshot } from '../src/invoices/invoice-snapshot-render.adapter.js';
@@ -401,7 +402,7 @@ describe('Workshop Invoicing (e2e)', () => {
         idempotencyKey: randomUUID(),
         method: 'CASH',
         externalReceiptNumber: 'EXT-REC-001',
-        externalReceiptDate: '2026-11-14T12:00:00.000Z',
+        externalReceiptDate: viennaToday(),
       })
       .expect(201);
 
@@ -564,7 +565,7 @@ describe('Workshop Invoicing (e2e)', () => {
         idempotencyKey: randomUUID(),
         method: 'CASH',
         externalReceiptNumber: 'EXT-REC-DISC-001',
-        externalReceiptDate: '2026-11-14T12:00:00.000Z',
+        externalReceiptDate: viennaToday(),
       })
       .expect(201);
 

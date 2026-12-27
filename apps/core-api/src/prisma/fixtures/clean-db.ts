@@ -138,6 +138,16 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'purchase_invoice_lines',
     clean: (p) => p.purchaseInvoiceLine.deleteMany(),
   },
+  {
+    table: 'inventory_revaluations',
+    clean: async (p) => {
+      // Reversal rows point at the booking they undo.
+      await p.inventoryRevaluation.deleteMany({
+        where: { reverses_id: { not: null } },
+      });
+      return p.inventoryRevaluation.deleteMany();
+    },
+  },
   { table: 'purchase_invoices', clean: (p) => p.purchaseInvoice.deleteMany() },
   {
     table: 'purchase_receipt_lines',
@@ -407,6 +417,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.fiscalProviderAccount.deleteMany(),
   },
   { table: 'cash_registers', clean: (p) => p.cashRegister.deleteMany() },
+  {
+    table: 'german_register_archives',
+    clean: (p) => p.germanRegisterArchive.deleteMany(),
+  },
   { table: 'german_tse_units', clean: (p) => p.germanTseUnit.deleteMany() },
   {
     table: 'bank_legacy_filings',

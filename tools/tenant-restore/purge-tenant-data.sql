@@ -42,6 +42,7 @@ VALUES
   ('employees'),
   ('ended_session_lineages'),
   ('finance_settings'),
+  ('german_register_archives'),
   ('http_idempotency_keys'),
   ('import_mapping_profiles'),
   ('import_sources'),
@@ -157,6 +158,7 @@ VALUES
   ('inspection_source_connections'),
   ('inspection_support_events'),
   ('inspector_evidence_revisions'),
+  ('inventory_revaluations'),
   ('inventory_valuations'),
   ('labor_fitments'),
   ('labor_package_versions'),
@@ -613,6 +615,7 @@ VALUES
   ('follow_up_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('follow_up_entries', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('follow_up_entries', 'workshop_estimate_versions', 'tenant_id,workshop_estimate_version_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('german_register_archives', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('german_tse_units', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('german_tse_units', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('http_idempotency_keys', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -694,6 +697,11 @@ VALUES
   ('inventory_counts', 'users', 'opened_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('inventory_counts', 'users', 'posted_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('inventory_price_operations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_revaluations', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_revaluations', 'inventory_revaluations', 'tenant_id,reverses_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_revaluations', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_revaluations', 'purchase_invoices', 'tenant_id,purchase_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_revaluations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_stocks', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_stocks', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('inventory_stocks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1520,6 +1528,9 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."inventory_transactions"
 SET "reversal_of_transaction_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."inventory_revaluations"
+SET "reverses_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."agent_action_logs"
 SET "reverted_by_log_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1907,6 +1918,8 @@ DELETE FROM public."labor_fitments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_valuations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_revaluations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspector_evidence_revisions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_support_events"
@@ -2137,6 +2150,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."import_mapping_profiles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."http_idempotency_keys"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."german_register_archives"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."finance_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

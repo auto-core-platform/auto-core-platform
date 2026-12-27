@@ -554,6 +554,47 @@ describe('InvoiceDetailPage characterization: totals', () => {
     expect(totalsValue(detail.totals.total)?.textContent).toBe(formatCurrency(96))
   })
 
+  const discounted = (rates: { rate: string; amount: string }[]) =>
+    makeInvoice({
+      total_net: '487.70',
+      global_discount_type: 'FLAT_AMOUNT',
+      global_discount_value: '33.33',
+      invoice_discount: { subtotal: '521.03', amount: '33.33', rates },
+      tax_breakdown: [
+        { rate: '10.00', net: '417.50', tax: '41.75', gross: '459.25' },
+        { rate: '20.00', net: '70.20', tax: '14.04', gross: '84.24' },
+      ].slice(0, rates.length),
+      items: [
+        makeItem({
+          quantity: '1',
+          unit_price: '80',
+          line_discount_type: 'FLAT_AMOUNT',
+          line_discount_value: '5',
+          net_amount: '70.20',
+          net_before_invoice_discount: '75.00',
+        }),
+      ],
+    })
+
+  it('WHEN the invoice has an invoice discount THEN lines show their own discount only and the discount has its own row (AUT-3334)', () => {
+    renderPage(discounted([{ rate: '20.00', amount: '33.33' }]))
+
+    expect(bodyRows()[0].at(-1)).toBe(formatCurrency(75))
+    expect(totalsValue(detail.totals.subtotal)?.textContent).toBe(formatCurrency(521.03))
+    expect(totalsValue(detail.totals.invoiceDiscount)?.textContent).toBe(formatCurrency(-33.33))
+    expect(totalsValue(detail.totals.net)?.textContent).toBe(formatCurrency(487.7))
+    expect(screen.queryByText(detail.totals.totalSavings)).not.toBeInTheDocument()
+  })
+
+  it('WHEN the invoice discount spans two VAT rates THEN each VAT row names its share (AUT-3334)', () => {
+    renderPage(discounted([{ rate: '10.00', amount: '28.53' }, { rate: '20.00', amount: '4.80' }]))
+
+    const rows = screen.getAllByText(/% USt \(Netto/).map((row) => row.textContent?.replace(/\s/g, ' '))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain(`Rabatt ${formatCurrency(-28.53).replace(/\s/g, ' ')}`)
+    expect(rows[1]).toContain(`Rabatt ${formatCurrency(-4.8).replace(/\s/g, ' ')}`)
+  })
+
   it('counts a global percentage discount on the subtotal after line discounts', () => {
     renderPage(
       makeInvoice({

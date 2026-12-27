@@ -25,3 +25,16 @@ export function isPlausibleDeliveryDay(day: string): boolean {
   const year = Number(day.slice(0, 4))
   return year >= 2000 && year <= 2100
 }
+
+export type DeliveryDayQuestion = 'beforeOrder' | 'farAhead'
+
+/**
+ * AUT-3305: why a delivery day looks mistyped (before the day the order was created, or more than a year ahead), or
+ * `null`. The API refuses such a day unless it is confirmed.
+ */
+export function deliveryDayQuestion(day: string, createdAt: string, now: Date = new Date()): DeliveryDayQuestion | null {
+  if (!day) return null
+  if (day < viennaToday(new Date(createdAt))) return 'beforeOrder'
+  const today = viennaToday(now)
+  return day > `${Number(today.slice(0, 4)) + 1}${today.slice(4)}` ? 'farAhead' : null
+}

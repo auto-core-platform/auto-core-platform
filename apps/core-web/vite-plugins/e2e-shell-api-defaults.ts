@@ -3,6 +3,7 @@ import { customerDefaults } from './e2e-shell-api-defaults/customer.ts'
 import { financeDefaults } from './e2e-shell-api-defaults/finance.ts'
 import { hrDefaults } from './e2e-shell-api-defaults/hr.ts'
 import { inventoryDefaults } from './e2e-shell-api-defaults/inventory.ts'
+import { salesDefaults } from './e2e-shell-api-defaults/sales.ts'
 import { shellDefaults } from './e2e-shell-api-defaults/shell.ts'
 import { taskDefaults } from './e2e-shell-api-defaults/tasks.ts'
 import { vehicleDefaults } from './e2e-shell-api-defaults/vehicle.ts'
@@ -23,6 +24,7 @@ export const E2E_SHELL_API_DEFAULTS: Readonly<Record<string, unknown>> = {
   ...financeDefaults,
   ...hrDefaults,
   ...inventoryDefaults,
+  ...salesDefaults,
   ...shellDefaults,
   ...taskDefaults,
   ...vehicleDefaults,
