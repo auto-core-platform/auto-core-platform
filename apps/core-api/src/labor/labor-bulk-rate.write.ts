@@ -1,6 +1,11 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { RateHolder } from './labor-bulk-rate.helpers.js';
+import {
+  chunked,
+  RATE_TRANSACTION_OPTIONS,
+  writeRates,
+} from './labor-rate-write.js';
 
 export function bulkRateWhere(
   tenantId: string,
@@ -21,56 +26,92 @@ export function bulkRateWhere(
   };
 }
 
+/** With a search, only the categories of the matched work values are part of the change. */
+export function bulkCategoryWhere(
+  filter: { categoryId?: string; search?: string },
+  operations: { category_id: string | null }[],
+): Prisma.LaborCategoryWhereInput {
+  if (filter.search) {
+    return { id: { in: operations.flatMap((row) => row.category_id ?? []) } };
+  }
+  return filter.categoryId ? { id: { in: [filter.categoryId] } } : {};
+}
+
+interface BulkRatePlan {
+  operations: RateHolder[];
+  categories: RateHolder[];
+  selectedOperationIds: string[];
+  selectedCategoryIds: string[];
+}
+
+/** The earlier plans for `validFrom` that this change replaces or withdraws. */
+function plansOf(tenantId: string, plan: BulkRatePlan, day: Date) {
+  const where = { tenant_id: tenantId, valid_from: day };
+  return [
+    ...chunked(plan.selectedOperationIds).map((ids) => ({
+      ...where,
+      labor_operation_id: { in: ids },
+    })),
+    ...chunked(plan.selectedCategoryIds).map((ids) => ({
+      ...where,
+      labor_category_id: { in: ids },
+    })),
+  ];
+}
+
+const dbDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
+
+export async function countReplacedPlans(
+  prisma: PrismaService,
+  tenantId: string,
+  plan: BulkRatePlan,
+  validFrom: string,
+  today: string,
+): Promise<number> {
+  if (validFrom <= today) return 0;
+  let total = 0;
+  for (const where of plansOf(tenantId, plan, dbDate(validFrom))) {
+    total += await prisma.laborRateChange.count({ where });
+  }
+  return total;
+}
+
 /** Writes the new rates now, or plans them for `validFrom` (replacing that day's earlier plan). */
 export async function writeBulkRate(
   prisma: PrismaService,
   tenantId: string,
-  plan: { operations: RateHolder[]; categories: RateHolder[] },
+  plan: BulkRatePlan,
   validFrom: string,
   today: string,
+  userId?: string,
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     if (validFrom <= today) {
-      for (const { id, rate } of plan.operations) {
-        await tx.laborOperation.updateMany({
-          where: { id, tenant_id: tenantId },
-          data: { hourly_rate: rate },
-        });
-      }
-      for (const { id, rate } of plan.categories) {
-        await tx.laborCategory.updateMany({
-          where: { id, tenant_id: tenantId },
-          data: { default_hourly_rate: rate },
-        });
-      }
+      await writeRates(tx, tenantId, plan.operations, plan.categories);
       return;
     }
-    const day = new Date(`${validFrom}T00:00:00.000Z`);
-    await tx.laborRateChange.deleteMany({
-      where: {
-        tenant_id: tenantId,
-        valid_from: day,
-        OR: [
-          { labor_operation_id: { in: plan.operations.map(({ id }) => id) } },
-          { labor_category_id: { in: plan.categories.map(({ id }) => id) } },
-        ],
-      },
-    });
+    const day = dbDate(validFrom);
+    for (const where of plansOf(tenantId, plan, day)) {
+      await tx.laborRateChange.deleteMany({ where });
+    }
+    const planned = {
+      tenant_id: tenantId,
+      valid_from: day,
+      created_by_user_id: userId,
+    };
     await tx.laborRateChange.createMany({
       data: [
         ...plan.operations.map(({ id, rate }) => ({
-          tenant_id: tenantId,
+          ...planned,
           labor_operation_id: id,
           hourly_rate: rate,
-          valid_from: day,
         })),
         ...plan.categories.map(({ id, rate }) => ({
-          tenant_id: tenantId,
+          ...planned,
           labor_category_id: id,
           hourly_rate: rate,
-          valid_from: day,
         })),
       ],
     });
-  });
+  }, RATE_TRANSACTION_OPTIONS);
 }

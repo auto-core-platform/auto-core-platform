@@ -1784,7 +1784,10 @@
         "needDate": "„Gültig ab“ ab heute wählen",
         "needChange": "Keine Änderung ausgewählt",
         "invalidPercent": "Zahl von -99 bis 1000, ungleich 0",
-        "invalidAmount": "Betrag ungleich 0 eingeben"
+        "invalidAmount": "Betrag ungleich 0 eingeben",
+        "withdrawn": "Planung ab {{date}} verworfen",
+        "replacedPlans_one": "{{count}} Planung für dieses Datum wird ersetzt",
+        "replacedPlans_other": "{{count}} Planungen für dieses Datum werden ersetzt"
       },
       "toast": {
         "saved": "Arbeitswert gespeichert",

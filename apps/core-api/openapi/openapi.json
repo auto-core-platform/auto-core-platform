@@ -98671,6 +98671,10 @@
             "type": "number",
             "description": "Selected categories whose rate changes"
           },
+          "plannedCount": {
+            "type": "number",
+            "description": "Earlier plans for that day that this change replaces"
+          },
           "validFrom": {
             "type": "string",
             "description": "First day of the new rate (YYYY-MM-DD)"
@@ -98695,6 +98699,7 @@
           "changedCount",
           "skippedFixedPriceCount",
           "categoryCount",
+          "plannedCount",
           "validFrom",
           "standardRate",
           "groups",

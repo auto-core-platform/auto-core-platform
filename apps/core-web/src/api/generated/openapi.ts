@@ -31075,6 +31075,8 @@ export interface components {
             skippedFixedPriceCount: number;
             /** @description Selected categories whose rate changes */
             categoryCount: number;
+            /** @description Earlier plans for that day that this change replaces */
+            plannedCount: number;
             /** @description First day of the new rate (YYYY-MM-DD) */
             validFrom: string;
             standardRate: number | null;

@@ -5,6 +5,7 @@ CREATE TABLE "labor_rate_changes" (
     "labor_category_id" UUID,
     "hourly_rate" DECIMAL(10,2) NOT NULL,
     "valid_from" DATE NOT NULL,
+    "created_by_user_id" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "labor_rate_changes_pkey" PRIMARY KEY ("id"),

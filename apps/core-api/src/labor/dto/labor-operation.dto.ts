@@ -339,6 +339,11 @@ export class BulkLaborOperationRateResponseDto {
   @ApiProperty({ description: 'Selected categories whose rate changes' })
   categoryCount!: number;
 
+  @ApiProperty({
+    description: 'Earlier plans for that day that this change replaces',
+  })
+  plannedCount!: number;
+
   @ApiProperty({ description: 'First day of the new rate (YYYY-MM-DD)' })
   validFrom!: string;
 

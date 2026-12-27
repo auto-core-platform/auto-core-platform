@@ -31,7 +31,12 @@ import { rethrowAsConflict } from './labor-shared.helpers.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { siteDay } from '../common/i18n/vienna-date-time.js';
 import { planBulkRate } from './labor-bulk-rate.helpers.js';
-import { bulkRateWhere, writeBulkRate } from './labor-bulk-rate.write.js';
+import {
+  bulkCategoryWhere,
+  bulkRateWhere,
+  countReplacedPlans,
+  writeBulkRate,
+} from './labor-bulk-rate.write.js';
 import { plannedOperationRate } from './labor-rate-change.helpers.js';
 
 const SEARCH_LIMIT = 20;
@@ -596,11 +601,13 @@ export class LaborService {
     // AUT-4352: a fixed price is not derived from the rate, so those operations are left alone.
     const operations = await this.prisma.laborOperation.findMany({
       where: { ...where, fixed_price_net: null },
-      select: { id: true, hourly_rate: true },
+      select: { id: true, hourly_rate: true, category_id: true },
     });
-    const categories = dto.includeCategories
-      ? await this.findRatedCategories(tenantId, dto.categoryId)
-      : [];
+    const categories = await this.findRatedCategories(
+      tenantId,
+      dto,
+      operations,
+    );
     const plan = planBulkRate(
       operations.map((row) => ({ id: row.id, rate: row.hourly_rate })),
       categories,
@@ -612,14 +619,29 @@ export class LaborService {
     ) {
       throw new BadRequestException({ code: 'LABOR_BULK_RATE_NOT_POSITIVE' });
     }
+    const plannedCount = await countReplacedPlans(
+      this.prisma,
+      tenantId,
+      plan,
+      validFrom,
+      today,
+    );
     if (!dto.dryRun) {
-      await writeBulkRate(this.prisma, tenantId, plan, validFrom, today);
+      await writeBulkRate(
+        this.prisma,
+        tenantId,
+        plan,
+        validFrom,
+        today,
+        this.tenantContext.getAuthenticatedUser()?.userId,
+      );
     }
     return {
       count,
       changedCount: plan.operations.length,
       skippedFixedPriceCount: count - operations.length,
       categoryCount: plan.categories.length,
+      plannedCount,
       validFrom,
       standardRate: plan.standardRate,
       groups: plan.groups,
@@ -627,13 +649,18 @@ export class LaborService {
     };
   }
 
-  private async findRatedCategories(tenantId: string, categoryId?: string) {
+  private async findRatedCategories(
+    tenantId: string,
+    dto: BulkLaborOperationRateDto,
+    operations: { category_id: string | null }[],
+  ) {
+    if (!dto.includeCategories) return [];
     const rows = await this.prisma.laborCategory.findMany({
       where: {
         tenant_id: tenantId,
         is_active: true,
         default_hourly_rate: { not: null },
-        ...(categoryId ? { id: categoryId } : {}),
+        ...bulkCategoryWhere(dto, operations),
       },
       select: { id: true, default_hourly_rate: true },
     });

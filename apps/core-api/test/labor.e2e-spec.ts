@@ -783,6 +783,22 @@ describe('Labor Module (e2e)', () => {
         .expect(200);
       expect((resolved.body as { hourlyRate: number }).hourlyRate).toBe(105);
 
+      // Planning the current rate for the same day withdraws the plan.
+      const plan = (hourlyRate: number) =>
+        post('/api/labor/operations/bulk-rate', {
+          hourlyRate,
+          categoryId,
+          includeCategories: true,
+          includeRates: [95],
+          validFrom,
+        }).expect(201);
+      const withdrawn = await plan(95);
+      expect(withdrawn.body).toMatchObject({ plannedCount: 3 });
+      expect(
+        await prisma.laborRateChange.count({ where: { tenant_id: tenantId } }),
+      ).toBe(0);
+      await plan(105);
+
       // The cutover day arrives: move the planned day to today.
       await prisma.laborRateChange.updateMany({
         where: { tenant_id: tenantId },
@@ -792,6 +808,22 @@ describe('Labor Module (e2e)', () => {
       expect(await rateOf(standard[1])).toBe(105);
       expect(await rateOf(special)).toBe(140);
       expect(await categoryRate()).toBe(105);
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: {
+          tenant_id: tenantId,
+          entity_type: 'LaborCategory',
+          entity_id: categoryId,
+          action: 'UPDATE',
+        },
+        orderBy: { occurred_at: 'desc' },
+      });
+      const planner = await prisma.user.findUniqueOrThrow({
+        where: { firebaseUid: testTenant.firebaseUid },
+      });
+      expect(audit).toMatchObject({
+        actor_type: 'SYSTEM',
+        actor_user_id: planner.id,
+      });
       expect(
         await prisma.laborRateChange.count({ where: { tenant_id: tenantId } }),
       ).toBe(0);

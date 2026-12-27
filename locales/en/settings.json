@@ -1784,7 +1784,10 @@
         "needDate": "Choose today or later",
         "needChange": "No change selected",
         "invalidPercent": "Number from -99 to 1000, not 0",
-        "invalidAmount": "Enter an amount other than 0"
+        "invalidAmount": "Enter an amount other than 0",
+        "withdrawn": "Plan from {{date}} withdrawn",
+        "replacedPlans_one": "{{count}} plan for this date is replaced",
+        "replacedPlans_other": "{{count}} plans for this date are replaced"
       },
       "toast": {
         "saved": "Labor value saved",

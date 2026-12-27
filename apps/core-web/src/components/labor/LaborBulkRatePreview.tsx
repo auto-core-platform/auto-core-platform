@@ -15,6 +15,7 @@ export function LaborBulkRatePreview({ preview, onSelect }: { preview: BulkLabor
       {preview.skippedFixedPriceCount > 0 ? (
         <p className="text-muted-foreground">{t('labor.workValues.bulk.skippedFixed', { count: preview.skippedFixedPriceCount })}</p>
       ) : null}
+      {preview.plannedCount > 0 ? <p>{t('labor.workValues.bulk.replacedPlans', { count: preview.plannedCount })}</p> : null}
       <ul aria-label={t('labor.workValues.bulk.rates')} className="divide-y">
         {preview.groups.map((group) => {
           const id = `labor-bulk-rate-${group.oldRate}`

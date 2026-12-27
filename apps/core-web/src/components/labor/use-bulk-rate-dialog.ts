@@ -55,7 +55,9 @@ export function useBulkRateDialog({ open, search, categoryId, mayChangeCategorie
     try {
       const result = await mutateAsync({ ...payload, dryRun: false })
       const scheduled = result.validFrom > today
-      toast.success(scheduled ? t('labor.workValues.bulk.scheduled', { date: formatDate(result.validFrom) }) : t('labor.workValues.bulk.applied'))
+      const withdrawn = scheduled && result.changedCount + result.categoryCount === 0
+      const planned = withdrawn ? 'labor.workValues.bulk.withdrawn' : 'labor.workValues.bulk.scheduled'
+      toast.success(scheduled ? t(planned, { date: formatDate(result.validFrom) }) : t('labor.workValues.bulk.applied'))
       onClose()
     } catch (failure: unknown) {
       toast.error(getErrorMessage(failure, t('labor.workValues.toast.bulkFailed')))
@@ -65,7 +67,7 @@ export function useBulkRateDialog({ open, search, categoryId, mayChangeCategorie
   const disabledReason = () => {
     if (parseBulkValue(form.mode, form.value) === null) return t('labor.workValues.bulk.needValue')
     if (!payload) return t('labor.workValues.bulk.needDate')
-    if (preview && preview.changedCount + preview.categoryCount === 0) return t('labor.workValues.bulk.needChange')
+    if (preview && preview.changedCount + preview.categoryCount + preview.plannedCount === 0) return t('labor.workValues.bulk.needChange')
     return null
   }
 

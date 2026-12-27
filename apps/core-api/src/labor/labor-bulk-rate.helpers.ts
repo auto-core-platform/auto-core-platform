@@ -77,6 +77,11 @@ export function planBulkRate(
       categoryCount: atRate(categories, oldRate).length,
       selected: included.has(oldRate),
     }));
+  // Every ticked row, also an unchanged one: planning it again withdraws its earlier plan.
+  const selectedIds = (holders: RateHolder[]) =>
+    holders
+      .filter((holder) => included.has(holder.rate.toNumber()))
+      .map((holder) => holder.id);
   const changed = (holders: RateHolder[]) =>
     groups
       .filter((group) => group.selected && group.newRate !== group.oldRate)
@@ -91,5 +96,7 @@ export function planBulkRate(
     groups,
     operations: changed(operations),
     categories: changed(categories),
+    selectedOperationIds: selectedIds(operations),
+    selectedCategoryIds: selectedIds(categories),
   };
 }

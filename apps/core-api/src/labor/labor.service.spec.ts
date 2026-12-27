@@ -41,6 +41,7 @@ const mockPrisma = {
     findMany: jest.fn(),
     deleteMany: jest.fn(),
     createMany: jest.fn(),
+    count: jest.fn(),
   },
   workshopOrder: {
     findUnique: jest.fn(),
@@ -51,6 +52,7 @@ const mockPrisma = {
 
 const mockTenantContextService = {
   getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+  getAuthenticatedUser: jest.fn(),
 };
 
 const mockSiteContextService = {
@@ -471,11 +473,24 @@ describe('LaborService', () => {
         changedCount: 2,
         skippedFixedPriceCount: 1,
         categoryCount: 1,
+        plannedCount: 0,
         validFrom: dayFromNow(0),
         standardRate: 95,
         groups: [
-          { oldRate: 95, newRate: 105, operationCount: 2, categoryCount: 1, selected: true },
-          { oldRate: 120, newRate: 105, operationCount: 1, categoryCount: 0, selected: false },
+          {
+            oldRate: 95,
+            newRate: 105,
+            operationCount: 2,
+            categoryCount: 1,
+            selected: true,
+          },
+          {
+            oldRate: 120,
+            newRate: 105,
+            operationCount: 1,
+            categoryCount: 0,
+            selected: false,
+          },
         ],
         applied: false,
       });
@@ -491,7 +506,10 @@ describe('LaborService', () => {
       );
       expect(mockPrisma.laborCategory.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ tenant_id: 'tenant-1', id: 'cat-1' }),
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            id: { in: ['cat-1'] },
+          }),
         }),
       );
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
@@ -507,19 +525,32 @@ describe('LaborService', () => {
       });
 
       expect(mockPrisma.laborOperation.updateMany).toHaveBeenCalledWith({
-        where: { id: 'c', tenant_id: 'tenant-1' },
+        where: { tenant_id: 'tenant-1', id: { in: ['a', 'b'] } },
+        data: { hourly_rate: new Prisma.Decimal(104.5) },
+      });
+      expect(mockPrisma.laborOperation.updateMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', id: { in: ['c'] } },
         data: { hourly_rate: new Prisma.Decimal(132) },
       });
-      expect(mockPrisma.laborOperation.updateMany).toHaveBeenCalledTimes(3);
+      // One statement per target rate, not one per row.
+      expect(mockPrisma.laborOperation.updateMany).toHaveBeenCalledTimes(2);
       expect(mockPrisma.laborCategory.updateMany).toHaveBeenCalledWith({
-        where: { id: 'cat-1', tenant_id: 'tenant-1' },
+        where: { tenant_id: 'tenant-1', id: { in: ['cat-1'] } },
         data: { default_hourly_rate: new Prisma.Decimal(104.5) },
       });
+      expect(mockPrisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        { timeout: 120_000, maxWait: 10_000 },
+      );
       expect(mockPrisma.laborRateChange.createMany).not.toHaveBeenCalled();
     });
 
     it('plans a later start and leaves the current rates alone', async () => {
       const validFrom = dayFromNow(5);
+      mockTenantContextService.getAuthenticatedUser.mockReturnValue({
+        userId: 'owner-1',
+      });
+      mockPrisma.laborRateChange.count.mockResolvedValue(0);
 
       const result = await service.bulkUpdateRate({
         mode: 'AMOUNT',
@@ -527,7 +558,11 @@ describe('LaborService', () => {
         validFrom,
       });
 
-      expect(result).toMatchObject({ changedCount: 2, validFrom, applied: true });
+      expect(result).toMatchObject({
+        changedCount: 2,
+        validFrom,
+        applied: true,
+      });
       expect(mockPrisma.laborOperation.updateMany).not.toHaveBeenCalled();
       expect(mockPrisma.laborRateChange.createMany).toHaveBeenCalledWith({
         data: ['a', 'b'].map((id) => ({
@@ -535,13 +570,64 @@ describe('LaborService', () => {
           labor_operation_id: id,
           hourly_rate: new Prisma.Decimal(105),
           valid_from: new Date(`${validFrom}T00:00:00.000Z`),
+          created_by_user_id: 'owner-1',
         })),
       });
     });
 
+    it('withdraws an earlier plan when the current rate is planned again', async () => {
+      const validFrom = dayFromNow(5);
+      mockPrisma.laborRateChange.count.mockResolvedValue(2);
+
+      const result = await service.bulkUpdateRate({
+        hourlyRate: 95,
+        validFrom,
+      });
+
+      expect(result).toMatchObject({ changedCount: 0, plannedCount: 2 });
+      expect(mockPrisma.laborRateChange.deleteMany).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          valid_from: new Date(`${validFrom}T00:00:00.000Z`),
+          labor_operation_id: { in: ['a', 'b'] },
+        },
+      });
+      expect(mockPrisma.laborRateChange.createMany).toHaveBeenCalledWith({
+        data: [],
+      });
+    });
+
+    it('changes only the categories of the searched work values', async () => {
+      mockPrisma.laborOperation.findMany.mockResolvedValue([
+        { ...rows[0], category_id: 'cat-brakes' },
+        { ...rows[1], category_id: null },
+      ]);
+
+      await service.bulkUpdateRate({
+        hourlyRate: 105,
+        search: 'BRK',
+        includeCategories: true,
+        dryRun: true,
+      });
+
+      expect(mockPrisma.laborCategory.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: { in: ['cat-brakes'] } }),
+        }),
+      );
+    });
+
     it.each([
-      ['a start in the past', { hourlyRate: 105, validFrom: dayFromNow(-1) }, 'LABOR_BULK_RATE_DATE_PAST'],
-      ['a result of zero or less', { mode: 'AMOUNT' as const, amount: -95 }, 'LABOR_BULK_RATE_NOT_POSITIVE'],
+      [
+        'a start in the past',
+        { hourlyRate: 105, validFrom: dayFromNow(-1) },
+        'LABOR_BULK_RATE_DATE_PAST',
+      ],
+      [
+        'a result of zero or less',
+        { mode: 'AMOUNT' as const, amount: -95 },
+        'LABOR_BULK_RATE_NOT_POSITIVE',
+      ],
     ])('rejects %s', async (_name, dto, code) => {
       await expect(service.bulkUpdateRate(dto)).rejects.toMatchObject({
         response: { code },

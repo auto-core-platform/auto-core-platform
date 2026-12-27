@@ -9669,6 +9669,8 @@ model LaborRateChange {
   labor_category     LaborCategory?  @relation(fields: [tenant_id, labor_category_id], references: [tenant_id, id], onDelete: Cascade)
   hourly_rate        Decimal         @db.Decimal(10, 2)
   valid_from         DateTime        @db.Date
+  /// Who planned it; the audit log names this user when the rate is applied.
+  created_by_user_id String?
   created_at         DateTime        @default(now())
 
   @@unique([tenant_id, labor_operation_id, valid_from])

@@ -188,6 +188,7 @@ async function mockOperations(
           changedCount: changed.length,
           skippedFixedPriceCount: 0,
           categoryCount: 0,
+          plannedCount: 0,
           validFrom: body.validFrom,
           standardRate,
           groups,

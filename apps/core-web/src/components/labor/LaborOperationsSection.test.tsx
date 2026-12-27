@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 
 const mocks = vi.hoisted(() => ({
   role: 'OWNER' as string,
+  withoutPermission: '' as string,
   operations: [] as Array<Record<string, unknown>>,
   isError: false,
   save: vi.fn(),
@@ -22,7 +23,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/access/use-access', () => ({
-  useAccess: () => accessForRole(mocks.role as FixtureRole),
+  useAccess: () => {
+    const access = accessForRole(mocks.role as FixtureRole);
+    if (!mocks.withoutPermission) return access;
+    const permissions = [...access.permissions].filter((id) => id !== mocks.withoutPermission);
+    return { ...access, permissions: new Set(permissions) };
+  },
 }));
 vi.mock('@/api/labor', () => ({
   LABOR_OPERATIONS_PAGE_SIZE: 25,
@@ -67,6 +73,7 @@ const op = {
 describe('LaborOperationsSection', () => {
   beforeEach(() => {
     mocks.role = 'OWNER';
+    mocks.withoutPermission = '';
     mocks.operations = [
       op,
       { ...op, id: 'o2', code: 'BRK-004', isActive: false },
@@ -188,6 +195,7 @@ describe('LaborOperationsSection', () => {
     changedCount: 2,
     skippedFixedPriceCount: 2,
     categoryCount: 1,
+    plannedCount: 0,
     validFrom: '2000-01-01',
     standardRate: 95,
     groups: [
@@ -277,5 +285,24 @@ describe('LaborOperationsSection', () => {
     openBulk('105');
     expect(screen.getByText(t.bulk.onlyCategory.replace('{{name}}', 'Bremsen'))).toBeInTheDocument();
     expect(lastRequest()).toMatchObject({ categoryId: 'c1' });
+  });
+
+  it('AUT-3443: WHEN the member may not change categories THEN the checkbox is hidden and none are sent', () => {
+    mocks.withoutPermission = 'labor.category.manage';
+    render(<LaborOperationsSection />);
+    openBulk('105');
+    expect(screen.queryByLabelText(t.bulk.withCategories)).not.toBeInTheDocument();
+    expect(lastRequest()).toMatchObject({ includeCategories: false });
+  });
+
+  it('AUT-3443: WHEN the current rate is planned again THEN the earlier plan can be withdrawn', async () => {
+    const later = `${new Date().getFullYear() + 1}-01-01`;
+    mocks.bulkData = { ...preview, changedCount: 0, categoryCount: 0, plannedCount: 2 };
+    mocks.applyBulk.mockResolvedValue({ validFrom: later, changedCount: 0, categoryCount: 0 });
+    render(<LaborOperationsSection />);
+    openBulk('95');
+    expect(screen.getByTestId('labor-bulk-preview')).toHaveTextContent('2 Planungen für dieses Datum werden ersetzt');
+    fireEvent.click(screen.getByRole('button', { name: t.bulk.apply }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(t.bulk.withdrawn.replace('{{date}}', formatDate(later))));
   });
 });
