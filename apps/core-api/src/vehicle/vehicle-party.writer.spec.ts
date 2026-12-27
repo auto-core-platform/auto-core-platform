@@ -329,7 +329,7 @@ describe('setOwnerInTx', () => {
     });
   });
 
-  it('ends the OWNER and starts none for null, leaving other roles alone', async () => {
+  it('ends the OWNER, payer and leasing for null and starts none', async () => {
     const tx = buildTx([
       row(),
       row({ id: 'p-2', role: 'BILL_TO', customer_id: 'cust-c' }),
@@ -339,11 +339,13 @@ describe('setOwnerInTx', () => {
     await setOwnerInTx(tx as never, ctx, 'veh-1', null, MANUAL);
 
     expect(tx.vehicleParty.create).not.toHaveBeenCalled();
-    expect(tx.vehicleParty.update).toHaveBeenCalledTimes(1);
-    expect(tx.vehicleParty.update).toHaveBeenCalledWith({
-      where: { tenant_id_id: { tenant_id: 'tenant-1', id: 'p-1' } },
-      data: { valid_to: day('2026-11-01') },
-    });
+    expect(tx.vehicleParty.update).toHaveBeenCalledTimes(3);
+    for (const id of ['p-1', 'p-2', 'p-3']) {
+      expect(tx.vehicleParty.update).toHaveBeenCalledWith({
+        where: { tenant_id_id: { tenant_id: 'tenant-1', id } },
+        data: { valid_to: day('2026-11-01') },
+      });
+    }
     expect(tx.vehicle.updateMany).toHaveBeenLastCalledWith({
       where: { id: 'veh-1', tenant_id: 'tenant-1' },
       data: { customer_id: null },

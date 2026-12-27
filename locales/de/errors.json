@@ -805,6 +805,7 @@
     "INVENTORY_ITEM_SUCCESSOR_NOT_FOUND": "Nachfolgeartikel nicht gefunden.",
     "INVENTORY_MUTATION_FORBIDDEN": "Dafür fehlt Ihnen die Berechtigung.",
     "INVENTORY_REVISION_CONFLICT": "Der Teilstand hat sich geändert. Bitte Vorschau aktualisieren.",
+    "INVENTORY_STOCK_LEVEL_INVALID": "„Auffüllen auf“ braucht einen Mindestbestand und darf nicht darunter liegen.",
     "INVENTORY_UNIT_INVALID": "Bitte eine gültige Einheit wählen: Stk., l, m, kg oder Satz.",
     "INVITATION_PENDING": "Einladung läuft noch – bitte „Erneut senden“ nutzen.",
     "INVOICE_ALREADY_PAID": "Die Rechnung ist bereits bezahlt.",

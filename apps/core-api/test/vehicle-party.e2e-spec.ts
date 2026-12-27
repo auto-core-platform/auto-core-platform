@@ -820,4 +820,110 @@ describe('Vehicle parties (e2e)', () => {
       }
     });
   });
+
+  describe('payer on a change of holder (AUT-4697)', () => {
+    async function employerCar() {
+      const a = await newCustomer(tenantA, 'CustomerA');
+      const employer = await newCustomer(tenantA, 'Employer');
+      const vehicle = await newVehicle(tenantA);
+      const url = `/api/vehicles/${vehicle.id}`;
+      await api(tenantA)
+        .patch(url)
+        .send({ customer_id: a.id, owner_valid_from: yearAgo })
+        .expect(200);
+      const party = await api(tenantA)
+        .post(`${url}/parties`)
+        .send({
+          customer_id: employer.id,
+          role: 'BILL_TO',
+          valid_from: yearAgo,
+        })
+        .expect(201);
+      return { vehicle, url, a, employer, partyId: party.body.id as string };
+    }
+
+    const parties = async (url: string) =>
+      (await api(tenantA).get(`${url}/parties`).expect(200)).body as {
+        data: Array<{
+          id: string;
+          role: string;
+          customer_id: string;
+          valid_to: string | null;
+          is_active: boolean;
+        }>;
+        suggested_bill_to: { customer_id: string } | null;
+      };
+
+    it('WHEN the car goes to B, into stock and to C THEN neither has a separate payer and history keeps the employer', async () => {
+      const car = await employerCar();
+      const b = await newCustomer(tenantA, 'CustomerB');
+      const c = await newCustomer(tenantA, 'CustomerC');
+
+      await api(tenantA).patch(car.url).send({ customer_id: b.id }).expect(200);
+      expect((await parties(car.url)).suggested_bill_to).toBeNull();
+      await api(tenantA).patch(car.url).send({ customer_id: null }).expect(200);
+      await api(tenantA).patch(car.url).send({ customer_id: c.id }).expect(200);
+
+      const after = await parties(car.url);
+      expect(after.suggested_bill_to).toBeNull();
+      expect(after.data.find((row) => row.id === car.partyId)).toMatchObject({
+        customer_id: car.employer.id,
+        valid_to: today,
+        is_active: false,
+      });
+    });
+
+    it('WHEN the payer is kept THEN it stays the payer of the new owner', async () => {
+      const car = await employerCar();
+      const b = await newCustomer(tenantA, 'CustomerB');
+
+      await api(tenantA)
+        .patch(car.url)
+        .send({ customer_id: b.id, keep_party_ids: [car.partyId] })
+        .expect(200);
+
+      expect((await parties(car.url)).suggested_bill_to).toMatchObject({
+        customer_id: car.employer.id,
+      });
+    });
+
+    it('WHEN an existing car has a payer older than its owner THEN it is listed and can be ended', async () => {
+      const car = await employerCar();
+      const b = await newCustomer(tenantA, 'CustomerB');
+      // As stored before AUT-4697: the owner changed, the payer did not.
+      await tenantA.prisma.vehicleParty.updateMany({
+        where: {
+          tenant_id: tenantA.tenantId,
+          vehicle_id: car.vehicle.id,
+          role: 'OWNER',
+        },
+        data: {
+          customer_id: b.id,
+          valid_from: new Date(`${monthAgo}T00:00:00.000Z`),
+        },
+      });
+      const listed = async (tenant: typeof tenantA) =>
+        (
+          await api(tenant).get('/api/vehicle-old-payers').expect(200)
+        ).body.data.map((row: { party_id: string }) => row.party_id);
+      expect(await listed(tenantA)).toContain(car.partyId);
+      expect(await listed(tenantB)).not.toContain(car.partyId);
+
+      const foreign = await api(tenantB)
+        .post('/api/vehicle-old-payers/end')
+        .send({ party_ids: [car.partyId] })
+        .expect(201);
+      expect(foreign.body).toEqual({ ended: 0 });
+      const done = await api(tenantA)
+        .post('/api/vehicle-old-payers/end')
+        .send({ party_ids: [car.partyId] })
+        .expect(201);
+
+      expect(done.body).toEqual({ ended: 1 });
+      expect(await listed(tenantA)).not.toContain(car.partyId);
+      expect(
+        (await parties(car.url)).data.find((row) => row.id === car.partyId),
+      ).toMatchObject({ valid_to: monthAgo });
+    });
+  });
 });

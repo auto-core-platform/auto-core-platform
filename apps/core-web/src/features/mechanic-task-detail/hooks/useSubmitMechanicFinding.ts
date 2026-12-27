@@ -21,7 +21,13 @@ type UseSubmitMechanicFindingOptions = {
   flushAndSaveNotes: (replacement?: string) => Promise<void>
 }
 
-export type SentFinding = { text: string; sentAt: string; status: string }
+export type SentFinding = {
+  text: string
+  sentAt: string
+  status: string
+  reason?: string | null
+  customerApproved?: boolean
+}
 
 export type FindingBlockedReason =
   | 'done'
@@ -155,7 +161,14 @@ export function useSubmitMechanicFinding({
     submitFindingPending: mutation.isPending,
     canSubmitFinding: canSubmit,
     blockedReason: mutation.isPending ? null : blockedReason,
-    sentFinding: current ? { sentAt: current.sentAt, status: current.status } : null,
+    sentFinding: current
+      ? {
+          sentAt: current.sentAt,
+          status: current.status,
+          reason: current.reason,
+          customerApproved: current.customerApproved,
+        }
+      : null,
     submitFindingError: mutation.error,
   }
 }

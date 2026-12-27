@@ -37,6 +37,8 @@ import { confirmedVehicleSale } from './vehicle-sale-confirm'
 import { tradeInCredit } from '@/lib/vehicle-sale-trade-in'
 import { PurchaseLoanSection } from '@/components/vehicle-stock/loan/VehicleLoanSection'
 import { useVehicleSaleConfirmSummary } from './useVehicleSaleConfirmSummary'
+import { HandOverSection } from '@/pages/vehicles/HandOverSection'
+import { useHandOver } from '@/pages/vehicles/use-hand-over'
 import { saleTax } from './sale-tax'
 import { saleTotal } from './vehicle-sale-lines'
 import { VehicleSaleLines } from './VehicleSaleLines'
@@ -188,7 +190,11 @@ function useConfirmedFinalize({
   existing,
   reloadSale,
   onReloaded,
+  vehicleId,
+  isDraft,
 }: {
+  vehicleId: string
+  isDraft: boolean
   existing: ReturnType<typeof useVehicleSale>['data']
   invoicing: ReturnType<typeof useVehicleSaleInvoicing>
   draft: VehicleSaleDraft
@@ -198,14 +204,17 @@ function useConfirmedFinalize({
   reloadSale: () => Promise<boolean>
   onReloaded: (saleId: string) => void
 }) {
-  return useCallback(() => {
+  // AUT-4697: what the sale ends, and what the user keeps.
+  const handOver = useHandOver(vehicleId, undefined, isDraft)
+  const onFinalize = useCallback(() => {
     const confirmed = confirmedVehicleSale(facts, currentTradeIn, existing)
     void invoicing.finalize(draft, tradeInRef, confirmed, async () => {
       const reloaded = await reloadSale()
       if (reloaded) onReloaded(draft.saleId)
       return reloaded
-    })
-  }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded])
+    }, handOver.keepIds)
+  }, [invoicing, draft, tradeInRef, facts, currentTradeIn, existing, reloadSale, onReloaded, handOver.keepIds])
+  return { onFinalize, handOver }
 }
 
 /** AUT-4601: until the bank sent the papers, selling this car carries a warning. */
@@ -282,7 +291,7 @@ function VehicleSaleView({
   // The trade-in form as typed, not the saved one: finalize flushes the form before invoicing.
   const [currentTradeIn, setCurrentTradeIn] = useState<TradeInSummary | null>(null)
   const cancelDialog = useCancelDialog()
-  const onFinalize = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, existing, reloadSale, onReloaded })
+  const { onFinalize, handOver } = useConfirmedFinalize({ invoicing, draft, tradeInRef, facts: form.facts, currentTradeIn, existing, reloadSale, onReloaded, vehicleId, isDraft })
   // The car as typed plus the stored further positions: what the buyer pays.
   const total = saleTotal(existing, form.priceNumber)
   // AUT-4600: on a leasing sale the driver, not the company, reserved the car and hands in the trade-in.
@@ -296,7 +305,7 @@ function VehicleSaleView({
   })
   const { taxScheme, taxBlock } = saleTax(existing, vehicle)
   const openInternalOrder = existing?.open_internal_order?.order_number
-  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: tradeInBankAmount(existing), deposit, openNotices, taxScheme, financing: existing?.financing })
+  const confirmSummary = useVehicleSaleConfirmSummary(form, { vehicle, price: total, tradeIn: currentTradeIn, tradeInBank: tradeInBankAmount(existing), deposit, openNotices, taxScheme, financing: existing?.financing, endingParties: handOver.notKept })
 
   useVehicleSaleRegistryActions({
     t,
@@ -367,6 +376,7 @@ function VehicleSaleView({
       <VehicleNoticeBanner vehicleId={vehicleId} />
       <VehicleSaleLoanNotice loan={loan} isDraft={isDraft} />
       <VehicleSalePapersWarning sale={existing} />
+      <HandOverSection vehicleId={vehicleId} handOver={handOver} />
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">

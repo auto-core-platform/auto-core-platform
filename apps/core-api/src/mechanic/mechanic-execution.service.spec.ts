@@ -266,6 +266,27 @@ describe('MechanicExecutionService', () => {
       expect(result).toEqual([]);
     });
 
+    it('marks a task whose newest finding was answered (AUT-3196)', async () => {
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
+        makeTask(),
+        makeTask({ id: 'task-2' }),
+      ]);
+      (mockPrisma.agentProposal.findMany as jest.Mock).mockResolvedValueOnce([
+        { status: 'REJECTED', payload_json: { workshop_task_id: TASK_ID } },
+        { status: 'PENDING', payload_json: { workshop_task_id: 'task-2' } },
+        { status: 'EXECUTED', payload_json: { workshop_task_id: 'task-2' } },
+      ]);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(
+        result.map((item) => [item.taskId, item.findingAnswered]),
+      ).toEqual([
+        [TASK_ID, true],
+        ['task-2', false],
+      ]);
+    });
+
     it('scopes query to tenant_id and excludes DONE tasks', async () => {
       (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([]);
 

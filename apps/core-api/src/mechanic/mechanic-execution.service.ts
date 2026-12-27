@@ -4,6 +4,7 @@ import { PICKERL_TEMPLATE_CODE } from '../workshop/workshop-pickerl.helpers.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   findLatestMechanicFinding,
+  findTasksWithAnsweredFinding,
   findSentMechanicFindingMediaIds,
 } from './mechanic-latest-finding.js';
 import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
@@ -113,7 +114,7 @@ export class MechanicExecutionService {
   /**
    * Returns the active work queue for the given mechanic.
    *
-   * Implemented as a single `findMany` against `WorkshopTask` (ADR-0014 §3.2).
+   * One `findMany` against `WorkshopTask` (ADR-0014 §3.2) plus batched reads for finding answers and pauses.
    * Applies assignment-inheritance rules from ADR-0014 §2.2.
    * Returned projection excludes all customer PII and financial fields.
    */
@@ -126,7 +127,7 @@ export class MechanicExecutionService {
     // AUT-3193: with several member sites every task names its site; with one nothing changes.
     const multiSite = memberSiteIds.length > 1;
 
-    // One findMany — no secondary row-level lookups (ADR-0014 §3.2 constraint).
+    // One findMany — no row-level lookups (ADR-0014 §3.2 constraint).
     const tasks = await this.prisma.workshopTask.findMany({
       where: {
         tenant_id: tenantId,
@@ -194,6 +195,11 @@ export class MechanicExecutionService {
       orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
     });
 
+    const answered = await findTasksWithAnsweredFinding(
+      this.prisma,
+      tenantId,
+      tasks.map((task) => task.id),
+    );
     // AUT-3200: one batched read for all cards; the entries of colleagues explain a handover.
     const pauseEntries = tasks.length
       ? await this.prisma.laborEntry.findMany({
@@ -208,6 +214,7 @@ export class MechanicExecutionService {
     const items = sortMechanicQueueItems(
       tasks.map((task) => ({
         ...mapToMechanicQueueItem(task),
+        findingAnswered: answered.has(task.id),
         lastPause: toLastPause(
           task.status,
           pauseEntries.filter((entry) => entry.workshop_task_id === task.id),
@@ -375,6 +382,7 @@ export class MechanicExecutionService {
       this.prisma,
       tenantId,
       taskId,
+      task.workshop_order_id,
     );
 
     // Same scope as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.

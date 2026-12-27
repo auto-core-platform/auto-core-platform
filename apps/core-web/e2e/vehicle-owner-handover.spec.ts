@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem } from './utils/mock-factories'
+import { OLD_PAYER_ROW } from './utils/old-payer-rows'
 
 /** AUT-1753: the owner hand-over takes a "valid from" day, shows a summary and reports bad days at the field. */
 const previousOwner = createMockCustomer({ id: 'cust-old', first_name: 'Elisabeth', last_name: 'Wagner' })
@@ -261,5 +262,21 @@ test.describe('Owner hand-over with valid-from day (AUT-1753)', () => {
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(375)
     await testInfo.attach('owner-handover-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-4697: WHEN cars still have the old payer THEN the list names payer and owner and can end them at once (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 844 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-old-payers'), (route) => route.fulfill({ json: { data: [OLD_PAYER_ROW], total: 1, page: 1, limit: 25 } }))
+    await page.goto('/vehicles/old-payers')
+    await expect(page.getByRole('heading', { level: 1, name: deVehicles.oldPayers.title })).toBeVisible()
+    await expect(page.getByText(/Elisabeth Wagner/)).toBeVisible()
+    await expect(page.getByText(/Anna Alpin/)).toBeVisible()
+
+    const end = page.getByRole('button', { name: deVehicles.oldPayers.end })
+    await expect(end).toBeDisabled()
+    await page.getByRole('checkbox', { name: deVehicles.oldPayers.selectAll }).check()
+    await expect(end).toBeEnabled()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await testInfo.attach('old-payers-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 })

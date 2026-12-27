@@ -342,6 +342,7 @@
       "runningSince": "Running since {{time}}",
       "resume": "Resume",
       "resumeFailed": "Resume failed",
+      "findingAnswered": "Finding answered",
       "interrupted": "Interrupted",
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
@@ -600,12 +601,14 @@
           "sendFailed": "Could not send finding"
         },
         "sentAt": "Finding sent at {{time}}",
+        "sentOn": "Finding sent on {{dateTime}}",
         "status": {
           "PENDING": "waiting for advisor",
-          "APPROVED": "approved",
+          "ACCEPTED": "Accepted by the advisor – wait for customer approval",
+          "CUSTOMER_APPROVED": "Approved – work can start",
           "REJECTED": "rejected",
+          "REJECTED_REASON": "Rejected: {{reason}}",
           "EXPIRED": "expired",
-          "EXECUTED": "done",
           "FAILED": "failed"
         },
         "blocked": {

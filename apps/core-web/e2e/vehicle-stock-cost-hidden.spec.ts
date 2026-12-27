@@ -65,6 +65,7 @@ for (const width of WIDTHS) {
     test('WHEN SALES opens the stock detail THEN no cost basis, no margin and no ledger show', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       await asSales(page)
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) => route.fulfill({ json: { data: [], suggested_bill_to: null } }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
         json(route, { data: [], open_count: 0 }),
       )
@@ -126,6 +127,7 @@ for (const width of WIDTHS) {
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) =>
         json(route, { ...salesVehicle, first_registration_date: '2020-01-02' }),
       )
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) => route.fulfill({ json: { data: [], suggested_bill_to: null } }))
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>
         json(route, { data: [], open_count: 0 }),
       )

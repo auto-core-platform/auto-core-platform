@@ -161,6 +161,7 @@
     "notAvailable": "k. A.",
     "onOrderPurchaseOrder": "Bestellung {{number}}",
     "onOrderTransfer": "Umlagerung {{number}}",
+    "belowMin": "Unter Mindestbestand",
     "showInactive": "Stillgelegte anzeigen"
   },
   "bulk": {
@@ -1571,6 +1572,20 @@
     "no": "Nein",
     "infoLabel": "Hinweis zu Altteil und Pfand",
     "info": "Im Werkstattauftrag wird bei Austauschteilen eine Pfandzeile vorgeschlagen; in Deutschland bei Starterbatterien ein Pfand von EUR 7,50 brutto."
+  },
+  "stockLevel": {
+    "title": "Bestandsgrenzen",
+    "infoLabel": "Info zu Bestandsgrenzen",
+    "info": "Gelten für den aktiven Standort. Unter dem Mindestbestand warnt die Liste; „Auffüllen auf“ bestimmt die Bestellmenge.",
+    "minStock": "Mindestbestand",
+    "refillTo": "Auffüllen auf",
+    "fixReason": "Bestandsgrenzen prüfen",
+    "errors": {
+      "invalid": "Zahl ab 0 eingeben",
+      "whole": "Ganze Zahl eingeben",
+      "needsMin": "Mindestbestand fehlt",
+      "belowMin": "Nicht unter Mindestbestand"
+    }
   },
   "lifecycle": {
     "deactivate": "Stilllegen",

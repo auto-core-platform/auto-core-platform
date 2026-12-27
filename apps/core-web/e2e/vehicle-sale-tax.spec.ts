@@ -48,6 +48,7 @@ async function mockDraftSale(page: Page, figures: Record<string, unknown>, waive
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => json(route, []))
   }
   await mockVehicleNovaStatus(page, VEHICLE_ID)
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/parties`), (route) => json(route, { data: [], suggested_bill_to: null }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}`), (route) => json(route, vehicle))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/listing`), (route) => json(route, {}))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/notices`), (route) =>

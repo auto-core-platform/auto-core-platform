@@ -129,6 +129,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PurchaseReplenishmentController.findProposals': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
   'PurchaseController.findAll': op(
     'purchase.order.read',
     BACK_OFFICE_DEMO,

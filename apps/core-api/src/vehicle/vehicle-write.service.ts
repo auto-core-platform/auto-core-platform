@@ -117,6 +117,7 @@ export class VehicleWriteService {
     resolveCustomFields?: ResolveCustomFields,
     ownerValidFrom?: string,
     expectedValues?: UpdateVehicleDto['expected_values'],
+    keepPartyIds?: string[],
   ) {
     const expectedWhere = buildExpectedValuesWhere(expectedValues, data);
     const updatedCount =
@@ -137,6 +138,7 @@ export class VehicleWriteService {
             customerId: data.customer_id as string | null,
             today: viennaIsoDay(new Date()),
             ownerValidFrom,
+            keepPartyIds,
             resolveCustomFields,
             expectedWhere,
           });

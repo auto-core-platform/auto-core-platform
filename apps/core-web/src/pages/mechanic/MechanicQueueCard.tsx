@@ -48,6 +48,16 @@ function MechanicQueueRunBadge({ item, timeZone }: { item: MechanicQueueItem; ti
   )
 }
 
+function FindingAnswerBadge({ item }: { item: MechanicQueueItem }) {
+  const { t } = useTranslation('workshop')
+  if (!item.findingAnswered) return null
+  return (
+    <span className="rounded-full border border-primary px-2 py-0.5 text-xs font-semibold text-primary">
+      {t('mechanic.queue.findingAnswered')}
+    </span>
+  )
+}
+
 function PartsIndicator({ item }: { item: MechanicQueueItem }) {
   const { t } = useTranslation('workshop')
   const readiness = getMechanicQueuePartsReadiness(item)
@@ -167,6 +177,7 @@ export function MechanicQueueCard({ item, onPrefetch, timeZone }: MechanicQueueC
               <OrderPriorityBadge priority={item.priority} />
               <StatusBadge status={item.taskStatus} />
               <MechanicQueueRunBadge item={item} timeZone={timeZone} />
+              <FindingAnswerBadge item={item} />
             </div>
             <PauseReasonLine item={item} />
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">

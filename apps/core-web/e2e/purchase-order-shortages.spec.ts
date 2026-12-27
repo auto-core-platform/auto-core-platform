@@ -1341,3 +1341,45 @@ test('AUT-4593: a part of a cancelled job is listed and its cancellation request
   expect(posts).toEqual([{ channel: 'EMAIL', language: 'de', recipientEmail: 'teile@nord.example' }])
   expect(errors).toEqual([])
 })
+
+test.describe('AUT-3142: refill stock below the minimum', () => {
+  test('WHEN the tab "Lager auffüllen" is opened on a phone THEN vendor, quantity and order button fit the screen', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockQueue(page, [], [vendor])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/parts-replenishment'), (route) =>
+      route.fulfill(
+        json([
+          {
+            catalogItemId: 'cat-oil',
+            sku: 'OF-1007-MAH',
+            name: 'Ölfilter',
+            unit: 'pcs',
+            brandId: null,
+            brandName: null,
+            available: 1,
+            onOrder: 0,
+            minStock: 5,
+            refillTo: 10,
+            quantity: 9,
+            suggestedUnitCost: '4.20',
+            vendorCosts: [{ vendorId: vendor.id, unitCost: '4.20' }],
+            vendorHistory: [],
+            brandHasVendor: true,
+          },
+        ]),
+      ),
+    )
+    await page.setViewportSize(PHONE)
+
+    await page.goto('/purchase-orders/shortages')
+    await page.getByRole('tab', { name: text.refill.tab }).click()
+
+    const card = page.getByTestId('refill-group')
+    await expect(card.getByRole('heading', { name: 'Teile Nord' })).toBeVisible()
+    await expect(card.getByRole('textbox', { name: /OF-1007-MAH/ })).toHaveValue('9')
+    await expect(card.getByRole('button', { name: text.order })).toBeEnabled()
+    await expectNoPageScroll(page)
+    await testInfo.attach('refill-stock-tab-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+})

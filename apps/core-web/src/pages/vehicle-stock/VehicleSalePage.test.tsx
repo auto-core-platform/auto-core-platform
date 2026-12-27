@@ -59,6 +59,9 @@ vi.mock('@/api/vehicle-sale-trade-in-value', () => ({
 }))
 vi.mock('@/api/vehicle-sale-financing', () => ({ useSaveVehicleSaleFinancing: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicle-stock')
+const handOver = vi.hoisted(() => ({ value: { ending: [], notKept: [], keepIds: [], setKeepIds: () => {} } }))
+vi.mock('@/pages/vehicles/use-hand-over', () => ({ useHandOver: () => handOver.value }))
+vi.mock('@/api/vehicles', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/vehicles')>()), useVehicle: () => ({ data: undefined }) }))
 // The open financing has its own component tests (AUT-4601).
 vi.mock('@/components/vehicle-stock/loan/VehicleLoanSection', () => ({ PurchaseLoanSection: () => null }))
 vi.mock('@/api/customers', () => ({ useCustomer: (id: string) => ({ data: id ? buyerRecord.value : undefined }) }))
@@ -247,6 +250,28 @@ describe('VehicleSalePage NoVA preview boundary', () => {
     expect(screen.getByRole('alertdialog')).toHaveTextContent(deVehicleStock.sale.confirm.handoverOtherMonth)
     // The confirm host keeps its request outside React, so close it for the next test.
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' })
+  })
+
+  it('sends the payer the user keeps with the finalize (AUT-4697)', async () => {
+    const before = handOver.value
+    const party = { id: 'party-bill', role: 'BILL_TO', customer: { type: 'COMPANY', company_name: 'Firma GmbH' } }
+    handOver.value = { ending: [party], notKept: [], keepIds: ['party-bill'], setKeepIds: () => {} } as never
+    finalizeSale.mockResolvedValueOnce({ invoice: { id: 'invoice-1' } })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('handover-parties')).toHaveTextContent('Firma GmbH')
+    clickFinalizeAndConfirm()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(750)
+    })
+
+    handOver.value = before
+    expect(finalizeSale).toHaveBeenCalledWith(expect.objectContaining({ keepPartyIds: ['party-bill'] }))
   })
 
   it('saves current warranty edits before finalizing the invoice', async () => {

@@ -658,6 +658,103 @@ describe('Mechanic Execution Engine (e2e)', () => {
     });
   });
 
+  it('shows the advisor answer and the customer approval on the task and pushes the decision (AUT-3196)', async () => {
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    const asMechanic = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+    const decide = (id: string, action: string, body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/agent-proposals/${id}/${action}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body)
+        .expect(200);
+
+    const rejectedTaskId = await createFindingTask('Answer rejected', 'Belt');
+    const rejected = await postFinding(
+      rejectedTaskId,
+      '51500000-0000-4000-8000-000000003196',
+    );
+    await decide(rejected.body.proposalId, 'reject', {
+      reason: 'Only an oil change',
+    });
+
+    const afterReject = await asMechanic(
+      `/api/mechanic/tasks/${rejectedTaskId}`,
+    );
+    expect(afterReject.body.latestFinding).toMatchObject({
+      status: 'REJECTED',
+      reason: 'Only an oil change',
+      customerApproved: false,
+    });
+    const pushRows = await prisma.notificationOutbox.findMany({
+      where: {
+        tenant_id: tenantId,
+        event_type: 'WORKSHOP_FINDING_DECIDED',
+        source_entity_id: rejectedTaskId,
+      },
+    });
+    expect(pushRows).toEqual([
+      expect.objectContaining({
+        channel: 'PUSH',
+        recipient_user_id: mechanicUserId,
+        payload: { decision: 'DECLINED', taskId: rejectedTaskId },
+      }),
+    ]);
+
+    // The advisor never answers but adds the part by hand and records the approval of the estimate.
+    const handTaskId = await createFindingTask('Added by hand', 'Pads');
+    await postFinding(handTaskId, '51500000-0000-4000-8000-000000003197');
+    await runWithTenantContext(tenantId, async () => {
+      const line = await basePrisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: handTaskId,
+          type: 'PART',
+          item_no: 'PAD-1',
+          description: 'Brake pads',
+          quantity: 1,
+          unit_price: 10,
+        },
+      });
+      const estimate = await basePrisma.workshopEstimate.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: mainSiteId,
+          workshop_order_id: orderId,
+          estimate_number: 'KV-3196',
+          year: new Date().getFullYear(),
+        },
+      });
+      await basePrisma.workshopEstimateVersion.create({
+        data: {
+          tenant_id: tenantId,
+          estimate_id: estimate.id,
+          version: 1,
+          status: 'APPROVED',
+          snapshot: { lines: [{ source_line_id: line.id }] },
+        },
+      });
+    });
+
+    const afterApproval = await asMechanic(
+      `/api/mechanic/tasks/${handTaskId}`,
+    );
+    expect(afterApproval.body.latestFinding).toMatchObject({
+      status: 'PENDING',
+      reason: null,
+      customerApproved: true,
+    });
+
+    const queue = await asMechanic('/api/mechanic/queue');
+    const answered = (queue.body.data as Array<Record<string, unknown>>).filter(
+      (item) => item.findingAnswered,
+    );
+    expect(answered.map((item) => item.taskId)).toContain(rejectedTaskId);
+  });
+
   it('POST /tasks/:taskId/findings rejects non-TECH token with 403 and writes nothing', async () => {
     const deniedTaskId = await createFindingTask(
       'Finding denied',
