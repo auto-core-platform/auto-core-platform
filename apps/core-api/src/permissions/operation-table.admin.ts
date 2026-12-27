@@ -373,6 +373,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'StandardFeeController.create': op('legal_entity.update', ADMINS, 'tenant'),
   'StandardFeeController.update': op('legal_entity.update', ADMINS, 'tenant'),
+  'TenantSetupController.getStatus': op(
+    'workshop.settings.update',
+    ADMINS,
+    'tenant',
+  ),
   'LegalEntityController.listLegalEntities': op(
     'legal_entity.read',
     ADMINS_ACCOUNTING,

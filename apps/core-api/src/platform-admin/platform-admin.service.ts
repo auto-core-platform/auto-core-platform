@@ -34,11 +34,11 @@ import { seedVehicleEquipmentOptions } from '../vehicle/equipment/seed-vehicle-e
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { ensureSystemRoles } from '../permissions/system-roles.js';
 import {
-  buildOnboarding,
-  loadTenantOnboarding,
-  NEW_TENANT_STEPS,
-  type PlatformTenantOnboarding,
-} from './platform-tenant-onboarding.js';
+  buildSetupProgress,
+  NEW_TENANT_SETUP_STEPS,
+  type TenantSetupProgress,
+} from '../tenant-setup/tenant-setup-status.js';
+import { loadTenantOnboarding } from './platform-tenant-onboarding.js';
 import {
   mapPlatformTenantHistoryEntry,
   PLATFORM_TENANT_AUDIT_ENTITY,
@@ -100,7 +100,6 @@ export class PlatformAdminService {
     ]);
 
     const onboarding = await loadTenantOnboarding(
-      this.systemPrisma,
       this.prisma,
       tenants.map((tenant) => tenant.id),
     );
@@ -153,8 +152,8 @@ export class PlatformAdminService {
         return createdTenant;
       });
 
-      // A tenant that was just created has no members, legal entities, sites or customers yet.
-      return this.mapTenant(tenant, buildOnboarding(NEW_TENANT_STEPS));
+      // A tenant that was just created has no legal entities, sites, orders or invoices yet.
+      return this.mapTenant(tenant, buildSetupProgress(NEW_TENANT_SETUP_STEPS));
     } catch (error) {
       throw await this.mapPersistenceError(error, dto.slug);
     }
@@ -455,14 +454,12 @@ export class PlatformAdminService {
   }
 
   private async loadOnboardingFor(tenantId: string) {
-    return (
-      await loadTenantOnboarding(this.systemPrisma, this.prisma, [tenantId])
-    ).get(tenantId);
+    return (await loadTenantOnboarding(this.prisma, [tenantId])).get(tenantId);
   }
 
   private mapTenant(
     tenant: PlatformTenantRecord,
-    onboarding: PlatformTenantOnboarding | undefined,
+    onboarding: TenantSetupProgress | undefined,
   ) {
     return {
       id: tenant.id,

@@ -1,0 +1,194 @@
+import type { INestApplication } from '@nestjs/common';
+import { TenantMemberRole } from '@prisma/client';
+import request from 'supertest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { bootstrapE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
+import { createRoleBearer } from './helpers/role-session.js';
+import {
+  seedInvoiceReadyCustomer,
+  seedReadySellerAndAccountingProfile,
+} from './invoice-snapshot-v2-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+import {
+  createTenantAwarePrisma,
+  createTestTenant,
+  resolveTestMainSiteId,
+} from './tenant-test-utils.js';
+
+describe('Tenant setup status (AUT-3229, e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  const originalWriterFlag = process.env.INVOICE_BRANDING_WRITER_ENABLED;
+
+  beforeAll(async () => {
+    process.env.INVOICE_BRANDING_WRITER_ENABLED = 'true';
+    ({ app, basePrisma } = await bootstrapE2eApp());
+  });
+
+  afterAll(async () => {
+    if (originalWriterFlag === undefined)
+      delete process.env.INVOICE_BRANDING_WRITER_ENABLED;
+    else process.env.INVOICE_BRANDING_WRITER_ENABLED = originalWriterFlag;
+    await teardownTestApp(app, basePrisma);
+  });
+
+  const api = () => request(app.getHttpServer());
+  const getStatus = (bearer: string) =>
+    api().get('/api/tenant-setup/status').set('Authorization', bearer);
+
+  it('turns 7/7 only when the first invoice can really be issued, per tenant', async () => {
+    const { tenantId, prisma, authToken } = await createE2eTenant(
+      app,
+      basePrisma,
+    );
+    const other = await createE2eTenant(app, basePrisma);
+    const bearer = `Bearer ${authToken}`;
+
+    const fresh = await getStatus(bearer).expect(200);
+    expect(fresh.body.steps).toMatchObject({
+      company: false,
+      site: true,
+      team: true,
+      workstations: false,
+      accounting: false,
+      firstOrder: false,
+      firstInvoice: false,
+    });
+
+    const siteId = await resolveTestMainSiteId(prisma, tenantId);
+    await prisma.bay.create({
+      data: { tenant_id: tenantId, site_id: siteId, name: 'Bühne 1' },
+    });
+    const { profile } = await seedReadySellerAndAccountingProfile(
+      prisma,
+      tenantId,
+    );
+    // Only the normal rate is mapped: a 13 % line could not be issued, so accounting stays open.
+    const partly = await getStatus(bearer).expect(200);
+    expect(partly.body.steps).toMatchObject({
+      company: true,
+      accounting: false,
+    });
+    expect(partly.body.unmappedTaxRates).toContain('13.00');
+
+    await prisma.legalEntityAccountingProfile.update({
+      where: { id: profile.id },
+      data: {
+        mapping_rules: [
+          ...['labor', 'manual_line'].flatMap((key) =>
+            ['20.00', '13.00', '10.00', '0.00'].map((taxRate) => ({
+              sourceCategoryKey: key,
+              sourceCategoryLabel: key,
+              revenueAccount: '4000',
+              taxMode: 'STANDARD',
+              taxRate,
+              taxTreatment: 'automatic',
+              buKey: null,
+            })),
+          ),
+          {
+            sourceCategoryKey: 'vehicle_margin',
+            sourceCategoryLabel: 'Differenzbesteuerung',
+            revenueAccount: '4400',
+            taxMode: 'MARGIN_SCHEME',
+            taxRate: '0.00',
+            taxTreatment: 'automatic',
+            buKey: null,
+          },
+        ],
+      },
+    });
+
+    const customer = await seedInvoiceReadyCustomer(prisma, tenantId);
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `SETUP-${Date.now()}`,
+        name: 'Ölfilter',
+        cost_price: 10,
+        retail_price: 100,
+      },
+    });
+    const location = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        code: `LOC-${Date.now()}`,
+        name: 'Lager',
+        type: 'warehouse',
+        site_id: siteId,
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: item.id,
+        site_id: siteId,
+        location_id: location.id,
+        quantity_on_hand: 10,
+      },
+    });
+    const order = await api()
+      .post('/api/sales-orders')
+      .set('Authorization', bearer)
+      .send({
+        customer_id: customer.id,
+        items: [
+          {
+            catalog_item_id: item.id,
+            description: 'Ölfilter',
+            quantity: 1,
+            unit_price: 100,
+            tax_rate: 13,
+          },
+        ],
+      })
+      .expect(201);
+    await api()
+      .patch(`/api/sales-orders/${order.body.id}`)
+      .set('Authorization', bearer)
+      .send({ status: 'CONFIRMED' })
+      .expect(200);
+
+    const ready = await getStatus(bearer).expect(200);
+    expect(ready.body).toMatchObject({
+      doneCount: 6,
+      nextStep: 'firstInvoice',
+    });
+
+    const draft = await api()
+      .post(`/api/sales-orders/${order.body.id}/create-invoice`)
+      .set('Authorization', bearer)
+      .expect(201);
+    await api()
+      .put(`/api/sales/invoices/${draft.body.id}/finalize`)
+      .set('Authorization', bearer)
+      .expect(200);
+
+    const done = await getStatus(bearer).expect(200);
+    expect(done.body).toMatchObject({ doneCount: 7, totalCount: 7 });
+
+    // The other tenant saw none of it.
+    const untouched = await getStatus(`Bearer ${other.authToken}`).expect(200);
+    expect(untouched.body.steps).toMatchObject({
+      company: false,
+      workstations: false,
+      firstOrder: false,
+      firstInvoice: false,
+    });
+  });
+
+  it('is limited to OWNER and ADMIN', async () => {
+    const tenant = await createTestTenant(basePrisma, 'setup-roles');
+    const siteId = await resolveTestMainSiteId(
+      createTenantAwarePrisma(basePrisma, tenant.tenantId),
+      tenant.tenantId,
+    );
+    const bearer = (role: TenantMemberRole) =>
+      createRoleBearer(app, basePrisma, tenant, siteId, role);
+
+    for (const role of ['SALES', 'TECH', 'ACCOUNTING'] as const) {
+      await getStatus(`Bearer ${await bearer(role)}`).expect(403);
+    }
+    await getStatus(`Bearer ${await bearer('OWNER')}`).expect(200);
+  });
+});

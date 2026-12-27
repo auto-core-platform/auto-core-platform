@@ -24,10 +24,10 @@ const platformTenantsResult = {
         isActive: true,
         memberCount: 7,
         onboarding: {
-          steps: { adminInvited: true, legalEntity: true, site: false, financeSettings: false, firstData: false },
+          steps: { company: true, site: true, team: false, workstations: false, accounting: false, firstOrder: false, firstInvoice: false },
           doneCount: 2,
-          totalCount: 5,
-          nextStep: 'site',
+          totalCount: 7,
+          nextStep: 'team',
         },
         createdAt: '2026-04-23T10:00:00.000Z',
         updatedAt: '2026-04-23T10:00:00.000Z',
@@ -510,9 +510,9 @@ describe('isOnboardingOpen', () => {
 
   it.each([
     [0, true],
-    [4, true],
-    [5, false],
-  ])('treats %i of 5 steps done as open=%s, so the filter keeps only open tenants', (doneCount, open) => {
+    [6, true],
+    [7, false],
+  ])('treats %i of 7 steps done as open=%s, so the filter keeps only open tenants', (doneCount, open) => {
     expect(isOnboardingOpen(withDone(doneCount))).toBe(open)
     expect([withDone(doneCount)].filter(isOnboardingOpen)).toHaveLength(open ? 1 : 0)
   })
@@ -527,7 +527,7 @@ describe('pageOpenSetupTenants', () => {
     publicApiWriteEnabled: false,
     onboarding: { ...base.onboarding, doneCount, nextStep: null },
   })
-  const loaded = [tenant('a', 5), tenant('b', 0), tenant('c', 3), tenant('d', 5), tenant('e', 4)]
+  const loaded = [tenant('a', 7), tenant('b', 0), tenant('c', 3), tenant('d', 7), tenant('e', 6)]
 
   it.each([
     [1, ['b', 'c'], 2],
@@ -553,6 +553,6 @@ describe('pageOpenSetupTenants', () => {
   })
 
   it('has one empty page when every tenant is set up', () => {
-    expect(pageOpenSetupTenants([tenant('a', 5)], 1, 10)).toEqual({ rows: [], pageCount: 1 })
+    expect(pageOpenSetupTenants([tenant('a', 7)], 1, 10)).toEqual({ rows: [], pageCount: 1 })
   })
 })

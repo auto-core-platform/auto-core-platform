@@ -16,7 +16,7 @@ const tenants = [
     slug: "default-workshop",
     isActive: true,
     memberCount: 3,
-    onboarding: mockOnboarding(['adminInvited']),
+    onboarding: mockOnboarding(['site']),
     createdAt: "2026-04-23T10:00:00.000Z",
     updatedAt: "2026-04-23T10:00:00.000Z",
   },

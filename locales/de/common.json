@@ -358,31 +358,41 @@
     "progress": "{{done}} von {{total}} erledigt",
     "done": "Erledigt",
     "title": "Werkstatt einrichten",
-    "description": "Vier Schritte bis zum ersten Auftrag am Board.",
     "dismissAria": "Onboarding-Checkliste ausblenden",
     "dismissTitle": "Onboarding-Checkliste ausblenden",
     "steps": {
-      "customers": {
-        "title": "Kunden anlegen",
-        "description": "Erfassen Sie Privat- und Firmenkunden, die Sie abrechnen und betreuen.",
-        "action": "Kunden öffnen"
+      "company": {
+        "title": "Firma vollständig",
+        "action": "Firma vervollständigen"
       },
-      "vehicles": {
-        "title": "Fahrzeuge hinzufügen",
-        "description": "Registrieren Sie die Fahrzeuge, die Sie betreuen, damit jeder Auftrag verknüpft ist.",
-        "action": "Fahrzeuge öffnen"
+      "site": {
+        "title": "Standort",
+        "action": "Standort anlegen"
       },
-      "inventory": {
-        "title": "Lagerartikel anlegen",
-        "description": "Pflegen Sie Teile und Verbrauchsmaterial, die Sie vorrätig halten.",
-        "action": "Lager öffnen"
+      "team": {
+        "title": "Team",
+        "action": "Team zuordnen"
       },
-      "workshop-order": {
-        "title": "Ersten Werkstattauftrag anlegen",
-        "description": "Buchen Sie einen ersten Auftrag für Kunde und Fahrzeug.",
-        "action": "Werkstattaufträge öffnen"
+      "workstations": {
+        "title": "Arbeitsplätze",
+        "action": "Arbeitsplätze anlegen"
+      },
+      "accounting": {
+        "title": "Buchhaltung bereit",
+        "action": "Konten zuordnen"
+      },
+      "firstOrder": {
+        "title": "Erster Auftrag",
+        "action": "Auftrag anlegen"
+      },
+      "firstInvoice": {
+        "title": "Erste Rechnung",
+        "action": "Rechnung erstellen"
       }
-    }
+    },
+    "missingRates": "Ohne Konto: {{rates}}",
+    "loadFailed": "Einrichtungsstand nicht geladen.",
+    "retry": "Erneut versuchen"
   },
   "commandInput": {
     "label": "Suchen"

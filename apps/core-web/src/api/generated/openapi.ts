@@ -12177,6 +12177,23 @@ export interface paths {
         patch: operations["StandardFeeController_update"];
         trace?: never;
     };
+    "/api/tenant-setup/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Setup progress of the active tenant (OWNER/ADMIN) */
+        get: operations["TenantSetupController_getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/permissions": {
         parameters: {
             query?: never;
@@ -32604,6 +32621,30 @@ export interface components {
             /** @description False hides the fee. */
             isActive?: boolean;
         };
+        TenantSetupStepsDto: {
+            company: boolean;
+            site: boolean;
+            team: boolean;
+            workstations: boolean;
+            accounting: boolean;
+            firstOrder: boolean;
+            firstInvoice: boolean;
+        };
+        TenantSetupStatusDto: {
+            steps: components["schemas"]["TenantSetupStepsDto"];
+            doneCount: number;
+            totalCount: number;
+            /**
+             * @description First open setup step, null when setup is complete
+             * @enum {string|null}
+             */
+            nextStep: "company" | "site" | "team" | "workstations" | "accounting" | "firstOrder" | "firstInvoice" | null;
+            incompleteLegalEntityIds: string[];
+            unmappedLegalEntityIds: string[];
+            /** @description Tax rates without an account */
+            unmappedTaxRates: string[];
+            sitesWithoutMembers: number;
+        };
         /**
          * @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.
          * @enum {string}
@@ -33112,22 +33153,15 @@ export interface components {
             /** @description Why the count is cancelled; kept on the count and in the audit trail. */
             reason: string;
         };
-        PlatformTenantOnboardingStepsDto: {
-            adminInvited: boolean;
-            legalEntity: boolean;
-            site: boolean;
-            financeSettings: boolean;
-            firstData: boolean;
-        };
-        PlatformTenantOnboardingDto: {
-            steps: components["schemas"]["PlatformTenantOnboardingStepsDto"];
+        TenantSetupProgressDto: {
+            steps: components["schemas"]["TenantSetupStepsDto"];
             doneCount: number;
             totalCount: number;
             /**
              * @description First open setup step, null when setup is complete
              * @enum {string|null}
              */
-            nextStep: "adminInvited" | "legalEntity" | "site" | "financeSettings" | "firstData" | null;
+            nextStep: "company" | "site" | "team" | "workstations" | "accounting" | "firstOrder" | "firstInvoice" | null;
         };
         PlatformTenantResponseDto: {
             /** Format: uuid */
@@ -33138,7 +33172,7 @@ export interface components {
             customFieldsEnabled: boolean;
             publicApiWriteEnabled: boolean;
             memberCount: number;
-            onboarding: components["schemas"]["PlatformTenantOnboardingDto"];
+            onboarding: components["schemas"]["TenantSetupProgressDto"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -59930,6 +59964,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StandardFeeResponseDto"];
+                };
+            };
+        };
+    };
+    TenantSetupController_getStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSetupStatusDto"];
                 };
             };
         };

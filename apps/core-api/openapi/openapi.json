@@ -37975,6 +37975,28 @@
         ]
       }
     },
+    "/api/tenant-setup/status": {
+      "get": {
+        "operationId": "TenantSetupController_getStatus",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantSetupStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Setup progress of the active tenant (OWNER/ADMIN)",
+        "tags": [
+          "tenant-setup"
+        ]
+      }
+    },
     "/api/me/permissions": {
       "get": {
         "operationId": "MePermissionsController_getPermissions",
@@ -104121,6 +104143,101 @@
           "chargeBasis"
         ]
       },
+      "TenantSetupStepsDto": {
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "boolean"
+          },
+          "site": {
+            "type": "boolean"
+          },
+          "team": {
+            "type": "boolean"
+          },
+          "workstations": {
+            "type": "boolean"
+          },
+          "accounting": {
+            "type": "boolean"
+          },
+          "firstOrder": {
+            "type": "boolean"
+          },
+          "firstInvoice": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "company",
+          "site",
+          "team",
+          "workstations",
+          "accounting",
+          "firstOrder",
+          "firstInvoice"
+        ]
+      },
+      "TenantSetupStatusDto": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "$ref": "#/components/schemas/TenantSetupStepsDto"
+          },
+          "doneCount": {
+            "type": "number"
+          },
+          "totalCount": {
+            "type": "number"
+          },
+          "nextStep": {
+            "type": "string",
+            "enum": [
+              "company",
+              "site",
+              "team",
+              "workstations",
+              "accounting",
+              "firstOrder",
+              "firstInvoice"
+            ],
+            "nullable": true,
+            "description": "First open setup step, null when setup is complete"
+          },
+          "incompleteLegalEntityIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmappedLegalEntityIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unmappedTaxRates": {
+            "description": "Tax rates without an account",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sitesWithoutMembers": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "steps",
+          "doneCount",
+          "totalCount",
+          "nextStep",
+          "incompleteLegalEntityIds",
+          "unmappedLegalEntityIds",
+          "unmappedTaxRates",
+          "sitesWithoutMembers"
+        ]
+      },
       "UiProfile": {
         "type": "string",
         "enum": [
@@ -105828,38 +105945,11 @@
           "reason"
         ]
       },
-      "PlatformTenantOnboardingStepsDto": {
-        "type": "object",
-        "properties": {
-          "adminInvited": {
-            "type": "boolean"
-          },
-          "legalEntity": {
-            "type": "boolean"
-          },
-          "site": {
-            "type": "boolean"
-          },
-          "financeSettings": {
-            "type": "boolean"
-          },
-          "firstData": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "adminInvited",
-          "legalEntity",
-          "site",
-          "financeSettings",
-          "firstData"
-        ]
-      },
-      "PlatformTenantOnboardingDto": {
+      "TenantSetupProgressDto": {
         "type": "object",
         "properties": {
           "steps": {
-            "$ref": "#/components/schemas/PlatformTenantOnboardingStepsDto"
+            "$ref": "#/components/schemas/TenantSetupStepsDto"
           },
           "doneCount": {
             "type": "number"
@@ -105870,11 +105960,13 @@
           "nextStep": {
             "type": "string",
             "enum": [
-              "adminInvited",
-              "legalEntity",
+              "company",
               "site",
-              "financeSettings",
-              "firstData"
+              "team",
+              "workstations",
+              "accounting",
+              "firstOrder",
+              "firstInvoice"
             ],
             "nullable": true,
             "description": "First open setup step, null when setup is complete"
@@ -105913,7 +106005,7 @@
             "type": "number"
           },
           "onboarding": {
-            "$ref": "#/components/schemas/PlatformTenantOnboardingDto"
+            "$ref": "#/components/schemas/TenantSetupProgressDto"
           },
           "createdAt": {
             "format": "date-time",
