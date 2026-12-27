@@ -1680,6 +1680,55 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
   })
 })
 
+test.describe('Sale without customer data (AUT-3368)', () => {
+  test.use({ viewport: PHONE })
+
+  test('WHEN a walk-in sale goes above the limit THEN the page asks for a customer at 375px', async ({ page }, testInfo) => {
+    const walkIn = createMockCustomer({ id: 'cust-walk-in', first_name: '', last_name: 'Laufkundschaft' })
+    const order = createMockSalesOrder({ id: 'so-walk-1', order_number: 'SO-2026-0910', status: 'DRAFT', customer: walkIn })
+    const saved: Array<{ customer_id?: string; items?: Array<{ unit_price: number }> }> = []
+    await ensureDefaultScopeContextHandshake(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({
+        json: createMockListResponse([createMockInventoryItem({ id: 'part-walk-1', sku: 'WIPER-1', name: 'Wischerblatt', price: 20 })]),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/walk-in-customer'), (route) =>
+      route.fulfill({ json: { customer: walkIn, limitGross: '400.00', countryIso: 'AT' } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: createMockListResponse([]) })
+      saved.push(route.request().postDataJSON())
+      await route.fulfill({ status: 201, json: order })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-walk-1'), async (route) => {
+      if (route.request().method() === 'PATCH') saved.push(route.request().postDataJSON())
+      await route.fulfill({ json: order })
+    })
+
+    await new AutoCorePage(page, deSales.orders.create.title).navigate('/sales-orders/new')
+    await page.getByTestId('walk-in-toggle').click()
+    const notice = page.getByTestId('walk-in-notice')
+    await expect(notice).toContainText(deSales.orders.walkIn.cashReceipt)
+
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /WIPER-1/ }).click()
+    const done = page.getByRole('button', { name: deSales.orders.create.done })
+    await expect(done).toBeEnabled()
+    await expect.poll(() => saved[0]?.customer_id).toBe('cust-walk-in')
+
+    // Above the Austrian limit on the net amount alone; the gross boundary is covered in walk-in-limit.test.ts.
+    await page.locator('input[inputmode="decimal"]').nth(1).fill('500')
+    await expect(done).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toContainText('400,00')
+    await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-walk-in-over-limit-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Customer pick on a new sales order (AUT-3367)', () => {
   test.use({ viewport: PHONE })
 

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { LaborLineMark } from './LaborLineMark'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { Link } from 'react-router-dom'
@@ -44,7 +44,36 @@ export function SalesOrderCancelledCard({ order }: { order: SalesOrder }) {
   )
 }
 
-export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['customer'] }) {
+function CustomerContact({ customer }: { customer: SalesOrder['customer'] }) {
+  const { t } = useTranslation('sales')
+  return (
+    <>
+      <div className="text-sm text-muted-foreground mt-2">
+        <div>{customer.email}</div>
+        <div>{customer.phone}</div>
+      </div>
+      <div className="mt-4 pt-4 border-t text-sm">
+        <div>{customer.address_street}</div>
+        <div>
+          {customer.address_zip} {customer.address_city}
+        </div>
+        <div>{customer.address_country}</div>
+      </div>
+      <Button variant="link" className="px-0 mt-2" asChild>
+        <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
+      </Button>
+    </>
+  )
+}
+
+export function SalesOrderCustomerCard({
+  customer,
+  children,
+}: {
+  customer: SalesOrder['customer']
+  /** Shown for the walk-in customer instead of contact data. */
+  children?: ReactNode
+}) {
   const { t } = useTranslation('sales')
 
   return (
@@ -58,20 +87,8 @@ export function SalesOrderCustomerCard({ customer }: { customer: SalesOrder['cus
         </div>
         <OverdueInvoicesHint customerId={customer.id} />
         <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
-        <div className="text-sm text-muted-foreground mt-2">
-          <div>{customer.email}</div>
-          <div>{customer.phone}</div>
-        </div>
-        <div className="mt-4 pt-4 border-t text-sm">
-          <div>{customer.address_street}</div>
-          <div>
-            {customer.address_zip} {customer.address_city}
-          </div>
-          <div>{customer.address_country}</div>
-        </div>
-        <Button variant="link" className="px-0 mt-2" asChild>
-          <Link to={`/customers/${customer.id}`}>{t('orders.detail.viewProfile')}</Link>
-        </Button>
+        {/* AUT-3368: the walk-in customer has no contact data and no profile. */}
+        {customer.is_walk_in ? children : <CustomerContact customer={customer} />}
       </CardContent>
     </Card>
   )

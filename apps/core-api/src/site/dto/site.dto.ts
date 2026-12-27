@@ -177,6 +177,19 @@ export class UpdateLegalEntityDto {
   loanerDriverRetentionMonths?: number | null;
 
   @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Own gross limit for invoices without customer data; at most the statutory one (AT 400, DE 250), null = statutory.',
+  })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  // Input bound only; the statutory limit per country answers with SMALL_AMOUNT_LIMIT_TOO_HIGH.
+  @Max(10_000)
+  smallAmountInvoiceLimit?: number | null;
+
+  @ApiPropertyOptional({
     description:
       'AT only: allow the manual taxable "Wert Altteil (Tausch)" line. Default off.',
   })
@@ -338,6 +351,9 @@ export class LegalEntityResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   shop_supplies_cap_net!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  small_amount_invoice_limit!: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   shop_supplies_revenue_group!: string | null;

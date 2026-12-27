@@ -16323,6 +16323,28 @@
         ]
       }
     },
+    "/api/sales-orders/walk-in-customer": {
+      "post": {
+        "operationId": "SalesOrderController_walkInSale",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalkInSaleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The walk-in customer and the gross limit for a sale without customer data",
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
     "/api/sales-orders/capped-count": {
       "get": {
         "operationId": "SalesOrderController_cappedCount",
@@ -60404,6 +60426,10 @@
             "type": "string",
             "nullable": true
           },
+          "small_amount_invoice_limit": {
+            "type": "string",
+            "nullable": true
+          },
           "shop_supplies_revenue_group": {
             "type": "string",
             "nullable": true
@@ -61174,6 +61200,11 @@
             "minimum": 12,
             "maximum": 36,
             "description": "Months loaner driver data is kept after the return; null = country default (AT 13, DE 12)."
+          },
+          "smallAmountInvoiceLimit": {
+            "type": "number",
+            "nullable": true,
+            "description": "Own gross limit for invoices without customer data; at most the statutory one (AT 400, DE 250), null = statutory."
           },
           "atCoreValueTaxation": {
             "type": "boolean",
@@ -63339,6 +63370,10 @@
           "email": {
             "type": "string",
             "nullable": true
+          },
+          "is_walk_in": {
+            "type": "boolean",
+            "description": "System customer for sales without customer data."
           },
           "contact_email_ok": {
             "type": "boolean"
@@ -76193,6 +76228,38 @@
           "createdAt"
         ]
       },
+      "LegalEntityCountry": {
+        "type": "string",
+        "enum": [
+          "AT",
+          "DE"
+        ]
+      },
+      "WalkInSaleResponseDto": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/CustomerResponseDto"
+          },
+          "limitGross": {
+            "type": "string",
+            "description": "Highest gross total of an invoice without customer data, two decimals.",
+            "example": "400.00"
+          },
+          "countryIso": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegalEntityCountry"
+              }
+            ]
+          }
+        },
+        "required": [
+          "customer",
+          "limitGross",
+          "countryIso"
+        ]
+      },
       "SalesOrderPaginatedResponseDto": {
         "type": "object",
         "properties": {
@@ -80254,6 +80321,10 @@
           "email": {
             "type": "string",
             "nullable": true
+          },
+          "is_walk_in": {
+            "type": "boolean",
+            "description": "System customer for sales without customer data."
           },
           "contact_email_ok": {
             "type": "boolean"
