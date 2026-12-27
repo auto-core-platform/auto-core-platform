@@ -3447,7 +3447,7 @@
     },
     "quietHours": {
       "title": "Ruhezeiten",
-      "info": "In dieser Zeit (Ortszeit des Standorts) werden keine Push-Nachrichten gesendet.",
+      "info": "Keine Push-Nachrichten in dieser Zeit (Ortszeit des Standorts). Danach kommt eine Sammelnachricht; Erledigtes fehlt.",
       "enabled": "Ruhezeiten verwenden",
       "from": "Von",
       "to": "Bis",
