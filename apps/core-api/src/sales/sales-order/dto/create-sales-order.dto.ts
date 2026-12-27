@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsDateString,
   IsEnum,
   IsNotEmpty,
   IsNumber,
@@ -10,6 +11,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -117,6 +119,16 @@ export class CreateSalesOrderDto extends CustomerBlockOverrideDto {
   @IsString()
   @IsOptional()
   notes?: string;
+
+  @ApiPropertyOptional({
+    format: 'date',
+    description:
+      'Creates a quote (status QUOTE) that holds its prices through this day.',
+  })
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsOptional()
+  quote_valid_until?: string;
 
   @ApiProperty({ type: [CreateSalesOrderItemDto] })
   @IsArray()

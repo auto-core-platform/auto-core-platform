@@ -28,6 +28,8 @@ export interface SalesOrderForm {
   vehicle_id: string
   notes: string
   items: SalesOrderItemForm[]
+  /** Set only for a new quote (`YYYY-MM-DD`). */
+  quote_valid_until?: string
 }
 
 /** Request body of a sales order draft: the form with numeric fields normalized. */
@@ -35,6 +37,7 @@ export type SalesOrderPayload = {
   customer_id?: string
   vehicle_id?: string | null
   notes?: string
+  quote_valid_until?: string
   items: Array<{
     id?: string
     catalog_item_id?: string

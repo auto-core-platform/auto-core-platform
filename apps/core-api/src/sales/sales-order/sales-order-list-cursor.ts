@@ -10,6 +10,7 @@ import {
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../../common/list-cursor/index.js';
+import { siteDayDate } from '../../common/i18n/vienna-date-time.js';
 
 export const SALES_ORDER_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.salesOrders;
 
@@ -31,9 +32,18 @@ const SALES_ORDER_CURSOR_SORTS: Record<
   },
 };
 
-const VALID_SALES_ORDER_STATUSES = new Set<string>(
-  Object.values(SalesOrderStatus),
-);
+/** AUT-3370: a filter value only; an expired quote is a QUOTE whose validity has passed. */
+export const QUOTE_EXPIRED_FILTER = 'QUOTE_EXPIRED';
+
+export type SalesOrderStatusFilter =
+  SalesOrderStatus | typeof QUOTE_EXPIRED_FILTER;
+
+const SALES_ORDER_STATUS_FILTERS: SalesOrderStatusFilter[] = [
+  ...Object.values(SalesOrderStatus),
+  QUOTE_EXPIRED_FILTER,
+];
+
+const VALID_SALES_ORDER_STATUSES = new Set<string>(SALES_ORDER_STATUS_FILTERS);
 
 const ALLOWED_PARAMS_KEYS = new Set([
   'filters',
@@ -57,7 +67,7 @@ export type SalesOrderCursorQuery = {
 
 export type ResolvedSalesOrderCursorRequest = {
   /** One or more statuses (`status=DRAFT,CONFIRMED`); undefined means every status. */
-  statuses?: SalesOrderStatus[];
+  statuses?: SalesOrderStatusFilter[];
   search?: string;
   sort: {
     field: SalesOrderCursorSortField;
@@ -86,7 +96,7 @@ function listStatusInvalidException(): BadRequestException {
 /** Parses a comma separated status list; unknown values are rejected, never ignored. */
 export function parseSalesOrderStatuses(
   raw: string | undefined,
-): SalesOrderStatus[] | undefined {
+): SalesOrderStatusFilter[] | undefined {
   if (raw === undefined) return undefined;
   const values = raw
     .split(',')
@@ -98,18 +108,36 @@ export function parseSalesOrderStatuses(
   ) {
     throw listStatusInvalidException();
   }
-  return Object.values(SalesOrderStatus).filter((status) =>
-    values.includes(status),
-  );
+  return SALES_ORDER_STATUS_FILTERS.filter((status) => values.includes(status));
 }
 
-/** Offset-mode filter for the `status` query: `equals` for one status, `in` for several. */
-export function salesOrderStatusQueryFilter(raw: string | undefined) {
-  const statuses = raw ? parseSalesOrderStatuses(raw) : undefined;
-  if (!statuses) return undefined;
-  return statuses.length === 1
-    ? { field: 'status', operator: 'equals' as const, value: statuses[0] }
-    : { field: 'status', operator: 'in' as const, value: statuses };
+/** "Quote" means a still valid one; expired quotes are only found by their own filter. */
+export function salesOrderStatusWhere(
+  statuses: SalesOrderStatusFilter[],
+  now: Date = new Date(),
+): Prisma.SalesOrderWhereInput {
+  const plain = statuses.filter(
+    (status): status is SalesOrderStatus =>
+      status !== SalesOrderStatus.QUOTE && status !== QUOTE_EXPIRED_FILTER,
+  );
+  const today = siteDayDate(now);
+  const parts: Prisma.SalesOrderWhereInput[] = [];
+  if (plain.length > 0) {
+    parts.push({ status: plain.length === 1 ? plain[0] : { in: plain } });
+  }
+  if (statuses.includes(SalesOrderStatus.QUOTE)) {
+    parts.push({
+      status: SalesOrderStatus.QUOTE,
+      quote_valid_until: { gte: today },
+    });
+  }
+  if (statuses.includes(QUOTE_EXPIRED_FILTER)) {
+    parts.push({
+      status: SalesOrderStatus.QUOTE,
+      quote_valid_until: { lt: today },
+    });
+  }
+  return parts.length === 1 ? parts[0] : { OR: parts };
 }
 
 export function resolveSalesOrderCursorSort(
@@ -267,10 +295,9 @@ export function buildSalesOrderListWhere(
     site_id: siteId,
   };
   if (resolved.statuses) {
-    where.status =
-      resolved.statuses.length === 1
-        ? resolved.statuses[0]
-        : { in: resolved.statuses };
+    // An OR of its own must not overwrite the search OR below.
+    const status = salesOrderStatusWhere(resolved.statuses);
+    Object.assign(where, status.OR ? { AND: [status] } : status);
   }
   if (resolved.search) {
     where.OR = [

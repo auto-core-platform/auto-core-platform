@@ -360,6 +360,10 @@
         "label": "Lager auffüllen",
         "description": "Teile unter Mindestbestand bestellen",
         "keywords": "Mindestbestand Nachbestellen Lager"
+      },
+      "createSalesQuote": {
+        "label": "Angebot anlegen",
+        "description": "Angebot für Teile erfassen."
       }
     }
   },

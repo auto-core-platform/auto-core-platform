@@ -62,6 +62,11 @@ import {
 import { repriceLines } from '../../parts-pricing/reprice-lines.js';
 import { showPartsDiscount } from '../../parts-pricing/parts-pricing.load.js';
 import { repriceOrderLines } from '../helpers/sales-order-reprice.helpers.js';
+import {
+  assertNotSalesQuote,
+  parseSalesQuoteValidity,
+  salesQuoteNotOpen,
+} from '../helpers/sales-quote.helpers.js';
 import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
@@ -79,6 +84,26 @@ import {
 /** Optional on purpose: an idempotent replay returns the stored order without it. */
 function priceChangedFlag(changed: boolean): { price_changed?: boolean } {
   return { price_changed: changed };
+}
+
+/** AUT-3370: a validity date makes the new order a quote. */
+function newQuoteFields(validUntil: string | undefined) {
+  return validUntil
+    ? {
+        status: SalesOrderStatus.QUOTE,
+        quote_valid_until: parseSalesQuoteValidity(validUntil),
+      }
+    : { status: SalesOrderStatus.DRAFT };
+}
+
+/** Only an open quote has a validity that can be moved. */
+function changedQuoteValidity(
+  order: { status: SalesOrderStatus },
+  dto: UpdateSalesOrderDto,
+) {
+  if (!dto.quote_valid_until) return undefined;
+  if (order.status !== SalesOrderStatus.QUOTE) throw salesQuoteNotOpen();
+  return parseSalesQuoteValidity(dto.quote_valid_until);
 }
 
 @Injectable()
@@ -190,6 +215,7 @@ export class SalesOrderService {
       createDto.customer_id,
     );
     const totalAmount = sumSalesOrderItemTotals(lines);
+    const quote = newQuoteFields(createDto.quote_valid_until);
 
     // Get and increment sales order number atomically under site lock
     const createdOrder = await this.prisma.$transaction(async (tx) => {
@@ -234,7 +260,7 @@ export class SalesOrderService {
           customer_id: createDto.customer_id,
           vehicle_id: createDto.vehicle_id,
           notes: createDto.notes,
-          status: SalesOrderStatus.DRAFT,
+          ...quote,
           total_amount: totalAmount,
           show_parts_discount: printDiscount,
           items: {
@@ -479,6 +505,7 @@ export class SalesOrderService {
       customer_id: updateDto.customer_id,
       vehicle_id: updateDto.vehicle_id,
       notes: updateDto.notes,
+      quote_valid_until: changedQuoteValidity(order, updateDto),
     };
     fieldData.show_parts_discount = await this.newRecipientSwitch(
       tenantId,
@@ -625,6 +652,8 @@ export class SalesOrderService {
       throw orderIsCancelled();
     }
 
+    assertNotSalesQuote(order.status);
+
     if (order.items.length === 0) {
       throw orderHasNoItems();
     }
@@ -749,6 +778,8 @@ export class SalesOrderService {
       if (order.status === SalesOrderStatus.CANCELLED) {
         throw orderIsCancelled();
       }
+      // A quote is rejected, not cancelled.
+      assertNotSalesQuote(order.status);
       if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
         throw orderAlreadyHasInvoice(order.invoice?.id);
       }

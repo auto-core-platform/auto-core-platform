@@ -360,6 +360,10 @@
         "label": "Refill stock",
         "description": "Order parts below their minimum",
         "keywords": "minimum stock reorder inventory"
+      },
+      "createSalesQuote": {
+        "label": "Create quote",
+        "description": "Capture a parts quote."
       }
     }
   },

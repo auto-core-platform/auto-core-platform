@@ -5874,6 +5874,34 @@
       "public": true,
       "params": []
     },
+    "SALES_QUOTE_EMAIL_NOT_DELIVERED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_NOT_OPEN": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_NOT_ORDER": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_PDF_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_RECIPIENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "SALES_QUOTE_VALIDITY_PAST": {
+      "public": true,
+      "params": []
+    },
     "SALES_STOCK_INSUFFICIENT": {
       "public": true,
       "params": [

@@ -4,6 +4,7 @@ import {
   VehicleSaleStatus,
   WorkshopOrderStatus,
 } from '@prisma/client';
+import { SALES_ORDER_CLOSED_STATUSES } from '../sales/helpers/sales-order-cancel.helpers.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DownPaymentsService } from '../down-payments/down-payments.service.js';
 import type { DownPaymentSourceDto } from '../down-payments/dto/down-payment.dto.js';
@@ -52,7 +53,7 @@ export class BankDownPaymentService {
           site_id: { in: siteIds },
           customer_id: customerId,
           status: {
-            notIn: [SalesOrderStatus.INVOICED, SalesOrderStatus.CANCELLED],
+            notIn: [...SALES_ORDER_CLOSED_STATUSES, SalesOrderStatus.QUOTE],
           },
         },
         select: { id: true, order_number: true },

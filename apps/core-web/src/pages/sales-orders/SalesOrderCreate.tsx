@@ -50,6 +50,9 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useSalesOrderCreateBlock } from './useSalesOrderCreateBlock'
+import { defaultQuoteValidUntil } from './sales-quote'
+import { SalesQuoteValidityField } from './SalesQuoteValidityField'
+import { useSalesQuoteDraft } from './useSalesQuoteDraft'
 import { SalesOrderCreateCustomerBlock } from './SalesOrderCreateCustomerBlock'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 
@@ -453,6 +456,7 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
     customer_id: data.customer_id,
     vehicle_id: data.vehicle_id || null,
     notes: data.notes,
+    ...(data.quote_valid_until ? { quote_valid_until: data.quote_valid_until } : {}),
     items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
       ...item,
       ...(order_item_id ? { id: order_item_id } : {}),
@@ -472,6 +476,7 @@ export default function SalesOrderCreate() {
   const [searchParams] = useSearchParams()
   const preselectedCustomerId = searchParams.get('customerId')
   const legacyDocNo = searchParams.get('legacyDocNo')
+  const isQuote = searchParams.get('quote') === '1'
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const { data: preselectedCustomer } = useCustomer(preselectedCustomerId || '')
 
@@ -481,6 +486,7 @@ export default function SalesOrderCreate() {
       vehicle_id: '',
       notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
       items: [],
+      quote_valid_until: isQuote ? defaultQuoteValidUntil() : undefined,
     },
   })
   const lines = useFieldArray({ control: form.control, name: 'items' })
@@ -490,7 +496,9 @@ export default function SalesOrderCreate() {
     (data: SalesOrderForm) => ({ ...toSalesOrderPayload(data), ...overridePayload() }),
     [overridePayload],
   )
-  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, block.isHeld)
+  const quote = useSalesQuoteDraft(form, isQuote, block.isHeld)
+  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft } = useSalesOrderDraft(form, toPayload, undefined, undefined, quote.isHeld)
+  const doneReason = block.reason ?? quote.reason
   const { customerFieldRef, done: handleDone, navigate, leaveDialog } = useSalesOrderCreateGuards(
     form,
     finish,
@@ -501,7 +509,7 @@ export default function SalesOrderCreate() {
   const finishAction = useSalesOrderFinishAction(() => {
     // Whatever this "Done" left unsaved (invalid line, failed save) is held again.
     if (block.release()) void handleDone().finally(block.hold)
-  }, !block.reason)
+  }, !doneReason)
 
   useEffect(() => {
     if (preselectedCustomer) {
@@ -521,8 +529,8 @@ export default function SalesOrderCreate() {
             </button>
           </Button>
         }
-        title={t('orders.create.title')}
-        description={t('orders.create.description')}
+        title={t(isQuote ? 'orders.quote.createTitle' : 'orders.create.title')}
+        description={t(isQuote ? 'orders.quote.createDescription' : 'orders.create.description')}
         actions={<SalesOrderSaveState status={saveStatus} canRetry={block.savesByItself} onRetry={() => void flush()} />}
       />
 
@@ -562,6 +570,7 @@ export default function SalesOrderCreate() {
                 )}
               />
               <SalesOrderVehicleField form={form} />
+              {isQuote && <SalesQuoteValidityField form={form} error={quote.reason} />}
               <div className="mt-4">
                 <FormField
                   control={form.control}
@@ -607,9 +616,9 @@ export default function SalesOrderCreate() {
                 showIcon={false}
                 whenUnavailable="disable"
                 className="max-sm:min-h-11"
-                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', block.reason)}
+                aria-describedby={disabledReasonDescribedBy('sales-order-done-reason', doneReason)}
               />
-              <DisabledReason id="sales-order-done-reason" reason={block.reason} />
+              <DisabledReason id="sales-order-done-reason" reason={doneReason} />
             </div>
           </div>
         </form>

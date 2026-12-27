@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import deEnums from '../../../../../locales/de/enums.json'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -114,6 +115,21 @@ afterEach(() => {
 })
 
 afterAll(settleVirtualizerTimers)
+
+describe('SalesOrderList quotes (AUT-3370)', () => {
+  it('WHEN a quote is past its validity THEN it reads as expired, else as quote', async () => {
+    orders = [
+      createOrder({ id: 'so-old', status: 'QUOTE', quote_valid_until: '2000-01-01T00:00:00.000Z' }),
+      createOrder({ id: 'so-new', order_number: 'SO-2026-0002', status: 'QUOTE', quote_valid_until: '2999-01-01T00:00:00.000Z' }),
+    ]
+    renderList()
+
+    const old = await screen.findByRole('row', { name: /SO-2026-0001/i })
+    expect(old).toHaveTextContent(deEnums.status.QUOTE_EXPIRED)
+    expect(screen.getByRole('row', { name: /SO-2026-0002/i })).toHaveTextContent(deEnums.status.QUOTE)
+    expect(screen.getByRole('link', { name: deSales.orders.list.newQuote })).toHaveAttribute('href', '/sales-orders/new?quote=1')
+  })
+})
 
 describe('SalesOrderList delete', () => {
   it('delete hidden for non-draft', async () => {
@@ -248,10 +264,10 @@ describe('SalesOrderList infinite mode', () => {
 
     await waitFor(() => expect(screen.getByTestId('sales-order-quick-filter-open')).toHaveAttribute('aria-pressed', 'true'))
     expect(screen.getByTestId('sales-order-quick-filter-INVOICED')).toHaveAttribute('aria-pressed', 'false')
-    await waitFor(() => expect(decodeURIComponent(screen.getByTestId('loc').textContent ?? '')).toContain('filter_status=DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED'))
+    await waitFor(() => expect(decodeURIComponent(screen.getByTestId('loc').textContent ?? '')).toContain('filter_status=QUOTE,DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED'))
     await waitFor(() => {
       const last = new URL(salesOrderRequests().at(-1) ?? '', 'http://acp.test')
-      expect(last.searchParams.get('status')).toBe('DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED')
+      expect(last.searchParams.get('status')).toBe('QUOTE,DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED')
     })
   })
 

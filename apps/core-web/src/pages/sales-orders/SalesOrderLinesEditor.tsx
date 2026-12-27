@@ -17,7 +17,8 @@ import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-pick
 
 /** Order lines stay editable until the order is cancelled or an invoice exists for it. */
 export function isSalesOrderEditable(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
-  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !order.invoice
+  const closed = order.status === 'INVOICED' || order.status === 'CANCELLED' || order.status === 'QUOTE_REJECTED'
+  return !closed && !order.invoice
 }
 
 /** Detail-page save body: lines only, so a stale form never overwrites customer or notes edited elsewhere. */

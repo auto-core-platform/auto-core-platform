@@ -5,6 +5,7 @@ import {
   workshopOrdersHistorySlice,
 } from '../common/queries/entity-history.query.js';
 import type { HistoryPagination } from '../common/utils/history-pagination.util.js';
+import { SALES_ORDER_CLOSED_STATUSES } from '../sales/helpers/sales-order-cancel.helpers.js';
 
 export const CUSTOMER_VEHICLE_PARTY_LIMIT = 100;
 export const CUSTOMER_OPEN_ORDERS_LIMIT = 100;
@@ -21,7 +22,7 @@ export function buildOpenSalesOrdersArgs(
       tenant_id: tenantId,
       customer_id: customerId,
       site_id: { in: [...authorizedSiteIds] },
-      status: { notIn: ['INVOICED', 'CANCELLED'] },
+      status: { notIn: [...SALES_ORDER_CLOSED_STATUSES] },
     },
   } satisfies Prisma.SalesOrderFindManyArgs;
 }

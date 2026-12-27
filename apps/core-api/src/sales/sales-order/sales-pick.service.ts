@@ -24,7 +24,9 @@ import {
 import {
   SALES_ORDER_CANCELLED_CODE,
   SALES_ORDER_CANCELLED_MESSAGE,
+  SALES_ORDER_CLOSED_STATUSES,
 } from '../helpers/sales-order-cancel.helpers.js';
+import { assertNotSalesQuote } from '../helpers/sales-quote.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -207,7 +209,7 @@ export class SalesPickService {
           site_id: scope.siteId,
           ...NOT_YET_ISSUED,
           status: {
-            notIn: [SalesOrderStatus.CANCELLED, SalesOrderStatus.INVOICED],
+            notIn: [...SALES_ORDER_CLOSED_STATUSES, SalesOrderStatus.QUOTE],
           },
         },
       },
@@ -416,6 +418,7 @@ export class SalesPickService {
         message: SALES_ORDER_CANCELLED_MESSAGE,
       });
     }
+    assertNotSalesQuote(order.status);
     if (order.status === SalesOrderStatus.INVOICED || order.invoice) {
       throw new UnprocessableEntityException({
         code: 'SALES_PICK_ORDER_CLOSED',

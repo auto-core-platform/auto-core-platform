@@ -144,6 +144,15 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
   })
   cancelled_at?: Date | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description: 'Last day a quote holds its prices.',
+  })
+  quote_valid_until?: Date | null;
+
   @ApiProperty({ type: [SalesOrderItemResponseDto] })
   items!: SalesOrderItemResponseDto[];
 

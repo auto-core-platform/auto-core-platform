@@ -8,6 +8,7 @@ import {
   SALES_ORDER_CANCELLED_CODE,
   SALES_ORDER_CANCELLED_MESSAGE,
 } from './sales-order-cancel.helpers.js';
+import { assertNotSalesQuote } from './sales-quote.helpers.js';
 
 export const INVOICEABLE_SALES_ORDER_STATUSES = new Set<SalesOrderStatus>([
   SalesOrderStatus.CONFIRMED,
@@ -36,6 +37,8 @@ export async function ensureSalesOrderInvoiceable(
   if (INVOICEABLE_SALES_ORDER_STATUSES.has(salesOrder.status)) {
     return salesOrder.status;
   }
+
+  assertNotSalesQuote(salesOrder.status);
 
   if (salesOrder.status === SalesOrderStatus.DRAFT) {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.salesOrder), {

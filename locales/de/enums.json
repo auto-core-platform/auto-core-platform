@@ -165,7 +165,10 @@
     "COUNTING": "In Zählung",
     "ALL": "Alle",
     "PURCHASE_DRAFT": "Ankauf-Entwurf",
-    "DISPOSAL_REVERTED": "Wieder aufgenommen"
+    "DISPOSAL_REVERTED": "Wieder aufgenommen",
+    "QUOTE": "Angebot",
+    "QUOTE_EXPIRED": "Abgelaufen",
+    "QUOTE_REJECTED": "Abgelehnt"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"

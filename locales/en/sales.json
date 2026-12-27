@@ -251,7 +251,8 @@
         "vehicle": "Vehicle",
         "status": "Status",
         "total": "Net"
-      }
+      },
+      "newQuote": "New quote"
     },
     "detail": {
       "shortage": {
@@ -453,6 +454,29 @@
       "reasonRequired": "Please enter a reason.",
       "back": "Back",
       "submit": "Continue anyway"
+    },
+    "quote": {
+      "pdf": "Quote as PDF",
+      "send": "Send by e-mail",
+      "sendTitle": "Send the quote?",
+      "sendConfirm": "The PDF goes to {{email}}.",
+      "sent": "Quote sent to {{email}}",
+      "sendNoEmail": "Customer has no e-mail address",
+      "sendExpired": "The quote has expired",
+      "convert": "Convert to order",
+      "convertTitle": "Convert to order?",
+      "convertConfirm": "Lines, prices and discounts stay the same.",
+      "convertExpired": "The quote has expired. Convert it to an order at these prices anyway?",
+      "converted": "Quote converted to an order",
+      "reject": "Mark rejected",
+      "rejectTitle": "Mark the quote as rejected?",
+      "rejectConfirm": "It can no longer be converted afterwards.",
+      "rejected": "Quote marked as rejected",
+      "validUntil": "Valid until",
+      "validUntilOn": "Valid until {{date}}",
+      "validityNeeded": "Valid until: today or later",
+      "createTitle": "New quote",
+      "createDescription": "Promise prices without reserving stock."
     }
   },
   "invoiceEditor": {

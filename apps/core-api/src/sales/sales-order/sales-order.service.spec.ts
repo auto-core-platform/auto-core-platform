@@ -40,6 +40,7 @@ function foundSalesOrder(
     notes: null,
     cancel_reason: null,
     cancelled_at: null,
+    quote_valid_until: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     customer: {

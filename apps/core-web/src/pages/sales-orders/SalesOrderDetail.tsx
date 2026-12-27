@@ -18,6 +18,8 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { SalesOrderCancelControl } from './SalesOrderCancelControl'
+import { SalesQuoteActions } from './SalesQuoteActions'
+import { isSalesQuoteStatus, salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import {
   SalesOrderCancelledCard,
   SalesOrderCustomerCard,
@@ -147,13 +149,14 @@ function SalesOrderItemsWithPicking({
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
   const cancelled = order.status === 'CANCELLED'
-  const canRelease = order.status !== 'INVOICED' && !cancelled && canUpdateSalesOrder(access)
+  const canRelease =
+    order.status !== 'INVOICED' && !cancelled && !isSalesQuoteStatus(order.status) && canUpdateSalesOrder(access)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
     return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
-      {!isSalesOrderEditable(order) && !cancelled && <SalesOrderLockedNotice />}
+      {!isSalesOrderEditable(order) && !cancelled && !isSalesQuoteStatus(order.status) && <SalesOrderLockedNotice />}
       <SalesOrderItemsCard
         order={order}
         onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
@@ -211,6 +214,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
   const { editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
+  const isQuote = isSalesQuoteStatus(order.status)
+  const quoteValidUntil = isQuote ? salesQuoteValidUntil(order) : ''
 
   return (
     <div className="space-y-6">
@@ -226,28 +231,40 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         title={
           <span className="flex flex-wrap items-center gap-3">
             {order.order_number}
-            <StatusBadge status={order.status} />
+            <StatusBadge status={salesOrderDisplayStatus(order)} />
             <SalesOrderSiteBadge siteId={order.site_id} />
           </span>
         }
-        description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}
+        description={[
+          t('orders.detail.createdOn', { date: formatDate(order.createdAt) }),
+          quoteValidUntil && t('orders.quote.validUntilOn', { date: formatDate(quoteValidUntil) }),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderCancelControl order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
-            <SalesOrderHeaderActions
-              order={order}
-              pending={handingOffInvoice || editorBlocked}
-              onCreateInvoice={createInvoiceAfterSave}
-            />
+            <SalesQuoteActions order={order} />
+            {!isQuote && (
+              <SalesOrderHeaderActions
+                order={order}
+                pending={handingOffInvoice || editorBlocked}
+                onCreateInvoice={createInvoiceAfterSave}
+              />
+            )}
           </div>
         }
       />
 
-      <SalesOrderShortageAlert order={order} />
-      <SalesOrderCounterParts orderId={order.id} />
+      {!isQuote && (
+        <>
+          <SalesOrderShortageAlert order={order} />
+          <SalesOrderCounterParts orderId={order.id} />
+        </>
+      )}
 
       <RecordTasksCard type="sales_order" id={order.id} />
 
@@ -257,10 +274,12 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
           <SalesOrderCustomerCard customer={order.customer} />
           {order.vehicle && <SalesOrderVehicleCard vehicle={order.vehicle} />}
           {order.invoice && <SalesOrderInvoiceCard invoice={order.invoice} />}
-          <DownPaymentsCard
-            source={{ salesOrderId: order.id }}
-            canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
-          />
+          {!isQuote && (
+            <DownPaymentsCard
+              source={{ salesOrderId: order.id }}
+              canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
+            />
+          )}
           <SalesOrderScannerCard order={order} />
           <SalesOrderNotesCard
             notes={order.notes}

@@ -35,7 +35,10 @@ import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto.js
 import { InventoryItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
-import { salesOrderStatusQueryFilter } from './sales-order-list-cursor.js';
+import {
+  parseSalesOrderStatuses,
+  salesOrderStatusWhere,
+} from './sales-order-list-cursor.js';
 import { CancelSalesOrderDto } from './dto/cancel-sales-order.dto.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
@@ -103,7 +106,7 @@ export class SalesOrderController {
     name: 'status',
     required: false,
     description:
-      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
+      'One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -134,7 +137,7 @@ export class SalesOrderController {
     name: 'status',
     required: false,
     description:
-      'One or more of DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
+      'One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -229,8 +232,11 @@ export class SalesOrderController {
       ];
     }
 
-    const statusFilter = salesOrderStatusQueryFilter(query.status);
-    if (statusFilter) queryParams.filters = [statusFilter];
+    const statuses = query.status
+      ? parseSalesOrderStatuses(query.status)
+      : undefined;
+    // The status is applied below: a quote filter needs more than one column.
+    if (statuses) queryParams.filters = undefined;
 
     const whitelist = [
       'status',
@@ -251,6 +257,11 @@ export class SalesOrderController {
       whitelist,
       searchFields,
     );
+    if (statuses) {
+      prismaQuery.where = {
+        AND: [prismaQuery.where ?? {}, salesOrderStatusWhere(statuses)],
+      };
+    }
     const result = await this.salesOrderService.findAll(prismaQuery);
 
     return {

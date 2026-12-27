@@ -5,6 +5,7 @@ import { ArrowRight, Ban, FileText, RotateCcw, Trash2 } from 'lucide-react'
 import type { SalesOrder } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey, salesOrderInvoiceHref } from '@/pages/sales-orders/sales-order-invoice-link'
+import { isSalesQuoteStatus } from '@/pages/sales-orders/sales-quote'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 import {
   canDeleteSalesOrder,
@@ -64,12 +65,12 @@ export function createSalesOrderAdvanceStatusAction(
 
 /** An order without items and without an invoice draft cannot be invoiced (AUT-1630). */
 export function isSalesOrderInvoiceBlockedByNoItems(order: SalesOrderRowActionRecord): boolean {
-  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && order.invoice == null && order.items.length === 0
+  return !isSalesOrderClosed(order) && order.invoice == null && order.items.length === 0
 }
 
-/** Invoiced and cancelled orders take no further step. */
+/** Invoiced and cancelled orders take no further step; a quote is no order yet. */
 function isSalesOrderClosed(order: SalesOrderRowActionRecord): boolean {
-  return order.status === 'INVOICED' || order.status === 'CANCELLED'
+  return order.status === 'INVOICED' || order.status === 'CANCELLED' || isSalesQuoteStatus(order.status)
 }
 
 export function createSalesOrderInvoiceAction(
