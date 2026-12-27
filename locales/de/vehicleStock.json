@@ -158,13 +158,13 @@
       "reversed": "Kosten storniert.",
       "reverseFailed": "Kosten konnten nicht storniert werden.",
       "reversal": "Storno",
-        "kind": "Buchung",
-        "late": "Nachträglich",
-        "saleResult": "Verkaufsergebnis",
-        "lateHintLabel": "Nachträglich erfasste Kosten",
-        "lateHint": "Zählt zum Verkauf. Rechnung und USt bleiben.",
-        "creditBooked": "Gutschrift gebucht.",
-        "kinds": { "COST": "Kosten", "CREDIT": "Gutschrift" }
+      "kind": "Buchung",
+      "late": "Nachträglich",
+      "saleResult": "Verkaufsergebnis",
+      "lateHintLabel": "Nachträglich erfasste Kosten",
+      "lateHint": "Zählt zum Verkauf. Rechnung und USt bleiben.",
+      "creditBooked": "Gutschrift gebucht.",
+      "kinds": { "COST": "Kosten", "CREDIT": "Gutschrift" }
     }
   },
   "purchase": {

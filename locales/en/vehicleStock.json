@@ -158,13 +158,13 @@
       "reversed": "Cost cancelled.",
       "reverseFailed": "Could not cancel the cost.",
       "reversal": "Cancellation",
-        "kind": "Entry",
-        "late": "Late",
-        "saleResult": "Sale result",
-        "lateHintLabel": "Cost entered after the sale",
-        "lateHint": "Counts towards the sale. Invoice and VAT stay.",
-        "creditBooked": "Credit booked.",
-        "kinds": { "COST": "Cost", "CREDIT": "Credit" }
+      "kind": "Entry",
+      "late": "Late",
+      "saleResult": "Sale result",
+      "lateHintLabel": "Cost entered after the sale",
+      "lateHint": "Counts towards the sale. Invoice and VAT stay.",
+      "creditBooked": "Credit booked.",
+      "kinds": { "COST": "Cost", "CREDIT": "Credit" }
     }
   },
   "purchase": {

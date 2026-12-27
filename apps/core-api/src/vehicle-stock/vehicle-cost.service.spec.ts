@@ -29,7 +29,9 @@ describe('VehicleCostService (AUT-1706)', () => {
         findFirst: jest.fn(),
         findMany: jest.fn().mockResolvedValue([]),
       },
-      $queryRaw: jest.fn().mockResolvedValue([]),
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValue([{ id: 'site-1', is_active: true }]),
     };
     ledger = { append: jest.fn().mockResolvedValue({ id: 'new-entry' }) };
     const prisma = {
@@ -109,6 +111,10 @@ describe('VehicleCostService (AUT-1706)', () => {
 
     await service.create('veh-1', { amount: 250, category: 'PAINT' });
 
+    // The site lock of the take-back comes before the sale is read.
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.vehicleLedgerEntry.findFirst.mock.invocationCallOrder[0],
+    );
     expect(booked()).toEqual([
       ['ADJUSTMENT', '250', undefined, 1001],
       ['COST_OF_SALE_CORRECTION', '250', 'sale-1', 1001],

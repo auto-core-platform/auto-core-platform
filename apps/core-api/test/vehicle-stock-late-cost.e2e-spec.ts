@@ -141,9 +141,8 @@ describe('Vehicle cost after the sale and supplier credits (e2e)', () => {
         amount: 250,
         postingDate: viennaDay(40),
       });
-      expect(refused.status).toBeGreaterThanOrEqual(400);
-      expect(refused.status).toBeLessThan(500);
-      expect(refused.status).not.toBe(404);
+      expect(refused.status).toBe(422);
+      expect(refused.body.code).toBe('FISCAL_PERIOD_LOCKED');
       expect(await ledger(car.vehicleId)).toEqual(rows);
     } finally {
       await seedTenantLockDate(suite.prisma, suite.tenantId, null);
@@ -179,6 +178,19 @@ describe('Vehicle cost after the sale and supplier credits (e2e)', () => {
       200,
     );
     expect(Number(stock.body.cost_basis)).toBe(10250);
+    // The late cost returns as cost: it never becomes purchase price (margin VAT).
+    expect((await ledger(car.vehicleId)).slice(-2)).toEqual(
+      expect.arrayContaining([
+        ['PURCHASE', '10000.00'],
+        ['ADJUSTMENT', '250.00'],
+      ]),
+    );
     expect(await margin()).toBeCloseTo(before, 2);
+    const resale = await sellStockVehicle(suite, car.vehicleId, 15000);
+    const resold = await suite.prisma.vehicleSale.findFirstOrThrow({
+      where: { id: resale.saleId, tenant_id: suite.tenantId },
+    });
+    expect(resold.purchase_price_snapshot?.toFixed(2)).toBe('10000.00');
+    expect(resold.cost_basis_snapshot?.toFixed(2)).toBe('10250.00');
   });
 });
