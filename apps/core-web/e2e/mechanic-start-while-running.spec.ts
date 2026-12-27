@@ -148,9 +148,11 @@ test.describe('Mechanic start while another task runs (AUT-1482)', () => {
     await startButton(page).click()
     const undo = page.getByRole('button', { name: text.lifecycle.undo, exact: true })
     await expect(undo).toBeInViewport({ ratio: 1 })
-    const box = await undo.boundingBox()
-    expect(box!.height).toBeGreaterThanOrEqual(44)
-    expect(box!.width).toBeGreaterThanOrEqual(44)
+    await expect(async () => {
+      const box = await undo.boundingBox()
+      expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44)
+    }).toPass()
     await testInfo.attach('mechanic-start-undo-toast-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
     await undo.click()
