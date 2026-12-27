@@ -18698,7 +18698,7 @@ export interface components {
          * @description Events this user wants as push. Empty by default.
          * @enum {string}
          */
-        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY";
+        PushUserEventType: "CUSTOMER_ESTIMATE_DECIDED" | "WORKSHOP_TASK_WAITING_CUSTOMER" | "WORKSHOP_ORDER_READY" | "WORKSHOP_PART_REQUESTED" | "WORKSHOP_PARTS_READY" | "WORKSHOP_FINDING_DECIDED";
         PushPreferencesResponseDto: {
             /** @description Events this user wants as push. Empty by default. */
             enabledEvents: components["schemas"]["PushUserEventType"][];
@@ -28158,6 +28158,8 @@ export interface components {
             partLines: components["schemas"]["MechanicPartLineDto"][];
             /** Format: date-time */
             updatedAt: string;
+            /** @description True once the advisor answered the newest finding. */
+            findingAnswered?: boolean;
         };
         MechanicQueueResponseDto: {
             data: components["schemas"]["MechanicQueueItemDto"][];
@@ -28207,6 +28209,10 @@ export interface components {
             createdAt: string;
             /** @description Trimmed finding text that was sent. */
             text: string;
+            /** @description The advisor's rejection reason; null unless REJECTED. */
+            reason: string | null;
+            /** @description True once work added after the finding is in an approved estimate. */
+            customerApproved: boolean;
         };
         MechanicTaskDetailDto: {
             taskId: string;

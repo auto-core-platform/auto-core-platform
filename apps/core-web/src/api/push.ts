@@ -17,6 +17,7 @@ export const PUSH_USER_EVENT_TYPES = [
   'WORKSHOP_TASK_WAITING_CUSTOMER',
   'WORKSHOP_PART_REQUESTED',
   'WORKSHOP_PARTS_READY',
+  'WORKSHOP_FINDING_DECIDED',
 ] as const satisfies readonly PushUserEventType[]
 
 export const pushKeys = {

@@ -91,6 +91,19 @@ export class MechanicLatestFindingDto {
 
   @ApiProperty({ description: 'Trimmed finding text that was sent.' })
   text!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The advisor's rejection reason; null unless REJECTED.",
+  })
+  reason!: string | null;
+
+  @ApiProperty({
+    description:
+      'True once work added after the finding is in an approved estimate.',
+  })
+  customerApproved!: boolean;
 }
 
 export class MechanicRunningTaskDto {

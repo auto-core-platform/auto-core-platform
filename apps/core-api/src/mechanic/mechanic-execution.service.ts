@@ -4,6 +4,7 @@ import { PICKERL_TEMPLATE_CODE } from '../workshop/workshop-pickerl.helpers.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   findLatestMechanicFinding,
+  findTasksWithAnsweredFinding,
   findSentMechanicFindingMediaIds,
 } from './mechanic-latest-finding.js';
 import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
@@ -109,7 +110,7 @@ export class MechanicExecutionService {
   /**
    * Returns the active work queue for the given mechanic.
    *
-   * Implemented as a single `findMany` against `WorkshopTask` (ADR-0014 §3.2).
+   * One `findMany` against `WorkshopTask` (ADR-0014 §3.2) plus one batched read for the finding answers.
    * Applies assignment-inheritance rules from ADR-0014 §2.2.
    * Returned projection excludes all customer PII and financial fields.
    */
@@ -120,7 +121,7 @@ export class MechanicExecutionService {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // One findMany — no secondary row-level lookups (ADR-0014 §3.2 constraint).
+    // One findMany — no row-level lookups (ADR-0014 §3.2 constraint).
     const tasks = await this.prisma.workshopTask.findMany({
       where: {
         tenant_id: tenantId,
@@ -189,7 +190,17 @@ export class MechanicExecutionService {
       ],
     });
 
-    return sortMechanicQueueItems(tasks.map(mapToMechanicQueueItem));
+    const answered = await findTasksWithAnsweredFinding(
+      this.prisma,
+      tenantId,
+      tasks.map((task) => task.id),
+    );
+    return sortMechanicQueueItems(
+      tasks.map((task) => ({
+        ...mapToMechanicQueueItem(task),
+        findingAnswered: answered.has(task.id),
+      })),
+    );
   }
 
   /**
@@ -328,6 +339,7 @@ export class MechanicExecutionService {
       this.prisma,
       tenantId,
       taskId,
+      task.workshop_order_id,
     );
 
     // Same authorization as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.

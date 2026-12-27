@@ -106,6 +106,7 @@ export class PushDeliveryService {
       tenantId: row.tenantId,
       siteId: order?.siteId ?? null,
       decision: readDecision(row.payload),
+      taskId: readTaskId(row.payload),
     });
     if (!message) {
       return {
@@ -380,4 +381,9 @@ function readDecision(
   }
   const decision = (payload as Record<string, unknown>).decision;
   return decision === 'APPROVED' || decision === 'DECLINED' ? decision : null;
+}
+
+function readTaskId(payload: unknown): string | null {
+  const taskId = (payload as { taskId?: unknown } | null)?.taskId;
+  return typeof taskId === 'string' ? taskId : null;
 }

@@ -57859,7 +57859,8 @@
           "WORKSHOP_TASK_WAITING_CUSTOMER",
           "WORKSHOP_ORDER_READY",
           "WORKSHOP_PART_REQUESTED",
-          "WORKSHOP_PARTS_READY"
+          "WORKSHOP_PARTS_READY",
+          "WORKSHOP_FINDING_DECIDED"
         ],
         "description": "Events this user wants as push. Empty by default."
       },
@@ -89727,6 +89728,10 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "findingAnswered": {
+            "type": "boolean",
+            "description": "True once the advisor answered the newest finding."
           }
         },
         "required": [
@@ -89912,13 +89917,24 @@
           "text": {
             "type": "string",
             "description": "Trimmed finding text that was sent."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "The advisor's rejection reason; null unless REJECTED."
+          },
+          "customerApproved": {
+            "type": "boolean",
+            "description": "True once work added after the finding is in an approved estimate."
           }
         },
         "required": [
           "proposalId",
           "status",
           "createdAt",
-          "text"
+          "text",
+          "reason",
+          "customerApproved"
         ]
       },
       "MechanicTaskDetailDto": {
