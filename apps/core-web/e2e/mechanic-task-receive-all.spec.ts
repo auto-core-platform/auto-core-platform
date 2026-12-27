@@ -99,8 +99,8 @@ for (const viewport of [
 
       // Blocked: the reason is visible without hover and names the mechanic's own action.
       await expect(completeButton(page)).toBeDisabled()
-      await expect(page.getByTestId('disabled-reason')).toHaveText(taskDetailText.header.completeBlockedStaged)
-      await expect(page.getByTestId('disabled-reason')).toContainText('Teile erhalten')
+      await expect(page.locator('#task-complete-reason')).toHaveText(taskDetailText.header.completeBlockedStaged)
+      await expect(page.locator('#task-complete-reason')).toContainText('Teile erhalten')
       await expect(completeButton(page)).not.toHaveAttribute('title')
       const button = receiveAllButton(page)
       await expect(button).toHaveText('Alle Teile erhalten (3)')
@@ -113,7 +113,7 @@ for (const viewport of [
       await button.tap()
 
       await expect(completeButton(page)).toBeEnabled()
-      await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
+      await expect(page.locator('#task-complete-reason')).toHaveCount(0)
       await expect(receiveAllButton(page)).toHaveCount(0)
       expect(receiveAllCalls).toBe(1)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

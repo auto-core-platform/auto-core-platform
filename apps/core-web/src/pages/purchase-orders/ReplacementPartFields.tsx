@@ -5,6 +5,8 @@ import { Label } from "@/components/ui/label";
 import { REQUIRED_LABEL_CLASS } from "@/components/ui/required-label";
 import { formatCurrency } from "@/lib/utils";
 import type { PartDraft } from "./replacement-form";
+import { FieldError, fieldInvalidProps } from "@/components/ui/field-error";
+import { hasTooManyPriceDecimals } from "@/lib/unit-price";
 
 function Field({
   id,
@@ -13,6 +15,7 @@ function Field({
   onChange,
   decimal,
   required,
+  error,
 }: {
   id: string;
   label: string;
@@ -20,6 +23,7 @@ function Field({
   onChange: (value: string) => void;
   decimal?: boolean;
   required?: boolean;
+  error?: string | null;
 }) {
   return (
     <div className="grid gap-1">
@@ -34,7 +38,9 @@ function Field({
         autoComplete="off"
         onChange={(event) => onChange(event.target.value)}
         className="max-sm:min-h-11"
+        {...fieldInvalidProps(`${id}-error`, error ?? null)}
       />
+      <FieldError id={`${id}-error`} message={error ?? null} />
     </div>
   );
 }
@@ -79,6 +85,7 @@ export function ReplacementPartDetails({
   preview: ReplacementPreview | undefined;
   onChange: (changes: Partial<PartDraft>) => void;
 }) {
+  const { t: tCommon } = useTranslation("common");
   const { t } = useTranslation("finance");
   const unknown = Boolean(part.number.trim() && preview && !preview.match);
   const id = (name: string) => `replacement-${name}-${part.key}`;
@@ -99,6 +106,7 @@ export function ReplacementPartDetails({
           value={part.unitCost}
           onChange={(unitCost) => onChange({ unitCost })}
           decimal
+          error={hasTooManyPriceDecimals(part.unitCost) ? tCommon("inputErrors.unitPriceDecimals") : null}
         />
       </div>
       {unknown ? (

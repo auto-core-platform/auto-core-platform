@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
-import { isUnitCostRequired, isUnreadableAmount, unitCostInputValue, unitCostUpdates } from '../bill-utils'
+import { isUnitCostRequired, isUnreadableUnitCost, unitCostInputValue, unitCostUpdates } from '../bill-utils'
+import { hasTooManyPriceDecimals } from '@/lib/unit-price'
 import { hasMinusSign } from '../bill-line-signs'
 import type { BillLine } from '../types'
 import { PurchaseBillAmountError } from './PurchaseBillAmountError'
@@ -15,7 +16,7 @@ export function PurchaseBillUnitCostInput({
   onChange: (updates: Partial<BillLine>) => void
 }) {
   const { t } = useTranslation('finance')
-  const unreadable = isUnreadableAmount(line.unitCostText)
+  const unreadable = isUnreadableUnitCost(line.unitCostText)
   const required = isUnitCostRequired(line)
   const errorId = `unit-cost-error-${line.tempId}`
 
@@ -32,7 +33,7 @@ export function PurchaseBillUnitCostInput({
         className="@max-3xl:min-h-11 aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
         onChange={(event) => onChange(unitCostUpdates(event.target.value))}
       />
-      {unreadable ? <PurchaseBillAmountError id={errorId} minus={hasMinusSign(line.unitCostText)} /> : <PurchaseBillPriceDeviation line={line} />}
+      {unreadable ? <PurchaseBillAmountError id={errorId} minus={hasMinusSign(line.unitCostText)} tooPrecise={hasTooManyPriceDecimals(line.unitCostText ?? '')} /> : <PurchaseBillPriceDeviation line={line} />}
     </>
   )
 }

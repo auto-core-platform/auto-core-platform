@@ -23,7 +23,7 @@ export class RequisitionPurchaseOrderItemDto {
     minimum: 0,
     type: 'number',
   })
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   unitCost!: number;
 }

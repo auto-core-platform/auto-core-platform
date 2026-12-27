@@ -350,6 +350,11 @@ export const SUPPLIER_PRICE_LIST_IMPORT_FIELDS: ImportFieldDefinition[] = [
     ],
   },
   {
+    key: 'price_per',
+    required: false,
+    headerAliases: ['preis je', 'preis pro', 'preiseinheit', 'price per', 'price unit', 'price_per'],
+  },
+  {
     key: 'rrp',
     required: false,
     headerAliases: [

@@ -46,7 +46,7 @@ type CatalogPriceFields = {
   retail_price: Prisma.Decimal | number;
 };
 
-const PRICE_EPSILON = 0.005;
+const PRICE_EPSILON = 0.00005;
 
 function currentCostOf(item: CatalogPriceFields): number | null {
   return item.cost_price != null ? Number(item.cost_price) : null;

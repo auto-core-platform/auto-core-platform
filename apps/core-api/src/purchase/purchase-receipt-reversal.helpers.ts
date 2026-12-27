@@ -20,6 +20,7 @@ import {
   determinePostReceiptStatus,
   determineReceivedReservationStatus,
 } from './purchase-receipt.helpers.js';
+import { unstagedToteCost } from './purchase-receipt-cost.helpers.js';
 import { releaseEmptyOrderTote } from '../workshop/workshop-order-tote.js';
 
 import Decimal = Prisma.Decimal;
@@ -72,10 +73,22 @@ export async function undoReceiptStaging(
     id: string;
     quantity: Decimal;
     quantity_received: Decimal;
+    quantity_staged?: Decimal;
+    tote_cost_basis?: Decimal | null;
     workshop_task_line_item: { id: string; workshop_task_id: string };
   },
   quantity: Decimal,
+  /** Cost the reversed delivery was booked with (AUT-3291). */
+  unitCost?: Decimal | null,
 ): Promise<void> {
+  const averaged = unstagedToteCost(
+    {
+      quantity: reservation.quantity_staged,
+      cost: reservation.tote_cost_basis,
+    },
+    quantity,
+    unitCost,
+  );
   const remaining = reservation.quantity_received.sub(quantity);
   const result = await tx.partsReservation.updateMany({
     where: {
@@ -95,6 +108,7 @@ export async function undoReceiptStaging(
         remaining,
       ),
       ...(remaining.lte(0) ? { tote_cost_basis: null } : {}),
+      ...(averaged ? { tote_cost_basis: averaged } : {}),
     },
   });
   if (result.count !== 1) {

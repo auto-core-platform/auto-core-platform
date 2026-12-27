@@ -2622,7 +2622,7 @@ model CatalogItem {
   name                     String
   /// Generated: folded name (ß/ss, ö/oe/o, AUT-3131); never written by the app.
   search_key               String?                      @default(dbgenerated())
-  cost_price               Decimal?                     @db.Decimal(10, 2)
+  cost_price               Decimal?                     @db.Decimal(12, 4)
   retail_price             Decimal                      @db.Decimal(10, 2)
   unit                     String                       @default("pcs")
   source_system            String?
@@ -3465,7 +3465,7 @@ model ScannerReceipt {
   /// Where the stock went: the default bin, the General Bin or the job tote of a reserved line.
   target_location_id      String
   /// The line's `unit_cost` at receipt time, the value a reversal removes.
-  unit_cost               Decimal?                 @db.Decimal(10, 2)
+  unit_cost               Decimal?                 @db.Decimal(12, 4)
   ledger_transaction_id   String
   created_at              DateTime                 @default(now())
 
@@ -3603,6 +3603,8 @@ model PurchaseOrder {
   vendor       Vendor              @relation(fields: [vendor_id], references: [id])
   status       PurchaseOrderStatus @default(DRAFT)
   order_number String
+  /// AUT-3272 generated: order number without separators.
+  order_number_search String?          @default(dbgenerated())
   items        PurchaseOrderItem[]
   receipts     PurchaseReceipt[]
   replacements PurchaseOrderReplacement[]
@@ -3635,6 +3637,7 @@ model PurchaseOrder {
   @@index([tenant_id, site_id, createdAt, id])
   @@index([tenant_id, site_id, status, expected_delivery_date], map: "purchase_orders_open_delivery_idx")
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
+  @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_search_trgm_idx")
   @@map("purchase_orders")
 }
 
@@ -3871,7 +3874,7 @@ model PurchaseOrderItem {
   quantity               Decimal @db.Decimal(10, 3)
   quantity_received      Decimal @default(0) @db.Decimal(10, 3)
   quantity_invoiced      Decimal @default(0) @db.Decimal(10, 3)
-  unit_cost              Decimal? @db.Decimal(10, 2)
+  unit_cost              Decimal? @db.Decimal(12, 4)
   /// AUT-4595: received without a price; the supplier bill sets the cost.
   price_missing_at_receipt Boolean @default(false)
   /// AUT-4595: `unit_cost` is only an estimate until a posted bill sets it.
@@ -6789,6 +6792,8 @@ model PurchaseInvoice {
   vendor_invoice_number            String
   /// Lower case, no whitespace: duplicate check per vendor (AUT-1524).
   vendor_invoice_number_normalized String?
+  /// AUT-3272 generated: bill and internal number without separators.
+  number_search                    String?               @default(dbgenerated())
   status                           PurchaseInvoiceStatus @default(DRAFT)
   /// AUT-3259 version of the draft content: a save that names an older one is rejected.
   draft_revision                   Int                   @default(0)
@@ -6840,6 +6845,7 @@ model PurchaseInvoice {
   @@index([tenant_id, legal_entity_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
+  @@index([number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_number_search_trgm_idx")
   @@map("purchase_invoices")
 }
 
@@ -6961,7 +6967,7 @@ model PurchaseInvoiceLine {
 
   description String
   quantity    Decimal         @db.Decimal(10, 3)
-  unit_price  Decimal         @db.Decimal(10, 2)
+  unit_price  Decimal         @db.Decimal(12, 4)
   tax_rate        Decimal         @default(20) @db.Decimal(5, 2)
   tax_code        PurchaseTaxCode @default(DOMESTIC)
   export_tax_rate Decimal?        @db.Decimal(5, 2)
@@ -6989,6 +6995,7 @@ model PurchaseInvoiceLine {
 
   @@index([tenant_id])
   @@index([tenant_id, purchase_order_item_id])
+  @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoice_lines_description_trgm_idx")
   @@map("purchase_invoice_lines")
 }
 
@@ -9009,7 +9016,7 @@ model WorkshopTaskLineItem {
   source_system             String?
   external_operation_code   String?
   fitment_notes             String?
-  cost_price_est            Decimal?                         @db.Decimal(10, 2)
+  cost_price_est            Decimal?                         @db.Decimal(12, 4)
   oem_numbers               Json?
   labor_category_id         String?                          @db.Uuid
   labor_category            LaborCategory?                   @relation(fields: [labor_category_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -9123,7 +9130,7 @@ model PartsReservation {
   purchase_order_item_id     String?
   purchase_order_item        PurchaseOrderItem?     @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id], onDelete: Restrict)
   detached_at                DateTime?
-  tote_cost_basis            Decimal?               @db.Decimal(10, 2)
+  tote_cost_basis            Decimal?               @db.Decimal(12, 4)
   inventory_transactions     InventoryTransaction[]
   createdAt                  DateTime               @default(now())
   updatedAt                  DateTime               @updatedAt
@@ -10052,7 +10059,7 @@ model VendorArticle {
   catalog_item_id   String
   catalog_item      CatalogItem @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict)
   vendor_article_no String
-  last_cost         Decimal?    @db.Decimal(10, 2)
+  last_cost         Decimal?    @db.Decimal(12, 4)
   last_rrp          Decimal?    @db.Decimal(10, 2)
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
@@ -10092,8 +10099,8 @@ model CatalogPriceHistory {
   tenant          Tenant      @relation(fields: [tenant_id], references: [id])
   catalog_item_id String
   catalog_item    CatalogItem @relation(fields: [catalog_item_id], references: [id], onDelete: Restrict)
-  old_cost        Decimal?    @db.Decimal(10, 2)
-  new_cost        Decimal?    @db.Decimal(10, 2)
+  old_cost        Decimal?    @db.Decimal(12, 4)
+  new_cost        Decimal?    @db.Decimal(12, 4)
   old_retail      Decimal?    @db.Decimal(10, 2)
   new_retail      Decimal?    @db.Decimal(10, 2)
   import_job_id   String?

@@ -44,7 +44,7 @@ export class DirectReceiptLineDto {
       'Net unit cost. Omit when unknown: the cost is estimated until the supplier bill sets it.',
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
   @Max(MAX_PURCHASE_ORDER_UNIT_COST)
   unitCost?: number;

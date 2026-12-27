@@ -53,7 +53,7 @@ export class CreatePurchaseInvoiceLineDto {
   quantity!: number;
 
   @ApiProperty()
-  // Decimal places (max 2) are checked in calculateLineAmounts with PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS.
+  // Decimal places (max 4) are checked in calculateLineAmounts with PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS.
   @IsNumber()
   @IsNotEmpty()
   unitPrice!: number;
