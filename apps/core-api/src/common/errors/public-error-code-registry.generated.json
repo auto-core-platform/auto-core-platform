@@ -5250,10 +5250,6 @@
       "public": false,
       "params": []
     },
-    "PURCHASE_RECEIPT_ACCEPT_RESERVED": {
-      "public": true,
-      "params": []
-    },
     "PURCHASE_RECEIPT_ALREADY_REVERSED": {
       "public": true,
       "params": []

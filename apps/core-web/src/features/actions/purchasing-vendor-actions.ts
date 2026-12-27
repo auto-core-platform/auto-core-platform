@@ -231,8 +231,9 @@ export function createPurchaseOrderDetailActions(
     label: t('actions.receiveGoods'),
     icon: PackageCheck,
     isAllowed: canReceivePurchaseOrder,
-    isEnabled: (po) => po.status !== 'COMPLETED' && po.status !== 'CANCELLED' && po.items.length > 0,
-    whenUnavailable: (po) => (po.status === 'COMPLETED' || po.status === 'CANCELLED' ? 'hide' : 'disable'),
+    // A completed order still takes a surplus delivery (AUT-3292).
+    isEnabled: (po) => po.status !== 'CANCELLED' && po.items.length > 0,
+    whenUnavailable: (po) => (po.status === 'CANCELLED' ? 'hide' : 'disable'),
     run: (po, { onReceive }) => onReceive(po),
   }
 

@@ -933,6 +933,8 @@
         "chooseWarehouse": "→ Choose warehouse",
         "noTote": "→ Free job tote, else stock",
         "receiveAll": "Receive all",
+        "showFull": "Show full lines",
+        "hideFull": "Hide full lines",
         "quantityLabel": "Received quantity {{item}}",
         "takeRest": "Take remaining",
         "quantityRequired": "Enter a quantity",
@@ -941,7 +943,8 @@
         "overDelivery": {
           "title": "Over-delivery",
           "hintLabel": "Over-delivery hint",
-          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking.",
+          "explain": "Accept raises the ordered quantity and books everything in. Return books only the open rest and notes the extra units on the line for invoice checking. Full lines can only accept. For job parts the extra goes to free stock.",
+          "toStock": "Extra goes to free stock",
           "accept": "Accept",
           "reject": "Return",
           "pickDecision": "Choose for extra units",

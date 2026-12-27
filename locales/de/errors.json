@@ -1219,7 +1219,6 @@
     "PURCHASE_POSTING_DATE_BEFORE_DOCUMENT_DATE": "Das Buchungsdatum darf nicht vor dem Belegdatum liegen.",
     "PURCHASE_PROFILE_UNSUPPORTED": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
     "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere IG-, § 13b- oder Drittland-Rechnung mit Umsatzsteuer: nicht exportierbar. Bitte manuell buchen.",
-    "PURCHASE_RECEIPT_ACCEPT_RESERVED": "Die Bestellmenge einer Position mit Reservierung kann nicht erhöht werden. Bitte senden Sie die Mehrmenge zurück.",
     "PURCHASE_RECEIPT_ALREADY_REVERSED": "Dieser Wareneingang wurde bereits zurückgenommen.",
     "PURCHASE_RECEIPT_DATE_IN_FUTURE": "Das Lieferdatum darf nicht in der Zukunft liegen.",
     "PURCHASE_RECEIPT_EXCEEDS_REMAINING": "Höchstens {{remaining}} von {{sku}} noch offen.",

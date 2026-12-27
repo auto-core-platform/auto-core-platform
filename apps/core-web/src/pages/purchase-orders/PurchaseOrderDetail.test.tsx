@@ -426,7 +426,7 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(screen.queryByText(/@/)).not.toBeInTheDocument()
     })
 
-    it('hides the draft-only actions for a sent order and the receive action for a completed order', () => {
+    it('hides the draft-only actions for a sent order and keeps goods receipt on a completed order (AUT-3292)', () => {
       setPo({ ...draftPurchaseOrder, status: 'SENT' })
       const { unmount } = renderPage()
       expect(screen.queryByRole('button', { name: deFinance.actions.markAsSent })).not.toBeInTheDocument()
@@ -434,6 +434,11 @@ describe('PurchaseOrderDetail behavior', () => {
       unmount()
 
       setPo({ ...draftPurchaseOrder, status: 'COMPLETED' })
+      const completed = renderPage()
+      expect(screen.getByRole('button', { name: deFinance.actions.receiveGoods })).toBeInTheDocument()
+      completed.unmount()
+
+      setPo({ ...draftPurchaseOrder, status: 'CANCELLED' })
       renderPage()
       expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
     })
@@ -1481,6 +1486,53 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Teilelager')
       expect(dialog.queryByRole('link', { name: 'BRK-001' })).not.toBeInTheDocument()
       expect(dialog.getByText('BRK-001')).toHaveClass('whitespace-nowrap')
+    })
+
+    describe('AUT-3292: surplus on a full line', () => {
+      const line = draftPurchaseOrder.items[0]
+      const full = { ...line, id: 'item-full', catalog_item: { sku: 'OF-100', name: 'Oil filter' }, quantity: 4, quantity_received: 4 }
+      const job = { status: 'ORDERED', toteCode: 'W-01', workshopOrderId: 'wo-1', workshopOrderNumber: 'WO-1', plate: null, scheduledStartAt: null }
+      const acceptOption = () => screen.getByRole('radio', { name: detail.receiveDialog.overDelivery.accept })
+
+      it('WHEN full lines are shown and a surplus is accepted THEN it is sent with ACCEPT', () => {
+        setPo({ ...draftPurchaseOrder, status: 'PARTIAL', items: [line, full] })
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        expect(dialog.queryByText('OF-100')).not.toBeInTheDocument()
+
+        fireEvent.click(dialog.getByRole('button', { name: detail.receiveDialog.showFull }))
+        fireEvent.change(dialog.getByRole('textbox', { name: /OF-100/ }), { target: { value: '2' } })
+        // Nothing is open on the line, so there is nothing a return could book.
+        expect(dialog.queryByRole('radio', { name: detail.receiveDialog.overDelivery.reject })).not.toBeInTheDocument()
+        fireEvent.click(acceptOption())
+        // A filled line stays in sight when the full lines are hidden again.
+        fireEvent.click(dialog.getByRole('button', { name: detail.receiveDialog.hideFull }))
+        expect(dialog.getByRole('textbox', { name: /OF-100/ })).toHaveValue('2')
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+
+        expect(receiveMutate.mock.calls[0][0].items).toEqual([{ itemId: 'item-full', quantity: 2, overDelivery: 'ACCEPT' }])
+      })
+
+      it('WHEN the order is completed THEN its full lines are listed at once, targeting the warehouse', () => {
+        setPo({ ...draftPurchaseOrder, status: 'COMPLETED', items: [{ ...full, job_reservation: job }] })
+        const dialog = openDialog()
+
+        expect(dialog.getByRole('textbox', { name: /OF-100/ })).toBeInTheDocument()
+        expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Teilelager')
+        expect(dialog.queryByRole('button', { name: detail.receiveDialog.showFull })).not.toBeInTheDocument()
+        expect(dialog.queryByRole('button', { name: detail.receiveDialog.receiveAll })).not.toBeInTheDocument()
+        expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(detail.receiveDialog.quantityRequired)
+      })
+
+      it('WHEN a job line gets more than ordered and it is accepted THEN the dialog says the extra goes to free stock', () => {
+        setPo({ ...draftPurchaseOrder, status: 'SENT', items: [{ ...full, quantity_received: 0, job_reservation: job }] })
+        const dialog = openDialog()
+        fireEvent.change(dialog.getByRole('textbox', { name: /OF-100/ }), { target: { value: '5' } })
+        expect(dialog.queryByText(detail.receiveDialog.overDelivery.toStock)).not.toBeInTheDocument()
+
+        fireEvent.click(acceptOption())
+        expect(dialog.getByText(detail.receiveDialog.overDelivery.toStock)).toBeInTheDocument()
+      })
     })
 
     it('lists only lines with a remaining quantity', () => {
