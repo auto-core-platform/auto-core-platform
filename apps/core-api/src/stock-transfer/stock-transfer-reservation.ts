@@ -123,7 +123,10 @@ function allocate(
 function sumByStock(entries: Array<[string, Decimal]>) {
   const byStock = new Map<string, Decimal>();
   for (const [stockId, quantity] of entries) {
-    byStock.set(stockId, (byStock.get(stockId) ?? new Decimal(0)).add(quantity));
+    byStock.set(
+      stockId,
+      (byStock.get(stockId) ?? new Decimal(0)).add(quantity),
+    );
   }
   return [...byStock].map(([stockId, quantity]) => ({ stockId, quantity }));
 }
