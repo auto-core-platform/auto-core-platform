@@ -66,6 +66,7 @@ import { EmployeeModule } from './employee/employee.module.js';
 import { BayModule } from './bay/bay.module.js';
 import { StandardFeeModule } from './standard-fee/standard-fee.module.js';
 import { SiteModule } from './site/site.module.js';
+import { TenantSetupModule } from './tenant-setup/tenant-setup.module.js';
 import { MePermissionsModule } from './permissions/me-permissions.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ScopeEpochModule } from './auth/scope-epoch.module.js';
@@ -168,6 +169,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     BayModule,
     StandardFeeModule,
     SiteModule,
+    TenantSetupModule,
     MePermissionsModule,
     StockTransferModule,
     InventoryCountModule,

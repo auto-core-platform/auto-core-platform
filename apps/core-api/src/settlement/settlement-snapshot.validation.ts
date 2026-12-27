@@ -51,7 +51,14 @@ export function fiscalisationBlocker(
 export function assertSettlementInvoiceSlice(
   invoice: Invoice,
   entity: SettlementFiscalEntity,
+  /**
+   * AUT-4499: ACP's cash register refers to the invoice instead of repeating its VAT, so in Austria
+   * it takes every rate and the margin scheme.
+   */
+  { cashRegister = false }: { cashRegister?: boolean } = {},
 ): InvoiceSnapshotV2 {
+  const byReference =
+    cashRegister && entity.rksv_mode === RksvMode.REQUIRED_ACP_RKSV;
   if (
     invoice.status !== InvoiceStatus.ISSUED &&
     invoice.status !== InvoiceStatus.FINALIZED
@@ -60,7 +67,7 @@ export function assertSettlementInvoiceSlice(
       'Only ISSUED or FINALIZED invoices can be settled.',
     );
   }
-  assertSupportedTaxMode(invoice.tax_mode, entity);
+  if (!byReference) assertSupportedTaxMode(invoice.tax_mode, entity);
   if (!invoice.currency || invoice.currency !== 'EUR') {
     throw new UnprocessableEntityException({
       code: SETTLEMENT_ERROR_CODES.CURRENCY_UNSUPPORTED,
@@ -71,7 +78,11 @@ export function assertSettlementInvoiceSlice(
   if (!isInvoiceSnapshotV2(snapshot)) {
     throw settlementNotInSlice('Settlement requires invoice snapshot v2.');
   }
-  assertSupportedVat(snapshot, entity);
+  if (!byReference) {
+    assertSupportedVat(snapshot, entity);
+  } else if (entity.country_iso !== LegalEntityCountry.AT) {
+    throw vatUnsupported();
+  }
   assertSnapshotTotals(snapshot, invoice);
   return snapshot;
 }
@@ -112,12 +123,14 @@ function assertSupportedVat(
           ...allowedInvoiceTaxRates(entity.country_iso),
           FALLBACK_VAT_RATE,
         ]);
-  if (unsupported) {
-    throw new UnprocessableEntityException({
-      code: SETTLEMENT_ERROR_CODES.VAT_CONTAINER_UNSUPPORTED,
-      message: 'The VAT rate or country is not supported for this payment.',
-    });
-  }
+  if (unsupported) throw vatUnsupported();
+}
+
+function vatUnsupported(): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: SETTLEMENT_ERROR_CODES.VAT_CONTAINER_UNSUPPORTED,
+    message: 'The VAT rate or country is not supported for this payment.',
+  });
 }
 
 function assertSnapshotTotals(

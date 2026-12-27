@@ -4,6 +4,7 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockListResponse } from './utils/mock-factories'
 import { e2eActiveScopeContextDigest } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { mockSetupDone } from './utils/tenant-setup-mock'
 
 // AUT-2850: sums and diagrams cover every match, never one page of it.
 const widget = (id: string, name: string, overrides: Record<string, unknown>) => ({
@@ -46,6 +47,7 @@ const AGGREGATES: Record<string, object> = {
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
 async function openDashboard(page: Page, widgets: object[], options: { failTotals?: boolean; noMatches?: boolean } = {}) {
+  await mockSetupDone(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/dashboard-widgets'), (route) => route.fulfill(json({ data: widgets })))
   for (const path of ['/api/me/sites', '/api/saved-views']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))

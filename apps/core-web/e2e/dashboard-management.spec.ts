@@ -9,6 +9,7 @@ import { settledBoxes } from './utils/settled-boxes'
 import commonDe from '../../../locales/de/common.json' with { type: 'json' }
 import financeDe from '../../../locales/de/finance.json' with { type: 'json' }
 import commonEn from '../../../locales/en/common.json' with { type: 'json' }
+import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock'
 
 /** AUT-2862: revenue, receivables and the workshop figures of every site on the dashboard. All API calls are mocked. */
 
@@ -38,6 +39,8 @@ const OVERDUE_ROW = {
 
 /** The other dashboard cards and lists answer empty: they are not under test here. */
 async function mockDashboardRest(page: Page) {
+  // The setup checklist is not under test: nothing left to do, so it stays away.
+  await routeSetupStatus(page, mockSetupStatus(SETUP_STEP_IDS))
   const emptyList = { data: [], meta: { total: 0 } }
   const answers: Array<[string, unknown]> = [
     ['/api/dashboard-widgets', { data: [], defaultsOffered: true }],

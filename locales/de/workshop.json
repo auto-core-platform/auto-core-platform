@@ -589,8 +589,11 @@
           "estimateNotApproved": "Kostenvoranschlag noch nicht freigegeben – Serviceberater informiert",
           "taskSwitched": "Zu Aufgabe gewechselt — Stempelung erfasst",
           "taskSwitchFailed": "Wechsel zur Aufgabe fehlgeschlagen",
-          "taskAlreadyInProgress": "An dieser Aufgabe wird bereits gearbeitet. Bitte aktualisieren."
-        }
+          "taskAlreadyInProgress": "An dieser Aufgabe wird bereits gearbeitet. Bitte aktualisieren.",
+          "undone": "Zurückgenommen",
+          "undoFailed": "Rückgängig nicht möglich"
+        },
+        "undo": "Rückgängig"
       },
       "partRequest": {
         "validation": {

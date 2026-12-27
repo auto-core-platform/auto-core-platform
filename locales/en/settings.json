@@ -16,21 +16,15 @@
     "setup": {
       "title": "Setup: {{done}} of {{total}} done",
       "done": "done",
-      "open": "open",
-      "steps": {
-        "legalEntity": "Legal entity",
-        "site": "Site",
-        "team": "Team",
-        "accounting": "Accounting"
-      }
+      "open": "open"
     },
     "hints": {
       "legalEntitiesIncomplete_one": "{{count}} legal entity incomplete",
       "legalEntitiesIncomplete_other": "{{count}} legal entities incomplete",
       "sitesWithoutMembers_one": "{{count}} site without members",
       "sitesWithoutMembers_other": "{{count}} sites without members",
-      "accountingInactive_one": "Accounting export not active",
-      "accountingInactive_other": "Accounting export not active ({{count}})"
+      "accountingIncomplete_one": "Accounting incomplete",
+      "accountingIncomplete_other": "Accounting incomplete ({{count}})"
     }
   },
   "groups": {
@@ -4273,6 +4267,18 @@
       "registers": "Registers ({{count}})",
       "registerKind": "Type: ACP software register",
       "noTse": "No TSE set up yet."
+    },
+    "outage": {
+      "since": "Signing device down since {{date}}.",
+      "due": "Report it to FinanzOnline before 48 hours have passed.",
+      "reportEnd": "Outage ended {{date}}. Report the end to FinanzOnline too.",
+      "report": "Report outage",
+      "byHand": "Provider not reachable. Report in FinanzOnline: register {{register}}, down since {{date}}.",
+      "reportedAt": "Reported at",
+      "save": "Save report",
+      "timeMissing": "Enter when you reported it",
+      "saved": "Report saved.",
+      "failed": "Report failed."
     }
   },
   "purchaseContractText": {

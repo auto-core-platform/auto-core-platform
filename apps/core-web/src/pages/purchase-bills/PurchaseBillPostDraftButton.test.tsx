@@ -90,4 +90,12 @@ describe('posting a bill with missing goods (AUT-4594)', () => {
     expect(screen.queryByRole('radio', { name: texts.goodsFollow })).not.toBeInTheDocument()
     expect(screen.getByRole('radio', { name: texts.complaint })).toBeInTheDocument()
   })
+
+  it('WHEN no document is attached THEN the dialog says so and posting stays possible (AUT-3266)', () => {
+    openDialog()
+
+    expect(screen.getByTestId('post-missing-document')).toHaveTextContent(de.purchaseBills.document.postWithout)
+    fireEvent.click(screen.getByRole('radio', { name: texts.complaint }))
+    expect(confirmButton(de.actions.postBill)).toBeEnabled()
+  })
 })

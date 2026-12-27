@@ -85,6 +85,9 @@ describe('Purchase orders cursor list (AUT-961 e2e)', () => {
   });
 
   beforeEach(async () => {
+    await prisma.purchaseOrderItem.deleteMany({
+      where: { tenant_id: tenant.tenantId },
+    });
     await prisma.purchaseOrder.deleteMany({
       where: { tenant_id: tenant.tenantId },
     });
@@ -92,6 +95,9 @@ describe('Purchase orders cursor list (AUT-961 e2e)', () => {
 
   afterAll(async () => {
     jest.restoreAllMocks();
+    await prisma.purchaseOrderItem.deleteMany({
+      where: { tenant_id: tenant.tenantId },
+    });
     if (originalTz === undefined) delete process.env.TZ;
     else process.env.TZ = originalTz;
     await prisma.purchaseOrder.deleteMany({
@@ -358,6 +364,93 @@ describe('Purchase orders cursor list (AUT-961 e2e)', () => {
         data: { active_site_id: user.active_site_id },
       });
     }
+  });
+
+  // AUT-3295: offset sorts (vendor, status, value) ran their own search and filter.
+  it('finds the same orders for every sort, page-based or block-based', async () => {
+    const otherPrisma = createTenantAwarePrisma(
+      basePrisma,
+      otherTenant.tenantId,
+    );
+    const part = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        sku: 'OF-1007-MAH',
+        name: 'Oil filter',
+        cost_price: 5,
+        retail_price: 12,
+      },
+    });
+    await seedOrders([
+      { order_number: 'WITH-PART', status: PurchaseOrderStatus.SENT },
+      { order_number: 'DONE-1', status: PurchaseOrderStatus.COMPLETED },
+      { order_number: 'DRAFT-1' },
+      { order_number: 'PCT-%_1' },
+    ]);
+    const withPart = await prisma.purchaseOrder.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, order_number: 'WITH-PART' },
+    });
+    await prisma.purchaseOrderItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        purchase_order_id: withPart.id,
+        catalog_item_id: part.id,
+        quantity: 1,
+      },
+    });
+    const foreignVendor = await otherPrisma.vendor.create({
+      data: {
+        tenant_id: otherTenant.tenantId,
+        name: 'Foreign %_ Vendor',
+        email: `po-sort-foreign-${Date.now()}@example.com`,
+        account_number: 'POF2',
+      },
+    });
+    await otherPrisma.purchaseOrder.create({
+      data: {
+        tenant_id: otherTenant.tenantId,
+        vendor_id: foreignVendor.id,
+        order_number: 'OF-1007-MAH-FOREIGN-%_',
+      },
+    });
+
+    const offset = (query: Record<string, string>) =>
+      request(app.getHttpServer())
+        .get(ORDERS)
+        .query({ page: '1', pageSize: '50', ...query })
+        .set('Authorization', bearer);
+    const numbers = (body: { data: { order_number: string }[] }) =>
+      body.data.map((row) => row.order_number).sort();
+
+    const cases: Array<[Record<string, string>, string[]]> = [
+      [{ search: 'OF-1007-MAH' }, ['WITH-PART']],
+      [{ search: '%' }, ['PCT-%_1']],
+      [{ search: '_' }, ['PCT-%_1']],
+      [{ status: 'open' }, ['DRAFT-1', 'PCT-%_1', 'WITH-PART']],
+    ];
+    for (const [query, expected] of cases) {
+      const blocks = await list(query).expect(200);
+      expect(numbers(blocks.body)).toEqual(expected);
+      for (const sortField of [
+        'order_number',
+        'createdAt',
+        'vendor.name',
+        'status',
+        'expected_delivery_date',
+        'total_amount',
+      ]) {
+        const page = await offset({ ...query, sortField }).expect(200);
+        expect([sortField, numbers(page.body)]).toEqual([sortField, expected]);
+        expect(page.body.meta.total).toBe(expected.length);
+      }
+    }
+
+    const unknown = await offset({ sortField: 'expected_date' }).expect(400);
+    expect(unknown.body.code).toBe('LIST_SORT_UNSUPPORTED');
+
+    await otherPrisma.purchaseOrder.deleteMany({
+      where: { tenant_id: otherTenant.tenantId },
+    });
   });
 
   // Regression: a cursor from one search or filter served for another (cursor hash not bound to filters).

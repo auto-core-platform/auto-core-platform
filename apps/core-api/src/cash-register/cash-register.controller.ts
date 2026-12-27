@@ -19,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { AustrianRegisterService } from './austria/austrian-register.service.js';
+import { RegisterOutageService } from './austria/register-outage.service.js';
 import { RegisterExportService } from './austria/register-export.service.js';
 import { CashRegisterSiteService } from './cash-register-site.service.js';
 import { CashRegisterService } from './cash-register.service.js';
@@ -34,6 +35,8 @@ import { GermanTaxReportService } from './germany/german-tax-report.service.js';
 import {
   CashRegisterDto,
   CreateCashRegisterDto,
+  RegisterOutageReportDto,
+  RegisterOutageReportResultDto,
   SiteCashRegistersDto,
 } from './dto/cash-register.dto.js';
 
@@ -48,7 +51,23 @@ export class CashRegisterController {
     private readonly german: GermanRegisterService,
     private readonly taxReports: GermanTaxReportService,
     private readonly sites: CashRegisterSiteService,
+    private readonly outages: RegisterOutageService,
   ) {}
+
+  @Post(':registerId/outage-report')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Austria: report an outage of the signing provider or its end (OWNER/ADMIN)',
+  })
+  @ApiOkResponse({ type: RegisterOutageReportResultDto })
+  reportRegisterOutage(
+    @Param('siteId') siteId: string,
+    @Param('registerId') registerId: string,
+    @Body() dto: RegisterOutageReportDto,
+  ) {
+    return this.outages.report(siteId, registerId, dto);
+  }
 
   @Get()
   @ApiOperation({
