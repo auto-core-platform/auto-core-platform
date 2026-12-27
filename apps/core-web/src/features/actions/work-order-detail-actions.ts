@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import {
+  Eye,
   FilePlus2,
   FileText,
   ListPlus,
@@ -64,6 +65,7 @@ export type WorkOrderDetailPageHandlers = {
   issueInvoice?: () => void
   regenerateDraftInvoice?: () => void
   discardDraftInvoice?: () => void
+  previewDraftInvoice?: () => void
   reopenTask?: (taskId: string) => void
   addTask?: () => void
   openFitmentSearch?: (taskId: string) => void
@@ -251,6 +253,15 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       // AUT-4051: an open task blocks issuing, but not regenerating or discarding the draft.
       isEnabled: (record) => record.status === 'COMPLETED' && canIssueWorkOrderInvoice(record),
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderIssueInvoice, (page) => page.issueInvoice),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderPreviewDraftInvoice,
+      kind: 'dialog',
+      label: t('checkoutSummary.previewDraft'),
+      icon: Eye,
+      isAllowed: canOpenBackOfficeDetail,
+      isEnabled: canIssueWorkOrderInvoice,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderPreviewDraftInvoice, (page) => page.previewDraftInvoice),
     },
     {
       id: ENTITY_ACTION_IDS.workOrderRegenerateDraftInvoice,

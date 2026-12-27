@@ -220,6 +220,7 @@
         "reload": "Reload"
       },
       "noteConflict": "Conflict: {{note}}",
+      "previewUnsaved": "No preview: the draft is not saved.",
       "incompleteDraft": "Invoice draft is incomplete. Add a customer and line items before finalizing.",
       "finalizedSuccess": "Invoice finalized and number generated!",
       "finalizeFailed": "Failed to finalize invoice",

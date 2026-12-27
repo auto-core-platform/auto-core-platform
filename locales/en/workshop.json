@@ -2198,6 +2198,7 @@
     }
   },
   "checkoutSummary": {
+    "previewDraft": "Preview",
     "shopSupplies": "Shop supplies",
     "shopSuppliesPercent": "Shop supplies {{percent}}",
     "shopSuppliesError": "Shop supplies not loaded: total may be too low",

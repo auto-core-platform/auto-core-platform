@@ -66,6 +66,16 @@ describe('work order detail registry actions', () => {
     for (const id of withheld) expect(ids).not.toContain(id)
   })
 
+  it.each<[string, FixtureRole, Partial<WorkOrderDetailRecord>, boolean]>([
+    ['a draft invoice', 'SALES', { invoice: { id: 'inv-1' }, invoiceStatus: 'DRAFT' }, true],
+    ['no invoice', 'SALES', {}, false],
+    ['an issued invoice', 'SALES', { invoice: { id: 'inv-1' }, invoiceStatus: 'ISSUED' }, false],
+    ['a draft without invoice read', 'TECH', { invoice: { id: 'inv-1' }, invoiceStatus: 'DRAFT' }, false],
+  ])('WHEN the order has %s and the role is %s THEN "Vorschau" is offered accordingly (AUT-3336)', (_case, role, state, offered) => {
+    const ids = visibleIds(role, order({ status: 'COMPLETED', ...state }))
+    expect(ids.includes(ENTITY_ACTION_IDS.workOrderPreviewDraftInvoice)).toBe(offered)
+  })
+
   // Catches a checkout panel that can no longer be closed after its invoice was issued on the page.
   it('keeps the checkout toggle while the panel is open on an invoiced order', () => {
     const record = order({ status: 'INVOICED', invoice: { id: 'inv-1' }, isCheckoutOpen: true })

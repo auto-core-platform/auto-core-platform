@@ -47,6 +47,7 @@ import { CancelOrderDialog } from "./components/CancelOrderDialog";
 import { OrderAbortNotice } from "./components/OrderAbortNotice";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
+import { InvoicePreviewDialog } from "@/pages/sales/InvoicePreviewDialog";
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard";
 import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state";
 import { BillingOpenFindingsHint } from "@/features/workshop/OpenFindingsHint";
@@ -374,6 +375,8 @@ function OrderDialogs({
         <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
         <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} loanerStatus={order.loanerBooking?.status} orderTasks={order.tasks} />
+
+        <InvoicePreviewDialog {...checkout.draftPreviewDialogProps} />
 
         <CheckoutDiscountLeaveDialog {...checkout.discountLeaveDialogProps} />
 
