@@ -185,9 +185,10 @@ describe('Stored invoice recipient on both order types (e2e, AUT-3337)', () => {
       block_reason: 'Zahlungsverzug',
     });
 
-    await asAdmin(
+    const response = await asAdmin(
       api().put(`/api/sales/invoices/${draft.body.id}/finalize`),
     ).expect(400);
+    expect(response.body.code).toBe('CUSTOMER_BLOCKED_INVOICING');
   });
 
   it('WHEN the recipient belongs to another tenant THEN the order is refused', async () => {
