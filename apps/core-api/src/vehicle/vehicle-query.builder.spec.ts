@@ -255,6 +255,23 @@ describe('VehicleQueryBuilder', () => {
       },
     );
 
+    it.each([
+      ['T–Roc', 't-roc'],
+      ['C—HR', 'c-hr'],
+      ['Müller–Huber', 'muller-huber'],
+    ])(
+      'WHEN %s is typed with another dash THEN %s is searched in the folded keys',
+      (term, folded) => {
+        const or = where(term).OR;
+        expect(or).toContainEqual({ search_key: { contains: folded } });
+        expect(or).toContainEqual({
+          customer: {
+            OR: expect.arrayContaining([{ search_key: { contains: folded } }]),
+          },
+        });
+      },
+    );
+
     it('WHEN "Škoda" and "skoda" are typed THEN the folded filters are equal', () => {
       const folded = (term: string) =>
         where(term).OR?.filter((entry) =>

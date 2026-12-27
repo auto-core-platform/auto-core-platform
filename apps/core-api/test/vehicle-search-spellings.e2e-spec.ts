@@ -13,7 +13,7 @@ type Seed = {
   year?: number;
   plate?: string;
   vin?: string;
-  owner?: 'huber' | 'berger';
+  owner?: 'huber' | 'berger' | 'mueller';
 };
 
 const SEEDS = {
@@ -32,6 +32,11 @@ const SEEDS = {
   oldGolf: { make: 'Volkswagen', model: 'Golf', year: 2015, owner: 'berger' },
   skodaAccent: { make: 'Škoda', model: 'Octavia' },
   skodaPlain: { make: 'Skoda', model: 'Fabia' },
+  troc: {
+    make: 'Volkswagen',
+    model: 'T-Roc',
+    owner: 'mueller',
+  },
   mercedes: { make: 'Mercedes-Benz', model: 'C 200' },
   vinLetters: { make: 'Seat', model: 'Ibiza', vin: 'VSSZZZ6JZMB123456' },
 } satisfies Record<string, Seed>;
@@ -53,6 +58,13 @@ describe('Vehicle search spellings, phone and model year (e2e, AUT-3640)', () =>
           last_name: 'Huber',
           phone: '+43 660 1234567',
           phone_digits: '06601234567',
+        },
+      }),
+      mueller: await suite.prisma.customer.create({
+        data: {
+          tenant_id: suite.tenantId,
+          first_name: 'Eva',
+          last_name: 'Müller-Huber',
         },
       }),
       berger: await suite.prisma.customer.create({
@@ -128,6 +140,8 @@ describe('Vehicle search spellings, phone and model year (e2e, AUT-3640)', () =>
     ['2021 Golf', 'golf'],
     ['Huber Golf', 'golf'],
     ['MB', 'mercedes'],
+    ['T–Roc', 'troc'],
+    ['Müller–Huber', 'troc'],
   ])(
     'WHEN "%s" is searched THEN the list and Strg+K find the vehicle',
     async (term, name) => {

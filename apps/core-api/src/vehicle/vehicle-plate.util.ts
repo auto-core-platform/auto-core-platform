@@ -2,8 +2,14 @@ import { foldSearchText } from '../search/phonetic.js';
 
 // Explicit set (not \s) so the SQL of the AUT-662 and AUT-3640 migrations can mirror it exactly. Besides the hyphen
 // every dash counts: plates copied from an e-mail often carry an en dash.
-const PLATE_SEPARATORS =
+export const PLATE_SEPARATORS =
   /[ \t\n\r\f\v\u00a0\ufeff.\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d-]+/g;
+const DASHES = /[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g;
+
+/** Every dash becomes the hyphen, as `unaccent` stores it in the folded search keys ("T–Roc" -> "T-Roc"). */
+export function unifyDashes(value: string): string {
+  return value.replace(DASHES, '-');
+}
 
 /** Shared by vehicle import and global search: spaces, dashes and dots are dropped, letters upper-cased. */
 export function normalizePlate(

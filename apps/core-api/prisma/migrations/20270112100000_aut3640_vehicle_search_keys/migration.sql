@@ -40,5 +40,10 @@ UPDATE "vehicles"
 SET "plate_normalized" = NULLIF(UPPER(REGEXP_REPLACE("plate", '[ \t\n\r\f\v\u00a0\ufeff.\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d-]+', '', 'g')), '')
 WHERE "plate" ~ '[\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d]';
 
+-- Online booking compares its own column with the one above, so it must lose the same separators.
+UPDATE "workshop_booking_requests"
+SET "plate_normalized" = UPPER(REGEXP_REPLACE("plate_normalized", '[ \t\n\r\f\v\u00a0\ufeff.\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d-]+', '', 'g'))
+WHERE "plate_normalized" ~ '[.\u00ad\u2010-\u2015\u2212\ufe58\ufe63\uff0d]';
+
 CREATE INDEX "vehicles_search_key_trgm_idx" ON "vehicles" USING GIN ("search_key" gin_trgm_ops);
 CREATE INDEX "vehicles_plate_search_key_trgm_idx" ON "vehicles" USING GIN ("plate_search_key" gin_trgm_ops);

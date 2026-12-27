@@ -29,6 +29,7 @@ describe('online booking normalisation', () => {
   it('normalises email and plate for the per-person limit', () => {
     expect(normalizeEmail('  Max@Example.COM ')).toBe('max@example.com');
     expect(normalizePlate('w-123 ab')).toBe('W123AB');
+    expect(normalizePlate('b–12345')).toBe('B12345');
   });
 
   it('hashes a verify payload by its outcome-deciding fields', () => {

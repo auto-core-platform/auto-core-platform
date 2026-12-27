@@ -2,7 +2,11 @@ import { Prisma, VehicleInventoryRole } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
 import { foldSearchText } from '../search/phonetic.js';
-import { normalizePlate, plateSearchKey } from './vehicle-plate.util.js';
+import {
+  normalizePlate,
+  plateSearchKey,
+  unifyDashes,
+} from './vehicle-plate.util.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export interface VehiclePaginationParams {
@@ -112,7 +116,7 @@ function termFilters(term: string): Prisma.VehicleWhereInput[] {
     contains: escapeLike(value),
     mode: 'insensitive',
   });
-  const folded = foldSearchText(term);
+  const folded = unifyDashes(foldSearchText(term));
   const plateNormalized = normalizePlate(term);
   const plateKey = plateSearchKey(term);
   const alias = MAKE_SEARCH_ALIASES[folded];

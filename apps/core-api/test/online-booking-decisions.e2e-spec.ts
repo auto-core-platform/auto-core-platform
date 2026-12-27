@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import type { WorkshopOrderStatus } from '@prisma/client';
 import request from 'supertest';
 import { withPhoneDigits } from '../src/customer/customer-phone.util.js';
+import { normalizePlate } from '../src/online-booking/online-booking-normalize.js';
+import { withPlateNormalized } from '../src/vehicle/vehicle-plate.util.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { OnlineBookingNotificationService } from '../src/online-booking/online-booking-notification.service.js';
 import { OnlineBookingRequestExpiryService } from '../src/online-booking/online-booking-request-expiry.service.js';
@@ -1045,6 +1047,42 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     request(app.getHttpServer())
       .get(`/api/online-booking/requests/${id}/match`)
       .set(headers(token));
+
+  it('AUT-3640: WHEN a request with an en-dash plate is accepted THEN the stored vehicle is used and none is created', async () => {
+    const { id } = await heldRequest({
+      plateNormalized: normalizePlate('B–12345'),
+    });
+    const requester = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Erika',
+        last_name: 'Beispiel',
+        email: `hold-${id}@example.com`,
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: requester.id,
+        ...withPlateNormalized({ plate: 'B-12345' }),
+        make: 'VW',
+        model: 'Golf',
+        year: 2018,
+      },
+    });
+    const vehicles = () =>
+      prisma.vehicle.count({ where: { tenant_id: tenantId } });
+    const before = await vehicles();
+
+    await post(salesToken, `${id}/accept`).expect(200);
+
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+      select: { order: { select: { vehicle_id: true } } },
+    });
+    expect(stored.order?.vehicle_id).toBe(vehicle.id);
+    expect(await vehicles()).toBe(before);
+  });
 
   it('AUT-1881: WHEN the e-mail matches a customer and the vehicle is theirs THEN match previews both without writing', async () => {
     const { id, makeVehicle, makeCustomer, plateCount } = await plateScenario();
