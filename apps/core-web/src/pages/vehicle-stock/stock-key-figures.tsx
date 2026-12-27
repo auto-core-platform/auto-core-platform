@@ -50,7 +50,7 @@ function sellerLink(purchase: Purchase): { to: string; label: string } | null {
   return { to: `/customers/${c.id}`, label: c.company_name || `${c.first_name} ${c.last_name}`.trim() }
 }
 
-function Figure({ label, testId, children }: { label: string; testId: string; children: React.ReactNode }) {
+export function Figure({ label, testId, children }: { label: string; testId: string; children: React.ReactNode }) {
   return (
     <div data-testid={testId} className="min-w-0">
       <div className="text-xs text-muted-foreground">{label}</div>
@@ -61,7 +61,7 @@ function Figure({ label, testId, children }: { label: string; testId: string; ch
 
 const LINK_CLASS = 'min-h-11 inline-flex items-center underline underline-offset-2 sm:min-h-0'
 
-function KindLabel({ role }: { role: string }) {
+export function KindLabel({ role }: { role: string }) {
   const { t } = useTranslation('vehicleStock')
   switch (role) {
     case 'USED': return <>{t('stockDetail.kindValues.USED')}</>

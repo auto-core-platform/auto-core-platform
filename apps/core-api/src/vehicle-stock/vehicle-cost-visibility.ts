@@ -162,6 +162,7 @@ const COST_KEYS: ReadonlySet<string> = new Set([
   'over_90_cost_basis',
   'page_calculated_profit_total',
   'gross_profit_preview',
+  'gross_margin_eur',
   'input_vat_snapshot',
 ]);
 

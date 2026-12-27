@@ -68,6 +68,7 @@ import {
   reservationSnapshot,
   type ExpectedReservation,
 } from './vehicle-reservation.js';
+import { findSoldSale } from './vehicle-sold-sale.js';
 import {
   findHeldDeposit,
   heldDepositFields,
@@ -804,6 +805,7 @@ export class VehicleStockQueryService {
       })),
       // Only the current stock cycle counts, as at sale finalize (AUT-2946).
       cost_basis: costBasisOfCurrentCycle(vehicle.ledger_entries),
+      sold_sale: await findSoldSale(this.prisma, { tenantId, siteId, vehicle }),
     };
   }
 
