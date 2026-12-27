@@ -15,6 +15,7 @@ import {
 } from '@/api/cash-book'
 import { printRegisterReceipt } from '@/api/register-payments'
 import { ReasonDialog } from '@/components/finance/TransferPaymentDialogs'
+import { MethodDialog } from '@/components/finance/cash-book/method-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -39,7 +40,13 @@ function RowButton({ action, run, access }: { action: CashRowDefinition; run: ()
   )
 }
 
-type EntryProps = { siteId: string; entry: CashBookEntry; access: Access; onCorrect: (entry: CashBookEntry) => void }
+type EntryProps = {
+  siteId: string
+  entry: CashBookEntry
+  access: Access
+  onCorrect: (entry: CashBookEntry) => void
+  onCorrectMethod: (entry: CashBookEntry) => void
+}
 
 function EntryTitle({ entry }: { entry: CashBookEntry }) {
   const { t } = useTranslation('finance')
@@ -63,7 +70,7 @@ function amountText(entry: CashBookEntry, card: string): string {
   return Number(entry.card) !== 0 ? `${formatCurrency(Number(entry.card))} ${card}` : formatCurrency(Number(entry.cash))
 }
 
-function EntryRow({ siteId, entry, access, onCorrect }: EntryProps) {
+function EntryRow({ siteId, entry, access, onCorrect, onCorrectMethod }: EntryProps) {
   const { t } = useTranslation('finance')
   const actions = useMemo(() => createCashBookRowActions(t), [t])
   const open = async (load: () => Promise<Blob>, name: string) => {
@@ -98,6 +105,9 @@ function EntryRow({ siteId, entry, access, onCorrect }: EntryProps) {
           />
         ) : null}
         {entry.correctable ? <RowButton action={actions.correct} access={access} run={() => onCorrect(entry)} /> : null}
+        {entry.methodCorrectable ? (
+          <RowButton action={actions.correctMethod} access={access} run={() => onCorrectMethod(entry)} />
+        ) : null}
       </div>
     </li>
   )
@@ -129,7 +139,7 @@ function CorrectDialog({ siteId, entry, onClose }: { siteId: string; entry: Cash
   )
 }
 
-function OlderButton({ older }: { older: { hasMore: boolean; loading: boolean; failed: boolean; loadMore: () => void } }) {
+export function OlderButton({ older }: { older: { hasMore: boolean; loading: boolean; failed: boolean; loadMore: () => void } }) {
   const { t } = useTranslation('finance')
   if (!older.hasMore) return null
   return (
@@ -158,6 +168,7 @@ export function CashBookEntries({
   const { t } = useTranslation('finance')
   const older = useOlderCashRows(siteId, registerId, 'entries', nextCursor)
   const [correcting, setCorrecting] = useState<CashBookEntry | null>(null)
+  const [methodEntry, setMethodEntry] = useState<CashBookEntry | null>(null)
   return (
     <section className="rounded-lg border bg-card p-4" aria-label={t('cashBook.entries')}>
       <h2 className="font-medium">{t('cashBook.entries')}</h2>
@@ -168,12 +179,20 @@ export function CashBookEntries({
       ) : (
         <ul className="divide-y">
           {[...entries, ...older.rows].map((entry) => (
-            <EntryRow key={entry.id} siteId={siteId} entry={entry} access={access} onCorrect={setCorrecting} />
+            <EntryRow
+              key={entry.id}
+              siteId={siteId}
+              entry={entry}
+              access={access}
+              onCorrect={setCorrecting}
+              onCorrectMethod={setMethodEntry}
+            />
           ))}
         </ul>
       )}
       <OlderButton older={older} />
       {correcting ? <CorrectDialog siteId={siteId} entry={correcting} onClose={() => setCorrecting(null)} /> : null}
+      {methodEntry ? <MethodDialog siteId={siteId} entry={methodEntry} onClose={() => setMethodEntry(null)} /> : null}
     </section>
   )
 }

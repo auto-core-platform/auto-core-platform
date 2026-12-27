@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import type { HolderChangeImpact } from './ChangeCustomerDialog'
+import { isFirstHolder } from './hand-over-parties'
+import { useHandOver } from './use-hand-over'
 import { useVehicleHandOver } from './useTyreSetTransfer'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useUpdateVehicle, useVehicleParties } from '@/api/vehicles'
+import { useUpdateVehicle, useVehicleParties, type VehiclePartyResponse } from '@/api/vehicles'
 import type { Customer } from '@/api/types'
 import { isVehicleUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
@@ -66,6 +69,20 @@ function handOverDayErrorText(t: TFunction<'vehicles'>, key: HandOverDayErrorKey
   return t('detail.changeCustomerDialog.dateBeforeOwnerStart', { date })
 }
 
+/** What changing the holder of this car affects: what ends with it, and the open orders of the previous holder. */
+function holderChangeImpact(
+  vehicle: VehicleDetailResponse,
+  vehicleParties: VehiclePartyResponse[] | undefined,
+  handOver: Pick<HolderChangeImpact, 'ending' | 'keepIds' | 'onKeepChange'>,
+): HolderChangeImpact {
+  return {
+    ...handOver,
+    ending: isFirstHolder(vehicle, vehicleParties) ? [] : handOver.ending,
+    openOrders: getOpenOrdersForHolderChange(vehicle),
+    holderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
+  }
+}
+
 /** State and save flow of the owner hand-over dialog; closes only on success; saving is blocked while the holder is unchanged. */
 export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   const { t } = useTranslation('vehicles')
@@ -83,6 +100,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     setSelected(vehicle.customer ?? null)
     setValidFrom(todayIsoDay())
     setDateError(null)
+    resetKeep()
     setOpen(true)
   }
 
@@ -92,6 +110,7 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
   }
 
   const unchanged = (selected?.id ?? null) === (vehicle.customer?.id ?? null)
+  const { ending, keepIds, keepPayload, setKeepIds, resetKeep } = useHandOver(vehicle.id, validFrom)
 
   const rejectSave = (error: unknown) => {
     const dayError = handOverDayErrorKey(error)
@@ -108,7 +127,10 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
     try {
       if (!unchanged) {
         await vehicleHandOver.handOver(
-          { id: vehicle.id, data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom } },
+          {
+            id: vehicle.id,
+            data: { customer_id: selected?.id ?? null, owner_valid_from: validFrom, ...keepPayload },
+          },
           selected,
         )
         toast.success(t('detail.customerUpdated'))
@@ -138,9 +160,8 @@ export function useChangeCustomer(vehicle: VehicleDetailResponse) {
       currentOwner: owner ? formatPartyCustomerName(owner.customer) : vehicle.customer ? getCustomerName(vehicle.customer) : null,
       pending: vehicleHandOver.isPending,
       unchanged,
-      // Only a real holder change leaves open orders with the previous holder.
-      openOrders: unchanged ? [] : getOpenOrdersForHolderChange(vehicle),
-      currentHolderName: vehicle.customer ? getCustomerName(vehicle.customer) : '',
+      // Only a real holder change ends anything or leaves open orders with the previous holder.
+      holderChange: unchanged ? undefined : holderChangeImpact(vehicle, parties, { ending, keepIds, onKeepChange: setKeepIds }),
     },
   }
 }

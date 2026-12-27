@@ -2,6 +2,7 @@ import { VehicleNoticeBanner } from "@/components/vehicles/VehicleNoticeBanner";
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { guardedNavigation } from "@/lib/navigation-guard";
 import { Button } from "@/components/ui/button";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,8 +19,12 @@ import { RequestPartDialog } from "./components/RequestPartDialog";
 import { SwitchTaskDialog } from "./components/SwitchTaskDialog";
 import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
+import { TaskStickyBar } from "./components/TaskStickyBar";
 import { TaskTyreLink } from "./components/TaskTyreLink";
+import { WorkshopNote } from "./components/WorkshopNote";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
+import { GuardedInspectionChecklist } from "./components/GuardedInspectionChecklist";
+import { AddPickerlChecklistCard } from "./components/AddPickerlChecklistCard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
@@ -31,7 +36,6 @@ import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
 import { useFindingSendSequence } from "./hooks/useFindingSendSequence";
 import { buildTaskHeaderActionState, hasStagedBlocker, getTaskCapabilities } from "./task-capabilities";
-import { MechanicTaskInspectionChecklist } from "./components/MechanicTaskInspectionChecklist";
 
 type MechanicTaskDetailViewProps = {
   task: MechanicTaskDetail;
@@ -80,12 +84,14 @@ export function MechanicTaskDetailView({
           text: task.latestFinding.text,
           sentAt: task.latestFinding.createdAt,
           status: task.latestFinding.status,
+          reason: task.latestFinding.reason,
+          customerApproved: task.latestFinding.customerApproved,
         }
       : null,
     refetchTask: refetch,
     mediaIds: mediaUpload.findingMediaIds,
     attachedIds: mediaUpload.attachedMediaIds,
-    uploading: mediaUpload.uploadState === 'uploading',
+    uploading: mediaUpload.unfinished,
     onSent: mediaUpload.markSent,
     flushAndSaveNotes: diagnostics.flushAndSaveNotes,
   });
@@ -95,6 +101,13 @@ export function MechanicTaskDetailView({
     sendPending: submitFinding.submitFindingPending,
     finishTask: lifecycle.handleComplete,
   });
+
+  const actionState = buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts, hasStagedBlocker(task.lineItems));
+  const actionHandlers = {
+    onStart: () => void lifecycle.handleStart(),
+    onOpenPause: () => lifecycle.setPauseDialogOpen(true),
+    onComplete: () => lifecycle.setCompleteDialogOpen(true),
+  };
 
   const hasChecklist = hasInspectionChecklist(task);
 
@@ -106,17 +119,14 @@ export function MechanicTaskDetailView({
   );
 
   return (
-    <div className="w-full max-w-3xl mx-auto p-4 sm:p-6 space-y-6">
+    // The bottom padding keeps the last controls clear of the sticky task bar (AUT-3211).
+    <div className="w-full max-w-3xl mx-auto p-4 pb-20 sm:p-6 sm:pb-20 space-y-6">
       <TaskHeader
         task={task}
         isDone={capabilities.isDone}
-        onBack={() => navigate("/mechanic/queue")}
-        actionState={buildTaskHeaderActionState(capabilities, lifecycle, task.blockedByParts, hasStagedBlocker(task.lineItems))}
-        actionHandlers={{
-          onStart: () => void lifecycle.handleStart(),
-          onOpenPause: () => lifecycle.setPauseDialogOpen(true),
-          onComplete: () => lifecycle.setCompleteDialogOpen(true),
-        }}
+        onBack={() => guardedNavigation(() => navigate("/mechanic/queue"))}
+        actionState={actionState}
+        actionHandlers={actionHandlers}
       />
 
       <TaskFollowUp
@@ -131,12 +141,17 @@ export function MechanicTaskDetailView({
 
       <VehicleNoticeBanner vehicleId={task.vehicle.id} />
 
-      {hasChecklist && (
-        <MechanicTaskInspectionChecklist
-          taskId={task.taskId}
-          readOnly={capabilities.isDone}
-        />
-      )}
+      <AddPickerlChecklistCard task={task} readOnly={capabilities.isDone} />
+
+      <GuardedInspectionChecklist
+        taskId={task.taskId}
+        hasChecklist={hasChecklist}
+        readOnly={capabilities.isDone}
+        fileCount={mediaUpload.waitingCount}
+        noteState={diagnostics.saveState}
+      />
+
+      <WorkshopNote note={task.workshopNote} />
 
       {task.reportedComplaint && (
         <Card>
@@ -156,6 +171,7 @@ export function MechanicTaskDetailView({
           attachments={mediaUpload.attachments}
           attachedCount={mediaUpload.attachedMediaIds.length}
           sentCount={mediaUpload.sentCount}
+          waitingCount={mediaUpload.waitingCount}
           uploadState={mediaUpload.uploadState}
           fileInputRef={mediaUpload.fileInputRef}
           photoInputRef={mediaUpload.photoInputRef}
@@ -184,10 +200,13 @@ export function MechanicTaskDetailView({
         onVoiceDraftChange={voiceNote.setVoiceDraftValue}
         onAcceptVoiceDraft={voiceNote.handleAcceptVoiceDraft}
         onDiscardVoiceDraft={voiceNote.handleDiscardVoiceDraft}
-        canSubmitFinding={submitFinding.canSubmitFinding}
-        submitFindingPending={submitFinding.submitFindingPending}
-        sentFinding={submitFinding.sentFinding}
-        onSubmitFinding={() => void submitFinding.submitFinding()}
+        finding={{
+          canSubmit: submitFinding.canSubmitFinding,
+          pending: submitFinding.submitFindingPending,
+          sent: submitFinding.sentFinding,
+          onSubmit: () => void submitFinding.submitFinding(),
+          safety: submitFinding.safety,
+        }}
       />
 
       <NotesConflictDialog
@@ -255,7 +274,7 @@ export function MechanicTaskDetailView({
         notesValue={diagnostics.notesValue}
         sentText={submitFinding.sentText}
         reportPending={dialogSend.busy}
-        uploading={mediaUpload.uploadState === "uploading"}
+        uploading={mediaUpload.unfinished}
         onReport={dialogSend.report}
         unsentFileCount={mediaUpload.attachedMediaIds.length}
         onSendAndFinish={dialogSend.sendAndFinish}
@@ -267,6 +286,13 @@ export function MechanicTaskDetailView({
         savingNotes={lifecycle.savingNotes}
         onOpenChange={lifecycle.setPauseDialogOpen}
         onConfirm={(reason, note) => void lifecycle.handlePauseConfirm(reason, note)}
+      />
+
+      <TaskStickyBar
+        task={task}
+        isDone={capabilities.isDone}
+        actionState={actionState}
+        actionHandlers={actionHandlers}
       />
 
       <RequestPartDialog

@@ -5,6 +5,7 @@ import {
   StockAdjustmentValueSource,
   TransactionType,
 } from '@prisma/client';
+import { InventoryCostSummaryDto } from './inventory-cost-summary.dto.js';
 
 export class AvailabilityCheckResultDto {
   @ApiProperty()
@@ -222,6 +223,22 @@ export class InventoryItemResponseDto {
   @ApiProperty({ type: [InventoryDefaultLocationDto], required: false })
   default_locations?: InventoryDefaultLocationDto[];
 
+  @ApiProperty({
+    type: Number,
+    required: false,
+    nullable: true,
+    description: 'Minimum stock at the active site.',
+  })
+  min_stock?: number | null;
+
+  @ApiProperty({
+    type: Number,
+    required: false,
+    nullable: true,
+    description: 'Stock to refill up to at the active site.',
+  })
+  refill_to?: number | null;
+
   @ApiProperty({ type: 'integer', format: 'int64' })
   revision!: number;
 
@@ -265,6 +282,14 @@ export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
       'True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554).',
   })
   unit_locked!: boolean;
+
+  @ApiProperty({
+    type: InventoryCostSummaryDto,
+    required: false,
+    description:
+      'Purchase figures of the active legal entity; only with vehicle_stock.cost.read',
+  })
+  cost_summary?: InventoryCostSummaryDto;
 }
 
 export class InventoryTransactionItemDto {

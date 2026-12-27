@@ -63,6 +63,7 @@ function buildHarness(
   const calls: string[] = [];
   const ledgerRows: unknown[][] = [];
   const countArgs: unknown[] = [];
+  const frozen: unknown[] = [];
   const record =
     (name: string, result: unknown = []) =>
     () => {
@@ -109,7 +110,15 @@ function buildHarness(
         site_id: 'site-1',
       }),
     },
-    inventoryCountLine: { findMany: record('lines', state.lines ?? [line]) },
+    inventoryCountItemValue: {
+      createMany: (args: unknown) => {
+        frozen.push(args);
+        return Promise.resolve({ count: 1 });
+      },
+    },
+    inventoryCountLine: {
+      findMany: record('lines', state.lines ?? [line]),
+    },
     inventoryStock: {
       findMany: ({
         where,
@@ -215,7 +224,15 @@ function buildHarness(
     { lockForCostDecision: record('valuation-lock') } as never,
     { resolve: record('cost', costs) } as never,
   );
-  return { service, calls, ledgerRows, countArgs, rawQueries, stockQueries };
+  return {
+    service,
+    calls,
+    ledgerRows,
+    countArgs,
+    rawQueries,
+    stockQueries,
+    frozen,
+  };
 }
 
 function uniqueConflict(modelName: string) {
@@ -372,6 +389,28 @@ describe('InventoryCountPostingService', () => {
       });
     },
   );
+
+  it('AUT-3164: fixes the unit value on the counted lines, also for a line without a difference', async () => {
+    const { service, frozen } = buildHarness(new Map([['item-1', COST]]), {
+      counted: 10,
+    });
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
+
+    expect(frozen).toEqual([
+      {
+        data: [
+          {
+            tenant_id: 't-1',
+            count_id: 'count-1',
+            catalog_item_id: 'item-1',
+            unit_value: COST.unitCost,
+            value_source: COST.valueSource,
+          },
+        ],
+      },
+    ]);
+  });
 
   it('AUT-3154: locks stock rows via tenant-scoped SELECT ... ORDER BY id FOR UPDATE without updateMany', async () => {
     const { service, calls, rawQueries } = buildHarness(
@@ -624,5 +663,19 @@ describe('InventoryCountPostingService', () => {
     const state = states.get('line-2400');
     expect(state?.onHandAtCount.toString()).toBe('1');
     expect(state?.movedBetweenCountAndEntry?.toString()).toBe('-1');
+  });
+
+  it('AUT-3164: writes 4100 distinct unit values in three inserts', async () => {
+    const costs = new Map(
+      Array.from({ length: 4100 }, (_, index) => [
+        index === 0 ? 'item-1' : `item-${index + 1}`,
+        { ...COST, unitCost: COST.unitCost.add(index) },
+      ]),
+    );
+    const { service, frozen } = buildHarness(costs, { counted: 10 });
+
+    await service.post({ tenantId: 't-1', siteId: 'site-1' }, 'count-1', 'u-1');
+
+    expect(frozen).toHaveLength(3);
   });
 });

@@ -7,6 +7,9 @@ import { useAuthSession } from '@/api/auth-session'
 import { fetchRegisterEntry, useCashBook, type CashBook } from '@/api/cash-book'
 import { useZeroReceipt } from '@/api/register-payments'
 import { CashBookEntries, PendingApprovals, SafeHistory } from '@/components/finance/cash-book/cash-book-lists'
+import { ClosingDialog } from '@/components/finance/cash-book/closing-dialog'
+import { ClosingList, OpenDayNotice } from '@/components/finance/cash-book/closing-list'
+import { ReportDialog } from '@/components/finance/cash-book/report-dialog'
 import { MovementDialog, type MovementKind } from '@/components/finance/cash-book/movement-dialog'
 import { OldPaymentDialog, OldPayoutDialog } from '@/components/finance/cash-book/old-document-dialog'
 import { SafeDialog } from '@/components/finance/cash-book/safe-dialog'
@@ -37,6 +40,7 @@ function offeredActions(book: CashBook): CashBookActionKey[] {
     if (book.country === 'AT') keys.push('zeroReceipt')
   }
   if (book.usesRegister) keys.push('safeDeposit', 'safeCount')
+  if (book.registerId) keys.push('closing', 'report')
   return keys
 }
 
@@ -95,7 +99,20 @@ function OldReceiptDialog({ siteId, payment, onClose }: { siteId: string; paymen
   )
 }
 
-function CashBookDialog({
+function ClosingViewDialog({
+  kind,
+  ...props
+}: {
+  kind: 'closing' | 'report'
+  siteId: string
+  registerId: string
+  access: Access
+  onClose: () => void
+}) {
+  return kind === 'closing' ? <ClosingDialog {...props} /> : <ReportDialog {...props} />
+}
+
+function OldDocumentDialog({
   siteId,
   book,
   kind,
@@ -104,20 +121,42 @@ function CashBookDialog({
 }: {
   siteId: string
   book: CashBook
+  kind: 'oldPayment' | 'oldPayout'
+  onClose: () => void
+  onBooked: (movementId: string) => void
+}) {
+  const registerId = book.registerId ?? ''
+  if (kind === 'oldPayment') {
+    return <OldPaymentDialog siteId={siteId} registerId={registerId} onClose={onClose} onBooked={onBooked} />
+  }
+  const till = Number(book.registers.find((register) => register.id === registerId)?.expectedCash ?? 0)
+  return <OldPayoutDialog siteId={siteId} registerId={registerId} till={till} onClose={onClose} onBooked={onBooked} />
+}
+
+function CashBookDialog({
+  siteId,
+  book,
+  kind,
+  access,
+  onClose,
+  onBooked,
+}: {
+  access: Access
+  siteId: string
+  book: CashBook
   kind: CashBookActionKey
   onClose: () => void
   onBooked: (movementId: string) => void
 }) {
   const registerId = book.registerId ?? ''
+  if (kind === 'closing' || kind === 'report') {
+    return <ClosingViewDialog siteId={siteId} registerId={registerId} access={access} kind={kind} onClose={onClose} />
+  }
   if (kind === 'safeDeposit' || kind === 'safeCount') {
     return <SafeDialog siteId={siteId} balance={Number(book.safeBalance)} kind={kind} onClose={onClose} />
   }
-  if (kind === 'oldPayment') {
-    return <OldPaymentDialog siteId={siteId} registerId={registerId} onClose={onClose} onBooked={onBooked} />
-  }
-  if (kind === 'oldPayout') {
-    const till = Number(book.registers.find((register) => register.id === registerId)?.expectedCash ?? 0)
-    return <OldPayoutDialog siteId={siteId} registerId={registerId} till={till} onClose={onClose} onBooked={onBooked} />
+  if (kind === 'oldPayment' || kind === 'oldPayout') {
+    return <OldDocumentDialog siteId={siteId} book={book} kind={kind} onClose={onClose} onBooked={onBooked} />
   }
   if (!MOVEMENT_KINDS.includes(kind)) return null
   return <MovementDialog siteId={siteId} book={book} registerId={registerId} kind={kind as MovementKind} onClose={onClose} />
@@ -158,6 +197,25 @@ function ActionBar({ book, access, onOpen }: { book: CashBook; access: Access; o
   )
 }
 
+/** What belongs to the chosen till; nothing without one. */
+function RegisterSections({ siteId, book, access }: { siteId: string; book: CashBook; access: Access }) {
+  const registerId = book.registerId
+  if (!registerId) return null
+  return (
+    <>
+      <PendingApprovals siteId={siteId} registerId={registerId} access={access} />
+      <CashBookEntries
+        key={registerId}
+        siteId={siteId}
+        registerId={registerId}
+        entries={book.entries}
+        nextCursor={book.entriesNextCursor ?? null}
+        access={access}
+      />
+    </>
+  )
+}
+
 function CashBookContent({ siteId, book, onSelectRegister }: { siteId: string; book: CashBook; onSelectRegister: (id: string) => void }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
@@ -183,34 +241,25 @@ function CashBookContent({ siteId, book, onSelectRegister }: { siteId: string; b
     )
   }
 
-  const registerId = book.registerId
+  const registerId = book.registerId ?? ''
   return (
     <>
       <RegisterPicker book={book} onSelect={onSelectRegister} />
       {registerId ? null : <p className="text-sm text-muted-foreground">{t('register.noRegister')}</p>}
+      <OpenDayNotice siteId={siteId} registerId={registerId} access={access} />
       <Balances book={book} />
       <ActionBar book={book} access={access} onOpen={run} />
-      {registerId ? (
-        <>
-          <PendingApprovals siteId={siteId} registerId={registerId} access={access} />
-          <CashBookEntries
-            key={registerId}
-            siteId={siteId}
-            registerId={registerId}
-            entries={book.entries}
-            nextCursor={book.entriesNextCursor ?? null}
-            access={access}
-          />
-        </>
-      ) : null}
+      <RegisterSections siteId={siteId} book={book} access={access} />
+      <ClosingList siteId={siteId} registerId={registerId} access={access} />
       <SafeHistory
         siteId={siteId}
-        registerId={registerId ?? ''}
+        registerId={registerId}
         entries={book.safeEntries}
         nextCursor={book.safeEntriesNextCursor ?? null}
       />
       {open ? (
         <CashBookDialog
+          access={access}
           siteId={siteId}
           book={book}
           kind={open}

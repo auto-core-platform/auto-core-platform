@@ -291,9 +291,14 @@ export class CashBookEntryDto {
       'PRIVATE_DEPOSIT',
       'PRIVATE_WITHDRAWAL',
       'OTHER_INCOME',
+      'DIFFERENCE',
     ],
   })
   kind!: string;
+  @ApiProperty({
+    description: 'A payment whose payment kind can be corrected in one step.',
+  })
+  methodCorrectable!: boolean;
   @ApiProperty({
     type: String,
     nullable: true,

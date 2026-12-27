@@ -56,6 +56,12 @@ for (const entry of [
   }
 }
 
+// AUT-3137: parts purchase prices and stock values. Sales members with the Teiledienst function get it in
+// `memberAccess`; accounting reads them without any write.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('stock.cost.read');
+}
+
 // Tenant-wide invoice view (AUT-2547); every other role reads only the invoices of its sites.
 for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
   PERMISSIONS_BY_ROLE[role].add('invoice.read.all_sites');
@@ -64,6 +70,10 @@ PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.OWNER.add('purchase.invoice.skonto_override');
 PERMISSIONS_BY_ROLE.ADMIN.add('purchase.invoice.skonto_override');
+// Purchase values in the stocktake protocol (AUT-3164); accounting reads them, sales does not.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('stock.count.value.read');
+}
 // Supplier bank details: unmasked read and change (AUT-3702).
 for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
   PERMISSIONS_BY_ROLE[role].add('vendor.bank.manage');
@@ -193,10 +203,13 @@ const COLLECT_PAYMENT_PERMISSIONS: readonly PermissionId[] = [
   'invoice.settlement.record',
 ];
 
-/** What an admin grants one member on top of the role: payments to sales, dunning approval to accounting. */
+/** What the member holds on top of the role: payments and Teiledienst prices for sales, dunning approval for accounting. */
 function grantedPermissions(member: MemberGrants): readonly PermissionId[] {
-  if (member.role === 'SALES' && member.can_collect_payment) {
-    return COLLECT_PAYMENT_PERMISSIONS;
+  if (member.role === 'SALES') {
+    return [
+      ...(member.can_collect_payment ? COLLECT_PAYMENT_PERMISSIONS : []),
+      ...(member.is_parts_clerk ? (['stock.cost.read'] as const) : []),
+    ];
   }
   if (member.role === 'ACCOUNTING' && member.can_approve_dunning) {
     return ['finance.dunning.approve'];
@@ -208,9 +221,11 @@ export type MemberGrants = {
   role: LegacyRole;
   can_collect_payment: boolean;
   can_approve_dunning: boolean;
+  /** AUT-3137: an active employee of the tenant with the function Teiledienst. */
+  is_parts_clerk?: boolean;
 };
 
-/** The member's effective access: the role, plus the member's own grant. */
+/** The member's effective access: the role, plus the member's own grants. */
 export function memberAccess(member: MemberGrants): EffectiveAccess {
   const access = legacyAccess(member.role);
   const granted = grantedPermissions(member);
@@ -322,10 +337,25 @@ export class PermissionResolver {
         can_collect_payment: true,
         can_approve_dunning: true,
         demo_access_expires_at: true,
+        user: {
+          select: {
+            employees: {
+              where: {
+                tenant_id: principal.tenantId,
+                is_active: true,
+                role: 'PARTS_CLERK',
+              },
+              select: { id: true },
+            },
+          },
+        },
       },
     });
     return member && isMembershipCurrentlyValid(member)
-      ? memberAccess(member)
+      ? memberAccess({
+          ...member,
+          is_parts_clerk: (member.user?.employees.length ?? 0) > 0,
+        })
       : null;
   }
 }

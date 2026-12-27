@@ -16,8 +16,9 @@ import { createPurchaseInvoicePostActions } from '@/features/actions/purchase-in
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { BillDifferenceFields, useDifferenceDecision } from '@/features/purchase-bills/components/BillDifferenceFields'
 import { BillPostFooter } from '@/features/purchase-bills/components/BillPostFooter'
+import { useBillPostCopy } from '@/features/purchase-bills/hooks/useBillPostCopy'
+import { billPostFlags } from '@/features/purchase-bills/post-rounding'
 import { getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
-import { formatCurrency } from '@/lib/format'
 
 /** Gross total minus the total printed on the paper bill; null when no document total was entered or both match. */
 export function documentTotalDifference(invoice: Pick<PurchaseInvoice, 'total_amount' | 'document_total'>): number | null {
@@ -44,12 +45,13 @@ function PostDraftDialog({
     const differences = invoice.differences ?? []
     const decision = useDifferenceDecision(differences, open)
     const returnBill = useReturnPurchaseInvoice()
+    const copy = useBillPostCopy(difference)
 
     const confirm = async () => {
         try {
             await post.mutateAsync({
                 id: invoice.id,
-                acknowledgeTotalDifference: difference !== null,
+                ...billPostFlags(difference),
                 ...(differences.length ? { differences: decision.choices() } : {}),
             })
             toast.success(t('purchaseBills.form.toast.billPosted'))
@@ -78,17 +80,13 @@ function PostDraftDialog({
             <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        {difference === null
-                            ? t('purchaseBills.form.postConfirmDescription')
-                            : t('purchaseBills.form.postDifferenceDescription', { difference: formatCurrency(difference) })}
-                    </AlertDialogDescription>
+                    <AlertDialogDescription>{copy.description}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <BillDifferenceFields differences={differences} decision={decision} />
                 <BillPostFooter
                     decision={decision}
                     pending={post.isPending || returnBill.isPending}
-                    postLabel={difference === null ? t('actions.postBill') : t('purchaseBills.form.postAnyway')}
+                    postLabel={copy.postLabel}
                     onPost={() => void confirm()}
                     onReturn={(reason) => void sendBack(reason)}
                 />

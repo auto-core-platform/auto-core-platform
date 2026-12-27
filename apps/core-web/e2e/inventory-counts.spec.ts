@@ -53,6 +53,42 @@ function countIn(status: MockCount['status'], overrides: Partial<MockCount> = {}
   })
 }
 
+/** The server's protocol (AUT-3164) of the stored mock count: values fixed, sums over every line. */
+function protocolOf(count: MockCount) {
+  const lines = count.lines.map((line) => {
+    const counted = line.countedQty == null ? null : Number(line.countedQty)
+    const difference = counted == null ? null : counted - Number(line.expectedQtySnapshot ?? 0)
+    const unit = line.unitCost == null ? null : Number(line.unitCost)
+    const assumedZero = line.entries.at(-1)?.assumedZero ?? false
+    return {
+      lineId: line.id, locationCode: line.locationCode, sku: line.sku, itemName: line.itemName, unit: 'pcs',
+      expectedQty: line.expectedQtySnapshot ?? null, countedQty: line.countedQty ?? null,
+      difference: difference == null ? null : String(difference),
+      unitValue: line.unitCost ?? null, valueSource: line.unitCostSource ?? null,
+      stockValue: counted == null || unit == null ? null : (counted * unit).toFixed(2),
+      differenceValue: difference == null || unit == null ? null : (difference * unit).toFixed(2),
+      countKind: counted == null ? 'NOT_COUNTED' : assumedZero ? 'ASSUMED_ZERO' : 'COUNTED', recount: 'NONE',
+      countedByName: assumedZero ? null : (line.entries.at(-1)?.countedByUserName ?? null), countedAt: line.entries.at(-1)?.countedAt ?? null,
+    }
+  })
+  const sum = (values: (string | null)[]) => values.reduce((total, value) => total + Number(value ?? 0), 0).toFixed(2)
+  const differences = lines.map((line) => line.differenceValue)
+  return {
+    countNumber: count.countNumber, description: count.description ?? null, status: count.status, companyName: 'Musterwerkstatt GmbH',
+    siteName: 'Zentrale', scope: count.scope, rootLocationCode: 'WH-1', itemCount: 0, effectiveDate: count.effectiveDate,
+    openedAt: '2026-12-05T08:00:00.000Z', openedByName: 'Ana Admin', completedAt: '2026-12-06T08:00:00.000Z', completedByName: 'Ben Berger',
+    postedAt: '2026-12-07T10:15:00.000Z', postedByName: 'Cora Chefin', counterNames: ['Ben Berger'], valuation: 'FIXED', valuesVisible: true, lines,
+    totals: {
+      stockValue: sum(lines.map((line) => line.stockValue)),
+      surplusValue: sum(differences.filter((value) => Number(value) > 0)),
+      shortageValue: sum(differences.filter((value) => Number(value) < 0)),
+      balanceValue: sum(differences),
+    },
+    unvaluedCount: 0, uncountedCount: lines.filter((line) => line.countKind === 'NOT_COUNTED').length,
+    assumedZeroCount: lines.filter((line) => line.countKind === 'ASSUMED_ZERO').length, recountMissingCount: 0, notBookedCount: 0,
+  }
+}
+
 type Mock = {
   count: MockCount
   calls: string[]
@@ -132,6 +168,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
       return route.fulfill(json(mock.count, 201))
     }
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
+    if (key === `GET /${COUNT_ID}/protocol`) return route.fulfill(json(protocolOf(mock.count)))
     if (key === `GET /${COUNT_ID}/posting-preview`) {
       return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], alreadyBooked: [], blocked: [], blockedValue: '0', ...mock.preview }))
     }
@@ -2106,12 +2143,40 @@ test.describe('Inventory counts: "Meine Zählung fertig" (AUT-2120)', () => {
     const bytes = await readFile((await download.path()) ?? '')
     expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
     const rows = bytes.toString('utf8').slice(1).split('\r\n').map((row) => row.split(';'))
-    expect(rows[0]).toEqual([T.export.csv.location, T.export.csv.sku, T.export.csv.item, T.export.csv.expected, T.export.csv.counted, T.export.csv.difference, T.export.csv.unitValue, T.export.csv.differenceValue, T.export.csv.source, T.export.csv.counter, T.export.csv.countedAt])
-    expect(rows).toHaveLength(1 + 120 + 3)
-    expect(rows[1].slice(0, 9)).toEqual([rows[1][0], 'BULK-0', 'Bulk 0', '10', '9', '-1', '5,00', '-5,00', T.detail.valueSource.AVG])
-    expect(rows[1][9]).toBe('Ben Berger')
-    expect(rows.some((row) => row[1] === 'BULK-119')).toBe(true)
-    expect(rows.slice(-3).map((row) => [row[2], row[7]])).toEqual([[T.export.csv.plus, '0,00'], [T.export.csv.minus, '-600,00'], [T.export.csv.balance, '-600,00']])
+    expect(rows[0]).toEqual([T.export.title])
+    const head = Object.fromEntries(rows.filter((row) => row.length === 2))
+    expect(head).toMatchObject({ [T.export.head.number]: count.countNumber, [T.export.head.company]: 'Musterwerkstatt GmbH', [T.export.head.site]: 'Zentrale' })
+    expect(head[T.export.head.posted]).toContain('Cora Chefin')
+    const columns = rows.findIndex((row) => row[0] === T.export.csv.location)
+    expect(rows[columns]).toEqual(Object.values(T.export.csv))
+    const lineRows = rows.slice(columns + 1, columns + 121)
+    expect(lineRows[0].slice(1, 11)).toEqual(['BULK-0', 'Bulk 0', 'Stk.', '10', '9', '-1', '5,00', '45,00', '-5,00', T.detail.valueSource.AVG])
+    expect(lineRows[0][13]).toBe('Ben Berger')
+    expect(lineRows[119][1]).toBe('BULK-119')
+    expect(head[T.export.summary.stockValue]).toBe('5400,00')
+    expect(head[T.export.summary.shortage]).toBe('-600,00')
+    expect(flow.errors).toEqual([])
+  })
+
+  test('AUT-3164: the protocol as PDF prints head, every line and the total stock value', async ({ page }, testInfo) => {
+    await setRole(page, 'ACCOUNTING')
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.addInitScript(() => {
+      window.print = () => window.localStorage.setItem('e2e-printed', '1')
+    })
+    const flow = collectFlowErrors(page)
+    await mockCounts(page, countIn('POSTED'))
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+
+    await page.getByRole('button', { name: T.actions.protocolPdf, exact: true }).click()
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('e2e-printed'))).toBe('1')
+    await page.emulateMedia({ media: 'print' })
+    const sheet = page.getByTestId('inventory-count-protocol-sheet')
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toContainText('Musterwerkstatt GmbH')
+    await expect(sheet).toContainText(T.export.summary.stockValue)
+    await expect(page.getByTestId('inventory-count-print-sheet')).toHaveCount(0)
+    await attach(page, testInfo, 'inventory-count-protocol-print-de-1280')
     expect(flow.errors).toEqual([])
   })
 

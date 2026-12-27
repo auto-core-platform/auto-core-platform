@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useInventoryHistory, useInventoryItem, useInventoryItemBySku } from '@/api/inventory'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { AdjustInventoryStockDialog } from '@/components/inventory/AdjustInventoryStockDialog'
 import { EditInventoryItemDialog } from '@/components/inventory/EditInventoryItemDialog'
@@ -13,6 +14,7 @@ import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInven
 import { InventoryOtherSitesCard } from '@/components/inventory/InventoryOtherSitesCard'
 import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
+import { InventoryCostSummaryFields } from '@/components/inventory/InventoryCostSummaryFields'
 import { InventoryLifecycleActions } from '@/components/inventory/InventoryLifecycleActions'
 import { resolveInventoryListReturn } from '@/features/inventory/inventory-list-return'
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
@@ -131,6 +133,7 @@ function InventoryItemInfoColumn({
           variant="expanded"
           className="h-full flex flex-col"
           contentClassName="flex-1"
+          costInfo={<InventoryCostSummaryFields item={item} />}
         />
       </motion.div>
     )
@@ -380,6 +383,7 @@ export default function InventoryLedgerPage() {
             <InventoryLedgerCard
               itemId={itemId}
               canManage={canManage}
+              showCost={can(access, 'stock.cost.read')}
               transactions={history.data}
               isLoading={history.isLoading}
               error={history.error}

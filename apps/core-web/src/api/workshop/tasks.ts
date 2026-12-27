@@ -14,11 +14,11 @@ import { WORKSHOP_API, parseErrorResponse, type WorkshopApiError } from './reque
 export const useCreateWorkshopTask = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ orderId, title }: { orderId: string; title: string }) => {
+    mutationFn: async ({ orderId, title, isPickerl }: { orderId: string; title: string; isPickerl?: boolean }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({ title, ...(isPickerl && { isPickerl }) }),
       })
       if (!response.ok) throw new Error('Failed to create task')
       return response.json()
@@ -47,6 +47,8 @@ export type UpdateWorkshopTaskVariables = {
   estimateOverrideReason?: string
   /** AUT-2624: true sends the ready email to the confirmed address when this update completes the order. */
   notifyCustomer?: boolean
+  /** AUT-3197: answer to "Kunde informiert?" when this update completes an order with open safety defects. */
+  safetyDefectAnswer?: components['schemas']['SafetyDefectAnswerDto']
   /** AUT-3185: true ends the time a mechanic still has running on the task. */
   endOpenLabor?: boolean
 }

@@ -422,6 +422,8 @@
     "switchSiteFailed": "Standortwechsel fehlgeschlagen.",
     "pushLinkSiteRefused": "Der Link gehört zu einem Standort, auf den Sie keinen Zugriff haben.",
     "mechanicBadge": "Mechaniker",
+    "offline": "Keine Verbindung",
+    "offlineTask": "Keine Verbindung – Notizen und Fotos werden nachgesendet",
     "mechanicNotices": {
       "newWork": "Neue Arbeit: {{title}}",
       "partsReady": "Teile liegen bereit: {{title}}"

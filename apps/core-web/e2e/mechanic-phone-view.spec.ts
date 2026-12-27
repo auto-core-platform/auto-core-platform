@@ -545,4 +545,59 @@ test.describe('Mechanic phone view (AUT-739)', () => {
       expect(problems).toEqual([]);
     });
   }
+
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+  ]) {
+    test(`WHEN the task is scrolled to its end at ${viewport.width}px THEN plate, time and main action stay in a slim bar (AUT-3211)`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const errors = collectFlowErrors(page);
+      await mockMechanicApis(page);
+      const parts = Array.from({ length: 10 }, (_, i) => ({ id: `line-${i}`, type: 'PART', description: `Part ${i}`, qty: 1, partExecutionStatus: 'CONSUMED' }));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) =>
+        route.fulfill(json({ ...taskDetail, laborStartedAt: new Date().toISOString(), laborMinutesTotal: 36, lineItems: parts })),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${queueItem.vehicle.id}/notices`), (route) => route.fulfill(json([])));
+      await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`);
+
+      const header = deWorkshop.mechanic.taskDetail.header;
+      const bar = page.getByRole('region', { name: deWorkshop.mechanic.taskDetail.stickyBar.aria });
+      await expect(page.getByRole('button', { name: header.complete })).toBeVisible();
+      await expect(bar).toHaveCount(0);
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(bar).toBeInViewport();
+      await expect(bar.getByText(queueItem.vehicle.plate)).toBeInViewport();
+      await expect(bar).toContainText('0,6');
+      const complete = bar.getByRole('button', { name: `${header.complete}, ${queueItem.vehicle.plate}` });
+      await expect(complete).toBeInViewport();
+      const navigation = page.getByRole('navigation', { name: 'Schnellzugriff' });
+      const refreshButton = page.getByRole('button', { name: deWorkshop.mechanic.taskDetail.refreshTask });
+      await expect(async () => {
+        for (const target of [complete, bar.getByRole('button', { name: `${header.pause}, ${queueItem.vehicle.plate}` })]) {
+          const targetBox = (await target.boundingBox())!;
+          expect(targetBox.height).toBeGreaterThanOrEqual(43.5);
+          expect(targetBox.width).toBeGreaterThanOrEqual(43.5);
+        }
+        const barBox = (await bar.boundingBox())!;
+        expect(barBox.height).toBeLessThanOrEqual(64);
+        expect(barBox.y + barBox.height).toBeLessThanOrEqual((await navigation.boundingBox())!.y + 1);
+        // The last control of the page is not under the bar.
+        const refresh = (await refreshButton.boundingBox())!;
+        expect(refresh.y + refresh.height).toBeLessThanOrEqual(barBox.y);
+      }).toPass();
+      await testInfo.attach(`mechanic-task-sticky-bar-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+      // Typing (on-screen keyboard open): the bar makes room.
+      const notes = page.locator('main textarea').first();
+      await notes.focus();
+      await expect(bar).toHaveCount(0);
+      await notes.blur();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await complete.click();
+      await expect(page.getByRole('alertdialog').getByText(deWorkshop.mechanic.taskDetail.complete.title)).toBeVisible();
+      expect(errors).toEqual([]);
+    });
+  }
 });

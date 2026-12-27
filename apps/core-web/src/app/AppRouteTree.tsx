@@ -94,6 +94,7 @@ export function AppRoutes() {
                   />
                   <Route path={APP_ROUTE_PATHS.inventoryLedger} element={<Lazy.InventoryLedgerPage />} />
                 </Route>
+                <Route path={APP_ROUTE_PATHS.inventoryValue} element={<RequirePermission anyOf={['stock.valuation.read']}><Lazy.InventoryValuePage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.inventoryCounts} element={<Lazy.InventoryCountList />} />
                 <Route path={APP_ROUTE_PATHS.inventoryCountDetail} element={<Lazy.InventoryCountDetail />} />
                 <Route path={APP_ROUTE_PATHS.stockTransfers} element={<RequirePermission anyOf={['stock.transfer.read']}><Lazy.StockTransferList /></RequirePermission>} />
@@ -131,6 +132,16 @@ export function AppRoutes() {
                     <RequirePermission anyOf={['vehicle.notice.plan']}>
                       <React.Suspense fallback={<PageLoader />}>
                         <Lazy.OpenCampaignsList />
+                      </React.Suspense>
+                    </RequirePermission>
+                  }
+                />
+                <Route
+                  path={APP_ROUTE_PATHS.vehicleOldPayers}
+                  element={
+                    <RequirePermission anyOf={['vehicle.party.manage']}>
+                      <React.Suspense fallback={<PageLoader />}>
+                        <Lazy.OldPayersList />
                       </React.Suspense>
                     </RequirePermission>
                   }

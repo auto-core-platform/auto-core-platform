@@ -25,7 +25,7 @@
     "lineItemTypePart": "Teil",
     "lineItemTypeFee": "Gebühr",
     "mechanicNotesLabel": "Mechanikernotizen",
-    "internalNotesTitle": "Interne Notizen",
+    "workshopNoteTitle": "Hinweis an die Werkstatt",
     "footerSignatureLine": "Unterschrift Mechaniker: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Datum: ________________",
     "footerDocumentLabel": "Arbeitskarte {{orderNumber}}",
     "checkIn": {
@@ -73,6 +73,9 @@
     "totalHeader": "Gesamt",
     "netLabel": "Netto",
     "passThroughLabel": "Durchlaufende Posten (ohne USt)",
+    "novaLabel": "NoVA (ohne USt)",
+    "novaExplanation": "Steuersatz {{rate}} % · CO2 {{co2}} g/km · Malus {{malus}} · Abzug {{deduction}}",
+    "novaSource": "Quelle: {{source}}",
     "taxLabel": "Umsatzsteuer",
     "roundingLabel": "Rundung",
     "grossLabel": "Brutto",

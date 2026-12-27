@@ -18,6 +18,7 @@ import { WorkshopApproverKind, WorkshopOrderPriority } from '@prisma/client';
 
 /** The stored texts have no own limit; this is about what the JSON body limit lets through. */
 const EXPECTED_TEXT_MAX_LENGTH = 100_000;
+const WORKSHOP_NOTE_MAX_LENGTH = 2000;
 
 export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @ApiPropertyOptional()
@@ -29,6 +30,15 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsString()
   @IsOptional()
   notes?: string;
+
+  @ApiPropertyOptional({
+    maxLength: WORKSHOP_NOTE_MAX_LENGTH,
+    description: 'Note to the workshop; the mechanic sees it (AUT-3207).',
+  })
+  @IsString()
+  @MaxLength(WORKSHOP_NOTE_MAX_LENGTH)
+  @IsOptional()
+  workshopNote?: string;
 
   @ApiPropertyOptional({
     enum: WorkshopOrderPriority,
@@ -245,6 +255,12 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsString()
   @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
   expectedNotes?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(EXPECTED_TEXT_MAX_LENGTH)
+  expectedWorkshopNote?: string | null;
 
   @ApiPropertyOptional({
     enum: WorkshopOrderPriority,

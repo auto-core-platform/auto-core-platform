@@ -97,6 +97,7 @@
     "tyreStorage": "Reifenlager",
     "hr": "Personal",
     "inventory": "Lager",
+    "inventoryValue": "Lagerwert",
     "inventoryCounts": "Inventuren",
     "stockTransfers": "Umlagerungen",
     "vendors": "Lieferanten",
@@ -114,6 +115,7 @@
     "finance": "Finanzeinstellungen",
     "settings": "Einstellungen",
     "openCampaigns": "Offene Aktionen",
+    "oldPayers": "Alte Zahler",
     "legacyOpenItems": "Offene Posten Vorsystem",
     "workshopBookingRequests": "Buchungsanfragen",
     "accountingExportSettings": "Buchhaltungsexport",
@@ -133,6 +135,7 @@
   "navKeywords": {
     "partsDemand": "Fehlteile Fehlmenge",
     "workshopPick": "Kommission Kommissionierung Teile bereitstellen Teiledienst Pick Pickliste Teile",
+    "inventoryValue": "Lagerwert Bestandswert Stichtag Jahresabschluss",
     "inventoryCounts": "Inventur Inventuren Zählung Bestandszählung Zählliste",
     "openCampaigns": "Rückruf Kampagne Herstelleraktion Recall Aktionscode",
     "vehicleStockReports": "Standzeit Standtage Langsteher Rohertrag Marge Bestandswert Fahrzeugbestand",
@@ -352,6 +355,11 @@
         "label": "Rückruf notieren",
         "description": "Rückruf mit Termin und Person festhalten.",
         "keywords": "rückruf anruf zurückrufen callback"
+      },
+      "refillStock": {
+        "label": "Lager auffüllen",
+        "description": "Teile unter Mindestbestand bestellen",
+        "keywords": "Mindestbestand Nachbestellen Lager"
       }
     }
   },

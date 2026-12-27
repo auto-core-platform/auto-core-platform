@@ -33,6 +33,7 @@ import {
   createMockWorkshopOrder,
 } from './mock-factories';
 import { REVENUE_STATEMENT } from './revenue-mock';
+import { OLD_PAYER_ROW } from './old-payer-rows';
 import { mockVehicleOrders } from './vehicle-order-mocks';
 import { GROSS_PROFIT_REPORT } from './gross-profit-mock';
 
@@ -425,6 +426,30 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     },
   },
   {
+    name: 'inventory value',
+    path: A11Y_SMOKE_PATHS_BY_NAME['inventory value'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/inventory-value', {
+        date: '2026-12-05',
+        today: '2026-12-05',
+        legalEntityId: 'le-a11y-1',
+        siteId: null,
+        legalEntities: [{ id: 'le-a11y-1', name: 'Muster GmbH' }],
+        sites: [],
+        rows: [{ itemId: 'item-a11y-1', sku: 'A11Y-1', name: 'Ölfilter', unit: 'pcs', quantity: '2', averageUnitCost: '4.5000', value: '9.00', stockQuantity: '2' }],
+        totalValue: '9.00',
+        unvaluedCount: 0,
+        lateCountDifferences: null,
+        totalValueWithLate: '9.00',
+      });
+    },
+    ready: async (page) => {
+      await titleReady(inventoryDe.value.title)(page);
+      await expect(page.getByText('A11Y-1')).toBeVisible();
+    },
+  },
+  {
     name: 'vehicle stock list',
     path: A11Y_SMOKE_PATHS_BY_NAME['vehicle stock list'],
     mock: async (page) => {
@@ -508,6 +533,12 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await mockApi(page, '/api/vehicle-notices/open', { data: [], total: 0, page: 1, limit: 25 });
     },
     ready: titleReady(),
+  },
+  {
+    name: 'old payers list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['old payers list'],
+    mock: (page) => mockApi(page, '/api/vehicle-old-payers', { data: [OLD_PAYER_ROW], total: 1, page: 1, limit: 25 }),
+    ready: titleReady('Alte Zahler'),
   },
   {
     name: 'bank reconciliation',
@@ -817,6 +848,9 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         safeEntries: [],
       });
       await mockApi(page, '/api/sites/e2e-site-id/cash-registers/reg-a11y/approvals', { data: [], nextCursor: null });
+      const register = '/api/sites/e2e-site-id/cash-book/registers/reg-a11y';
+      await mockApi(page, `${register}/report`, { openDayBefore: null });
+      await mockApi(page, `${register}/closings`, { data: [] });
     },
     ready: async (page) => {
       await titleReady(financeDe.cashBook.title)(page);

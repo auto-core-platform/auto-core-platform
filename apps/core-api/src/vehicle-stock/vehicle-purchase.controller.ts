@@ -92,7 +92,11 @@ export class VehiclePurchaseController {
     @Param('id') id: string,
     @Body() dto: ReceiveVehiclePurchaseDto = {},
   ) {
-    return this.purchases.receive(id, dto.confirm_stock_data_overwrite);
+    return this.purchases.receive(
+      id,
+      dto.confirm_stock_data_overwrite,
+      dto.keep_party_ids,
+    );
   }
 
   @Get(':id/reversal')

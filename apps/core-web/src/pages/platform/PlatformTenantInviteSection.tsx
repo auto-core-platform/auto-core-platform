@@ -15,6 +15,11 @@ import { PlatformTenantExistingMember } from './PlatformTenantExistingMember'
 
 type InviteRole = 'OWNER' | 'ADMIN'
 
+/** A tenant without an owner cannot appoint one itself, so the platform invite starts with OWNER. */
+function defaultInviteRole(tenant: PlatformTenant): InviteRole {
+  return tenant.hasOwner ? 'ADMIN' : 'OWNER'
+}
+
 type Props = {
   tenant: PlatformTenant
   onInviteResult: (invite: PlatformTenantInvite | null) => void
@@ -24,7 +29,8 @@ export function PlatformTenantInviteSection({ tenant, onInviteResult }: Props) {
   const { t } = useTranslation('platform')
   const inviteMutation = useInvitePlatformTenantAdmin()
   const [email, setEmail] = React.useState('')
-  const [role, setRole] = React.useState<InviteRole>('ADMIN')
+  const [chosenRole, setChosenRole] = React.useState<InviteRole | null>(null)
+  const role = chosenRole ?? defaultInviteRole(tenant)
   const [existing, setExisting] = React.useState<ExistingTenantMember | null>(null)
 
   const handleInvite = async (event: React.FormEvent) => {
@@ -74,7 +80,7 @@ export function PlatformTenantInviteSection({ tenant, onInviteResult }: Props) {
       </div>
       <div className='space-y-2'>
         <Label htmlFor='tenant-invite-role'>{t('tenants.invite.role')}</Label>
-        <Select value={role} onValueChange={(next) => setRole(next as InviteRole)}>
+        <Select value={role} onValueChange={(next) => setChosenRole(next as InviteRole)}>
           <SelectTrigger id='tenant-invite-role' className='max-sm:min-h-11'>
             <SelectValue />
           </SelectTrigger>

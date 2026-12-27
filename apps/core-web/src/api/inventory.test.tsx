@@ -128,6 +128,7 @@ describe('inventory list row after a stock booking', () => {
     default_location: 'Regal A, Fach 02',
     revision: 2,
     cost_price: 4,
+    cost_summary: { average_unit_cost: '4.0000', valued_quantity: '2.000', stock_value: '8.00', last_purchase: null },
   }
 
   function setup() {
@@ -178,6 +179,7 @@ describe('inventory list row after a stock booking', () => {
       default_location: 'Regal A, Fach 02',
     })
     expect(row).not.toHaveProperty('cost_price')
+    expect(row).not.toHaveProperty('cost_summary')
     expect(other).toEqual(otherRow)
     expect(vi.mocked(fetchWithAuth).mock.calls.some(([url]) => String(url).startsWith('/api/inventory?'))).toBe(false)
   })

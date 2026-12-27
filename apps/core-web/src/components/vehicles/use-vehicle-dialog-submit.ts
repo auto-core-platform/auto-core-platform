@@ -40,9 +40,12 @@ type Options = {
     finish: () => void
 }
 
-/** The changed fields of an edit (null: none); undefined on create. */
-const editFor = (payload: CreateVehicleDto, base: EditedVehicle | undefined) =>
-    base ? buildVehicleEdit(payload, base) : undefined
+/** The changed fields of an edit (null: none); undefined on create. The kept parties go with a new owner only. */
+const editFor = (payload: CreateVehicleDto, base: EditedVehicle | undefined, keepIds: string[]) => {
+    if (!base) return undefined
+    const edit = buildVehicleEdit(payload, base)
+    return edit?.customer_id && keepIds.length > 0 ? { ...edit, keep_party_ids: keepIds } : edit
+}
 
 /** Reads past the query cache, so the open form keeps what was typed. */
 const readStoredVehicle = (vehicleId = '') =>
@@ -128,9 +131,9 @@ export function useVehicleDialogSubmit({ vehicleId, baseRef, onOwnerConflict, is
         else toast.error(t('dialog.saveFailed'))
     }
 
-    const submit = async (payload: CreateVehicleDto) => {
+    const submit = async (payload: CreateVehicleDto, keepIds: string[] = []) => {
         if (inFlight.current) return
-        const edit = editFor(payload, baseRef?.current)
+        const edit = editFor(payload, baseRef?.current, keepIds)
         if (edit === null) return finish()
         inFlight.current = true
         const opening = openingRef.current

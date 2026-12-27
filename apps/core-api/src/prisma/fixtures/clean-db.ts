@@ -32,6 +32,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'inventory_count_lines',
     clean: (p) => p.inventoryCountLine.deleteMany(),
   },
+  {
+    table: 'inventory_count_item_values',
+    clean: (p) => p.inventoryCountItemValue.deleteMany(),
+  },
   { table: 'inventory_counts', clean: (p) => p.inventoryCount.deleteMany() },
   {
     table: 'inventory_count_sequences',
@@ -40,6 +44,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'dunning_levels',
     clean: (p) => p.dunningLevel.deleteMany(),
+  },
+  {
+    table: 'catalog_item_stock_levels',
+    clean: (p) => p.catalogItemStockLevel.deleteMany(),
   },
   {
     table: 'catalog_item_default_locations',
@@ -971,6 +979,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'inspection_templates',
     clean: (p) => p.inspectionTemplate.deleteMany(),
+  },
+  {
+    table: 'workshop_safety_defects',
+    clean: (p) => p.workshopSafetyDefect.deleteMany(),
   },
   {
     table: 'workshop_voice_note_drafts',

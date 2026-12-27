@@ -48,7 +48,8 @@ export async function seedInventoryCountBenchmark(
       tenant_id: tenantId,
       sku: `BENCH-${String(index).padStart(5, '0')}`,
       name: `Benchmark part ${index}`,
-      cost_price: 4.5,
+      // A value per item, as average costs are in a real warehouse (AUT-3164).
+      cost_price: (450 + index) / 100,
       retail_price: 9.99,
       unit: 'pcs',
     })),

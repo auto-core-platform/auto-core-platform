@@ -3,7 +3,7 @@ title: "Inventory"
 description: "Create the part, see on-hand, and read the ledger instead of guessing the count."
 ---
 
-**Inventory** lists parts: status, SKU + brand, description, price. Scrolling loads more rows (up to **2,000** loaded). Search: **Search parts...** Top-right: **+ Item**. Click the row to open the **item ledger** for that SKU. A link with only the item id (`/inventory/…` without `/ledger`) also redirects to the ledger.
+**Inventory** lists parts: status, SKU + brand, description, price. Scrolling loads more rows (up to **2,000** loaded). Search: **Search parts...** Top-right: **+ Item**. Click the row to open the **item ledger** for that SKU. A link with only the item id (`/inventory/…` without `/ledger`) also redirects to the ledger. Purchase prices (**Cost** and **Value** in the stock ledger, unit values and value totals in stocktakes including the CSV) are visible only to OWNER, ADMIN, ACCOUNTING and employees with the **Parts clerk** function. ACCOUNTING reads the values in stocktakes only.
 
 Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price** (**OWNER**/**ADMIN**) or the same action from **Ctrl+K** when rows are selected. After a confirmed price change, the parts list updates without manually refreshing. The **Recent price changes** panel groups several changes of the same SKU.
 
@@ -26,6 +26,8 @@ Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price*
     The ledger lists Purchase Receipt, Sale Issue, Adjustment, Transfer In/Out, Initial Balance, Workshop Consumption, and related movement types.
   </Step>
 </Steps>
+
+On the item ledger, the item info also shows OWNER/ADMIN users (permission **View purchase cost and margin**) the **Average cost**, **Last purchase price** with its date, **Stock value** and the margin. The values apply to the legal entity of the active site. With stock on hand the margin uses the average cost (**Margin (average)**), otherwise the item's purchase price (**Margin (purchase)**). If both differ, **Edit** shows both.
 
 <Note>
 **Deactivate** (row menu or stock ledger, OWNER/ADMIN) removes a part without stock from search and pickers. With stock left it stays sellable as **Discontinued** but cannot be ordered. **Show inactive** in the list brings deactivated parts back, **Reactivate** undoes it. **Delete** only works for parts without bookings, document lines or orders.
@@ -65,4 +67,12 @@ Statuses: **Draft**, **Open**, **Counting**, **Completed**, **Posted**, **Cancel
 
 If another stocktake already counts the same bins: **… already counts these bins. Post or cancel … first.** The same difference is not booked a second time.
 
-**Export count report** downloads a completed or posted count as CSV. **ACCOUNTING** can read stocktakes. When **Four-eyes principle** is on under [Finance](/en/settings/finance), a second person posts: **Cannot post: a second person must post a count completed by you.**
+**Protocol as CSV** and **Protocol as PDF** (save from the print dialog) output a completed or posted count with count date, persons, unit and count type. Posting fixes the unit value (average cost, else last cost) and stock value; values are visible to **OWNER**, **ADMIN**, **ACCOUNTING** and roles with the right to purchase prices. **ACCOUNTING** can read stocktakes. When **Four-eyes principle** is on under [Finance](/en/settings/finance), a second person posts: **Cannot post: a second person must post a count completed by you.**
+
+## Stock value at a date
+
+Sidebar **Stock value**, for owner, administration and accounting, read only. Pick the **Cut-off date** (today or earlier) and, if there are several, **Legal entity** and **Site**. The list shows **Item**, **Quantity**, **Avg. price**, **Value** and the **Total**. **CSV** downloads it with numeric values.
+
+Today uses the running valuation; an earlier date is computed from the bookings. With **All sites** the quantity is the valued quantity; if the stock differs, it is shown under the item. For one site it is that site's stock at the legal entity's average price.
+
+If a stocktake dated on or before that day is posted later, its differences appear as **Count differences, booked later**, with **Total without differences** and **Total with differences**.

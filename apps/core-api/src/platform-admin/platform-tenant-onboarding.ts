@@ -20,6 +20,12 @@ export type PlatformTenantOnboarding = {
   nextStep: PlatformOnboardingStepId | null;
 };
 
+export type PlatformTenantSetup = {
+  onboarding: PlatformTenantOnboarding;
+  /** An active member holds the OWNER role; only an owner can appoint another (AUT-3230). */
+  hasOwner: boolean;
+};
+
 type CountRow = { tenant_id: string };
 
 function toIdSet(rows: CountRow[]): Set<string> {
@@ -104,8 +110,8 @@ export async function loadTenantOnboarding(
   prisma: SystemPrismaService,
   tenantPrisma: PrismaService,
   tenantIds: string[],
-): Promise<Map<string, PlatformTenantOnboarding>> {
-  const result = new Map<string, PlatformTenantOnboarding>();
+): Promise<Map<string, PlatformTenantSetup>> {
+  const result = new Map<string, PlatformTenantSetup>();
   if (tenantIds.length === 0) return result;
   const scope = { tenant_id: { in: tenantIds } };
   const distinct = {
@@ -116,7 +122,8 @@ export async function loadTenantOnboarding(
   const [admins, sites, finance, tenantRows] = await Promise.all([
     prisma.tenantMember.findMany({
       where: { ...scope, is_active: true, role: { in: ['OWNER', 'ADMIN'] } },
-      ...distinct,
+      distinct: ['tenant_id', 'role'],
+      select: { tenant_id: true, role: true },
     }),
     prisma.site.findMany({ where: scope, ...distinct }),
     prisma.financeSettings.findMany({
@@ -133,6 +140,7 @@ export async function loadTenantOnboarding(
   ]);
 
   const adminIds = toIdSet(admins);
+  const ownedIds = toIdSet(admins.filter((row) => row.role === 'OWNER'));
   const siteIds = toIdSet(sites);
   // Finance settings are created with every tenant; configured = numbering or lock date in use.
   const financeInUse = new Set(
@@ -149,16 +157,16 @@ export async function loadTenantOnboarding(
 
   for (const [index, id] of tenantIds.entries()) {
     const rows = tenantRows[index];
-    result.set(
-      id,
-      buildOnboarding({
+    result.set(id, {
+      hasOwner: ownedIds.has(id),
+      onboarding: buildOnboarding({
         adminInvited: adminIds.has(id),
         legalEntity: rows?.legalEntity ?? false,
         site: siteIds.has(id),
         financeSettings: financeInUse.has(id),
         firstData: rows?.customer ?? false,
       }),
-    );
+    });
   }
   return result;
 }

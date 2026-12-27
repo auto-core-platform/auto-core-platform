@@ -35,7 +35,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
 
   const postReasonRef = disabledReasonDescribedBy('post-bill-disabled-reason', postBlockedReason)
   const [postOpen, setPostOpen] = useState(false)
-  const canPost = !isPostLocked && !postBlockedReason
+  const canPost = !isPostLocked && !postBlockedReason && !form.conflict
   const createDraft = usePurchaseBillCreateDraftAction(form)
   const post = usePurchaseBillPostAction(form, () => setPostOpen(true), canPost)
 
@@ -89,7 +89,7 @@ export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
               <DocumentSaveIndicator status={saveStatus} />
 
-              <PurchaseBillPostDialog form={form} open={postOpen} onOpenChange={setPostOpen} />
+              <PurchaseBillPostDialog form={form} open={postOpen && !form.conflict} onOpenChange={setPostOpen} />
               <RegistryActionButton
                 action={post.postDraft}
                 record={post.record}

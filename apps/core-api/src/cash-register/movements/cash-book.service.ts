@@ -54,6 +54,17 @@ const ENTRY_INCLUDE = {
 type Entry = Prisma.CashMovementGetPayload<{ include: typeof ENTRY_INCLUDE }>;
 type Line = Entry['lines'][number];
 
+const KIND_OF_CASE: Partial<
+  Record<CashBusinessCase, CashBookEntryDto['kind']>
+> = {
+  [CashBusinessCase.GELDTRANSIT]: 'TRANSIT',
+  [CashBusinessCase.AUSZAHLUNG]: 'EXPENSE',
+  [CashBusinessCase.PRIVATEINLAGE]: 'PRIVATE_DEPOSIT',
+  [CashBusinessCase.PRIVATENTNAHME]: 'PRIVATE_WITHDRAWAL',
+  [CashBusinessCase.EINZAHLUNG]: 'OTHER_INCOME',
+  [CashBusinessCase.DIFFERENZ_SOLL_IST]: 'DIFFERENCE',
+};
+
 /** What a movement is, from the business case, the references and the direction of the first booking. */
 export function entryKind(
   line: Pick<
@@ -63,25 +74,40 @@ export function entryKind(
   /** Signed as first booked: a correction is read the other way round. */
   amount: Prisma.Decimal,
 ): CashBookEntryDto['kind'] {
-  switch (line.business_case) {
-    case CashBusinessCase.GELDTRANSIT:
-      return 'TRANSIT';
-    case CashBusinessCase.AUSZAHLUNG:
-      return 'EXPENSE';
-    case CashBusinessCase.PRIVATEINLAGE:
-      return 'PRIVATE_DEPOSIT';
-    case CashBusinessCase.PRIVATENTNAHME:
-      return 'PRIVATE_WITHDRAWAL';
-    case CashBusinessCase.EINZAHLUNG:
-      return 'OTHER_INCOME';
-    default:
-      if (line.old_document_number) {
-        return line.accounting_credit_note_number
-          ? 'OLD_PAYOUT'
-          : 'OLD_PAYMENT';
-      }
-      return amount.lt(0) ? 'REFUND' : 'INVOICE_PAYMENT';
+  const byCase = KIND_OF_CASE[line.business_case];
+  if (byCase) return byCase;
+  if (line.old_document_number) {
+    return line.accounting_credit_note_number ? 'OLD_PAYOUT' : 'OLD_PAYMENT';
   }
+  return amount.lt(0) ? 'REFUND' : 'INVOICE_PAYMENT';
+}
+
+/** By hand, once: not a correction, not the difference of a count, not half a register transfer. */
+function correctableByHand(
+  movement: Entry,
+  kind: CashBookEntryDto['kind'],
+  corrected: boolean,
+): boolean {
+  return (
+    movement.corrects_movement_id === null &&
+    !corrected &&
+    // The difference of a count is corrected by the next count.
+    kind !== 'DIFFERENCE' &&
+    movement.counterparty !== CashCounterparty.REGISTER &&
+    (hasReceipt(movement.signing_state) ||
+      movement.signing_state === CashMovementState.NOT_REQUIRED)
+  );
+}
+
+/** AUT-4491: whether "Zahlart berichtigen" is offered for a correctable entry. */
+function paymentKindFixable(
+  movement: Entry,
+  kind: CashBookEntryDto['kind'],
+): boolean {
+  return (
+    movement.country === LegalEntityCountry.DE &&
+    (kind === 'INVOICE_PAYMENT' || kind === 'OLD_PAYMENT')
+  );
 }
 
 function toEntry(movement: Entry): CashBookEntryDto {
@@ -107,14 +133,16 @@ function toEntry(movement: Entry): CashBookEntryDto {
         line.credit_note?.credit_number,
     )
     .filter(Boolean);
+  const kind = first
+    ? entryKind(first, isCorrection ? first.amount.negated() : first.amount)
+    : 'ZERO_RECEIPT';
+  const correctable = correctableByHand(movement, kind, corrected);
   return {
     id: movement.id,
     number: movement.number,
     createdAt: movement.createdAt.toISOString(),
     state: movement.signing_state,
-    kind: first
-      ? entryKind(first, isCorrection ? first.amount.negated() : first.amount)
-      : 'ZERO_RECEIPT',
+    kind,
     counterparty: movement.counterparty,
     cash: sum('CASH'),
     card: sum('CARD'),
@@ -122,12 +150,8 @@ function toEntry(movement: Entry): CashBookEntryDto {
     reason: movement.reason,
     isCorrection,
     corrected,
-    correctable:
-      !isCorrection &&
-      !corrected &&
-      movement.counterparty !== CashCounterparty.REGISTER &&
-      (hasReceipt(movement.signing_state) ||
-        movement.signing_state === CashMovementState.NOT_REQUIRED),
+    correctable,
+    methodCorrectable: correctable && paymentKindFixable(movement, kind),
     hasReceipt:
       hasReceipt(movement.signing_state) && movement.request_body !== null,
     hasVoucher: movement.voucher_key !== null,

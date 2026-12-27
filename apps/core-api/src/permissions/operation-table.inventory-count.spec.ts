@@ -17,7 +17,7 @@ function entryOf(handler: string) {
 }
 
 describe('inventory count operation table (AUT-2123)', () => {
-  it.each(['list', 'cappedCount', 'detail'])(
+  it.each(['list', 'cappedCount', 'detail', 'protocol'])(
     'reads InventoryCountController.%s with stock.count.read for back office and ACCOUNTING',
     (handler) => {
       const entry = entryOf(handler);

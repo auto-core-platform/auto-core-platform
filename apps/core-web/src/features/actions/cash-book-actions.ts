@@ -14,6 +14,8 @@ export type CashBookActionKey =
   | 'safeDeposit'
   | 'safeCount'
   | 'zeroReceipt'
+  | 'closing'
+  | 'report'
 
 export type CashBookActionContext = { open: (key: CashBookActionKey) => void }
 export type CashBookDefinition = EntityActionDefinition<object, CashBookActionContext>
@@ -31,6 +33,8 @@ const PAGE_ACTIONS: Record<CashBookActionKey, { id: string; permission: Permissi
   safeDeposit: { id: ENTITY_ACTION_IDS.cashBookSafeDeposit, permission: 'cash_register.transfer.record' },
   safeCount: { id: ENTITY_ACTION_IDS.cashBookSafeCount, permission: 'cash_register.transfer.record' },
   zeroReceipt: { id: ENTITY_ACTION_IDS.cashBookZeroReceipt, permission: 'cash_register.payment.take' },
+  closing: { id: ENTITY_ACTION_IDS.cashBookClosing, permission: 'cash_register.closing.create' },
+  report: { id: ENTITY_ACTION_IDS.cashBookReport, permission: 'cash_register.closing.create' },
 }
 
 function definition<TContext>(
@@ -67,6 +71,11 @@ export function createCashBookRowActions(t: TFunction<'finance'>) {
     definition<CashRowContext>(id, label, permission, (context) => context.run())
   return {
     correct: row(ENTITY_ACTION_IDS.cashBookCorrect, t('cashBook.entry.correct'), 'cash_register.payment.correct'),
+    correctMethod: row(
+      ENTITY_ACTION_IDS.cashBookCorrectMethod,
+      t('closing.method.action'),
+      'cash_register.payment.correct',
+    ),
     printReceipt: {
       ...row(ENTITY_ACTION_IDS.cashBookPrintReceipt, t('cashBook.entry.receipt'), 'cash_register.receipt.reprint'),
       icon: Printer,

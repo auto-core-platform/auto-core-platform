@@ -4,6 +4,7 @@ import { PICKERL_TEMPLATE_CODE } from '../workshop/workshop-pickerl.helpers.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
   findLatestMechanicFinding,
+  findTasksWithAnsweredFinding,
   findSentMechanicFindingMediaIds,
 } from './mechanic-latest-finding.js';
 import { assertPartRequestQtyWithinLimit } from './part-request-quantity.js';
@@ -50,15 +51,18 @@ import {
   assertOrderNotCancelled,
   assertTaskAccessible,
   assertTaskAccessibleAndNotDone,
+  assertTaskRecordOpen,
   mechanicSiteWhere,
 } from './mechanic-task-access.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
+import { loadMechanicDayOverview } from './mechanic-day-overview.js';
 import {
   ACTIVE_OR_BLOCKED_STATUSES,
   QUEUE_ORDER_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
   sortMechanicQueueItems,
+  putActiveSiteFirst,
   mapToMechanicTaskDetail,
   sumLaborMinutes,
   type RunningTaskRecord,
@@ -110,7 +114,7 @@ export class MechanicExecutionService {
   /**
    * Returns the active work queue for the given mechanic.
    *
-   * Implemented as a single `findMany` against `WorkshopTask` (ADR-0014 §3.2).
+   * One `findMany` against `WorkshopTask` (ADR-0014 §3.2) plus batched reads for finding answers and pauses.
    * Applies assignment-inheritance rules from ADR-0014 §2.2.
    * Returned projection excludes all customer PII and financial fields.
    */
@@ -120,8 +124,10 @@ export class MechanicExecutionService {
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    // AUT-3193: with several member sites every task names its site; with one nothing changes.
+    const multiSite = memberSiteIds.length > 1;
 
-    // One findMany — no secondary row-level lookups (ADR-0014 §3.2 constraint).
+    // One findMany — no row-level lookups (ADR-0014 §3.2 constraint).
     const tasks = await this.prisma.workshopTask.findMany({
       where: {
         tenant_id: tenantId,
@@ -153,7 +159,9 @@ export class MechanicExecutionService {
             vehicle: true,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
-            site: { select: { timezone: true } },
+            site: {
+              select: { timezone: true, ...(multiSite && { name: true }) },
+            },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -187,6 +195,11 @@ export class MechanicExecutionService {
       orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
     });
 
+    const answered = await findTasksWithAnsweredFinding(
+      this.prisma,
+      tenantId,
+      tasks.map((task) => task.id),
+    );
     // AUT-3200: one batched read for all cards; the entries of colleagues explain a handover.
     const pauseEntries = tasks.length
       ? await this.prisma.laborEntry.findMany({
@@ -198,9 +211,10 @@ export class MechanicExecutionService {
         })
       : [];
 
-    return sortMechanicQueueItems(
+    const items = sortMechanicQueueItems(
       tasks.map((task) => ({
         ...mapToMechanicQueueItem(task),
+        findingAnswered: answered.has(task.id),
         lastPause: toLastPause(
           task.status,
           pauseEntries.filter((entry) => entry.workshop_task_id === task.id),
@@ -208,6 +222,26 @@ export class MechanicExecutionService {
         ),
       })),
     );
+    if (!multiSite) return items;
+
+    const activeSiteId = await this.siteContext.findSiteId();
+    const activeOrderIds = tasks
+      .filter((task) => task.workshop_order.site_id === activeSiteId)
+      .map((task) => task.workshop_order_id);
+    return putActiveSiteFirst(items, new Set(activeOrderIds));
+  }
+
+  /** AUT-3205: planned orders and today's completed tasks, shown below the queue. */
+  async getMechanicDayOverview(
+    mechanicId: string,
+    queue: ReadonlyArray<{ taskId: string }>,
+  ) {
+    return loadMechanicDayOverview(this.prisma, {
+      tenantId: await this.tenantContext.getTenantId(),
+      mechanicId,
+      memberSiteIds: await this.siteAccess.memberSiteIds(),
+      queueTaskIds: new Set(queue.map((item) => item.taskId)),
+    });
   }
 
   /**
@@ -254,6 +288,7 @@ export class MechanicExecutionService {
     taskId: string,
   ): Promise<MechanicTaskDetailDto> {
     const tenantId = await this.tenantContext.getTenantId();
+    const memberSiteIds = await this.siteAccess.memberSiteIds();
 
     const task = await this.prisma.workshopTask.findFirst({
       where: {
@@ -266,7 +301,12 @@ export class MechanicExecutionService {
             vehicle: true,
             bay: { select: { id: true, name: true } },
             stagingLocation: { select: { code: true } },
-            site: { select: { timezone: true } },
+            site: {
+              select: {
+                timezone: true,
+                ...(memberSiteIds.length > 1 && { name: true }),
+              },
+            },
           },
         },
         bay: { select: { id: true, name: true } },
@@ -297,12 +337,7 @@ export class MechanicExecutionService {
       },
     });
 
-    assertTaskAccessible(
-      task,
-      taskId,
-      mechanicId,
-      await this.siteAccess.memberSiteIds(),
-    );
+    assertTaskAccessible(task, taskId, mechanicId, memberSiteIds);
     assertOrderNotCancelled(task.workshop_order.status, taskId);
 
     const openLaborEntry = await this.prisma.laborEntry.findFirst({
@@ -347,6 +382,7 @@ export class MechanicExecutionService {
       this.prisma,
       tenantId,
       taskId,
+      task.workshop_order_id,
     );
 
     // Same authorization as `MechanicFindingService.resolveAuthorizedMedia`, so the UI can show what a finding carries.
@@ -921,6 +957,10 @@ export class MechanicExecutionService {
     );
 
     await this.prisma.$transaction(async (tx) => {
+      // Same task lock as completing and invoicing, so a save cannot slip past them.
+      await lockRequisitionTask(tx, tenantId, taskId);
+      await assertTaskRecordOpen(tx, tenantId, taskId);
+
       let acceptedDraftText: string | null = null;
       if (dto.voiceNoteDraftId) {
         acceptedDraftText = await processVoiceNoteDraft(
@@ -1092,6 +1132,7 @@ export class MechanicExecutionService {
     const lineItem = await this.prisma.$transaction(async (tx) => {
       // Same task lock as issuing an invoice, so a request cannot slip past it.
       await lockRequisitionTask(tx, tenantId, taskId);
+      await assertTaskRecordOpen(tx, tenantId, taskId);
       await assertNewLineNotBilled(tx, tenantId, taskId);
       // An editor still holding the old version must get the conflict, not drop the requested part.
       await tx.workshopTask.updateMany({

@@ -6,6 +6,7 @@ import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { trimInventoryTextFields } from './blank-field-errors'
 import { changedItemNumbers, eanConflictOf, type EanConflict } from './item-numbers'
 import { readCoreCharge } from './CorePartFields'
+import { changedStockLevel, parseStockLevel } from './stock-level'
 import type { useEditItemForm } from './useEditItemForm'
 
 /** Saves the edit against its revision; a refused one reloads the item into the form (AUT-4435). */
@@ -57,6 +58,7 @@ export function useSaveItemEdit(
     const { sku, name, errors: nextErrors } = trimInventoryTextFields(values)
     setErrors(nextErrors)
     if (nextErrors.sku || nextErrors.name || prices.cost === null || prices.retail === null) return
+    if (!parseStockLevel(values, values.unit).valid) return
 
     try {
       await updateMutation.mutateAsync({
@@ -73,6 +75,7 @@ export function useSaveItemEdit(
         ...(values.unit === base.unit ? {} : { unit: values.unit }),
         ...(values.revenueGroupId === base.revenueGroupId ? {} : { revenue_group_id: values.revenueGroupId }),
         ...changedItemNumbers(base, values),
+        ...changedStockLevel(base, values),
       })
       toast.success(t('dialogs.editItem.success'))
       onSaved()

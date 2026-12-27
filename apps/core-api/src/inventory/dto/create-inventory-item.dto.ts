@@ -25,6 +25,7 @@ import {
   CATALOG_ITEM_SKU_MAX_LENGTH,
 } from './inventory-item-text.js';
 import { InventoryPrice } from './inventory-price.js';
+import { StockLevelQuantity } from './stock-level-quantity.js';
 import {
   CATALOG_ITEM_EAN_MAX_LENGTH,
   CATALOG_ITEM_OEM_NUMBER_MAX_LENGTH,
@@ -146,4 +147,14 @@ export class CreateInventoryItemDto {
   @ValidateNested()
   @Type(() => InitialStockDto)
   initial_stock?: InitialStockDto;
+
+  @StockLevelQuantity(
+    'Minimum stock at the active site. Omitted keeps the value, null clears it.',
+  )
+  min_stock?: number | null;
+
+  @StockLevelQuantity(
+    'Stock to refill up to at the active site; needs a minimum and must not be below it.',
+  )
+  refill_to?: number | null;
 }

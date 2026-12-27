@@ -7,6 +7,7 @@ import { InventoryCountController } from './inventory-count.controller.js';
 import { InventoryCountCostService } from './inventory-count-cost.service.js';
 import { InventoryCountPostingService } from './inventory-count-posting.service.js';
 import { InventoryCountCursorListService } from './inventory-count-cursor-list.service.js';
+import { InventoryCountProtocolService } from './inventory-count-protocol.service.js';
 import { InventoryCountService } from './inventory-count.service.js';
 
 @Module({
@@ -17,6 +18,7 @@ import { InventoryCountService } from './inventory-count.service.js';
     InventoryCountPostingService,
     InventoryCountCostService,
     InventoryCountCursorListService,
+    InventoryCountProtocolService,
   ],
 })
 export class InventoryCountModule {}

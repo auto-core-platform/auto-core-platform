@@ -20,6 +20,7 @@ import {
   createVehiclePickerlUnhideAction,
   createVehicleRowActions,
 } from '../vehicle-row-actions'
+import { createOldPayerActions } from '../old-payer-actions'
 
 const t = ((key: string) => key) as TFunction<'vehicles'>
 
@@ -30,6 +31,7 @@ export const registeredVehiclesActions = () => [
   ...Object.values(createOpenCampaignsPlanningActions(t)),
   createOpenCampaignsResetAction(t),
   createPickerlExportAction(t),
+  ...Object.values(createOldPayerActions(t)),
   ...Object.values(createVehicleInspectionActions(t)),
   ...Object.values(createVehicleNoticeActions(t)),
   ...Object.values(createVehiclePageActions(t)),

@@ -129,6 +129,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PurchaseReplenishmentController.findProposals': op(
+    'parts.requisition.purchase',
+    BACK_OFFICE,
+    'site',
+  ),
   'PurchaseController.findAll': op(
     'purchase.order.read',
     BACK_OFFICE_DEMO,
@@ -181,6 +186,17 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  // AUT-3137: the stock API leaves purchase prices out for SALES, so ordering and billing read them here.
+  'PurchasePartCostController.forOrder': op(
+    'purchase.order.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'PurchasePartCostController.forInvoice': op(
+    'purchase.invoice.create',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
   ),
   'PurchaseController.updateItem': op(
     'purchase.order.update',

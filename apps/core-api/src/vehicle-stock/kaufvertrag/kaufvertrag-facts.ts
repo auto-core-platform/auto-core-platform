@@ -17,7 +17,8 @@ export type KaufvertragRefusalCode =
   | 'KAUFVERTRAG_CONTRACT_DATE_REQUIRED'
   | 'KAUFVERTRAG_HANDOVER_DATE_REQUIRED'
   | 'KAUFVERTRAG_GEWAEHRLEISTUNG_SNAPSHOT_STALE'
-  | 'KAUFVERTRAG_TOTAL_DIFFERS';
+  | 'KAUFVERTRAG_TOTAL_DIFFERS'
+  | 'KAUFVERTRAG_NOVA_LINE';
 
 export type KaufvertragSaleEligibilityInput<
   TSeller extends { country_iso: string },
@@ -29,6 +30,8 @@ export type KaufvertragSaleEligibilityInput<
   price?: {
     sale_price: Prisma.Decimal;
     total_gross: Prisma.Decimal | null;
+    /** AUT-4555: the NoVA line of the sale, if there is one. */
+    lines?: readonly { line_type: string }[];
   };
 };
 
@@ -100,6 +103,12 @@ export function assertKaufvertragSaleEligible<
     throw refusal(
       'KAUFVERTRAG_VIN_REQUIRED',
       'Für den Kaufvertrag ist die Fahrgestellnummer (FIN) erforderlich.',
+    );
+  }
+  if (input.price?.lines?.some((line) => line.line_type === 'NOVA')) {
+    throw refusal(
+      'KAUFVERTRAG_NOVA_LINE',
+      'Der Kaufvertrag druckt die NoVA noch nicht. Dieser Verkauf hat eine NoVA-Position.',
     );
   }
   const total = input.price?.total_gross;

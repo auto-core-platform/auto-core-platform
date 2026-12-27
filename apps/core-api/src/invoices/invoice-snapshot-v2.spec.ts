@@ -197,6 +197,7 @@ describe('buildInvoiceSnapshotV2', () => {
             workshop_task_line_item_id: null,
             is_shop_supplies: false,
             non_revenue: null,
+            nova_details: null,
             price_source: null,
             price_group_code: null,
             price_rule_id: null,

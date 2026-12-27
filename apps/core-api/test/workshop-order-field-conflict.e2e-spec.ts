@@ -69,6 +69,7 @@ describe('Workshop order concurrent field changes (e2e, AUT-4018)', () => {
       select: {
         reported_issue: true,
         notes: true,
+        workshop_note: true,
         priority: true,
         pickup_promised_at: true,
       },
@@ -125,6 +126,7 @@ describe('Workshop order concurrent field changes (e2e, AUT-4018)', () => {
 
   it.each([
     ['internal notes', 'notes', 'expectedNotes', 'notes'],
+    ['workshop note', 'workshopNote', 'expectedWorkshopNote', 'workshop_note'],
     [
       'reported issue',
       'reportedIssue',
@@ -175,9 +177,7 @@ describe('Workshop order concurrent field changes (e2e, AUT-4018)', () => {
       notes: 'Rückruf',
       priority: 'URGENT',
     });
-    expect(row.pickup_promised_at?.toISOString()).toBe(
-      PICKUP,
-    );
+    expect(row.pickup_promised_at?.toISOString()).toBe(PICKUP);
   });
 
   it.each([

@@ -250,7 +250,8 @@
       "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Cost of sale account missing",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Bank payment source missing",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Bank account missing",
-      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Clearing account missing"
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Clearing account missing",
+      "NOVA_ACCOUNT_MISSING": "NoVA account is missing"
     },
     "documentKind": {
       "INVOICE": "Invoice",
@@ -318,7 +319,8 @@
       "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": "Set the cost of sale account for vehicles in the export profile.",
       "CUSTOMER_PAYMENT_SOURCE_MISSING": "Choose in the export profile where bank payments come from.",
       "CUSTOMER_PAYMENT_ACCOUNT_MISSING": "Set the bank or transit account in the export profile.",
-      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Set the clearing account in the export profile."
+      "CUSTOMER_OFFSET_ACCOUNT_MISSING": "Set the clearing account in the export profile.",
+      "NOVA_ACCOUNT_MISSING": "Enter the NoVA account in the export profile."
     },
     "profileGaps": {
       "editProfile": "Edit profile",
@@ -1173,7 +1175,8 @@
         "net": "Net",
         "tax": "VAT",
         "gross": "Gross",
-        "taxRateRow": "VAT {{rate}} % on {{net}}"
+        "taxRateRow": "VAT {{rate}} % on {{net}}",
+        "rounding": "Rounding"
       },
       "lineItems": "Line items",
       "paidAmount": "Paid",
@@ -1193,6 +1196,8 @@
       "summaryDifference": "Difference",
       "postDifferenceDescription": "The total differs from the document by {{difference}}. Post anyway?",
       "postAnyway": "Post anyway",
+      "postRound": "Round to document total",
+      "postRoundDescription": "The total differs from the document by {{difference}}. ACP adds a rounding line.",
       "dateBlocked": "Fix the invalid date first",
       "postDisabledTotal": "Total must be greater than 0.",
       "postConfirmTitle": "Are you sure?",
@@ -1241,6 +1246,8 @@
       "unitCostRequired": "Enter the purchase cost for the marked lines",
       "amountUnreadableBlocked": "Fix the invalid amount, then save again",
       "dueBeforeInvoiceDate": "Due date is before the bill date",
+      "applyPaymentTerm": "Apply payment term: {{date}}",
+      "applyPaymentTermAction": "Apply payment term",
       "lineLimit": {
         "qty": "Quantity too large (max. {{max}})",
         "unitCost": "Price too high (max. {{max}})",
@@ -1443,6 +1450,14 @@
       "complaintTitle": "Billed goods not delivered",
       "openComplaint": "Open complaint",
       "chooseComplaint": "Choose the complaint"
+    },
+    "conflict": {
+      "stale": "Changed in the meantime",
+      "staleBy": "Changed by {{name}} at {{time}}",
+      "posted": "Posted in the meantime",
+      "postedBy": "Posted by {{name}} at {{time}}",
+      "unsaved": "Your latest entries are not saved.",
+      "reload": "Reload"
     },
     "costType": {
       "label": "Cost type",
@@ -2571,7 +2586,19 @@
     "transferAlreadyOpen": "Transfer already open:",
     "transferRequested": "Transfer {{number}} requested",
     "transferFailed": "Transfer could not be requested.",
-    "otherBrandVendors": "Other brands"
+    "otherBrandVendors": "Other brands",
+    "tabDemand": "Job demand",
+    "refill": {
+      "tab": "Refill stock",
+      "empty": "No part below its minimum.",
+      "loadFailed": "Proposals not loaded.",
+      "stock": "Available {{available}} · Ordered {{onOrder}} · Minimum {{min}}",
+      "cost": "Cost {{price}}",
+      "costMissing": "Cost missing",
+      "quantity": "Quantity",
+      "quantityLine": "Quantity {{item}}",
+      "quantityReason": "Enter a quantity"
+    }
   },
   "vendorCredit": {
     "title": "Credit notes",
@@ -3305,7 +3332,9 @@
       "oldPayout": "Pay out old invoice",
       "safeDeposit": "Safe to bank",
       "safeCount": "Count safe",
-      "zeroReceipt": "Zero receipt"
+      "zeroReceipt": "Zero receipt",
+      "closing": "Close the day",
+      "report": "Intermediate report"
     },
     "places": {
       "BANK": "Bank",
@@ -3322,7 +3351,8 @@
       "PRIVATE_DEPOSIT": "Private deposit",
       "PRIVATE_WITHDRAWAL": "Private withdrawal",
       "OTHER_INCOME": "Other money in",
-      "ZERO_RECEIPT": "Zero receipt"
+      "ZERO_RECEIPT": "Zero receipt",
+      "DIFFERENCE": "Till difference"
     },
     "movement": {
       "direction": "Direction",
@@ -3421,6 +3451,76 @@
       "reason": "Reason for the other way is missing",
       "confirmPaid": "Confirm the repeated number",
       "confirmAml": "Confirm the money laundering check"
+    }
+  },
+  "closing": {
+    "title": "Count and close the day",
+    "hintLabel": "About closing",
+    "closeHint": "The register is locked while you count. After the closing nothing is added to this period; mistakes are fixed with a new entry.",
+    "loading": "Loading the register",
+    "submit": "Close the day",
+    "expected": "Expected",
+    "opening": "Opening cash",
+    "counted": "Counted",
+    "byPiece": "Count coins and notes",
+    "asTotal": "Enter as total",
+    "denominations": "Number of each coin and note",
+    "difference": "Difference: {{amount}}",
+    "differenceLabel": "Difference",
+    "note": "Note on the difference",
+    "secondPersonNeeded": "A second person still has to confirm.",
+    "secondPersonOpen": "Second person open",
+    "terminal": "Card terminal daily total",
+    "terminalOptional": "Card terminal daily total (optional)",
+    "cardPayments": "Card payments in ACP: {{amount}}",
+    "terminalDifference": "Terminal difference: {{amount}}",
+    "terminalNote": "Note on the terminal",
+    "terminalOpen": "Terminal open: {{amount}}",
+    "openPayments": "Unfinished payments",
+    "waitingSignature": "Signing",
+    "cancelPayment": "Cancel payment",
+    "done": "Closing no. {{number}} saved",
+    "number": "Closing no. {{number}}",
+    "list": "Closings",
+    "print": "Print closing",
+    "report": "Intermediate report",
+    "printReport": "Print report",
+    "cash": "Cash",
+    "card": "Card",
+    "unsigned": "Without TSE signature",
+    "unknownUser": "Unknown",
+    "openDay": "{{day}} is not closed yet. Close it before today’s first payment.",
+    "explain": "Explain difference",
+    "explainTitle": "Terminal difference, closing no. {{number}}",
+    "explanation": "Explanation",
+    "explainSubmit": "Save as explained",
+    "method": {
+      "action": "Correct payment kind",
+      "title": "Payment kind of entry #{{number}}",
+      "hintLabel": "About the payment kind",
+      "kindHint": "Reversal and new payment in one step. A till difference of the closed day is taken back with it.",
+      "kind": "Correct payment kind",
+      "reason": "Reason",
+      "submit": "Correct"
+    },
+    "cases": {
+      "FORDERUNGSAUFLOESUNG": "Invoices",
+      "GELDTRANSIT": "Money transfer",
+      "AUSZAHLUNG": "Expenses",
+      "PRIVATEINLAGE": "Private deposits",
+      "PRIVATENTNAHME": "Private withdrawals",
+      "EINZAHLUNG": "Other income",
+      "DIFFERENZ_SOLL_IST": "Till difference",
+      "ANZAHLUNGSEINSTELLUNG": "Deposits"
+    },
+    "blockers": {
+      "open": "Finish unfinished payments first",
+      "counted": "Enter the counted amount",
+      "note": "Note on the difference is missing",
+      "terminal": "Enter the terminal daily total",
+      "terminalNote": "Note on the terminal is missing",
+      "explanation": "Explanation is missing",
+      "reason": "Reason is missing"
     }
   }
 }

@@ -9,6 +9,8 @@ import { LedgerService } from './ledger.service.js';
 import { InventoryItemMutationsService } from './inventory-item-mutations.service.js';
 import { GuardedPriceService } from './guarded-price/guarded-price.service.js';
 import { InventoryPatchBodyPipe } from './inventory-patch-body.pipe.js';
+import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
+import { InventoryCostSummaryService } from './inventory-cost-summary.service.js';
 
 describe('InventoryController', () => {
   let controller: InventoryController;
@@ -34,6 +36,7 @@ describe('InventoryController', () => {
   const mockGuardedPrice = {
     patchGuardedPrice: jest.fn(),
   };
+  const mockCostSummary = { findForCaller: jest.fn() };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -53,8 +56,12 @@ describe('InventoryController', () => {
           useValue: { clearForActiveSite: jest.fn() },
         },
         InventoryPatchBodyPipe,
+        { provide: InventoryCostSummaryService, useValue: mockCostSummary },
       ],
-    }).compile();
+    })
+      .overrideInterceptor(PurchasePriceInterceptor)
+      .useValue({})
+      .compile();
 
     controller = module.get<InventoryController>(InventoryController);
     service = module.get<InventoryService>(InventoryService);
@@ -62,6 +69,29 @@ describe('InventoryController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('findOne', () => {
+    const summary = { average_unit_cost: '25.0000' };
+
+    it('adds the purchase figures when the caller may see them', async () => {
+      mockInventoryService.findOne.mockResolvedValue({ id: 'item-1' });
+      mockCostSummary.findForCaller.mockResolvedValue(summary);
+
+      await expect(controller.findOne('item-1')).resolves.toEqual({
+        id: 'item-1',
+        cost_summary: summary,
+      });
+    });
+
+    it('leaves the field out without the purchase cost right', async () => {
+      mockInventoryService.findOne.mockResolvedValue({ id: 'item-1' });
+      mockCostSummary.findForCaller.mockResolvedValue(undefined);
+
+      await expect(controller.findOne('item-1')).resolves.toStrictEqual({
+        id: 'item-1',
+      });
+    });
   });
 
   describe('findAll', () => {

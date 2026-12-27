@@ -116,6 +116,7 @@ export async function resolvePushRecipients(
 const ASSIGNED_EMPLOYEE_EVENTS: NotificationEventType[] = [
   NotificationEventType.CUSTOMER_ESTIMATE_DECIDED,
   NotificationEventType.WORKSHOP_PARTS_READY,
+  NotificationEventType.WORKSHOP_FINDING_DECIDED,
 ];
 
 /**

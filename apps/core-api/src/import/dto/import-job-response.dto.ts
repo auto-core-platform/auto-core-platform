@@ -72,6 +72,12 @@ export class ImportVehicleStockTotalsDto {
 
   @ApiProperty({ type: [ImportVehicleStockCarDto] })
   cars_without_price!: ImportVehicleStockCarDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Payer, leasing and driver rows of these cars that end with the import.',
+  })
+  ended_parties?: number;
 }
 
 export class ImportDocumentTotalsAmountsDto {

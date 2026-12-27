@@ -152,6 +152,7 @@ describe('InventoryItemMutationsService', () => {
           quantity: 2,
           type: TransactionType.PURCHASE_RECEIPT,
           referenceId: 'manual-receipt',
+          valueSource: 'AVG',
         }),
       ],
       tx,

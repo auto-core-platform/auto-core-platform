@@ -11,6 +11,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import type { UpdateWorkshopInspectionDto } from './dto/update-workshop-inspection.dto.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
+import { assertTaskRecordOpen } from '../mechanic/mechanic-task-access.js';
 import { assertCheckInDraftForMutation } from './workshop-check-in-immutability.js';
 import { toWorkshopInspectionResponse } from './workshop-inspection.mapper.js';
 import type { WorkshopInspectionResponseDto } from './dto/workshop-inspection-response.dto.js';
@@ -18,6 +19,7 @@ import {
   assertWorkshopTaskExecutionRole,
   assertWorkshopTaskWriteRole,
 } from './workshop-task-scope.js';
+import { addMissingPickerlChecklist } from './workshop-pickerl-checklist.helpers.js';
 
 const taskInspectionInclude = {
   items: { orderBy: { createdAt: 'asc' as const } },
@@ -36,6 +38,12 @@ const orderInspectionInclude = {
     },
   },
 };
+
+/** Extra check inside the write transaction; the mechanic path refuses finished work (AUT-3203). */
+type InspectionWriteGuard = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+) => Promise<void>;
 
 @Injectable()
 export class WorkshopInspectionService {
@@ -96,6 +104,28 @@ export class WorkshopInspectionService {
     return this.applyTaskChecklistUpdate(orderId, taskId, dto, siteId);
   }
 
+  /** AUT-3204: the mechanic adds the missing checklist of a §57a task; a repeated call changes nothing. */
+  async addTaskChecklistForMechanic(
+    orderId: string,
+    taskId: string,
+    orderSiteId: string,
+  ) {
+    assertWorkshopTaskExecutionRole(
+      this.tenantContext,
+      'Adding task checklist',
+    );
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.prisma.$transaction((tx) =>
+      addMissingPickerlChecklist(tx, {
+        tenantId,
+        siteId: orderSiteId,
+        orderId,
+        taskId,
+      }),
+    );
+    return this.findTaskChecklist(orderId, taskId, orderSiteId);
+  }
+
   /** Mechanic execution path (`/api/mechanic/tasks/:taskId/checklist`): TECH is allowed here. */
   async updateTaskChecklistForMechanic(
     orderId: string,
@@ -107,7 +137,13 @@ export class WorkshopInspectionService {
       this.tenantContext,
       'Updating task checklist',
     );
-    return this.applyTaskChecklistUpdate(orderId, taskId, dto, orderSiteId);
+    return this.applyTaskChecklistUpdate(
+      orderId,
+      taskId,
+      dto,
+      orderSiteId,
+      (tx, tenantId) => assertTaskRecordOpen(tx, tenantId, taskId),
+    );
   }
 
   private async applyTaskChecklistUpdate(
@@ -115,6 +151,7 @@ export class WorkshopInspectionService {
     taskId: string,
     dto: UpdateWorkshopInspectionDto,
     siteId: string,
+    guard?: InspectionWriteGuard,
   ) {
     const inspection = await this.findTaskChecklist(orderId, taskId, siteId);
     await this.applyInspectionItemUpdates(
@@ -123,6 +160,8 @@ export class WorkshopInspectionService {
       inspection.id,
       dto,
       siteId,
+      this.prisma,
+      guard,
     );
     return this.findTaskChecklist(orderId, taskId, siteId);
   }
@@ -255,6 +294,7 @@ export class WorkshopInspectionService {
     dto: UpdateWorkshopInspectionDto,
     siteId: string,
     prisma: PrismaService | Prisma.TransactionClient = this.prisma,
+    guard?: InspectionWriteGuard,
   ) {
     const itemIds = dto.items.map((item) => item.id);
     if (new Set(itemIds).size !== itemIds.length) {
@@ -273,6 +313,7 @@ export class WorkshopInspectionService {
     }
 
     const runUpdates = async (tx: Prisma.TransactionClient) => {
+      await guard?.(tx, tenantId);
       const siteOrder = await tx.workshopOrder.findFirst({
         where: { id: orderId, tenant_id: tenantId, site_id: siteId },
         select: { id: true },
