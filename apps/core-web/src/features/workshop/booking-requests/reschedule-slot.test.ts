@@ -19,8 +19,8 @@ describe('withSlot', () => {
 })
 
 describe('requestDurationHours', () => {
-  it('formats the reserved length as typed hours', () => {
-    expect(requestDurationHours({ slotStartAt: slot.startAt, slotEndAt: slot.endAt })).toBe('1')
-    expect(requestDurationHours({ slotStartAt: '2026-12-11T09:00:00Z', slotEndAt: '2026-12-11T10:30:00Z' })).toBe('1,5')
+  it('formats the reserved work length as typed hours', () => {
+    expect(requestDurationHours({ workMinutes: 60 })).toBe('1')
+    expect(requestDurationHours({ workMinutes: 90 })).toBe('1,5')
   })
 })

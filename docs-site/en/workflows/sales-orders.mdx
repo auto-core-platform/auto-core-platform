@@ -13,7 +13,7 @@ Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, 
 
 ## Parts discount
 
-If the customer has a **Parts discount (%)**, every new stock line gets it and it stays editable per line. **Discount on all lines (%)** with **Apply** puts the same value on all lines. When you change the customer on a new order, **Adjust discounts?** asks you to **Adjust** or **Keep**. Stored orders do not change when the customer's discount changes. A matching rule of the parts price group applies instead of the customer discount.
+If the customer has a **Parts discount (%)**, every new stock line gets it and it stays editable per line. **Discount on all lines (%)** with **Apply** puts the same value on all lines. When you change the customer on a new order and that changes a price or discount, **Adjust discounts?** asks you to **Adjust** (the new customer’s prices and discounts) or **Keep**. Lines changed by hand keep their price; only the discount is adjusted. Stored orders do not change when the customer's discount changes. A matching rule of the parts price group applies instead of the customer discount. The parts discount also applies to new part lines on workshop orders and to accessories in vehicle sales. Changing the customer of a stored order keeps its prices and discounts.
 
 ## Walk-in sales
 
@@ -61,6 +61,10 @@ A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Sto
 Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
 The **Picked** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
+
+## Partial delivery
+
+When a part is missing, the **Parts missing** notice offers **Invoice in-stock only** as long as at least one part is in stock. After you confirm, the order keeps only the quantities in stock (plus labor and free-text lines) and gets an invoice draft for them. The rest moves to a confirmed **follow-up order** with the same price and discount. The two orders link to each other (**Partial delivery** card); supplier orders for the missing parts move with them. If the down payment exceeds what is in stock, the order is not split.
 
 ## Printing documents
 

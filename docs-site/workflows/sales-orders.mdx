@@ -13,7 +13,7 @@ Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLO
 
 ## Teilerabatt
 
-Hat der Kunde einen **Teilerabatt (%)**, steht er auf jeder neuen Lagerzeile und bleibt je Zeile änderbar. **Rabatt auf alle Zeilen (%)** mit **Übernehmen** setzt denselben Wert auf alle Zeilen. Wechseln Sie im neuen Auftrag den Kunden, fragt **Rabatte anpassen?** nach **Anpassen** oder **Behalten**. Gespeicherte Aufträge ändern sich nicht, wenn sich der Rabatt am Kunden ändert. Passt eine Regel der Teilepreisgruppe, gilt sie statt des Kundenrabatts.
+Hat der Kunde einen **Teilerabatt (%)**, steht er auf jeder neuen Lagerzeile und bleibt je Zeile änderbar. **Rabatt auf alle Zeilen (%)** mit **Übernehmen** setzt denselben Wert auf alle Zeilen. Wechseln Sie im neuen Auftrag den Kunden und ändern sich dadurch Preis oder Rabatt, fragt **Rabatte anpassen?** nach **Anpassen** (Preise und Rabatte des neuen Kunden) oder **Behalten**. Bei von Hand geänderten Zeilen bleibt der Preis, nur der Rabatt wird angepasst. Gespeicherte Aufträge ändern sich nicht, wenn sich der Rabatt am Kunden ändert. Passt eine Regel der Teilepreisgruppe, gilt sie statt des Kundenrabatts. Der Teilerabatt gilt auch für neue Teilezeilen in Werkstattaufträgen und für Zubehör beim Fahrzeugverkauf. Wird der Kunde eines gespeicherten Auftrags geändert, bleiben Preise und Rabatte.
 
 ## Verkauf an Laufkundschaft
 
@@ -61,6 +61,10 @@ Ein gesetztes [Fiskalsperrdatum](/settings/finance) blockiert rückdatierte Rech
 Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 
 Die Spalte **Kommissioniert** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
+
+## Teillieferung
+
+Fehlt ein Teil, bietet der Hinweis **Teile fehlen** **Nur Vorhandenes verrechnen** an, solange mindestens ein Teil lagernd ist. Nach der Bestätigung bleiben auf dem Auftrag nur die lagernden Mengen (samt Arbeit und freien Positionen) und es entsteht der Rechnungsentwurf dafür. Der Rest kommt mit gleichem Preis und Rabatt in einen bestätigten **Folgeauftrag**. Beide Aufträge verlinken aufeinander (Karte **Teillieferung**); offene Lieferantenbestellungen für fehlende Teile wandern mit. Ist die Anzahlung höher als der lagernde Teil, wird nicht geteilt.
 
 ## Belege drucken
 

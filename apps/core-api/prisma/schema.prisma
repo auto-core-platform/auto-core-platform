@@ -2161,6 +2161,8 @@ model Site {
   slot_minutes                   Int                                   @default(30)
   holiday_country_iso            String                                @default("AT")
   holiday_subdivision_code       String?
+  /// AUT-3436: YYYY-MM-DD of imported holidays the user removed; an import skips them.
+  holiday_dismissed_dates        String[]                              @default([])
   is_active                      Boolean                               @default(true)
   /// AUT-4345: the tenant's default site. At most one per tenant: partial unique index `sites_one_default_per_tenant` in migration SQL.
   is_default                     Boolean                               @default(false)
@@ -6387,12 +6389,18 @@ model SalesOrder {
   /// AUT-3333: carrier of an invoice without an order; hidden from order lists and documents.
   invoice_only Boolean @default(false)
 
+  /// AUT-3373: the order whose undelivered quantities this order carries.
+  follow_up_of_id String?
+  follow_up_of    SalesOrder?  @relation("SalesOrderFollowUp", fields: [tenant_id, follow_up_of_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  follow_ups      SalesOrder[] @relation("SalesOrderFollowUp")
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@index([tenant_id, bill_to_customer_id])
   @@index([tenant_id, site_id, createdAt, id])
+  @@index([tenant_id, follow_up_of_id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
   @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")
   @@map("sales_orders")

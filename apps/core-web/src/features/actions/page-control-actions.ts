@@ -16,6 +16,7 @@ import {
   RotateCcw,
   CalendarCheck,
   Percent,
+  UserRoundPen,
 } from 'lucide-react'
 
 import { can, canAny } from '@/access/access'
@@ -240,6 +241,19 @@ export function createSalesOrderDiscountAllAction(
     // The lines card also edits existing orders.
     (access) => canAny(access, ['sales.order.create', 'sales.order.update']),
     t('orders.discounts.allLabel'),
+  )
+}
+
+/** `salesOrder.changeCustomer`: opens the customer search of a stored order without an invoice. */
+export function createSalesOrderChangeCustomerAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.salesOrderChangeCustomer,
+    t('orders.detail.change'),
+    UserRoundPen,
+    (access) => can(access, 'sales.order.update'),
+    t('orders.detail.changeCustomer'),
   )
 }
 

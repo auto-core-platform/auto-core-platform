@@ -14,7 +14,7 @@ export function useSalesOrderRecipient(
   setSelectedCustomer: (customer: Customer | null) => void,
   preselectedCustomer: Customer | undefined,
 ) {
-  const { change: chooseCustomer, dialog: discountDialog } = useCustomerChangeDiscounts(form, selectedCustomer, (customer) => {
+  const { change: chooseCustomer, dialog: discountDialog, isAsking } = useCustomerChangeDiscounts(form, selectedCustomer, (customer) => {
     setSelectedCustomer(customer)
     hold.block.reset()
   })
@@ -28,5 +28,5 @@ export function useSalesOrderRecipient(
     }
   }, [preselectedCustomer, form, setSelectedCustomer])
 
-  return { chooseCustomer, discountDialog, walkIn, doneReason: hold.reason ?? walkIn.reason }
+  return { chooseCustomer, discountDialog, isAskingDiscounts: isAsking, walkIn, doneReason: hold.reason ?? walkIn.reason }
 }
