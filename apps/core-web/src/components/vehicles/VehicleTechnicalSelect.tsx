@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { FUEL_TYPES, VEHICLE_TYPES, isFuelType, isVehicleType } from './vehicle-technical'
 
 type Props = {
@@ -20,7 +21,7 @@ export function VehicleTechnicalSelect({ kind, value, onChange, ...props }: Prop
   return (
     <select
       {...props}
-      className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={`${mobileNativeSelectClass} min-h-11`}
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
