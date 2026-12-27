@@ -23,6 +23,12 @@ const versionOf = (order: { updatedAt?: string; items: unknown }): Version => ({
 const sentLines = (rows: SalesOrderPayload['items']): SalesOrderForm['items'] =>
   rows.map(({ id, ...row }) => ({ ...row, order_item_id: id }))
 
+/** Remembers the stored lines that the save about to be sent leaves out. */
+function noteDroppedLines(dropped: Set<string>, stored: SalesOrderForm['items'], sent: SalesOrderPayload['items']) {
+  const ids = new Set(sent.map((row) => row.id))
+  for (const { order_item_id: id } of stored) if (id && !ids.has(id)) dropped.add(id)
+}
+
 /** No response or a server error: the save may have been stored all the same. */
 function mayBeStored(error: unknown) {
   const status = getHttpErrorStatus(error)
@@ -51,6 +57,8 @@ export function useSyncedSalesOrderDraft(
   const versionRef = useRef<Version>(initial)
   /** Lines of saves without a readable answer since the last known version. */
   const unknownRef = useRef<SalesOrderForm['items'][]>([])
+  /** Stored lines a save was sent without: they may be gone on the server. */
+  const droppedRef = useRef(new Set<string>())
   /** Set while the merged form waits for the user; holds the rejection so later saves fail the same way. */
   const heldRef = useRef<{ error: unknown } | null>(null)
   const markSavedRef = useRef<(values: SalesOrderForm) => void>(() => undefined)
@@ -75,6 +83,7 @@ export function useSyncedSalesOrderDraft(
     (send: SalesOrderUpdate): SalesOrderUpdate => {
       const save = async (args: Parameters<SalesOrderUpdate>[0], mayRetry: boolean): ReturnType<SalesOrderUpdate> => {
         if (heldRef.current) throw heldRef.current.error
+        noteDroppedLines(droppedRef.current, versionRef.current.lines, args.data.items)
         try {
           const saved = await send({
             ...args,
@@ -133,5 +142,12 @@ export function useSyncedSalesOrderDraft(
     void flush()
   }
 
-  return { ...draft, conflict, saveOwnChanges }
+  /** True while the server still has this line under its id, so a restored row may keep it. */
+  const keepsLineId = useCallback(
+    (lineId: string) =>
+      !droppedRef.current.has(lineId) && versionRef.current.lines.some((line) => line.order_item_id === lineId),
+    [],
+  )
+
+  return { ...draft, conflict, saveOwnChanges, keepsLineId }
 }
