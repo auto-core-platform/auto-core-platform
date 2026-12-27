@@ -1,20 +1,11 @@
-import type { LegalEntityAccountingProfile } from '@prisma/client';
 import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../finance/revenue-group.mapper.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
-import { resolveAccountingAllocation } from '../finance/accounting-profile/accounting-profile.resolver.js';
 import {
-  buildRequiredSourceCategories,
-  loadCoreCategoryNeeds,
-  type CoreCategoryNeeds,
-} from '../finance/accounting-profile/accounting-profile-readiness.js';
-import {
-  FIXED_SOURCE_CATEGORY_KEYS,
-  normalizeAccountingTaxRate,
-  revenueGroupSourceCategoryKey,
-  type SourceCategoryDefinition,
-} from '../finance/accounting-profile/accounting-profile.types.js';
+  buildIssuanceCategories,
+  findUnmappedTaxRates,
+} from '../finance/accounting-profile/accounting-profile-issuance.js';
+import { loadCoreCategoryNeeds } from '../finance/accounting-profile/accounting-profile-readiness.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY } from '../sales/helpers/sales-order-update.helpers.js';
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
 
 /**
@@ -69,62 +60,6 @@ export const NEW_TENANT_SETUP_STEPS: Record<TenantSetupStepId, boolean> = {
   firstOrder: false,
   firstInvoice: false,
 };
-
-type RevenueGroupRow = {
-  id: number;
-  name: string;
-  tax_rate: { toString(): string };
-  account_number: string;
-};
-
-/**
- * Categories an invoice line can resolve to: every tax rate of the country for labor, manual lines
- * and the default revenue groups, plus each other revenue group at its own rate.
- */
-export function buildIssuanceCategories(
-  countryIso: 'AT' | 'DE',
-  revenueGroups: RevenueGroupRow[],
-  defaultRevenueGroupIds: readonly number[],
-  core: CoreCategoryNeeds,
-): SourceCategoryDefinition[] {
-  const anyRateKeys: string[] = [
-    FIXED_SOURCE_CATEGORY_KEYS.LABOR,
-    FIXED_SOURCE_CATEGORY_KEYS.MANUAL_LINE,
-    ...defaultRevenueGroupIds.map(revenueGroupSourceCategoryKey),
-  ];
-  const ownRate = buildRequiredSourceCategories(revenueGroups, core).filter(
-    (category) => !anyRateKeys.includes(category.key),
-  );
-  const everyRate = anyRateKeys.flatMap((key) =>
-    SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY[countryIso].map((rate) => ({
-      key,
-      label: key,
-      taxMode: 'STANDARD' as const,
-      taxRate: normalizeAccountingTaxRate(String(rate)),
-      suggestedRevenueAccount: null,
-    })),
-  );
-  return [...everyRate, ...ownRate];
-}
-
-/** Tax rates an invoice could carry that the profile cannot book, decided by the issuance resolver. */
-export function findUnmappedTaxRates(
-  profile: LegalEntityAccountingProfile | undefined,
-  countryIso: 'AT' | 'DE',
-  categories: SourceCategoryDefinition[],
-): string[] {
-  const unmapped = categories.filter(
-    (category) =>
-      !profile ||
-      !resolveAccountingAllocation(profile, countryIso, {
-        sourceCategoryKey: category.key,
-        sourceCategoryLabel: category.label,
-        taxMode: category.taxMode,
-        taxRate: category.taxRate,
-      }),
-  );
-  return [...new Set(unmapped.map((category) => category.taxRate))];
-}
 
 /** Sequential on purpose: the platform list reads several tenants at once from the shared pool. */
 async function readAccountingGaps(

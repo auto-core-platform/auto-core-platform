@@ -2173,6 +2173,10 @@
     "table": {
       "name": "Name",
       "country": "Country",
+      "invoiceDataMissing": "Invoice data missing",
+      "accountingMissing": "Accounting missing",
+      "accountingChecking": "Checking",
+      "accountingUnknown": "Not checked",
       "readyBadge": "Ready",
       "incompleteBadge_one": "Incomplete: {{count}} item missing",
       "incompleteBadge_other": "Incomplete: {{count}} items missing",
@@ -2355,6 +2359,11 @@
           "export": "Tax code export",
           "thirdCountryService": "Tax code third-country service"
         }
+      },
+      "unmappedRates": "No account for tax rate: {{rates}}",
+      "copy": {
+        "action": "Copy mappings from {{name}}",
+        "palette": "Copy mappings"
       },
       "mappings": {
         "title": "Source category mappings",

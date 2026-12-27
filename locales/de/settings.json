@@ -2173,6 +2173,10 @@
     "table": {
       "name": "Name",
       "country": "Land",
+      "invoiceDataMissing": "Rechnungsdaten fehlen",
+      "accountingMissing": "Buchhaltung fehlt",
+      "accountingChecking": "Wird geprüft",
+      "accountingUnknown": "Nicht geprüft",
       "readyBadge": "Bereit",
       "incompleteBadge_one": "Unvollständig: {{count}} Angabe fehlt",
       "incompleteBadge_other": "Unvollständig: {{count}} Angaben fehlen",
@@ -2355,6 +2359,11 @@
           "export": "Steuercode Ausfuhr",
           "thirdCountryService": "Steuercode Drittland-Leistung"
         }
+      },
+      "unmappedRates": "Konto fehlt für Steuersatz: {{rates}}",
+      "copy": {
+        "action": "Zuordnungen von {{name}} übernehmen",
+        "palette": "Zuordnungen übernehmen"
       },
       "mappings": {
         "title": "Zuordnungen der Quellkategorien",
