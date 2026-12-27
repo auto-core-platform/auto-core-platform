@@ -3,7 +3,7 @@ import * as React from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
+import { getSelectionPaletteSections } from '@/features/actions/selection-palette-store'
 import { accessForRole } from '@/access/test-access'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -23,6 +23,7 @@ vi.mock('@/api/inventory', () => ({
       brand: 'Demo brand',
       price: 12,
       cost_price: 5,
+      cost_summary: { average_unit_cost: '7.0000', valued_quantity: '2.000', stock_value: '14.00', last_purchase: null },
       status: 'OUT_OF_STOCK',
       quantity_available: 0,
       warehouse_location: null,
@@ -173,6 +174,11 @@ describe('InventoryLedgerPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('shows the purchase figures of the article in Artikelinfo (AUT-3145)', () => {
+    renderPage()
+    expect(screen.getByTestId('cost-summary')).toHaveTextContent('14,00')
+  })
+
   it('shows Receive, Adjust, and Edit for admins', () => {
     renderPage()
     expect(screen.getByRole('button', { name: deInventory.actions.receive })).toBeVisible()
@@ -188,9 +194,9 @@ describe('InventoryLedgerPage', () => {
 
   it('publishes Umlagern to Cmd+K for the open article and opens the dialog', () => {
     renderPage()
-    const section = getSelectionPaletteSection()
-    expect(section?.items.map((entry) => entry.label)).toEqual([deInventory.moveStock.action, deInventory.labels.print])
-    act(() => section?.items[0].onSelect())
+    const entries = () => getSelectionPaletteSections().flatMap((section) => section.items)
+    expect(entries().map((entry) => entry.label)).toEqual(expect.arrayContaining([deInventory.moveStock.action, deInventory.labels.print]))
+    act(() => entries().find((entry) => entry.label === deInventory.moveStock.action)?.onSelect())
     expect(screen.getByRole('dialog', { name: deInventory.moveStock.title })).toBeVisible()
   })
 
@@ -208,7 +214,8 @@ describe('InventoryLedgerPage', () => {
 
   it('AUT-3144: the Strg+K entry opens the label dialog', () => {
     renderPage()
-    act(() => getSelectionPaletteSection()?.items.at(-1)?.onSelect())
+    const entries = getSelectionPaletteSections().flatMap((section) => section.items)
+    act(() => entries.find((entry) => entry.label === deInventory.labels.print)?.onSelect())
     expect(screen.getByRole('dialog', { name: deInventory.labels.title })).toBeVisible()
   })
 

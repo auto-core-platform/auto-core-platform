@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import { type CashLimits, useSetCashLimits } from '@/api/cash-registers'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { DisabledReason } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -19,6 +20,7 @@ function LimitsForm({ siteId, limits, onSaved }: { siteId: string; limits: CashL
   const save = useSetCashLimits(siteId)
   const [expense, setExpense] = React.useState(() => amountToText(limits.smallExpense))
   const [difference, setDifference] = React.useState(() => amountToText(limits.countDifference))
+  const [privateOwner, setPrivateOwner] = React.useState(limits.privateOwner ?? false)
   const reasonId = React.useId()
   const smallExpense = readAmount(expense)
   const countDifference = readAmount(difference)
@@ -29,7 +31,7 @@ function LimitsForm({ siteId, limits, onSaved }: { siteId: string; limits: CashL
     event.preventDefault()
     if (!valid(smallExpense) || !valid(countDifference)) return
     try {
-      await save.mutateAsync({ smallExpense, countDifference })
+      await save.mutateAsync({ smallExpense, countDifference, privateOwner })
       toast.success(t('cashRegisters.limits.saved'))
       onSaved()
     } catch (error) {
@@ -46,6 +48,13 @@ function LimitsForm({ siteId, limits, onSaved }: { siteId: string; limits: CashL
       <div className="grid gap-2">
         <Label htmlFor="cash-limit-difference" className={REQUIRED_LABEL_CLASS}>{t('cashRegisters.limits.countDifference')}</Label>
         <MoneyInput id="cash-limit-difference" aria-required className="max-sm:min-h-11" value={difference} onValueChange={setDifference} />
+      </div>
+      <div className="flex items-center gap-1">
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <Checkbox checked={privateOwner} onCheckedChange={(value) => setPrivateOwner(value === true)} />
+          {t('cashRegisters.limits.privateOwner')}
+        </label>
+        <InfoHint label={t('cashRegisters.limits.privateOwner')}>{t('cashRegisters.limits.privateOwnerHint')}</InfoHint>
       </div>
       <DialogFooter>
         <div className="flex flex-col items-end gap-1 max-sm:items-stretch">

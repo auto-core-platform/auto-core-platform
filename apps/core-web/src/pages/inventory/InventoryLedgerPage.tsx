@@ -13,6 +13,8 @@ import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInven
 import { InventoryOtherSitesCard } from '@/components/inventory/InventoryOtherSitesCard'
 import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
+import { InventoryCostSummaryFields } from '@/components/inventory/InventoryCostSummaryFields'
+import { InventoryLifecycleActions } from '@/components/inventory/InventoryLifecycleActions'
 import { resolveInventoryListReturn } from '@/features/inventory/inventory-list-return'
 import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 import { Button } from '@/components/ui/button'
@@ -130,6 +132,7 @@ function InventoryItemInfoColumn({
           variant="expanded"
           className="h-full flex flex-col"
           contentClassName="flex-1"
+          costInfo={<InventoryCostSummaryFields item={item} />}
         />
       </motion.div>
     )
@@ -293,6 +296,14 @@ function InventoryLocationCards({
   )
 }
 
+function ArticleLifecycleRow({ canManage, item, listPath }: { canManage: boolean; item: LedgerItem | null; listPath: string }) {
+  return canManage && item ? <InventoryLifecycleActions item={item} listPath={listPath} /> : null
+}
+
+function ArticleLabelDialog({ item, request, onClose }: { item: LedgerItem | null; request: PartLabelRequest | null; onClose: () => void }) {
+  return item && request ? <PartLabelDialog item={item} request={request} onClose={onClose} /> : null
+}
+
 export default function InventoryLedgerPage() {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -347,6 +358,8 @@ export default function InventoryLedgerPage() {
         />
       </motion.div>
 
+      <ArticleLifecycleRow canManage={canManage} item={item} listPath={listReturnTo} />
+
       <InventoryLocationCards
         item={item}
         canMove={canMove}
@@ -397,7 +410,7 @@ export default function InventoryLedgerPage() {
         onEditOpenChange={setEditOpen}
         onPrintLabel={label.open}
       />
-      {item && label.request ? <PartLabelDialog item={item} request={label.request} onClose={label.close} /> : null}
+      <ArticleLabelDialog item={item} request={label.request} onClose={label.close} />
     </div>
   )
 }

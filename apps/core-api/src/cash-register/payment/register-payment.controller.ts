@@ -60,6 +60,16 @@ export class RegisterPaymentController {
     return this.payments.listForInvoice(siteId, invoiceId);
   }
 
+  @Get(':movementId')
+  @ApiOperation({ summary: 'One register entry, for its receipt' })
+  @ApiOkResponse({ type: RegisterPaymentDto })
+  one(
+    @Param('siteId') siteId: string,
+    @Param('movementId') movementId: string,
+  ) {
+    return this.payments.one(siteId, movementId);
+  }
+
   @Post('registers/:registerId')
   @ApiOperation({ summary: 'Start a payment (TSE recording starts)' })
   @ApiOkResponse({ type: RegisterPaymentOpenedDto })

@@ -320,6 +320,7 @@
       "description": "You don't have access to office tools from a mechanic account.",
       "backToQueue": "Go to mechanic queue"
     },
+    "siteName": "Site: {{name}}",
     "queue": {
       "notifications": "Notifications",
       "title": "My Queue",
@@ -366,6 +367,17 @@
         "readyIn": "Ready in {{code}}",
         "open_one": "{{count}} part open",
         "open_other": "{{count}} parts open"
+      },
+      "emptyDescriptionPlanned": "Planned orders are listed below.",
+      "planned": {
+        "title": "Planned",
+        "empty": "Nothing planned.",
+        "carMissing": "Car not here yet"
+      },
+      "done": {
+        "title": "Done today",
+        "empty": "Nothing done yet.",
+        "booked": "{{time}} h"
       }
     },
     "taskDetail": {
@@ -375,6 +387,7 @@
       "backToQueue": "Back to Queue",
       "saveState": {
         "saving": "Saving…",
+        "waiting": "Waiting for connection",
         "saved": "Saved ✓",
         "error": "Error — not saved",
         "failed": "Note could not be saved.",
@@ -467,6 +480,8 @@
         "title": "Media",
         "photoFinding": "Photo finding",
         "uploading": "Uploading…",
+        "waiting_one": "{{count}} file waiting for connection",
+        "waiting_other": "{{count}} files waiting for connection",
         "upload": "Upload Photo / Video",
         "uploaded": "Uploaded ✓",
         "failed": "Upload failed — please retry",
@@ -507,6 +522,11 @@
         "draftLabel": "Voice-note draft",
         "discardDraft": "Discard Draft",
         "acceptDraft": "Accept Draft"
+      },
+      "lastPause": {
+        "pausedBy": "Paused by {{name}}, {{time}} – {{reason}}",
+        "paused": "Paused {{time}} – {{reason}}",
+        "handedOver": "Last worked by {{name}}, {{time}}"
       },
       "pause": {
         "title": "Pause Task",
@@ -611,7 +631,7 @@
         "defectLine": "Defect: {{label}} – {{note}}",
         "sendReport": "Send finding to advisor",
         "skipReport": "Complete without report",
-        "uploading": "Photo is still uploading",
+        "uploading": "Photo not uploaded yet",
         "unsent": {
           "line": "Not sent: {{items}}",
           "files_one": "{{count}} file",

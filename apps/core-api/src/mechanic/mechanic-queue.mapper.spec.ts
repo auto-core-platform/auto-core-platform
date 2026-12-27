@@ -10,6 +10,7 @@ import {
   ACTIVE_OR_BLOCKED_STATUSES,
   buildScheduledDateFilter,
   mapToMechanicQueueItem,
+  putActiveSiteFirst,
   mapToMechanicTaskDetail,
   type RawQueueTaskRecord,
   type RawTaskDetailRecord,
@@ -89,6 +90,7 @@ describe('mechanic-queue.mapper', () => {
       taskStatus: WorkshopTaskStatus.NOT_STARTED,
       orderId: 'order-1',
       orderNumber: 'WO-101',
+      siteName: null,
       reportedComplaint: 'Squeaking sound',
       vehicle: {
         id: 'v-1',
@@ -204,6 +206,7 @@ describe('mechanic-queue.mapper', () => {
       mechanicNotes: 'Done oil filter replacement',
       orderId: 'order-1',
       orderNumber: 'WO-102',
+      siteName: null,
       reportedComplaint: 'Routine maintenance',
       odometer: 45000,
       priority: null,
@@ -570,5 +573,107 @@ describe('mechanic-queue.mapper', () => {
       );
       expect(detail.priority).toBe('HIGH');
     });
+  });
+});
+
+describe('putActiveSiteFirst (AUT-3193)', () => {
+  const item = (taskId: string, orderId: string, running = false) =>
+    ({
+      taskId,
+      orderId,
+      hasOpenLaborEntry: running,
+    }) as Parameters<typeof putActiveSiteFirst>[0][number];
+
+  it('keeps running tasks on top, then the active site, each in the given order', () => {
+    const sorted = putActiveSiteFirst(
+      [
+        item('running-other', 'o1', true),
+        item('other-1', 'o2'),
+        item('active-1', 'o3'),
+        item('other-2', 'o2'),
+        item('active-2', 'o4'),
+      ],
+      new Set(['o3', 'o4']),
+    );
+
+    expect(sorted.map((i) => i.taskId)).toEqual([
+      'running-other',
+      'active-1',
+      'active-2',
+      'other-1',
+      'other-2',
+    ]);
+  });
+});
+
+describe('appointment day of a task (AUT-3194)', () => {
+  const task = (
+    taskId: string,
+    orderId: string,
+    sequence: number,
+    start: string | null,
+    stored: string | null,
+    timezone = 'Europe/Vienna',
+  ): RawQueueTaskRecord => ({
+    id: taskId,
+    title: taskId,
+    status: WorkshopTaskStatus.NOT_STARTED,
+    sequence,
+    scheduled_date: stored ? new Date(`${stored}T00:00:00.000Z`) : null,
+    updatedAt: new Date('2026-12-01T08:00:00.000Z'),
+    workshop_order: {
+      id: orderId,
+      order_number: orderId,
+      reported_issue: null,
+      scheduled_start_at: start ? new Date(start) : null,
+      site: { timezone },
+      vehicle: {
+        id: 'v',
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        plate: null,
+      },
+    },
+    bay: null,
+    line_items: [],
+  });
+  const days = (records: RawQueueTaskRecord[]) =>
+    records.map((r) => mapToMechanicQueueItem(r).scheduledDate);
+
+  it('gives every task of a moved order the new day, also already diverged data', () => {
+    const moved = '2026-12-24T09:00:00.000Z';
+    expect(
+      days([
+        task('a1', 'A', 1, moved, '2026-12-22'),
+        task('a2', 'A', 2, moved, null),
+      ]),
+    ).toEqual(['2026-12-24', '2026-12-24']);
+  });
+
+  it('takes the day in the site time zone', () => {
+    const lateEvening = '2026-12-23T23:30:00.000Z';
+    expect(
+      days([
+        task('a', 'A', 1, lateEvening, null),
+        task('b', 'B', 1, lateEvening, null, 'Europe/London'),
+      ]),
+    ).toEqual(['2026-12-24', '2026-12-23']);
+  });
+
+  it('shows no date once the order has no appointment', () => {
+    expect(days([task('a', 'A', 1, null, '2026-12-22')])).toEqual([null]);
+  });
+
+  it('sorts by the new appointment, not by the stored task date', () => {
+    const items = [
+      task('a1', 'A', 1, '2026-12-24T09:00:00.000Z', '2026-12-22'),
+      task('b1', 'B', 1, '2026-12-23T09:00:00.000Z', '2026-12-23'),
+    ].map(mapToMechanicQueueItem);
+
+    expect(sortMechanicQueueItems(items).map((i) => i.taskId)).toEqual([
+      'b1',
+      'a1',
+    ]);
   });
 });

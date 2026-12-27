@@ -5,6 +5,7 @@ import {
   StockAdjustmentValueSource,
   TransactionType,
 } from '@prisma/client';
+import { InventoryCostSummaryDto } from './inventory-cost-summary.dto.js';
 
 export class AvailabilityCheckResultDto {
   @ApiProperty()
@@ -58,6 +59,9 @@ export class SkuLookupResultDto {
 
   @ApiProperty({ type: String, nullable: true })
   itemId!: string | null;
+
+  @ApiProperty({ description: 'The part with this number is deactivated' })
+  inactive!: boolean;
 
   @ApiProperty({ type: [SimilarSkuItemDto] })
   similar!: SimilarSkuItemDto[];
@@ -124,6 +128,19 @@ export class InventoryOnOrderSourceDto {
 export class InventoryItemResponseDto {
   @ApiProperty()
   id!: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Deactivated part',
+  })
+  inactive?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Deactivated part with stock left at any site: sellable, "Auslaufteil"',
+  })
+  discontinued?: boolean;
 
   @ApiProperty()
   sku!: string;
@@ -249,6 +266,14 @@ export class InventoryItemDetailResponseDto extends InventoryItemResponseDto {
       'True once stock, reservations, open orders or movements exist: the unit can no longer change (AUT-2554).',
   })
   unit_locked!: boolean;
+
+  @ApiProperty({
+    type: InventoryCostSummaryDto,
+    required: false,
+    description:
+      'Purchase figures of the active legal entity; only with vehicle_stock.cost.read',
+  })
+  cost_summary?: InventoryCostSummaryDto;
 }
 
 export class InventoryTransactionItemDto {

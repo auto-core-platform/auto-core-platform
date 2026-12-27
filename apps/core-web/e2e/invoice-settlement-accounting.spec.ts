@@ -110,6 +110,13 @@ async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', p
     creditNotes: [],
   })
 
+  // AUT-4490: what the payout dialog asks for: how the credit can be paid out.
+  await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-payout-options`, {
+    register: 'NOT_AVAILABLE',
+    registers: [],
+    paidBy: [],
+  })
+
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
   await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0004' })).toBeVisible()
   return { errors, settlementRequests }
@@ -557,6 +564,8 @@ async function mockCreditApi(page: Page, after: { invoiceCredit?: string; bankPa
   return posts
 }
 
+const PAYOUT_WAY = 'Wie ausgezahlt?'
+
 test.describe('Customer credit payout and offset (AUT-2945)', () => {
   for (const width of WIDTHS) {
     test(`WHEN ACCOUNTING pays out the credit at ${width}px THEN the dialog is prefilled, needs a reference and the card lists "Auszahlung Guthaben"`, async ({ page }, testInfo) => {
@@ -572,6 +581,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
       await testInfo.attach(`aut-2945-payout-dialog-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await dialog.getByLabel('Referenz', { exact: true }).fill('Rückzahlung 12/2026')
+      await dialog.getByLabel(PAYOUT_WAY).selectOption('BANK_TRANSFER')
       await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
       await dialog.getByRole('button', { name: 'Auszahlen' }).click()
 
@@ -581,7 +591,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
       await expect(page.getByRole('button', { name: 'Auszahlung erfassen' })).toHaveCount(0)
       expect(posts).toHaveLength(1)
       expect(posts[0].url).toContain('/credit-payouts')
-      expect(posts[0].body).toMatchObject({ amount: '140.00', reference: 'Rückzahlung 12/2026' })
+      expect(posts[0].body).toMatchObject({ amount: '140.00', reference: 'Rückzahlung 12/2026', payoutWay: 'BANK_TRANSFER' })
       await testInfo.attach(`aut-2945-payout-recorded-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
       expect(errors, 'console errors and failed API responses').toEqual([])
     })
@@ -606,6 +616,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
     await page.getByRole('button', { name: 'Auszahlung erfassen' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Referenz', { exact: true }).fill('Rückzahlung')
+    await dialog.getByLabel(PAYOUT_WAY).selectOption('BANK_TRANSFER')
     await dialog.getByRole('button', { name: 'Auszahlen' }).click()
     await expect(page.getByText('Für diese Rechnung gibt es kein Guthaben.').first()).toBeVisible()
     await expect(dialog).toBeVisible()

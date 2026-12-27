@@ -101,4 +101,29 @@ test.describe('Mechanic pause reason (AUT-1501)', () => {
     await expect(dialog.getByTestId('disabled-reason')).toBeVisible()
     await testInfo.attach('aut-2710-pause-dialog-other-locked-reason-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test('WHEN a colleague takes over THEN card and task show the pause reason without overflow (AUT-3200)', async ({ page }, testInfo) => {
+    const lastPause = {
+      reason: 'OTHER',
+      note: 'Schicht zu Ende, rechte Seite fehlt noch, Bremssattel hinten noch kontrollieren',
+      pausedAt: '2026-08-27T14:02:00.000Z',
+      predecessorName: 'Lukas Hofer',
+    }
+    const paused = { taskStatus: 'PAUSED', hasOpenLaborEntry: false, lastPause }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [{ ...queueItem, ...paused }] })))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}`), (route) =>
+      route.fulfill(json({ ...taskDetail, ...paused, laborMinutesTotal: 90 })),
+    )
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, '').navigate('/mechanic/queue')
+    const cardReason = page.getByTestId('mechanic-queue-card-pause-reason')
+    await expect(cardReason).toHaveText(lastPause.note)
+    expect(await cardReason.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    await page.getByRole('link', { name: /Demo task/ }).click()
+    const line = page.getByTestId('task-last-pause')
+    await expect(line).toContainText('Pausiert von Lukas Hofer')
+    await expect(line).toContainText(lastPause.note)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await testInfo.attach('aut-3200-task-handover-pause-reason-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })

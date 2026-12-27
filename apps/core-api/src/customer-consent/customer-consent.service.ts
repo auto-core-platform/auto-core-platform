@@ -50,6 +50,11 @@ import {
   ALL_CONSENT_PURPOSES,
   MARKETING_CONSENT_PURPOSES,
 } from './customer-consent.purposes.js';
+import {
+  eventsForPresentContact,
+  isForPresentContact,
+  type PresentContact,
+} from './consent-contact.js';
 import type { PhoneContactState } from './phone-call-permission.js';
 import { consentProofRetainUntil } from './customer-consent-retention.helpers.js';
 import { stampProofChainRetainUntil } from './customer-consent-retention.helpers.js';
@@ -99,12 +104,15 @@ export class CustomerConsentService {
         contact_email_ok: true,
         legacy_restricted_at: true,
         custom_fields: true,
+        email: true,
+        phone: true,
       },
     });
     const events = await this.loadLedgerSlices(
       tenantId,
       customerId,
       controllerId,
+      presentContactOf(customer),
     );
 
     const preferences = ALL_CONSENT_PURPOSES.flatMap((purpose) =>
@@ -638,12 +646,15 @@ export class CustomerConsentService {
         contact_email_ok: true,
         legacy_restricted_at: true,
         custom_fields: true,
+        email: true,
+        phone: true,
       },
     });
     const events = await this.loadLedgerSlices(
       tenantId,
       customerId,
       controllerId,
+      presentContactOf(customer),
     );
     return canContact({
       purpose,
@@ -662,6 +673,7 @@ export class CustomerConsentService {
     tenantId: string,
     customerId: string,
     controllerId: string,
+    present: PresentContact,
   ): Promise<LedgerEventSlice[]> {
     const rows = await this.prisma.customerConsent.findMany({
       where: {
@@ -680,9 +692,10 @@ export class CustomerConsentService {
         evidence: true,
         source: true,
         signature_request_id: true,
+        contact_point: { select: { encrypted_address: true } },
       },
     });
-    return rows.map((row) => ({
+    return eventsForPresentContact(rows, present).map((row) => ({
       purpose: row.purpose,
       channel: row.channel,
       status: row.status,
@@ -878,21 +891,60 @@ export class CustomerConsentService {
 
   /**
    * Batch-checks whether each customer has active PHONE consent for PICKERL_REMINDER or SERVICE_REMINDER
-   * across any active controller legal entity of the tenant.
+   * with the company of `siteId`, the site that calls.
    */
   async loadPhonePickerlConsentByCustomerIds(
     tenantId: string,
     customerIds: string[],
+    siteId: string | null,
   ): Promise<Map<string, boolean>> {
     const states = await this.loadPhoneContactStateByCustomerIds(
       tenantId,
       customerIds,
+      siteId,
     );
     return new Map(
       [...states].map(([customerId, state]) => [
         customerId,
         state === 'GRANTED',
       ]),
+    );
+  }
+
+  /**
+   * The same check for a list whose rows belong to different sites (AUT-4700): each row is judged for the company
+   * of its own site. Answers in the order of the rows; a row without customer is not allowed.
+   */
+  async loadPhoneConsentBySite(
+    tenantId: string,
+    rows: Array<{ customerId: string | null; siteId: string | null }>,
+  ): Promise<boolean[]> {
+    const customersBySite = new Map<string | null, string[]>();
+    for (const { customerId, siteId } of rows) {
+      if (!customerId) continue;
+      customersBySite.set(siteId, [
+        ...(customersBySite.get(siteId) ?? []),
+        customerId,
+      ]);
+    }
+    const bySite = new Map(
+      await Promise.all(
+        [...customersBySite].map(
+          async ([siteId, ids]) =>
+            [
+              siteId,
+              await this.loadPhonePickerlConsentByCustomerIds(
+                tenantId,
+                ids,
+                siteId,
+              ),
+            ] as const,
+        ),
+      ),
+    );
+    return rows.map(
+      ({ customerId, siteId }) =>
+        bySite.get(siteId)?.get(customerId ?? '') ?? false,
     );
   }
 
@@ -904,6 +956,7 @@ export class CustomerConsentService {
   async loadPhoneContactStateByCustomerIds(
     tenantId: string,
     customerIds: string[],
+    siteId: string | null,
   ): Promise<Map<string, PhoneContactState>> {
     const uniqueIds = [...new Set(customerIds)];
     const result = new Map<string, PhoneContactState>();
@@ -915,7 +968,11 @@ export class CustomerConsentService {
       where: { tenant_id: tenantId, is_active: true },
       select: { id: true },
     });
-    const controllerIds = activeControllers.map((c) => c.id);
+    const { controllerIds, companyKnown } = await this.callingControllers(
+      tenantId,
+      activeControllers.map((c) => c.id),
+      siteId,
+    );
     if (controllerIds.length === 0) {
       for (const customerId of uniqueIds) {
         result.set(customerId, 'UNKNOWN');
@@ -926,7 +983,12 @@ export class CustomerConsentService {
     const [customers, states, consents] = await Promise.all([
       this.prisma.customer.findMany({
         where: { tenant_id: tenantId, id: { in: uniqueIds } },
-        select: { id: true, legacy_restricted_at: true, custom_fields: true },
+        select: {
+          id: true,
+          legacy_restricted_at: true,
+          custom_fields: true,
+          phone: true,
+        },
       }),
       this.prisma.customerCommunicationState.findMany({
         where: {
@@ -959,6 +1021,7 @@ export class CustomerConsentService {
           text_version: true,
           text_snapshot: true,
           evidence: true,
+          contact_point: { select: { encrypted_address: true } },
         },
       }),
     ]);
@@ -970,10 +1033,16 @@ export class CustomerConsentService {
           (state) => `${state.customer_id}:${state.controller_legal_entity_id}`,
         ),
     );
-    const eventsByCustomerController =
-      indexEventsByCustomerAndController(consents);
-
     const customerById = new Map(customers.map((c) => [c.id, c]));
+    const eventsByCustomerController = indexEventsByCustomerAndController(
+      consents.filter(
+        (event) =>
+          eventsForPresentContact([event], {
+            email: null,
+            phone: customerById.get(event.customer_id)?.phone ?? null,
+          }).length > 0,
+      ),
+    );
 
     for (const customerId of uniqueIds) {
       const customer = customerById.get(customerId);
@@ -981,17 +1050,36 @@ export class CustomerConsentService {
         result.set(customerId, 'BLOCKED');
         continue;
       }
+      const state = phoneContactStateOnControllers(
+        customerId,
+        eventsByCustomerController.get(customerId),
+        restrictedByCustomerController,
+      );
+      // Without a calling company no grant counts.
       result.set(
         customerId,
-        phoneContactStateOnControllers(
-          customerId,
-          eventsByCustomerController.get(customerId),
-          restrictedByCustomerController,
-        ),
+        state === 'GRANTED' && !companyKnown ? 'UNKNOWN' : state,
       );
     }
 
     return result;
+  }
+
+  /** The company of the calling site; a tenant with one company needs no site. */
+  private async callingControllers(
+    tenantId: string,
+    activeIds: string[],
+    siteId: string | null,
+  ): Promise<{ controllerIds: string[]; companyKnown: boolean }> {
+    const siteEntityId = await findSiteLegalEntityId(
+      this.prisma,
+      tenantId,
+      siteId,
+    );
+    if (siteEntityId) {
+      return { controllerIds: [siteEntityId], companyKnown: true };
+    }
+    return { controllerIds: activeIds, companyKnown: activeIds.length === 1 };
   }
 
   /**
@@ -1075,7 +1163,10 @@ export class CustomerConsentService {
   }): Promise<void> {
     const { tenantId, customerId, tx } = params;
     const wording = readGrantWording(params);
-    await this.assertPhoneGrantAllowed(tx, { tenantId, customerId });
+    const customer = await this.assertPhoneGrantAllowed(tx, {
+      tenantId,
+      customerId,
+    });
     const controllerId = await resolveGrantControllerId(tx, {
       tenantId,
       firebaseUid: params.actorUserId ?? null,
@@ -1087,6 +1178,12 @@ export class CustomerConsentService {
       customerId,
     });
 
+    const contactPoint = await this.resolveContactPoint(
+      tx,
+      tenantId,
+      customer,
+      'PHONE',
+    );
     let changed = false;
     for (const purpose of PHONE_PICKERL_PURPOSES) {
       const grantedNow = await this.grantPhonePurpose(tx, {
@@ -1096,6 +1193,8 @@ export class CustomerConsentService {
         purpose,
         actorMemberId: params.actorMemberId,
         actorUserId: params.actorUserId ?? null,
+        contactPointId: contactPoint?.id ?? null,
+        phone: customer.phone,
         ...wording,
       });
       changed = changed || grantedNow;
@@ -1139,6 +1238,8 @@ export class CustomerConsentService {
       purpose: CustomerConsentPurpose;
       actorMemberId: string | null;
       actorUserId: string | null;
+      contactPointId: string | null;
+      phone: string | null;
       textVersion: string;
       textSnapshot: string;
       textLanguage: string | null;
@@ -1153,9 +1254,17 @@ export class CustomerConsentService {
         purpose: p.purpose,
       },
       orderBy: { sequence: 'desc' },
-      select: { sequence: true, status: true },
+      select: {
+        sequence: true,
+        status: true,
+        channel: true,
+        contact_point: { select: { encrypted_address: true } },
+      },
     });
-    if (last?.status === 'GRANTED') {
+    if (
+      last?.status === 'GRANTED' &&
+      isForPresentContact(last, { email: null, phone: p.phone })
+    ) {
       return false;
     }
     const created = await tx.customerConsent.create({
@@ -1164,6 +1273,7 @@ export class CustomerConsentService {
         tenant_id: p.tenantId,
         controller_legal_entity_id: p.controllerId,
         customer_id: p.customerId,
+        contact_point_id: p.contactPointId,
         channel: 'PHONE',
         purpose: p.purpose,
         status: 'GRANTED',
@@ -1196,10 +1306,9 @@ export class CustomerConsentService {
   private async assertPhoneGrantAllowed(
     tx: Prisma.TransactionClient,
     params: { tenantId: string; customerId: string },
-  ): Promise<void> {
+  ): Promise<Customer> {
     const customer = await tx.customer.findFirst({
       where: { tenant_id: params.tenantId, id: params.customerId },
-      select: { legacy_restricted_at: true, custom_fields: true },
     });
     if (!customer) {
       throw new NotFoundException('Customer not found.');
@@ -1207,6 +1316,7 @@ export class CustomerConsentService {
     if (isMarketingContactBlocked(customer)) {
       throwPhoneConsentBlocked();
     }
+    return customer;
   }
 
   private async revokePhonePickerlConsentsForController(params: {
@@ -1374,6 +1484,12 @@ const PHONE_REMINDER_PURPOSES = [
   'SERVICE_REMINDER',
 ] as const;
 
+function presentContactOf(
+  customer: { email?: string | null; phone?: string | null } | null,
+): PresentContact {
+  return { email: customer?.email ?? null, phone: customer?.phone ?? null };
+}
+
 /** A grant on any unrestricted controller wins; otherwise a revoked ledger or a restriction blocks; no entry is unknown. */
 function phoneContactStateOnControllers(
   customerId: string,
@@ -1497,7 +1613,7 @@ async function resolveGrantControllerId(
 }
 
 async function findSiteLegalEntityId(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, 'site'>,
   tenantId: string,
   siteId: string | null,
 ): Promise<string | null> {

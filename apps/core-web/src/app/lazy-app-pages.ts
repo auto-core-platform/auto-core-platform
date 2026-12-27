@@ -43,6 +43,9 @@ export const DunningPage = lazyWithRetry(() => import('@/pages/finance/DunningPa
 export const RecapitulativeStatementPage = lazyWithRetry(() =>
   import('@/pages/finance/finance-report-pages').then((pages) => ({ default: pages.RecapitulativeStatementPage })),
 )
+export const CashBookPage = lazyWithRetry(() =>
+  import('@/pages/finance/finance-report-pages').then((pages) => ({ default: pages.CashBookPage })),
+)
 export const PaymentJournalPage = lazyWithRetry(() =>
   import('@/pages/finance/finance-report-pages').then((pages) => ({ default: pages.PaymentJournalPage })),
 )

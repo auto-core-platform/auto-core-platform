@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useInfiniteQuery, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryOtherSiteStock, InventoryResponse, InventorySiteItemStock, InventoryStockByLocation, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
+import type { components } from './generated/openapi'
 import { fetchWithAuth } from './client'
 import { useCursorList } from './cursor-list'
 import { isCursorListApiError, throwCursorListApiError } from './cursor-list-api-error'
@@ -31,9 +32,13 @@ export type InventoryItemDetail = InventoryItem & {
     unit_locked?: boolean
     ean?: string | null
     oem_numbers?: string[]
+    /** Absent without `vehicle_stock.cost.read`. */
+    cost_summary?: InventoryCostSummary
 }
 
-type InventoryCursorFilters = { search?: string; location?: string; brand?: string }
+export type InventoryCostSummary = components['schemas']['InventoryCostSummaryDto']
+
+type InventoryCursorFilters = { search?: string; location?: string; brand?: string; includeInactive?: 'true' }
 type InventoryCursorParams = InventoryCursorFilters & { sortField?: string; sortDirection?: 'asc' | 'desc' }
 
 /** Sorts the API whitelists for cursor paging (ADR-0035); any other sort stays on offset paging. */
@@ -45,7 +50,7 @@ export function isInventoryCursorSort(sortField?: string): boolean {
 
 export const inventoryKeys = {
     all: ['inventory'] as const,
-    list: (params: { page?: number; pageSize?: number; search?: string; brand?: string; vendorId?: string; notVendorId?: string; location?: string; sortField?: string; sortDirection?: 'asc' | 'desc' }) => [...inventoryKeys.all, 'list', params] as const,
+    list: (params: { page?: number; pageSize?: number; search?: string; brand?: string; vendorId?: string; notVendorId?: string; location?: string; includeInactive?: 'true'; sortField?: string; sortDirection?: 'asc' | 'desc' }) => [...inventoryKeys.all, 'list', params] as const,
     cursorList: (params: InventoryCursorParams) => [...inventoryKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InventoryCursorFilters) => [...inventoryKeys.all, 'capped-count', filters] as const,
     detail: (itemId: string) => [...inventoryKeys.all, 'detail', itemId] as const,
@@ -53,6 +58,7 @@ export const inventoryKeys = {
     stockByLocation: (itemId: string) => [...inventoryKeys.all, 'stock-by-location', itemId] as const,
     otherSites: (itemId: string) => [...inventoryKeys.all, 'stock-other-sites', itemId] as const,
     stockAtSite: (siteId: string, itemIds: string[]) => [...inventoryKeys.all, 'stock-at-site', siteId, itemIds] as const,
+    lifecycle: (itemId: string) => [...inventoryKeys.all, 'lifecycle', itemId] as const,
     history: (itemId: string) => [...inventoryKeys.all, 'history', itemId] as const,
     adjustmentValuation: (itemId: string, locationId: string) => [...inventoryKeys.all, 'adjustment-valuation', itemId, locationId] as const,
     sku: (sku?: string, itemId?: string) => [...inventoryKeys.all, 'sku', sku ?? '', itemId ?? ''] as const,
@@ -98,6 +104,8 @@ export function useInventory(
         /** Only parts of brands this vendor does not support. */
         notVendorId?: string
         location?: string
+        /** Also deactivated parts without stock. */
+        includeInactive?: 'true'
         sortField?: string
         sortDirection?: 'asc' | 'desc'
     } = {},
@@ -120,6 +128,7 @@ export function useInventory(
                 vendorId: params.vendorId,
                 notVendorId: params.notVendorId,
                 location: params.location,
+                includeInactive: params.includeInactive,
                 sortField: params.sortField,
                 sortDirection: params.sortDirection,
             }
@@ -143,13 +152,14 @@ function inventoryCursorEpisodeKey(params: InventoryCursorParams) {
         search: params.search ?? '',
         location: params.location ?? '',
         brand: params.brand ?? '',
+        includeInactive: params.includeInactive ?? '',
         sortField: params.sortField ?? '',
         sortDirection: params.sortDirection ?? '',
     })
 }
 
 export function useInventoryCursorList(params: InventoryCursorParams, enabled: boolean) {
-    const filters = { search: params.search, location: params.location, brand: params.brand }
+    const filters = { search: params.search, location: params.location, brand: params.brand, includeInactive: params.includeInactive }
     return useCursorList<InventoryItem>({
         enabled,
         path: '/api/inventory',
@@ -328,6 +338,7 @@ async function syncInventoryListRow(queryClient: QueryClient, itemId: string, { 
         const detail = await queryClient.fetchQuery({ ...inventoryItemDetailQueryOptions(itemId), staleTime: 0 })
         const row: Record<string, unknown> = { ...detail }
         delete row.cost_price
+        delete row.cost_summary
         for (const query of listQueries()) {
             if (!findRecordInCache(query.state.data, itemId)) continue
             queryClient.setQueryData(query.queryKey, patchRecordInCache(query.state.data, itemId, row))
@@ -542,11 +553,11 @@ export type CreateInventoryItemInput = {
 /** A part whose number differs from the looked-up one only in separators (AUT-3130). */
 export type SimilarSkuItem = { itemId: string; sku: string; brandId: number | null; unit: string; quantityAvailable: number }
 
-export async function lookupInventorySku(sku: string): Promise<{ itemId: string | null; similar: SimilarSkuItem[] }> {
+export async function lookupInventorySku(sku: string): Promise<{ itemId: string | null; inactive?: boolean; similar: SimilarSkuItem[] }> {
     const response = await fetchWithAuth(`/api/inventory/sku-lookup/${encodeURIComponent(sku)}`)
     if (!response.ok) throw await parseApiError(response, 'Failed to check SKU')
-    const result = (await response.json()) as { exists: boolean; itemId: string | null; similar?: SimilarSkuItem[] }
-    return { itemId: result.exists ? result.itemId : null, similar: result.similar ?? [] }
+    const result = (await response.json()) as { exists: boolean; itemId: string | null; inactive?: boolean; similar?: SimilarSkuItem[] }
+    return { itemId: result.exists ? result.itemId : null, ...(result.inactive ? { inactive: true } : {}), similar: result.similar ?? [] }
 }
 
 export function useCreateInventoryItem() {

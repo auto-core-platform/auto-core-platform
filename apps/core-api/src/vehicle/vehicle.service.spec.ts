@@ -100,9 +100,7 @@ describe('VehicleService', () => {
         {
           provide: CustomerConsentService,
           useValue: {
-            loadPhonePickerlConsentByCustomerIds: jest
-              .fn()
-              .mockResolvedValue(new Map()),
+            loadPhoneConsentBySite: jest.fn().mockResolvedValue([]),
             revokePhonePickerlConsents: jest.fn(),
           },
         },

@@ -7,17 +7,13 @@ import { Card, CardContent } from '@/components/ui/card'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 
 import { hasInspectionChecklist } from '../completion-gate'
-import { MechanicTaskInspectionChecklist } from './MechanicTaskInspectionChecklist'
 
-/** The checklist of a §57a task, or the offer to add it when the task has none (AUT-3204). */
-export function MechanicPickerlChecklist({ task, readOnly }: { task: MechanicTaskDetail; readOnly: boolean }) {
+/** Offers the missing checklist of an open §57a task (AUT-3204). */
+export function AddPickerlChecklistCard({ task, readOnly }: { task: MechanicTaskDetail; readOnly: boolean }) {
   const { t } = useTranslation('workshop')
   const addChecklist = useAddMechanicTaskChecklist()
 
-  if (hasInspectionChecklist(task)) {
-    return <MechanicTaskInspectionChecklist taskId={task.taskId} readOnly={readOnly} />
-  }
-  if (!task.isPickerlTask || readOnly) return null
+  if (!task.isPickerlTask || hasInspectionChecklist(task) || readOnly) return null
 
   const add = () =>
     addChecklist.mutate(task.taskId, {

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseEnumPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { CustomerConsentService } from './customer-consent.service.js';
 import { assertConsentLedgerAccess } from './customer-consent.controller-context.js';
@@ -8,6 +16,14 @@ import {
   RecordConsentGrantsDto,
   RecordConsentGrantsResponseDto,
 } from './dto/customer-consent-grant.dto.js';
+import { CustomerConsentNewAddressService } from './customer-consent-new-address.service.js';
+import {
+  ConfirmNewAddressConsentDto,
+  ConfirmNewAddressConsentResponseDto,
+  NEW_ADDRESS_FIELDS,
+  NewAddressConsentResponseDto,
+  type NewAddressField,
+} from './dto/customer-consent-new-address.dto.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   CommunicationEventResponseDto,
@@ -22,7 +38,33 @@ export class CustomerConsentController {
     private readonly consentService: CustomerConsentService,
     private readonly tenantContext: TenantContextService,
     private readonly templateGrants: CustomerConsentTemplateGrantService,
+    private readonly newAddress: CustomerConsentNewAddressService,
   ) {}
+
+  @Get(':id/new-address-consent')
+  @ApiOkResponse({ type: NewAddressConsentResponseDto })
+  @ApiQuery({ name: 'field', enum: NEW_ADDRESS_FIELDS })
+  async getNewAddressConsent(
+    @Param('id') customerId: string,
+    @Query(
+      'field',
+      new ParseEnumPipe({ email: 'email', phone: 'phone' } as const),
+    )
+    field: NewAddressField,
+  ) {
+    assertConsentLedgerAccess(this.tenantContext);
+    return this.newAddress.getPending(customerId, field);
+  }
+
+  @Post(':id/new-address-consent')
+  @ApiCreatedResponse({ type: ConfirmNewAddressConsentResponseDto })
+  async confirmNewAddressConsent(
+    @Param('id') customerId: string,
+    @Body() body: ConfirmNewAddressConsentDto,
+  ) {
+    assertConsentLedgerAccess(this.tenantContext);
+    return this.newAddress.confirm(customerId, body);
+  }
 
   @Get(':id/communication-preferences')
   @ApiOkResponse({ type: CommunicationPreferencesResponseDto })

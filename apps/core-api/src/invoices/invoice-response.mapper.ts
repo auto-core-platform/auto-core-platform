@@ -268,11 +268,12 @@ function resolveVatPresentation(
     : issued
       ? issued.tax_breakdown
       : resolveDraftTaxBreakdown(invoice);
+  // `pass_through_total` and `nova_total`, each only where the document has such money.
+  const apart = { ...issued };
+  delete apart.tax_breakdown;
   return {
     ...(taxBreakdown?.length ? { tax_breakdown: taxBreakdown } : {}),
-    ...(issued?.pass_through_total
-      ? { pass_through_total: issued.pass_through_total }
-      : {}),
+    ...apart,
   };
 }
 

@@ -208,6 +208,20 @@ describe('MechanicTaskDetailPage', () => {
     cleanup()
   })
 
+  // ─── AUT-3193: site of the task ──────────────────────────────────────────────
+
+  it('names the site of the task for a mechanic with several sites', () => {
+    setupDefaultMocks(makeTask({ siteName: 'Graz' }))
+    renderDetailPage()
+    expect(screen.getByText('Site: Graz')).toBeInTheDocument()
+  })
+
+  it('shows no site for a mechanic with one site', () => {
+    setupDefaultMocks(makeTask({ siteName: null }))
+    renderDetailPage()
+    expect(screen.queryByText(/^Site:/)).not.toBeInTheDocument()
+  })
+
   // ─── AUT-1499: next task on the same vehicle ─────────────────────────────────
 
   describe('handoff to the next task of the order', () => {

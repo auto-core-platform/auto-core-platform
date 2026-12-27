@@ -1,9 +1,11 @@
 import request from 'supertest';
 import { TenantMemberRole } from '@prisma/client';
 import { useVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
-import { WeeklyReportDataService } from '../src/reports/weekly-report/weekly-report-data.service.js';
-import { runWithTenantContext } from './tenant-test-utils.js';
-import { createRoleBearer } from './helpers/role-session.js';
+import {
+  createSaleRoleBearers,
+  saleRequests,
+} from './helpers/vehicle-sale-requests.js';
+import { readSaleReports } from './helpers/vehicle-sale-reports.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 
 /** AUT-4545: accessories, fitting, transfer and discount on a standard-VAT vehicle sale. */
@@ -24,36 +26,10 @@ describe('Vehicle sale positions (e2e)', () => {
       where: { id: legalEntityId, tenant_id: tenantId },
       data: { country_iso: 'DE' },
     });
-    const owner = await basePrisma.user.findFirstOrThrow({
-      where: { firebaseUid: `e2e-user-${tenantId}` },
-    });
-    for (const role of ['ACCOUNTING', 'TECH', 'SALES'] as const) {
-      bearers[role] = `Bearer ${await createRoleBearer(
-        suite.app,
-        basePrisma,
-        {
-          tenantId,
-          firebaseUid: owner.firebaseUid ?? '',
-          email: owner.email,
-          role: TenantMemberRole.OWNER,
-        },
-        owner.active_site_id as string,
-        role,
-      )}`;
-    }
+    Object.assign(bearers, await createSaleRoleBearers(suite));
   });
 
-  const call = (
-    method: 'get' | 'post' | 'patch' | 'put' | 'delete',
-    url: string,
-    body?: object,
-    bearer = `Bearer ${suite.authToken}`,
-  ) => {
-    const req = request(suite.app.getHttpServer())
-      [method](url)
-      .set('Authorization', bearer);
-    return body ? req.send(body) : req;
-  };
+  const call = saleRequests(suite);
 
   /** A draft sale of a freshly bought car that is invoiced with standard VAT. */
   async function draftSale(price: number) {
@@ -526,53 +502,7 @@ describe('Vehicle sale positions (e2e)', () => {
   });
 
   it('AUT-4550: the revenue report, dashboard, weekly report and margin report leave the money out, also after its credit note', async () => {
-    const day = (offset: number) =>
-      new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
-    const reports = async () => {
-      const revenue = await call(
-        'get',
-        `/api/finance/revenue-report?from=${day(-2)}&to=${day(2)}`,
-      ).expect(200);
-      const dashboard = await call(
-        'get',
-        '/api/finance/dashboard-revenue',
-      ).expect(200);
-      const margin = await call(
-        'get',
-        `/api/vehicle-stock/reports/margin?from=${day(-2)}&to=${day(2)}&limit=100`,
-      ).expect(200);
-      const owner = await suite.basePrisma.user.findFirstOrThrow({
-        where: { firebaseUid: `e2e-user-${suite.tenantId}` },
-      });
-      // The weekly report is built from the signed-in user's context, not from a route.
-      const weekly = await runWithTenantContext(
-        suite.tenantId,
-        async () =>
-          suite.app.get(WeeklyReportDataService).load({
-            siteId: owner.active_site_id as string,
-            timeZone: 'Europe/Vienna',
-            period: { from: day(-2), to: day(2), iso_week: '2026-W01' },
-          }),
-        {
-          userId: owner.firebaseUid ?? '',
-          role: 'OWNER',
-          activeSiteId: owner.active_site_id,
-        },
-      );
-      return {
-        revenueNet: Number(revenue.body.totals.net),
-        revenueGross: Number(revenue.body.totals.gross),
-        dashboard: Number(dashboard.body.current.total),
-        weekly: Number(weekly.revenue.totals.net),
-        marginRevenue: Number(margin.body.totals.sale_price_total),
-        margin: Number(margin.body.totals.gross_margin_total),
-        sellers: margin.body.totals.by_seller.reduce(
-          (total: number, row: { sale_price_total: string }) =>
-            total + Number(row.sale_price_total),
-          0,
-        ) as number,
-      };
-    };
+    const reports = () => readSaleReports(suite);
 
     const before = await reports();
     const saleId = await draftSale(11900);

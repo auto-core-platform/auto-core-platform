@@ -82,7 +82,12 @@ export async function executeTaskStart({
 /** AUT-3187: an action that leaves the task waits for the notes; if they cannot be saved it does not run. */
 async function saveNotesFirst(flushPendingNotes: () => Promise<boolean>, onBlocked?: () => void): Promise<boolean> {
   if (await flushPendingNotes()) return true
-  toast.error(i18n.t('mechanic.taskDetail.saveState.failed', { ns: 'workshop' }))
+  // AUT-3198: offline the mechanic needs to hear that nothing was booked, not only that the note is open.
+  toast.error(
+    navigator.onLine
+      ? i18n.t('mechanic.taskDetail.saveState.failed', { ns: 'workshop' })
+      : i18n.t('errors:generic.offline'),
+  )
   // Close the dialog so the retry next to the notes is reachable.
   onBlocked?.()
   return false

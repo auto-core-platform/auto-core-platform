@@ -34,6 +34,7 @@ import {
   mockVehicleLedger,
   mockSiteAccess,
 } from './mechanic.spec.support.js';
+import { LAST_PAUSE_SELECT } from './mechanic-last-pause.js';
 
 /** The error body a client would see: code plus text, which must never carry ids or a generic HTTP_* code. */
 async function conflictBody(
@@ -52,6 +53,7 @@ async function conflictBody(
 }
 
 describe('MechanicExecutionService', () => {
+  let findSiteId: jest.Mock;
   const mockAtp = { reserveOnHand: jest.fn() };
   let service: MechanicExecutionService;
   let pushNotifier: { enqueueInTx: jest.Mock; wakeUp: jest.Mock };
@@ -88,6 +90,7 @@ describe('MechanicExecutionService', () => {
       enqueueInTx: jest.fn().mockResolvedValue(['push-row-1']),
       wakeUp: jest.fn().mockResolvedValue(undefined),
     };
+    findSiteId = jest.fn().mockResolvedValue('site-1');
     service = new MechanicExecutionService(
       mockPrisma,
       mockTenantContext,
@@ -96,6 +99,7 @@ describe('MechanicExecutionService', () => {
       mockVehicleLedger,
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),
+        findSiteId,
       } as unknown as SiteContextService,
       asFake<PushNotifierService>(pushNotifier),
       asFake<AtpService>(mockAtp),
@@ -117,6 +121,80 @@ describe('MechanicExecutionService', () => {
   });
 
   // ─── getMechanicQueue ────────────────────────────────────────────────────
+
+  describe('getMechanicQueue() with two member sites (AUT-3193)', () => {
+    const siteTask = (id: string, siteId: string, name: string) => ({
+      id,
+      title: id,
+      status: WorkshopTaskStatus.NOT_STARTED,
+      sequence: 1,
+      scheduled_date: null,
+      updatedAt: new Date(),
+      workshop_order_id: `order-${id}`,
+      workshop_order: {
+        id: `order-${id}`,
+        site_id: siteId,
+        site: { name },
+        order_number: `WO-${id}`,
+        vehicle: { id: 'v', make: 'VW', model: 'Golf', year: 2020 },
+      },
+      bay: null,
+      line_items: [],
+    });
+    const tasks = [
+      siteTask('graz', 'site-2', 'Graz'),
+      siteTask('wien', 'site-1', 'Wien'),
+    ];
+
+    beforeEach(() => {
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue(tasks);
+    });
+    const memberOf = (...siteIds: string[]) =>
+      jest.spyOn(mockSiteAccess, 'memberSiteIds').mockResolvedValue(siteIds);
+    afterEach(() => jest.restoreAllMocks());
+
+    it('names each site and puts the active site first', async () => {
+      memberOf('site-1', 'site-2');
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(result.map((item) => [item.taskId, item.siteName])).toEqual([
+        ['wien', 'Wien'],
+        ['graz', 'Graz'],
+      ]);
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.where.tenant_id).toBe(TENANT_ID);
+      expect(call.where.workshop_order.site_id).toEqual({
+        in: ['site-1', 'site-2'],
+      });
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true, name: true },
+      });
+    });
+
+    it('keeps the queue order when there is no active site', async () => {
+      memberOf('site-1', 'site-2');
+      findSiteId.mockResolvedValue(null);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(result.map((item) => item.taskId)).toEqual(['graz', 'wien']);
+    });
+
+    it('does not load site names or reorder with a single member site', async () => {
+      memberOf('site-1');
+
+      await service.getMechanicQueue(MECHANIC_ID);
+
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true },
+      });
+      expect(findSiteId).not.toHaveBeenCalled();
+    });
+  });
 
   describe('getMechanicQueue()', () => {
     const makeTask = (overrides: Record<string, unknown> = {}) => ({
@@ -216,6 +294,35 @@ describe('MechanicExecutionService', () => {
       });
     });
 
+    it('adds the latest pause to the card from one tenant-scoped read (AUT-3200)', async () => {
+      (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
+        makeTask({ status: WorkshopTaskStatus.PAUSED }),
+      ]);
+      (mockPrisma.laborEntry.findMany as jest.Mock).mockResolvedValue([
+        {
+          workshop_task_id: TASK_ID,
+          employee_id: MECHANIC_ID,
+          ended_at: new Date('2026-05-01T08:00:00.000Z'),
+          pause_reason: 'OTHER',
+          pause_note: 'rechte Seite fehlt noch',
+          employee: { name: 'Me' },
+        },
+      ]);
+
+      const result = await service.getMechanicQueue(MECHANIC_ID);
+
+      expect(mockPrisma.laborEntry.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: TENANT_ID, workshop_task_id: { in: [TASK_ID] } },
+        select: LAST_PAUSE_SELECT,
+      });
+      expect(result[0].lastPause).toEqual({
+        reason: 'OTHER',
+        note: 'rechte Seite fehlt noch',
+        pausedAt: '2026-05-01T08:00:00.000Z',
+        predecessorName: null,
+      });
+    });
+
     it('loads only the requesting mechanic open labor entry and exposes its start', async () => {
       const startedAt = new Date('2026-09-10T08:12:00.000Z');
       (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
@@ -262,16 +369,26 @@ describe('MechanicExecutionService', () => {
       expect(item).not.toHaveProperty('invoice');
     });
 
-    it('formats scheduled_date as ISO date string', async () => {
+    it('dates every task by the order appointment, not by the stored task date (AUT-3194)', async () => {
+      const task = makeTask();
       (mockPrisma.workshopTask.findMany as jest.Mock).mockResolvedValue([
         makeTask({
           scheduled_date: new Date('2026-04-28T00:00:00.000Z'),
+          workshop_order: {
+            ...task.workshop_order,
+            scheduled_start_at: new Date('2026-04-30T07:00:00.000Z'),
+          },
         }),
       ]);
 
       const result = await service.getMechanicQueue(MECHANIC_ID);
 
-      expect(result[0].scheduledDate).toBe('2026-04-28');
+      expect(result[0].scheduledDate).toBe('2026-04-30');
+      const call = (mockPrisma.workshopTask.findMany as jest.Mock).mock
+        .calls[0][0];
+      expect(call.include.workshop_order.include.site).toEqual({
+        select: { timezone: true },
+      });
     });
   });
 
@@ -475,7 +592,7 @@ describe('MechanicExecutionService', () => {
         expect(result.laborMinutesTotal).toBe(28);
         expect(mockPrisma.laborEntry.findMany).toHaveBeenCalledWith({
           where: { tenant_id: TENANT_ID, workshop_task_id: TASK_ID },
-          select: { started_at: true, ended_at: true },
+          select: { started_at: true, ...LAST_PAUSE_SELECT },
         });
       } finally {
         jest.useRealTimers();

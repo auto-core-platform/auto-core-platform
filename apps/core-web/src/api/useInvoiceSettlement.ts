@@ -101,6 +101,10 @@ export type BankPaymentHistoryItem = {
   writeOff?: components['schemas']['PaymentWriteOffDto']
   /** Who reversed a cash or card payment (AUT-3319). */
   reversedByName?: string | null
+  /** Credit payouts only: how it was paid; null = not recorded (AUT-4490). */
+  payoutWay?: string | null
+  /** A signed register movement: corrected in the cash book, never reversed here (AUT-4490). */
+  viaRegister?: boolean
 }
 
 export type SettlementResponse = {
@@ -120,6 +124,7 @@ export type SettlementResponse = {
 
 export const invoiceSettlementKeys = {
   detail: (invoiceId: string) => [...invoiceKeys.detail(invoiceId), 'settlement'] as const,
+  creditPayoutOptions: (invoiceId: string) => [...invoiceKeys.detail(invoiceId), 'settlement', 'payout-options'] as const,
   creditOffsetCandidates: (invoiceId: string) =>
     [...invoiceKeys.detail(invoiceId), 'settlement', 'credit-offset-candidates'] as const,
 }

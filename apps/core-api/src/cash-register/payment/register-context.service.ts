@@ -47,6 +47,29 @@ export class RegisterContextService {
     return { actor, register };
   }
 
+  /**
+   * AUT-4490: whether cash may move at this register. Germany signs, so the TSE must be there; an
+   * Austrian cash movement is no sale and only goes into the cash book.
+   */
+  async assertRecordsCash(
+    actor: RegisterActor,
+    register: CashRegister,
+  ): Promise<void> {
+    if (register.country === LegalEntityCountry.DE) {
+      return this.assertTakesPayments(actor, register);
+    }
+    if (
+      actor.site.legal_entity.rksv_mode !== RksvMode.REQUIRED_ACP_RKSV ||
+      register.state === CashRegisterState.PENDING_SETUP ||
+      register.state === CashRegisterState.DECOMMISSIONED
+    ) {
+      throw new UnprocessableEntityException({
+        code: 'CASH_REGISTER_NOT_AVAILABLE',
+        message: 'This register cannot record cash.',
+      });
+    }
+  }
+
   /** Mode, setup and environment; checked again right before money is taken. */
   async assertTakesPayments(
     actor: RegisterActor,

@@ -38,6 +38,7 @@ export function useLineTypeLabel(): (type: VehicleSaleLineType) => string {
     REGISTRATION_FEE: t('sale.lines.types.REGISTRATION_FEE'),
     OTHER: t('sale.lines.types.OTHER'),
     DISCOUNT: t('sale.lines.types.DISCOUNT'),
+    NOVA: t('sale.lines.types.NOVA'),
   }
   return (type) => labels[type]
 }
@@ -81,7 +82,7 @@ export function toLineChange(values: LineFormValues, line: VehicleSaleLine | nul
     type: 'add',
     data: {
       ...data,
-      line_type: values.type as Exclude<VehicleSaleLineType, 'VEHICLE'>,
+      line_type: values.type as Exclude<VehicleSaleLineType, 'VEHICLE' | 'NOVA'>,
       ...(values.type === 'ACCESSORY' && values.catalogItemId ? { catalog_item_id: values.catalogItemId } : {}),
       ...(discount ? { discount_target_line_id: values.targetId === UNSTORED_CAR_TARGET ? undefined : values.targetId || undefined } : {}),
     },
