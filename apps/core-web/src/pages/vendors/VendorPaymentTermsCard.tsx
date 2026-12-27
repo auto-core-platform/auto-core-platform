@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateVendor } from '@/api/vendors'
@@ -58,10 +58,9 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
     }
   }
 
-  const formRef = useRef<HTMLFormElement>(null)
   const stored = toDraft(vendor)
   const dirty = canEdit && (Object.keys(stored) as Array<keyof PaymentTermsDraft>).some((key) => draft[key].trim() !== stored[key])
-  useVendorUnsaved({ title: t('vendors.detail.paymentTerms.title'), dirty, save, form: formRef })
+  const formRef = useVendorUnsaved({ title: t('vendors.detail.paymentTerms.title'), dirty, save })
 
   return (
     <Card>

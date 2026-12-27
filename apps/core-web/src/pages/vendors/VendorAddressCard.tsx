@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateVendor } from '@/api/vendors'
@@ -99,9 +99,8 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
     }
   }
 
-  const formRef = useRef<HTMLFormElement>(null)
   const dirty = canEdit && !diffVendorFields(toAddressPayload(draft), toAddressPayload(base)).isEmpty
-  useVendorUnsaved({ title: t('vendors.detail.address.title'), dirty, save, form: formRef })
+  const formRef = useVendorUnsaved({ title: t('vendors.detail.address.title'), dirty, save })
 
   const shared = { draft, onChange: setField, readOnly: !canEdit }
   return (

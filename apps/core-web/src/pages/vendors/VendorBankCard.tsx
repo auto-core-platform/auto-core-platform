@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { normalizeApiError } from '@/api/api-error'
@@ -67,6 +67,13 @@ function BankHistory({ vendorId }: { vendorId: string }) {
   )
 }
 
+/** Field errors where the API names a field, else a toast. */
+function reportSaveError(error: unknown, setErrors: (errors: VendorBankErrors) => void, fallback: string) {
+  const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
+  if (Object.keys(issues).length > 0) setErrors(issues)
+  else toast.error(getPermissionAwareErrorMessage(error, fallback))
+}
+
 /** IBAN and BIC of a vendor (AUT-1828). Invalid values are shown at the field; every change lands in the audit log. */
 export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: boolean }) {
   const { t } = useTranslation(['finance', 'errors'])
@@ -87,14 +94,6 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
     setDraftField(field, value)
   }
 
-  /** Field errors where the API names a field, else a toast. */
-  const reportSaveError = (error: unknown) => {
-    const issues = vendorBankErrorsFromIssues(normalizeApiError(error)?.violations ?? [])
-    if (Object.keys(issues).length > 0) setErrors(issues)
-    else toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.bank.saveFailed', { ns: 'finance' })))
-  }
-
-  const formRef = useRef<HTMLFormElement>(null)
   const save = async () => {
     // A half-typed date keeps the previous value: show it at the field instead of sending that.
     if (blockedReason || (formRef.current && reportInvalidDateField(formRef.current))) return false
@@ -121,13 +120,13 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
       return true
     } catch (error: unknown) {
       if (await conflicts.handle(error, (current) => rebase(toBankDraft(current)))) return false
-      reportSaveError(error)
+      reportSaveError(error, setErrors, t('vendors.detail.bank.saveFailed', { ns: 'finance' }))
       return false
     }
   }
 
   const dirty = canEdit && !diffVendorFields(toBankPayload(draft), toBankPayload(base)).isEmpty
-  useVendorUnsaved({ title: t('vendors.detail.bank.title', { ns: 'finance' }), dirty, save, form: formRef })
+  const formRef = useVendorUnsaved({ title: t('vendors.detail.bank.title', { ns: 'finance' }), dirty, save })
 
   const fields: Array<{ field: VendorBankField; placeholder?: string }> = [
     { field: 'iban', placeholder: t('vendors.detail.bank.ibanPlaceholder', { ns: 'finance' }) },

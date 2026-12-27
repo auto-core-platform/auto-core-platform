@@ -13,12 +13,18 @@ export type RegisterUnsavedPart = (read: () => UnsavedPart) => () => void
 
 export const VendorUnsavedContext = createContext<RegisterUnsavedPart | null>(null)
 
-/** Reports a part to the page's leave question. Without a provider (card on its own) nothing happens. */
-export function useVendorUnsaved(part: UnsavedPart) {
+/**
+ * Reports a part to the page's leave question and returns the ref for its form. Without a provider (card on its own)
+ * nothing happens.
+ */
+export function useVendorUnsaved(input: Omit<UnsavedPart, 'form'>) {
+  const form = useRef<HTMLFormElement>(null)
+  const part = { ...input, form }
   const register = useContext(VendorUnsavedContext)
   const latest = useRef(part)
   useEffect(() => {
     latest.current = part
   })
   useEffect(() => register?.(() => latest.current), [register])
+  return form
 }

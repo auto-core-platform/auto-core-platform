@@ -59,12 +59,36 @@ type DialogProps = {
 
 const BLANK_ROW: VendorContact = { name: '', role: '', phone: '', email: '' }
 
+function findEmailErrors(email: string, rows: VendorContact[], invalid: string) {
+  const isValid = (value: string) => vendorEmailSchema(invalid).safeParse(value).success
+  const emailError = email.trim() === '' || isValid(email) ? null : invalid
+  const rowErrors: Record<number, string> = {}
+  rows.forEach((row, index) => {
+    if (!isValid(row.email ?? '')) rowErrors[index] = invalid
+  })
+  return { email: emailError, rows: rowErrors, any: emailError !== null || Object.keys(rowErrors).length > 0 }
+}
+
 type ContactsInput = () => readonly [current: unknown, initial: unknown]
 
 type FormProps = DialogProps & {
   onOpenChange: (open: boolean) => void
   /** Lets the dialog compare the input when it is asked to close. */
   inputRef: RefObject<ContactsInput | null>
+}
+
+/** Hands the input to the closing dialog and to the page: browser back and reload reach it while the dialog is open. */
+function useContactsUnsaved(
+  inputRef: RefObject<ContactsInput | null>,
+  current: unknown,
+  initial: unknown,
+  save: () => Promise<boolean>,
+) {
+  const { t } = useTranslation('finance')
+  useEffect(() => {
+    inputRef.current = () => [current, initial]
+  })
+  return useVendorUnsaved({ title: t('vendors.detail.contacts.dialogTitle'), dirty: !isSameInput(current, initial), save })
 }
 
 function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: FormProps) {
@@ -93,14 +117,10 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
 
   const invalid = t('vendors.detail.emailInvalid')
   const save = async () => {
-    const emailOk = email.trim() === '' || vendorEmailSchema(invalid).safeParse(email).success
-    const rowErrors: Record<number, string> = {}
-    rows.forEach((row, index) => {
-      if (!vendorEmailSchema(invalid).safeParse(row.email ?? '').success) rowErrors[index] = invalid
-    })
-    setEmailError(emailOk ? null : invalid)
-    setRowEmailErrors(rowErrors)
-    if (!emailOk || Object.keys(rowErrors).length > 0) return false
+    const found = findEmailErrors(email, rows, invalid)
+    setEmailError(found.email)
+    setRowEmailErrors(found.rows)
+    if (found.any) return false
     const changes = diffVendorFields(
       buildContactsPayload(email, phone, rows),
       buildContactsPayload(base.email, base.phone, base.rows),
@@ -125,14 +145,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
     }
   }
 
-  const formRef = useRef<HTMLFormElement>(null)
-  const current = [email, phone, rows]
-  const initial = [base.email, base.phone, base.rows]
-  useEffect(() => {
-    inputRef.current = () => [current, initial]
-  })
-  // Browser back and reload reach the page while the dialog is open.
-  useVendorUnsaved({ title: t('vendors.detail.contacts.dialogTitle'), dirty: !isSameInput(current, initial), save, form: formRef })
+  const formRef = useContactsUnsaved(inputRef, [email, phone, rows], [base.email, base.phone, base.rows], save)
 
   return (
     <form
