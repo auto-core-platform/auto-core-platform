@@ -907,6 +907,22 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       expect(await reservedAt(mainBinId)).toBe(1);
     });
 
+    it('WHEN ship and cancel run at the same time THEN one wins, one conflicts and nothing stays reserved', async () => {
+      const first = await requestOne();
+      await approve(first.id).expect(201);
+
+      const results = await Promise.all([
+        postAction(first.id, 'ship', {
+          expectedVersion: 2,
+          lines: [{ id: first.lineId, sourceLocationId: mainBinId }],
+        }),
+        postAction(first.id, 'cancel', { expectedVersion: 2 }),
+      ]);
+
+      expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+      expect(await reservedAt(mainBinId)).toBe(0);
+    });
+
     it('WHEN an approval is older than 7 days THEN the expiry job gives the piece back once', async () => {
       const first = await requestOne();
       await approve(first.id).expect(201);

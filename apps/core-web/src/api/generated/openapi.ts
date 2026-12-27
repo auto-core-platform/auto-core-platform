@@ -34590,7 +34590,7 @@ export interface components {
         };
         InventoryCountBlockingOrderDto: {
             /** @enum {string} */
-            kind: "WORKSHOP" | "SALES";
+            kind: "WORKSHOP" | "SALES" | "TRANSFER";
             orderId: string;
             orderNumber: string;
             /** @description Quantity this order holds in the bin. */

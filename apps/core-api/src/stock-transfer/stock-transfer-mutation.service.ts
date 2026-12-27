@@ -488,6 +488,26 @@ export class StockTransferMutationService {
           sourceLocationIds,
         );
 
+        // Transfer row first: cancel locks transfer, reservations and stock in this order too, so
+        // the two cannot deadlock. A failed check below rolls the status back.
+        const guarded = await tx.stockTransfer.updateMany({
+          where: {
+            id,
+            tenant_id: access.tenantId,
+            status: StockTransferStatus.APPROVED,
+            version: dto.expectedVersion,
+          },
+          data: {
+            status: StockTransferStatus.SHIPPED,
+            version: { increment: 1 },
+            shipped_by_user_id: access.userId,
+          },
+        });
+        this.assertSingleUpdate(
+          guarded,
+          'Transfer changed during shipping. Refresh and retry.',
+        );
+
         // The transfer ships its own reserved stock; a failed check rolls the release back.
         await releaseReservations(tx, this.atpService, {
           tenant_id: access.tenantId,
@@ -506,24 +526,6 @@ export class StockTransferMutationService {
               itemId: line.catalog_item_id,
             };
           }),
-        );
-
-        const guarded = await tx.stockTransfer.updateMany({
-          where: {
-            id,
-            tenant_id: access.tenantId,
-            status: StockTransferStatus.APPROVED,
-            version: dto.expectedVersion,
-          },
-          data: {
-            status: StockTransferStatus.SHIPPED,
-            version: { increment: 1 },
-            shipped_by_user_id: access.userId,
-          },
-        });
-        this.assertSingleUpdate(
-          guarded,
-          'Transfer changed during shipping. Refresh and retry.',
         );
 
         await updateTransferLines(

@@ -36,6 +36,9 @@ describe('CatalogItemLifecycleService.describe (AUT-3143)', () => {
   });
 
   it('WHEN parts were used, returned or released THEN only what is still held counts as reserved', async () => {
+    const transferHolds = jest
+      .fn()
+      .mockResolvedValue({ _sum: { quantity: new Prisma.Decimal(2) } });
     const service = new CatalogItemLifecycleService(
       {
         catalogItem: {
@@ -54,6 +57,7 @@ describe('CatalogItemLifecycleService.describe (AUT-3143)', () => {
           { quantity: 5, released_quantity: 1, consumed_quantity: 1 },
         ]),
         purchaseOrderItem: rows([]),
+        stockTransferReservation: { aggregate: transferHolds },
       } as unknown as PrismaService,
       {
         getTenantId: jest.fn().mockResolvedValue('tenant-1'),
@@ -62,7 +66,15 @@ describe('CatalogItemLifecycleService.describe (AUT-3143)', () => {
     );
 
     await expect(service.describe('item-1')).resolves.toMatchObject({
-      reserved: 7,
+      reserved: 9,
+    });
+    expect(transferHolds).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        catalog_item_id: 'item-1',
+        released_at: null,
+      },
+      _sum: { quantity: true },
     });
   });
 });

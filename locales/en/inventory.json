@@ -627,6 +627,7 @@
       "reservedLine": "Reserved {{reserved}}, after posting {{after}}",
       "orderWorkshop": "Workshop order {{number}} ({{quantity}})",
       "orderSales": "Sales order {{number}} ({{quantity}})",
+      "orderTransfer": "Stock transfer {{number}} ({{quantity}})",
       "postOthers": "Post others",
       "recountCreated": "Recount {{number}} created.",
       "openRecount": "Open"

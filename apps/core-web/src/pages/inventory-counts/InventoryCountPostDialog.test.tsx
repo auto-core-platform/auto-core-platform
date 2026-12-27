@@ -178,6 +178,7 @@ describe('InventoryCountPostDialog', () => {
       orders: [
         { kind: 'WORKSHOP', orderId: 'wo-1', orderNumber: 'WO-7', quantity: '3' },
         { kind: 'SALES', orderId: 'so-1', orderNumber: 'SO-8', quantity: '1' },
+        { kind: 'TRANSFER', orderId: 't-1', orderNumber: 'TR-2026-0001', quantity: '1' },
       ],
     },
   ]
@@ -191,6 +192,7 @@ describe('InventoryCountPostDialog', () => {
     expect(panel).toHaveTextContent('Reserviert 4, nach Buchung 2')
     expect(screen.getByRole('link', { name: 'Werkstattauftrag WO-7 (3)' })).toHaveAttribute('href', '/workshop/orders/wo-1')
     expect(screen.getByRole('link', { name: 'Kundenauftrag SO-8 (1)' })).toHaveAttribute('href', '/sales-orders/so-1')
+    expect(screen.getByRole('link', { name: 'Umlagerung TR-2026-0001 (1)' })).toHaveAttribute('href', '/stock-transfers/t-1')
     expect(screen.getByTestId('inventory-count-reserved-difference')).toHaveTextContent(/3 Differenzen, davon 1 gesperrt \(-\s?€\s?92,00/)
     expect(screen.queryByRole('button', { name: deInventory.inventoryCounts.actions.post })).not.toBeInTheDocument()
   })

@@ -110111,7 +110111,8 @@
             "type": "string",
             "enum": [
               "WORKSHOP",
-              "SALES"
+              "SALES",
+              "TRANSFER"
             ]
           },
           "orderId": {

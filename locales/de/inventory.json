@@ -627,6 +627,7 @@
       "reservedLine": "Reserviert {{reserved}}, nach Buchung {{after}}",
       "orderWorkshop": "Werkstattauftrag {{number}} ({{quantity}})",
       "orderSales": "Kundenauftrag {{number}} ({{quantity}})",
+      "orderTransfer": "Umlagerung {{number}} ({{quantity}})",
       "postOthers": "Übrige buchen",
       "recountCreated": "Nachzählung {{number}} angelegt.",
       "openRecount": "Öffnen"

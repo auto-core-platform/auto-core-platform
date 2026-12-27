@@ -115,7 +115,8 @@ export class CatalogItemLifecycleService {
   async describe(id: string): Promise<CatalogItemLifecycleDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const item = await this.requireItem(this.prisma, tenantId, id);
-    const [stock, reservations, picks, orderLines] = await Promise.all([
+    const [stock, reservations, picks, orderLines, transferHolds] =
+      await Promise.all([
       // site-scope-exempt: deactivating hits every site, so the dialog names all stock
       this.prisma.inventoryStock.aggregate({
         where: { tenant_id: tenantId, catalog_item_id: id },
@@ -161,6 +162,10 @@ export class CatalogItemLifecycleService {
           quantity_received: true,
         },
       }),
+      this.prisma.stockTransferReservation.aggregate({
+        where: { tenant_id: tenantId, catalog_item_id: id, released_at: null },
+        _sum: { quantity: true },
+      }),
     ]);
     const zero = new Prisma.Decimal(0);
     const open = orderLines.filter((line) =>
@@ -172,6 +177,7 @@ export class CatalogItemLifecycleService {
       reserved: reservations
         .reduce((sum, row) => sum.plus(getRemainingCommitment(row)), zero)
         .plus(picks.reduce((sum, row) => sum.plus(openPickQuantity(row)), zero))
+        .plus(transferHolds._sum.quantity ?? zero)
         .toNumber(),
       openOrders: new Set(open.map((line) => line.purchase_order_id)).size,
       openOrderQuantity: open
