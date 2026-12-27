@@ -15,7 +15,7 @@ import { ArrowLeft, Trash2 } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { Customer, InventoryItem, SalesOrderItem } from '@/api/types'
+import type { Customer, SalesOrderItem } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createSalesOrderLineReleasePicksAction } from '@/features/actions/sales-order-row-actions'
@@ -44,7 +44,7 @@ import { LaborLineMark } from './LaborLineMark'
 import { CardLabel, LineHeaderRow, lineRowBase, type LineTableAt } from './sales-order-line-layout'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
-import { useSalesOrderLineStocks, type PartStock } from './sales-order-stock'
+import type { PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
 import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
@@ -377,21 +377,16 @@ export function SalesOrderLinesCard({
   // Net of every line after its discount, so the footer matches the totals the API stores.
   const summary = summarizeTax(items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate })))
 
-  const [addedSkus, setSkus] = useState<Record<string, string>>({})
-  // Stored part numbers follow the order: another person's new line brings its own.
-  const skus = { ...initialSkus, ...addedSkus }
-
-  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, items, picks?.storedItems)
-
   const prices = usePartLinePrices(form)
 
-  const { partSearch, addPart, openNext } = useCounterEntry(form, append, searchRef)
-
-  const addItem = (item: InventoryItem) => {
-    rememberPart(item)
-    setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
-    return addPart(item)
-  }
+  const { partSearch, addPart, openNext, skus, stocks } = useCounterEntry({
+    form,
+    append,
+    initialSkus,
+    siteId,
+    storedItems: picks?.storedItems,
+    searchRef,
+  })
 
   const addFreeLine = (description: string) =>
     append(
@@ -409,7 +404,7 @@ export function SalesOrderLinesCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addItem} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
+        <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>

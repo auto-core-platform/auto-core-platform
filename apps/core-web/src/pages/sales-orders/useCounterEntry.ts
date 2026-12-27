@@ -1,26 +1,47 @@
-import { useRef, type RefObject } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import type { UseFieldArrayAppend, UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { InventoryItem } from '@/api/types'
+import type { InventoryItem, SalesOrderItem } from '@/api/types'
 import { formatLineDecimal } from '@/lib/line-decimal'
 import { mergeTargetIndex } from './sales-order-counter-entry'
 import { EMPTY_LINE_DISCOUNT, type SalesOrderForm } from './sales-order-form'
+import { useSalesOrderLineStocks } from './sales-order-stock'
 import type { PartSearchHandle } from './use-part-search-opening'
 
-/** Parts going into the order lines at the counter (AUT-3383): the search between lines and what a pick does. */
-export function useCounterEntry(
-  form: UseFormReturn<SalesOrderForm>,
-  append: UseFieldArrayAppend<SalesOrderForm, 'items'>,
+/**
+ * Parts going into the order lines at the counter (AUT-3383): what a pick does, the part number and stock shown
+ * under its line, and the search that follows.
+ */
+export function useCounterEntry({
+  form,
+  append,
+  initialSkus,
+  siteId,
+  storedItems,
+  searchRef,
+}: {
+  form: UseFormReturn<SalesOrderForm>
+  append: UseFieldArrayAppend<SalesOrderForm, 'items'>
+  /** Part numbers of stored lines, by catalog item id. */
+  initialSkus?: Record<string, string>
+  siteId?: string | null
+  storedItems?: Record<string, SalesOrderItem>
   /** Set by a page that opens the search itself, e.g. after the customer is chosen. */
-  searchRef?: RefObject<PartSearchHandle | null>,
-) {
+  searchRef?: RefObject<PartSearchHandle | null>
+}) {
   const { t } = useTranslation('sales')
   const ownSearchRef = useRef<PartSearchHandle>(null)
   const partSearch = searchRef ?? ownSearchRef
+  const [addedSkus, setSkus] = useState<Record<string, string>>({})
+  // Stored part numbers follow the order: another person's new line brings its own.
+  const skus = { ...initialSkus, ...addedSkus }
+  const { stocks, rememberPart } = useSalesOrderLineStocks(siteId, form.watch('items'), storedItems)
 
   /** Adds the part, or raises the line that already has it; returns that line. */
   const addPart = (item: InventoryItem) => {
+    rememberPart(item)
+    setSkus((prev) => ({ ...prev, [item.id]: item.sku }))
     const lines = form.getValues('items')
     const same = mergeTargetIndex(lines, item)
     if (same >= 0) {
@@ -46,5 +67,5 @@ export function useCounterEntry(
 
   const openNext = (scanned?: string) => partSearch.current?.open(scanned)
 
-  return { partSearch, addPart, openNext }
+  return { partSearch, addPart, openNext, skus, stocks }
 }
