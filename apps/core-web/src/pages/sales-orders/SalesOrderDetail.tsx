@@ -139,6 +139,24 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+/** Invoiced, cancelled and quoted orders have no picks to give back. */
+function hasReleasablePicks({ status }: SalesOrder): boolean {
+  return status !== 'INVOICED' && status !== 'CANCELLED' && !isSalesQuoteStatus(status)
+}
+
+/** A cancelled order or a quote explains itself; the notice is for other locked orders. */
+function showsLockedNotice(order: SalesOrder): boolean {
+  return !isSalesOrderEditable(order) && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status)
+}
+
+function useSalesOrderDescription(order: SalesOrder): string {
+  const { t } = useTranslation('sales')
+  const created = t('orders.detail.createdOn', { date: formatDate(order.createdAt) })
+  const validUntil = isSalesQuoteStatus(order.status) ? salesQuoteValidUntil(order) : ''
+  if (!validUntil) return created
+  return `${created} · ${t('orders.quote.validUntilOn', { date: formatDate(validUntil) })}`
+}
+
 function SalesOrderItemsWithPicking({
   order,
   onBlockedChange,
@@ -148,15 +166,13 @@ function SalesOrderItemsWithPicking({
 }) {
   const access = useAccess()
   const releasePicks = useSalesOrderReleasePicksHandler()
-  const cancelled = order.status === 'CANCELLED'
-  const canRelease =
-    order.status !== 'INVOICED' && !cancelled && !isSalesQuoteStatus(order.status) && canUpdateSalesOrder(access)
+  const canRelease = hasReleasablePicks(order) && canUpdateSalesOrder(access)
   if (canUpdateSalesOrder(access) && isSalesOrderEditable(order)) {
     return <SalesOrderLinesEditor key={order.id} order={order} onBlockedChange={onBlockedChange} />
   }
   return (
     <div className="space-y-2">
-      {!isSalesOrderEditable(order) && !cancelled && !isSalesQuoteStatus(order.status) && <SalesOrderLockedNotice />}
+      {showsLockedNotice(order) && <SalesOrderLockedNotice />}
       <SalesOrderItemsCard
         order={order}
         onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
@@ -215,7 +231,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { editorBlocked, setEditorBlocked, createInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
   const isQuote = isSalesQuoteStatus(order.status)
-  const quoteValidUntil = isQuote ? salesQuoteValidUntil(order) : ''
+  const description = useSalesOrderDescription(order)
 
   return (
     <div className="space-y-6">
@@ -235,12 +251,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
             <SalesOrderSiteBadge siteId={order.site_id} />
           </span>
         }
-        description={[
-          t('orders.detail.createdOn', { date: formatDate(order.createdAt) }),
-          quoteValidUntil && t('orders.quote.validUntilOn', { date: formatDate(quoteValidUntil) }),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
+        description={description}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderReleasePicksHeaderButton order={order} />

@@ -140,6 +140,20 @@ export function salesOrderStatusWhere(
   return parts.length === 1 ? parts[0] : { OR: parts };
 }
 
+/**
+ * Offset mode: takes the status filter out of the generic query params and
+ * returns how to add it to the built `where` (a quote filter needs two columns).
+ */
+export function salesOrderOffsetStatusFilter(
+  queryParams: { filters?: unknown },
+  raw: string | undefined,
+) {
+  const statuses = parseSalesOrderStatuses(raw || undefined);
+  if (statuses) queryParams.filters = undefined;
+  return <Where>(where: Where) =>
+    statuses ? { AND: [where ?? {}, salesOrderStatusWhere(statuses)] } : where;
+}
+
 export function resolveSalesOrderCursorSort(
   sortField?: string,
   sortDirection?: string,

@@ -36,6 +36,15 @@ import {
 } from './sales-quote.document.js';
 import { SalesOrderService } from './sales-order.service.js';
 
+function quoteRecipient(email: string | null | undefined): string {
+  const recipient = (email ?? '').trim();
+  if (isPlainEmailAddress(recipient)) return recipient;
+  throw new BadRequestException({
+    code: 'SALES_QUOTE_RECIPIENT_INVALID',
+    message: 'The recipient e-mail address is missing or invalid.',
+  });
+}
+
 function quoteExpired() {
   return new ConflictException({
     code: 'SALES_QUOTE_EXPIRED',
@@ -102,13 +111,9 @@ export class SalesQuoteService {
     const quote = await this.load(id);
     if (quote.status !== SalesOrderStatus.QUOTE) throw salesQuoteNotOpen();
     if (isSalesQuoteExpired(quote.quote_valid_until)) throw quoteExpired();
-    const recipient = (dto.recipientEmail ?? quote.customer.email ?? '').trim();
-    if (!isPlainEmailAddress(recipient)) {
-      throw new BadRequestException({
-        code: 'SALES_QUOTE_RECIPIENT_INVALID',
-        message: 'The recipient e-mail address is missing or invalid.',
-      });
-    }
+    const recipient = quoteRecipient(
+      dto.recipientEmail ?? quote.customer.email,
+    );
     const language =
       dto.language ?? quote.customer.preferred_language ?? ('de' as const);
     const { pdf, filename } = await this.render(quote, language);

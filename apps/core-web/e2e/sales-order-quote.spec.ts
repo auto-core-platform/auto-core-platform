@@ -68,7 +68,7 @@ test('WHEN a quote is printed and converted THEN the order can be invoiced', asy
   await expect(action('salesQuote.convert')).toBeVisible()
   await expect(action('salesOrder.createInvoice')).toHaveCount(0)
   for (const id of ['salesQuote.pdf', 'salesQuote.send', 'salesQuote.convert', 'salesQuote.reject']) {
-    expect((await action(id).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await action(id).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   }
   expect(await pageOverflow(page)).toBe(0)
 

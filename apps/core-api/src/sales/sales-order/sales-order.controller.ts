@@ -35,10 +35,7 @@ import { ApiPaginatedResponse } from '../../common/dto/paginated-response.dto.js
 import { InventoryItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { salesOrderBarcode } from './sales-order-barcode.js';
 import { SalesOrderListService } from './sales-order-list.service.js';
-import {
-  parseSalesOrderStatuses,
-  salesOrderStatusWhere,
-} from './sales-order-list-cursor.js';
+import { salesOrderOffsetStatusFilter } from './sales-order-list-cursor.js';
 import { CancelSalesOrderDto } from './dto/cancel-sales-order.dto.js';
 import { CreateSalesOrderDto } from './dto/create-sales-order.dto.js';
 import { ReleaseSalesOrderPicksDto } from './dto/release-sales-order-picks.dto.js';
@@ -232,11 +229,7 @@ export class SalesOrderController {
       ];
     }
 
-    const statuses = query.status
-      ? parseSalesOrderStatuses(query.status)
-      : undefined;
-    // The status is applied below: a quote filter needs more than one column.
-    if (statuses) queryParams.filters = undefined;
+    const withStatus = salesOrderOffsetStatusFilter(queryParams, query.status);
 
     const whitelist = [
       'status',
@@ -257,11 +250,7 @@ export class SalesOrderController {
       whitelist,
       searchFields,
     );
-    if (statuses) {
-      prismaQuery.where = {
-        AND: [prismaQuery.where ?? {}, salesOrderStatusWhere(statuses)],
-      };
-    }
+    prismaQuery.where = withStatus(prismaQuery.where);
     const result = await this.salesOrderService.findAll(prismaQuery);
 
     return {
