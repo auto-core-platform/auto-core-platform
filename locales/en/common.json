@@ -422,7 +422,8 @@
     "switchSiteFailed": "Failed to switch site.",
     "pushLinkSiteRefused": "The link belongs to a site you do not have access to.",
     "mechanicBadge": "Mechanic",
-    "offline": "No connection – notes and photos are sent later",
+    "offline": "No connection",
+    "offlineTask": "No connection – notes and photos are sent later",
     "mechanicNotices": {
       "newWork": "New work: {{title}}",
       "partsReady": "Parts are ready: {{title}}"

@@ -1,5 +1,6 @@
 import { VehicleNoticeBanner } from "@/components/vehicles/VehicleNoticeBanner";
 import { RefreshCw } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { guardedNavigation } from "@/lib/navigation-guard";
@@ -21,7 +22,7 @@ import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
 import { TaskTyreLink } from "./components/TaskTyreLink";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
-import { WaitingUploadsGuard } from "./components/WaitingUploadsGuard";
+import { UnsentInputGuard } from "./components/UnsentInputGuard";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
@@ -99,6 +100,7 @@ export function MechanicTaskDetailView({
   });
 
   const hasChecklist = hasInspectionChecklist(task);
+  const [checklistWaiting, setChecklistWaiting] = useState(false);
 
   const laborItems = task.lineItems.filter(
     (lineItem) => lineItem.type === "LABOR",
@@ -121,7 +123,11 @@ export function MechanicTaskDetailView({
         }}
       />
 
-      <WaitingUploadsGuard count={mediaUpload.waitingCount} />
+      <UnsentInputGuard
+        fileCount={mediaUpload.waitingCount}
+        checklistWaiting={checklistWaiting}
+        noteState={diagnostics.saveState}
+      />
 
       <TaskFollowUp
         taskId={task.taskId}
@@ -139,6 +145,7 @@ export function MechanicTaskDetailView({
         <MechanicTaskInspectionChecklist
           taskId={task.taskId}
           readOnly={capabilities.isDone}
+          onWaitingChange={setChecklistWaiting}
         />
       )}
 

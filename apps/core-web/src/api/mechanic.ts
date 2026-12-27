@@ -171,12 +171,14 @@ type UpdateMechanicTaskChecklistVariables = {
   items: ChecklistItemEdit[];
 };
 
+export const mechanicChecklistUpdateKey = [...mechanicQueueKeys.all, "task", "checklist", "update"] as const;
+
 const updateMechanicTaskChecklistOptimistic = optimisticMutationOptions<
   MechanicTaskChecklist,
   UpdateMechanicTaskChecklistVariables
 >({
   // Starts with [mechanic] rather than the query key: realtime invalidates that root, so echo deferral still works.
-  mutationKey: [...mechanicQueueKeys.all, "task", "checklist", "update"],
+  mutationKey: mechanicChecklistUpdateKey,
   queryKey: ({ taskId }) => mechanicQueueKeys.taskChecklist(taskId),
   entityId: ({ items }) => items.map((item) => item.id).join(","),
   apply: (checklist, { items }) => applyChecklistEdits(checklist, items),

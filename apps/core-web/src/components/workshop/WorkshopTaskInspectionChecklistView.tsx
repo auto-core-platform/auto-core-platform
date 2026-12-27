@@ -47,6 +47,8 @@ type Props = {
   autoFocusFirst?: boolean;
   /** Sets every item without a verdict to OK; items already marked Mangel stay untouched. */
   onPassAll?: (itemIds: string[]) => Promise<void>;
+  /** Reports whether a typed note is not saved yet. */
+  onUnsavedNotesChange?: (unsaved: boolean) => void;
   /** Resolves false when the values were not saved; a typed note then stays in its field. */
   onSave: (
     itemId: string,
@@ -251,10 +253,11 @@ export function WorkshopTaskInspectionChecklistView({
   autoFocusFirst = false,
   showRequiredErrors = false,
   onPassAll,
+  onUnsavedNotesChange,
   onSave,
 }: Props) {
   const { t } = useTranslation("workshop");
-  const noteOf = useChecklistNotes((itemId, notes) => onSave(itemId, { notes }));
+  const noteOf = useChecklistNotes((itemId, notes) => onSave(itemId, { notes }), onUnsavedNotesChange);
   const listRef = useInitialFocus(autoFocusFirst && !readOnly);
 
   const defaultLabels = useMemo<InspectionChecklistViewLabels>(

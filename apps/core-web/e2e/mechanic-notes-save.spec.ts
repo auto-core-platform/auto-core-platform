@@ -252,7 +252,7 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
     server.offline = true
     await context.setOffline(true)
 
-    await expect(page.getByText(deCommon.shell.offline)).toBeVisible({ timeout: 2000 })
+    await expect(page.getByText(deCommon.shell.offlineTask)).toBeVisible({ timeout: 2000 })
     await field.fill(NOTE)
     await expect(page.getByText(texts.saveState.waiting)).toBeVisible()
     await page.locator('input[capture="environment"]').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('jpeg') })
@@ -273,7 +273,7 @@ test.describe('Mechanic diagnosis note is not lost (AUT-3187)', () => {
     await context.setOffline(false)
 
     await expect.poll(() => [...server.writes].sort()).toEqual(['diagnostics', 'media'])
-    await expect(page.getByText(deCommon.shell.offline)).toHaveCount(0)
+    await expect(page.getByText(deCommon.shell.offlineTask)).toHaveCount(0)
     await expect(waiting).toHaveCount(0)
     expect(server.notes).toBe(NOTE)
     expect(errors).toEqual([])

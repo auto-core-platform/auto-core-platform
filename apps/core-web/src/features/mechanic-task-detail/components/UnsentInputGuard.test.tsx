@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { guardedNavigation } from '@/lib/navigation-guard'
-import { WaitingUploadsGuard } from './WaitingUploadsGuard'
+import { UnsentInputGuard } from './UnsentInputGuard'
 
 beforeEach(async () => {
   await changeUiLanguage('de')
@@ -14,11 +14,11 @@ afterEach(cleanup)
 const renderGuard = (count = 1) =>
   render(
     <MemoryRouter>
-      <WaitingUploadsGuard count={count} />
+      <UnsentInputGuard fileCount={count} checklistWaiting={false} noteState="idle" />
     </MemoryRouter>,
   )
 
-describe('WaitingUploadsGuard (AUT-3198)', () => {
+describe('UnsentInputGuard (AUT-3198)', () => {
   it('makes the browser ask before a reload', () => {
     renderGuard()
 
@@ -60,5 +60,26 @@ describe('WaitingUploadsGuard (AUT-3198)', () => {
 
     expect(proceed).not.toHaveBeenCalled()
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+})
+
+describe('UnsentInputGuard finding note (AUT-3198)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each(['saving', 'error'] as const)('asks before leaving an unsent note offline (%s)', (noteState) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    render(
+      <MemoryRouter>
+        <UnsentInputGuard fileCount={0} checklistWaiting={false} noteState={noteState} />
+      </MemoryRouter>,
+    )
+    const proceed = vi.fn()
+
+    act(() => guardedNavigation(proceed))
+
+    expect(proceed).not.toHaveBeenCalled()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   })
 })

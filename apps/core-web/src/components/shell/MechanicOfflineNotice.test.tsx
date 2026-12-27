@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { MechanicOfflineNotice } from './MechanicOfflineNotice'
@@ -14,25 +15,30 @@ afterEach(async () => {
   await changeUiLanguage('de')
 })
 
+const renderAt = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <MechanicOfflineNotice />
+    </MemoryRouter>,
+  )
+
 describe('MechanicOfflineNotice (AUT-3198)', () => {
-  it('shows the German notice as soon as the network drops and removes it on reconnect', async () => {
-    await changeUiLanguage('de')
-    render(<MechanicOfflineNotice />)
+  it.each([
+    ['de', 'Keine Verbindung – Notizen und Fotos werden nachgesendet', 'Keine Verbindung'],
+    ['en', 'No connection – notes and photos are sent later', 'No connection'],
+  ] as const)('promises later sending only on the task page (%s)', async (language, onTask, elsewhere) => {
+    await changeUiLanguage(language)
+    renderAt('/mechanic/tasks/task-1')
     expect(screen.queryByRole('status')).toBeNull()
 
     setOnline(false)
-    expect(screen.getByRole('status')).toHaveTextContent('Keine Verbindung – Notizen und Fotos werden nachgesendet')
-
+    expect(screen.getByRole('status').textContent).toBe(onTask)
     setOnline(true)
     expect(screen.queryByRole('status')).toBeNull()
-  })
 
-  it('shows the English notice', async () => {
-    await changeUiLanguage('en')
-    render(<MechanicOfflineNotice />)
-
+    cleanup()
+    renderAt('/mechanic/queue')
     setOnline(false)
-
-    expect(screen.getByRole('status')).toHaveTextContent('No connection – notes and photos are sent later')
+    expect(screen.getByRole('status').textContent).toBe(elsewhere)
   })
 })
