@@ -8,15 +8,15 @@ import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as duplicateApi from '@/api/usePurchaseBillDuplicate'
 import * as vendorApi from '@/api/vendors'
 import * as inventoryApi from '@/api/inventory'
+import * as siteAdminApi from '@/api/site-admin'
+import * as authApi from '@/api/auth-session'
+import * as sitesApi from '@/api/sites'
+import { getLegalEntityChoice } from '@/features/purchase-bills/legal-entity-choice'
 import { AUTO_CREATE_DELAY_MS } from '@/features/purchase-bills/hooks/usePurchaseBillAutoCreate'
 import PurchaseBillCreatePage from './PurchaseBillCreatePage'
 
 registerGermanUiForTests()
 
-vi.mock('@/features/purchase-bills/components/PurchaseBillLegalEntityField', () => ({
-  PurchaseBillLegalEntityField: () => null,
-  PurchaseBillLegalEntityAssign: () => null,
-}))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('ADMIN') }
@@ -25,6 +25,9 @@ vi.mock('@/api/usePurchaseInvoices')
 vi.mock('@/api/usePurchaseBillDuplicate')
 vi.mock('@/api/vendors')
 vi.mock('@/api/inventory')
+vi.mock('@/api/site-admin')
+vi.mock('@/api/auth-session')
+vi.mock('@/api/sites')
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
@@ -81,6 +84,16 @@ beforeEach(() => {
   check = vi.fn().mockResolvedValue({ duplicate: null, similar: null })
   asMock(duplicateApi.duplicateBillCheckQuery).mockImplementation(() => ({ queryKey: ['duplicate'], queryFn: check, staleTime: 0 }))
   asMock(duplicateApi.useDuplicateBillNumber).mockReturnValue({ data: undefined })
+  // The real legal entity field: it presets the active site's entity on mount, which is not the user's input.
+  asMock(siteAdminApi.useLegalEntities).mockReturnValue({
+    data: [
+      { id: 'le-1', name: 'Autohaus GmbH', is_active: true, country_iso: 'AT' },
+      { id: 'le-2', name: 'Service GmbH', is_active: true, country_iso: 'AT' },
+    ],
+  })
+  asMock(authApi.useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } })
+  asMock(sitesApi.useMySites).mockReturnValue({ data: [{ id: 'site-1', legalEntityId: 'le-2' }] })
+  asMock(purchaseApi.useAssignPurchaseInvoiceLegalEntity).mockReturnValue({ mutate: vi.fn(), isPending: false })
   asMock(purchaseApi.useUnbilledReceipts).mockReturnValue({ data: [], isLoading: false })
   asMock(purchaseApi.usePurchaseInvoice).mockReturnValue({ data: undefined })
   asMock(purchaseApi.useCreatePurchaseInvoice).mockReturnValue({ mutateAsync: create })
@@ -99,10 +112,33 @@ afterEach(() => vi.useRealTimers())
 describe('new purchase bill: leaving (AUT-3262)', () => {
   it('WHEN the form is empty THEN a link leaves and a reload is not held', () => {
     renderPage()
+    expect(getLegalEntityChoice()).toBe('le-2')
     expect(beforeUnloadBlocked()).toBe(false)
     fireEvent.click(screen.getByRole('link', { name: 'Verkauf' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(address()).toBe('/sales-invoices')
+  })
+
+  async function pickEntity(name: string) {
+    fireEvent.keyDown(screen.getByRole('combobox', { name: text.form.legalEntity }), { key: 'ArrowDown' })
+    await wait(0)
+    fireEvent.click(screen.getByRole('option', { name }))
+    await wait(0)
+  }
+
+  it('WHEN the user picks another legal entity THEN leaving asks', async () => {
+    renderPage()
+    await pickEntity('Autohaus GmbH')
+    expect(beforeUnloadBlocked()).toBe(true)
+    fireEvent.click(screen.getByRole('link', { name: 'Verkauf' }))
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  it("WHEN the user goes back to the site's legal entity THEN the form counts as empty", async () => {
+    renderPage()
+    await pickEntity('Autohaus GmbH')
+    await pickEntity('Service GmbH')
+    expect(beforeUnloadBlocked()).toBe(false)
   })
 
   it('WHEN a number is typed THEN a link and a reload ask, and "stay" keeps the input', () => {

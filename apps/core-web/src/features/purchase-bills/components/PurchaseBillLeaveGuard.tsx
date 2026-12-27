@@ -11,7 +11,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
-import { getLegalEntityChoice } from '../legal-entity-choice'
+import { hasPickedLegalEntity } from '../legal-entity-choice'
 import type { PurchaseBillFormModel } from '../form-model'
 
 type Start = Pick<PurchaseBillFormModel, 'vendorId' | 'invoiceDate' | 'documentTotal'>
@@ -29,7 +29,7 @@ function hasEnteredInput(form: PurchaseBillFormModel, start: Start): boolean {
     form.isDueDateTyped,
     form.posting.choice !== null,
     form.invalidDates.hasInvalid,
-    getLegalEntityChoice() !== '',
+    hasPickedLegalEntity(),
   ].some(Boolean)
 }
 
