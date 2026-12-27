@@ -19,6 +19,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { useVehicleListState } from '@/api/vehicle-list'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DASHBOARD_WIDGET_SOURCE_VEHICLES } from '@/features/dashboard-widgets/sources'
+import { VehicleKindBadges } from '@/components/vehicles/VehicleKindBadges'
 import { VehicleDialog } from '@/components/vehicles/VehicleDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
@@ -47,6 +48,8 @@ type VehicleRow = VehicleListRow & {
   plate: string
   customer: string
   isStock: boolean
+  vehicle_type?: string | null
+  fuel_type?: string | null
   custom_fields?: Record<string, unknown>
 }
 
@@ -79,6 +82,8 @@ function toVehicleRow(vehicle: VehicleListApiRow): VehicleRow {
     plate: vehicle.plate ?? '',
     customer: getCustomerLabel(vehicle.customer),
     isStock: isStockRole(vehicle.inventory_role),
+    vehicle_type: vehicle.vehicle_type,
+    fuel_type: vehicle.fuel_type,
     custom_fields: vehicle.custom_fields,
   }
 }
@@ -146,7 +151,10 @@ function useVehicleListColumns(
           <DataTableColumnHeader column={column} title={t('list.columns.makeModel')} />
         ),
         cell: ({ row }) => (
-          row.original.vehicle
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {row.original.vehicle}
+            <VehicleKindBadges vehicle={row.original} />
+          </span>
         ),
       },
       {

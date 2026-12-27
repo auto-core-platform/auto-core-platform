@@ -4,7 +4,17 @@ import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegul
 type CreateVehicleDto = components['schemas']['CreateVehicleDto']
 
 /** The year is typed text: it starts empty, so nothing is pre-filled as a new car. */
-export type VehicleFormValues = Omit<CreateVehicleDto, 'customer_id' | 'year'> & { year: string }
+export type VehicleFormValues = Omit<
+  CreateVehicleDto,
+  'customer_id' | 'year' | 'power_kw' | 'vehicle_type' | 'fuel_type' | 'color' | 'national_code'
+> & {
+  year: string
+  power_kw: string
+  vehicle_type: string
+  fuel_type: string
+  color: string
+  national_code: string
+}
 
 export const EMPTY_REGULATORY: VehicleRegulatoryValues = {
   first_registration_date: null,
@@ -22,5 +32,10 @@ export const DEFAULT_VEHICLE: VehicleFormValues = {
   engine_code: '',
   vin: '',
   plate: '',
+  vehicle_type: '',
+  fuel_type: '',
+  power_kw: '',
+  color: '',
+  national_code: '',
   pickerl_annual: false,
 }

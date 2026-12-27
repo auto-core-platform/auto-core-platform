@@ -784,5 +784,14 @@
     "endFailed": "Payers could not be ended",
     "confirmTitle": "End payers?",
     "confirm": "They end on the day the present owner started. Open orders keep their payer."
+  },
+  "technical": {
+    "title": "Technical data",
+    "vehicleType": "Vehicle type",
+    "fuelType": "Fuel",
+    "powerKw": "Power (kW)",
+    "color": "Colour",
+    "nationalCode": "National code",
+    "powerRange": "Whole number from 0 to 2000"
   }
 }

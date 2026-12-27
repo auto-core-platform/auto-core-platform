@@ -87,6 +87,12 @@ export class WorkshopVehicleSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   plate?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  vehicle_type?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  fuel_type?: string | null;
 }
 
 export class WorkshopInvoiceCreditNoteDto {

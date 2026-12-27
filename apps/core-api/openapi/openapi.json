@@ -64498,6 +64498,14 @@
             "format": "date-time",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "fuel_type": {
             "type": "string",
             "nullable": true
@@ -80003,6 +80011,14 @@
             "format": "date-time",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "fuel_type": {
             "type": "string",
             "nullable": true
@@ -80326,6 +80342,14 @@
             "format": "date-time",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "fuel_type": {
             "type": "string",
             "nullable": true
@@ -80614,6 +80638,14 @@
           "identity_resolved_at": {
             "type": "string",
             "format": "date-time",
+            "nullable": true
+          },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
             "nullable": true
           },
           "fuel_type": {
@@ -82104,6 +82136,14 @@
             "nullable": true
           },
           "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "fuel_type": {
             "type": "string",
             "nullable": true
           }
@@ -102224,6 +102264,36 @@
             "type": "boolean",
             "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CAR",
+              "LIGHT_TRUCK",
+              "MOTORCYCLE",
+              "TRAILER"
+            ],
+            "description": "Vehicle type: car, truck up to 3.5 t, motorcycle, trailer."
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2000,
+            "description": "Engine power in kW."
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "make": {
             "type": "string"
           },
@@ -102527,6 +102597,26 @@
             "type": "string",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "pickerl_annual": {
             "type": "boolean"
           },
@@ -102584,6 +102674,36 @@
           "pickerl_annual": {
             "type": "boolean",
             "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
+          },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CAR",
+              "LIGHT_TRUCK",
+              "MOTORCYCLE",
+              "TRAILER"
+            ],
+            "description": "Vehicle type: car, truck up to 3.5 t, motorcycle, trailer."
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2000,
+            "description": "Engine power in kW."
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
           },
           "make": {
             "type": "string"

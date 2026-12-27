@@ -74,6 +74,7 @@ export function vehicleRow(overrides: Partial<Vehicle> = {}): Vehicle {
     plate_normalized: null,
     plate_after_district: null,
     make_brand_id: null,
+    vehicle_type: null,
     hsn: null,
     tsn: null,
     identity_keys: null,

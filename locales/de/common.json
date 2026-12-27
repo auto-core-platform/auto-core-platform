@@ -994,5 +994,24 @@
   "partStatus": {
     "discontinued": "Auslaufteil",
     "inactive": "Stillgelegt"
+  },
+  "vehicleType": {
+    "CAR": "PKW",
+    "LIGHT_TRUCK": "LKW bis 3,5 t",
+    "MOTORCYCLE": "Motorrad",
+    "TRAILER": "Anhänger"
+  },
+  "fuelType": {
+    "PETROL": "Benzin",
+    "DIESEL": "Diesel",
+    "ELECTRIC": "Elektro",
+    "HYBRID": "Hybrid",
+    "PHEV": "Plug-in-Hybrid",
+    "HYDROGEN": "Wasserstoff",
+    "LPG": "LPG"
+  },
+  "powertrain": {
+    "electric": "Elektro",
+    "hybrid": "Hybrid"
   }
 }

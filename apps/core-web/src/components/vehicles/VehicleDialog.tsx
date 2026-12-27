@@ -43,6 +43,7 @@ import { describeVinSaveError } from './vehicle-vin-duplicate'
 import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { VehiclePlateField } from './VehiclePlateField'
+import { VehicleTechnicalFields } from './VehicleTechnicalFields'
 import { PickerlAnnualField } from './PickerlAnnualField'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
@@ -320,19 +321,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                         </div>
 
                         <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={co2Errors}>
-                                <FormField
-                                control={form.control}
-                                name="engine_code"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('vehicles:dialog.engineCode')}</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                            <VehicleTechnicalFields control={form.control} />
                             <VehicleRegulatorySection
                                 mode="form"
                                 values={regulatoryValues}

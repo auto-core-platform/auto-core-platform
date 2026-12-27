@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { Customer } from '@/api/types'
 import { Alert } from '@/components/ui/alert'
 import { formatIsoDateOnlyLocalized } from '@/lib/format'
+import { isFuelType, isVehicleType } from './vehicle-technical'
 import { useLocalizedCopy, VEHICLE_NOVA_CLASS_OPTIONS, VEHICLE_REGULATORY_FIELDS } from './vehicle-regulatory-copy'
 import type { VehicleEditField, VehicleFieldConflict } from './vehicle-edit-payload'
 
@@ -14,6 +15,11 @@ const DIALOG_LABEL_KEYS = {
     plate: 'dialog.plate',
     customer_id: 'dialog.customer',
     pickerl_annual: 'dialog.conflict.annual',
+    vehicle_type: 'technical.vehicleType',
+    fuel_type: 'technical.fuelType',
+    power_kw: 'technical.powerKw',
+    color: 'technical.color',
+    national_code: 'technical.nationalCode',
 } as const
 
 const REGULATORY_LABELS = {
@@ -39,6 +45,7 @@ const ownerName = (value: unknown) => {
 export function VehicleFieldConflictNotice({ conflict }: { conflict: VehicleConflictState | null }) {
     const { t, i18n } = useTranslation('vehicles')
     const localized = useLocalizedCopy()
+    const { t: tCommon } = useTranslation('common')
     if (!conflict) return null
 
     const label = (field: VehicleEditField) =>
@@ -50,6 +57,8 @@ export function VehicleFieldConflictNotice({ conflict }: { conflict: VehicleConf
         if (value === null || value === undefined || value === '') return '—'
         if (typeof value === 'boolean') return t(value ? 'dialog.conflict.yes' : 'dialog.conflict.no')
         if (field === 'first_registration_date') return formatIsoDateOnlyLocalized(String(value).slice(0, 10), i18n.language)
+        if (field === 'vehicle_type' && isVehicleType(value)) return tCommon(`vehicleType.${value}`)
+        if (field === 'fuel_type' && isFuelType(value)) return tCommon(`fuelType.${value}`)
         const nova = field === 'nova_class' ? VEHICLE_NOVA_CLASS_OPTIONS.find((option) => option.value === value) : undefined
         return nova ? localized(nova.copy) : String(value)
     }

@@ -9,6 +9,11 @@ type ExtraDetailFields = {
     nova_class?: string | null
     emission_class?: string | null
     pickerl_annual?: boolean | null
+    vehicle_type?: string | null
+    fuel_type?: string | null
+    power_kw?: number | null
+    color?: string | null
+    national_code?: string | null
 }
 
 /** True when a vehicle already carries a value in the fields hidden under "Weitere Angaben". */
@@ -17,6 +22,11 @@ export function hasVehicleExtraDetails(vehicle?: ExtraDetailFields): boolean {
     if (vehicle.pickerl_annual) return true
     return [
         vehicle.engine_code,
+        vehicle.vehicle_type,
+        vehicle.fuel_type,
+        vehicle.power_kw,
+        vehicle.color,
+        vehicle.national_code,
         vehicle.first_registration_date,
         vehicle.co2_wltp_g_km,
         vehicle.co2_nedc_g_km,

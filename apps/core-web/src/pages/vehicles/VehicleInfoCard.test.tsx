@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { EffectiveCapabilities } from '@/api/auth-session'
 import deCommon from '../../../../../locales/de/common.json'
+import deVehicles from '../../../../../locales/de/vehicles.json'
 import { VehicleInfoCard } from './VehicleInfoCard'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 
@@ -146,5 +147,15 @@ describe('VehicleInfoCard owner wording (AUT-1755)', () => {
 
     expect(screen.getByText('Halter')).toBeInTheDocument()
     expect(screen.queryByText('Kunde')).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleInfoCard trailer (AUT-3639)', () => {
+  it('shows the type mark and no engine field', () => {
+    mocks.capabilities = null
+    renderCard({ ...vehicle, vehicle_type: 'TRAILER' })
+
+    expect(screen.getByTestId('vehicle-kind-badges')).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.detail.engine)).not.toBeInTheDocument()
   })
 })
