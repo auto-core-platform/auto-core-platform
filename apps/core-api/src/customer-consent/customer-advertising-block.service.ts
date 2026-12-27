@@ -25,6 +25,7 @@ import type {
   MarketingBlockStateDto,
   RemoveAdvertisingBlockDto,
 } from './dto/customer-advertising-block.dto.js';
+import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 export const ADVERTISING_BLOCK_NOT_ACTIVE_CODE = 'ADVERTISING_BLOCK_NOT_ACTIVE';
 export const ADVERTISING_BLOCK_EVIDENCE_REQUIRED_CODE =
@@ -212,6 +213,7 @@ export class CustomerAdvertisingBlockService {
     if (!customer) {
       throw customerNotFound();
     }
+    await assertCustomerNotErased(tx, tenantId, customerId);
     return customer;
   }
 

@@ -138,4 +138,40 @@ describe('German register receipt (AUT-4489)', () => {
     expect(receipt.text).not.toContain(squeezed('Signaturzähler'));
     expect(receipt.images).toBe(0);
   });
+
+  const refund = {
+    number: 'GS-0001',
+    date: '2026-04-08',
+    amount: '-30.00',
+    refund: true,
+  };
+
+  it('AUT-4490: a payout on a credit note names it and the old invoice', async () => {
+    const receipt = await render({
+      snapshot: {
+        ...SNAPSHOT,
+        invoices: [{ ...refund, oldInvoice: 'RE-0007' }],
+      },
+    });
+
+    expect(receipt.text).toContain(
+      squeezed(
+        'Auszahlung zu Gutschrift GS-0001 vom 08.04.2026, Rechnung RE-0007',
+      ),
+    );
+  });
+
+  it('AUT-4490: an overpayment names only the invoice, never as a credit note', async () => {
+    const receipt = await render({
+      snapshot: {
+        ...SNAPSHOT,
+        invoices: [{ ...refund, number: 'RE-0007', overpayment: true }],
+      },
+    });
+
+    expect(receipt.text).toContain(
+      squeezed('Auszahlung Guthaben zu Rechnung RE-0007 vom 08.04.2026'),
+    );
+    expect(receipt.text).not.toContain('Gutschrift');
+  });
 });

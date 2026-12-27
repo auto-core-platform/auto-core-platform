@@ -46,6 +46,7 @@ import {
   CUSTOMER_MATCH_REASONS,
   type CustomerMatchCandidate,
 } from './customer-match.util.js';
+import { assertCustomerNotErased } from './customer-erased.js';
 
 /** What a customer proposal returns to the caller; it carries masked values only. */
 export type CustomerProposalOutcome = {
@@ -343,6 +344,7 @@ async function loadCustomer(
   if (!customer) {
     throw new NotFoundException(`Customer with ID ${customerId} not found`);
   }
+  await assertCustomerNotErased(context.prisma, context.tenantId, customerId);
   return customer;
 }
 

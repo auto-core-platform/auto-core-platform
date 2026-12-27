@@ -59,6 +59,9 @@ export class SkuLookupResultDto {
   @ApiProperty({ type: String, nullable: true })
   itemId!: string | null;
 
+  @ApiProperty({ description: 'The part with this number is deactivated' })
+  inactive!: boolean;
+
   @ApiProperty({ type: [SimilarSkuItemDto] })
   similar!: SimilarSkuItemDto[];
 }
@@ -124,6 +127,19 @@ export class InventoryOnOrderSourceDto {
 export class InventoryItemResponseDto {
   @ApiProperty()
   id!: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Deactivated part',
+  })
+  inactive?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Deactivated part with stock left at any site: sellable, "Auslaufteil"',
+  })
+  discontinued?: boolean;
 
   @ApiProperty()
   sku!: string;

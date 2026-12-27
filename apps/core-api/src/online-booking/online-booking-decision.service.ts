@@ -93,6 +93,7 @@ import {
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
   ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH_CODE,
 } from './online-booking.constants.js';
+import { assertCustomerNotErased } from '../customer/customer-erased.js';
 
 type HeldRequest = WorkshopBookingRequest & {
   bay_id: string;
@@ -1146,6 +1147,7 @@ export class OnlineBookingDecisionService {
     dto: AcceptBookingRequestDto,
   ): Promise<string> {
     if (dto.customerId) {
+      await assertCustomerNotErased(tx, tenantId, dto.customerId);
       return dto.customerId;
     }
     const { exact, candidates } = await findCustomerMatch(

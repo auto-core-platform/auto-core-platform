@@ -51,8 +51,8 @@ export interface PickerlDueBucketFilter {
   followUpDueMatches?: readonly PickerlOutcomeMatch[];
   /** Phone consent filter: only vehicles of customers with (`yes`) or without (`no`) consent. */
   phoneConsent?: 'yes' | 'no';
-  /** Customers of the tenant with active phone consent; only read with `phoneConsent`. */
-  phoneConsentCustomerIds?: readonly string[];
+  /** Vehicles whose site may call the keeper; only read with `phoneConsent`. */
+  phoneConsentVehicleIds?: readonly string[];
   /** Hides of the tenant; hidden vehicles are left out, or the only ones listed with `onlyHidden`. */
   hiddenVehicles?: readonly PickerlHiddenMatch[];
   onlyHidden?: boolean;
@@ -338,12 +338,9 @@ function phoneConsentWhere(
     return null;
   }
   const consenting = {
-    customer_id: { in: [...(filter.phoneConsentCustomerIds ?? [])] },
+    id: { in: [...(filter.phoneConsentVehicleIds ?? [])] },
   };
-  // customer_id is nullable: NOT (x IN (...)) is NULL for it, so keeper-less vehicles are named explicitly.
-  return filter.phoneConsent === 'yes'
-    ? consenting
-    : { OR: [{ customer_id: null }, { NOT: consenting }] };
+  return filter.phoneConsent === 'yes' ? consenting : { NOT: consenting };
 }
 
 /** Hide, contact and follow-up clauses of one bucket. */

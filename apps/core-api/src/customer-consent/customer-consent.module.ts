@@ -5,6 +5,7 @@ import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { CustomerAdvertisingBlockController } from './customer-advertising-block.controller.js';
 import { CustomerAdvertisingBlockService } from './customer-advertising-block.service.js';
 import { CustomerConsentController } from './customer-consent.controller.js';
+import { CustomerConsentNewAddressService } from './customer-consent-new-address.service.js';
 import { CustomerConsentOutboundUnsubscribeService } from './customer-consent-outbound-unsubscribe.service.js';
 import { CustomerConsentSignatureLedgerService } from './customer-consent-signature-ledger.service.js';
 import { CustomerConsentRetentionService } from './customer-consent-retention.service.js';
@@ -23,6 +24,7 @@ import { PublicCustomerConsentUnsubscribeController } from './public-customer-co
     CustomerAdvertisingBlockService,
     CustomerConsentService,
     CustomerConsentTemplateGrantService,
+    CustomerConsentNewAddressService,
     CustomerConsentOutboundUnsubscribeService,
     CustomerConsentRetentionService,
     CustomerConsentSignatureLedgerService,

@@ -41,6 +41,7 @@ export class WorkshopEstimateFollowUpCallService {
     const states = await this.consent.loadPhoneContactStateByCustomerIds(
       version.tenantId,
       version.customerId ? [version.customerId] : [],
+      version.siteId,
     );
     const reason = estimateFollowUpCallBlockReason({
       state: version.customerId
@@ -131,6 +132,7 @@ export class WorkshopEstimateFollowUpCallService {
     if (!row) throw new NotFoundException('Estimate version not found.');
     return {
       tenantId,
+      siteId,
       status: row.status,
       validUntil: row.valid_until,
       createdAt: row.createdAt,

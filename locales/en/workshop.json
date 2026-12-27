@@ -509,6 +509,11 @@
         "discardDraft": "Discard Draft",
         "acceptDraft": "Accept Draft"
       },
+      "lastPause": {
+        "pausedBy": "Paused by {{name}}, {{time}} – {{reason}}",
+        "paused": "Paused {{time}} – {{reason}}",
+        "handedOver": "Last worked by {{name}}, {{time}}"
+      },
       "pause": {
         "title": "Pause Task",
         "confirm": "Confirm Pause",

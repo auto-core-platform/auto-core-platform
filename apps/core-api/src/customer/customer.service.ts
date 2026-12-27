@@ -77,6 +77,7 @@ import {
 import { buildCustomerSearchWhere } from './customer-search-where.js';
 import { buildOffsetExtraFilters } from './customer-advertising-block-filter.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import { assertCustomerNotErased } from './customer-erased.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
@@ -764,6 +765,7 @@ export class CustomerService {
       if (!stored) {
         throw customerNotFound();
       }
+      await assertCustomerNotErased(tx, tenantId, id);
       const data = write.buildData(validated);
       assertNoCustomerFieldConflict(
         stored,
@@ -789,6 +791,7 @@ export class CustomerService {
       if (!existing) {
         throw customerNotFound();
       }
+      await assertCustomerNotErased(tx, tenantId, id);
       await liftCustomerLegacyRestrictionIfPresent(tx, {
         tenantId,
         customerId: id,
