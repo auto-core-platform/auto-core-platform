@@ -40,7 +40,7 @@ export function SalesOrderInvoiceCard({ invoice }: { invoice: NonNullable<SalesO
           <span className="font-medium text-lg">{formatInvoiceNumber(invoice)}</span>
           <StatusBadge status={invoice.status} />
         </div>
-        <Button variant="link" className="px-0 max-sm:min-h-11" asChild>
+        <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal px-0 text-left max-sm:min-h-11" asChild>
           <Link to={salesOrderInvoiceHref(invoice)}>
             {t(openInvoiceLabelKey(invoice))}
           </Link>
@@ -134,7 +134,7 @@ export function SalesOrderVehicleCard({ vehicle }: { vehicle: NonNullable<SalesO
         <CardTitle className="text-sm font-semibold">{t('orders.detail.vehicle')}</CardTitle>
       </CardHeader>
       <CardContent className="px-4 pb-3 text-sm">
-        <Button variant="link" className="h-auto px-0 font-medium max-sm:min-h-11" asChild>
+        <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal break-words px-0 text-left font-medium max-sm:min-h-11" asChild>
           <Link to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</Link>
         </Button>
         <div className="text-muted-foreground">{vehicle.year}</div>

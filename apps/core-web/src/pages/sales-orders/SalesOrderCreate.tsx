@@ -71,6 +71,8 @@ const LINE_TABLE_CELLS = {
     inlineLabel: '@3xl:hidden',
     inlineHeader: 'hidden @3xl:block',
     control: '@3xl:pointer-fine:min-h-9',
+    discountValue: '@3xl:px-2',
+    discountType: '@3xl:w-16 @3xl:shrink-0 @3xl:px-2',
   },
   '@3xl': {
     number: '@3xl:col-span-1 @3xl:row-start-auto @3xl:text-center @3xl:font-normal',
@@ -81,6 +83,8 @@ const LINE_TABLE_CELLS = {
     inlineLabel: '@4xl:hidden',
     inlineHeader: 'hidden @4xl:block',
     control: '@4xl:pointer-fine:min-h-9',
+    discountValue: '@4xl:px-2',
+    discountType: '@4xl:w-16 @4xl:shrink-0 @4xl:px-2',
   },
 } as const
 
@@ -242,7 +246,7 @@ function LineRow({
                   value={field.value}
                   onValueChange={typedOver(field.onChange)}
                   id={`${id}-discount`}
-                  className={cn('min-h-11 min-w-0', table.control)}
+                  className={cn('min-h-11 min-w-0', table.control, table.discountValue)}
                   aria-label={t('orders.create.discountValueAria', { index: index + 1 })}
                   aria-invalid={Boolean(errors.discount)}
                 />
@@ -254,7 +258,7 @@ function LineRow({
             name={`items.${index}.line_discount_type`}
             render={({ field }) => (
               <select
-                className={cn(mobileNativeSelectClass, 'min-h-11', table.control)}
+                className={cn(mobileNativeSelectClass, 'min-h-11', table.control, table.discountType)}
                 value={field.value ?? 'PERCENTAGE'}
                 onChange={typedOver(field.onChange)}
                 aria-label={t('orders.create.discountTypeAria', { index: index + 1 })}

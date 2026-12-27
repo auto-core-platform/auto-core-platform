@@ -138,7 +138,9 @@ const editableOrder = {
     picked_quantity: '0',
     tax_rate: '20',
     unit_price: '67',
-    total: '134',
+    total: index === 0 ? '34' : '134',
+    // A three-digit flat discount has to stay readable in the one-row table.
+    ...(index === 0 ? { line_discount_type: 'FLAT_AMOUNT', line_discount_value: '100' } : {}),
   })),
 }
 
@@ -176,6 +178,8 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
       const [line, totals] = await Promise.all([page.locator('#line-5-discount').boundingBox(), page.getByTestId('order-totals').boundingBox()])
       return (totals?.y ?? 0) - ((line?.y ?? 9999) + (line?.height ?? 0))
     }).toBeGreaterThanOrEqual(0)
+    await expect(page.locator('#line-0-discount')).toHaveValue('100,00')
+    await expect.poll(() => page.locator('#line-0-discount').evaluate((input) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(0)
     // Discount sits in the row of its line.
     await expect.poll(async () => {
       const [price, discount] = await Promise.all([page.locator('#line-0-price').boundingBox(), page.locator('#line-0-discount').boundingBox()])
@@ -213,6 +217,12 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     const problems = trackErrors(page)
     await openEditableOrder(page, 768, 1024)
     await expect(page.locator('#line-0-quantity')).toBeInViewport({ ratio: 1 })
+    // The vehicle name wraps inside its narrow card.
+    const vehicle = page.locator('main a[href^="/vehicles/"]')
+    await expect.poll(async () => {
+      const [link, card] = await Promise.all([vehicle.boundingBox(), vehicle.locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]').boundingBox()])
+      return (card?.x ?? 0) + (card?.width ?? 0) - ((link?.x ?? 9999) + (link?.width ?? 0))
+    }).toBeGreaterThanOrEqual(0)
     // A field reached by keyboard is not left behind the sticky totals.
     await page.locator('#line-1-price').focus()
     await expect.poll(async () => {
