@@ -42,11 +42,11 @@ const mockFinalize = (mutateAsync: ReturnType<typeof vi.fn>, isPending = false) 
   } as unknown as FinalizeMutation)
 
 const renderFinalize = ({
-  hasCustomer = true,
+  customer = { id: 'cust-1' },
   autosave = autosaveWith(),
   updateMutateAsync = vi.fn(),
 }: {
-  hasCustomer?: boolean
+  customer?: { id: string } | null
   autosave?: Autosave
   updateMutateAsync?: ReturnType<typeof vi.fn>
 } = {}) => {
@@ -60,7 +60,7 @@ const renderFinalize = ({
     () =>
       useInvoiceFinalize({
         invoiceId: 'inv-1',
-        hasCustomer,
+        customer,
         autosave,
         buildPayload: () => ({ customerId: 'cust-1', items: [], notes: undefined }),
         updateInvoiceMutation: { mutateAsync: updateMutateAsync } as unknown as UpdateMutation,
@@ -73,6 +73,22 @@ describe('useInvoiceFinalize', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockFinalize(vi.fn())
+  })
+
+  it.each([
+    ['AT_RECIPIENT_UID_REQUIRED', '/customers/cust-1?returnTo=%2Fsales%2Finvoices%2Finv-1%2Fedit'],
+    ['CUSTOMER_IDENTITY_INCOMPLETE', '/customers/cust-1?returnTo=%2Fsales%2Finvoices%2Finv-1%2Fedit'],
+    ['SELLER_IDENTITY_INCOMPLETE', undefined],
+  ])('AUT-3329: after %s the dialog links the customer: %s', async (code, path) => {
+    mockFinalize(vi.fn().mockRejectedValue({ response: { status: 422, data: { statusCode: 422, code, message: 'x' } } }))
+    const { result } = renderFinalize({ updateMutateAsync: vi.fn().mockResolvedValue({}) })
+
+    act(() => {
+      result.current.confirm()
+    })
+
+    await waitFor(() => expect(result.current.errorMessage).not.toBeNull())
+    expect(result.current.customerFixPath).toBe(path)
   })
 
   it('opens the dialog and closes it again when it is dismissed', () => {
@@ -93,7 +109,7 @@ describe('useInvoiceFinalize', () => {
     const updateMutateAsync = vi.fn()
     const finalizeMutateAsync = vi.fn()
     mockFinalize(finalizeMutateAsync)
-    const { result } = renderFinalize({ hasCustomer: false, updateMutateAsync })
+    const { result } = renderFinalize({ customer: null, updateMutateAsync })
 
     act(() => {
       result.current.confirm()

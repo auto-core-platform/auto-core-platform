@@ -12,6 +12,7 @@ export const GERMAN_SETUP_ERROR_CODES = {
   REJECTED: 'CASH_REGISTER_TSE_REJECTED',
   EXPORT_PENDING: 'CASH_REGISTER_TSE_EXPORT_PENDING',
   NOT_CLOSED: 'CASH_REGISTER_NOT_CLOSED',
+  CLOSINGS_NOT_TRANSFERRED: 'CASH_REGISTER_CLOSINGS_NOT_TRANSFERRED',
 } as const;
 
 export function tseNotConfigured() {
@@ -32,6 +33,13 @@ export function tseExportPending() {
   return new ConflictException({
     code: GERMAN_SETUP_ERROR_CODES.EXPORT_PENDING,
     message: 'The TSE export is not ready yet. Try again later.',
+  });
+}
+
+export function closingsNotTransferred() {
+  return new ConflictException({
+    code: GERMAN_SETUP_ERROR_CODES.CLOSINGS_NOT_TRANSFERRED,
+    message: 'Not every closing has reached the DSFinV-K service yet.',
   });
 }
 

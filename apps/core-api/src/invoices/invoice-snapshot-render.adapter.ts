@@ -1,5 +1,5 @@
-import { Prisma, type DiscountType } from '@prisma/client';
-import { lineNetBeforeGlobalDiscount } from './invoice-snapshot-v2.js';
+import { Prisma } from '@prisma/client';
+import { summarizeInvoiceDiscount } from './invoice-discount-summary.js';
 import { presentPassThrough } from './invoice-pass-through.js';
 import { readDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type { InvoiceSnapshot } from './invoice-snapshot.js';
@@ -41,46 +41,11 @@ function printedPrice(
   };
 }
 
-/**
- * AUT-3341: a discount on the whole invoice is stored only as smaller line nets. The printed document shows the
- * lines before it and the discount as its own amount, so the customer sees it.
- */
-function printedLines<
-  T extends {
-    quantity: string;
-    unit_price: string;
-    net: string;
-    line_discount_type: InvoiceSnapshot['items'][number]['line_discount_type'];
-    line_discount_value: InvoiceSnapshot['items'][number]['line_discount_value'];
-  },
->(items: T[]) {
-  const before = items.map((item) =>
-    lineNetBeforeGlobalDiscount({
-      quantity: new Prisma.Decimal(item.quantity),
-      unitPrice: new Prisma.Decimal(item.unit_price),
-      lineDiscountType: item.line_discount_type as DiscountType | null,
-      lineDiscountValue:
-        item.line_discount_value == null
-          ? null
-          : new Prisma.Decimal(item.line_discount_value),
-    }).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
-  );
-  const discount = items.reduce(
-    (sum, item, index) => sum.add(before[index]).sub(item.net),
-    new Prisma.Decimal(0),
-  );
-  if (discount.lte(0)) return { items, globalDiscount: null };
-  return {
-    items: items.map((item, index) => ({
-      ...item,
-      net: before[index].toFixed(2),
-    })),
-    globalDiscount: discount.toFixed(2),
-  };
-}
-
 export type InvoiceRenderOptions = {
-  /** AUT-4354: prints price and discount even if hidden. A hybrid e-invoice PDF must match its XML. */
+  /**
+   * A hybrid e-invoice PDF must match its XML: price and discount are printed even if hidden (AUT-4354), and the
+   * line totals include the invoice discount, as the XML lines do (AUT-3334).
+   */
   showDiscount?: boolean;
 };
 
@@ -95,8 +60,9 @@ export function toRenderableInvoiceSnapshot(
   }
 
   const localeFields = readDocumentSnapshotLocaleFields(snapshot);
-
-  const lines = printedLines(snapshot.items);
+  const discount = showDiscount
+    ? undefined
+    : summarizeInvoiceDiscount(snapshot.items);
 
   return {
     id: invoiceId,
@@ -106,12 +72,10 @@ export function toRenderableInvoiceSnapshot(
     total_net: snapshot.total_net,
     total_tax: snapshot.total_tax,
     total_gross: snapshot.total_gross,
-    ...(lines.globalDiscount
-      ? { global_discount_amount: lines.globalDiscount }
-      : {}),
     ...(snapshot.rounding_amount
       ? { rounding_amount: snapshot.rounding_amount }
       : {}),
+    ...(discount ? { invoice_discount: discount } : {}),
     notes: snapshot.notes,
     tax_mode: snapshot.tax_mode,
     ...(snapshot.in_kind_offset
@@ -131,20 +95,28 @@ export function toRenderableInvoiceSnapshot(
       : {}),
     ...pickDocumentReferences(snapshot),
     vehicle: snapshot.vehicle,
-    items: lines.items.map((item) => ({
-      description: descriptionWithTaxReason(item.description, item.tax_reason),
-      quantity: item.quantity,
-      ...printedPrice(
-        item,
-        !showDiscount && snapshot.hide_parts_discount === true,
-      ),
-      tax_rate: item.tax_rate,
-      line_total: item.net,
-      revenue_group_name: item.revenue_group_name,
-      ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
-      ...pickLineReferences(item),
-      ...(item.nova_details ? { nova_details: item.nova_details } : {}),
-    })),
+    items: snapshot.items.map((item) => {
+      const net = discount
+        ? (item.net_before_invoice_discount ?? item.net)
+        : item.net;
+      return {
+        description: descriptionWithTaxReason(
+          item.description,
+          item.tax_reason,
+        ),
+        quantity: item.quantity,
+        ...printedPrice(
+          { ...item, net },
+          !showDiscount && snapshot.hide_parts_discount === true,
+        ),
+        tax_rate: item.tax_rate,
+        line_total: net,
+        revenue_group_name: item.revenue_group_name,
+        ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
+        ...pickLineReferences(item),
+        ...(item.nova_details ? { nova_details: item.nova_details } : {}),
+      };
+    }),
     snapshot_created_at: snapshot.snapshot_created_at,
     schema_version: 2,
     template_version: snapshot.template_version,

@@ -60,6 +60,12 @@ describe('Split payment (e2e)', () => {
     externalReceiptDate: viennaToday(),
   });
 
+  const dayFromToday = (days: number) => {
+    const day = new Date(`${viennaToday()}T00:00:00.000Z`);
+    day.setUTCDate(day.getUTCDate() + days);
+    return day.toISOString().slice(0, 10);
+  };
+
   const transfer = (invoiceId: string, amount: string) =>
     post(`/api/invoices/${invoiceId}/transfer-payments`, {
       idempotencyKey: randomUUID(),
@@ -166,6 +172,99 @@ describe('Split payment (e2e)', () => {
 
     expect(results.filter((res) => res.status === 201)).toHaveLength(1);
     expect(await sumOf(invoice.id)).toBe('80.00');
+  });
+
+  it('WHEN the receipt date is in the future or the number is blank THEN a field error is returned and nothing is booked (AUT-3327)', async () => {
+    const invoice = await suite.createInvoice();
+
+    for (const [body, code, field] of [
+      [
+        { externalReceiptDate: dayFromToday(1) },
+        'SETTLEMENT_RECEIPT_DATE_IN_FUTURE',
+        'externalReceiptDate',
+      ],
+      [
+        { externalReceiptNumber: '   ' },
+        'SETTLEMENT_RECEIPT_NUMBER_REQUIRED',
+        'externalReceiptNumber',
+      ],
+    ] as const) {
+      const res = await settle(invoice.id, {
+        ...external('20.00', 'K-701'),
+        ...body,
+      }).expect(400);
+      expect(res.body.code).toBe(code);
+      expect(res.body.field_issues).toEqual([{ field, code }]);
+    }
+
+    const future = await post(
+      `/api/invoices/${invoice.id}/transfer-payments`,
+      {
+        idempotencyKey: randomUUID(),
+        bookingDate: dayFromToday(1),
+        amount: '20.00',
+        reference: 'Zukunft',
+      },
+    ).expect(400);
+    expect(future.body.code).toBe('TRANSFER_DATE_IN_FUTURE');
+    expect(await paymentsOf(invoice.id)).toHaveLength(0);
+  });
+
+  it('WHEN the date is older than 60 days or before the invoice date THEN receipt and transfer ask back and book once confirmed (AUT-3327)', async () => {
+    const invoice = await suite.createInvoice();
+    const oldDay = dayFromToday(-61);
+
+    const receipt = {
+      ...external('20.00', 'K-801'),
+      externalReceiptDate: oldDay,
+    };
+    const asked = await settle(invoice.id, receipt).expect(409);
+    expect(asked.body.code).toBe('PAYMENT_CONFIRMATION_REQUIRED');
+    expect(asked.body.paymentWarnings).toEqual([
+      { kind: 'BEFORE_INVOICE_DATE', invoiceDate: expect.any(String) },
+      { kind: 'OLD_DATE' },
+    ]);
+
+    const wire = {
+      idempotencyKey: randomUUID(),
+      bookingDate: oldDay,
+      amount: '20.00',
+      reference: 'Alt',
+    };
+    const path = `/api/invoices/${invoice.id}/transfer-payments`;
+    const askedWire = await post(path, wire).expect(409);
+    expect(askedWire.body.code).toBe('PAYMENT_CONFIRMATION_REQUIRED');
+    expect(await paymentsOf(invoice.id)).toHaveLength(0);
+
+    await settle(invoice.id, { ...receipt, confirmWarnings: true }).expect(201);
+    await post(path, { ...wire, confirmWarnings: true }).expect(201);
+    expect(await sumOf(invoice.id)).toBe('40.00');
+  });
+
+  it('WHEN another invoice already has the receipt number THEN it asks back with a link target and allows a collective receipt (AUT-3327)', async () => {
+    const first = await suite.createInvoice();
+    const second = await suite.createInvoice();
+    await settle(first.id, external('20.00', 'SAMMEL-1')).expect(201);
+
+    const asked = await settle(
+      second.id,
+      external('20.00', ' sammel-1 '),
+    ).expect(409);
+
+    expect(asked.body.paymentWarnings).toEqual([
+      {
+        kind: 'RECEIPT_NUMBER_USED',
+        invoiceId: first.id,
+        invoiceNumber: expect.any(String),
+      },
+    ]);
+    expect(await paymentsOf(second.id)).toHaveLength(0);
+    await settle(second.id, {
+      ...external('20.00', ' sammel-1 '),
+      confirmWarnings: true,
+    }).expect(201);
+    const [booked] = await paymentsOf(second.id);
+    expect(booked.external_receipt_number).toBe('sammel-1');
   });
 
   it('WHEN ACCOUNTING sends a part payment THEN the API returns 403', async () => {

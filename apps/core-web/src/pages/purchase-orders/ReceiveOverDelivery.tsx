@@ -18,9 +18,11 @@ export function hasUndecidedExcess(
   quantities: Record<string, number>,
   decisions: Record<string, OverDeliveryDecision>,
 ): boolean {
-  return items.some(
-    (item) => overDeliveryExcess(item, quantities[item.id] ?? 0) > 0 && !decisions[item.id],
-  );
+  return items.some((item) => {
+    if (overDeliveryExcess(item, quantities[item.id] ?? 0) <= 0) return false;
+    // A full line has no open rest to book, so only "accept" settles it.
+    return openRemainder(item) > 0 ? !decisions[item.id] : decisions[item.id] !== "ACCEPT";
+  });
 }
 
 export function OverDeliveryChoice({
@@ -28,11 +30,17 @@ export function OverDeliveryChoice({
   excess,
   value,
   onChange,
+  acceptOnly = false,
+  surplusToStock = false,
 }: {
   itemId: string;
   excess: number;
   value: OverDeliveryDecision | undefined;
   onChange: (itemId: string, decision: OverDeliveryDecision) => void;
+  /** A full line: there is no open rest a return could book. */
+  acceptOnly?: boolean;
+  /** A line bought for a job: an accepted surplus does not go to the job. */
+  surplusToStock?: boolean;
 }) {
   const { t } = useTranslation("finance");
   const shown = Math.round(excess * 1000) / 1000;
@@ -40,6 +48,7 @@ export function OverDeliveryChoice({
     { decision: "ACCEPT", label: t("purchaseOrders.detail.receiveDialog.overDelivery.accept") },
     { decision: "REJECT", label: t("purchaseOrders.detail.receiveDialog.overDelivery.reject") },
   ];
+  const offered = acceptOnly ? options.slice(0, 1) : options;
   return (
     <div
       role="group"
@@ -59,12 +68,15 @@ export function OverDeliveryChoice({
           if (next === "ACCEPT" || next === "REJECT") onChange(itemId, next);
         }}
       >
-        {options.map(({ decision, label }) => (
+        {offered.map(({ decision, label }) => (
           <ToggleGroupItem key={decision} value={decision} className="max-sm:min-h-11 max-sm:flex-1 max-sm:px-4">
             {label}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {surplusToStock && value === "ACCEPT" && (
+        <span className="text-sm text-muted-foreground">{t("purchaseOrders.detail.receiveDialog.overDelivery.toStock")}</span>
+      )}
     </div>
   );
 }

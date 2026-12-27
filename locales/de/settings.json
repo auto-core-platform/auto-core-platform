@@ -2435,6 +2435,7 @@
         "fields": {
           "PARTS": "Ersatzteile",
           "FREIGHT": "Fracht",
+          "PACKAGING": "Verpackung",
           "RENT": "Miete",
           "ENERGY": "Energie",
           "EXTERNAL_SERVICE": "Fremdleistung",
@@ -2573,6 +2574,13 @@
       "infoLabel": "Hinweis zum Wert des Altteils",
       "info": "Ermöglicht in Werkstattaufträgen die manuelle steuerpflichtige Zeile „Wert Altteil (Tausch)“. Der Wert wird immer selbst eingegeben. Ob diese Besteuerung für Ihren Betrieb richtig ist, klärt Ihre Steuerberatung.",
       "saved": "Einstellung gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
+    },
+    "freightInCost": {
+      "enabled": "Fracht und Verpackung in den Einstandspreis",
+      "infoLabel": "Info zu Fracht und Verpackung",
+      "info": "Fracht und Verpackung auf einer Eingangsrechnung mit Bestellpositionen werden nach Warenwert auf die Artikel verteilt und erhöhen den Lagerwert. Ohne Position bleiben sie Aufwand.",
+      "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen"
     }
   },
@@ -4258,7 +4266,43 @@
       "ended": "Außer Betrieb",
       "registers": "Kassen ({{count}})",
       "registerKind": "Art: Software-Kasse ACP",
-      "noTse": "Noch keine TSE eingerichtet."
+      "noTse": "Noch keine TSE eingerichtet.",
+      "reportBy": "Melden bis",
+      "reminder": "Finanzamt-Meldung bis {{date}}"
+    },
+    "taxExport": {
+      "open": "Prüfungsexport",
+      "title": "DSFinV-K und TSE-Export",
+      "hintLabel": "Info zum Prüfungsexport",
+      "info": "Für die Prüfung beide Dateien übergeben. DSFinV-K umfasst alle Standorte des Unternehmens. Ein TSE-Export kann das Signieren kurz blockieren, am besten nach dem Tagesabschluss. ACP archiviert beide Dateien monatlich. Der Anbieter hält Daten drei Monate.",
+      "more": "Ältere Dateien laden",
+      "tooOld": "Erst ab {{date}}. Älter: Monatsdateien unten.",
+      "create": "Dateien erstellen",
+      "download": "Laden",
+      "empty": "Noch keine Dateien.",
+      "preparing": "Wird erstellt …",
+      "month": "Monat {{month}}",
+      "final": "Vor TSE-Ende",
+      "kind": {
+        "TSE": "TSE-Export",
+        "DSFINVK": "DSFinV-K"
+      },
+      "failure": {
+        "NOT_CONFIGURED": "Zugang nicht hinterlegt",
+        "UNAVAILABLE": "Dienst nicht erreichbar",
+        "REJECTED": "Vom Anbieter abgelehnt",
+        "EXPORT_FAILED": "Erstellung fehlgeschlagen",
+        "CLOSINGS_NOT_TRANSFERRED": "Abschlüsse noch nicht übertragen"
+      },
+      "refused": "Abschluss {{number}}, {{register}}, {{date}} abgelehnt: {{reason}}",
+      "resend": "Erneut senden",
+      "stuck_one": "{{count}} Abschluss noch nicht übertragen, wird wiederholt.",
+      "stuck_other": "{{count}} Abschlüsse noch nicht übertragen, wird wiederholt.",
+      "archiveFailed": "Archivierung {{kind}} fehlgeschlagen: {{reason}}",
+      "loadFailed": "Export konnte nicht geladen werden",
+      "createFailed": "Export konnte nicht erstellt werden",
+      "resendFailed": "Senden fehlgeschlagen",
+      "downloadFailed": "Download fehlgeschlagen"
     },
     "outage": {
       "since": "Sicherheitseinrichtung ausgefallen seit {{date}}.",

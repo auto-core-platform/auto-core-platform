@@ -105,6 +105,21 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       }),
     )
 
+    const file = { month: null, from: '2026-01-01', to: '2026-12-01', failure: null, createdAt: '2026-12-01T10:00:00.000Z' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-register-exports'), (route) =>
+      route.fulfill({
+        json: {
+          closings: [],
+          failedFiles: [],
+          nextCursor: null,
+          files: [
+            { ...file, id: 'file-1', kind: 'DSFINVK', state: 'READY', checksum: 'ab'.repeat(32) },
+            { ...file, id: 'file-2', kind: 'TSE', state: 'REQUESTED', checksum: null },
+          ],
+        },
+      }),
+    )
+
     await new AutoCorePage(page, '').navigate('/settings/cash-registers')
     await page.getByRole('button', { name: t.setUp, exact: true }).click()
     await expect(page.getByText(t.state.ACTIVE)).toBeVisible()
@@ -116,6 +131,16 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
 
     await testInfo.attach('german-register-tax-office-data-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await new AutoCorePage(page, '').navigate('/settings/cash-registers')
+    await page.getByRole('button', { name: t.taxExport.open }).click()
+    await expect(dialog.getByRole('button', { name: new RegExp(`^${t.taxExport.download}`) })).toBeVisible()
+    await expect(dialog.getByText(t.taxExport.preparing)).toBeVisible()
+    expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+    await testInfo.attach('german-register-audit-export-dialog-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

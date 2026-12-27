@@ -7,7 +7,11 @@ import {
   isTransferTransactionType,
   type ValuationState,
 } from './inventory-valuation.math.js';
-import { toValuationBooking } from './inventory-valuation-replay.js';
+import {
+  createRevaluationReplay,
+  REVALUATION_REPLAY_ORDER,
+  toValuationBooking,
+} from './inventory-valuation-replay.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -252,6 +256,21 @@ async function lockAndLoadValuations(
     snapshots.push(...batch);
   }
   return snapshots;
+}
+
+/** Shared valuation lock plus row locks (missing rows created empty), in the order every booking takes them. */
+export async function lockValuationPools(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  keys: ReadonlyArray<ValuationKey>,
+): Promise<ValuationRowSnapshot[]> {
+  await acquireValuationSharedLock(tx, tenantId);
+  const sorted = [...keys].sort(
+    (a, b) =>
+      a.legalEntityId.localeCompare(b.legalEntityId) ||
+      a.catalogItemId.localeCompare(b.catalogItemId),
+  );
+  return lockAndLoadValuations(tx, tenantId, sorted);
 }
 
 function maxBookingSeq(
@@ -553,6 +572,13 @@ export class InventoryValuationService {
       const legalEntityBySite = new Map(
         sites.map((site) => [site.id, site.legal_entity_id]),
       );
+      const revaluations = createRevaluationReplay(
+        await tx.inventoryRevaluation.findMany({
+          where: { tenant_id: tenantId },
+          orderBy: REVALUATION_REPLAY_ORDER,
+        }),
+        (row) => valuationKey(row.legal_entity_id, row.catalog_item_id),
+      );
 
       const states = new Map<
         string,
@@ -580,6 +606,7 @@ export class InventoryValuationService {
           lastSeq: row.seq,
         };
 
+        current.state = revaluations.applyBefore(key, row.seq, current.state);
         const step = applyValuationStep(current.state, toValuationBooking(row));
 
         current.state = step.state;
@@ -605,6 +632,7 @@ export class InventoryValuationService {
         }
       }
 
+      revaluations.applyRemaining(states);
       const entries = [...states.values()];
       await chunkedPromiseAll(entries, (entry) =>
         tx.inventoryValuation.upsert({

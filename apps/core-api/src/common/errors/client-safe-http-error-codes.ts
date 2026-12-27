@@ -285,6 +285,30 @@ function sanitizeClientSafeUnbilledLines(
   return rows.length > 0 ? rows : undefined;
 }
 
+const PAYMENT_WARNING_KEYS = [
+  'kind',
+  'invoiceDate',
+  'invoiceId',
+  'invoiceNumber',
+] as const;
+
+/** Reasons a payment asks back (AUT-3327): only the listed text fields. */
+function sanitizeClientSafePaymentWarnings(
+  value: unknown,
+): Array<Record<string, string>> | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const rows = value.filter(isRecord).flatMap((row) => {
+    if (typeof row.kind !== 'string') return [];
+    const picked = PAYMENT_WARNING_KEYS.flatMap((key) =>
+      typeof row[key] === 'string' ? [[key, row[key]] as const] : [],
+    );
+    return [Object.fromEntries(picked)];
+  });
+  return rows.length > 0 ? rows : undefined;
+}
+
 const STRUCTURED_DETAIL_SANITIZERS: Record<
   string,
   ((value: unknown) => unknown) | undefined
@@ -292,6 +316,7 @@ const STRUCTURED_DETAIL_SANITIZERS: Record<
   alreadyOrdered: sanitizeClientSafeAlreadyOrdered,
   field_issues: sanitizeClientSafeFieldIssues,
   missingFields: sanitizeClientSafeFieldKeys,
+  paymentWarnings: sanitizeClientSafePaymentWarnings,
   candidates: sanitizeClientSafeCustomerCandidates,
   vehicle: sanitizeClientSafeConflictVehicle,
   tyreSets: sanitizeClientSafeTyreSetLinks,

@@ -310,6 +310,13 @@
       "serverConfirmedReason": "Sending e-mails the order PDF to the vendor and then marks it sent. The mail cannot be undone and delivery can fail."
     },
     {
+      "operationId": "purchase-order.supplier-informed",
+      "owningHook": "useSupplierInformedByPhone",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The note goes into the order history and may be refused when no change is open. It stays server-confirmed."
+    },
+    {
       "operationId": "purchase-order.cancel",
       "owningHook": "useCancelPurchaseOrder",
       "sourceFile": "api/purchase-orders.ts",
@@ -1712,6 +1719,27 @@
       "sourceFile": "api/cash-registers.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Downloads a file the server builds from the signing provider; there is nothing to show before it arrives."
+    },
+    {
+      "operationId": "settings.cashRegister.auditExport.create",
+      "owningHook": "useCreateGermanExport",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The signing and export services build the files; only the server knows their state."
+    },
+    {
+      "operationId": "settings.cashRegister.auditExport.resend",
+      "owningHook": "useResendClosing",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server sends the closing again and reports what the export service said."
+    },
+    {
+      "operationId": "settings.cashRegister.auditExport.download",
+      "owningHook": "useDownloadGermanExport",
+      "sourceFile": "api/cash-register-exports.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Downloads an archived file; there is nothing to show before it arrives."
     },
     {
       "operationId": "settings.cashRegister.receiptPrinted",

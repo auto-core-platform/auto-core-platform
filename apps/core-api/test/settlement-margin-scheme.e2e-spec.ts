@@ -59,7 +59,7 @@ describe('Settlement of margin scheme vehicle sales (e2e)', () => {
     idempotencyKey: randomUUID(),
     method: 'CARD',
     amount,
-    externalReceiptNumber: `K-${amount}`,
+    externalReceiptNumber: `K-${randomUUID().slice(0, 8)}`,
     externalReceiptDate: viennaToday(),
   });
 
@@ -90,7 +90,7 @@ describe('Settlement of margin scheme vehicle sales (e2e)', () => {
       expect.objectContaining({
         status: 'SETTLED_EXTERNAL',
         method: 'CARD',
-        external_receipt_number: 'K-5000.00',
+        external_receipt_number: res.body.payment.externalReceiptNumber as string,
       }),
     ]);
   });

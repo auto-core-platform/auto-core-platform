@@ -129,6 +129,9 @@
       "totals": {
         "taxBreakdownTitle": "Umsatzsteuer-Aufschlüsselung",
         "taxRateRow": "{{rate}} % USt (Netto {{net}})",
+        "taxRateRowDiscounted": "{{rate}} % USt (Netto {{net}}, Rabatt {{discount}})",
+        "subtotal": "Zwischensumme",
+        "invoiceDiscount": "Rabatt auf die Rechnung",
         "passThrough": "Durchlaufende Posten (ohne USt)",
         "net": "Netto",
         "tax": "USt.",
@@ -216,7 +219,9 @@
         "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
         "dueBeforeDate": "Fälligkeit vor Ausstellungstag"
-      }
+      },
+      "editCustomer": "Kunde bearbeiten",
+      "recipientUidHint": "Ab € 10.000 brutto braucht die Rechnung die UID-Nummer der Firma."
     }
   },
   "lineNumber": {
