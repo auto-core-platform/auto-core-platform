@@ -185,11 +185,14 @@ export const mcpWorkshopOutputSchemas = {
     sold_hours: decimalString,
     open_labor_entry_count: count,
     unassigned_mechanic_count: count,
-    parts_turnover: z.object({
-      issued_cost: decimalString,
-      average_stock_value: nullableDecimalString,
-      turnover: nullableDecimalString,
-      unvalued_stock_item_count: count,
-    }),
+    // Absent without stock.cost.read.
+    parts_turnover: z
+      .object({
+        issued_cost: decimalString,
+        average_stock_value: nullableDecimalString,
+        turnover: nullableDecimalString,
+        unvalued_stock_item_count: count,
+      })
+      .optional(),
   }),
 };

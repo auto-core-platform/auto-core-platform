@@ -6,6 +6,7 @@ import {
   Body,
   Param,
   Query,
+  ParseIntPipe,
   Patch,
   Delete,
   Headers,
@@ -45,6 +46,7 @@ import { PurchaseInvoiceService } from './purchase-invoice.service.js';
 import {
   AssignPurchaseInvoiceLegalEntityDto,
   CreatePurchaseInvoiceDto,
+  UpdatePurchaseInvoiceDto,
   PostPurchaseInvoiceDto,
   ReturnPurchaseInvoiceDto,
 } from './dto/create-purchase-invoice.dto.js';
@@ -322,7 +324,7 @@ export class PurchaseInvoiceController {
 
   @Patch(':id')
   @ApiOkResponse({ type: PurchaseInvoiceResponseDto })
-  update(@Param('id') id: string, @Body() updateDto: CreatePurchaseInvoiceDto) {
+  update(@Param('id') id: string, @Body() updateDto: UpdatePurchaseInvoiceDto) {
     return this.service.update(id, updateDto);
   }
 
@@ -462,7 +464,17 @@ export class PurchaseInvoiceController {
   }
 
   @Delete(':id/lines/:lineId')
-  removeLine(@Param('id') id: string, @Param('lineId') lineId: string) {
-    return this.service.removeLine(id, lineId);
+  @ApiQuery({
+    name: 'expectedRevision',
+    required: false,
+    schema: { type: 'integer', minimum: 0 },
+  })
+  removeLine(
+    @Param('id') id: string,
+    @Param('lineId') lineId: string,
+    @Query('expectedRevision', new ParseIntPipe({ optional: true }))
+    expectedRevision?: number,
+  ) {
+    return this.service.removeLine(id, lineId, expectedRevision);
   }
 }

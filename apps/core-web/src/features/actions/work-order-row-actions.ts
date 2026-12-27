@@ -1,3 +1,4 @@
+import type { SafetyDefectAnswer } from '@/features/workshop/safety-defect/safety-answer'
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import { Calendar, CheckSquare, ExternalLink, FileDown, LogIn, Ruler, User } from 'lucide-react'
@@ -69,6 +70,8 @@ export type WorkshopOrderListRow = {
   blocker?: WorkshopOrder['blocker']
   /** AUT-4582: a manufacturer approval of the order is past its last valid day. */
   warrantyApprovalExpired?: boolean
+  /** AUT-3197: open safety defects of the order. */
+  safetyDefectCount?: number
   /** Task states that block the order: shown next to the order status (AUT-2034). */
   waitingStates?: WorkshopWaitingState[]
   mechanicId?: string | null
@@ -243,6 +246,7 @@ export async function runUpdateWorkshopOrderTaskStatus(
     estimateOverrideReason?: string
     notifyCustomer?: true
     endOpenLabor?: true
+    safetyDefectAnswer?: SafetyDefectAnswer
   }) => Promise<unknown>,
   t: TFunction<'workshop'>,
   previousStatus?: WorkshopTaskStatus,
@@ -257,9 +261,11 @@ export async function runUpdateWorkshopOrderTaskStatus(
   notifyCustomer?: true,
   /** AUT-3185: the office confirmed ending the time a mechanic still has running on the task. */
   endOpenLabor?: true,
+  /** AUT-3197: the answer to "Kunde informiert?" from the finish dialog. */
+  safetyDefectAnswer?: SafetyDefectAnswer,
 ) {
   try {
-    await mutateTask({ orderId, taskId, status, estimateOverrideReason: estimateGate?.reason, notifyCustomer, endOpenLabor })
+    await mutateTask({ orderId, taskId, status, estimateOverrideReason: estimateGate?.reason, notifyCustomer, endOpenLabor, safetyDefectAnswer })
     if (previousStatus && previousStatus !== status) {
       toastSuccessWithUndo(
         t('orderDetail.toast.taskStatusUpdated'),
@@ -287,7 +293,7 @@ export async function runUpdateWorkshopOrderTaskStatus(
         orderId,
         conflict: extraWork,
         resume: () =>
-          void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor),
+          void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor, safetyDefectAnswer),
       })
       return false
     }
@@ -298,7 +304,7 @@ export async function runUpdateWorkshopOrderTaskStatus(
     }
     if (estimateGate?.onFeeCostMissing && getErrorCode(error) === 'WORKSHOP_STOCK_PREP_FEE_COST_MISSING') {
       estimateGate.onFeeCostMissing(() =>
-        void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor),
+        void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, endOpenLabor, safetyDefectAnswer),
       )
       return false
     }
@@ -308,7 +314,7 @@ export async function runUpdateWorkshopOrderTaskStatus(
         mechanicName: runningMechanic,
         t,
         onConfirm: () =>
-          void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, true),
+          void runUpdateWorkshopOrderTaskStatus(orderId, taskId, status, mutateTask, t, previousStatus, estimateGate, notifyCustomer, true, safetyDefectAnswer),
       })
       return false
     }

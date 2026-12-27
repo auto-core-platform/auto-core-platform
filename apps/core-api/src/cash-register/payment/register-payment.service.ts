@@ -34,6 +34,7 @@ import {
 import { assertSettlementInvoiceSlice } from '../../settlement/settlement-snapshot.validation.js';
 import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { CashActorService } from '../cash-actor.service.js';
+import { assertDayBeforeClosed, countRunning } from '../cash-day.js';
 import { CashAuthorizationService } from '../cash-authorization.service.js';
 import {
   GERMAN_TSE_PROVIDER,
@@ -152,6 +153,7 @@ export class RegisterPaymentService {
       }
       return this.opened(existing);
     }
+    await assertDayBeforeClosed(this.prisma, register);
     await this.assertInvoicesAtSite(actor, siteId, dto.invoiceIds);
     return this.opened(await this.start(actor, register, dto.idempotencyKey));
   }
@@ -181,6 +183,7 @@ export class RegisterPaymentService {
     const stored = await this.prisma.$transaction(async (tx) => {
       const current = await this.lockMovement(tx, actor, register, movement);
       if (current !== CashMovementState.DRAFT) return false;
+      await this.assertNotCounting(tx, register);
       const invoices = await this.lockedInvoices(tx, actor, siteId, shares);
       await this.assertAmlChecked(tx, actor.tenantId, parts, dto.amlConfirmed);
       await this.book(tx, {
@@ -438,6 +441,8 @@ export class RegisterPaymentService {
     actor: RegisterActor,
     register: CashRegister,
     idempotencyKey: string,
+    /** The count difference is booked while the register is locked for it. */
+    { duringCount = false } = {},
   ): Promise<CashMovement> {
     const id = randomUUID();
     const draft = await this.prisma.$transaction(async (tx) => {
@@ -458,6 +463,7 @@ export class RegisterPaymentService {
           'The TSE of this register is not set up.',
         );
       }
+      if (!duringCount) await this.assertNotCounting(tx, register);
       const last = await tx.cashMovement.aggregate({
         where: { tenant_id: actor.tenantId, register_id: register.id },
         _max: { number: true },
@@ -479,6 +485,20 @@ export class RegisterPaymentService {
     return register.country === LegalEntityCountry.DE
       ? this.startTse(register, draft)
       : draft;
+  }
+
+  /** AUT-4491: between the count and the closing nothing is booked. */
+  private async assertNotCounting(tx: Tx, register: CashRegister) {
+    const current = await tx.cashRegister.findFirstOrThrow({
+      where: { id: register.id, tenant_id: register.tenant_id },
+      select: { closing_started_at: true },
+    });
+    if (countRunning(current)) {
+      throw new ConflictException({
+        code: 'REGISTER_CLOSING_IN_PROGRESS',
+        message: 'The till is being counted. Wait until the day is closed.',
+      });
+    }
   }
 
   private async startTse(
@@ -793,7 +813,7 @@ export class RegisterPaymentService {
     };
   }
 
-  private async assertCorrectable(tenantId: string, original: CashMovement) {
+  async assertCorrectable(tenantId: string, original: CashMovement) {
     if (
       (!hasReceipt(original.signing_state) &&
         original.signing_state !== CashMovementState.NOT_REQUIRED) ||
@@ -803,6 +823,16 @@ export class RegisterPaymentService {
     ) {
       throw notCorrectable();
     }
+    // A count difference is put right by the next count.
+    const difference = await this.prisma.cashMovementLine.findFirst({
+      where: {
+        tenant_id: tenantId,
+        movement_id: original.id,
+        business_case: CashBusinessCase.DIFFERENZ_SOLL_IST,
+      },
+      select: { id: true },
+    });
+    if (difference) throw notCorrectable();
     const earlier = await this.prisma.cashMovement.findFirst({
       where: { tenant_id: tenantId, corrects_movement_id: original.id },
       select: { id: true },
@@ -811,7 +841,7 @@ export class RegisterPaymentService {
   }
 
   /** The same business cases, VAT keys and payment kinds with reversed signs; no payment rows. */
-  private async bookCorrection(
+  async bookCorrection(
     tx: Tx,
     input: {
       actor: RegisterActor;
@@ -820,6 +850,8 @@ export class RegisterPaymentService {
       correction: CashMovement;
       reason: string;
       cashierName: string | null;
+      /** AUT-4491: a corrected payment kind checks the till after the new payment. */
+      methodFix?: { takesBackClosingId: string | null };
     },
   ) {
     const { actor, register, original, correction } = input;
@@ -858,7 +890,9 @@ export class RegisterPaymentService {
     await tx.cashMovementTender.createMany({
       data: reversed.map((row) => ({ ...where, ...row })),
     });
-    await assertTillCovers(tx, actor.tenantId, register.id, cashOf(reversed));
+    if (!input.methodFix) {
+      await assertTillCovers(tx, actor.tenantId, register.id, cashOf(reversed));
+    }
     if (original.counterparty === CashCounterparty.SAFE) {
       await this.mirrorSafeEntry(tx, actor, original, correction, {
         userName: input.cashierName,
@@ -888,6 +922,7 @@ export class RegisterPaymentService {
         ended_at: new Date(),
         reason: input.reason,
         corrects_movement_id: original.id,
+        takes_back_closing_id: input.methodFix?.takesBackClosingId,
         counterparty: original.counterparty,
         request_hash: createHash('sha256').update(original.id).digest('hex'),
         request_body: snapshot ?? Prisma.DbNull,

@@ -1,7 +1,8 @@
 import { hashKey, keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { 
     UnbilledReceiptItem, 
-    CreatePurchaseInvoiceDto, 
+    CreatePurchaseInvoiceDto,
+    UpdatePurchaseInvoiceDto, 
     PurchaseInvoice, 
     PurchaseInvoiceStatus,
     RecordPurchaseInvoicePaymentDto,
@@ -194,7 +195,7 @@ export function useUpdatePurchaseInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'update'],
-        mutationFn: async ({ id, payload, signal }: { id: string, payload: CreatePurchaseInvoiceDto, signal?: AbortSignal }) => {
+        mutationFn: async ({ id, payload, signal }: { id: string, payload: UpdatePurchaseInvoiceDto, signal?: AbortSignal }) => {
             const response = await fetchWithAuth(`/api/purchase-invoices/${id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
@@ -240,10 +241,10 @@ export function usePostPurchaseInvoice() {
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'post'],
         ...invoiceMutationOptions(queryClient,
-        ({ id, acknowledgeTotalDifference, differences }: { id: string; acknowledgeTotalDifference: boolean; differences?: DifferenceChoice[] }) =>
+        ({ id, ...body }: { id: string; acknowledgeTotalDifference: boolean; roundToDocumentTotal?: boolean; differences?: DifferenceChoice[] }) =>
             patchInvoiceJson(
                 `/api/purchase-invoices/${id}/post`,
-                { acknowledgeTotalDifference, differences },
+                body,
                 i18n.t('common:apiErrors.purchaseInvoices.postFailed'),
             ),
         ),
@@ -399,12 +400,13 @@ export function useDeletePurchaseInvoiceLine() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'delete-line'],
-        mutationFn: async ({ id, lineId }: { id: string, lineId: string }) => {
-            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/lines/${lineId}`, {
+        mutationFn: async ({ id, lineId, expectedRevision }: { id: string, lineId: string, expectedRevision?: number }) => {
+            const query = expectedRevision === undefined ? '' : `?expectedRevision=${expectedRevision}`
+            const response = await fetchWithAuth(`/api/purchase-invoices/${id}/lines/${lineId}${query}`, {
                 method: 'DELETE',
             })
-            if (!response.ok) throw new Error('Failed to delete bill line')
-            return response.json()
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.updateFailed'))
+            return response.json() as Promise<{ draft_revision?: number }>
         },
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.detail(variables.id) })

@@ -11,6 +11,7 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { formatSignedCurrency, summarizePriceDeviations } from '../price-deviation'
 import type { PurchaseBillFormModel } from '../form-model'
 import { useBillDifferences } from '../hooks/useBillDifferences'
+import { useBillPostCopy } from '../hooks/useBillPostCopy'
 import { BillDifferenceFields, useDifferenceDecision } from './BillDifferenceFields'
 import { BillPostFooter } from './BillPostFooter'
 import { MissingDocumentNotice } from './MissingDocumentNotice'
@@ -52,7 +53,7 @@ export function PurchaseBillPostDialog({
   const { totalDifference, isPosting } = form
   const { data: differences = [], isFetching: checking } = useBillDifferences(form.initialData?.id, open, form.flush)
   const decision = useDifferenceDecision(differences, open)
-  const hasDifference = totalDifference !== null && totalDifference !== 0
+  const copy = useBillPostCopy(totalDifference)
   const deviationSummary = summarizePriceDeviations(form.lines)
 
   return (
@@ -60,13 +61,7 @@ export function PurchaseBillPostDialog({
       <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {hasDifference
-              ? t('purchaseBills.form.postDifferenceDescription', {
-                  difference: formatCurrency(totalDifference),
-                })
-              : t('purchaseBills.form.postConfirmDescription')}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{copy.description}</AlertDialogDescription>
           {(deviationSummary.count > 0 || deviationSummary.cheaperCount > 0) && (
             <p
               role="status"
@@ -96,7 +91,7 @@ export function PurchaseBillPostDialog({
           decision={decision}
           checking={checking}
           pending={isPosting}
-          postLabel={hasDifference ? t('purchaseBills.form.postAnyway') : t('actions.postBill')}
+          postLabel={copy.postLabel}
           onPost={() => void form.handlePost(decision.choices())}
           onReturn={(reason) => void form.handleReturn(reason)}
         />

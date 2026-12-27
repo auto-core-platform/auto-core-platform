@@ -97,6 +97,7 @@
     "tyreStorage": "Tyre storage",
     "hr": "HR",
     "inventory": "Inventory",
+    "inventoryValue": "Stock value",
     "inventoryCounts": "Stocktakes",
     "stockTransfers": "Transfers",
     "vendors": "Vendors",
@@ -133,6 +134,7 @@
   },
   "navKeywords": {
     "partsDemand": "missing parts shortage",
+    "inventoryValue": "Stock value inventory valuation year end cut-off Lagerwert",
     "inventoryCounts": "Inventory count stocktake stock count Inventur",
     "workshopPick": "Pick list picking parts staging commission parts service",
     "openCampaigns": "recall campaign manufacturer action recall code",

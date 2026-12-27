@@ -157,6 +157,82 @@ describe('PurchaseInvoice payments (e2e)', () => {
     }
   });
 
+  describe('rounding to the document total (AUT-3265)', () => {
+    const draftOf = async (documentTotal: number) => {
+      counter += 1;
+      const res = await request(app.getHttpServer())
+        .post('/purchase-invoices')
+        .set('Authorization', bearer)
+        .send({
+          vendorId,
+          vendorInvoiceNumber: `RND-${Date.now()}-${counter}`,
+          invoiceDate: dayOf(0),
+          dueDate: dayOf(14),
+          documentTotal,
+          items: [
+            { description: 'Teil', quantity: 1, unitPrice: 100, taxRate: 20 },
+          ],
+        })
+        .expect(201);
+      return res.body.id as string;
+    };
+    const post = (id: string) =>
+      request(app.getHttpServer())
+        .patch(`/purchase-invoices/${id}/post`)
+        .set('Authorization', bearer)
+        .send({ roundToDocumentTotal: true });
+
+    it('rounds 120.00 to 119.99, is PAID after paying 119.99 and leaves the line out of a copy', async () => {
+      const id = await draftOf(119.99);
+
+      const posted = await post(id).expect(200);
+      expect(Number(posted.body.total_amount)).toBe(119.99);
+      expect(
+        await prisma.purchaseInvoiceLine.findMany({
+          where: { purchase_invoice_id: id, is_rounding: true },
+        }),
+      ).toEqual([expect.objectContaining({ tenant_id: tenantId })]);
+
+      const paid = await request(app.getHttpServer())
+        .patch(`/purchase-invoices/${id}/pay`)
+        .set('Authorization', bearer)
+        .send({ amount: 119.99 })
+        .expect(200);
+      expect(paid.body.status).toBe('PAID');
+      expect(paid.body.open_amount).toBe('0.00');
+
+      const copy = await request(app.getHttpServer())
+        .patch(
+          `/purchase-invoices/${id}/payments/${paid.body.payments[0].id}/cancel`,
+        )
+        .set('Authorization', bearer)
+        .send({ reason: 'Test' })
+        .expect(200)
+        .then(() =>
+          request(app.getHttpServer())
+            .patch(`/purchase-invoices/${id}/cancel`)
+            .set('Authorization', bearer)
+            .send({ reason: 'Test' })
+            .expect(200),
+        )
+        .then(() =>
+          request(app.getHttpServer())
+            .post(`/purchase-invoices/${id}/copy-as-draft`)
+            .set('Authorization', bearer)
+            .expect(201),
+        );
+      expect(Number(copy.body.total_amount)).toBe(120);
+      expect(copy.body.lines).toHaveLength(1);
+    });
+
+    it('keeps the warning for a difference above 0.05', async () => {
+      const id = await draftOf(119.94);
+
+      const res = await post(id).expect(409);
+      expect(res.body.code).toBe('PURCHASE_INVOICE_TOTAL_MISMATCH');
+    });
+  });
+
   it('marks the bill PAID when payment plus Skonto settles it', async () => {
     const invoice = await postedInvoice(100, { skontoPercent: 2 });
 

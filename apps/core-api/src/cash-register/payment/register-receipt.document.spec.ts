@@ -81,7 +81,10 @@ describe('German register receipt (AUT-4489)', () => {
       pages: pages.length,
       images: pages.reduce((sum, page) => sum + page.images, 0),
       // Words may break over lines on receipt paper.
-      text: pages.map((page) => page.text).join(' ').replace(/\s/g, ''),
+      text: pages
+        .map((page) => page.text)
+        .join(' ')
+        .replace(/\s/g, ''),
     };
   }
 

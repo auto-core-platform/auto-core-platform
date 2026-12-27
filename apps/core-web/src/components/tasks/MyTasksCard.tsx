@@ -8,9 +8,12 @@ import {
   type StaffTask,
   type StaffTaskFollowUp,
 } from '@/api/staff-tasks'
+import type { components } from '@/api/generated/openapi'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { formatCurrency } from '@/lib/format'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { staffTaskLinkHref } from './task-links'
 import { TaskCreateButtons } from './TaskCreateButtons'
@@ -18,6 +21,8 @@ import { formatTaskDue, StaffTaskList } from './StaffTaskList'
 import { TaskQueryState } from './TaskQueryState'
 import { useTaskRowActions } from './use-task-row-actions'
 import type { StaffTaskRowContext } from '@/features/actions/staff-task-actions'
+
+type CashItem = components['schemas']['StaffTaskCashItemDto']
 
 const BUCKETS = ['OVERDUE', 'TODAY', 'LATER'] as const
 
@@ -67,6 +72,27 @@ function Bucket({
   )
 }
 
+/** AUT-4491: open points of closed register days, one line each, linking to the cash book. */
+function CashItems({ items }: { items: CashItem[] }) {
+  const { t } = useTranslation('tasks')
+  if (items.length === 0) return null
+  return (
+    <ul className="divide-y divide-border" aria-label={t('cash.title')}>
+      {items.map((item) => (
+        <li key={`${item.kind}-${item.id}`}>
+          <Link to={APP_ROUTE_PATHS.cashBook} className="flex min-h-11 items-center text-sm underline">
+            {t(`cash.${item.kind}`, {
+              register: item.register_name,
+              number: item.closing_number,
+              amount: formatCurrency(Number(item.amount)),
+            })}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Showing the card is reading the notice: the nav badge clears, the rows keep their "Neu" mark until a reload. */
 function useMarkNoticesSeen(tasks: StaffTask[] | undefined) {
   const { mutate } = useReadStaffTaskNotices()
@@ -93,7 +119,9 @@ function MyTasksContent() {
   useReloadOnNewNotice(refetch)
   const visible = useMemo(() => (data ? [...data.tasks, ...data.for_reassignment] : []), [data])
   const { context, dialogs } = useTaskRowActions(visible)
-  const isEmpty = data && data.tasks.length + data.follow_ups.length + data.for_reassignment.length === 0
+  const cashItems = data?.cash_items ?? []
+  const isEmpty =
+    data && data.tasks.length + data.follow_ups.length + data.for_reassignment.length + cashItems.length === 0
   return (
     <Card data-testid="my-tasks-card">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
@@ -103,6 +131,7 @@ function MyTasksContent() {
       <CardContent className="space-y-3">
         {data ? null : <TaskQueryState isError={isError} onRetry={() => void refetch()} />}
         {isEmpty ? <p className="text-sm text-muted-foreground">{t('empty')}</p> : null}
+        <CashItems items={cashItems} />
         {data
           ? BUCKETS.map((bucket) => (
               <Bucket

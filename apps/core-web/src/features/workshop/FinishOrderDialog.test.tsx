@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkshopOrder } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { changeUiLanguage } from '@/lib/i18n'
 import { MemoryRouter } from 'react-router-dom'
 import { FinishOrderDialog } from './FinishOrderDialog'
 
@@ -273,5 +274,37 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Abbrechen' }))
     expect(onDecision).toHaveBeenCalledTimes(1)
     expect(onDecision).toHaveBeenCalledWith(null)
+  })
+})
+
+describe('FinishOrderDialog with a safety defect (AUT-3197)', () => {
+  const order = {
+    ...ORDER,
+    openSafetyDefects: [
+      { id: 'd1', workshop_task_id: 'b', finding_text: 'Traggelenk ausgeschlagen', customer_informed: null, created_at: '2026-01-01T00:00:00.000Z' },
+    ],
+  } as WorkshopOrder
+
+  beforeEach(async () => {
+    await changeUiLanguage('de')
+    fetchEstimate.mockReset().mockResolvedValue(null)
+    fetchWithAuth.mockReset().mockResolvedValue({ ok: true, json: async () => order })
+  })
+
+  it('finishes only with an answer to "Kunde informiert?"', async () => {
+    const onDecision = renderDialog(order)
+    const confirm = screen.getByRole('button', { name: 'Fertigmelden' })
+    expect(screen.getByTestId('finish-order-safety')).toHaveTextContent('Traggelenk ausgeschlagen')
+    await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Bitte Ja oder Nein wählen'))
+    expect(confirm).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ja' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /Informierte Person/ }), { target: { value: 'Max Muster' } })
+    fireEvent.click(confirm)
+
+    expect(onDecision).toHaveBeenCalledWith({
+      notifyCustomer: false,
+      safetyDefectAnswer: { customerInformed: true, informedName: 'Max Muster' },
+    })
   })
 })

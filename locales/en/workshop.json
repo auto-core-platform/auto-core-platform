@@ -404,6 +404,7 @@
         "title": "Diagnostics & Notes",
         "placeholder": "Record diagnostic findings, measurements, or notes here…",
         "sending": "Sending…",
+        "safetyDefect": "Safety defect",
         "sendFinding": "Send finding to advisor",
         "sendAddition": "Send addition"
       },
@@ -424,6 +425,9 @@
         "startNext": "Start now",
         "toQueue": "To queue",
         "noMoreTasks": "No more tasks for you on this vehicle"
+      },
+      "stickyBar": {
+        "aria": "Current task"
       },
       "header": {
         "backAria": "Back to queue",
@@ -1884,6 +1888,20 @@
       "notSent": "Not sent"
     },
     "loadFailed": "Findings and photos not loaded. Reload the page."
+  },
+  "safetyDefect": {
+    "badge": "Safety defect",
+    "title_one": "Safety defect",
+    "title_other": "{{count}} safety defects",
+    "question": "Customer informed?",
+    "yes": "Yes",
+    "no": "No",
+    "nameLabel": "Person informed",
+    "choiceRequired": "Choose yes or no",
+    "nameRequired": "Enter a name",
+    "notInformed": "Customer not informed",
+    "handoverTitle": "Hand over vehicle?",
+    "handoverConfirm": "Hand over"
   },
   "openFindings": {
     "banner": {

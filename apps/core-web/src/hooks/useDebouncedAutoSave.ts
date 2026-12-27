@@ -129,7 +129,7 @@ function reportFailedSave<TSnapshot>(error: unknown, track: SaveTracking<TSnapsh
 }
 
 /** Hands a failed save to the caller's handler, or shows the default error toast. */
-function reportSaveError(error: unknown, onError?: (error: unknown) => void) {
+export function reportSaveError(error: unknown, onError?: (error: unknown) => void) {
   if (onError) {
     onError(error)
     return
