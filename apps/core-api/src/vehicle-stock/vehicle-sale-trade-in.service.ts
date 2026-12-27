@@ -38,6 +38,7 @@ import {
   isActualValueCountry,
 } from './trade-in-actual-value.js';
 import { privatePartyId } from './financing/vehicle-sale-financing.rules.js';
+import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
 import type { UpsertVehicleSaleTradeInDto } from './dto/upsert-vehicle-sale-trade-in.dto.js';
 
 const TRADE_IN_CHANGED_MESSAGE =
@@ -59,6 +60,7 @@ export class VehicleSaleTradeInService {
     private readonly sales: VehicleSaleService,
     private readonly auditService: AuditService,
     private readonly requestContext: RequestContextService,
+    private readonly tradeInReturn: VehicleSaleTradeInReturnService,
   ) {}
 
   async upsert(saleId: string, dto: UpsertVehicleSaleTradeInDto) {
@@ -186,17 +188,12 @@ export class VehicleSaleTradeInService {
     if (!existing) {
       return this.sales.findOne(saleId);
     }
-    if (existing.status !== VehiclePurchaseStatus.DRAFT) {
-      throw new ConflictException(
-        'The trade-in vehicle is already received and can no longer be removed from this sale.',
-      );
-    }
     const siteId = assertPersistedSiteId(
       sale.site_id,
       'Vehicle sale site ownership is required',
     );
 
-    await this.prisma.$transaction(async (tx) => {
+    const afterCommit = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
 
       // Unlink before deleting: sale -> purchase is a RESTRICT foreign key.
@@ -214,17 +211,29 @@ export class VehicleSaleTradeInService {
         throw new ConflictException(SALE_CHANGED_MESSAGE);
       }
 
-      await deleteDraftTradeInPurchase(tx, {
-        id: existing.id,
-        tenantId,
-        siteId,
-      });
+      let takeDownListing: (() => Promise<void>) | undefined;
+      if (existing.status === VehiclePurchaseStatus.RECEIVED) {
+        takeDownListing = await this.tradeInReturn.undoIntakeTx(
+          tx,
+          existing.id,
+          tenantId,
+          siteId,
+        );
+      } else {
+        await deleteDraftTradeInPurchase(tx, {
+          id: existing.id,
+          tenantId,
+          siteId,
+        });
+      }
 
       await this.recordAudit(tx, tenantId, saleId, {
         before: tradeInAuditSnapshot(existing),
         after: null,
       });
+      return takeDownListing;
     });
+    await afterCommit?.();
 
     return this.sales.findOne(saleId);
   }

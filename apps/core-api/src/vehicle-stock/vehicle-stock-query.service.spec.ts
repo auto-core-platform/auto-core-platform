@@ -669,6 +669,33 @@ describe('VehicleStockQueryService', () => {
       expect(JSON.stringify(draftWhere.OR)).not.toContain('reserved_for');
     });
 
+    it('buildVehicleListWhere lists trade-in drafts only once their sale is invoiced or credited (AUT-3586)', () => {
+      const { draftWhere } = buildVehicleListWhere('tenant-1', 'site-1');
+      expect(draftWhere.AND).toEqual([
+        {
+          OR: [
+            { acquisition_kind: 'DIRECT' },
+            {
+              acquisition_kind: 'TRADE_IN',
+              trade_in_sales: {
+                some: {
+                  tenant_id: 'tenant-1',
+                  status: { in: ['INVOICED', 'REVERSED'] },
+                },
+              },
+            },
+          ],
+        },
+      ]);
+    });
+
+    it('mapDraftVehiclePurchase flags an open trade-in and no other draft (AUT-3586)', () => {
+      const draft = (acquisition_kind: string) =>
+        mapDraftVehiclePurchase({ acquisition_kind } as any);
+      expect(draft('TRADE_IN')).toMatchObject({ trade_in_pending: true });
+      expect(draft('DIRECT')).not.toHaveProperty('trade_in_pending');
+    });
+
     it('mapDraftVehiclePurchase maps all fields correctly', () => {
       const purchase = {
         id: 'p-1',

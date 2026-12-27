@@ -60,7 +60,7 @@ function useVehicleStockDraftActions(rows: VehicleStockRow[], access: Access) {
   const deleteContext = useMemo(() => ({ onDeleteDraft }), [onDeleteDraft])
   const draftRows = useMemo(
     () => rows.flatMap((row) => (
-      row.draft_purchase_id ? [{ id: row.id, draft_purchase_id: row.draft_purchase_id }] : []
+      row.draft_purchase_id && !row.trade_in_pending ? [{ id: row.id, draft_purchase_id: row.draft_purchase_id }] : []
     )),
     [rows],
   )

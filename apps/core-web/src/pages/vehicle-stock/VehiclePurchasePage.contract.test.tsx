@@ -39,7 +39,7 @@ const purchase = {
 
 const versions = [{ version: 1, text_version: 'v1', created_at: new Date().toISOString() }]
 
-type Server = { status: string; vinInStock: boolean; upToDate: boolean; sent: string[]; bodies: Record<string, unknown>[]; knownVehicleId: string | null }
+type Server = { kind: string; status: string; vinInStock: boolean; upToDate: boolean; sent: string[]; bodies: Record<string, unknown>[]; knownVehicleId: string | null }
 let server: Server
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
@@ -65,7 +65,7 @@ function answer(url: string, init?: RequestInit) {
     server.sent.push(`${method} ${url}`)
     server.bodies.push(init?.body ? JSON.parse(String(init.body)) : {})
   }
-  const stored = { ...purchase, status: server.status }
+  const stored = { ...purchase, status: server.status, acquisition_kind: server.kind }
   if (url.endsWith('/purchase-contract')) return json(contractState())
   if (url.endsWith('/purchase-contract/details')) return json(contractState())
   if (url.endsWith('/receive')) return json({ ...stored, status: 'RECEIVED' })
@@ -102,7 +102,7 @@ const palette = () => renderHook(() => useCurrentRecordActions({ entity: 'vehicl
 
 beforeEach(() => {
   mocks.role = 'ADMIN'
-  server = { status: 'DRAFT', vinInStock: false, upToDate: true, sent: [], bodies: [], knownVehicleId: null }
+  server = { kind: 'DIRECT', status: 'DRAFT', vinInStock: false, upToDate: true, sent: [], bodies: [], knownVehicleId: null }
   mocks.fetch.mockImplementation(async (url: string, init?: RequestInit) => answer(url, init))
 })
 afterEach(() => {
@@ -123,6 +123,19 @@ describe('contract card on the purchase page (AUT-4509)', () => {
     await waitFor(() => expect(server.sent).toContain('POST /api/vehicle-purchases/p1/receive'))
     const body = server.bodies[server.sent.indexOf('POST /api/vehicle-purchases/p1/receive')]
     expect(body.keep_party_ids).toEqual(keep ? ['party-bill'] : undefined)
+  })
+
+  it('books in a trade-in draft whose fields stay read-only (AUT-3586)', async () => {
+    server.kind = 'TRADE_IN'
+    renderPage()
+    const receive = await screen.findByRole('button', { name: deVehicleStock.purchase.receive })
+    await waitFor(() => expect(receive).toBeEnabled())
+    expect(screen.getByRole('textbox', { name: `${deVehicleStock.purchase.make} *` })).toBeDisabled()
+
+    fireEvent.click(receive)
+
+    await waitFor(() => expect(server.sent).toContain('POST /api/vehicle-purchases/p1/receive'))
+    expect(server.sent.filter((call) => call.startsWith('PATCH'))).toEqual([])
   })
 
   it('stores a declared loan before the car is received, without a printed contract', async () => {

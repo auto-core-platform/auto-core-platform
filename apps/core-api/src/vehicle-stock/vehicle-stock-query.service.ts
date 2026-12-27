@@ -16,6 +16,7 @@ import {
   VehicleNoticeStatus,
   VehicleNoticeType,
   VehiclePurchaseStatus,
+  VehicleSaleStatus,
   VehicleStockStatus,
 } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
@@ -346,12 +347,30 @@ export function buildVehicleListWhere(
     ...(reservationExpired ? expiredReservationWhere() : {}),
     ...vehicleSearchClause(search),
   };
-  // Trade-in drafts are the customer's car, not ordered stock: keep them off the ON_ORDER rows.
+  // A trade-in draft is the customer's car until its sale is invoiced; from then on it waits to be booked in
+  // (AUT-3586), also when the sale was credited and the car was kept.
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
     tenant_id: tenantId,
     site_id: siteId,
     status: VehiclePurchaseStatus.DRAFT,
-    acquisition_kind: VehicleAcquisitionKind.DIRECT,
+    AND: [
+      {
+        OR: [
+          { acquisition_kind: VehicleAcquisitionKind.DIRECT },
+          {
+            acquisition_kind: VehicleAcquisitionKind.TRADE_IN,
+            trade_in_sales: {
+              some: {
+                tenant_id: tenantId,
+                status: {
+                  in: [VehicleSaleStatus.INVOICED, VehicleSaleStatus.REVERSED],
+                },
+              },
+            },
+          },
+        ],
+      },
+    ],
     ...searchClause(search, false),
   };
   return { vehicleWhere, draftWhere };
@@ -398,7 +417,15 @@ export function mapDraftVehiclePurchase(
     listing_price_gross_eur: null,
     open_notice_count: 0,
     updatedAt: purchase.updatedAt,
+    ...tradeInPendingFlag(purchase.acquisition_kind),
   };
+}
+
+/** Only true is sent: the list names these rows "trade-in to book in" and offers no delete (AUT-3586). */
+function tradeInPendingFlag(kind: VehicleAcquisitionKind) {
+  return kind === VehicleAcquisitionKind.TRADE_IN
+    ? { trade_in_pending: true }
+    : {};
 }
 
 /** Only true is sent: a car without open findings carries no flag. */

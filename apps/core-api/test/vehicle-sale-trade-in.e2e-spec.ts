@@ -737,4 +737,122 @@ describe('Vehicle sale trade-in (e2e)', () => {
       await prisma.vehicleSale.findFirstOrThrow({ where: { id: saleId } }),
     ).toMatchObject({ trade_in_purchase_id: null });
   });
+
+  function listPurchaseDrafts(vin: string, token = authToken) {
+    return request(app.getHttpServer())
+      .get('/api/vehicle-stock')
+      .query({ stock_status: 'PURCHASE_DRAFT', search: vin })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+  }
+
+  it('AUT-3586: an invoiced trade-in is listed as open until it is booked in', async () => {
+    const vin = 'TRDAUT35860000001';
+    const vehicleId = await receiveStockVehicle(soldVin('3586A'), 10000);
+    const saleId = await createDraftSale(vehicleId, 20000);
+    const set = await putTradeIn(saleId, { allowance: 5000, vin }).expect(200);
+    const purchaseId = set.body.trade_in_purchase.id as string;
+
+    // Before the invoice it is still the customer's car.
+    expect((await listPurchaseDrafts(vin)).body.data).toEqual([]);
+
+    await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${saleId}/finalize`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    const open = await listPurchaseDrafts(vin);
+    expect(open.body.data).toEqual([
+      expect.objectContaining({
+        draft_purchase_id: purchaseId,
+        trade_in_pending: true,
+      }),
+    ]);
+    expect(open.body.meta.total).toBe(1);
+    expect((await listPurchaseDrafts(vin, otherAuthToken)).body.data).toEqual(
+      [],
+    );
+
+    await request(app.getHttpServer())
+      .post(`/api/vehicle-purchases/${purchaseId}/receive`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    expect((await listPurchaseDrafts(vin)).body.data).toEqual([]);
+  });
+
+  async function saleWithBookedInTradeIn(tag: string, vin: string) {
+    const vehicleId = await receiveStockVehicle(soldVin(tag), 10000);
+    const saleId = await createDraftSale(vehicleId, 20000);
+    const set = await putTradeIn(saleId, { allowance: 5000, vin }).expect(200);
+    const purchaseId = set.body.trade_in_purchase.id as string;
+    const received = await request(app.getHttpServer())
+      .post(`/api/vehicle-purchases/${purchaseId}/receive`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(201);
+    return {
+      saleId,
+      purchaseId,
+      tradeInVehicleId: received.body.vehicle_id as string,
+    };
+  }
+
+  async function expectIntakeUndone(purchaseId: string, vehicleId: string) {
+    const purchase = await prisma.vehiclePurchase.findFirstOrThrow({
+      where: { id: purchaseId },
+      include: { ledger_entries: true },
+    });
+    expect(purchase.status).toBe('CANCELLED');
+    expect(
+      purchase.ledger_entries.reduce(
+        (total, row) => total + Number(row.amount),
+        0,
+      ),
+    ).toBeCloseTo(0, 2);
+    const car = await prisma.vehicle.findFirstOrThrow({
+      where: { id: vehicleId },
+    });
+    expect(car.stock_status).toBeNull();
+    expect(car.customer_id).toBe(buyerId);
+  }
+
+  it('AUT-3586: removing a trade-in booked in before the invoice takes it out of stock again', async () => {
+    const sold = await saleWithBookedInTradeIn('3586B', 'TRDAUT35860000002');
+
+    const removed = await request(app.getHttpServer())
+      .delete(`/api/vehicle-sales/${sold.saleId}/trade-in`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(removed.body.trade_in_purchase).toBeNull();
+    await expectIntakeUndone(sold.purchaseId, sold.tradeInVehicleId);
+  });
+
+  it('AUT-3586: cancelling the sale undoes a trade-in booked in before the invoice', async () => {
+    const sold = await saleWithBookedInTradeIn('3586C', 'TRDAUT35860000003');
+
+    await request(app.getHttpServer())
+      .post(`/api/vehicle-sales/${sold.saleId}/cancel`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ reason: 'Customer backs out' })
+      .expect(201);
+
+    await expectIntakeUndone(sold.purchaseId, sold.tradeInVehicleId);
+  });
+
+  it('AUT-3586: keeps the trade-in on the sale when its car was reserved meanwhile', async () => {
+    const sold = await saleWithBookedInTradeIn('3586D', 'TRDAUT35860000004');
+    await prisma.vehicle.update({
+      where: { id: sold.tradeInVehicleId },
+      data: { stock_status: 'RESERVED', reserved_for_customer_id: otherBuyerId },
+    });
+
+    const refused = await request(app.getHttpServer())
+      .delete(`/api/vehicle-sales/${sold.saleId}/trade-in`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(409);
+
+    expect(refused.body.code).toBe('VEHICLE_PURCHASE_REVERSAL_RESERVED');
+    expect(
+      await prisma.vehicleSale.findFirstOrThrow({ where: { id: sold.saleId } }),
+    ).toMatchObject({ trade_in_purchase_id: sold.purchaseId });
+  });
 });

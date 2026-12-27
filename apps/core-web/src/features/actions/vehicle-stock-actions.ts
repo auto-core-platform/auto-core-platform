@@ -189,7 +189,7 @@ export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {
 
 export function createVehicleStockDeleteDraftAction(
   t: TFunction<'vehicleStock'>,
-): EntityActionDefinition<Pick<VehicleStockRow, 'draft_purchase_id'>, VehicleStockDraftDeleteContext> {
+): EntityActionDefinition<Pick<VehicleStockRow, 'draft_purchase_id' | 'trade_in_pending'>, VehicleStockDraftDeleteContext> {
   return {
     id: ENTITY_ACTION_IDS.vehicleStockDeleteDraft,
     kind: 'run',
@@ -202,7 +202,8 @@ export function createVehicleStockDeleteDraftAction(
       confirmLabel: t('shared.delete'),
     },
     isAllowed: canOpenVehicleStock,
-    isEnabled: (row) => Boolean(row.draft_purchase_id),
+    // A trade-in belongs to its sale; the server refuses to delete it.
+    isEnabled: (row) => Boolean(row.draft_purchase_id) && !row.trade_in_pending,
     run: (row, { onDeleteDraft }) => {
       if (row.draft_purchase_id) {
         return onDeleteDraft(row.draft_purchase_id)

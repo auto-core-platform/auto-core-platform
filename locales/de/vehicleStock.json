@@ -51,7 +51,8 @@
     "draftAgeToday": "heute angelegt",
     "draftStale": "Aufräumen",
     "draftDelete": "Entwurf löschen",
-    "reservationExpiredFilter": "Reservierung abgelaufen"
+    "reservationExpiredFilter": "Reservierung abgelaufen",
+    "tradeInPending": "Inzahlungnahme offen"
   },
   "stockDetail": {
     "keyFigures": "Eckdaten",
@@ -512,7 +513,10 @@
         "error": "Speichern fehlgeschlagen"
       },
       "agreedCondition": "Vereinbarter Zustand (optional)",
-      "validUntil": "Bewertung gültig bis (optional)"
+      "validUntil": "Bewertung gültig bis (optional)",
+      "bookIn": "{{vehicle}} einbuchen",
+      "openPurchase": "Ankauf öffnen",
+      "removeBooked": "Nimmt das Auto auch aus dem Bestand."
     },
     "confirm": {
       "title": "Rechnung ausstellen?",

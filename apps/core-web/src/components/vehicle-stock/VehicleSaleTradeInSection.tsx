@@ -375,9 +375,14 @@ export function VehicleSaleTradeInSection({
         </p>
       ) : null}
       {canRemoveTradeIn ? (
-        <Button variant="outline" size="sm" onClick={() => void handleRemoveTradeIn()}>
-          {t('sale.tradeIn.remove')}
-        </Button>
+        <div className="space-y-1">
+          <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => void handleRemoveTradeIn()}>
+            {t('sale.tradeIn.remove')}
+          </Button>
+          {purchase.status === 'RECEIVED' ? (
+            <p className="text-xs text-muted-foreground">{t('sale.tradeIn.removeBooked')}</p>
+          ) : null}
+        </div>
       ) : null}
       <StockDataDiffDialog
         warning={takeover.warning}

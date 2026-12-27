@@ -315,6 +315,78 @@ describe('VehicleSalePage NoVA preview boundary', () => {
   })
 
   // Scenario 4 (sell): the fiscal posting waits for the server and only the finalize button shows it is pending.
+  const tradeInPurchase = (status: 'DRAFT' | 'RECEIVED') => ({
+    id: 'purchase-9',
+    purchase_number: 'VP-9',
+    status,
+    vin: 'WVWZZZ6RZEU000001',
+    make: 'VW',
+    model: 'Polo',
+    year: 2014,
+    mileage: 90000,
+    first_registration_date: null,
+    plate: null,
+    color: null,
+    purchase_price: 7500,
+  })
+  const bookInLabel = deVehicleStock.sale.tradeIn.bookIn.replace('{{vehicle}}', 'VW Polo')
+  const renderSaleWithTradeIn = (saleStatus: string, purchaseStatus: 'DRAFT' | 'RECEIVED') => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: { ...existingSale, status: saleStatus, trade_in_purchase: tradeInPurchase(purchaseStatus) },
+    })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <Routes><Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} /></Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it.each(['INVOICED', 'REVERSED'])('links from the %s sale to booking in the trade-in (AUT-3586)', (status) => {
+    renderSaleWithTradeIn(status, 'DRAFT')
+
+    expect(screen.getByRole('link', { name: bookInLabel })).toHaveAttribute('href', '/vehicle-stock/purchases/purchase-9')
+  })
+
+  it('links to the purchase of a booked-in trade-in (AUT-3586)', () => {
+    renderSaleWithTradeIn('INVOICED', 'RECEIVED')
+
+    expect(screen.getByRole('link', { name: deVehicleStock.sale.tradeIn.openPurchase })).toHaveAttribute('href', '/vehicle-stock/purchases/purchase-9')
+    expect(screen.queryByRole('link', { name: bookInLabel })).not.toBeInTheDocument()
+  })
+
+  it('offers no booking in before the invoice (AUT-3586)', () => {
+    renderSaleWithTradeIn('DRAFT', 'DRAFT')
+
+    expect(screen.queryByRole('link', { name: bookInLabel })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['DRAFT', true],
+    ['RECEIVED', false],
+  ] as const)('after the invoice, a %s trade-in gets the book-in action on the message: %s (AUT-3586)', async (status, offered) => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({ data: { ...existingSale, trade_in_purchase: tradeInPurchase(status) } })
+    finalizeSale.mockResolvedValueOnce({ invoice: { id: 'invoice-1' }, trade_in_purchase_id: 'purchase-9' })
+    upsertTradeIn.mockResolvedValue({ trade_in_purchase: tradeInPurchase(status) })
+    render(
+      <MemoryRouter initialEntries={['/vehicle-stock/sales/sale-1']}>
+        <EntityActionConfirmHost />
+        <Routes>
+          <Route path="/vehicle-stock/sales/:id" element={<VehicleSalePage />} />
+          <Route path="/sales/invoices/:id" element={<h1>Invoice route</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    clickFinalizeAndConfirm()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(750)
+    })
+
+    expect(screen.getByRole('heading', { name: 'Invoice route' })).toBeInTheDocument()
+    const [, options] = asMock(toast.success).mock.calls.find(([message]) => message === deVehicleStock.sale.invoicedSuccess)!
+    expect(options?.action?.label).toBe(offered ? bookInLabel : undefined)
+  })
+
   it('shows pending only on the finalize button and waits for the server before leaving the page', async () => {
     let resolveFinalize: ((value: unknown) => void) | undefined
     finalizeSale.mockReturnValueOnce(new Promise((resolve) => { resolveFinalize = resolve }))

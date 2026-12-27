@@ -182,8 +182,16 @@ function buildCustomerFromExisting(existing: ExistingVehiclePurchase): Customer 
 }
 
 /** Whether the stored draft can be booked into stock as the form shows it. */
-function isReceivable(isDraft: boolean, vinInStockId: unknown, invalidNumber: boolean, taxGap: unknown): boolean {
-  return isDraft && !vinInStockId && !invalidNumber && !taxGap
+/** A trade-in draft is read-only here (its sale edits it), but this page books it in (AUT-3586). */
+function isReceivable(
+  isDraft: boolean,
+  purchase: { acquisition_kind?: string; status: string } | undefined,
+  vinInStockId: unknown,
+  invalidNumber: boolean,
+  taxGap: unknown,
+): boolean {
+  const awaitsIntake = purchase?.acquisition_kind === 'TRADE_IN' && purchase.status === 'DRAFT'
+  return (isDraft || awaitsIntake) && !vinInStockId && !invalidNumber && !taxGap
 }
 
 export default function VehiclePurchasePage() {
@@ -278,8 +286,8 @@ export default function VehiclePurchasePage() {
 
   const purchaseRecord = useMemo(
     // An unclear number is not saved, so receiving would book the older stored one.
-    () => ({ id: purchaseId, isDraft: isReceivable(isDraft, vinInStockId, invalidNumber, taxGap) }),
-    [invalidNumber, isDraft, purchaseId, taxGap, vinInStockId],
+    () => ({ id: purchaseId, isDraft: isReceivable(isDraft, existing, vinInStockId, invalidNumber, taxGap) }),
+    [existing, invalidNumber, isDraft, purchaseId, taxGap, vinInStockId],
   )
   const purchaseRunContext = useMemo(() => ({ navigate, receive: guardDateSave(receiveSaved) }), [navigate, receiveSaved])
   const publishedActions = useMemo(

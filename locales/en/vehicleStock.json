@@ -51,7 +51,8 @@
     "draftAgeToday": "created today",
     "draftStale": "Clean up",
     "draftDelete": "Delete draft",
-    "reservationExpiredFilter": "Reservation expired"
+    "reservationExpiredFilter": "Reservation expired",
+    "tradeInPending": "Trade-in not booked in"
   },
   "stockDetail": {
     "keyFigures": "Key figures",
@@ -512,7 +513,10 @@
         "error": "Save failed"
       },
       "agreedCondition": "Agreed condition (optional)",
-      "validUntil": "Valuation valid until (optional)"
+      "validUntil": "Valuation valid until (optional)",
+      "bookIn": "Book in {{vehicle}}",
+      "openPurchase": "Open purchase",
+      "removeBooked": "Also takes the car out of stock."
     },
     "confirm": {
       "title": "Issue invoice?",
