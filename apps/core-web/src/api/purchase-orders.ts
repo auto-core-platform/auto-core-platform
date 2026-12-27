@@ -120,11 +120,11 @@ export function useSendPurchaseOrder() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: [...purchaseOrderKeys.all, "send"],
-    mutationFn: async (input: { id: string; recipientEmail: string; language: "de" | "en" }) => {
+    mutationFn: async (input: { id: string; recipientEmail: string; language: "de" | "en"; resend?: boolean }) => {
       const res = await fetchWithAuth(`${PO_API}/${input.id}/send`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipientEmail: input.recipientEmail, language: input.language }),
+        body: JSON.stringify({ recipientEmail: input.recipientEmail, language: input.language, resend: input.resend }),
       });
       if (!res.ok) {
         await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.sendFailed"));

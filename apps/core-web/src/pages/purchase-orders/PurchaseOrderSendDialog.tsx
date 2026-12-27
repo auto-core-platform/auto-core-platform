@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
@@ -76,12 +76,19 @@ export function PurchaseOrderSendDialog({
     }
   };
 
-  const submit = async () => {
+  const submit = async (event: MouseEvent) => {
+    // The second click of a double click: a fast failure has already re-enabled the button.
+    if (event.detail > 1) return;
     const email = recipient.trim();
     setIsSubmitting(true);
     try {
       if ((await beforeSend()) === false) return;
-      await send.mutateAsync({ id: po.id, recipientEmail: email, language });
+      await send.mutateAsync({
+        id: po.id,
+        recipientEmail: email,
+        language,
+        ...(isResend ? { resend: true } : {}),
+      });
       toast.success(
         isResend
           ? t("purchaseOrders.detail.send.resent", { email })

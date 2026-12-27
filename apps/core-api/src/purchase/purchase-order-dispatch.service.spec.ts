@@ -43,8 +43,11 @@ function build(overrides: { order?: unknown } = {}) {
   const findFirst = jest
     .fn<(args: unknown) => Promise<unknown>>()
     .mockResolvedValue('order' in overrides ? overrides.order : orderRow);
+  const updateMany = jest
+    .fn<(args: unknown) => Promise<{ count: number }>>()
+    .mockResolvedValue({ count: 1 });
   const prisma = {
-    purchaseOrder: { findFirst },
+    purchaseOrder: { findFirst, updateMany },
     vendorArticle: {
       findMany: jest
         .fn<(args: unknown) => Promise<unknown[]>>()
@@ -222,11 +225,91 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
     expect(purchase.markAsSent).not.toHaveBeenCalled();
   });
 
+  it('reserves the dispatch tenant and site scoped before the e-mail leaves', async () => {
+    const { service, prisma, send } = build();
+    await service.send('po-1', {});
+    const [[claim]] = prisma.purchaseOrder.updateMany.mock.calls;
+    expect(claim).toEqual({
+      where: expect.objectContaining({
+        id: 'po-1',
+        tenant_id: 't1',
+        site_id: 's1',
+        status: PurchaseOrderStatus.DRAFT,
+      }),
+      data: { send_started_at: expect.any(Date) },
+    });
+    expect(
+      prisma.purchaseOrder.updateMany.mock.invocationCallOrder[0],
+    ).toBeLessThan(send.mock.invocationCallOrder[0]);
+    expect(prisma.purchaseOrder.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes over a reservation only after the time limit', async () => {
+    jest.useFakeTimers({ now: new Date('2026-05-04T12:00:00Z') });
+    try {
+      const { service, prisma } = build();
+      await service.send('po-1', {});
+      const [[claim]] = prisma.purchaseOrder.updateMany.mock.calls;
+      expect(claim).toMatchObject({
+        where: {
+          OR: [
+            { send_started_at: null },
+            { send_started_at: { lt: new Date('2026-05-04T11:50:00Z') } },
+          ],
+        },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('answers 409 and sends nothing while another request holds the reservation', async () => {
+    const { service, prisma, send, render } = build();
+    prisma.purchaseOrder.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.send('po-1', {})).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'PURCHASE_ORDER_SEND_IN_PROGRESS' },
+    });
+    expect(render).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(prisma.purchaseOrder.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('frees its own reservation when the e-mail does not leave', async () => {
+    const { service, prisma, send } = build();
+    send.mockRejectedValueOnce(new Error('boom'));
+    await expect(service.send('po-1', {})).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+    const [[claim], [release]] = prisma.purchaseOrder.updateMany.mock.calls as [
+      [{ data: { send_started_at: Date } }],
+      [unknown],
+    ];
+    expect(release).toEqual({
+      where: {
+        id: 'po-1',
+        tenant_id: 't1',
+        site_id: 's1',
+        send_started_at: claim.data.send_started_at,
+      },
+      data: { send_started_at: null },
+    });
+  });
+
+  it('keeps the reservation when the e-mail left but the status update failed', async () => {
+    const { service, prisma, purchase } = build();
+    purchase.markAsSent.mockRejectedValueOnce(new Error('db gone'));
+    await expect(service.send('po-1', {})).rejects.toThrow('db gone');
+    expect(prisma.purchaseOrder.updateMany).toHaveBeenCalledTimes(1);
+  });
+
   it('AUT-3294: refuses to send a completed order with nothing to report', async () => {
     const done = build({
       order: { ...orderRow, status: PurchaseOrderStatus.COMPLETED },
     });
-    await expect(done.service.send('po-1', {})).rejects.toMatchObject({
+    await expect(
+      done.service.send('po-1', { resend: true }),
+    ).rejects.toMatchObject({
       status: 409,
       response: { code: 'PURCHASE_ORDER_RESEND_NOT_ALLOWED' },
     });
@@ -241,7 +324,9 @@ describe('PurchaseOrderDispatchService (AUT-1568)', () => {
         vendor: { ...orderRow.vendor, is_active: false },
       },
     });
-    await expect(inactive.service.send('po-1', {})).rejects.toMatchObject({
+    await expect(
+      inactive.service.send('po-1', { resend: true }),
+    ).rejects.toMatchObject({
       response: { code: 'PURCHASE_ORDER_VENDOR_INACTIVE' },
     });
     expect(inactive.send).not.toHaveBeenCalled();

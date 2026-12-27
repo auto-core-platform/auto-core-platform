@@ -1,5 +1,11 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsOptional, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEmail,
+  IsIn,
+  IsOptional,
+  MaxLength,
+} from 'class-validator';
 
 export class SendPurchaseOrderDto {
   @ApiPropertyOptional({
@@ -15,4 +21,12 @@ export class SendPurchaseOrderDto {
   @IsOptional()
   @IsIn(['de', 'en'])
   language?: 'de' | 'en';
+
+  @ApiPropertyOptional({
+    description:
+      'Send a sent or cancelled order again. Without it only a draft can be sent.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  resend?: boolean;
 }

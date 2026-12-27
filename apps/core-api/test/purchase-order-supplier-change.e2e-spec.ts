@@ -120,7 +120,10 @@ describe('Purchase order changed after sending (e2e, AUT-3294)', () => {
     ).map((event) => event.type);
 
   const resend = (id: string) =>
-    api().post(`/api/purchase-orders/${id}/send`).set(auth).send({});
+    api()
+      .post(`/api/purchase-orders/${id}/send`)
+      .set(auth)
+      .send({ resend: true });
 
   const lastDocument = () => JSON.stringify(render.mock.calls.at(-1)![0]);
 
@@ -215,6 +218,19 @@ describe('Purchase order changed after sending (e2e, AUT-3294)', () => {
     expect(await historyTypes(order.id)).toContain('CANCELLATION_SENT');
     const again = await resend(order.id).expect(409);
     expect(again.body.code).toBe('PURCHASE_ORDER_RESEND_NOT_ALLOWED');
+  });
+
+  it('WHEN a first send arrives for an already sent order THEN nothing goes out again (AUT-3290)', async () => {
+    const order = await sentOrder();
+    const mails = render.mock.calls.length;
+
+    await api()
+      .post(`/api/purchase-orders/${order.id}/send`)
+      .set(auth)
+      .send({})
+      .expect(400);
+
+    expect(render.mock.calls.length).toBe(mails);
   });
 
   it('does not find an order of another tenant', async () => {

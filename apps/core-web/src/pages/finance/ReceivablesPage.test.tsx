@@ -178,6 +178,20 @@ afterEach(() => {
 })
 
 describe('ReceivablesPage', () => {
+  it('marks a credit that still has to be paid back (AUT-4689)', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([
+        invoice('a', { outstanding: '0.00', customerCredit: '5000.00', payoutOpen: true }),
+        invoice('b', { outstanding: '0.00', customerCredit: '82.00', payoutOpen: false }),
+      ]) as never,
+    )
+    renderPage('/finance/receivables?credit=1')
+
+    const credits = await screen.findAllByTestId('receivable-credit-amount')
+    expect(credits[0]).toHaveTextContent('Auszahlung offen')
+    expect(credits[1]).not.toHaveTextContent('Auszahlung offen')
+  })
+
   it('shows the header figures from /summary, not the sum of the loaded rows', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify(summaryOf('99999.00', '88888.00', 40)))),

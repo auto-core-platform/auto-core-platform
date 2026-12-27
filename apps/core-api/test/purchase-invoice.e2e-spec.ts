@@ -389,6 +389,47 @@ describe('PurchaseInvoice (e2e)', () => {
     expect(Number(ok.body.total_amount)).toBe(100);
   });
 
+  it('AUT-3267: refuses a mistyped bill year on create and update with a field issue', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const thisYear = Number(today.slice(0, 4));
+    const bill = (invoiceDate: string) => ({
+      vendorId,
+      vendorInvoiceNumber: 'INV-3267',
+      invoiceDate,
+      dueDate: invoiceDate,
+      items: [{ description: 'Freight', quantity: 1, unitPrice: 10 }],
+    });
+    const expected = {
+      code: 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE',
+      field_issues: [
+        { field: 'invoiceDate', code: 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE' },
+      ],
+    };
+
+    const draft = await request(app.getHttpServer())
+      .post('/purchase-invoices')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(bill(today))
+      .expect(201);
+
+    for (const year of [thisYear - 100, thisYear + 180]) {
+      const invoiceDate = `${year}-06-01`;
+      const created = await request(app.getHttpServer())
+        .post('/purchase-invoices')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(bill(invoiceDate))
+        .expect(400);
+      expect(created.body).toMatchObject(expected);
+
+      const updated = await request(app.getHttpServer())
+        .patch(`/purchase-invoices/${(draft.body as { id: string }).id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(bill(invoiceDate))
+        .expect(400);
+      expect(updated.body).toMatchObject(expected);
+    }
+  });
+
   it('Post Invoice', async () => {
     // Reset for isolation
     await prisma.purchaseOrderItem.updateMany({

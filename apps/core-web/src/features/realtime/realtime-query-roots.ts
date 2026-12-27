@@ -13,3 +13,7 @@ export const LOCATION_ROOT = ['locations'] as const
 export const INVENTORY_COUNT_ROOT = ['inventory-counts'] as const
 export const BAY_ROOT = ['bays'] as const
 export const SITE_ROOT = ['sites'] as const
+/** AUT-4689: refreshed when a cancelled order credits its down payments. */
+export const CREDIT_NOTES_ROOT = ['credit-notes'] as const
+export const DOWN_PAYMENTS_ROOT = ['down-payments'] as const
+export const INVOICES_ROOT = ['invoices'] as const

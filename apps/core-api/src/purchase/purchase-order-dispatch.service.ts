@@ -1,11 +1,11 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   HttpException,
   Injectable,
   Logger,
   NotFoundException,
-  ConflictException,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -32,6 +32,10 @@ import {
   type PurchaseOrderNotice,
 } from './purchase-order-document.data.js';
 import { loadSupplierNumbers } from './purchase-order-supplier-numbers.js';
+import {
+  claimPurchaseOrderSend,
+  releasePurchaseOrderSend,
+} from './purchase-order-send-claim.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as CODES } from './purchase-order-send.constants.js';
 import {
   canInformSupplier,
@@ -45,6 +49,7 @@ import { buildPurchaseOrderDocument } from './purchase-order-document.document.j
 interface SendState {
   order_number: string;
   status: PurchaseOrderStatus;
+  sent_at: Date | null;
   without_order: boolean;
   supplier_change_pending: boolean;
   updatedAt: Date;
@@ -62,6 +67,13 @@ function resendNotAllowed() {
   return new ConflictException({
     code: CODES.PURCHASE_ORDER_RESEND_NOT_ALLOWED,
     message: 'This purchase order cannot be sent to the supplier again.',
+  });
+}
+
+function sendInProgress() {
+  return new ConflictException({
+    code: CODES.PURCHASE_ORDER_SEND_IN_PROGRESS,
+    message: 'This purchase order is being sent.',
   });
 }
 
@@ -103,11 +115,50 @@ export class PurchaseOrderDispatchService {
   }
 
   async send(id: string, dto: SendPurchaseOrderDto) {
-    const order = await this.sendState(id);
-    if (order.status !== PurchaseOrderStatus.DRAFT) {
-      return this.sendAgain(id, order, dto);
-    }
+    // AUT-3294: a re-send is asked for explicitly, so a late second "send" of a draft stays refused (AUT-3290).
+    if (dto.resend) return this.sendAgain(id, dto);
     const language = dto.language ?? 'de';
+    await this.assertDraft(id);
+    const [tenantId, siteId] = await this.scope();
+    // The reservation comes before the e-mail; a second request stops here.
+    const claim = await claimPurchaseOrderSend(this.prisma, {
+      id,
+      tenantId,
+      siteId,
+    });
+    if (!claim) {
+      await this.assertDraft(id);
+      throw sendInProgress();
+    }
+
+    let emailed: { orderNumber: string; recipient: string };
+    try {
+      emailed = await this.emailOrder(id, dto, language);
+    } catch (error) {
+      await releasePurchaseOrderSend(this.prisma, claim);
+      throw error;
+    }
+
+    // From here the e-mail has left: if this fails the reservation stays, so a retry cannot send it again.
+    const updated = await this.purchaseService.markAsSent(id);
+    await this.audit.recordTenantMutation({
+      entityType: 'PurchaseOrder',
+      entityId: id,
+      action: AuditLogAction.UPDATE,
+      after: {
+        event: 'PURCHASE_ORDER_EMAILED',
+        ...emailed,
+        sentAt: new Date().toISOString(),
+      },
+    });
+    return updated;
+  }
+
+  private async emailOrder(
+    id: string,
+    dto: SendPurchaseOrderDto,
+    language: DisplayLanguage,
+  ) {
     await this.assertVendorActive(id);
     const loaded = await this.loadDocumentData(id);
     if (loaded.lines.length === 0) {
@@ -118,28 +169,33 @@ export class PurchaseOrderDispatchService {
     }
     const { recipient, data } = await this.email(loaded, dto, language);
 
-    const updated = await this.purchaseService.markAsSent(id);
-    await this.audit.recordTenantMutation({
-      entityType: 'PurchaseOrder',
-      entityId: id,
-      action: AuditLogAction.UPDATE,
-      after: {
-        event: 'PURCHASE_ORDER_EMAILED',
-        orderNumber: data.orderNumber,
-        recipient,
-        sentAt: new Date().toISOString(),
-      },
-    });
-    return updated;
+    return { orderNumber: data.orderNumber, recipient };
   }
 
   /** AUT-3294: a sent order goes out again, as a change or cancellation when the supplier's version is outdated. */
-  private async sendAgain(
-    id: string,
-    order: SendState,
-    dto: SendPurchaseOrderDto,
-  ) {
-    if (!canInformSupplier(order)) throw resendNotAllowed();
+  private async sendAgain(id: string, dto: SendPurchaseOrderDto) {
+    const before = await this.sendState(id);
+    if (!canInformSupplier(before)) throw resendNotAllowed();
+    const [tenantId, siteId] = await this.scope();
+    const claim = await claimPurchaseOrderSend(this.prisma, {
+      id,
+      tenantId,
+      siteId,
+      status: before.status,
+      sentAt: before.sent_at,
+    });
+    if (!claim) throw sendInProgress();
+    try {
+      await this.emailAgain(id, dto);
+    } finally {
+      await releasePurchaseOrderSend(this.prisma, claim);
+    }
+    return this.purchaseService.findOne(id);
+  }
+
+  private async emailAgain(id: string, dto: SendPurchaseOrderDto) {
+    // Read after the reservation: it moves `updatedAt`, which shows later changes.
+    const order = await this.sendState(id);
     const loadedAt = new Date();
     const loaded = await this.loadDocumentData(id);
     // A deactivated vendor still hears about changes, but gets no order again (AUT-2574).
@@ -156,7 +212,6 @@ export class PurchaseOrderDispatchService {
       recipient,
       sentAt: loadedAt.toISOString(),
     });
-    return this.purchaseService.findOne(id);
   }
 
   /** AUT-3294: the supplier heard about the change or cancellation on the phone. */
@@ -245,6 +300,15 @@ export class PurchaseOrderDispatchService {
     );
   }
 
+  private async assertDraft(id: string): Promise<void> {
+    const order = await this.sendState(id);
+    if (order.status !== PurchaseOrderStatus.DRAFT) {
+      throw new BadRequestException(
+        'Only DRAFT purchase orders can be marked as sent',
+      );
+    }
+  }
+
   private async sendState(id: string): Promise<SendState> {
     const [tenantId, siteId] = await this.scope();
     const order = await this.prisma.purchaseOrder.findFirst({
@@ -252,6 +316,7 @@ export class PurchaseOrderDispatchService {
       select: {
         order_number: true,
         status: true,
+        sent_at: true,
         without_order: true,
         supplier_change_pending: true,
         updatedAt: true,

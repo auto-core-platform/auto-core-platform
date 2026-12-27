@@ -114,6 +114,18 @@ describe('PurchaseOrderSendDialog (AUT-1568)', () => {
     expect(sendAsync).toHaveBeenCalledTimes(1)
   })
 
+  it('WHEN a double click meets a failure that is already back THEN there is still one request', async () => {
+    sendAsync.mockRejectedValue(new Error('boom'))
+    renderDialog()
+    const submit = screen.getByRole('button', { name: copy.submit })
+    fireEvent.click(submit, { detail: 1 })
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit, { detail: 2 })
+    expect(sendAsync).toHaveBeenCalledTimes(1)
+    fireEvent.click(submit, { detail: 1 })
+    await waitFor(() => expect(sendAsync).toHaveBeenCalledTimes(2))
+  })
+
   it.each([copy.submit, copy.preview])('WHEN the quantity was not saved THEN "%s" does nothing and the dialog stays', async (name) => {
     beforeSend.mockResolvedValue(false)
     renderDialog()
@@ -177,7 +189,7 @@ describe('PurchaseOrderSendDialog for a sent order (AUT-3294)', () => {
     renderDialog(changed)
     fireEvent.click(screen.getByRole('button', { name: copy.submit }))
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(sendAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'po-1' }))
+    expect(sendAsync).toHaveBeenCalledWith(expect.objectContaining({ id: 'po-1', resend: true }))
     expect(toast.success).toHaveBeenCalledWith(copy.resent.replace('{{email}}', 'sales@teilehandel.example'))
   })
 
