@@ -24,7 +24,7 @@ export interface SearchField {
   /** Already shown on the hit (order number, supplier), so it needs no "why" hint. */
   visible?: boolean;
   /** Filled on first use: rows that share a value share the field, so it is folded once. */
-  segments?: SearchForm[];
+  index?: ValueIndex;
 }
 
 /**
@@ -34,6 +34,14 @@ export interface SearchField {
 interface SearchForm {
   folded: string;
   plain: string;
+}
+
+/** A value cut at its separators, with each form joined once: the match loops only read it. */
+interface ValueIndex {
+  segments: SearchForm[];
+  joined: SearchForm;
+  /** For every character of a joined form, the segment it comes from. */
+  owners: Record<keyof SearchForm, number[]>;
 }
 
 interface SearchWord extends SearchForm {
@@ -70,34 +78,41 @@ function searchWords(query: string): SearchWord[] {
 }
 
 /** The value at its own separators: "PO-2026-0261" is "po", "2026", "0261". */
-const segmentsOf = (field: SearchField): SearchForm[] =>
-  (field.segments ??= field.value
-    .split(SEPARATORS)
-    .filter(Boolean)
-    .map(formOf));
+function indexOfField(field: SearchField): ValueIndex {
+  if (field.index) return field.index;
+  const segments = field.value.split(SEPARATORS).filter(Boolean).map(formOf);
+  const owners = (key: keyof SearchForm) =>
+    segments.flatMap((segment, i) =>
+      Array<number>(segment[key].length).fill(i),
+    );
+  return (field.index = {
+    segments,
+    joined: {
+      folded: segments.map((segment) => segment.folded).join(''),
+      plain: segments.map((segment) => segment.plain).join(''),
+    },
+    owners: { folded: owners('folded'), plain: owners('plain') },
+  });
+}
 
 /**
  * The segments a text covers without separators: it lies inside one segment or starts where a segment starts, so
- * "0260" is not found in "2026-0261". Null when it is not there or a segment already serves another word.
+ * "0260" is not found in "2026-0261". Null when it is not there or a segment already serves another number.
  */
 function runOf(
-  segments: SearchForm[],
+  { joined, owners }: ValueIndex,
   text: SearchForm,
   used?: Set<number>,
 ): number[] | null {
   for (const key of ['folded', 'plain'] as const) {
-    const owners = segments.flatMap((segment, index) =>
-      Array<number>(segment[key].length).fill(index),
-    );
-    const joined = segments.map((segment) => segment[key]).join('');
     for (
-      let at = joined.indexOf(text[key]);
-      at >= 0 && at < owners.length;
-      at = joined.indexOf(text[key], at + 1)
+      let at = joined[key].indexOf(text[key]);
+      at >= 0 && at < joined[key].length;
+      at = joined[key].indexOf(text[key], at + 1)
     ) {
-      const first = owners[at];
-      const last = owners[at + text[key].length - 1];
-      if (first !== last && owners[at - 1] === first) continue;
+      const first = owners[key][at];
+      const last = owners[key][at + text[key].length - 1];
+      if (first !== last && owners[key][at - 1] === first) continue;
       const covered = Array.from(
         { length: last - first + 1 },
         (_, i) => first + i,
@@ -123,8 +138,9 @@ function claim(
   used: Set<number>,
   similar: boolean,
 ): number[] | null {
-  const segments = segmentsOf(field);
-  const whole = runOf(segments, word, used);
+  const index = indexOfField(field);
+  const { segments } = index;
+  const whole = runOf(index, word, used);
   if (whole) return whole;
   const taken: number[] = [];
   // The groups of a number keep their order; name parts ("Parts-Hella") may come in any.
@@ -147,12 +163,11 @@ function claim(
 }
 
 function phraseTier(
-  segments: SearchForm[],
+  index: ValueIndex,
   phrase: SearchForm,
 ): PurchaseOrderMatchTier | null {
-  if (!runOf(segments, phrase)) return null;
-  const folded = segments.map((segment) => segment.folded).join('');
-  const plain = segments.map((segment) => segment.plain).join('');
+  if (!runOf(index, phrase)) return null;
+  const { folded, plain } = index.joined;
   if (folded === phrase.folded || plain === phrase.plain) return 'exact';
   return folded.startsWith(phrase.folded) || plain.startsWith(phrase.plain)
     ? 'prefix'
@@ -169,7 +184,7 @@ function reasonOf(fields: SearchField[]): string | null {
 function matchPhrase(query: string, fields: SearchField[]): FieldsMatch | null {
   const phrase = formOf(query);
   const found = fields.flatMap((field) => {
-    const tier = phraseTier(segmentsOf(field), phrase);
+    const tier = phraseTier(indexOfField(field), phrase);
     return tier ? [{ field, tier }] : [];
   });
   if (found.length === 0) return null;
@@ -183,7 +198,7 @@ function matchPhrase(query: string, fields: SearchField[]): FieldsMatch | null {
 }
 
 /**
- * Every word somewhere in the values, each on segments of its own; visible values are preferred, so they need no
+ * Every word somewhere in the values, no two numbers on the same segment; visible values are preferred, so they need no
  * hint. Long words choose first, so a short one cannot take their place.
  */
 function matchWords(
@@ -199,11 +214,13 @@ function matchWords(
   for (const word of [...words].sort(
     (a, b) => b.plain.length - a.plain.length,
   )) {
+    // Only numbers hold a segment: "Öl Filter" both lie in "Ölfilter", "123 UA" in "123UA".
+    const number = /\p{N}/u.test(word.plain);
     const hit = ordered.some((field) => {
-      const used = taken.get(field) ?? new Set<number>();
+      const used = (number && taken.get(field)) || new Set<number>();
       const covered = claim(word, field, used, similar);
       if (!covered) return false;
-      taken.set(field, new Set([...used, ...covered]));
+      if (number) taken.set(field, new Set([...used, ...covered]));
       found.set(word, field);
       return true;
     });

@@ -106,6 +106,18 @@ describe('purchase order search rules (AUT-3296)', () => {
     },
   );
 
+  it.each([
+    ['Ölfilter', 'Filter Öl'],
+    ['Ölfilter', 'Öl Filter'],
+    ['W-123UA', 'W 123 UA'],
+    ['W-123UA', 'UA 123'],
+  ])(
+    'WHEN two words lie in one part of %s THEN "%s" matches',
+    (value, query) => {
+      expect(matchLiteral(query, [{ value }])).not.toBeNull();
+    },
+  );
+
   it('WHEN a hyphenated number has parts in different values THEN it does not match', () => {
     expect(
       matchLiteral('PO-4711', [
