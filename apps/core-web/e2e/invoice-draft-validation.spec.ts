@@ -217,7 +217,7 @@ test.describe('Invoice draft editor line validation (AUT-1583)', () => {
       await page.getByRole('button', { name: lines.undoRemoveLine }).click()
       await expect(descriptions).toHaveCount(2)
       await expect(descriptions.nth(1)).toHaveValue('Brake disc')
-      await expect(page.locator('input[inputmode="decimal"]').nth(2)).toHaveValue('2')
+      await expect(page.locator('#line-1-quantity')).toHaveValue('2')
       await expect(page.getByTestId('invoice-line-discount-1')).toContainText('10 %')
       await expect(page.getByText(lines.lastLineHint)).toHaveCount(0)
       await testInfo.attach(`invoice-draft-line-restored-${lang}-${width}`, {

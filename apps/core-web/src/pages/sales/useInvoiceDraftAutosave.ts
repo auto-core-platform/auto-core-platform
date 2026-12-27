@@ -8,7 +8,7 @@ import { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { dueDatePayload } from "@/lib/invoice-due-date"
 import { invoiceLineHasError, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
-import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
+import { globalDiscountPayload, invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { draftSupplyDates, supplyDatePayload } from "./invoice-draft-supply-dates"
 import { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
 
@@ -130,7 +130,11 @@ export function useInvoiceDraftAutosave({
     // A default due date counts from the draft day, which is not the issue day: only a hand-set one is shown.
     const dueDateManual = Boolean(invoice.due_date_manual)
     const dueDate = dueDateManual ? new Date(invoice.due_date) : null
+    const globalDiscount = invoice.global_discount_type
+      ? { type: invoice.global_discount_type, value: Number(invoice.global_discount_value) }
+      : null
     editor.hydrateFromSnapshot({
+      globalDiscount,
       customer: invoice.customer,
       dueDate,
       dueDateManual,
@@ -143,6 +147,7 @@ export function useInvoiceDraftAutosave({
       ? JSON.stringify({
           customerId: invoice.customer.id,
           items: items.map(invoiceEditorLineToPayloadItem),
+          ...globalDiscountPayload(globalDiscount),
           ...supplyDatePayload(supplyDate, supplyDateTo),
           ...dueDatePayload(dueDateManual, dueDate),
           notes: draftNotesRef.current,

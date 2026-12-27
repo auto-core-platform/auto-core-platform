@@ -20510,6 +20510,9 @@ export interface components {
              * @description `updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE.
              */
             expectedUpdatedAt?: string;
+            /** @description Discount on the whole invoice; null means none. Omitted keeps the stored one. */
+            globalDiscountType?: components["schemas"]["DiscountType"] | null;
+            globalDiscountValue?: number | null;
         };
         FinalizeInvoiceDto: {
             overrideCustomerBlock?: boolean;

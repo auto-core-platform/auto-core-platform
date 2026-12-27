@@ -231,6 +231,8 @@
         "quantity": "Menge in Position {{position}} muss größer als 0 sein",
         "price": "Preis in Position {{position}} ungültig",
         "taxRate": "USt-Satz in Position {{position}} wählen",
+        "discount": "Rabatt in Position {{position}} zu hoch oder ungültig",
+        "globalDiscount": "Rabatt auf die Rechnung zu hoch oder ungültig",
         "totalNegative": "Summe unter 0 – Gutschrift verwenden",
         "invalidDate": "Ungültiges Datum korrigieren",
         "supplyRange": "Leistungszeitraum: Ende liegt vor Beginn",
@@ -477,8 +479,21 @@
     }
   },
   "invoiceEditor": {
+    "discountErrors": {
+      "deduction": "Kein Rabatt auf Abzugszeilen",
+      "negative": "Nicht unter 0",
+      "percent": "Höchstens 100 %",
+      "amount": "Höchstens {{max}}"
+    },
+    "globalDiscount": {
+      "label": "Rabatt auf die Rechnung",
+      "typeAria": "Rabattart Rechnung"
+    },
     "lineItemsTable": {
       "tableAria": "Positionen",
+      "discount": "Rabatt",
+      "discountTypeAria": "Rabattart Position {{index}}",
+      "discountAria": "Rabatt Position {{index}}",
       "description": "Position / Beschreibung",
       "qty": "Menge",
       "price": "Preis (€)",
