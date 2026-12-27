@@ -114,12 +114,16 @@ for (const [label, width, height] of [['tablet', 768, 1024], ['phone', 390, 844]
   })
 }
 
-test('AUT-1431: WHEN the leave request fails THEN no booked cell shows in the week view', async ({ page }, testInfo) => {
+test('AUT-1431: WHEN the leave request fails THEN an error with retry replaces the week view', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await mockHr(page, { bookings: false, leaveStatus: 500 })
   await new AutoCorePage(page, '').navigate('/hr/leave')
 
-  await expect(page.getByTestId('team-leave-week-range')).toBeVisible()
-  await expect(page.getByTestId('team-leave-week-view').getByText('Urlaub')).toHaveCount(0)
+  const alert = page.getByTestId('leave-load-error-team')
+  await expect(alert).toContainText('Teamurlaub konnte nicht geladen werden', { timeout: 20_000 })
+  await expect(page.getByTestId('team-leave-week-view')).toHaveCount(0)
+  const retry = alert.getByRole('button', { name: 'Erneut versuchen' })
+  await retry.scrollIntoViewIfNeeded()
+  expect((await retry.boundingBox())?.height).toBeGreaterThanOrEqual(44)
   await testInfo.attach('hr-leave-team-week-error-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 })
