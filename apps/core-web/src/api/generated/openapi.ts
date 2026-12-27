@@ -28149,8 +28149,15 @@ export interface components {
             scheduledDate?: string | null;
             /** @description Order appointment start (ISO instant). No customer data. */
             orderScheduledStartAt?: string | null;
-            /** @description Order promised completion / pickup time (ISO instant). */
+            /** @description Order appointment end (ISO instant). */
             orderScheduledEndAt?: string | null;
+            /**
+             * @description Order priority set by the office; null when not set.
+             * @enum {string|null}
+             */
+            priority?: "NORMAL" | "HIGH" | "URGENT" | null;
+            /** @description Pickup time promised to the customer (ISO instant). No customer data. */
+            pickupPromisedAt?: string | null;
             /** @description True when the requesting mechanic has an open labor entry. */
             hasOpenLaborEntry: boolean;
             /** Format: date-time */
@@ -28226,6 +28233,11 @@ export interface components {
             orderNumber: string;
             reportedComplaint?: string | null;
             odometer: number | null;
+            /**
+             * @description Order priority set by the office; null when not set.
+             * @enum {string|null}
+             */
+            priority?: "NORMAL" | "HIGH" | "URGENT" | null;
             vehicle: components["schemas"]["MechanicTaskVehicleDto"];
             bay?: components["schemas"]["MechanicTaskBayDto"] | null;
             /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */

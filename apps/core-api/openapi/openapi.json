@@ -89707,7 +89707,22 @@
           "orderScheduledEndAt": {
             "type": "string",
             "nullable": true,
-            "description": "Order promised completion / pickup time (ISO instant)."
+            "description": "Order appointment end (ISO instant)."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true,
+            "description": "Order priority set by the office; null when not set."
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Pickup time promised to the customer (ISO instant). No customer data."
           },
           "hasOpenLaborEntry": {
             "type": "boolean",
@@ -89981,6 +89996,16 @@
           "odometer": {
             "type": "number",
             "nullable": true
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true,
+            "description": "Order priority set by the office; null when not set."
           },
           "vehicle": {
             "$ref": "#/components/schemas/MechanicTaskVehicleDto"
