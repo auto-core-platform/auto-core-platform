@@ -245,6 +245,19 @@ describe('VehicleStockList paging mode', () => {
     )
   })
 
+  it.each(['15.000,00', '15,000.00', '15000,5'])('WHEN %s is typed key by key as price THEN the cents are not part of the number', async (typed) => {
+    renderAt('/vehicle-stock')
+    const box = filterBox(deVehicleStock.stockList.filters.priceMax)
+
+    for (let length = 1; length <= typed.length; length += 1) {
+      const before = (box as HTMLInputElement).value
+      fireEvent.change(box, { target: { value: before + typed[length - 1] } })
+    }
+
+    expect(box).toHaveValue(typed)
+    await waitFor(() => expect(lastOffsetQuery()?.filters).toEqual([{ field: 'price_max', value: '15000' }]))
+  })
+
   it('WHEN the address carries filters THEN the boxes show them again, and clearing one removes it', async () => {
     renderAt('/vehicle-stock?filter_brand=Audi&filter_price_max=15000&filter_standing_days_over=90')
 

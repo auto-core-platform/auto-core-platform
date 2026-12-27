@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { stockMakeWhere } from './vehicle-stock-search.js';
 
 /** Query parameters of the stock list next to search and status (AUT-3603). */
 export type VehicleStockListFilterParams = {
@@ -41,9 +42,21 @@ function parseBound(name: string, value?: string): number | undefined {
   return parsed;
 }
 
-function makeWhere(make?: string): { make?: Prisma.StringFilter } {
-  const term = make?.trim();
-  return term ? { make: { contains: term, mode: 'insensitive' } } : {};
+type DraftReader = {
+  vehiclePurchase: Pick<
+    Prisma.TransactionClient['vehiclePurchase'],
+    'findMany'
+  >;
+};
+
+/** The stored makes of the already scoped rows, to compare them without accents. */
+const DISTINCT_MAKES = {
+  select: { make: true },
+  distinct: ['make' as const],
+};
+
+function andWhere<T>(existing: T | T[] | undefined, condition: T): T[] {
+  return [existing ?? []].flat().concat(condition) as T[];
 }
 
 /**
@@ -77,9 +90,20 @@ export async function applyVehicleListFilters(
   params: VehicleStockListFilterParams,
 ): Promise<Prisma.VehicleWhereInput> {
   const priceMax = parseBound('price_max', params.price_max);
+  const make = params.make?.trim();
   const filtered: Prisma.VehicleWhereInput = {
     ...where,
-    ...makeWhere(params.make),
+    ...(make
+      ? {
+          AND: andWhere(
+            where.AND,
+            stockMakeWhere(
+              make,
+              await db.vehicle.findMany({ where, ...DISTINCT_MAKES }),
+            ),
+          ),
+        }
+      : {}),
     ...standingWhere(
       parseBound('standing_days_over', params.standing_days_over),
     ),
@@ -93,15 +117,23 @@ export async function applyVehicleListFilters(
 }
 
 /** Drafts have neither a price nor a receipt date, so both filters leave none of them. */
-export function applyDraftListFilters(
+export async function applyDraftListFilters(
+  db: DraftReader,
   where: Prisma.VehiclePurchaseWhereInput,
   params: VehicleStockListFilterParams,
-): Prisma.VehiclePurchaseWhereInput {
-  const excluded = Boolean(params.price_max || params.standing_days_over);
+): Promise<Prisma.VehiclePurchaseWhereInput> {
+  if (params.price_max || params.standing_days_over) {
+    return { ...where, id: { in: [] } };
+  }
+  const make = params.make?.trim();
+  if (!make) return where;
+  const values = await db.vehiclePurchase.findMany({
+    where,
+    ...DISTINCT_MAKES,
+  });
   return {
     ...where,
-    ...makeWhere(params.make),
-    ...(excluded ? { id: { in: [] } } : {}),
+    AND: andWhere(where.AND, stockMakeWhere(make, values)),
   };
 }
 

@@ -174,6 +174,7 @@ test.describe('AUT-1695: Vehicle stock list — Standtage, price, km, Art, Reser
     await expect(page.getByRole('textbox', { name: deVehicleStock.stockList.filters.priceMax })).toHaveValue('30000');
     await expect(page.getByRole('textbox', { name: deVehicleStock.stockList.filters.standingOver })).toHaveValue('90');
     await expect(tableRows).toHaveCount(1);
+    await expect(page.getByRole('columnheader', { name: 'Preis' })).toHaveAttribute('aria-sort', /ascending|descending/);
     await testInfo.attach('aut3603-stock-list-filters-kept-after-back-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 

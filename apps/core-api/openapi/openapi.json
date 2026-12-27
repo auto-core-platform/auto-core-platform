@@ -27348,7 +27348,7 @@
         "parameters": [
           {
             "name": "make",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -27356,7 +27356,7 @@
           },
           {
             "name": "price_max",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -27372,7 +27372,7 @@
           },
           {
             "name": "standing_days_over",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -27437,7 +27437,7 @@
           },
           {
             "name": "make",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -27476,7 +27476,7 @@
           },
           {
             "name": "price_max",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -27512,7 +27512,7 @@
           },
           {
             "name": "standing_days_over",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"

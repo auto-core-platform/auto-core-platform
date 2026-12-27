@@ -87,6 +87,13 @@ export class VehicleStockController {
   })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
+  @ApiQuery({ name: 'make', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'price_max', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'standing_days_over',
+    required: false,
+    schema: { type: 'string' },
+  })
   cappedCount(
     @Query('search') search?: string,
     @Query('stock_status') stockStatus?: string,
@@ -128,6 +135,13 @@ export class VehicleStockController {
     description: 'Required in cursor mode (ADR-0038).',
   })
   @ApiListCursorModeQuery()
+  @ApiQuery({ name: 'make', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'price_max', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'standing_days_over',
+    required: false,
+    schema: { type: 'string' },
+  })
   list(
     @Query('search') search?: string,
     @Query('stock_status') stockStatus?: string,

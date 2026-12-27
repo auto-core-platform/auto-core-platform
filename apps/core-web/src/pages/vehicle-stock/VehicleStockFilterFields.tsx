@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { VehicleStockFilterId } from '@/api/vehicle-stock-filters'
 import { Input } from '@/components/ui/input'
@@ -14,6 +14,11 @@ const FIELDS = [
   { id: 'price_max', labelKey: 'stockList.filters.priceMax', numeric: true, width: 'w-[150px]' },
   { id: 'standing_days_over', labelKey: 'stockList.filters.standingOver', numeric: true, width: 'w-[160px]' },
 ] as const
+
+/** The whole number of "15.000", "15.000,00" or "€ 15,000.50": cents are cut off, not appended. */
+function wholeNumber(text: string) {
+  return text.replace(/\s/g, '').replace(/[.,]\d{0,2}$/, '').replace(/\D/g, '')
+}
 
 function FilterField({
   id,
@@ -32,14 +37,20 @@ function FilterField({
 }) {
   const commit = useCallback((next: string) => onChange(id, next), [id, onChange])
   const [draft, setDraft] = useDebouncedSearchDraft(value, commit)
+  // A number box shows what was typed while it still stands for the committed number; Back and reset replace it.
+  const [typed, setTyped] = useState(value)
+  const shown = numeric && wholeNumber(typed) === draft ? typed : draft
   return (
     <Input
       aria-label={label}
       placeholder={label}
       inputMode={numeric ? 'numeric' : undefined}
-      value={draft}
-      // Number filters keep digits only: "15.000" and "15 000" both mean 15000.
-      onChange={(event) => setDraft(numeric ? event.target.value.replace(/\D/g, '') : event.target.value)}
+      value={shown}
+      onChange={(event) => {
+        const text = numeric ? event.target.value.replace(/[^\d.,\s]/g, '') : event.target.value
+        setTyped(text)
+        setDraft(numeric ? wholeNumber(text) : text)
+      }}
       className={`h-11 md:h-8 ${width} max-sm:w-full`}
     />
   )

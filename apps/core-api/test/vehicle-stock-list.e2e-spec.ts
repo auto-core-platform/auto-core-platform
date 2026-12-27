@@ -346,6 +346,59 @@ describe('Vehicle stock trading (e2e)', () => {
       expect(count.body.count).toBe(2);
     });
 
+    it('finds an accented make without accents and takes % and _ literally', async () => {
+      const created = await createAndReceive({
+        vin: vin('PF-ACCENT'),
+        sellerType: 'VENDOR',
+      });
+      const accentedId = created.received.vehicle_id;
+      await prisma.vehicle.update({
+        where: { id: accentedId },
+        data: { make: 'Škoda' },
+      });
+      const draft = await request(app.getHttpServer())
+        .post('/api/vehicle-purchases')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          seller_type: 'VENDOR',
+          vendor_id: created.purchase.vendor_id,
+          vin: vin('PF-DRAFT'),
+          make: 'Škoda',
+          model: 'Fabia',
+          year: 2019,
+          purchase_price: 5000,
+        })
+        .expect(201);
+
+      expect(await listIds({ make: 'skoda' })).toEqual([accentedId]);
+      expect(
+        await listIds({ make: 'skoda', stock_status: 'PURCHASE_DRAFT' }),
+      ).toEqual([draft.body.id]);
+      for (const wildcard of ['%', '_']) {
+        expect(await listIds({ make: wildcard })).toEqual([]);
+      }
+
+      const { scopeContext } = await mintListScopeContext(app, authToken);
+      const get = (path: string, query: Record<string, string>) =>
+        request(app.getHttpServer())
+          .get(path)
+          .query({ stock_status: 'IN_STOCK', ...query })
+          .set('Authorization', `Bearer ${authToken}`)
+          .set(SCOPE_CONTEXT_HEADER, scopeContext)
+          .expect(200);
+      const cursor = await get('/api/vehicle-stock', {
+        make: 'skoda',
+        pagination: 'cursor',
+      });
+      expect(cursor.body.data.map((row: { id: string }) => row.id)).toEqual([
+        accentedId,
+      ]);
+      const count = await get('/api/vehicle-stock/capped-count', {
+        make: 'skoda',
+      });
+      expect(count.body.count).toBe(1);
+    });
+
     it("never returns another tenant's cars", async () => {
       expect(
         await listIds(
@@ -360,11 +413,12 @@ describe('Vehicle stock trading (e2e)', () => {
         { price_max: 'abc' },
         { standing_days_over: '-1' },
       ]) {
-        await request(app.getHttpServer())
+        const res = await request(app.getHttpServer())
           .get('/api/vehicle-stock')
           .query(query)
           .set('Authorization', `Bearer ${authToken}`)
           .expect(400);
+        expect(res.body.code).toBe('VEHICLE_STOCK_FILTER_INVALID');
       }
     });
   });
