@@ -33,6 +33,7 @@ function renderLine(unit: string) {
           isWriting: false,
           onEnter,
           queued: [],
+          isImplausible: () => false,
           count: { id: 'count-1', status: 'COUNTING', countNumber: 'IV-1' },
           canRequestRecount: false,
           onRequestRecount: vi.fn(),

@@ -52,6 +52,7 @@ Statuses: **Draft**, **Open**, **Counting**, **Completed**, **Posted**, **Cancel
 <Steps>
   <Step title="Open and count">
     **Open** starts counting. Progress per counter lists lines and entries and **Finished**. Columns **On hand at count**, **Expected**, **Counted**, **Difference**, **Value** (**Avg cost**, **Last cost** or **Manual**). Filters **Differences only** and **Uncounted only**. **Print count sheet**.
+    A scan into the quantity field is not saved as a quantity: it opens the scanned line, and **Quantity for … is missing** names the open one. After a conspicuous quantity the cursor stays in the field until you enter the same quantity again or a plausible one. If a typed quantity equals a part number or EAN of the count, save it with the **Enter** button next to the field; the Enter key treats it as a scan.
     Without a connection, **No connection** and the number of waiting quantities show above the lines. They stay on the device and are sent with their count time once the stocktake is open with a connection. If the server refuses a waiting quantity, it shows as **Not saved** until you choose **Discard**.
   </Step>
   <Step title="Complete">

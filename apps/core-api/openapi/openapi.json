@@ -90429,6 +90429,43 @@
           "blocksCompletion"
         ]
       },
+      "MechanicLastPauseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "WAITING_PARTS",
+              "WAITING_CUSTOMER",
+              "AUTO_SHIFT_CLOSE",
+              "SWITCHED_TO_HIGHER_PRIORITY",
+              "OTHER",
+              "ATTENDANCE_PUNCH"
+            ],
+            "nullable": true,
+            "description": "Null when the office ended the time, e.g. at a handover."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "pausedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "predecessorName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the colleague who worked on the task last; null when it was the signed-in mechanic."
+          }
+        },
+        "required": [
+          "reason",
+          "note",
+          "pausedAt",
+          "predecessorName"
+        ]
+      },
       "MechanicQueueItemDto": {
         "type": "object",
         "properties": {
@@ -90527,6 +90564,16 @@
             "items": {
               "$ref": "#/components/schemas/MechanicPartLineDto"
             }
+          },
+          "lastPause": {
+            "nullable": true,
+            "description": "Latest interruption of a started task nobody is clocked in on; null otherwise.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicLastPauseDto"
+              }
+            ]
           },
           "updatedAt": {
             "format": "date-time",
@@ -90866,6 +90913,16 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "lastPause": {
+            "nullable": true,
+            "description": "Latest interruption of a started task nobody is clocked in on; null otherwise.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicLastPauseDto"
+              }
+            ]
           },
           "updatedAt": {
             "format": "date-time",

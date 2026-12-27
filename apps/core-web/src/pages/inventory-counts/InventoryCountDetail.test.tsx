@@ -11,6 +11,7 @@ vi.mock('@/api/inventory-counts', () => ({
   useInventoryCountAction: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useRequestInventoryRecount: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReadInventoryCountStatus: () => vi.fn(),
+  useIsCountLineImplausible: () => () => false,
   useWriteInventoryCountEntry: () => ({ mutateAsync: vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))) }),
 }))
 vi.mock('@/access/use-access', async () => {
