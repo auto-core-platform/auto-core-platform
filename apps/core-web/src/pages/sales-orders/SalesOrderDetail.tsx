@@ -5,7 +5,7 @@ import { useIsMutating } from '@tanstack/react-query'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
-import { ADVANCE_STATUS_MUTATION_KEY, PICK_SALES_ORDER_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
+import { ADVANCE_STATUS_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format'
 import { ArrowLeft, CheckCircle2 } from 'lucide-react'
@@ -49,7 +49,6 @@ import {
   createSalesOrderInvoiceAction,
   createSalesOrderPartialInvoiceAction,
   isSalesOrderInvoiceBlockedByNoItems,
-  createSalesOrderPickAction,
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
 } from '@/features/actions/sales-order-row-actions'
@@ -60,7 +59,6 @@ import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
-import { useSalesOrderPickHandler } from './use-sales-order-pick-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 
@@ -215,28 +213,6 @@ function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
-function SalesOrderPickHeaderButton({ order }: { order: SalesOrder }) {
-  const { t } = useTranslation('sales')
-  const access = useAccess()
-  const onPick = useSalesOrderPickHandler()
-  const pending = useIsMutating({ mutationKey: PICK_SALES_ORDER_MUTATION_KEY }) > 0
-  const action = useMemo(() => createSalesOrderPickAction(t), [t])
-  const runContext = useMemo(() => ({ onPick: (orderId: string) => onPick(orderId) }), [onPick])
-
-  return (
-    <RegistryActionButton
-      action={action}
-      loading={pending}
-      record={order}
-      runContext={runContext}
-      access={access}
-      variant="outline"
-      size="lg"
-      className="gap-2 max-sm:min-h-11"
-    />
-  )
-}
-
 function SalesOrderAdvanceStatusHeaderButton({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
@@ -296,7 +272,6 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <SalesOrderPickHeaderButton order={order} />
             <SalesOrderPrintMenu order={order} />
             <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderAdvanceStatusHeaderButton order={order} />

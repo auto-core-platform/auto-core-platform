@@ -24,6 +24,7 @@ import { summarizeTax } from './sales-order-tax'
 import { CardLabel, LINE_ROW_BASE, LineHeaderRow, StickyTotals } from './sales-order-line-layout'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
+import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
@@ -383,8 +384,9 @@ export function SalesOrderItemsCard({
 
   return (
     <Card>
-      <CardHeader className="px-4 py-3">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-3">
         <CardTitle className="text-base font-semibold">{t('orders.detail.orderItems')}</CardTitle>
+        <SalesOrderPickAllButton order={order} />
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.detail.tableAria')}>

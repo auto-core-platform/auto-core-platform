@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type RefObject } from 'react'
+import { useState, useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -389,6 +389,7 @@ export function SalesOrderLinesCard({
   storedReasons,
   checkedLines,
   searchRef,
+  headerAction,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -404,6 +405,8 @@ export function SalesOrderLinesCard({
   /** The stored lines as the server last answered them, for the price warning. */
   checkedLines?: readonly CheckedLine[]
   searchRef?: RefObject<PartSearchHandle | null>
+  /** Next to "add line", e.g. an action on all lines. */
+  headerAction?: ReactNode
 }) {
   const { t } = useTranslation('sales')
   const { fields, append } = lines
@@ -447,7 +450,10 @@ export function SalesOrderLinesCard({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-3">
         <CardTitle className="text-base">{t('orders.create.lineItems')}</CardTitle>
-        <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
+        <div className="flex flex-wrap items-center gap-2">
+          {headerAction}
+          <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
+        </div>
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')}>

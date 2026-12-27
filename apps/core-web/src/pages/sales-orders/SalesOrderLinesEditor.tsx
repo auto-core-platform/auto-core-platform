@@ -11,6 +11,7 @@ import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
+import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 
 /** Order lines stay editable until the order is cancelled or an invoice exists for it. */
@@ -95,6 +96,7 @@ export function SalesOrderLinesEditor({
         storedReasons={storedReasons}
         checkedLines={order.items}
         picks={{ storedItems, keepsLineId, ...lineHandlers }}
+        headerAction={<SalesOrderPickAllButton order={order} />}
       />
     </div>
   )
