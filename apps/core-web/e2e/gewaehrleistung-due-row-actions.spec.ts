@@ -115,6 +115,8 @@ test.describe('Gewährleistung fällig row actions (AUT-1768)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
     )
+    // AUT-3682: the create sheet asks for the vehicle's open notices.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-act-1/notices'), (route) => route.fulfill({ json: { data: [], open_count: 0 } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-act-1'), (route) =>
       route.fulfill({
         status: 200,
