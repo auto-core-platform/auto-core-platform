@@ -16,21 +16,15 @@
     "setup": {
       "title": "Setup: {{done}} of {{total}} done",
       "done": "done",
-      "open": "open",
-      "steps": {
-        "legalEntity": "Legal entity",
-        "site": "Site",
-        "team": "Team",
-        "accounting": "Accounting"
-      }
+      "open": "open"
     },
     "hints": {
       "legalEntitiesIncomplete_one": "{{count}} legal entity incomplete",
       "legalEntitiesIncomplete_other": "{{count}} legal entities incomplete",
       "sitesWithoutMembers_one": "{{count}} site without members",
       "sitesWithoutMembers_other": "{{count}} sites without members",
-      "accountingInactive_one": "Accounting export not active",
-      "accountingInactive_other": "Accounting export not active ({{count}})"
+      "accountingIncomplete_one": "Accounting incomplete",
+      "accountingIncomplete_other": "Accounting incomplete ({{count}})"
     }
   },
   "groups": {

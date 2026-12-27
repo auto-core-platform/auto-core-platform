@@ -33,6 +33,7 @@ import { mockVehicleStockReports } from './vehicle-stock-reports-mocks'
 import { mockVehicleOrders } from './vehicle-order-mocks'
 import { mockVendorDetailApi } from './vendor-detail-mocks'
 import { mockWorkshopOrderPage } from './workshop-order-page-mocks'
+import { mockSetupStatus } from './tenant-setup-mock'
 
 /** A page of the central phone check: its mocks answer every request, with at least one row in every list. */
 export type PhoneRoute = Pick<A11ySmokeRoute, 'name' | 'path' | 'mock' | 'ready'>
@@ -449,6 +450,7 @@ const MORE_ROUTES: PhoneRoute[] = [
         ['/api/reports/workshop-kpi-targets', null],
         ['/api/reports/workshop-kpis', null],
         // Nothing created yet, so the onboarding checklist is part of the page.
+        ['/api/tenant-setup/status', mockSetupStatus(['site', 'team'])],
         ['/api/customers', createMockListResponse([])],
         ['/api/vehicles', createMockListResponse([])],
         ['/api/inventory', createMockListResponse([])],

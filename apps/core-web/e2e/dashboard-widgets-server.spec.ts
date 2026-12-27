@@ -1,3 +1,4 @@
+import { mockSetupStatus } from './utils/tenant-setup-mock'
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 import { DE_COMMON } from './helpers/de-common'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -96,7 +97,9 @@ async function attachServer(context: BrowserContext, server: WidgetServer) {
       ),
     ),
   )
-  // The onboarding checklist (AUT-1259) probes these lists with page=1&pageSize=1.
+  await context.route(AutoCorePage.apiRouteMatcher('/api/tenant-setup/status'), (route) =>
+    route.fulfill(json(mockSetupStatus())),
+  )
   await context.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) =>
     route.fulfill(json(createMockListResponse([]))),
   )
