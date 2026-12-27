@@ -64,6 +64,16 @@ describe("PurchaseOrderHistoryCard", () => {
     expect(entries[2]).not.toHaveTextContent(history.afterSent);
   });
 
+  it("lists every later message to the supplier with its date (AUT-3294)", () => {
+    const types = ["ORDER_RESENT", "CHANGE_SENT", "CANCELLATION_SENT", "SUPPLIER_INFORMED_BY_PHONE"] as const;
+    mockHistory({ data: pages(types.map((type) => event({ id: type, type }))) });
+    render(<PurchaseOrderHistoryCard orderId="po-1" />);
+
+    const entries = screen.getAllByTestId("purchase-order-history-entry");
+    types.forEach((type, index) => expect(entries[index]).toHaveTextContent(history.event[type]));
+    expect(entries[0]).toHaveTextContent(/\d{4}/);
+  });
+
   it("lists events with actor, old and new values", () => {
     mockHistory({
       data: pages([

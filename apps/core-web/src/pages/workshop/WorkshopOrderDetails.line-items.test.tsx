@@ -12,6 +12,8 @@ import * as salesApi from '@/api/sales'
 import * as invoicesApi from '@/api/invoices'
 import * as authSessionApi from '@/api/auth-session'
 
+const partSupply = vi.hoisted(() => ({ lines: [] as unknown[] }))
+vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: { lines: partSupply.lines }, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/api/workshop', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop')>()
@@ -193,6 +195,24 @@ describe('WorkshopOrderDetails line-item persistence', () => {
 
   afterEach(() => {
     cleanup()
+  })
+
+  it('shows supplier, purchase order and missing date on the ordered part line (AUT-3297)', () => {
+    partSupply.lines = [{ lineId: 'line-1', transfers: [], orders: [{ purchaseOrderId: 'po-1', orderNumber: 'PO-2026-0007', vendorName: 'Hella', expectedDate: null, overdue: false }] }]
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/workshop/orders/order-1']}>
+          <Routes>
+            <Route path='/workshop/orders/:id' element={<WorkshopOrderDetails />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    fireEvent.click(screen.getByText('Oil Change'))
+
+    expect(screen.getByTestId('line-supply').textContent).toContain('Bestellt bei Hella·PO-2026-0007·kein Termin')
+    partSupply.lines = []
   })
 
   it.each([{ commit: 'blur' }, { commit: 'Enter' }])('forwards labor metadata fields when saving task line items on $commit', async ({ commit }) => {

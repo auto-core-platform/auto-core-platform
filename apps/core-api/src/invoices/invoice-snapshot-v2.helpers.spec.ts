@@ -11,6 +11,7 @@ import {
   buildTotalsSnapshot,
   assertAtHighValueBusinessRecipientUid,
   AT_RECIPIENT_UID_REQUIRED_CODE,
+  draftRecipientUidThreshold,
   computeInvoiceDates,
   resolveInvoicePaymentTermsDays,
   resolveInvoiceLineAllocations,
@@ -117,6 +118,17 @@ describe('invoice-snapshot-v2.helpers', () => {
     it('returns customer when customer is null or undefined', () => {
       expect(collectCustomerMissingFields(null)).toEqual(['customer']);
       expect(collectCustomerMissingFields(undefined)).toEqual(['customer']);
+    });
+  });
+
+  describe('draftRecipientUidThreshold', () => {
+    it('names the threshold only for a draft of an AT seller', () => {
+      expect(draftRecipientUidThreshold('DRAFT', 'AT')).toEqual({
+        recipient_uid_threshold_gross: '10000.00',
+      });
+      expect(draftRecipientUidThreshold('DRAFT', 'DE')).toEqual({});
+      expect(draftRecipientUidThreshold('DRAFT', null)).toEqual({});
+      expect(draftRecipientUidThreshold('FINALIZED', 'AT')).toEqual({});
     });
   });
 

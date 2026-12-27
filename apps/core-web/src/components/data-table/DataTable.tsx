@@ -20,10 +20,10 @@ function RoutedDataTable<TData extends object>(props: DataTableProps<TData>) {
 
 function DataTableContent<TData extends object>({ props, url }: { props: DataTableProps<TData>; url?: DataTableUrl }) {
   const viewModel = useDataTableViewModel(props, url)
-  const { suggestionType, searchColumn } = props
+  const { suggestionType, suggestionsApplySearch: applyAsSearch, searchColumn } = props
   const suggestionConfig = useMemo(
-    () => ({ type: suggestionType, searchColumn }),
-    [suggestionType, searchColumn],
+    () => ({ type: suggestionType, searchColumn, applyAsSearch }),
+    [suggestionType, searchColumn, applyAsSearch],
   )
   return (
     <DataTableSuggestionContext.Provider value={suggestionConfig}>
