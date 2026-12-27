@@ -267,7 +267,8 @@ export class VehicleNoticeService {
         ...toNoticeResponse(row),
         vehicle: row.vehicle,
         open_order: openOrders.get(row.vehicle.id) ?? null,
-        follow_up: row.follow_up_entries.map(toFollowUpEntryResponse)[0] ?? null,
+        follow_up:
+          row.follow_up_entries.map(toFollowUpEntryResponse)[0] ?? null,
       })),
       total,
       page,

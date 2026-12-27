@@ -238,8 +238,7 @@ export class FollowUpService {
     const data = await this.recordAll(
       dto.notice_ids.map(noticeSubject),
       dto,
-      (tx, tenantId) =>
-        assertNoticesOfOneVehicle(tx, tenantId, dto.notice_ids),
+      (tx, tenantId) => assertNoticesOfOneVehicle(tx, tenantId, dto.notice_ids),
     );
     return { data };
   }

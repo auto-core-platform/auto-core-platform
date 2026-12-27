@@ -54,10 +54,10 @@ export class RecordFollowUpDto {
 export const MAX_NOTICES_PER_FOLLOW_UP = 20;
 
 /** Body of the vehicle-notice follow-up route: one call, one result for several notices of one vehicle (AUT-3676). */
-export class RecordVehicleNoticeFollowUpDto extends OmitType(RecordFollowUpDto, [
-  'subject_type',
-  'subject_id',
-] as const) {
+export class RecordVehicleNoticeFollowUpDto extends OmitType(
+  RecordFollowUpDto,
+  ['subject_type', 'subject_id'] as const,
+) {
   @ApiProperty({
     type: [String],
     minItems: 1,
