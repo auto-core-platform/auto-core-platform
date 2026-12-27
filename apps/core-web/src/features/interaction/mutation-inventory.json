@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "supplier-return.manage",
+      "owningHook": "useReturnMutation",
+      "sourceFile": "api/supplier-returns.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Every supplier return write books stock or credit; quantities, status and amounts are checked and decided by the server."
+    },
+    {
       "operationId": "workshop.order.line.core",
       "owningHook": "useCoreLineMutation",
       "sourceFile": "api/workshop-core-lines.ts",
@@ -308,6 +315,13 @@
       "sourceFile": "api/purchase-orders.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Sending e-mails the order PDF to the vendor and then marks it sent. The mail cannot be undone and delivery can fail."
+    },
+    {
+      "operationId": "purchase-order.update-note",
+      "owningHook": "useUpdatePurchaseOrderNote",
+      "sourceFile": "api/purchase-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The remark must be stored before the order PDF is rendered or e-mailed, and the server refuses it once the order is no draft."
     },
     {
       "operationId": "purchase-order.supplier-informed",

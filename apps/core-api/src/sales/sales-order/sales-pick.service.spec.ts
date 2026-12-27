@@ -13,7 +13,6 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       salesOrder: {
-        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest
           .fn()
           .mockResolvedValueOnce(openOrder)
@@ -72,7 +71,6 @@ describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
       salesOrder: {
-        findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue({
           id: 'order-1',
           status: SalesOrderStatus.IN_PROGRESS,

@@ -6,9 +6,9 @@ import {
 } from '@nestjs/common';
 import {
   LocationType,
-  PartsReservationKind,
   PartsReservationStatus,
   PurchaseOrderStatus,
+  SalesPartCancelDecision,
   TransactionType,
   Prisma,
   StorageLocation,
@@ -30,8 +30,14 @@ import { resolveCurrentUser } from '../site/site.authorization.js';
 import {
   assertReceiptInput,
   createReceiptDocument,
+  toReceivedOnDate,
   type ReceiptDocumentInput,
 } from './purchase-receipt-document.helpers.js';
+import {
+  intakeSize,
+  SupplierReturnReceiptService,
+  type ReceiptIntake,
+} from './supplier-return/supplier-return-receipt.service.js';
 import {
   assertVendorDeliveryNoteNotBooked,
   lockDeliveryNote,
@@ -46,22 +52,20 @@ import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
-  bindStatusUpdateMany,
-  guardedStatusUpdate,
-} from '../common/utils/status-transition.js';
-import {
   revalueStockForReceipt,
   type ReceivedGoods,
 } from './purchase-invoice-revaluation.js';
 import {
   aggregateAndValidateReceiptItems,
   determinePostReceiptStatus,
+  writeReceiptHeader,
   determineReceivedReservationStatus,
   isAllocatedReservation,
   splitReservedReceipt,
   IncomingReceiptItem,
   ValidatedAggregatedReceiptItem,
 } from './purchase-receipt.helpers.js';
+import { splitJobSliceToStock } from './purchase-job-slice.js';
 import { isLineQuantityCovered } from '../parts-requisition/parts-requisition.helpers.js';
 import {
   lockPurchaseOrderHeader,
@@ -224,6 +228,20 @@ function reservationOrder(reservation: ReceiptReservation) {
   return reservation.workshop_task_line_item.workshop_task.workshop_order;
 }
 
+/** Received units of lines the counter wants sent back to the supplier (AUT-4512). */
+function sendBackLines(
+  validatedItems: ValidatedAggregatedReceiptItem[],
+  poItemById: Map<string, ReceiptPoItem>,
+) {
+  return validatedItems
+    .filter(
+      (item) =>
+        poItemById.get(item.poItem.id)?.sales_cancel_decision ===
+        SalesPartCancelDecision.RETURN_TO_VENDOR,
+    )
+    .map((item) => ({ itemId: item.poItem.id, quantity: item.quantity }));
+}
+
 /**
  * The document lines, each linked to the ledger row it posted and with its over-delivery (AUT-3287). A line
  * split between job and free stock has one row for each; the over-delivery belongs to the last one.
@@ -284,6 +302,7 @@ export class PurchaseReceiptService {
     private readonly pushNotifier: PushNotifierService,
     private readonly atp: AtpService,
     private readonly salesPicks: SalesPickService,
+    private readonly returns: SupplierReturnReceiptService,
   ) {}
 
   /**
@@ -443,6 +462,7 @@ export class PurchaseReceiptService {
     warehouseRootId?: string,
     document: ReceiptDocumentInput = {},
     idempotencyKey?: string,
+    intake?: ReceiptIntake,
   ): Promise<PurchaseOrderWithItems> {
     const tenantId = await this.tenantContext.getTenantId();
     const user = await resolveCurrentUser(
@@ -454,7 +474,12 @@ export class PurchaseReceiptService {
       if (idempotencyKey !== undefined) {
         const fresh = await claimReceiptKey(tx, tenantId, orderId, {
           key: idempotencyKey,
-          content: { items: receivedItems, warehouseRootId, document },
+          content: {
+            items: receivedItems,
+            warehouseRootId,
+            document,
+            ...(intakeSize(intake) > 0 ? { intake } : {}),
+          },
         });
         if (!fresh) return this.loadBookedOrder(tx, tenantId, orderId);
       }
@@ -465,6 +490,7 @@ export class PurchaseReceiptService {
         receivedItems,
         warehouseRootId,
         { ...document, receivedByUserId: user?.id ?? null },
+        intake,
       );
     });
     await this.pushNotifier.wakeUp(tenantId, pushRowIds);
@@ -517,8 +543,12 @@ export class PurchaseReceiptService {
     receivedItems: IncomingReceiptItem[],
     warehouseRootId?: string,
     document?: ReceiptDocumentInput,
+    intake?: ReceiptIntake,
   ): Promise<ReceiptResult> {
-    assertReceiptInput(receivedItems.length, document?.receivedOn);
+    assertReceiptInput(
+      receivedItems.length + intakeSize(intake),
+      document?.receivedOn,
+    );
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
 
@@ -601,14 +631,33 @@ export class PurchaseReceiptService {
       siteId,
       taskIds: affectedTaskIds,
     });
-    if (document) {
-      await createReceiptDocument(tx, {
+    const receiptId = document
+      ? await createReceiptDocument(tx, {
+          tenantId,
+          orderId,
+          document,
+          lines: receiptDocumentLines(validatedItems, pending, ledgerRowIds),
+        })
+      : undefined;
+    // Complaints and wrong parts, and lines the counter wants sent back (AUT-3298).
+    await this.returns.record(
+      tx,
+      {
         tenantId,
+        siteId,
+        vendorId: po.vendor_id,
         orderId,
-        document,
-        lines: receiptDocumentLines(validatedItems, pending, ledgerRowIds),
-      });
-    }
+        orderNumber: po.order_number,
+        receiptId,
+        receivedDay: toReceivedOnDate(document?.receivedOn)
+          .toISOString()
+          .slice(0, 10),
+        userId: document?.receivedByUserId,
+        binId: generalBin.id,
+      },
+      intake ?? {},
+      sendBackLines(validatedItems, poItemById),
+    );
 
     const order = await this.finalizePurchaseOrderStatus(
       tx,
@@ -795,7 +844,7 @@ export class PurchaseReceiptService {
     };
     if (!toteId) {
       // No free tote: the goods go to the general bin as an ON_HAND reservation of the order (AUT-2759).
-      const slice = await this.splitReservationToStock(tx, {
+      const slice = await splitJobSliceToStock(tx, {
         tenantId: params.tenantId,
         reservation,
         quantity,
@@ -902,57 +951,6 @@ export class PurchaseReceiptService {
    * Splits the received quantity off the order reservation into an open ON_HAND reservation at the bin, so the
    * order can pick it like any reserved stock. The original slice shrinks by it; an emptied slice is detached.
    */
-  private async splitReservationToStock(
-    tx: Prisma.TransactionClient,
-    params: {
-      tenantId: string;
-      reservation: ReceiptReservation;
-      quantity: Decimal;
-      locationId: string;
-    },
-  ): Promise<{ id: string }> {
-    const { reservation } = params;
-    const remaining = new Decimal(reservation.quantity).sub(params.quantity);
-    const received = new Decimal(reservation.quantity_received);
-    const shrunk = await tx.partsReservation.updateMany({
-      where: {
-        tenant_id: params.tenantId,
-        id: reservation.id,
-        status: {
-          in: [PartsReservationStatus.OPEN, PartsReservationStatus.ORDERED],
-        },
-        detached_at: null,
-        quantity_received: received,
-      },
-      data: remaining.lte(0)
-        ? {
-            quantity: new Decimal(0),
-            status: PartsReservationStatus.CANCELLED,
-            detached_at: new Date(),
-          }
-        : {
-            quantity: remaining,
-            status: determineReceivedReservationStatus(remaining, received),
-          },
-    });
-    if (shrunk.count !== 1) {
-      throw new ConflictException(
-        `Parts reservation ${reservation.id} changed during receipt. Please refresh and try again.`,
-      );
-    }
-    return tx.partsReservation.create({
-      data: {
-        tenant_id: params.tenantId,
-        workshop_task_line_item_id: reservation.workshop_task_line_item.id,
-        quantity: params.quantity,
-        kind: PartsReservationKind.ON_HAND,
-        status: PartsReservationStatus.OPEN,
-        location_id: params.locationId,
-      },
-      select: { id: true },
-    });
-  }
-
   /** AUT-4512: goods bought for a customer are set aside for that sales order before anyone else can take them. */
   private async reserveForCounterOrders(
     tx: Prisma.TransactionClient,
@@ -1152,51 +1150,24 @@ export class PurchaseReceiptService {
     orderId: string,
     currentStatus: PurchaseOrderStatus,
   ): Promise<PurchaseOrderWithItems> {
-    // Every receipt touches the header: `updatedAt` rises and the realtime extension emits one PURCHASE_ORDER event
-    // per receipt after commit (deduplicated within the transaction), also when the status stays (AUT-2508).
-    // The write result names the site, so the event goes to the site room and shares its dedupe key with the status
-    // update of the same receipt.
-    await tx.purchaseOrder.update({
-      where: { id: orderId },
-      data: { updatedAt: new Date() },
-      select: { id: true, site_id: true },
-    });
-    const updatedPO = await tx.purchaseOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
-    });
-
-    if (!updatedPO) {
-      throw new NotFoundException('Failed to retrieve updated PO');
-    }
-
+    const load = async () => {
+      const po = await tx.purchaseOrder.findFirst({
+        where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+        include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
+      });
+      if (!po) throw new NotFoundException('Failed to retrieve updated PO');
+      return po;
+    };
     const newStatus = determinePostReceiptStatus(
-      updatedPO.items,
+      (await load()).items,
       currentStatus,
     );
-
-    if (newStatus === currentStatus) {
-      return updatedPO;
-    }
-
-    await guardedStatusUpdate(bindStatusUpdateMany(tx.purchaseOrder), {
-      id: orderId,
+    await writeReceiptHeader(tx, {
       tenantId,
+      orderId,
       from: currentStatus,
       to: newStatus,
-      conflictMessage:
-        'Purchase order status changed concurrently. Please refresh and try again.',
     });
-
-    const refreshedPO = await tx.purchaseOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      include: { items: PURCHASE_ORDER_ITEMS_ORDERED },
-    });
-
-    if (!refreshedPO) {
-      throw new NotFoundException('Failed to retrieve refreshed PO');
-    }
-
-    return refreshedPO;
+    return load();
   }
 }

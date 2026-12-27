@@ -7,6 +7,7 @@ import {
   invoiceFinalizeAction,
   invoiceOpenWorkshopOrderAction,
 } from '../invoice-actions'
+import { createSalesOrderBillToAction } from '../bill-to-actions'
 import { createDownPaymentRequestAction } from '../down-payment-actions'
 import { createInvoiceBacklogCreateAction, createInvoiceBacklogRetryAction } from '../invoice-backlog-actions'
 import {
@@ -27,6 +28,7 @@ import {
   createSalesOrderLineReleasePicksAction,
   createSalesOrderRowActions,
 } from '../sales-order-row-actions'
+import { createSalesOrderPrintActions } from '../sales-order-print-actions'
 
 const t = ((key: string) => key) as TFunction<'sales'>
 
@@ -42,11 +44,13 @@ export const registeredSalesActions = () => [
   createInvoiceBacklogCreateAction(t, 'workshop'),
   createInvoiceBacklogRetryAction(t),
   ...Object.values(createInvoiceListActions(t)),
+  createSalesOrderBillToAction(t),
   createSalesOrderFinishAction(t),
   createSalesOrderLineReleasePicksAction(t),
   createSalesOrderRemoveLineAction(t),
   createSalesOrderRetrySaveAction(t),
   ...createSalesOrderRowActions(t),
+  ...createSalesOrderPrintActions(t),
   createSalesOrderSaveOwnChangesAction(t),
   ...Object.values(invoiceDetailActions(t)),
   invoiceDiscardDraftAction(t),

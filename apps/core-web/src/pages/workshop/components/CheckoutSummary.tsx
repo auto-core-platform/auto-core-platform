@@ -120,6 +120,18 @@ function DraftMaintenanceButtons({
   if (!draft || !activeInvoiceId || fetchedInvoice?.status !== 'DRAFT') return null
   return (
     <>
+      <WorkOrderDetailActionButton
+        binding={actionBinding}
+        actionId={ENTITY_ACTION_IDS.workOrderPreviewDraftInvoice}
+        page={draft.page}
+        whenUnavailable='disable'
+        variant='outline'
+        size='sm'
+        showIcon={false}
+        className='max-md:min-h-11'
+        loading={draft.previewPending}
+        aria-busy={draft.previewPending}
+      />
       {[ENTITY_ACTION_IDS.workOrderRegenerateDraftInvoice, ENTITY_ACTION_IDS.workOrderDiscardDraftInvoice].map(
         (actionId) => (
           <WorkOrderDetailActionButton

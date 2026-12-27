@@ -34,6 +34,9 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
   <Accordion title="Kundenauftrag zum Fakturieren aus der Suche">
     **Strg+K → Kundenauftrag zum Fakturieren finden** öffnet die Kundenauftragsliste. Auftrag öffnen und **Rechnung erstellen** für einen verknüpften Entwurf, dann im Entwurfs-Editor bearbeiten und abschließen.
   </Accordion>
+  <Accordion title="Rabatt im Rechnungsentwurf">
+    Im Entwurf aus einem Kundenauftrag hat jede Position ein Feld **Rabatt** (% oder €), bei der Summe steht **Rabatt auf die Rechnung**. Mehr als 100 % oder mehr als der Betrag wird am Feld abgelehnt. Ein leeres Feld entfernt den Rabatt. Vorschau und PDF zeigen beide Rabatte.
+  </Accordion>
   <Accordion title="Umsatzsteuer und Zahlungsbedingungen">
     Die Rechnungsdetailseite zeigt **Zahlungsbedingungen** und den Block **Umsatzsteuer-Aufschlüsselung**. Jede Zeile lautet z. B. **20 % USt (Netto …)** — die Steuer kommt aus der Summe der Nettobeträge dieses Satzes, nicht aus gerundeten Einzelsteuern. Fehlt das Zahlungsziel am [Rechtsträger](/settings/legal-entities), bricht das Ausstellen mit **Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.** ab.
   </Accordion>
@@ -54,6 +57,8 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
     Ist **Geteilte Rechnungen** / **Nach Kostenträger teilen** unter Finanzen an, trägt jede Auftragszeile einen **Kostenträger**. **Rechnung ausstellen** kann mehrere Rechnungen erzeugen (Toast **… Rechnungen erstellt**).
 
     Bei Aufgaben mit Garantie oder Kulanz zeigt der Werkstattauftrag den **Zahler**. Vorgeschlagen wird zuerst der Garantiegeber der laufenden Fahrzeuggarantie, sonst der Zahler aus den Einstellungen (Firma und Marke vor Marke, Firma, allgemein). Bei Aufgaben aus Rückruf oder Serviceaktion zählt die Fahrzeuggarantie nicht: vorgeschlagen wird der Zahler aus den Einstellungen, ebenso bei Positionen mit Anteilen aus einer Herstellerfreigabe. Ein gewählter Zahler gilt für alle Garantie- und Kulanzpositionen der Aufgabe. Sie können ihn je Aufgabe ändern; Kunden mit **Möglicher Garantiezahler** stehen zuerst in der Auswahl. Je Zahler entsteht eine eigene Rechnung mit dessen Stundensatz. Ändert sich der Zahler, nachdem ein Entwurf erstellt wurde, verwerfen Sie den Entwurf und legen ihn neu an. Nach dem Ausstellen ist der Zahler fix.
+
+    **Vorschau** zeigt im Rechnungsentwurf und in der Werkstatt-Abrechnung das Kundendokument mit dem Vermerk **ENTWURF**, auch über **Strg+K**. Offene Änderungen werden vorher gespeichert; die interne Notiz erscheint nie.
 
     Vor dem Ausstellen in der Werkstatt-Abrechnung kommt eine Rückfrage. Titel und Button heißen beide **Rechnung ausstellen**, mit *Die Rechnungsnummer wird endgültig vergeben.*, **Empfänger**, **Netto**, **USt.** und **Brutto**. Im Rechnungseditor eines Kundenauftrags lautet der Titel **Rechnung ausstellen?** und der Button **Rechnung ausstellen**. Beim Fahrzeugverkauf: **Rechnung ausstellen?** und **Ausstellen bestätigen**.
 

@@ -4,6 +4,7 @@ import { DiscountType, InvoiceStatus, SalesOrderStatus } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../../common/dto/paginated-response.dto.js';
 import { CatalogItemResponseDto } from '../../../inventory/dto/inventory-response.dto.js';
+import { CustomerResponseDto } from '../../../customer/dto/customer-response.dto.js';
 import { CustomerVehicleReferenceDto } from '../../dto/customer-vehicle-reference.dto.js';
 
 export class SalesOrderInvoiceSummaryDto {
@@ -111,6 +112,17 @@ export class ReleaseSalesOrderPicksResponseDto {
 }
 
 export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
+  @ApiProperty({ type: String, required: false, nullable: true })
+  bill_to_customer_id?: string | null;
+
+  @ApiProperty({
+    type: () => CustomerResponseDto,
+    required: false,
+    nullable: true,
+    description: 'Invoice recipient, when it is not the ordering customer.',
+  })
+  bill_to_customer?: CustomerResponseDto | null;
+
   @ApiPropertyOptional({
     description: 'A server price differs from the one the client sent.',
   })

@@ -5025,7 +5025,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DOCUMENT_BILL_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_PDF_NOT_COMBINABLE": {
       "public": true,
       "params": []
     },
@@ -5037,7 +5045,15 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_DOCUMENT_TOO_MANY_PAGES": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_DOCUMENT_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_DOCUMENT_UNREADABLE": {
       "public": true,
       "params": []
     },
@@ -5373,6 +5389,10 @@
         "sku",
         "remaining"
       ]
+    },
+    "PURCHASE_RECEIPT_HAS_RETURN": {
+      "public": true,
+      "params": []
     },
     "PURCHASE_RECEIPT_ITEMS_REQUIRED": {
       "public": true,
@@ -6461,6 +6481,46 @@
         "assigned",
         "requested"
       ]
+    },
+    "SUPPLIER_RETURN_CREDIT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_EMAIL_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_NOTHING_TO_SEND": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_NOT_STOCKABLE": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_PORTAL_REFERENCE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_STATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_RETURN_STOCK_SHORT": {
+      "public": true,
+      "params": []
     },
     "TASK_ALREADY_COMPLETED": {
       "public": true,
@@ -7931,6 +7991,10 @@
       "public": false,
       "params": []
     },
+    "WORKSHOP_ABORT_NO_TIME": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST": {
       "public": true,
       "params": [
@@ -8241,6 +8305,10 @@
         "siteName"
       ]
     },
+    "WORKSHOP_ORDER_BOX_WAITING": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,
       "params": []
@@ -8262,6 +8330,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOTHING_NEW_TO_BILL": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_NOT_ABORTABLE": {
       "public": true,
       "params": []
     },
@@ -8296,6 +8368,14 @@
       ]
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTS_ISSUED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_WORK_STARTED": {
       "public": true,
       "params": []
     },

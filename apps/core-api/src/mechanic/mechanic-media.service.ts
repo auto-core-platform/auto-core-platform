@@ -243,7 +243,7 @@ export class MechanicMediaService {
       mechanicId,
       await this.siteAccess.memberSiteIds(),
     );
-    assertOrderNotCancelled(task.workshop_order.status, taskId);
+    assertOrderNotCancelled(task.workshop_order, taskId);
 
     const rows = await this.prisma.workshopMedia.findMany({
       where: {
@@ -294,7 +294,7 @@ export class MechanicMediaService {
       mechanicId,
       await this.siteAccess.memberSiteIds(),
     );
-    assertOrderNotCancelled(task.workshop_order.status, taskId);
+    assertOrderNotCancelled(task.workshop_order, taskId);
 
     const media = await this.prisma.workshopMedia.findFirst({
       where: {
@@ -349,6 +349,7 @@ export class MechanicMediaService {
             bay_id: true,
             site_id: true,
             status: true,
+            aborted_at: true,
           },
         },
       },

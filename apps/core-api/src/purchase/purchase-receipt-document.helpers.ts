@@ -60,6 +60,7 @@ export function toReceivedOnDate(receivedOn: string | undefined): Date {
 
 /** A receipt needs lines and a delivery day no later than tomorrow in Vienna (one day of time zone slack). */
 export function assertReceiptInput(
+  /** Booked lines plus complaints and wrong parts. */
   itemCount: number,
   receivedOn: string | undefined,
   now: Date = new Date(),
@@ -93,7 +94,7 @@ export async function createReceiptDocument(
     document: ReceiptDocumentInput;
     lines: ReceiptDocumentLineInput[];
   },
-): Promise<void> {
+): Promise<string> {
   const { document } = params;
   const receipt = await tx.purchaseReceipt.create({
     data: {
@@ -117,6 +118,7 @@ export async function createReceiptDocument(
       quantity_rejected: line.rejected,
     })),
   });
+  return receipt.id;
 }
 
 /** The columns a correction really changes, with their old values. */

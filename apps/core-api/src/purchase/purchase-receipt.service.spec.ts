@@ -22,6 +22,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { SalesPickService } from '../sales/sales-order/sales-pick.service.js';
+import { SupplierReturnReceiptService } from './supplier-return/supplier-return-receipt.service.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -110,6 +111,7 @@ describe('PurchaseReceiptService', () => {
     reserveOnHand: jest.fn(),
   };
 
+  const mockReturns = { record: jest.fn() };
   const mockSalesPickService = {
     reserveReceivedInTx: jest.fn(),
     lockForReceipt: jest.fn(),
@@ -143,6 +145,7 @@ describe('PurchaseReceiptService', () => {
         { provide: PushNotifierService, useValue: mockPushNotifier },
         { provide: AtpService, useValue: mockAtpService },
         { provide: SalesPickService, useValue: mockSalesPickService },
+        { provide: SupplierReturnReceiptService, useValue: mockReturns },
       ],
     }).compile();
 
@@ -1157,19 +1160,29 @@ describe('PurchaseReceiptService', () => {
       });
     });
 
-    it('touches the order header in each receipt, so every receipt raises updatedAt and emits one event (AUT-2508)', async () => {
-      mockPrismaService.purchaseOrder.update.mockClear();
-      mockReceiptOrder([buildPoItem(buildReservation({}))]);
+    it.each([
+      ['the status stays', PurchaseOrderStatus.COMPLETED, 'update'],
+      ['the status changes', PurchaseOrderStatus.SENT, 'updateMany'],
+    ] as const)(
+      'writes the order header once when %s, so updatedAt rises and one event goes out (AUT-2508, AUT-3363)',
+      async (_case, status, write) => {
+        const { update, updateMany } = mockPrismaService.purchaseOrder;
+        update.mockClear();
+        updateMany.mockClear();
+        mockReceiptOrder([buildPoItem(buildReservation({}))], status);
 
-      await service.receiveItems('order-1', [{ itemId: 'poi-1', quantity: 1 }]);
+        await service.receiveItems('order-1', [
+          { itemId: 'poi-1', quantity: 1 },
+        ]);
 
-      expect(mockPrismaService.purchaseOrder.update).toHaveBeenCalledTimes(1);
-      expect(mockPrismaService.purchaseOrder.update).toHaveBeenCalledWith({
-        where: { id: 'order-1' },
-        data: { updatedAt: expect.any(Date) },
-        select: { id: true, site_id: true },
-      });
-    });
+        expect(update.mock.calls.length + updateMany.mock.calls.length).toBe(1);
+        expect(mockPrismaService.purchaseOrder[write]).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ updatedAt: expect.any(Date) }),
+          }),
+        );
+      },
+    );
 
     it('keeps a partially received slice ORDERED and does not refreeze cost basis', async () => {
       const items = [

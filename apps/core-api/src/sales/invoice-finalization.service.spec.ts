@@ -70,7 +70,6 @@ describe('InvoiceFinalizationService', () => {
       findFirst: jest.fn(),
     },
     salesOrder: {
-      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
     },

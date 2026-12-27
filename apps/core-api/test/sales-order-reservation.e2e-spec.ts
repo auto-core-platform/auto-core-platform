@@ -340,14 +340,44 @@ describe('Confirmed sales orders reserve their stock (AUT-3363, e2e)', () => {
       http('post', `/purchase-orders/${poId}/receive`)
         .send({ items: [{ itemId: po.body.items[0].id, quantity: 2 }] })
         .expect(201),
-      inSession(() =>
-        picks.pick({ orderId, itemId: shelfLine, quantity: 1 }),
-      ),
+      inSession(() => picks.pick({ orderId, itemId: shelfLine, quantity: 1 })),
     ]);
 
     // 5 were held on the shelf and 2 arrived for the order: every unit of the line is now held or set aside.
     expect(await held(boughtLine)).toBe(5);
     expect(await held(shelfLine)).toBe(1);
+    await reconcile();
+  });
+
+  it('receives an article while an order with it is being confirmed', async () => {
+    const vendor = await tenantPrisma().vendor.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Stock Vendor',
+        email: 'stock@vendor.test',
+        account_number: `V-${itemId.slice(0, 8)}`,
+      },
+    });
+    const po = await http('post', '/purchase-orders')
+      .send({
+        vendorId: vendor.id,
+        items: [{ catalogItemId: itemId, quantity: 2, unitCost: 4 }],
+      })
+      .expect(201);
+    await http('post', `/purchase-orders/${po.body.id}/mark-as-sent`).expect(
+      200,
+    );
+    const order = await createOrder(3);
+
+    // The receipt changes the purchase order's status, the confirmation holds the site.
+    await Promise.all([
+      http('post', `/purchase-orders/${po.body.id}/receive`)
+        .send({ items: [{ itemId: po.body.items[0].id, quantity: 2 }] })
+        .expect(201),
+      setStatus(order.orderId, 'CONFIRMED').expect(200),
+    ]);
+
+    expect(await held(order.itemIds[0])).toBe(3);
     await reconcile();
   });
 

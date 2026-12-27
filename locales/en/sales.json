@@ -220,6 +220,7 @@
         "reload": "Reload"
       },
       "noteConflict": "Conflict: {{note}}",
+      "previewUnsaved": "No preview: the draft is not saved.",
       "incompleteDraft": "Invoice draft is incomplete. Add a customer and line items before finalizing.",
       "finalizedSuccess": "Invoice finalized and number generated!",
       "finalizeFailed": "Failed to finalize invoice",
@@ -230,12 +231,15 @@
         "quantity": "Quantity in line {{position}} must be above 0",
         "price": "Price in line {{position}} is invalid",
         "taxRate": "Choose a VAT rate in line {{position}}",
+        "discount": "Discount in line {{position}} too high or invalid",
+        "globalDiscount": "Invoice discount too high or invalid",
         "totalNegative": "Total below 0 – use a credit note",
         "invalidDate": "Fix the invalid date first",
         "supplyRange": "Supply period: end is before start",
         "dateRange": "A date is not possible – check the year",
         "dueBeforeDate": "Due date before issue date"
       },
+      "billedFor": "for {{name}}",
       "editCustomer": "Edit customer",
       "recipientUidHint": "Above €10,000 gross, the invoice needs the company's VAT ID."
     }
@@ -279,6 +283,13 @@
       "loading": "Loading order...",
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
+      "print": {
+        "menu": "Print",
+        "pickList": "Print pick list",
+        "deliveryNote": "Print delivery note",
+        "orderConfirmation": "Print order confirmation",
+        "failed": "Printing failed"
+      },
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
       "site": "Site {{name}}",
@@ -379,9 +390,26 @@
         "priceMissing": "Price missing",
         "field": "{{field}}: {{reason}}",
         "saveFailed": "Saving failed"
+      },
+      "billTo": {
+        "title": "Bill to",
+        "self": "Customer",
+        "change": "Change recipient",
+        "search": "Search customer…",
+        "loading": "Loading…",
+        "empty": "No results",
+        "clear": "Remove recipient",
+        "saved": "Recipient saved",
+        "saveException": "Save with exception",
+        "blocked": "Recipient is blocked"
       }
     },
     "create": {
+      "payerBlock": {
+        "customerPays": "Customer pays",
+        "ownerReason": "Choose another payer or give an exception",
+        "otherReason": "Choose another payer to save"
+      },
       "backAria": "Go back",
       "title": "New Sales Order",
       "description": "Create a draft order for a customer.",
@@ -477,8 +505,21 @@
     }
   },
   "invoiceEditor": {
+    "discountErrors": {
+      "deduction": "No discount on deductions",
+      "negative": "Not below 0",
+      "percent": "At most 100 %",
+      "amount": "At most {{max}}"
+    },
+    "globalDiscount": {
+      "label": "Invoice discount",
+      "typeAria": "Invoice discount type"
+    },
     "lineItemsTable": {
       "tableAria": "Line items",
+      "discount": "Discount",
+      "discountTypeAria": "Discount type line {{index}}",
+      "discountAria": "Discount line {{index}}",
       "description": "Item / description",
       "qty": "Qty",
       "price": "Price (€)",

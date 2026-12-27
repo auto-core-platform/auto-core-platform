@@ -24,11 +24,16 @@ function documentUrl(invoiceId: string): string {
     return `/api/purchase-invoices/${invoiceId}/document`
 }
 
-/** Uploads the file of a bill that was just created (no cache to refresh yet). */
-export async function uploadNewPurchaseInvoiceDocument(invoiceId: string, file: File): Promise<void> {
+/** One `file` part per page, in page order. */
+function documentForm(files: File[]): FormData {
     const form = new FormData()
-    form.append('file', file, file.name)
-    const response = await fetchWithAuth(documentUrl(invoiceId), { method: 'POST', body: form })
+    for (const file of files) form.append('file', file, file.name)
+    return form
+}
+
+/** Uploads the file of a bill that was just created (no cache to refresh yet). */
+export async function uploadNewPurchaseInvoiceDocument(invoiceId: string, files: File[]): Promise<void> {
+    const response = await fetchWithAuth(documentUrl(invoiceId), { method: 'POST', body: documentForm(files) })
     if (!response.ok) await throwHttpError(response)
 }
 
@@ -37,10 +42,8 @@ export function useUploadPurchaseInvoiceDocument(invoiceId: string) {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: documentKeys.upload(invoiceId),
-        mutationFn: async (file: File): Promise<PurchaseInvoiceDocumentInfo> => {
-            const form = new FormData()
-            form.append('file', file, file.name)
-            const response = await fetchWithAuth(documentUrl(invoiceId), { method: 'POST', body: form })
+        mutationFn: async (files: File[]): Promise<PurchaseInvoiceDocumentInfo> => {
+            const response = await fetchWithAuth(documentUrl(invoiceId), { method: 'POST', body: documentForm(files) })
             if (!response.ok) await throwHttpError(response)
             return response.json()
         },

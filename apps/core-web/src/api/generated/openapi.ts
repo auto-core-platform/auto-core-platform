@@ -1694,6 +1694,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/supplier-returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_list"];
+        put?: never;
+        post: operations["SupplierReturnController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_listRules"];
+        put: operations["SupplierReturnController_saveRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["SupplierReturnController_removeRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_channel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierReturnController_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_credit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-returns/{id}/lines/{lineId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SupplierReturnController_closeLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/parts-reservations": {
         parameters: {
             query?: never;
@@ -4971,6 +5179,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/document/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pick list (sorted by bin), delivery note (no prices) or order confirmation of a sales order as PDF; never prints the internal notes */
+        get: operations["SalesOrderDocumentController_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-notes/capped-count": {
         parameters: {
             query?: never;
@@ -5824,6 +6049,23 @@ export interface paths {
         put?: never;
         /** Cancel a scheduled or checked-in order before work starts (AUT-1159) */
         post: operations["WorkshopController_cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/abort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop started work with a reason; bill nothing or the clocked time (AUT-3202) */
+        post: operations["WorkshopController_abortOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17902,6 +18144,12 @@ export interface components {
             /** @description Internal ER number, or the vendor invoice number while the bill is a draft. */
             number: string;
         };
+        PurchaseOrderDeliverySiteDto: {
+            name: string;
+            address_street: string | null;
+            address_zip: string | null;
+            address_city: string | null;
+        };
         PurchaseOrderResponseDto: {
             id: string;
             /** @description Created by a goods receipt without a purchase order. */
@@ -17933,6 +18181,10 @@ export interface components {
             cancelled_at?: string | null;
             /** @description Reason given when the order was cancelled. */
             cancel_reason?: string | null;
+            /** @description Remark to the supplier, printed on the PDF and e-mail. */
+            supplier_note?: string | null;
+            /** @description Ordering site (delivery address). Detail only. */
+            site?: components["schemas"]["PurchaseOrderDeliverySiteDto"] | null;
         };
         ReceiveItemDto: {
             /**
@@ -17958,8 +18210,32 @@ export interface components {
              */
             overDelivery?: "ACCEPT" | "REJECT";
         };
+        ReceiptComplaintDto: {
+            /**
+             * Format: uuid
+             * @description purchase_order_item.id
+             */
+            itemId: string;
+            /** @example 1 */
+            quantity: number;
+            /** @enum {string} */
+            reason: "DAMAGED" | "WRONG_PART" | "SURPLUS" | "NOT_NEEDED" | "DEFECT";
+            /** @description The units stay open on the order for a redelivery. */
+            keepOpen?: boolean;
+            /** @description Net price of this delivery, if it differs from the order line. */
+            unitCost?: number;
+        };
+        WrongPartDto: {
+            partNumber?: string;
+            description: string;
+            /** @example 1 */
+            quantity: number;
+        };
         ReceivePurchaseOrderDto: {
+            /** @description May be empty when complaints or wrong parts are sent. */
             items: components["schemas"]["ReceiveItemDto"][];
+            complaints?: components["schemas"]["ReceiptComplaintDto"][];
+            wrongParts?: components["schemas"]["WrongPartDto"][];
             /**
              * Format: uuid
              * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
@@ -18098,6 +18374,8 @@ export interface components {
             expectedDeliveryDate?: string | null;
             /** @description Store a delivery day before the order date (PURCHASE_DELIVERY_BEFORE_ORDER_DATE) or more than one year ahead (PURCHASE_DELIVERY_TOO_FAR_AHEAD). */
             confirmDeliveryDate?: boolean;
+            /** @description Remark to the supplier (DRAFT only); null or blank clears it. */
+            supplierNote?: string | null;
         };
         AddPurchaseOrderItemsDto: {
             /** @description Items to add to the purchase order */
@@ -18878,6 +19156,150 @@ export interface components {
             decision: "KEEP_STOCK" | "RETURN_AFTER_ARRIVAL" | "REASSIGN" | "ACKNOWLEDGE";
             /** @description The waiting job (REASSIGN). */
             workshopTaskLineItemId?: string;
+        };
+        SupplierReturnCreditRowDto: {
+            creditNumber: string;
+            quantity: number;
+            expectedAmount: number;
+            creditedAmount: number;
+            differenceReason: string | null;
+        };
+        SupplierReturnLineDto: {
+            id: string;
+            partNumber: string | null;
+            description: string;
+            /** @enum {string} */
+            reason: "DAMAGED" | "WRONG_PART" | "SURPLUS" | "NOT_NEEDED" | "DEFECT";
+            quantity: number;
+            approvedQuantity: number | null;
+            shippedQuantity: number;
+            heldQuantity: number;
+            openShippedQuantity: number;
+            restockedQuantity: number;
+            scrappedQuantity: number;
+            /** @description A catalog part: taking it back can book it into stock. */
+            restockable: boolean;
+            unitCost: number | null;
+            deductionPercent: number;
+            expectedAmount: number | null;
+            settled: boolean;
+            refusalReason: string | null;
+            closedReason: string | null;
+            credits: components["schemas"]["SupplierReturnCreditRowDto"][];
+        };
+        SupplierReturnDto: {
+            id: string;
+            returnNumber: string;
+            /** @enum {string} */
+            status: "OPEN" | "SENT" | "CLOSED" | "CANCELLED";
+            /** @enum {string} */
+            source: "GOODS_RECEIPT" | "STOCK" | "COUNTER_CANCELLATION" | "AFTER_INSTALLATION";
+            vendorId: string;
+            vendorName: string;
+            vendorEmail: string | null;
+            purchaseOrderId: string | null;
+            approvalNumber: string | null;
+            note: string | null;
+            sentAt: string | null;
+            sentVia: string | null;
+            portalReference: string | null;
+            returnDeadline: string | null;
+            /** @enum {string} */
+            deadlineState: "NONE" | "OK" | "SOON" | "OVERDUE";
+            createdAt: string;
+            /** @description Net credit expected; null while a price is unknown. */
+            expectedAmount: number | null;
+            creditedAmount: number;
+            lines: components["schemas"]["SupplierReturnLineDto"][];
+        };
+        SupplierReturnPageMetaDto: {
+            page: number;
+            hasMore: boolean;
+        };
+        SupplierReturnListDto: {
+            data: components["schemas"]["SupplierReturnDto"][];
+            meta: components["schemas"]["SupplierReturnPageMetaDto"];
+        };
+        SupplierReturnRuleDto: {
+            id: string;
+            brandId: number | null;
+            brandName: string | null;
+            returnDays: number | null;
+            deductionPercent: number;
+        };
+        SaveSupplierReturnRuleDto: {
+            vendorId: string;
+            /** @description Empty: the default of the supplier. */
+            brandId?: number | null;
+            returnDays?: number | null;
+            deductionPercent: number;
+        };
+        SupplierReturnLineInputDto: {
+            catalogItemId?: string;
+            partNumber?: string;
+            description?: string;
+            /** @enum {string} */
+            reason?: "DAMAGED" | "WRONG_PART" | "SURPLUS" | "NOT_NEEDED" | "DEFECT";
+            quantity: number;
+        };
+        CreateSupplierReturnDto: {
+            vendorId: string;
+            /** @enum {string} */
+            source: "STOCK" | "AFTER_INSTALLATION";
+            workshopOrderNumber?: string;
+            note?: string;
+            lines: components["schemas"]["SupplierReturnLineInputDto"][];
+        };
+        SupplierReturnChannelDto: {
+            /**
+             * @description The way this brand is ordered; the return goes the same way.
+             * @enum {string}
+             */
+            method: "EMAIL" | "FILE" | "PORTAL";
+            portalUrl: string | null;
+        };
+        ApprovedLineDto: {
+            lineId: string;
+            approvedQuantity: number;
+        };
+        ApproveSupplierReturnDto: {
+            approvalNumber?: string;
+            lines: components["schemas"]["ApprovedLineDto"][];
+        };
+        SendSupplierReturnDto: {
+            /** @enum {string} */
+            via: "EMAIL" | "FILE" | "PORTAL" | "MANUAL";
+            recipient?: string;
+            portalReference?: string;
+            /** @enum {string} */
+            language?: "de" | "en";
+        };
+        ResolveSupplierReturnDto: {
+            lineId: string;
+            quantity: number;
+            /**
+             * @description HELD: still here. SHIPPED: refused by the supplier and back.
+             * @enum {string}
+             */
+            pool: "HELD" | "SHIPPED";
+            /** @enum {string} */
+            disposition: "RESTOCK" | "SCRAP";
+            reason: string;
+        };
+        CreditedLineDto: {
+            lineId: string;
+            /** @description Net amount on the credit note for this line. */
+            amount: number;
+            /** @description Default: all units still waiting. */
+            quantity?: number;
+            differenceReason?: string;
+        };
+        CreditSupplierReturnDto: {
+            creditNoteId: string;
+            lines: components["schemas"]["CreditedLineDto"][];
+        };
+        CloseSupplierReturnLineDto: {
+            reason: string;
         };
         CreatePartsReservationDto: {
             /** Format: uuid */
@@ -19988,6 +20410,8 @@ export interface components {
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             id: string;
+            /** @description Only in the picker list (`picker=true`). */
+            readonly vehicle_plates?: string[];
             /** @enum {string} */
             type: "PRIVATE" | "COMPANY";
             company_name?: string | null;
@@ -20250,6 +20674,22 @@ export interface components {
             /** @example Graz */
             name: string;
         };
+        InvoiceOrderingCustomerDto: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["CustomerType"];
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+        };
+        InvoiceSalesOrderRefDto: {
+            /** @example SO-2026-1001 */
+            order_number: string;
+            /** @description Sales orders only: hidden carrier of an invoice without an order. */
+            invoice_only?: boolean;
+            /** @description Ordering customer of the sales order (detail only). */
+            customer?: components["schemas"]["InvoiceOrderingCustomerDto"];
+        };
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
             order_number: string;
@@ -20377,7 +20817,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -20488,6 +20928,9 @@ export interface components {
              * @description `updatedAt` of the draft the change is based on. A draft saved in the meantime is refused with 409 INVOICE_DRAFT_VERSION_STALE.
              */
             expectedUpdatedAt?: string;
+            /** @description Discount on the whole invoice; null means none. Omitted keeps the stored one. */
+            globalDiscountType?: components["schemas"]["DiscountType"] | null;
+            globalDiscountValue?: number | null;
         };
         FinalizeInvoiceDto: {
             overrideCustomerBlock?: boolean;
@@ -20580,7 +21023,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -20778,7 +21221,7 @@ export interface components {
             workshop_order_id?: string | null;
             vehicle_sale_id?: string | null;
             /** @description Origin sales order number, searchable in the list. */
-            sales_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
@@ -23727,6 +24170,11 @@ export interface components {
             customer_id: string;
             /** Format: uuid */
             vehicle_id?: string;
+            /**
+             * Format: uuid
+             * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
+             */
+            billToCustomerId?: Record<string, never> | null;
             notes?: string;
             items: components["schemas"]["CreateSalesOrderItemDto"][];
         };
@@ -23774,6 +24222,9 @@ export interface components {
             customer: components["schemas"]["CustomerResponseDto"];
             vehicle_id?: string | null;
             vehicle?: components["schemas"]["VehicleResponseDto"] | null;
+            bill_to_customer_id?: string | null;
+            /** @description Invoice recipient, when it is not the ordering customer. */
+            bill_to_customer?: components["schemas"]["CustomerResponseDto"] | null;
             /** @description A server price differs from the one the client sent. */
             price_changed?: boolean;
             id: string;
@@ -23843,6 +24294,11 @@ export interface components {
             customer_id?: string;
             /** Format: uuid */
             vehicle_id?: string;
+            /**
+             * Format: uuid
+             * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
+             */
+            billToCustomerId?: Record<string, never> | null;
             notes?: string;
             items?: components["schemas"]["UpdateSalesOrderItemDto"][];
             /** @description AUT-4520: reason to confirm or hand over above the credit limit of the customer; it is logged. */
@@ -25049,6 +25505,8 @@ export interface components {
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
             id: string;
+            /** @description Only in the picker list (`picker=true`). */
+            readonly vehicle_plates?: string[];
             /** @enum {string} */
             type: "PRIVATE" | "COMPANY";
             company_name?: string | null;
@@ -25686,6 +26144,14 @@ export interface components {
             vehicle_handed_over_at?: string | null;
             /**
              * Format: date-time
+             * @description Set when started work was stopped (AUT-3202).
+             */
+            aborted_at?: string | null;
+            abort_reason?: string | null;
+            /** @enum {string|null} */
+            abort_charge?: "NOTHING" | "TIME" | null;
+            /**
+             * Format: date-time
              * @description Set while the customer has the car (AUT-4621).
              */
             car_with_customer_since?: string | null;
@@ -25953,6 +26419,10 @@ export interface components {
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
             /** @description Set when the order has a confirmed online booking and a future appointment. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
+            /** @description Clocked minutes on the order, running times included. */
+            trackedMinutes: number;
+            /** @description Rate of a labor line on the order, offered for "bill time". */
+            suggestedHourlyRate: number | null;
         };
         CancelWorkshopOrderReturnLocationDto: {
             /** Format: uuid */
@@ -25972,6 +26442,25 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
+        };
+        AbortWorkshopOrderDto: {
+            /**
+             * Format: uuid
+             * @description Fallback return bin ID for staged parts when no per-reservation override is given.
+             */
+            returnLocationId?: string;
+            /** @description Per-reservation return bin overrides for staged parts. */
+            returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+            reason: string;
+            /**
+             * @description NOTHING cancels the order; TIME completes it with the clocked time.
+             * @enum {string}
+             */
+            charge: "NOTHING" | "TIME";
+            /** @description Net hourly rate; required for TIME. */
+            hourlyRate?: number;
+            /** @description Text of the invoice line, followed by the task title; required for TIME. */
+            timeLineLabel?: string;
         };
         SupplementaryBillingResponseDto: {
             id: string;
@@ -40878,11 +41367,8 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    /**
-                     * Format: binary
-                     * @description PDF, JPG or PNG, at most 10 MB
-                     */
-                    file: string;
+                    /** @description One PDF, JPG, PNG or HEIC, or up to 10 photos in page order; 10 MB each. Several photos are stored as one PDF, HEIC as JPEG. */
+                    file: string[];
                 };
             };
         };
@@ -41681,6 +42167,347 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    SupplierReturnController_list: {
+        parameters: {
+            query?: {
+                openOnly?: boolean;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnListDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_listRules: {
+        parameters: {
+            query: {
+                vendorId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnRuleDto"][];
+                };
+            };
+        };
+    };
+    SupplierReturnController_saveRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveSupplierReturnRuleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnRuleDto"][];
+                };
+            };
+        };
+    };
+    SupplierReturnController_removeRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SupplierReturnController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnChannelDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_pdf: {
+        parameters: {
+            query?: {
+                language?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    SupplierReturnController_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+        };
+    };
+    SupplierReturnController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_credit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreditSupplierReturnDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
+            };
+        };
+    };
+    SupplierReturnController_closeLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseSupplierReturnLineDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierReturnDto"];
+                };
             };
         };
     };
@@ -47699,6 +48526,28 @@ export interface operations {
             };
         };
     };
+    SalesOrderDocumentController_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: "pick-list" | "delivery-note" | "order-confirmation";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     CreditNotesController_cappedCount: {
         parameters: {
             query?: {
@@ -49291,6 +50140,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CancelWorkshopOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_abortOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbortWorkshopOrderDto"];
             };
         };
         responses: {
