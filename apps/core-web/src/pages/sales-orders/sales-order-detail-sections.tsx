@@ -34,6 +34,11 @@ import { useUnitLabel } from '@/lib/inventory-unit'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
+/** The order is part of a partial delivery: a follow-up order, or one that has them. */
+export function hasLinkedOrders({ follow_up_of: origin, follow_ups: followUps }: SalesOrder): boolean {
+  return Boolean(origin) || (followUps ?? []).length > 0
+}
+
 /** AUT-3373: the order a follow-up came from, and the follow-ups of an order. */
 export function SalesOrderLinkedOrdersCard({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')

@@ -74,9 +74,11 @@ test('WHEN an invoiced order opens at 1440x900 THEN its lines start above 350px 
   const firstLine = page.getByRole('row').filter({ hasText: 'OF-1000-MAH' })
   await expect(page.getByTestId('sales-order-invoice-card')).toContainText('RE-2026-0092')
   await expect.poll(async () => (await firstLine.boundingBox())?.y ?? 999).toBeLessThan(350)
-  const [main, aside] = [await boxOf(page, 'document-main'), await boxOf(page, 'document-aside')]
-  expect(aside.x).toBeGreaterThanOrEqual(main.x + main.width)
-  expect(Math.abs(aside.y - main.y)).toBeLessThanOrEqual(1)
+  await expect(async () => {
+    const [main, aside] = [await boxOf(page, 'document-main'), await boxOf(page, 'document-aside')]
+    expect(aside.x).toBeGreaterThanOrEqual(main.x + main.width)
+    expect(Math.abs(aside.y - main.y)).toBeLessThanOrEqual(1)
+  }).toPass({ timeout: 10_000 })
   await expect(page.getByTestId('document-aside')).toContainText('Abholung Freitag')
   await expect(page.getByTestId('document-aside')).toContainText('KA-2026-0920')
   // Nothing left to do: no "⋯", no filled button, and "Verrechnet" only as the status.
@@ -119,6 +121,15 @@ test('WHEN an open order shows THEN customer, vehicle and payer stand once, in o
     const middles = boxes.map((box) => box!.y + box!.height / 2)
     return Math.max(...middles) - Math.min(...middles)
   }).toBeLessThan(8)
+  // Notes and scanner code alone get no column: the lines take the full width and both follow below.
+  await expect(page.getByTestId('document-aside')).toHaveCount(0)
+  await expect(async () => {
+    const [lines, below] = [await boxOf(page, 'document-main'), await boxOf(page, 'sales-order-notes-row')]
+    expect(lines.width).toBeGreaterThan(1100)
+    expect(below.y).toBeGreaterThanOrEqual(lines.y + lines.height)
+  }).toPass({ timeout: 10_000 })
+  await expect(page.getByTestId('sales-order-notes-row')).toContainText('Abholung Freitag')
+  await expect(page.getByTestId('sales-order-notes-row')).toContainText('KA-2026-0920')
   // One filled button: the next useful step.
   await expect(filled(page)).toHaveText([detail.createInvoice])
   expect(problems).toEqual([])
@@ -196,8 +207,10 @@ for (const { name, order } of [
     await expect(filled(page)).toHaveCount(name === 'cancelled' ? 0 : 1)
     await expect(page.getByRole('button', { name: detail.partiesChange })).toHaveCount(name === 'quote' ? 1 : 0)
     if (name === 'cancelled') {
-      const reason = await boxOf(page, 'sales-order-cancelled-card')
-      expect(reason.y + reason.height).toBeLessThanOrEqual((await boxOf(page, 'document-main')).y)
+      await expect(async () => {
+        const reason = await boxOf(page, 'sales-order-cancelled-card')
+        expect(reason.y + reason.height).toBeLessThanOrEqual((await boxOf(page, 'document-main')).y)
+      }).toPass({ timeout: 10_000 })
     }
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
@@ -232,3 +245,51 @@ test('WHEN a new order has no customer yet THEN the page says why gross is empty
   expect(problems).toEqual([])
   await testInfo.attach('sales-order-page-new-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+for (const width of [1440, 1024]) {
+  test(`WHEN an open order has a follow-up order at ${width}px THEN the link stands with the notes ${width === 1440 ? 'beside' : 'below'} the lines`, async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await openPage(page, width, 900, { ...base, follow_ups: [{ id: 'so-next', order_number: 'SO-2026-0921' }] })
+    await expect(page.getByTestId('document-aside')).toContainText('SO-2026-0921')
+    await expect(page.getByTestId('document-aside')).toContainText('Abholung Freitag')
+    await expect(page.getByTestId('sales-order-notes-row')).toHaveCount(0)
+    await expect(async () => {
+      const [main, aside] = [await boxOf(page, 'document-main'), await boxOf(page, 'document-aside')]
+      if (width === 1440) expect(aside.x).toBeGreaterThanOrEqual(main.x + main.width)
+      else expect(aside.y).toBeGreaterThanOrEqual(main.y + main.height)
+    }).toPass({ timeout: 10_000 })
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach(`sales-order-page-linked-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
+
+for (const { parts, width } of [{ parts: 1, width: 1440 }, { parts: 2, width: 1440 }, { parts: 1, width: 390 }]) {
+  test(`WHEN ${parts} part(s) are missing at ${width}px THEN the notice stays compact with its button`, async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    const items = base.items.map((item, index) => (index < parts ? { ...item, quantity: '20', total: '1340' } : item))
+    await openPage(page, width, 900, { ...base, site_id: 'site-1', items })
+    const notice = page.getByTestId('sales-order-shortage')
+    await expect(notice.getByRole('listitem')).toHaveCount(parts)
+    await expect(async () => {
+      const [title, last, button, box] = await Promise.all(
+        [notice.getByRole('heading'), notice.getByRole('listitem').last(), notice.getByRole('button', { name: detail.partial.action }), notice].map(
+          (part) => part.boundingBox(),
+        ),
+      )
+      if (width === 390) {
+        expect(button!.y).toBeGreaterThanOrEqual(last!.y + last!.height)
+        expect(button!.height).toBeGreaterThanOrEqual(44)
+      } else {
+        expect(button!.x).toBeGreaterThan(last!.x + last!.width)
+        if (parts === 1) {
+          expect(Math.abs(title!.y + title!.height / 2 - last!.y - last!.height / 2)).toBeLessThan(5)
+          expect(box!.height).toBeLessThan(60)
+        }
+      }
+    }).toPass({ timeout: 10_000 })
+    await expectNoPageScroll(page)
+    expect(problems).toEqual([])
+    await testInfo.attach(`sales-order-page-shortage-${parts}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+  })
+}
