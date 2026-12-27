@@ -1,13 +1,11 @@
 import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { mechanicQueueKeys } from '@/api/mechanic'
 import { changeUiLanguage } from '@/lib/i18n'
-import { MechanicTaskInspectionChecklist } from './MechanicTaskInspectionChecklist'
-import { UnsentInputGuard } from './UnsentInputGuard'
+import { GuardedInspectionChecklist } from './GuardedInspectionChecklist'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 
@@ -17,23 +15,13 @@ const checklist = {
   items: [{ id: 'item-1', label_snapshot: 'Beleuchtung', passed: null, notes: null }],
 }
 
-function Page() {
-  const [waiting, setWaiting] = useState(false)
-  return (
-    <>
-      <MechanicTaskInspectionChecklist taskId="task-1" onWaitingChange={setWaiting} />
-      <UnsentInputGuard fileCount={0} checklistWaiting={waiting} noteState="idle" />
-    </>
-  )
-}
-
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
   client.setQueryData(mechanicQueueKeys.taskChecklist('task-1'), checklist)
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <Page />
+        <GuardedInspectionChecklist taskId="task-1" hasChecklist readOnly={false} fileCount={0} noteState="idle" />
       </MemoryRouter>
     </QueryClientProvider>,
   )

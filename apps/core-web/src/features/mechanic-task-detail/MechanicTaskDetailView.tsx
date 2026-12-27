@@ -1,6 +1,5 @@
 import { VehicleNoticeBanner } from "@/components/vehicles/VehicleNoticeBanner";
 import { RefreshCw } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { guardedNavigation } from "@/lib/navigation-guard";
@@ -22,7 +21,7 @@ import { TaskFollowUp } from "./components/TaskFollowUp";
 import { TaskHeader } from "./components/TaskHeader";
 import { TaskTyreLink } from "./components/TaskTyreLink";
 import { VehicleInfoCard } from "./components/VehicleInfoCard";
-import { UnsentInputGuard } from "./components/UnsentInputGuard";
+import { GuardedInspectionChecklist } from "./components/GuardedInspectionChecklist";
 import { useDiagnosticsAutosave } from "./hooks/useDiagnosticsAutosave";
 import { useMechanicNotesDraft } from "./hooks/useMechanicNotesDraft";
 import { useMediaUpload } from "./hooks/useMediaUpload";
@@ -34,7 +33,6 @@ import { useVoiceNote } from "./hooks/useVoiceNote";
 import { useSubmitMechanicFinding } from "./hooks/useSubmitMechanicFinding";
 import { useFindingSendSequence } from "./hooks/useFindingSendSequence";
 import { buildTaskHeaderActionState, hasStagedBlocker, getTaskCapabilities } from "./task-capabilities";
-import { MechanicTaskInspectionChecklist } from "./components/MechanicTaskInspectionChecklist";
 
 type MechanicTaskDetailViewProps = {
   task: MechanicTaskDetail;
@@ -100,7 +98,6 @@ export function MechanicTaskDetailView({
   });
 
   const hasChecklist = hasInspectionChecklist(task);
-  const [checklistWaiting, setChecklistWaiting] = useState(false);
 
   const laborItems = task.lineItems.filter(
     (lineItem) => lineItem.type === "LABOR",
@@ -123,12 +120,6 @@ export function MechanicTaskDetailView({
         }}
       />
 
-      <UnsentInputGuard
-        fileCount={mediaUpload.waitingCount}
-        checklistWaiting={checklistWaiting}
-        noteState={diagnostics.saveState}
-      />
-
       <TaskFollowUp
         taskId={task.taskId}
         orderId={task.orderId}
@@ -141,13 +132,13 @@ export function MechanicTaskDetailView({
 
       <VehicleNoticeBanner vehicleId={task.vehicle.id} />
 
-      {hasChecklist && (
-        <MechanicTaskInspectionChecklist
-          taskId={task.taskId}
-          readOnly={capabilities.isDone}
-          onWaitingChange={setChecklistWaiting}
-        />
-      )}
+      <GuardedInspectionChecklist
+        taskId={task.taskId}
+        hasChecklist={hasChecklist}
+        readOnly={capabilities.isDone}
+        fileCount={mediaUpload.waitingCount}
+        noteState={diagnostics.saveState}
+      />
 
       {task.reportedComplaint && (
         <Card>
