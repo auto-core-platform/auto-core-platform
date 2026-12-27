@@ -513,8 +513,8 @@ test.describe('Vehicle stock — yard view (AUT-3600)', () => {
       }
       await expect(row.getByText('Reserviert', { exact: true })).toBeInViewport({ ratio: 1 });
       expect(await pageOverflow(page)).toBe(0);
-      const search = await page.getByPlaceholder(deVehicleStock.stockList.searchPlaceholder).boundingBox();
-      expect(search?.width ?? 0).toBeGreaterThanOrEqual(240);
+      const search = page.getByPlaceholder(deVehicleStock.stockList.searchPlaceholder);
+      await expect.poll(async () => Math.round((await search.boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(240);
       await testInfo.attach(`aut3600-stock-list-key-columns-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
