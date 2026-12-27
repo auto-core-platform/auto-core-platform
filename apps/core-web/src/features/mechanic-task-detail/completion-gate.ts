@@ -1,12 +1,11 @@
 import type { MechanicTaskDetail } from '@/api/mechanic'
 import type { InspectionChecklistData } from '@/components/workshop/WorkshopTaskInspectionChecklistView'
-import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 
 type ChecklistItem = InspectionChecklistData['items'][number]
 
-/** The server flag decides (renamed task, or the title without a checklist); the title only stands in when it is missing. */
-export function hasInspectionChecklist(task: Pick<MechanicTaskDetail, 'taskTitle' | 'hasPickerlChecklist'>): boolean {
-  return task.hasPickerlChecklist ?? task.taskTitle === PICKERL_TASK_TITLE
+/** Only the server knows whether the task carries a checklist; the title says nothing (AUT-3204). */
+export function hasInspectionChecklist(task: Pick<MechanicTaskDetail, 'hasPickerlChecklist'>): boolean {
+  return Boolean(task.hasPickerlChecklist)
 }
 
 /** AUT-3190: what still keeps a §57a checklist from being completed (same rule as the server). */

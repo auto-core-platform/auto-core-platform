@@ -8921,7 +8921,7 @@ export interface paths {
         };
         get: operations["MechanicController_getTaskChecklist"];
         put?: never;
-        post?: never;
+        post: operations["MechanicController_addTaskChecklist"];
         delete?: never;
         options?: never;
         head?: never;
@@ -24767,6 +24767,10 @@ export interface components {
             warranty_claim_id?: string | null;
             /** @description AUT-4590: created from a recall or service campaign, so the manufacturer normally pays. */
             from_recall?: boolean;
+            /** @description AUT-3204: §57a inspection task, independent of the title. */
+            is_pickerl?: boolean;
+            /** @description Order detail and order-edit responses: the task carries the §57a preparation checklist. */
+            has_pickerl_checklist?: boolean;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
@@ -24904,6 +24908,7 @@ export interface components {
             reportedIssue?: string | null;
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             notes?: string | null;
+            workshop_note?: string | null;
             pickup_promised_at?: string | null;
             /** @description When the customer brings the car; null = start of the work (AUT-4622). */
             bring_at?: string | null;
@@ -25068,6 +25073,8 @@ export interface components {
             allowBringOverLimit?: boolean;
             reportedIssue?: string;
             notes?: string;
+            /** @description Note to the workshop; the mechanic sees it (AUT-3207). */
+            workshopNote?: string;
             /** @description Order priority; null clears it (no badge). */
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
             /** @description Pickup time promised to the customer (ISO 8601); null clears it. */
@@ -25131,6 +25138,7 @@ export interface components {
             restoreBringManual?: boolean;
             expectedReportedIssue?: string | null;
             expectedNotes?: string | null;
+            expectedWorkshopNote?: string | null;
             expectedPriority?: components["schemas"]["WorkshopOrderPriority"] | null;
             expectedPickupPromisedAt?: string | null;
         };
@@ -25210,6 +25218,8 @@ export interface components {
         };
         CreateWorkshopTaskDto: {
             title: string;
+            /** @description AUT-3204: §57a inspection task with the preparation checklist. */
+            isPickerl?: boolean;
         };
         AddWorkshopNoticeTaskDto: {
             /**
@@ -28751,6 +28761,8 @@ export interface components {
             /** @description Name of the order site; null when the mechanic has only one site. */
             siteName?: string | null;
             reportedComplaint?: string | null;
+            /** @description The office left a note for the workshop. */
+            hasWorkshopNote: boolean;
             vehicle: components["schemas"]["MechanicVehicleDto"];
             bay?: components["schemas"]["MechanicBayDto"] | null;
             /** @description Code of the staging tote that holds the order parts (Teileausgabe), when picked. */
@@ -28877,6 +28889,8 @@ export interface components {
             /** @description Name of the order site; null when the mechanic has only one site. */
             siteName?: string | null;
             reportedComplaint?: string | null;
+            /** @description Note from the office to the workshop. */
+            workshopNote: string | null;
             odometer: number | null;
             /**
              * @description Order priority set by the office; null when not set.
@@ -28893,6 +28907,8 @@ export interface components {
             blockedByParts: boolean;
             /** @description True when the task carries the §57a preparation checklist (independent of the task title). Completion needs a verdict on every point. */
             hasPickerlChecklist?: boolean;
+            /** @description True for a §57a task (flag, not title); without a checklist the page offers to add it. */
+            isPickerlTask?: boolean;
             /** @description Ids of the media this mechanic uploaded for the task that no finding carries yet. */
             mediaIds?: string[];
             /** @description Ids of the mechanic media that an earlier finding of this task already carries. */
@@ -54080,6 +54096,27 @@ export interface operations {
         };
     };
     MechanicController_getTaskChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopInspectionResponseDto"];
+                };
+            };
+        };
+    };
+    MechanicController_addTaskChecklist: {
         parameters: {
             query?: never;
             header?: never;

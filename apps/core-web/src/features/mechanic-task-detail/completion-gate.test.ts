@@ -7,12 +7,11 @@ describe('completion gate (AUT-3190)', () => {
   })
 
   it.each([
-    ['a renamed task with the flag', 'Jahresprüfung', true, true],
-    ['the §57a title without a checklist', '§57a Begutachtung', false, false],
-    ['the §57a title when the flag is missing', '§57a Begutachtung', undefined, true],
-    ['another title when the flag is missing', 'Ölservice', undefined, false],
-  ])('decides by the server flag first: %s', (_case, taskTitle, hasPickerlChecklist, expected) => {
-    expect(hasInspectionChecklist({ taskTitle, hasPickerlChecklist })).toBe(expected)
+    ['a task with a checklist', true, true],
+    ['a task without a checklist', false, false],
+    ['a task when the flag is missing', undefined, false],
+  ])('decides by the server flag, never by the title (AUT-3204): %s', (_case, hasPickerlChecklist, expected) => {
+    expect(hasInspectionChecklist({ hasPickerlChecklist })).toBe(expected)
   })
 
   it('counts open points and finds the first defect without a note', () => {

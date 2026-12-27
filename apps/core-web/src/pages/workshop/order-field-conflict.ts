@@ -4,7 +4,7 @@ export const ORDER_FIELD_STALE_CODE = 'WORKSHOP_ORDER_FIELD_STALE'
 
 export const TASK_NOTES_STALE_CODE = 'WORKSHOP_TASK_NOTES_STALE'
 
-export type ConflictField = 'notes' | 'reportedIssue' | 'priority' | 'pickupPromisedAt' | 'mechanicNotes'
+export type ConflictField = 'notes' | 'workshopNote' | 'reportedIssue' | 'priority' | 'pickupPromisedAt' | 'mechanicNotes'
 
 /** A refused save: the own value next to the one somebody else stored in the meantime. */
 export type OrderFieldConflict = {
@@ -20,6 +20,7 @@ export type OrderFieldConflict = {
 export function readOrderField(order: WorkshopOrder, field: ConflictField, taskId?: string): string | null {
   if (field === 'mechanicNotes') return order.tasks?.find((task) => task.id === taskId)?.mechanicNotes ?? ''
   if (field === 'notes') return order.notes ?? ''
+  if (field === 'workshopNote') return order.workshop_note ?? ''
   if (field === 'reportedIssue') return order.reportedIssue || order.reported_issue || ''
   if (field === 'priority') return order.priority ?? null
   return order.pickup_promised_at ? String(order.pickup_promised_at) : null

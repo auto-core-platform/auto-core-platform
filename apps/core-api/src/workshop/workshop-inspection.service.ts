@@ -19,6 +19,7 @@ import {
   assertWorkshopTaskExecutionRole,
   assertWorkshopTaskWriteRole,
 } from './workshop-task-scope.js';
+import { addMissingPickerlChecklist } from './workshop-pickerl-checklist.helpers.js';
 
 const taskInspectionInclude = {
   items: { orderBy: { createdAt: 'asc' as const } },
@@ -101,6 +102,28 @@ export class WorkshopInspectionService {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Updating task checklist');
     const siteId = await this.siteContext.getSiteId();
     return this.applyTaskChecklistUpdate(orderId, taskId, dto, siteId);
+  }
+
+  /** AUT-3204: the mechanic adds the missing checklist of a §57a task; a repeated call changes nothing. */
+  async addTaskChecklistForMechanic(
+    orderId: string,
+    taskId: string,
+    orderSiteId: string,
+  ) {
+    assertWorkshopTaskExecutionRole(
+      this.tenantContext,
+      'Adding task checklist',
+    );
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.prisma.$transaction((tx) =>
+      addMissingPickerlChecklist(tx, {
+        tenantId,
+        siteId: orderSiteId,
+        orderId,
+        taskId,
+      }),
+    );
+    return this.findTaskChecklist(orderId, taskId, orderSiteId);
   }
 
   /** Mechanic execution path (`/api/mechanic/tasks/:taskId/checklist`): TECH is allowed here. */

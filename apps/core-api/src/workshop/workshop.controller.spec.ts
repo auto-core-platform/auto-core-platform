@@ -201,6 +201,7 @@ describe('WorkshopOrderTasksController', () => {
         { provide: WorkshopPartRequestsService, useValue: {} },
         { provide: WorkshopPartLineActionsService, useValue: {} },
         { provide: WorkshopCoreLineService, useValue: {} },
+        { provide: EffectiveCapabilitiesService, useValue: {} },
       ],
     })
       .overrideGuard(PermissionGuard)

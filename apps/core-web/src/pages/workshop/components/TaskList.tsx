@@ -18,7 +18,6 @@ import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatNumber } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
-import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
@@ -79,6 +78,8 @@ function TaskStatusPicker({
 
 type WorkshopOrderWithLegacyReportedIssue = WorkshopOrder & { reported_issue?: string | null }
 
+export type PickerlTaskOption = { checked: boolean; onChange: (checked: boolean) => void }
+
 export interface TaskListProps {
   order: WorkshopOrderWithLegacyReportedIssue
   tasks: WorkshopTask[]
@@ -89,6 +90,8 @@ export interface TaskListProps {
   expandedTaskId: string | null
   onNewTaskTitleChange: (value: string) => void
   onAddTask: () => void
+  /** AUT-3204: add the new task as §57a with its checklist; absent where the tenant has no §57a. */
+  pickerlOption?: PickerlTaskOption
   onToggleTask: (taskId: string, checked: boolean) => void
   onTaskStatusChange: (taskId: string, status: WorkshopTaskStatus) => void
   onExpandedTaskIdChange: (taskId: string | null) => void
@@ -185,6 +188,7 @@ function RepairTasksCard({
   expandedTaskId,
   onNewTaskTitleChange,
   onAddTask,
+  pickerlOption,
   canDeleteTask,
   isDeletingTask,
   actions,
@@ -266,6 +270,7 @@ function RepairTasksCard({
             inputRef={newTaskInputRef}
           />
         </div>
+        {pickerlOption && <PickerlTaskCheckbox option={pickerlOption} disabled={isLocked || isAddingTask} />}
       </CardHeader>
       <CardContent>
         <LineGroupTable
@@ -416,6 +421,7 @@ export function InternalNotesCard({ order, isLocked, onSave, undoNotesAction }: 
           <CardTitle className='text-base font-semibold'>{t('taskList.internalNotes')}</CardTitle>
           {undoNotesAction}
         </div>
+        <p className='text-sm text-muted-foreground'>{t('taskList.internalNotesVisibility')}</p>
       </CardHeader>
       <CardContent>
         <InlineEdit
@@ -487,6 +493,22 @@ function ReportedIssueCard({ order, isLocked, onSave, onSavePriority }: Reported
         />
       </CardContent>
     </Card>
+  )
+}
+
+/** AUT-3204: its own line under the header, so the quick-add input stays level with the card title. */
+function PickerlTaskCheckbox({ option, disabled }: { option: PickerlTaskOption; disabled: boolean }) {
+  const { t } = useTranslation('workshop')
+
+  return (
+    <label className='flex min-h-11 sm:min-h-8 items-center gap-2 text-sm sm:self-end'>
+      <Checkbox
+        checked={option.checked}
+        disabled={disabled}
+        onCheckedChange={(checked) => option.onChange(checked === true)}
+      />
+      {t('taskList.pickerlOption')}
+    </label>
   )
 }
 
@@ -709,7 +731,7 @@ function TaskRowDetails({
         />
       </div>
 
-      {task.title === PICKERL_TASK_TITLE ? (
+      {task.has_pickerl_checklist ? (
         <WorkshopTaskInspectionChecklist
           orderId={workshopOrderId}
           taskId={task.id}
