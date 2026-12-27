@@ -20,10 +20,10 @@ import {
 import type { Customer } from "@/api/types"
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
-import { CustomerDialog } from '@/components/customers/CustomerDialog'
 import { customerHitDetail, newCustomerValues } from './customer-search-hits'
 import { CustomerCreateItem } from './CustomerCreateItem'
 import { useCustomerPickerHits } from './use-customer-picker-hits'
+import type { QuickCreateCustomerProps } from './QuickCreateCustomer'
 
 const CUSTOMER_NAMESPACES = ['customers'] as const
 
@@ -36,8 +36,11 @@ interface CustomerSearchProps {
     labelledBy?: string
     /** Takes the focus when it mounts and marks itself as the dialog's initial focus target (AUT-1163). */
     initialFocus?: boolean
-    /** Offers "create customer" below the hits (needs `customer.create`); the new customer is picked. */
-    allowCreate?: boolean
+    /**
+     * Offers "create customer" below the hits (needs `customer.create`); the new customer is picked. Passed in so that
+     * only the pages that offer it load the customer dialog: imported here, it grows the startup bundle (AUT-1025).
+     */
+    quickCreate?: React.ComponentType<QuickCreateCustomerProps>
 }
 
 const getCustomerName = (customer: Customer) => {
@@ -109,17 +112,11 @@ function CustomerHitItem({ customer, selected, onSelect }: { customer: Customer;
   )
 }
 
-/** The existing customer dialog, filled from the search; open while `values` is set. */
-function QuickCreateCustomer({ values, onClose, onCreated }: {
-  values: Partial<Customer> | null
-  onClose: () => void
-  onCreated: (customer: Customer) => void
-}) {
-  if (!values) return null
-  return <CustomerDialog open initialValues={values} onOpenChange={(next) => { if (!next) onClose() }} onCreated={onCreated} />
+function QuickCreateSlot({ dialog: Dialog, ...props }: QuickCreateCustomerProps & { dialog: CustomerSearchProps['quickCreate'] }) {
+  return Dialog ? <Dialog {...props} /> : null
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false, allowCreate = false }: CustomerSearchProps) {
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, initialFocus = false, quickCreate: QuickCreate }: CustomerSearchProps) {
   const { t } = useTranslation('customers')
   const buttonId = React.useId()
   const triggerRef = React.useRef<HTMLButtonElement>(null)
@@ -131,7 +128,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
     // A reopened list starts empty, never with the last typed text.
     if (!next) setSearch('')
   }
-  const { customers, total, similar, newName, firstHit } = useCustomerPickerHits(search, open, allowCreate)
+  const { customers, total, similar, newName, firstHit } = useCustomerPickerHits(search, open, !!QuickCreate)
   // Kept in state: the dialog resets its form whenever this object changes.
   const [createValues, setCreateValues] = React.useState<Partial<Customer> | null>(null)
 
@@ -211,7 +208,7 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy, in
         </Command>
       </PopoverContent>
     </Popover>
-    <QuickCreateCustomer values={createValues} onClose={() => setCreateValues(null)} onCreated={onChange} />
+    <QuickCreateSlot dialog={QuickCreate} values={createValues} onClose={() => setCreateValues(null)} onCreated={onChange} />
     </>
   )
 }

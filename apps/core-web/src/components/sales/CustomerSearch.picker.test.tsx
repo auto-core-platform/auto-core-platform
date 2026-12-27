@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerSearch } from './CustomerSearch'
+import { QuickCreateCustomer } from './QuickCreateCustomer'
 import * as customersApi from '@/api/customers'
 import { deCustomers } from '@/test/de-customers'
 import { renderWithQueryClient } from '@/test/render-with-query-client'
@@ -29,7 +30,7 @@ function answer(data: object[], meta: object = {}) {
 }
 
 function openAndType(text: string, onChange = vi.fn(), allowCreate = true) {
-  renderWithQueryClient(<CustomerSearch value={null} onChange={onChange} allowCreate={allowCreate} />)
+  renderWithQueryClient(<CustomerSearch value={null} onChange={onChange} quickCreate={allowCreate ? QuickCreateCustomer : undefined} />)
   fireEvent.click(screen.getByRole('combobox'))
   fireEvent.change(screen.getByPlaceholderText(deCustomers.search.searchPlaceholder), { target: { value: text } })
   return onChange

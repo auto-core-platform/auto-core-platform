@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft, Trash2 } from 'lucide-react'
@@ -545,7 +546,7 @@ export default function SalesOrderCreate() {
                       <FormControl>
                         <CustomerSearch
                           labelledBy="order-create-customer-label"
-                          allowCreate
+                          quickCreate={QuickCreateCustomer}
                           value={selectedCustomer}
                           onChange={(customer) => {
                             setSelectedCustomer(customer)
