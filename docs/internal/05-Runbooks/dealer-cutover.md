@@ -36,7 +36,7 @@ How a dealership moves from an old dealer system to ACP. Strategy: [ADR-0031](..
 | Way back for ACP after a no-go decided with engineering and tried in a rehearsal (section 5, No-go) | | | ☐ |
 | Import of open workshop orders exists and is part of the rehearsal (AUT-631) | | | ☐ |
 | Way for old invoices after the switch agreed with accounting and tax adviser (section 8) | | | ☐ |
-| Germany: process documentation for ACP written (GoBD) | | | ☐ |
+| Germany: process documentation for ACP written (GoBD); for the register, from the [template](../../verfahrensdokumentation-kasse-vorlage.md) (German), which does not replace a review by a tax adviser | | | ☐ |
 | Paper forms ready for order, parts issue and receipt if ACP or the network fails | | | ☐ |
 | Accounting export tested with the accountant | | | ☐ |
 | Archive owner and archive format agreed with the tax adviser (section 7) | | | ☐ |
