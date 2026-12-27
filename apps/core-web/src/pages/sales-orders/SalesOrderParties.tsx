@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
 import type { SalesOrder } from '@/api/types'
+import { useCompanyCountry } from '@/components/customers/use-company-country'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { DocumentFactsBar, type DocumentFact } from '@/components/document/DocumentFactsBar'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,7 @@ import { createSalesOrderChangeCustomerAction } from '@/features/actions/page-co
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions, usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { useStableRun } from '@/features/actions/use-stable-run'
+import { formatCountryName } from '@/pages/customers/customer-country'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { vehicleOptionLabel } from './sales-order-form'
 import { SalesOrderBillToEditor, SalesOrderBillToWarnings } from './SalesOrderBillTo'
@@ -22,7 +24,7 @@ import { WalkInCompanyInvoice } from './WalkInCompanyInvoice'
 
 type Field = 'customer' | 'billTo'
 
-/** One line on a wide screen, with the button at its end. */
+/** The button stays at the end; a long payer address takes a second row. */
 const BAR = 'sm:flex-nowrap [&>dl]:gap-x-5'
 
 function FactLink({ to, children }: { to: string; children: ReactNode }) {
@@ -35,6 +37,30 @@ function FactLink({ to, children }: { to: string; children: ReactNode }) {
 
 function Detail({ children }: { children: ReactNode }) {
   return <span className="font-normal text-muted-foreground [overflow-wrap:anywhere]"> · {children}</span>
+}
+
+/** Billing address in one line; the country only when it is not the company's own. */
+function useBillingAddress({ address_street: street, address_zip: zip, address_city: city, address_country: country }: SalesOrder['customer']) {
+  const { i18n } = useTranslation()
+  const home = useCompanyCountry()
+  const place = [zip, city].map((part) => part?.trim()).filter(Boolean).join(' ')
+  const line = [street?.trim(), place].filter(Boolean)
+  if (line.length === 0) return ''
+  if (home && country && country !== home) line.push(formatCountryName(country, i18n.language))
+  return line.join(', ')
+}
+
+function Payer({ customer, billTo }: { customer: SalesOrder['customer']; billTo: SalesOrder['bill_to_customer'] }) {
+  const { t } = useTranslation('sales')
+  const address = useBillingAddress(billTo ?? customer)
+  // The shared walk-in customer has no address of the buyer.
+  const shown = address && (billTo || !customer.is_walk_in)
+  return (
+    <>
+      {billTo ? getCustomerDisplayName(billTo) : t('orders.detail.billTo.self')}
+      {shown ? <Detail>{address}</Detail> : null}
+    </>
+  )
 }
 
 /** Customer, vehicle and payer, each once. */
@@ -76,7 +102,7 @@ function useParties({ customer, vehicle, bill_to_customer: billTo }: SalesOrder)
       id: 'billTo',
       label: t('orders.detail.billTo.title'),
       testId: 'sales-order-bill-to-value',
-      value: billTo ? getCustomerDisplayName(billTo) : t('orders.detail.billTo.self'),
+      value: <Payer customer={customer} billTo={billTo} />,
     },
   ]
 }
@@ -153,7 +179,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
 }
 
 /**
- * Who the order is for, below the title: customer, vehicle and payer in one line. They stay changeable until there is
+ * Who the order is for, below the title: customer, vehicle and payer with the billing address. They stay changeable until there is
  * an invoice; a counter sale moves to a named customer with its own button instead (AUT-3368).
  */
 export function SalesOrderParties({ order }: { order: SalesOrder }) {

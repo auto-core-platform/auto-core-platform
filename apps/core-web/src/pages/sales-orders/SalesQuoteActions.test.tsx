@@ -98,6 +98,8 @@ describe('SalesQuoteActions (AUT-3370)', () => {
     expect(screen.getByText(text.sendNoEmail)).toBeInTheDocument()
     openMenu()
     expect(entry(text.send)).toHaveAttribute('aria-disabled', 'true')
+    expect(entry(text.send)).toHaveAccessibleDescription(text.sendNoEmail)
+    expect(entry(text.reject)).not.toHaveAccessibleDescription()
   })
 
   it('WHEN an expired quote is converted THEN it warns and accepts the expiry', async () => {
@@ -123,9 +125,12 @@ describe('SalesQuoteActions (AUT-3370)', () => {
   })
 
   /** Clicks the action and, where it asks first, confirms it. */
-  const run = (name: string) => {
+  const run = async (name: string) => {
     if (!button(name)) openMenu()
-    fireEvent.click(button(name) ?? entry(name)!)
+    const step = button(name) ?? entry(name)!
+    fireEvent.click(step)
+    // A step from the menu starts once the menu has closed.
+    if (step.getAttribute('role') === 'menuitem') await screen.findByRole('alertdialog')
     const confirm = screen.queryByRole('alertdialog')
     if (confirm) fireEvent.click(screen.getAllByRole('button', { name }).at(-1)!)
   }
@@ -137,7 +142,7 @@ describe('SalesQuoteActions (AUT-3370)', () => {
       const unregister = registerOrderFlush('so-1', flush)
       renderActions(quote())
 
-      run(name)
+      await run(name)
 
       await waitFor(() => expect(flush).toHaveBeenCalled())
       expect(step).not.toHaveBeenCalled()
@@ -164,7 +169,7 @@ describe('SalesQuoteActions (AUT-3370)', () => {
       })
       renderActions(quote())
 
-      run(name)
+      await run(name)
 
       await waitFor(() => expect(calls).toEqual(['flush', 'request']))
       unregister()

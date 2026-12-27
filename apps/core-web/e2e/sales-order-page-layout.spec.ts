@@ -105,7 +105,7 @@ for (const width of [768, 390]) {
   })
 }
 
-test('WHEN an open order shows THEN customer, vehicle and payer stand once, in one line below the title', async ({ page }, testInfo) => {
+test('WHEN an open order shows THEN customer, vehicle and payer stand once, compact below the title, with the billing address', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
   await openPage(page, 1440, 900)
   const main = page.locator('main')
@@ -115,21 +115,20 @@ test('WHEN an open order shows THEN customer, vehicle and payer stand once, in o
   const change = page.getByRole('button', { name: detail.partiesChange })
   await expect(change).toHaveCount(1)
   await expect.poll(async () => {
-    const boxes = await Promise.all(
-      [page.getByTestId('sales-order-customer'), page.getByTestId('sales-order-bill-to-value'), change].map((part) => part.boundingBox()),
-    )
-    const middles = boxes.map((box) => box!.y + box!.height / 2)
-    return Math.max(...middles) - Math.min(...middles)
-  }).toBeLessThan(8)
+    const [customer, vehicle] = [await boxOf(page, 'sales-order-customer'), await boxOf(page, 'sales-order-vehicle')]
+    return Math.abs(customer.y - vehicle.y)
+  }).toBeLessThanOrEqual(1)
+  // The payer with its address may take a second row, not more.
+  await expect.poll(async () => (await boxOf(page, 'document-facts')).height).toBeLessThan(70)
+  await expect(page.getByTestId('sales-order-bill-to-value')).toContainText(`${detail.billTo.self} · Hauptstraße 1, 1010 Wien`)
   // Notes and scanner code alone get no column: the lines take the full width and both follow below.
-  await expect(page.getByTestId('document-aside')).toHaveCount(0)
   await expect(async () => {
-    const [lines, below] = [await boxOf(page, 'document-main'), await boxOf(page, 'sales-order-notes-row')]
+    const [lines, below] = [await boxOf(page, 'document-main'), await boxOf(page, 'document-aside')]
     expect(lines.width).toBeGreaterThan(1100)
     expect(below.y).toBeGreaterThanOrEqual(lines.y + lines.height)
   }).toPass({ timeout: 10_000 })
-  await expect(page.getByTestId('sales-order-notes-row')).toContainText('Abholung Freitag')
-  await expect(page.getByTestId('sales-order-notes-row')).toContainText('KA-2026-0920')
+  await expect(page.getByTestId('document-aside')).toContainText('Abholung Freitag')
+  await expect(page.getByTestId('document-aside')).toContainText('KA-2026-0920')
   // One filled button: the next useful step.
   await expect(filled(page)).toHaveText([detail.createInvoice])
   expect(problems).toEqual([])
@@ -176,6 +175,16 @@ test('WHEN "⋯" opens with the keyboard THEN every other step is there, the end
   await expect(page.getByRole('alertdialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(more).toBeFocused()
+  // The same for the two others that ask first.
+  for (const [name, dialog] of [[detail.releasePicks, 'alertdialog'], [detail.cancel.action, 'dialog']] as const) {
+    await page.keyboard.press('Enter')
+    await page.getByRole('menuitem', { name, exact: true }).press('Enter')
+    await expect(page.getByRole(dialog)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole(dialog)).toHaveCount(0)
+    await expect(more).toBeFocused()
+  }
 
   await page.keyboard.press('ControlOrMeta+k')
   const ids = ['advanceStatus', 'releasePicks', 'cancel', 'delete', 'createInvoice', 'changeCustomer']
@@ -184,6 +193,23 @@ test('WHEN "⋯" opens with the keyboard THEN every other step is there, the end
   }
   await expect(page.getByRole('option', { name: detail.billTo.change })).toHaveCount(1)
   expect(problems).toEqual([])
+})
+
+test('WHEN sending or rejecting a quote is called off THEN the focus returns to "⋯"', async ({ page }, testInfo) => {
+  const problems = trackErrors(page)
+  await openPage(page, 1440, 900, { ...base, status: 'QUOTE', quote_valid_until: '2099-12-31' })
+  const more = page.getByRole('button', { name: detail.moreActions, exact: true })
+  for (const name of [deSales.orders.quote.send, deSales.orders.quote.reject]) {
+    await more.focus()
+    await page.keyboard.press('Enter')
+    await page.getByRole('menuitem', { name, exact: true }).press('Enter')
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(more).toBeFocused()
+  }
+  expect(problems).toEqual([])
+  await testInfo.attach('sales-order-page-quote-menu-focus-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN the invoice is not possible yet THEN the reason is readable with the menu closed', async ({ page }, testInfo) => {
@@ -252,7 +278,6 @@ for (const width of [1440, 1024]) {
     await openPage(page, width, 900, { ...base, follow_ups: [{ id: 'so-next', order_number: 'SO-2026-0921' }] })
     await expect(page.getByTestId('document-aside')).toContainText('SO-2026-0921')
     await expect(page.getByTestId('document-aside')).toContainText('Abholung Freitag')
-    await expect(page.getByTestId('sales-order-notes-row')).toHaveCount(0)
     await expect(async () => {
       const [main, aside] = [await boxOf(page, 'document-main'), await boxOf(page, 'document-aside')]
       if (width === 1440) expect(aside.x).toBeGreaterThanOrEqual(main.x + main.width)

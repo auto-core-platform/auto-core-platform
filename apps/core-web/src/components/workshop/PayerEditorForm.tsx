@@ -35,6 +35,9 @@ export function PayerEditorForm({
   const save = async (next: Payer, exception?: CustomerBlockOverridePayload) => {
     try {
       await onSave(next, exception)
+      // The form may stay open: an earlier refusal must not offer its payer again.
+      payerBlock.reset()
+      setRefused(null)
     } catch (error: unknown) {
       if (payerBlock.capture(error)) setRefused(next)
       else onError(error)

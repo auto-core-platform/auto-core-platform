@@ -17,7 +17,7 @@ vi.mock('@/api/customers')
 vi.mock('@/api/sales-orders')
 const authState = vi.hoisted(() => ({ role: 'ADMIN' as string }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authState.role as FixtureRole) }))
-vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: authState.role } }) }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: authState.role, companyCountryIso: 'AT' } }) }))
 vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ OverdueInvoicesHint: () => null }))
 vi.mock('@/components/sales/CustomerSearch', () => ({ CustomerSearch: () => null }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -146,6 +146,45 @@ describe('sales order invoice recipient (AUT-3337)', () => {
         data: { billToCustomerId: 'cust-2', overrideCustomerBlock: true, blockOverrideReason: 'Kulanz' },
       }),
     )
+  })
+
+  it('WHEN another recipient is saved after a refusal THEN the refusal and its exception are gone', async () => {
+    authState.role = 'OWNER'
+    const second = { ...FIRM, id: 'cust-3', company_name: 'Muster Handel GmbH' }
+    vi.mocked(customersApi.useCustomers).mockReturnValue({ data: { data: [FIRM, second] }, isLoading: false } as never)
+    mutateAsync.mockRejectedValueOnce(
+      createHttpError('refused', 400, { code: 'CUSTOMER_PAYER_BLOCKED_ORDERS', params: { name: FIRM.company_name, blockReason: 'Offene Rechnungen' } }),
+    )
+    card(order())
+    fireEvent.click(changeButton()!)
+    fireEvent.click(screen.getByRole('combobox', { name: billTo.title }))
+    fireEvent.click(await screen.findByText(FIRM.company_name))
+    await screen.findByTestId('payer-block')
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Kulanz' } })
+    expect(screen.getByRole('button', { name: billTo.saveException })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('combobox', { name: billTo.title }))
+    fireEvent.click(await screen.findByText(second.company_name))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'so-1', data: { billToCustomerId: 'cust-3' } }))
+    await waitFor(() => expect(screen.queryByTestId('payer-block')).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: billTo.saveException })).not.toBeInTheDocument()
+  })
+
+  const ADDRESS = { address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' }
+  const named = { id: 'cust-1', first_name: 'Andrea', last_name: 'Steiner', ...ADDRESS }
+  it.each([
+    ['the customer pays', { customer: named }, `${billTo.self} · Hauptstraße 1, 1010 Wien`],
+    ['someone else pays', { customer: named, ...withFirm }, 'Leitner Bau GmbH · Bauweg 1, 1010 Wien'],
+    ['the address is abroad', { customer: { ...named, address_zip: '10115', address_city: 'Berlin', address_country: 'DE' } }, `${billTo.self} · Hauptstraße 1, 10115 Berlin, Deutschland`],
+    ['only the city is known', { customer: { ...named, address_street: null, address_zip: ' ' } }, `${billTo.self} · Wien`],
+    ['no address is stored', {}, billTo.self],
+    ['it is a counter sale', { customer: { ...named, is_walk_in: true } }, billTo.self],
+  ])('WHEN %s THEN the payer shows the billing address (AUT-4719)', (_name, overrides, expected) => {
+    card(order(overrides))
+
+    expect(screen.getByTestId('sales-order-bill-to-value').querySelector('dd')).toHaveTextContent(new RegExp(`^${expected}$`))
   })
 
   it('WHEN the recipient is blocked for invoicing THEN the order warns', () => {

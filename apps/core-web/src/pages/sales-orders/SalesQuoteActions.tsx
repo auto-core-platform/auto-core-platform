@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { fetchSalesQuotePdf, useSalesQuoteStep } from '@/api/sales-quotes'
 import type { SalesOrder } from '@/api/types'
-import { DisabledReason } from '@/components/ui/disabled-reason'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { canSendSalesQuote, createSalesQuoteActions, type SalesQuoteActionContext } from '@/features/actions/sales-quote-actions'
@@ -97,7 +97,10 @@ function SalesQuoteButtons({ order, blocked }: { order: SalesOrder; blocked: boo
         {button(ENTITY_ACTION_IDS.salesQuotePdf, 'outline')}
         <SalesOrderMoreMenu
           entries={[ENTITY_ACTION_IDS.salesQuoteSend, ENTITY_ACTION_IDS.salesQuoteReject].flatMap((id) =>
-            menuEntry(definition(id), order, context, access, { disabled }),
+            menuEntry(definition(id), order, context, access, {
+              disabled,
+              describedBy: id === ENTITY_ACTION_IDS.salesQuoteSend ? disabledReasonDescribedBy('sales-quote-send-reason', reason) : undefined,
+            }),
           )}
         />
         {button(ENTITY_ACTION_IDS.salesQuoteConvert, 'default')}

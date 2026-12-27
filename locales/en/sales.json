@@ -554,7 +554,8 @@
       "net": "Net",
       "tax": "VAT {{rate}} %",
       "gross": "Gross",
-      "grossPending": "The gross total follows once the customer is chosen and the order is saved: only then is the VAT known."
+      "grossPending": "The gross total follows once the customer is chosen and the order is saved: only then is the VAT known.",
+      "grossPendingLine": "The gross total follows once the new line is saved: only then is its VAT known."
     },
     "block": {
       "noNewOrder": "Full block: no new order",

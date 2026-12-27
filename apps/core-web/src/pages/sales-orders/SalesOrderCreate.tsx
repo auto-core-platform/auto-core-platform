@@ -506,7 +506,7 @@ export function SalesOrderLinesCard({
         <SalesOrderBulkDiscount form={form} />
         <StickyTotals>
           <DiscountSummary items={items} />
-          <OrderTotalsFooter summary={summary} />
+          <OrderTotalsFooter summary={summary} stored={Boolean(orderId)} />
         </StickyTotals>
       </CardContent>
       <OnOrderRemoveDialog {...onOrderDialog} />

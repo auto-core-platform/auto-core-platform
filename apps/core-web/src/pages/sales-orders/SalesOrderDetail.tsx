@@ -119,18 +119,6 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const isQuote = isSalesQuoteStatus(order.status)
   const description = useSalesOrderDescription(order)
   const invoicePending = handingOffInvoice || editorBlocked
-  // Notes and scanner code alone are not worth a column: the lines get the full width and both follow below.
-  const besideLines = Boolean(order.invoice) || hasLinkedOrders(order)
-  const notesAndCode = (
-    <>
-      <SalesOrderNotesCard
-        notes={order.notes}
-        readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
-        onSave={(next) => saveNotes(order, next)}
-      />
-      <SalesOrderScannerCard order={order} />
-    </>
-  )
 
   return (
     <DocumentPageLayout
@@ -180,22 +168,22 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         </>
       }
       asideLabel={t('orders.detail.asideAria')}
+      // Notes and scanner code alone are not worth a column: the lines get the full width and both follow below.
+      asideBelow={!order.invoice && !hasLinkedOrders(order)}
       aside={
-        besideLines ? (
-          <>
-            {order.invoice && <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} />}
-            <SalesOrderLinkedOrdersCard order={order} />
-            {notesAndCode}
-          </>
-        ) : undefined
+        <>
+          {order.invoice && <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} />}
+          <SalesOrderLinkedOrdersCard order={order} />
+          <SalesOrderNotesCard
+            notes={order.notes}
+            readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
+            onSave={(next) => saveNotes(order, next)}
+          />
+          <SalesOrderScannerCard order={order} />
+        </>
       }
       below={
         <>
-          {besideLines ? null : (
-            <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_16.5rem]" data-testid="sales-order-notes-row">
-              {notesAndCode}
-            </div>
-          )}
           {!isQuote && (
             <DownPaymentsCard
               source={{ salesOrderId: order.id }}

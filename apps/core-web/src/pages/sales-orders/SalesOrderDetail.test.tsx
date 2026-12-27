@@ -620,3 +620,36 @@ describe('SalesOrderDetail part supply (AUT-3297)', () => {
     expect(screen.getByTestId('line-supply')).toHaveTextContent('Bestellt bei Hella·PO-2026-0007·kein Termin')
   })
 })
+
+describe('SalesOrderDetail live refresh (AUT-4719)', () => {
+  afterEach(cleanup)
+
+  it.each([
+    ['an invoice', { invoice: { id: 'inv-1', invoice_number: null, draft_number: 'RE-D-1', status: 'DRAFT' } }],
+    ['its first follow-up order', { follow_ups: [{ id: 'so-2', order_number: 'SO-2026-0002' }] }],
+  ])('WHEN the order gets %s while a note is typed THEN the text stays', (_name, change) => {
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, notes: 'Alt' }, isLoading: false })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(page())
+    fireEvent.click(screen.getByRole('button', { name: 'Alt' }))
+    const field = screen.getByRole('textbox', { name: deSales.orders.detail.notesAria })
+    fireEvent.change(field, { target: { value: 'Halb getippt' } })
+
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, notes: 'Alt', ...change }, isLoading: false })
+    rerender(page())
+
+    expect(screen.getByRole('textbox', { name: deSales.orders.detail.notesAria })).toBe(field)
+    expect(field).toHaveValue('Halb getippt')
+  })
+})

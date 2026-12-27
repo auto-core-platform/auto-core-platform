@@ -554,7 +554,8 @@
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto",
-      "grossPending": "Brutto folgt, sobald der Kunde gewählt und der Auftrag gespeichert ist: Erst dann steht die USt. fest."
+      "grossPending": "Brutto folgt, sobald der Kunde gewählt und der Auftrag gespeichert ist: Erst dann steht die USt. fest.",
+      "grossPendingLine": "Brutto folgt, sobald die neue Position gespeichert ist: Erst dann steht ihre USt. fest."
     },
     "block": {
       "noNewOrder": "Vollsperre: kein neuer Auftrag",
