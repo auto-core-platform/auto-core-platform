@@ -75,6 +75,7 @@ import {
   DownPaymentCancellationService,
   type DownPaymentResolution,
 } from '../../credit-notes/down-payment-cancellation.service.js';
+import { withSalesOrderSearch } from './sales-order-search-where.js';
 
 /** Optional on purpose: an idempotent replay returns the stored order without it. */
 function priceChangedFlag(changed: boolean): { price_changed?: boolean } {
@@ -269,6 +270,7 @@ export class SalesOrderService {
 
   async findAll(
     params?: Prisma.SalesOrderFindManyArgs | SalesOrderStatus,
+    search?: string,
   ): Promise<{
     data: PublicSalesOrder[];
     total: number;
@@ -277,7 +279,12 @@ export class SalesOrderService {
     const siteId = await this.siteContext.getSiteId();
 
     if (isSalesOrderFindManyArgs(params)) {
-      return findPaginatedSalesOrders(this.prisma, tenantId, params, siteId);
+      return findPaginatedSalesOrders(
+        this.prisma,
+        tenantId,
+        withSalesOrderSearch(tenantId, params, search),
+        siteId,
+      );
     }
 
     const status = typeof params === 'string' ? params : undefined;

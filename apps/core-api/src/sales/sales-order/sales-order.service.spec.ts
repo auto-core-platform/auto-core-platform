@@ -32,6 +32,7 @@ function foundSalesOrder(
     tenant_id: 'tenant-1',
     site_id: 'site-1',
     order_number: 'SO-2026-0001',
+    order_number_search: 'SO20260001',
     customer_id: 'cust-1',
     vehicle_id: null,
     status: SalesOrderStatus.DRAFT,
