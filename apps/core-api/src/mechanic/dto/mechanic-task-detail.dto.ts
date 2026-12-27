@@ -181,6 +181,13 @@ export class MechanicTaskDetailDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   reportedComplaint?: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Note from the office to the workshop.',
+  })
+  workshopNote!: string | null;
+
   @ApiProperty({ type: Number, nullable: true })
   odometer!: number | null;
 

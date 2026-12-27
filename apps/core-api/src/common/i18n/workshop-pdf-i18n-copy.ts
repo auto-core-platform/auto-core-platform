@@ -31,7 +31,7 @@ export function buildWorkshopPdfCopyFromI18n(
       FEE: t('workshop.lineItemTypeFee'),
     },
     mechanicNotesLabel: t('workshop.mechanicNotesLabel'),
-    internalNotesTitle: t('workshop.internalNotesTitle'),
+    workshopNoteTitle: t('workshop.workshopNoteTitle'),
     footerSignatureLine: t('workshop.footerSignatureLine'),
     footerDocumentLabel: (orderNumber) =>
       t('workshop.footerDocumentLabel', { orderNumber }),

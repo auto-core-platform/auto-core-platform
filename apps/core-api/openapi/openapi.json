@@ -77940,6 +77940,10 @@
             "type": "string",
             "nullable": true
           },
+          "workshop_note": {
+            "type": "string",
+            "nullable": true
+          },
           "pickup_promised_at": {
             "type": "string",
             "nullable": true
@@ -78522,6 +78526,11 @@
           "notes": {
             "type": "string"
           },
+          "workshopNote": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Note to the workshop; the mechanic sees it (AUT-3207)."
+          },
           "priority": {
             "nullable": true,
             "description": "Order priority; null clears it (no badge).",
@@ -78653,6 +78662,10 @@
             "nullable": true
           },
           "expectedNotes": {
+            "type": "string",
+            "nullable": true
+          },
+          "expectedWorkshopNote": {
             "type": "string",
             "nullable": true
           },
@@ -91235,6 +91248,10 @@
             "type": "string",
             "nullable": true
           },
+          "hasWorkshopNote": {
+            "type": "boolean",
+            "description": "The office left a note for the workshop."
+          },
           "vehicle": {
             "$ref": "#/components/schemas/MechanicVehicleDto"
           },
@@ -91324,6 +91341,7 @@
           "taskStatus",
           "orderId",
           "orderNumber",
+          "hasWorkshopNote",
           "vehicle",
           "sequence",
           "hasOpenLaborEntry",
@@ -91680,6 +91698,11 @@
             "type": "string",
             "nullable": true
           },
+          "workshopNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "Note from the office to the workshop."
+          },
           "odometer": {
             "type": "number",
             "nullable": true
@@ -91783,6 +91806,7 @@
           "laborMinutesTotal",
           "orderId",
           "orderNumber",
+          "workshopNote",
           "odometer",
           "vehicle",
           "sequence",

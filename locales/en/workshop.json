@@ -325,6 +325,7 @@
       "notifications": "Notifications",
       "title": "My Queue",
       "refreshAria": "Refresh queue",
+      "workshopNote": "Note to the workshop",
       "searchPlaceholder": "Search tasks, plates, WO…",
       "searchAria": "Search mechanic queue",
       "loading": "Loading tasks…",
@@ -405,6 +406,9 @@
         "sending": "Sending…",
         "sendFinding": "Send finding to advisor",
         "sendAddition": "Send addition"
+      },
+      "workshopNote": {
+        "title": "Note to the workshop"
       },
       "complaint": {
         "title": "Customer Complaint"
@@ -1612,6 +1616,7 @@
     "deleting": "Deleting...",
     "fieldSaveFailed": "{{record}}: {{field}} not saved, previous value restored.",
     "fieldLabels": {
+      "workshopNote": "Note to the workshop",
       "notes": "Internal notes",
       "reportedIssue": "Reported issue",
       "priority": "Priority",
@@ -1632,6 +1637,8 @@
       "notesUndoSuccess": "Internal notes restored",
       "notesUndoFailed": "Undo unavailable",
       "reportedIssueSaved": "Reported issue saved",
+      "workshopNoteSaved": "Note saved",
+      "workshopNoteSaveFailed": "Note was not saved",
       "prioritySaved": "Priority saved",
       "prioritySaveFailed": "Failed to save priority",
       "reportedIssueSaveFailed": "Failed to save reported issue",
@@ -2836,10 +2843,16 @@
     "addTask": "Task",
     "noTasks": "No tasks yet.",
     "internalNotes": "Internal notes",
-    "internalNotesPlaceholder": "Notes visible to service advisors and mechanics...",
+    "internalNotesPlaceholder": "Notes for the office…",
     "internalNotesEmpty": "Add internal notes",
     "internalNotesNone": "No internal notes",
     "internalNotesAria": "Workshop internal notes",
+    "internalNotesVisibility": "Visible to the office only",
+    "workshopNote": "Note to the workshop",
+    "workshopNoteVisibility": "For mechanics, also on the job card",
+    "workshopNotePlaceholder": "e.g. wheel lock in the glove box",
+    "workshopNoteEmpty": "Add a note",
+    "workshopNoteNone": "No note",
     "markComplete": "Mark task \"{{title}}\" complete",
     "markIncomplete": "Mark task \"{{title}}\" incomplete",
     "fitmentSearch": "Fitment search",

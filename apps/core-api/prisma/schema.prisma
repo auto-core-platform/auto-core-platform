@@ -7585,6 +7585,8 @@ model WorkshopOrder {
   /// AUT-1938: null = nobody set a priority (no badge).
   priority                        WorkshopOrderPriority?
   notes                           String?
+  /// AUT-3207: note from the office to the mechanic (task and job card, never customer documents).
+  workshop_note                   String?
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?
   /// AUT-4622: when the customer brings the car; null = start of the work.

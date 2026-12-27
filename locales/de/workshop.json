@@ -325,6 +325,7 @@
       "notifications": "Benachrichtigungen",
       "title": "Meine Warteschlange",
       "refreshAria": "Warteschlange aktualisieren",
+      "workshopNote": "Hinweis an die Werkstatt",
       "searchPlaceholder": "Aufgaben, Kennzeichen, Auftragsnr.…",
       "searchAria": "Mechaniker-Warteschlange durchsuchen",
       "loading": "Aufgaben werden geladen…",
@@ -405,6 +406,9 @@
         "sending": "Wird gesendet …",
         "sendFinding": "Befund an Berater senden",
         "sendAddition": "Ergänzung senden"
+      },
+      "workshopNote": {
+        "title": "Hinweis an die Werkstatt"
       },
       "complaint": {
         "title": "Kundenanliegen"
@@ -1612,6 +1616,7 @@
     "deleting": "Wird gelöscht…",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
     "fieldLabels": {
+      "workshopNote": "Hinweis an die Werkstatt",
       "notes": "Interne Notizen",
       "reportedIssue": "Gemeldetes Problem",
       "priority": "Priorität",
@@ -1632,6 +1637,8 @@
       "notesUndoSuccess": "Interne Notizen zurückgesetzt",
       "notesUndoFailed": "Rückgängig nicht möglich",
       "reportedIssueSaved": "Gemeldetes Problem gespeichert",
+      "workshopNoteSaved": "Hinweis gespeichert",
+      "workshopNoteSaveFailed": "Hinweis konnte nicht gespeichert werden",
       "prioritySaved": "Priorität gespeichert",
       "prioritySaveFailed": "Priorität konnte nicht gespeichert werden",
       "reportedIssueSaveFailed": "Gemeldetes Problem konnte nicht gespeichert werden",
@@ -2836,10 +2843,16 @@
     "addTask": "Aufgabe",
     "noTasks": "Noch keine Aufgaben.",
     "internalNotes": "Interne Notizen",
-    "internalNotesPlaceholder": "Notizen für Serviceberater und Mechaniker…",
+    "internalNotesPlaceholder": "Notizen fürs Büro…",
     "internalNotesEmpty": "Interne Notizen hinzufügen",
     "internalNotesNone": "Keine internen Notizen",
     "internalNotesAria": "Interne Werkstattnotizen",
+    "internalNotesVisibility": "Nur im Büro sichtbar",
+    "workshopNote": "Hinweis an die Werkstatt",
+    "workshopNoteVisibility": "Für Mechaniker, auch auf der Werkstattkarte",
+    "workshopNotePlaceholder": "z. B. Radschloss im Handschuhfach",
+    "workshopNoteEmpty": "Hinweis hinzufügen",
+    "workshopNoteNone": "Kein Hinweis",
     "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
     "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",
     "fitmentSearch": "Passende Teile suchen",
