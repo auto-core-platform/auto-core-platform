@@ -315,6 +315,11 @@
     "de": "Die Bestellung konnte nicht per E-Mail zugestellt werden und bleibt im Entwurf. Bitte erneut versuchen oder nur als gesendet markieren.",
     "public": true
   },
+  "PURCHASE_ORDER_SEND_IN_PROGRESS": {
+    "en": "This purchase order is being sent. Please wait a moment and reload.",
+    "de": "Diese Bestellung wird gerade gesendet. Bitte kurz warten und neu laden.",
+    "public": true
+  },
   "PURCHASE_ORDER_ITEMS_REQUIRED": {
     "en": "Add at least one item.",
     "de": "Mindestens eine Position angeben.",

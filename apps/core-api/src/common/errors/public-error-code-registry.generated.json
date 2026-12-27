@@ -5180,6 +5180,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_ORDER_SEND_IN_PROGRESS": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_ORDER_SENT_USE_CANCEL": {
       "public": true,
       "params": []
