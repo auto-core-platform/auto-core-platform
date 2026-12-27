@@ -4954,6 +4954,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/document/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pick list (sorted by bin), delivery note (no prices) or order confirmation of a sales order as PDF; never prints the internal notes */
+        get: operations["SalesOrderDocumentController_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-notes/capped-count": {
         parameters: {
             query?: never;
@@ -47618,6 +47635,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    SalesOrderDocumentController_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                kind: "pick-list" | "delivery-note" | "order-confirmation";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };

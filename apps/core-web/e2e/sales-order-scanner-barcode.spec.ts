@@ -30,13 +30,17 @@ async function setSession(page: Page, language: 'de' | 'en') {
   }, language)
 }
 
-async function mockOrder(page: Page, barcode: { scanner_number: string; scanner_barcode_svg: string | null }) {
+async function mockOrder(
+  page: Page,
+  barcode: { scanner_number: string; scanner_barcode_svg: string | null },
+  items: unknown[] = [],
+) {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), (route) =>
     route.fulfill({
       json: {
         ...createMockSalesOrder({ id: ORDER_ID, order_number: 'SO-2026-1001', status: 'CONFIRMED', total_amount: '30.00' }),
         notes: null,
-        items: [],
+        items,
         ...barcode,
       },
     }),
@@ -73,3 +77,47 @@ for (const { name, width, height } of SIZES) {
     })
   }
 }
+
+test('WHEN the pick list is chosen in the print menu at 375 px THEN its PDF downloads', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  await mockOrder(page, { scanner_number: SCANNER_NUMBER, scanner_barcode_svg: BARCODE_SVG }, [
+    {
+      id: 'line-1',
+      catalog_item_id: null,
+      description: 'Bremsbelag vorne',
+      quantity: '2',
+      unit_price: '15.00',
+      total: '30.00',
+      tax_rate: '20',
+      is_labor: false,
+    },
+  ])
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/document/pick-list`), (route) =>
+    route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.7\n%%EOF' }),
+  )
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  await page.getByRole('button', { name: deSales.orders.detail.print.menu, exact: true }).click()
+
+  const menu = page.getByRole('menu')
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    deSales.orders.detail.print.pickList,
+    deSales.orders.detail.print.deliveryNote,
+    deSales.orders.detail.print.orderConfirmation,
+  ])
+  for (const item of await menu.getByRole('menuitem').all()) {
+    expect((await item.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  }
+  expect(await elementsPastTheScreen(page)).toEqual([])
+  await testInfo.attach('sales-order-print-menu-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    menu.getByRole('menuitem', { name: deSales.orders.detail.print.pickList }).click(),
+  ])
+  expect(download.suggestedFilename()).toBe('pick-list-SO-2026-1001.pdf')
+})

@@ -261,6 +261,13 @@
       "loading": "Loading order...",
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
+      "print": {
+        "menu": "Print",
+        "pickList": "Print pick list",
+        "deliveryNote": "Print delivery note",
+        "orderConfirmation": "Print order confirmation",
+        "failed": "Printing failed"
+      },
       "backAria": "Back to sales orders",
       "createdOn": "Created on {{date}}",
       "site": "Site {{name}}",

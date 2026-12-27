@@ -41,6 +41,7 @@ import type { CustomerRowActionContext } from '@/features/actions/customer-row-a
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import { createCustomerGdprActions } from '@/features/actions/customer-gdpr-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
+import { createSalesOrderPrintActions } from '@/features/actions/sales-order-print-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import {
   createPurchaseOrderDetailActions,
@@ -657,7 +658,7 @@ function salesOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   const salesOrder = input.records.salesOrder
   if (!salesOrder) return []
   return buildSalesOrderPaletteContextActions(
-    createSalesOrderRowActions(input.translations.sales),
+    [...createSalesOrderRowActions(input.translations.sales), ...createSalesOrderPrintActions(input.translations.sales)],
     input.access,
     salesOrder,
     input.runContexts.salesOrder,

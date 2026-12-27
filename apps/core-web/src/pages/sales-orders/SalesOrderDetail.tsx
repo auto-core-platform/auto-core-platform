@@ -18,6 +18,7 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { SalesOrderCancelControl } from './SalesOrderCancelControl'
+import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
 import {
   SalesOrderCancelledCard,
   SalesOrderCustomerCard,
@@ -233,6 +234,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <SalesOrderPrintMenu order={order} />
             <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderAdvanceStatusHeaderButton order={order} />
             <SalesOrderCancelControl order={order} />

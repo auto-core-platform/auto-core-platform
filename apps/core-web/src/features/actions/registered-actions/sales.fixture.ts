@@ -27,6 +27,7 @@ import {
   createSalesOrderLineReleasePicksAction,
   createSalesOrderRowActions,
 } from '../sales-order-row-actions'
+import { createSalesOrderPrintActions } from '../sales-order-print-actions'
 
 const t = ((key: string) => key) as TFunction<'sales'>
 
@@ -47,6 +48,7 @@ export const registeredSalesActions = () => [
   createSalesOrderRemoveLineAction(t),
   createSalesOrderRetrySaveAction(t),
   ...createSalesOrderRowActions(t),
+  ...createSalesOrderPrintActions(t),
   createSalesOrderSaveOwnChangesAction(t),
   ...Object.values(invoiceDetailActions(t)),
   invoiceDiscardDraftAction(t),
