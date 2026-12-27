@@ -266,6 +266,7 @@ export type PermissionId =
   | 'site.update'
   | 'stock.adjust'
   | 'stock.adjust.override_value'
+  | 'stock.cost.read'
   | 'stock.count'
   | 'stock.count.read'
   | 'stock.count.value.read'

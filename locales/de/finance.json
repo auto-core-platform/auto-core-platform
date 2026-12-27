@@ -1175,7 +1175,8 @@
         "net": "Netto",
         "tax": "USt",
         "gross": "Brutto",
-        "taxRateRow": "USt {{rate}} % auf {{net}}"
+        "taxRateRow": "USt {{rate}} % auf {{net}}",
+        "rounding": "Rundung"
       },
       "lineItems": "Positionen",
       "paidAmount": "Bezahlt",
@@ -1195,6 +1196,8 @@
       "summaryDifference": "Differenz",
       "postDifferenceDescription": "Die Summe weicht um {{difference}} vom Beleg ab. Trotzdem buchen?",
       "postAnyway": "Trotzdem buchen",
+      "postRound": "Auf Belegbetrag runden",
+      "postRoundDescription": "Die Summe weicht um {{difference}} vom Beleg ab. ACP ergänzt eine Rundungszeile.",
       "dateBlocked": "Ungültiges Datum korrigieren",
       "postDisabledTotal": "Summe muss größer als 0 sein.",
       "postConfirmTitle": "Wirklich buchen?",
@@ -1243,6 +1246,11 @@
       "unitCostRequired": "Einkaufspreis für markierte Positionen angeben",
       "amountUnreadableBlocked": "Ungültigen Betrag korrigieren, dann erneut speichern",
       "dueBeforeInvoiceDate": "Fälligkeit liegt vor dem Rechnungsdatum",
+      "invoiceDateOutOfRange": "Rechnungsdatum nur 5 Jahre zurück bis 1 Jahr voraus",
+      "invoiceDateInFuture": "Rechnungsdatum liegt in der Zukunft",
+      "invoiceDateOld": "Rechnungsdatum ist älter als 12 Monate",
+      "invoiceDatePreviousYear": "Rechnungsdatum liegt im Vorjahr",
+      "dueDateFarAfterInvoiceDate": "Fälligkeit mehr als 2 Jahre nach Rechnungsdatum",
       "applyPaymentTerm": "Zahlungsziel übernehmen: {{date}}",
       "applyPaymentTermAction": "Zahlungsziel übernehmen",
       "lineLimit": {
@@ -2463,6 +2471,7 @@
       "underReview": "Zahlung in Prüfung",
       "overpayment": "Überzahlung"
     },
+    "payoutOpen": "Auszahlung offen",
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",

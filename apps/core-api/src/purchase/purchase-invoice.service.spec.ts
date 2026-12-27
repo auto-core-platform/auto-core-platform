@@ -1244,6 +1244,7 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         false,
         undefined,
+        false,
       );
       // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
@@ -1259,6 +1260,7 @@ describe('PurchaseInvoiceService', () => {
         'inv-1',
         true,
         undefined,
+        false,
       );
     });
 
@@ -1419,6 +1421,42 @@ describe('PurchaseInvoiceService', () => {
         where: { id: 'poi-1', tenant_id: 'tenant-1' },
         data: { quantity_invoiced: { increment: 2 } },
       });
+    });
+
+    it('copyAsDraft copies a cancelled bill with a mistyped year, so the draft can be corrected (AUT-3267)', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValueOnce({
+        id: 'inv-1',
+        vendor_id: 'vendor-1',
+        vendor_invoice_number: 'ER-2206',
+        status: PurchaseInvoiceStatus.CANCELLED,
+        reversals: [],
+        invoice_date: new Date('2206-06-01T00:00:00.000Z'),
+        due_date: new Date('2206-06-30T00:00:00.000Z'),
+        document_total: null,
+        lines: [
+          {
+            purchase_order_item_id: null,
+            description: 'Fracht',
+            quantity: '1.00',
+            unit_price: '10.00',
+            tax_rate: '20.00',
+            tax_code: 'DOMESTIC',
+          },
+        ],
+      });
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+      mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'vendor-1' });
+      mockPrisma.purchaseInvoice.create.mockResolvedValue({
+        id: 'inv-2',
+        status: PurchaseInvoiceStatus.DRAFT,
+        lines: [],
+      });
+
+      await service.copyAsDraft('inv-1');
+
+      expect(
+        mockPrisma.purchaseInvoice.create.mock.calls[0][0].data.invoice_date,
+      ).toEqual(new Date('2206-06-01T00:00:00.000Z'));
     });
 
     it('copyAsDraft keeps the tax code of an intra-community bill (AUT-2570)', async () => {

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { can } from '@/access/access'
 import { flushSync } from 'react-dom'
 import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -302,12 +303,20 @@ function LedgerLink({ line, status }: { line: InventoryCountLine; status: Invent
   )
 }
 
+/** Static class names, so Tailwind sees them. */
+function statColumns(count: number): string {
+  if (count === 3) return 'sm:grid-cols-3'
+  return count === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-5'
+}
+
 function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean }) {
   const { t } = useTranslation('inventory')
+  // AUT-3137: the difference value gives the purchase price away.
+  const showValues = can(useAccess(), 'stock.cost.read')
   const dash = t('shared.emDash')
   const difference = lineDifference(line)
   return (
-    <dl className={`grid grid-cols-2 gap-3 ${line.onHandAtCount == null ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`}>
+    <dl className={`grid grid-cols-2 gap-3 ${statColumns(3 + (line.onHandAtCount == null ? 0 : 1) + (showValues ? 1 : 0))}`}>
         <Stat
           label={t('inventoryCounts.detail.expected')}
           value={line.expectedQtySnapshot == null ? t('inventoryCounts.detail.hidden') : formatNumber(line.expectedQtySnapshot)}
@@ -322,7 +331,7 @@ function LineStats({ line, valued }: { line: InventoryCountLine; valued: boolean
           value={difference == null ? dash : formatNumber(difference, { signDisplay: 'exceptZero' })}
           testId="inventory-count-difference"
         />
-        <ValueStat line={line} valued={valued} />
+        {showValues ? <ValueStat line={line} valued={valued} /> : null}
     </dl>
   )
 }
@@ -532,6 +541,8 @@ function LinesToolbar({
   valued: boolean
 }) {
   const { t } = useTranslation('inventory')
+  // AUT-3137: sorting by value gives the purchase price away.
+  const sortable = can(useAccess(), 'stock.cost.read') && valued
   return (
     <div className="flex flex-wrap gap-2">
       <Input data-list-filter
@@ -555,7 +566,7 @@ function LinesToolbar({
           ))}
         </SelectContent>
       </Select>
-      {valued ? (
+      {sortable ? (
         <Select value={sort} onValueChange={(next) => onSortChange(next as LineSort)}>
           <SelectTrigger className="min-h-11 w-full sm:w-52" aria-label={t('inventoryCounts.detail.sort')} data-testid="inventory-count-sort">
             <SelectValue />

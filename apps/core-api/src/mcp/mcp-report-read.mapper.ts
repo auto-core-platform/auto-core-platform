@@ -213,12 +213,14 @@ export function toMcpWorkshopKpiReport(
     sold_hours: totals.sold_hours,
     open_labor_entry_count: totals.open_labor_entry_count,
     unassigned_mechanic_count: meta.unassigned_mechanic_count,
-    parts_turnover: {
-      issued_cost: partsTurnover.issued_cost,
-      average_stock_value: partsTurnover.average_stock_value,
-      turnover: partsTurnover.turnover,
-      unvalued_stock_item_count: partsTurnover.unvalued_stock_item_count,
-    },
+    ...(partsTurnover && {
+      parts_turnover: {
+        issued_cost: partsTurnover.issued_cost,
+        average_stock_value: partsTurnover.average_stock_value,
+        turnover: partsTurnover.turnover,
+        unvalued_stock_item_count: partsTurnover.unvalued_stock_item_count,
+      },
+    }),
   };
 }
 

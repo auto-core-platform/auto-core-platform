@@ -46,6 +46,7 @@ import {
   lockVendorBillNumbers,
   PoItemWithOrderVendor,
 } from './purchase-invoice.helpers.js';
+import { assertInvoiceDateInRangeForSite } from './purchase-invoice-date.js';
 import { withCostTypes } from './purchase-cost-type.js';
 import { BILLED_LINES_SELECT } from './purchase-billed-goods.helpers.js';
 import { toBilledGoodsDetail } from './purchase-billed-goods.view.js';
@@ -145,6 +146,18 @@ export class PurchaseInvoiceService {
     private readonly paymentService: PurchaseInvoicePaymentService,
     private readonly siteContext: SiteContextService,
   ) {}
+
+  private async assertInvoiceDatePlausible(
+    tenantId: string,
+    invoiceDate: string,
+  ) {
+    await assertInvoiceDateInRangeForSite(
+      this.prisma,
+      tenantId,
+      await this.siteContext.getSiteId(),
+      invoiceDate,
+    );
+  }
 
   /** VAT rates of the legal entity country behind the caller's active site. */
   private async resolveTaxPolicy(tenantId: string) {
@@ -503,10 +516,17 @@ export class PurchaseInvoiceService {
     };
   }
 
-  async create(createDto: CreatePurchaseInvoiceDto) {
+  /** `keepInvoiceDate`: a copy takes over a stored date, which the draft form then asks to correct. */
+  async create(
+    createDto: CreatePurchaseInvoiceDto,
+    { keepInvoiceDate = false } = {},
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, ...data } = createDto;
     assertPurchaseInvoiceInput(createDto);
+    if (!keepInvoiceDate) {
+      await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
+    }
 
     const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const legalEntityId = await this.resolveLegalEntityId(
@@ -585,6 +605,7 @@ export class PurchaseInvoiceService {
     const tenantId = await this.tenantContext.getTenantId();
     const { items, expectedRevision, ...data } = updateDto;
     assertPurchaseInvoiceInput(updateDto);
+    await this.assertInvoiceDatePlausible(tenantId, data.invoiceDate);
 
     const vendor = await this.assertVendorExists(tenantId, data.vendorId);
     const requestedLegalEntityId = data.legalEntityId
@@ -794,6 +815,7 @@ export class PurchaseInvoiceService {
       id,
       dto.acknowledgeTotalDifference === true,
       dto.differences,
+      dto.roundToDocumentTotal === true,
     );
 
     return this.findOne(id);
@@ -863,37 +885,41 @@ export class PurchaseInvoiceService {
     const invoiceDate = counterEntryDate ?? source.invoice_date;
     const dueDate =
       source.due_date < invoiceDate ? invoiceDate : source.due_date;
-    return this.create({
+    const copy: CreatePurchaseInvoiceDto = {
       vendorId: source.vendor_id,
       ...(source.legal_entity_id
         ? { legalEntityId: source.legal_entity_id }
         : {}),
       vendorInvoiceNumber: source.vendor_invoice_number,
-      invoiceDate: invoiceDate.toISOString(),
+      invoiceDate: invoiceDate.toISOString().slice(0, 10),
       dueDate: dueDate.toISOString(),
       skontoDeadline: source.skonto_deadline?.toISOString(),
       skontoPercent: source.skonto_percent?.toNumber(),
       documentTotal: source.document_total
         ? Number(source.document_total)
         : null,
-      items: source.lines.map((line) => ({
-        ...(line.purchase_order_item_id
-          ? { purchaseOrderItemId: line.purchase_order_item_id }
-          : {}),
-        description: line.description,
-        quantity: Number(line.quantity),
-        unitPrice: Number(line.unit_price),
-        // Legacy IG/RC lines may still carry a rate; the draft must satisfy the 0 % rule.
-        taxRate:
-          line.tax_code === PurchaseTaxCode.DOMESTIC
-            ? Number(line.tax_rate)
-            : 0,
-        taxCode: line.tax_code,
-        exportTaxRate:
-          line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
-        costType: line.cost_type,
-      })),
-    });
+      // The rounding line is added again when the copy is posted.
+      items: source.lines
+        .filter((line) => !line.is_rounding)
+        .map((line) => ({
+          ...(line.purchase_order_item_id
+            ? { purchaseOrderItemId: line.purchase_order_item_id }
+            : {}),
+          description: line.description,
+          quantity: Number(line.quantity),
+          unitPrice: Number(line.unit_price),
+          // Legacy IG/RC lines may still carry a rate; the draft must satisfy the 0 % rule.
+          taxRate:
+            line.tax_code === PurchaseTaxCode.DOMESTIC
+              ? Number(line.tax_rate)
+              : 0,
+          taxCode: line.tax_code,
+          exportTaxRate:
+            line.export_tax_rate != null ? Number(line.export_tax_rate) : null,
+          costType: line.cost_type,
+        })),
+    };
+    return this.create(copy, { keepInvoiceDate: true });
   }
 
   async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {
