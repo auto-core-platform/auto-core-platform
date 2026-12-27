@@ -28754,6 +28754,8 @@ export interface components {
             registration_certificate_no?: string;
             /** Format: date */
             first_registration_date?: string;
+            /** @description AUT-3604: §57a sticker month as YYYY-MM. */
+            pickerl_valid_until?: string | null;
             fuel_type?: string;
             power_kw?: number;
             purchase_price: number;
@@ -28790,6 +28792,8 @@ export interface components {
             registration_certificate_no?: string | null;
             /** Format: date */
             first_registration_date?: string | null;
+            /** @description AUT-3604: §57a sticker month as YYYY-MM. */
+            pickerl_valid_until?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             purchase_price?: number;

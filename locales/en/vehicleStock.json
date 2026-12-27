@@ -312,7 +312,13 @@
       "priceSaved": "Purchase price saved",
       "priceFailed": "The purchase price could not be saved"
     },
-    "containedNova": "Contained NoVA (optional)"
+    "containedNova": "Contained NoVA (optional)",
+    "pickerl": {
+      "label": "§57a sticker until (MM/YYYY)",
+      "placeholder": "MM/YYYY",
+      "invalid": "Enter the month as MM/YYYY",
+      "onRecord": "On vehicle record: {{month}}"
+    }
   },
   "seller": {
     "label": "Salesperson",
@@ -1596,5 +1602,11 @@
       "inMarginVat": "The margin VAT on the invoice depends on this value. To change it, credit the invoice and take the sale back.",
       "notChangeable": "The value can no longer be changed here."
     }
+  },
+  "pickerl": {
+    "until": "§57a sticker until",
+    "expiredValue": "{{month}} – expired",
+    "unknown": "Unknown",
+    "saleExpired": "§57a sticker expired (until {{month}})"
   }
 }
