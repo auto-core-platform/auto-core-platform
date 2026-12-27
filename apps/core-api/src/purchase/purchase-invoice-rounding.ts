@@ -18,6 +18,31 @@ export function roundingDifference(invoice: {
 }
 
 /**
+ * Compares a draft with the document total before posting. Returns the difference to round, if asked for
+ * and small enough; rejects any other difference that was not acknowledged.
+ */
+export function checkDocumentTotal(
+  invoice: Parameters<typeof roundingDifference>[0],
+  acknowledgeTotalDifference: boolean,
+  roundToDocumentTotal: boolean,
+): Prisma.Decimal | null {
+  const rounding = roundToDocumentTotal ? roundingDifference(invoice) : null;
+  if (
+    !rounding &&
+    !acknowledgeTotalDifference &&
+    invoice.document_total &&
+    !invoice.document_total.equals(invoice.total_amount)
+  ) {
+    throw new ConflictException({
+      code: 'PURCHASE_INVOICE_TOTAL_MISMATCH',
+      message:
+        'The bill total differs from the total on the document. Confirm to post anyway.',
+    });
+  }
+  return rounding;
+}
+
+/**
  * Adds the rounding line without VAT and lifts the total to the document total.
  * The draft must still carry the total the difference was computed from.
  */

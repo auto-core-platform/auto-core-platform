@@ -380,12 +380,22 @@ function withPostingDate(
   };
 }
 
-/** AT files also need the Steuercode without VAT. */
-function hasRoundingMapping(rules: AccountingExportAllocationRules): boolean {
-  return Boolean(
+/** A rounding line needs the rounding account; AT files also the Steuercode without VAT. */
+function roundingBlockers(
+  invoice: ExportPurchaseInvoice,
+  rules: AccountingExportAllocationRules,
+): AccountingExportBlocker[] {
+  const mapped =
     rules.roundingAccount &&
-    (rules.countryIso !== 'AT' || rules.roundingSteuercode),
-  );
+    (rules.countryIso !== 'AT' || rules.roundingSteuercode);
+  if (mapped || !invoice.lines.some((line) => line.is_rounding)) return [];
+  return [
+    blocker(
+      invoice,
+      'ROUNDING_ACCOUNT_MISSING',
+      'The export profile is missing a non-VAT rounding mapping.',
+    ),
+  ];
 }
 
 /** AUT-3265: the rounding line books on the rounding account, without VAT and without a tax key. */
@@ -456,18 +466,7 @@ export function collectBlockersForPurchaseInvoice(
       );
     }
   }
-  if (
-    invoice.lines.some((line) => line.is_rounding) &&
-    !hasRoundingMapping(rules)
-  ) {
-    blockers.push(
-      blocker(
-        invoice,
-        'ROUNDING_ACCOUNT_MISSING',
-        'The export profile is missing a non-VAT rounding mapping.',
-      ),
-    );
-  }
+  blockers.push(...roundingBlockers(invoice, rules));
   if (
     !ACCOUNT_NUMBER_PATTERN.test((invoice.vendor.account_number ?? '').trim())
   ) {

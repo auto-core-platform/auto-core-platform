@@ -1,5 +1,4 @@
 import {
-  ConflictException,
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -22,7 +21,7 @@ import {
 } from './purchase-billed-goods.helpers.js';
 import {
   addRoundingLine,
-  roundingDifference,
+  checkDocumentTotal,
 } from './purchase-invoice-rounding.js';
 import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
@@ -154,21 +153,11 @@ export class PurchaseInvoiceLifecycleService {
         throw new BadRequestException('Only DRAFT invoices can be posted');
       }
 
-      const rounding = roundToDocumentTotal
-        ? roundingDifference(invoice)
-        : null;
-      if (
-        !rounding &&
-        !acknowledgeTotalDifference &&
-        invoice.document_total &&
-        !invoice.document_total.equals(invoice.total_amount)
-      ) {
-        throw new ConflictException({
-          code: 'PURCHASE_INVOICE_TOTAL_MISMATCH',
-          message:
-            'The bill total differs from the total on the document. Confirm to post anyway.',
-        });
-      }
+      const rounding = checkDocumentTotal(
+        invoice,
+        acknowledgeTotalDifference,
+        roundToDocumentTotal,
+      );
 
       const postingDate = resolvePostingDate(
         invoice.invoice_date,
